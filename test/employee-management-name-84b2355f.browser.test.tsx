@@ -99,16 +99,31 @@ async function mount(node: ReactNode, { locale, width, theme = 'atelier' }: Look
   await frame();
   return screen.getByTestId('main');
 }
-/** The pictures go into the log as text, once (Chromium's). The other two engines run every check above them. */
-async function picture(name: string, element: HTMLElement) {
+/** The pictures go into the log as text, once (Chromium's). The other two engines run every check above them. The test window is drawn
+ * smaller when it is taller than the real one, so a long page is printed as screens of its own size: those that name the page, two at
+ * the most, side by side in the log. */
+async function picture(name: string, locale: Locale) {
   if (server.browser !== 'chromium') return;
+  const shell = screen.getByTestId('shell'), clip = shell.parentElement!, tall = Math.max(720, Math.round((window.innerWidth * 9) / 16));
+  await page.viewport(window.innerWidth, tall);
+  window.scrollTo(0, 0);
   await frame();
-  const { width, height } = element.getBoundingClientRect(), before = window.innerHeight;
-  await page.viewport(window.innerWidth, Math.min(1500, Math.max(900, Math.ceil(height))));
-  const shot = await page.screenshot({ element, path: `../.vitest-attachments/84b2355f-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-  await page.viewport(Math.round(Math.max(width, window.innerWidth)), before);
-  console.info('EMPLOYEE_MANAGEMENT_PREVIEW ' + JSON.stringify({ name, png: shot.base64 }));
+  const { width, height, top } = shell.getBoundingClientRect(), long = height > tall + 1;
+  const parts = long ? [...new Set(naming(screen.getByTestId('main'), locale).map((el) => Math.floor((el.getBoundingClientRect().top - top) / tall)))].sort((a, b) => a - b).slice(0, 2) : [0];
+  Object.assign(clip.style, { width: `${width}px`, height: `${tall}px`, overflow: 'hidden' });
+  for (const part of parts) {
+    shell.style.marginTop = `${-part * tall}px`;
+    await frame();
+    const called = parts.length > 1 ? `${name}-screen${part + 1}` : name;
+    const shot = await page.screenshot({ element: clip, path: `../.vitest-attachments/84b2355f-${called}.png`, animations: 'disabled', scale: 'css', base64: true });
+    console.info('EMPLOYEE_MANAGEMENT_PREVIEW ' + JSON.stringify({ name: called, png: shot.base64 }));
+  }
+  shell.style.marginTop = '';
+  Object.assign(clip.style, { width: '', height: '', overflow: '' });
 }
+/** Every drawn element whose own text names the page. A text for screen readers only has no size, and an option is drawn by its list. */
+const naming = (root: Element, locale: Locale) =>
+  [...root.querySelectorAll('*')].filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes(NAME[locale])) && el.getClientRects().length > 0 && el.tagName !== 'OPTION' && !el.closest('.sr-only'));
 /** The lines a text takes, and whether any part of it is cut off by its own box. */
 function drawn(element: Element) {
   const range = document.createRange();
@@ -132,7 +147,8 @@ function EmployeeRecords() {
     </div>
   );
 }
-const menuRow = () => document.querySelector<HTMLAnchorElement>('a[href="/admin/personnel"]');
+/** The menu's own row: the page's back links lead to the same address. */
+const menuRow = () => [...document.querySelectorAll<HTMLAnchorElement>('a[href="/admin/personnel"]')].find((link) => !link.closest('main')) ?? null;
 /** Opens the menu the way a person does: on a phone its button first, then the People module. */
 async function openMenu(locale: Locale, width: number) {
   if (width < 640) await act(async () => { fireEvent.click(document.querySelector<HTMLButtonElement>('.atelier-mobile-toggle, [data-mobile-navigation-toggle]')!); });
@@ -165,7 +181,7 @@ describe('the menu, the page title and the back links', () => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       expectWholeName(await openMenu(locale, width), NAME[locale], width);
       expect(menuRow()!.getAttribute('aria-current')).toBe('page');
-      if ((locale === 'en' || locale === 'ta') && (width >= 640 || !collapsed)) await picture(`menu-${collapsed ? 'collapsed' : 'open'}-${width}-${locale}`, screen.getByTestId('shell'));
+      if ((locale === 'en' || locale === 'ta') && (width >= 640 || !collapsed)) await picture(`menu-${collapsed ? 'collapsed' : 'open'}-${width}-${locale}`, locale);
     }
   }, 60_000);
 
@@ -207,7 +223,7 @@ function probationSettings() {
   const published = { id: id(2), settingKey: id(3), scope: 'standard', version: 1, state: 'published', name: 'Group standard', companyIds: [], data, publishedAt: AT, createdAt: AT, reason: null };
   const view = { canConfigure: true, truncated: false, members: [], groups: [{ id: id(1), name: 'Fictional People Ops' }], companies: [{ id: id(4), name: 'Contoh Retail Sdn Bhd', settingsVersion: 1, provenance: null, memberKey: null, current: true, data: null }], standard: { settingKey: id(3), scope: 'standard', name: 'Group standard', latestVersion: 1, latestState: 'published', published, draft: null }, companySettings: [] };
   const options = { businessGroups: [], grades: ['JG 12', 'JG 13'], companies: [{ id: id(4), name: 'Contoh Retail Sdn Bhd' }], users: [], departments: [], businessUnits: [] };
-  return <div className="v9-workspace probation"><SettingsScopeEditor {...({ view, options, selection: null, live: { live: 1, total: 1 } } as unknown as ComponentProps<typeof SettingsScopeEditor>)} /></div>;
+  return <div className="v9-workspace probation"><div className="pcg v9-stack"><SettingsScopeEditor {...({ view, options, selection: null, live: { live: 1, total: 1 } } as unknown as ComponentProps<typeof SettingsScopeEditor>)} /></div></div>;
 }
 function contractCase() {
   const hash = 'a'.repeat(64), period = { startOn: '2026-01-01', endOn: '2026-12-31' };
@@ -277,14 +293,14 @@ describe('the screens that name the page', () => {
       }
       expect(text).not.toMatch(/personnel management/i);
       // Whatever names the page stays inside the screen, or inside a part that scrolls (a wide table).
-      const naming = [...main.querySelectorAll('*')].filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes(NAME[locale])) && el.getClientRects().length > 0 && el.tagName !== 'OPTION');
-      expect(naming.length).toBeGreaterThan(0);
-      for (const el of naming) {
+      const named = naming(main, locale);
+      expect(named.length).toBeGreaterThan(0);
+      for (const el of named) {
         const seen = drawn(el);
         expect(seen.cut, el.textContent!).toBe(false);
         if (!scrolls(el)) expect(seen.rect.right, el.textContent!).toBeLessThanOrEqual(width + 0.5);
       }
-      if (pictured) await picture(`${item.name}-${width}-${locale}`, screen.getByTestId('shell'));
+      if (pictured) await picture(`${item.name}-${width}-${locale}`, locale);
     }
   }, 60_000);
 });
