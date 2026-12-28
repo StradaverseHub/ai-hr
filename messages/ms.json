@@ -15528,7 +15528,7 @@
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
         "orgChart": "Semua orang boleh membukanya. Anda melihat diri anda; pengurus barisan dan ketua jabatan juga melihat orang bawahan mereka; pentadbir HR melihat [[legalEntity.otherLower]] yang mereka tadbir.",
         "employeeMasterReports": "Memerlukan kebenaran laporan. Tanpanya, laporan tidak akan dijalankan.",
-        "apiBuilder": "Memerlukan kebenaran untuk melihat API Builder (Peranan dan Kumpulan Pengguna) dalam [[legalEntity.otherLower]] berkaitan; tiada sesiapa memilikinya semasa pemasangan. Menyediakan dan menjalankan memerlukan kebenaran untuk menyediakan dan menjalankan API Builder, dan meluluskan memerlukan kebenaran untuk meluluskan tindakan API Builder, dalam setiap [[legalEntity.oneLower]] tindakan itu."
+        "apiBuilder": "Memerlukan kebenaran untuk melihat API Builder (Peranan dan Kumpulan Pengguna) dalam [[legalEntity.otherLower]] berkaitan; secara lalai pentadbir HR dan Pentadbir Sistem. Menyediakan dan menjalankan memerlukan kebenaran untuk menyediakan dan menjalankan API Builder, dan meluluskan memerlukan kebenaran untuk meluluskan tindakan API Builder, dalam setiap [[legalEntity.oneLower]] tindakan itu."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak [[legalEntity.otherLower]]nya",
       "screen": {
@@ -37809,8 +37809,8 @@
         "probation": "Tetapkan Percubaan untuk semua [[legalEntity.otherLower]] yang layak. Seluruh pelanggan.",
         "supportTickets": "Baca, balas, tugaskan dan tutup tiket sokongan [[legalEntity.otherLower]] yang dipilih di Meja Sokongan. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai.",
         "workforceInsights": "Buka halaman kecekapan pasukan dalam AI Centre, yang membandingkan orangnya sebagai satu kumpulan dengan ejennya, dan tetapkan masa standardnya. Untuk seluruh kumpulan. Hanya pentadbir Sistem memilikinya secara lalai.",
-        "apiBuilder": "Lihat: lihat sambungan, tindakan dan sejarah larian bagi [[legalEntity.otherLower]] yang dipilih. Tambah, Edit dan Padam: sediakan sambungan dan rahsia log masuknya, bina tindakan, hantar ujian dan mulakan larian. Tiada sesiapa memilikinya secara lalai.",
-        "apiBuilderApproval": "Luluskan atau tolak sesuatu tindakan sebelum ia boleh menghantar data pekerja sebenar. Pelulus tidak boleh orang yang meminta atau yang terakhir mengubah tindakan itu. Tiada sesiapa memilikinya secara lalai."
+        "apiBuilder": "Lihat: lihat sambungan, tindakan dan sejarah larian bagi [[legalEntity.otherLower]] yang dipilih. Tambah, Edit dan Padam: sediakan sambungan dan rahsia log masuknya, bina tindakan, hantar ujian dan mulakan larian. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai.",
+        "apiBuilderApproval": "Luluskan atau tolak sesuatu tindakan sebelum ia boleh menghantar data pekerja sebenar. Pelulus tidak boleh orang yang meminta atau yang terakhir mengubah tindakan itu. Pentadbir HR dan Pentadbir Sistem mempunyainya secara lalai."
       }
     },
     "members": {

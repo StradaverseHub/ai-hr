@@ -1,3 +1,21 @@
+# API Builder for administrators (board 55958aa0, revision 1), 28 December 2026
+
+Reserve `10800_api_builder_administrator_access`, journal index `14200`, timestamp `1795495010800`, SQL SHA-256
+`a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf`. PROVISIONAL: chosen by the builder on 28 December 2026 above main `719f00bf02`, whose journal ends at
+`10780_overtime_claim_condition` (index `14180`), above every open pull request's claim, and above `10790` (held for board
+b0cdd1da and left unused). The release coordinator confirms or renumbers it at integration. A lower number arriving after a higher
+one is applied would be silently skipped, so nothing below 10800 may be installed after it. It needs `10660_api_builder` (its
+predecessor body of `app.access_install_defaults` is md5 checked) and must reach production in the same release as 10660, or
+before API Builder is used. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Data and one function, no table or rule change: the three API Builder permissions for every customer's System Administrators and
+HR Administrators roles (all companies; a member's own role scope narrows it), skipped where already held and never for a
+retired role; per customer that received them, a new access configuration revision and one system event
+(`access-configuration.api-builder-administrators-granted`); and `app.access_install_defaults` restated so a new customer's
+two roles receive them too. No timing evidence is needed: no read rule changes (the role-derived path is timed by
+`test/api-builder-10660-timing.test.ts`). No data script. This record carries no deployment authority.
+
 # OT Claimable Condition (board b0cdd1da, stage 1), 28 December 2026
 
 Reserve `10780_overtime_claim_condition`, journal index `14180`, timestamp `1795495010780`, SQL SHA-256

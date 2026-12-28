@@ -8,7 +8,7 @@ API Builder has three permissions, each granted for chosen companies in [Roles a
 - **Set up and run API Builder** adds, changes, tests, pauses and runs them. It needs See API Builder too.
 - **Approve API Builder actions** approves or rejects a version. It needs See API Builder too.
 
-Nobody has these permissions when AI-HR is installed, not even administrators: an administrator grants them on purpose. A connection or an action that lists several companies needs the permission in every one of them, and you see it only when you can see API Builder in all of them.
+System administrators and HR administrators have all three permissions from the start: System administrators for every company, HR administrators for the companies their role covers. Whoever manages Roles and User Groups (System administrators by default) can give them to other roles, take them away from the HR administrators role, or deny them to one person. Having all three never lets anyone approve their own change: the approver is always a second person. A connection or an action that lists several companies needs the permission in every one of them, and you see it only when you can see API Builder in all of them.
 
 ## Connections: where the data goes
 

@@ -183,8 +183,8 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'entra', href: '/admin/settings/entra', labelKey: 'nav.entra', guard: 'scopedAdmin', routes: ['/admin/settings/entra'], hasScopeNote: true },
   { screenKey: 'loginPresentation', href: '/admin/settings/login', labelKey: 'nav.loginPresentation', guard: 'scopedAdmin', routes: ['/admin/settings/login'], hasScopeNote: true },
   {screenKey:'emailTemplates',href:'/admin/settings/email-templates',labelKey:'nav.emailTemplates',guard:'scopedAdmin',routes:['/admin/settings/email-templates'],hasScopeNote:true},
-  // Board 4972accf — API Builder follows "View API actions" (integration.api_view, company scope; nobody holds it at
-  // installation), not a role: the pages read app.api_builder_company_ids and every write checks it again.
+  // Board 4972accf — API Builder follows "View API actions" (integration.api_view, company scope; System and HR
+  // Administrators hold it from installation, board 55958aa0), not a role: the pages read app.api_builder_company_ids and every write checks it again.
   {screenKey:'apiBuilder',href:'/admin/settings/api-builder',labelKey:'nav.apiBuilder',guard:'scopedSession',conditionalAccess:true,hasScopeNote:true,
    routes:['/admin/settings/api-builder','/admin/settings/api-builder/new','/admin/settings/api-builder/[id]','/admin/settings/api-builder/connections',
     '/admin/settings/api-builder/connections/new','/admin/settings/api-builder/connections/[id]','/admin/settings/api-builder/runs','/admin/settings/api-builder/runs/[id]']},

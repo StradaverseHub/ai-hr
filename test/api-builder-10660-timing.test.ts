@@ -11,8 +11,9 @@
  * runs per action with two batches each.
  *
  * Read as: a person granted "See API Builder" for the whole group (every row), a person granted it for one company
- * (only that company's single-company rows; never the group-wide ones), and the group administrator, who is not granted
- * it (no row: nobody holds the permission until an administrator grants it). Every plan is printed as one
+ * (only that company's single-company rows; never the group-wide ones), the group and one-company HR administrators,
+ * who hold it through the HR Administrators role since 10800 (board 55958aa0; the same rows, reached through the
+ * role-derived membership), and an employee without it (no row). Every plan is printed as one
  * `POLICY_TIMING_10660 {json}` line. All names are invented. */
 import {randomBytes,randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -31,14 +32,15 @@ const TABLES=['api_connection','api_connection_version','api_action','api_action
 type Table=(typeof TABLES)[number];
 const KEY:Record<Table,string>={api_connection:'id',api_connection_version:'id',api_action:'id',api_action_version:'id',api_run:'id',api_run_batch:"run_id::text||':'||batch_no"};
 
-let b:Base,fixture:ScaleFixture,groupViewer:SessionContext,singleViewer:SessionContext;
+let b:Base,fixture:ScaleFixture,groupViewer:SessionContext,singleViewer:SessionContext,employeeOnly:SessionContext;
 /** Row key → the company list of the row (or of its parent). */
 const scope=new Map<Table,Map<string,string[]>>();
 
-async function viewer(name:string,companyId:string|null):Promise<SessionContext>{
+async function viewer(name:string,companyId:string|null,granted=true):Promise<SessionContext>{
  const [person]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:`${randomUUID()}@fixture.test`}).returning({id:schema.person.id});
  const [u]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:`user_${randomUUID()}`,personId:person.id}).returning({id:schema.appUser.id});
  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:u.id,companyId:null,role:'employee'});
+ if(!granted)return {...await entitledCtx(b,['employee']),userId:u.id,personId:person.id,roles:['employee'],grants:[{role:'employee',companyId:null}]};
  const group=randomUUID();
  await owner.db.execute(sql`insert into access_group(id,tenant_id,name) values(${group}::uuid,${b.tenantId}::uuid,${name+' group'})`);
  await owner.db.execute(sql`insert into access_group_grant(tenant_id,group_id,capability_id) values(${b.tenantId}::uuid,${group}::uuid,'integration.api_view')`);
@@ -53,6 +55,7 @@ beforeAll(async()=>{
  expect(initialized,'the fixture tenant has its Access configuration installed').toBe(true);
  groupViewer=await viewer('Fictional Group Integration Viewer',null);
  singleViewer=await viewer('Fictional Single Integration Viewer',fixture.singleCompanyId);
+ employeeOnly=await viewer('Fictional Employee Without Integration',null,false);
  const author=b.adminUserId,lists=[...fixture.companyIds.map(c=>[c]),[...fixture.companyIds]];
  const arr=(ids:readonly string[])=>`{${ids.join(',')}}`;
  for(const [n,companies] of lists.entries()){
@@ -166,14 +169,32 @@ describe('10660 API Builder read rules at group scale (71 companies, one connect
   }
  },600_000);
 
- it('nobody holds the permission until it is granted: the group administrator reads no row, still in one bounded statement',async()=>{
+ it('55958aa0: HR Administrators hold it through their role, the group one for every row and the one-company one for its own, in one bounded statement',async()=>{
   for(const table of TABLES){
-   const observed=await observeStatements(()=>readAll(fixture.personas.group,table));
+   for(const [label,ctx,companyIds] of [
+    ['group HR administrator through the role',fixture.personas.group,fixture.companyIds],
+    ['one-company HR administrator through the role',fixture.personas.single,[fixture.singleCompanyId]],
+   ] as [string,SessionContext,readonly string[]][]){
+    const observed=await observeStatements(()=>readAll(ctx,table));
+    const expected=expectedFor(table,companyIds);
+    expect(expected.length,`${table} | ${label}: non-vacuous`).toBeGreaterThan(0);
+    expect([...observed.result].sort(),`${table} | ${label}`).toEqual(expected);
+    const {identity,statement}=statementOf(observed,new RegExp(`from public\\.${table}\\b`,'i'));
+    const explained=await explainWarm(identity,statement);
+    expect(explained.plan['Actual Rows'],label).toBe(expected.length);
+    expectBounded(`${table} | ${label}`,table,explained);
+   }
+  }
+ },600_000);
+
+ it('a person without the permission reads no row, still in one bounded statement',async()=>{
+  for(const table of TABLES){
+   const observed=await observeStatements(()=>readAll(employeeOnly,table));
    expect(observed.result,table).toEqual([]);
    const {identity,statement}=statementOf(observed,new RegExp(`from public\\.${table}\\b`,'i'));
    const explained=await explainWarm(identity,statement);
    expect(explained.plan['Actual Rows']).toBe(0);
-   expectBounded(`${table} | group administrator without the permission`,table,explained);
+   expectBounded(`${table} | employee without the permission`,table,explained);
   }
  },300_000);
 });

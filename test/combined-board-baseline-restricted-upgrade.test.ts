@@ -387,6 +387,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14170,version:'7',when:1795495010770,tag:'10770_movement_replace_postings',breakpoints:true},
  // 28 Dec 2026 (board b0cdd1da stage 1, 10780, PROVISIONAL) — OT Claimable Condition: overtime_claim_template, its versions and their salary range, and overtime_claim_decision, with their rules, guards and readers. Additive.
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
+ // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
+ {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -861,7 +863,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.reward_branch_legacy':()=>['recorded_at'],
     // 10150 (132ddc4b) grants "Answer support tickets" to each administrator group with a fresh grant id at the time it ran.
     // 10280 (AI-native P1-7) grants "Workforce insights" the same way, to each System administrator group.
-    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'?['id','created_at']:[],
+    // 10800 (55958aa0) grants the three API Builder permissions the same way, to each System and HR administrator group,
+    // and per customer records one system event (fresh id, the time it ran, so its chain hash) and a fresh revision.
+    'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'||String(row.capability_id).startsWith('integration.')?['id','created_at']:[],
+    'public.domain_event':row=>row.event_type==='access-configuration.api-builder-administrators-granted'?['id','occurred_at','hash']:[],
+    'public.access_configuration':()=>['revision','updated_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];
