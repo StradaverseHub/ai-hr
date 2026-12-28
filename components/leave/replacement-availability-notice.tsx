@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * r219 (7966ee35) — "Replacement Leave in Lieu Option Not Available", answered on the screen.
  *
@@ -10,18 +8,20 @@
  * whole of what anyone could learn. The reporter turned every Leave config switch on, twice, against a
  * cause that sits ABOVE Leave config and could not be reached from there.
  *
- * ONE COMPONENT FOR BOTH AUDIENCES, and that is load-bearing rather than a convenience: the employee and
- * the HR admin looking at that employee must be told the same cause. Two `if` ladders over one object is
- * how `no_eligibility_match` (8ebf77ae) came to have an admin panel and an employee panel describing one
- * configuration two different ways. `audience` selects only the SUBJECT of the sentence ("you" / "this
- * employee"), never which cause is named.
+ * ONE COMPONENT FOR EVERY READER, and that is load-bearing rather than a convenience: two `if` ladders over
+ * one object is how `no_eligibility_match` (8ebf77ae) came to have an admin panel and an employee panel
+ * describing one configuration two different ways. The reader selects how a cause is SAID, never which cause
+ * is named: an employee reads what to do in one plain sentence (2af612d5), the same person when they also
+ * administer that setting reads which control to use and gets a link to it, and HR on Employee Balances reads
+ * the cause and where it is put right.
+ *
+ * NOT A CLIENT COMPONENT. Both callers are server pages, so only the finished sentence reaches the browser: what an
+ * employee is not told on the screen is not in the page behind it either.
  *
  * ⚠️ THE CONTROLS ARE NAMED FROM THE CONFIG SCREEN'S OWN VOCABULARY, NEVER RETYPED. A sentence telling an
  * administrator to switch something on is worthless if it calls that switch something the screen does not.
- * The switch captions and the menu path are interpolated from the keys the settings screen and the sidebar
- * actually render (`admin.replacementLeave.*`, `nav.*`) — the same discipline r212 applied to the
- * eligibility axis names, and minting a second set of names under this namespace is how r127 shipped a
- * screen that rendered entirely through `MISSING_MESSAGE` behind a green 200.
+ * The captions and the menu path are interpolated from the keys Replacement Credit Configuration and the
+ * sidebar actually render (`admin.replacementCreditConfig.*`, `admin.replacementLeave.*`, `nav.*`).
  *
  * NOTHING IS RE-DERIVED HERE. The verdict arrives already decided as plain serialisable data; this file
  * maps a reason to a sentence and paints a box. It renders NULL when there is nothing to say, so a caller
@@ -33,8 +33,10 @@
  *
  * Substrate: read-only presentation → NO DomainEvent. // substrate: read-only, no event
  */
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Info } from 'lucide-react';
+import { btnGhost } from '@/components/ui';
 import {
   REPLACEMENT_CONSENT_NOTICE,
   REPLACEMENT_NOTICE_COPY,
@@ -47,19 +49,26 @@ export type ReplacementNoticeAudience = 'self' | 'admin';
 export function ReplacementAvailabilityNotice({
   availability,
   audience,
+  setting = null,
+  refused = false,
 }: {
   /**
-   * The already-resolved verdict. Deliberately structural rather than the service's own type: this is a
-   * client component and `packs/leave/service` drags in `db/client`, so the shape is restated while the
-   * REASON union is imported from `lib/replacement-availability` — the same module the service types its
-   * own `reason` from, so the two cannot drift apart without failing to typecheck.
+   * The already-resolved verdict. Structural rather than the service's own type, so a screen can add a cause of its own;
+   * the REASON union is imported from `lib/replacement-availability`, the module the service types its own `reason` from,
+   * so the two cannot drift apart without failing to typecheck.
    */
   availability: { allowed: boolean; reason?: ReplacementNoticeReason; requiresFirstScheduleConsent?: boolean };
   audience: ReplacementNoticeAudience;
+  /** Only for somebody who can change the setting behind the reason, as the server decided it
+   *  (lib/replacement-credit-config-access.ts): the address that opens it, and the company it is set for. */
+  setting?: { href: string; company: string } | null;
+  /** The employee has just sent a request and this is why it was not taken: said at once, not when convenient. */
+  refused?: boolean;
 }) {
   const t = useTranslations('replacementRequest');
   // The settings screen's own captions and the sidebar's own path. See the header: these are read, never
   // retyped, so a renamed switch renames itself inside every sentence that points at it.
+  const tConfig = useTranslations('admin.replacementCreditConfig');
   const tPolicy = useTranslations('admin.replacementLeave');
   const tNav = useTranslations('nav');
   const controls = {
@@ -67,10 +76,11 @@ export function ReplacementAvailabilityNotice({
     // of Leave Credit). Both halves are the rail's and the card's own labels, so the sentence reads the path to click.
     config: `${tNav('moduleLeave')} › ${tNav('leaveSettings')}`,
     screen: tNav('replacementCreditConfig'),
-    enableSwitch: tPolicy('enabledLabel'),
-    requestSwitch: tPolicy('employeeRequestLabel'),
+    startButton: tConfig('start'),
+    requestSwitch: tConfig('requestsSwitch'),
+    selectButton: tConfig('selectButton'),
+    eligibilitySection: tConfig('requestsTitle'),
     allowSwitch: tPolicy('allowEligibleLabel'),
-    eligibilitySection: tPolicy('eligibilityTitle'),
   };
 
   // ALLOWED — one thing may still be worth saying, and only one. An employee inside the First Schedule
@@ -104,14 +114,25 @@ export function ReplacementAvailabilityNotice({
   const reason = availability.reason;
   if (!reason) return null;
   const copy = REPLACEMENT_NOTICE_COPY[reason];
+  const admin = audience === 'admin';
+  const manage = !admin && setting && copy.bodyManage ? { body: copy.bodyManage, ...setting } : null;
 
   return (
     <div
-      role="status"
-      className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+      role={refused ? 'alert' : 'status'}
+      className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
     >
-      <p className="font-medium">{t(copy.title, controls)}</p>
-      <p className="mt-0.5">{t(audience === 'admin' && copy.bodyAdmin ? copy.bodyAdmin : copy.body, controls)}</p>
+      <div className="min-w-0">
+        <p className="font-medium">{t((admin && copy.titleAdmin) || copy.title, controls)}</p>
+        <p className="mt-0.5">
+          {manage ? t(manage.body, { ...controls, company: manage.company }) : t((admin && copy.bodyAdmin) || copy.body, controls)}
+        </p>
+      </div>
+      {manage && (
+        <Link href={manage.href} className={`${btnGhost} shrink-0 border-amber-400 bg-background text-foreground dark:border-amber-700`} data-testid="replacement-open-setting">
+          {t('unavailable.openSetting')}
+        </Link>
+      )}
     </div>
   );
 }

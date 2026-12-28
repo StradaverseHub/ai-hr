@@ -1,9 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 
 import { requireAdmin, requireModule } from '@/lib/authz';
-import { getScopeIds } from '@/lib/scope';
+import { replacementCreditConfigCompanies } from '@/lib/replacement-credit-config-access';
 import { resolveCompaniesFilter } from '@/lib/company-filter';
-import { adminCompanies, listDepartments, listJobGrades } from '@/core/read';
+import { listDepartments, listJobGrades } from '@/core/read';
 import { listBusinessUnits, listPositions } from '@/core/admin';
 import { listAllProfileOptions } from '@/core/profile-options';
 import { listLocationChoices } from '@/core/location';
@@ -58,9 +58,7 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
     );
 
   const { company: asked } = await searchParams;
-  const managed = await adminCompanies(s);
-  const scopeIds = await getScopeIds(managed.map((c) => c.id));
-  const companies = managed.filter((c) => scopeIds.includes(c.id));
+  const companies = await replacementCreditConfigCompanies(s);
   const chosen = resolveCompaniesFilter(asked, companies.map((c) => c.id));
   const company = companies.find((c) => c.id === chosen[0]);
   if (!company) {

@@ -7,13 +7,14 @@ import { viewerEmployment } from '@/lib/viewer';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { REPLACEMENT_ADD_ON_OFF, REPLACEMENT_NO_LEAVE_TYPE } from '@/lib/replacement-availability';
 import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
+import { replacementCreditSettingHref } from '@/lib/replacement-credit-config-access';
 import { listLeaveTypes } from '@/core/read';
 import { pickReplacementLeaveType } from '@/core/ess-view';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { ownCreditScreenFacts } from '@/core/own-leave-screens';
 import { leaveCreditOfferForEmployment, listOwnLeaveCreditHistory, replacementRequestAvailability } from '@/packs/leave/service';
 import { ExportDownloadLink } from '@/components/export-download-link';
-import { Card, ErrorBanner, PageHeader, btnGhost, pagerPageNumCls, pagerPageNumCurrentCls, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
+import { Card, ErrorBanner, PageHeader, btnGhost, pagerPageNumCls, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
 import { ReplacementAvailabilityNotice } from '@/components/leave/replacement-availability-notice';
 import { ReplacementLeaveRequestDialog } from '@/components/leave/replacement-leave-request-dialog';
 import { CreditFilterPanel, CreditRequestTable } from '@/components/leave/leave-credit-history';
@@ -36,7 +37,7 @@ import { cancelLeaveCreditRequestAction, leaveCreditClaimReviewAction, leaveCred
 /**
  * c507f512 · 2af612d5 · LEAVE › MINE › REPLACEMENT CREDIT REQUEST (`/leave/credit`).
  *
- * One screen for everything about being credited for a day worked: the Request Credit button, one row per date worked of
+ * One screen for everything about being credited for a day worked: the Apply Credit button, one row per date worked of
  * each request with what was asked and what was credited, and one row for every credit HR added or took back. The tabs
  * count and list requests by approval status; an adjustment has no approval status, so it is under All only.
  *
@@ -57,8 +58,13 @@ import { cancelLeaveCreditRequestAction, leaveCreditClaimReviewAction, leaveCred
  * Everybody with an employee record is asked the same two questions about their own work, an HR administrator included
  * (revision 5, decision D1): does the server say this employee may ask today, and has the company a Replacement Leave type
  * to credit. Where either answer is no, a notice always says why (revision 5: also for a company with no such type, which
- * r219 left unexplained). Hiding the button is a courtesy: `submitReplacementLeaveRequest` asks every question again. The
- * rows stay readable when the add-on is off; only the button goes.
+ * r219 left unexplained). It is one plain sentence without a settings path, and somebody who can change the setting for this
+ * company also gets a link that opens it (2af612d5). Hiding the button is a courtesy: `submitReplacementLeaveRequest` asks
+ * every question again. The rows stay readable when the add-on is off; only the button goes.
+ *
+ * ── NOTHING MOVES WHEN A FILTER IS APPLIED (2af612d5) ───────────────────────────────────────────────────
+ * The pages are under the list, Export keeps its place when there is nothing to export, and what is wrong with the two
+ * dates is said where the list would be. Apply Credit is the only filled button.
  */
 export default async function ReplacementCreditRequestPage({
   searchParams,
@@ -71,6 +77,8 @@ export default async function ReplacementCreditRequestPage({
   ]);
   const today = todayInKualaLumpur();
   const error = typeof sp.error === 'string' ? sp.error : undefined;
+  /** A request was refused because this employee may no longer ask (actions.ts). The notice below says why. */
+  const refused = sp.refused === '1';
 
   const me = await viewerEmployment(session);
   if (!me) {
@@ -102,6 +110,8 @@ export default async function ReplacementCreditRequestPage({
   const notice = !request ? REPLACEMENT_ADD_ON_OFF
     : request.availability.allowed && !replacementType ? REPLACEMENT_NO_LEAVE_TYPE
     : request.availability;
+  const settingHref = notice.allowed ? null : await replacementCreditSettingHref(session, { companyId: me.companyId, reason: notice.reason });
+  const mayApply = request?.availability.allowed && replacementType != null;
 
   const q = parseCreditRequestQuery(sp);
   const all = creditRequestRows(lines, facts);
@@ -134,6 +144,7 @@ export default async function ReplacementCreditRequestPage({
   return (
     <div className="w-full min-w-0 space-y-4">
       <PageHeader
+        wideActions
         title={t('title')}
         description={
           <>
@@ -145,14 +156,21 @@ export default async function ReplacementCreditRequestPage({
           </>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {rows.length > 0 && (
+          // On a phone Apply Credit comes first and is as wide as the page; beside the title it is the last button.
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
+            {rows.length > 0 ? (
               <ExportDownloadLink href={exportHref} className={btnGhost} data-testid="lch-export">
                 <Download className="size-4" aria-hidden />
                 {t('export')}
               </ExportDownloadLink>
-            )}
-            {request?.availability.allowed && replacementType != null && (
+            ) : all.length > 0 ? (
+              // A filter that matches nothing has nothing to export. The button keeps its place, so nothing beside it moves.
+              <button type="button" disabled className={`${btnGhost} opacity-50`} data-testid="lch-export-none">
+                <Download className="size-4" aria-hidden />
+                {t('export')}
+              </button>
+            ) : null}
+            {mayApply && (
               <ReplacementLeaveRequestDialog
                 replacementType={{ id: replacementType.id, name: replacementType.name }}
                 submitAction={submitLeaveCreditRequestAction}
@@ -173,7 +191,12 @@ export default async function ReplacementCreditRequestPage({
         }
       />
 
-      {notice && <ReplacementAvailabilityNotice availability={notice} audience="self" />}
+      <ReplacementAvailabilityNotice
+        availability={notice}
+        audience="self"
+        setting={settingHref ? { href: settingHref, company: me.company } : null}
+        refused={refused}
+      />
       {error && <ErrorBanner message={error} />}
 
       <Card className="space-y-3 p-4">
@@ -232,53 +255,16 @@ export default async function ReplacementCreditRequestPage({
             testId="lch-filter-form"
           />
         </CreditFilterPanel>
-        {datesReversed && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400" data-testid="lch-dates-reversed">
-            {t('filters.datesReversed')}
-          </p>
-        )}
       </Card>
 
       <Card className="overflow-hidden p-0">
-        {/* Rows per page, position, and the page steps — the shared pager's look and words, with the three
-            sizes the reporter asked for (the shared <Pager> offers 25 / 50 / 100 / 200 / All). */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3" data-testid="lch-pager">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{tPage('rowsPerPage')}</span>
-            <span className="inline-flex overflow-hidden rounded-md border border-border">
-              {CREDIT_REQUEST_PAGE_SIZES.map((n) => (
-                <Link
-                  key={n}
-                  href={href({ size: n, page: 0 })}
-                  aria-current={n === q.size ? 'true' : undefined}
-                  className={`min-w-9 px-2 py-1 text-center tabular-nums ${n === q.size ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'}`}
-                >
-                  {n}
-                </Link>
-              ))}
-            </span>
-          </div>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {from > 0 ? tPage('range', { from, to, total: rows.length }) : tPage('rangeEmpty', { total: rows.length })}
-          </span>
-          <div className="flex items-center gap-2 text-sm">
-            {page > 0 ? <Link href={href({ page: 0 })} className={pagerStepCls}>{tPage('first')}</Link> : <span className={pagerStepMutedCls}>{tPage('first')}</span>}
-            {page > 0 ? <Link href={href({ page: page - 1 })} className={pagerStepCls}>{tPage('previous')}</Link> : <span className={pagerStepMutedCls}>{tPage('previous')}</span>}
-            {pageNums.map((n) =>
-              n === page ? (
-                <span key={n} aria-current="page" className={pagerPageNumCurrentCls}>{n + 1}</span>
-              ) : (
-                <Link key={n} href={href({ page: n })} aria-label={tPage('pageNumber', { n: n + 1 })} className={pagerPageNumCls}>{n + 1}</Link>
-              ),
-            )}
-            {page < lastPage ? <Link href={href({ page: page + 1 })} className={pagerStepCls}>{tPage('next')}</Link> : <span className={pagerStepMutedCls}>{tPage('next')}</span>}
-            {page < lastPage ? <Link href={href({ page: lastPage })} className={pagerStepCls}>{tPage('last')}</Link> : <span className={pagerStepMutedCls}>{tPage('last')}</span>}
-          </div>
-        </div>
-
-        {pageRows.length === 0 ? (
+        {datesReversed ? (
+          <p role="alert" className="p-6 text-sm text-red-700 dark:text-red-400" data-testid="lch-dates-reversed">
+            {t('filters.datesReversed')}
+          </p>
+        ) : pageRows.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground" data-testid="lch-empty">
-            {isCreditRequestFiltered(q.filters) ? t('emptyFiltered') : t('empty')}
+            {isCreditRequestFiltered(q.filters) ? t('emptyFiltered') : mayApply ? `${t('empty')} ${t('emptyHint', { button: tRequest('trigger') })}` : t('empty')}
           </p>
         ) : (
           <CreditRequestTable
@@ -288,6 +274,45 @@ export default async function ReplacementCreditRequestPage({
             cancelAction={cancelLeaveCreditRequestAction}
             back={creditRequestParams(view).toString()}
           />
+        )}
+
+        {/* Rows per page, position, and the page steps, under the list — the shared pager's words, with the three sizes the
+            reporter asked for (the shared <Pager> offers 25 / 50 / 100 / 200 / All). What is chosen is tinted, not filled:
+            Apply Credit is the one filled button of this screen (2af612d5). An employee with no records has no pages. */}
+        {all.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3" data-testid="lch-pager">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>{tPage('rowsPerPage')}</span>
+              <span className="inline-flex overflow-hidden rounded-md border border-border">
+                {CREDIT_REQUEST_PAGE_SIZES.map((n) => (
+                  <Link
+                    key={n}
+                    href={href({ size: n, page: 0 })}
+                    aria-current={n === q.size ? 'true' : undefined}
+                    className={`min-w-9 px-2 py-1 text-center tabular-nums ${n === q.size ? 'bg-primary/10 font-semibold text-foreground' : 'text-foreground hover:bg-muted'}`}
+                  >
+                    {n}
+                  </Link>
+                ))}
+              </span>
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {from > 0 ? tPage('range', { from, to, total: rows.length }) : tPage('rangeEmpty', { total: rows.length })}
+            </span>
+            <div className="flex items-center gap-2 text-sm">
+              {page > 0 ? <Link href={href({ page: 0 })} className={pagerStepCls}>{tPage('first')}</Link> : <span className={pagerStepMutedCls}>{tPage('first')}</span>}
+              {page > 0 ? <Link href={href({ page: page - 1 })} className={pagerStepCls}>{tPage('previous')}</Link> : <span className={pagerStepMutedCls}>{tPage('previous')}</span>}
+              {pageNums.map((n) =>
+                n === page ? (
+                  <span key={n} aria-current="page" className={`${pagerPageNumCls} bg-primary/10 font-semibold`}>{n + 1}</span>
+                ) : (
+                  <Link key={n} href={href({ page: n })} aria-label={tPage('pageNumber', { n: n + 1 })} className={pagerPageNumCls}>{n + 1}</Link>
+                ),
+              )}
+              {page < lastPage ? <Link href={href({ page: page + 1 })} className={pagerStepCls}>{tPage('next')}</Link> : <span className={pagerStepMutedCls}>{tPage('next')}</span>}
+              {page < lastPage ? <Link href={href({ page: lastPage })} className={pagerStepCls}>{tPage('last')}</Link> : <span className={pagerStepMutedCls}>{tPage('last')}</span>}
+            </div>
+          </div>
         )}
       </Card>
       <p className="text-xs text-muted-foreground" data-testid="lch-footnote">{t('footnote')}</p>

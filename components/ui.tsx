@@ -151,11 +151,14 @@ export function PageHeader({
   title,
   description,
   actions,
+  wideActions = false,
   back,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  /** On a phone the actions stand under the title and may be as wide as the page. */
+  wideActions?: boolean;
   back?: { href: string; label: string };
 }) {
   return (
@@ -173,7 +176,7 @@ export function PageHeader({
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className={cn('flex max-w-full shrink-0 flex-wrap items-center gap-2', wideActions && 'max-sm:w-full')}>{actions}</div>}
       </div>
     </div>
   );

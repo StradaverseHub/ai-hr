@@ -566,7 +566,7 @@ function Sections({ companies: given, onUnsaved }: { companies: ReplacementCredi
           <div className="mt-3 max-h-[45dvh] space-y-3 overflow-y-auto text-sm" tabIndex={0} role="group" aria-label={t('saveSeveralTitle', { count: companies.length })} data-testid="replacement-credit-plan">
             {asking.plan.map((line) => (
               <div key={line.field}>
-                <p className="font-medium text-foreground">{t('saveBecomes', { setting: line.field === 'employeeRequestEnabled' ? t('requestsSwitch') : labelOf(line.field), value: valueOf(line.field, line.to) })}</p>
+                <p className="font-medium text-foreground">{t('saveBecomes', { setting: labelOf(line.field), value: valueOf(line.field, line.to) })}</p>
                 <ul className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">
                   {line.companies.map((c) => {
                     const values = { company: c.name, value: valueOf(line.field, c.from) };
