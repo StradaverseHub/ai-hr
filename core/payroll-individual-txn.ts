@@ -60,6 +60,7 @@ import { settingEnabled } from './entitlements';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { collectingRun } from '../lib/payroll-collecting-run';
 import {lockNativePayrollPeriodsTx,lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
+import {attendanceLineKind,AttendanceLineReadOnlyError} from '../lib/attendance-deduction';
 
 const money = (v: number) => Number(v).toFixed(2);
 
@@ -764,6 +765,8 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
         pricingRef: payrollIndividualTxn.pricingRef,
         notes: payrollIndividualTxn.notes,
         intendedCycleId: payrollIndividualTxn.intendedCycleId,
+        source: payrollIndividualTxn.source,
+        sourceRef: payrollIndividualTxn.sourceRef,
         batchStatus: payrollBatch.status,
       })
       .from(payrollIndividualTxn)
@@ -772,7 +775,7 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
       .limit(1);
     if (!row) return null;
     // The reference itself (a rule hash or a formula revision) does not cross to the screen; only the entry style.
-    const { batchStatus, pricingRef, ...rest } = row;
+    const { batchStatus, pricingRef, source, sourceRef, ...rest } = row;
     return {
       ...rest,
       entry: (row.pricingSource === 'pay_item_rule' ? profileDailyRateEntryOf(pricingRef) : null) ?? 'lump',
@@ -780,7 +783,8 @@ export function getIndividualTxn(ctx: SessionContext, p: { id: string }): Promis
       // (loadWritableBatch throws otherwise). Anything else — a closed run, or a status this build does not
       // know — is reported as not editable, because the mistake that matters is offering an edit the
       // service will refuse.
-      editable: row.batchId == null || isWritableBatchStatus(batchStatus),
+      // 9f9e4adb — a line payroll wrote from attendance is never edited here, whatever its run.
+      editable: attendanceLineKind({ source, sourceRef }) === null && (row.batchId == null || isWritableBatchStatus(batchStatus)),
       /** 49e7e0a2 — true when saving this edit will make a PROCESSED run's figures stale. The screen warns
        *  on it; the service marks the run for recalculation either way. */
       recalcOnEdit: batchStatus === 'processed',
@@ -1293,6 +1297,8 @@ export async function createIndividualTxnsBulkTx(
       if (r.unit != null && !isTxnUnit(r.unit)) throw new InvalidTxnUnitError(r.unit);
       // 4e403268 — validated with the same shape as `unit` above. Null is legal and means hand-keyed.
       if (r.source != null && !isTxnSource(r.source)) throw new InvalidTxnSourceError(r.source);
+      // 9f9e4adb — only payroll itself writes these lines (packs/payroll/attendance-deduction.ts).
+      if (attendanceLineKind(r)) throw new AttendanceLineReadOnlyError();
       assertTransactionDate(r.txnDate);
       if (r.calculationMethod!=='formula' && !(r.amount > 0)) throw new AmountNotPositiveError(r.amount); // C6 — magnitude semantics, all 5 kinds
       // Duplicate-record validation: reject a byte-for-byte identical row within the same submission (the
@@ -1784,6 +1790,8 @@ async function lockIndividualTxnForWrite(tx:Tx,ctx:SessionContext,id:string){
  if(nominee.batchId)await loadWritableBatch(tx,nominee.batchId);
  const [current]=await read().for('update');
  if(!current||current.batchId!==nominee.batchId||current.companyId!==nominee.companyId||current.payPeriod!==nominee.payPeriod)throw new TxnNotFoundError(id);
+ // 9f9e4adb (D4) — payroll wrote this line from attendance: it is corrected in attendance, whoever asks to change or delete it.
+ if(attendanceLineKind(current))throw new AttendanceLineReadOnlyError();
  return current;
 }
 
@@ -1833,6 +1841,7 @@ export async function deleteImportedIndividualTxnsTx(
   tx: Tx, ctx: SessionContext, rows: readonly (typeof payrollIndividualTxn.$inferSelect)[],
 ): Promise<void> {
   if (rows.length === 0) return;
+  if (rows.some(attendanceLineKind)) throw new AttendanceLineReadOnlyError(); // 9f9e4adb — no import wrote such a line
   const batchIds = [...new Set(rows.map((row) => row.batchId).filter((id): id is string => id != null))].sort();
   const batches = batchIds.length === 0 ? [] : await tx
     .select({ id: payrollBatch.id, status: payrollBatch.status })

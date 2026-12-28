@@ -284,6 +284,7 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   { table: 'pay_period', column: 'company_id', disposition: 'payroll', note: 'A payroll period opened or closed for the company.' },
   { table: 'pcb_payment', column: 'company_id', disposition: 'payroll', note: 'A recorded PCB tax payment to LHDN. Money that has left the company.' },
   { table: 'payroll_individual_txn', column: 'company_id', disposition: 'payroll', note: 'A one-off payroll transaction keyed for an employee.' },
+  { table: 'payroll_attendance_deduction_day', column: 'company_id', disposition: 'payroll', note: 'A date behind a Late In, Early Out or Absent deduction (9f9e4adb, 10890): it explains a payroll transaction and stays with the paying company.' },
   { table: 'statutory_report', column: 'company_id', disposition: 'payroll', note: 'A generated or filed statutory report (EPF, SOCSO, EIS, PCB, EA). A filing is evidence.' },
   { table: 'back_pay_run', column: 'company_id', disposition: 'payroll', note: 'A back-pay run against a past period.' },
 
@@ -542,6 +543,7 @@ export const COMPANY_CONFIG_DEPENDENTS: readonly CompanyConfigDependent[] = [
   {table:'attendance_clock_policy_revision',column:'rule_id',references:'attendance_rule',effect:'blocks',existsFunction:'app.attendance_clock_rule_company_in_use',note:'A dated clock policy retains the exact Schedule Group, including legacy company-owned groups.'},
   {table:'attendance_group_policy_revision',column:'rule_id',references:'attendance_rule',effect:'blocks',existsFunction:'app.attendance_policy_rule_company_in_use',note:'Immutable policy revisions retain their Schedule Group independently of current employment visibility.'},
   { table: 'attendance_exception_revision', column: 'rule_id', references: 'attendance_rule', effect: 'blocks', note: 'Immutable exception-policy revisions retain their Schedule Group.' },
+  { table: 'attendance_deduction_revision', column: 'rule_id', references: 'attendance_rule', effect: 'blocks', note: 'Saved payroll deduction settings (9f9e4adb, 10890) are append only and explain earlier deductions, so they retain their Schedule Group.' },
   { table: 'overtime_pattern', column: 'legacy_rule_id', references: 'attendance_rule', effect: 'blocks', note: 'The live bridge into retained legacy overtime history must be removed through the unused Schedule Group owner, not company cascade.' },
   { table: 'overtime_pattern_legacy_binding', column: 'rule_id', references: 'attendance_rule', effect: 'blocks', note: 'A retained overtime compatibility binding must not be silently detached by cascading company setup.' },
   { table: 'attendance_day_adjustment', column: 'shift_id', references: 'shift', effect: 'blocks', note: 'An audited date correction retains its selected shift. Company setup deletion must not erase another employment’s dated attendance basis.' },

@@ -17,6 +17,8 @@
  "assertReviewedPayrollScopeCompanyTx",
  "assertTransactionDate",
  "assertTxnDatesWithinEmploymentTx",
+ "attendanceDeductionItemsTx",
+ "attendanceDeductionLines",
  "bindPayFormulaRuleTx",
  "calendarWindowFor",
  "capturePayrollProcessingInputsTx",

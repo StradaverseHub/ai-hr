@@ -71,6 +71,27 @@ A change adds a version and applies to new applications only; approval and payro
 
 **Applications** shows which template and version decided each request. **Not recorded** means that it was filed before this check existed. Employees and managers never see the template, its conditions or the salary range. Only an administrator of every company of a template can change it; a template for all companies needs a group-wide HR administrator. Up to 100 templates can be active.
 
+## Deduct pay for Late In, Early Out and Absent
+
+Have these deductions checked against employment law before you switch them on. Nothing is deducted until you save a pay item here.
+
+Open [Schedule](/admin/attendance/schedule), edit a Schedule Group and choose **Attendance**. The settings of the Standard group also apply to every employee who has no Schedule Group.
+
+1. Under **Payroll Deduction**, choose the **Deduction Pay Item** and the **Deduction Method**: **Late In Only**, **Early Out Only** or **Late In + Early Out**. The list has only deduction items that can work out an amount from minutes. Leave it empty for no deduction.
+2. Under **Absent Deduction**, tick **Deduct Salary for Absent** and choose the **Absent Deduction Pay Item**. A working day with no clocking and no approved leave counts as one absent day, also when it is a half working day.
+3. Set **Applies from**. It is today or later; attendance before it is not deducted by these settings. Then save the section.
+
+The deduction uses the actual late and early minutes after the group's grace, not the minutes of the **Late in and early out** table. When the regular monthly payroll is processed, the minutes and absent days of the attendance period are added up and written as one line for each kind on [Individual Transaction](/payroll/transactions/individual). The pay item works out the amount on the total.
+
+Nobody is charged twice:
+
+- Minutes covered by approved half-day or hourly leave are not deducted, and neither are late minutes that were already taken from overtime.
+- Employees exempted by the group's **Exception Setting** are not deducted.
+- If the Payroll Policy already deducts absence days, that continues and no Absent line is added.
+- Employees paid by the hour get no line. Employees paid by the day get no Absent line.
+
+A change of the setting never changes payroll that is closed or already processed. Processing an open month again uses the setting that was in force on each day.
+
 ## Payroll handoff
 
 Review planned overtime, actual attendance and approval results before consolidating attendance into payroll. Corrected attendance and approved overtime are inputs; payroll processing and review remain explicit actions.

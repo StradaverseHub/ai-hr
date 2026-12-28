@@ -9339,6 +9339,13 @@
       "when": 1795495010880,
       "tag": "10880_leave_type_approval_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 14290,
+      "version": "7",
+      "when": 1795495010890,
+      "tag": "10890_attendance_payroll_deduction",
+      "breakpoints": true
     }
   ]
 }

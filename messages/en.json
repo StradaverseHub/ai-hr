@@ -9148,6 +9148,7 @@
         "cycleUnavailable": "Pay cycle unavailable",
         "dateOutOfPeriod": "The transaction date is outside the selected pay-period month.",
         "notDraft": "This payroll run is closed, so its transactions can no longer be changed.",
+        "attendanceLineReadOnly": "This line comes from attendance and cannot be changed here. Correct the attendance record, then process payroll again.",
         "kindLabel": {
           "earning": "Earning",
           "deduction": "Deduction",
@@ -10172,7 +10173,8 @@
         "EMPTY_SELECTION": "No employees from the explicit selection belong to this [[legalEntity.oneLower]] for the selected period. No whole-[[legalEntity.oneLower]] run was created.",
         "INVALID_SELECTION": "The employee selection is stale or outside the selected [[legalEntity.otherLower]] and period. Review the selection; no run was created.",
         "DRAFT_REQUIRES_REGULAR": "Save as draft requires an active Regular payroll cycle.",
-        "OVERTIME_LIMIT": "The overtime above the monthly limit cannot be paid as it is set up"
+        "OVERTIME_LIMIT": "The overtime above the monthly limit cannot be paid as it is set up",
+        "ATTENDANCE_DEDUCTION": "An attendance deduction could not be worked out"
       },
       "resumeStep1Note": "You are reviewing a draft payroll process. Its [[legalEntity.oneLower]], pay period and payroll cycle are fixed — continue to review or amend the employee selection. To change the period or [[legalEntity.oneLower]], delete this draft from the Payroll Process listing and create a new run.",
       "stepValidation": "Payroll Validation",
@@ -13595,6 +13597,39 @@
         "dayLength": "Overtime above the monthly limit is paid under {item}, which is priced by the day, but the Overtime Pattern does not say how many minutes one working day has. Give the pay item a rate per hour, or complete the Overtime Pattern and recalculate the attendance, then try again.",
         "floor": "The overtime of {employee} on {date} is below the legal minimum: part of it is above the monthly limit and {item} pays too little for it. Review the rate of that pay item, then try again.",
         "changed": "The hours above the monthly overtime limit changed after this run was processed, for {n, plural, one {# employee} other {# employees}}: {names}. Reprocess them, then close again."
+      }
+    },
+    "attendanceDeduction": {
+      "source": "Attendance",
+      "readOnly": "Attendance lines are read-only. Correct the attendance record and process again to change them.",
+      "daysTitle": "Late In and Early Out minutes of each date",
+      "absentDaysTitle": "Absent dates",
+      "date": "Date",
+      "lateIn": "Late In",
+      "earlyOut": "Early Out",
+      "notCounted": "Not counted",
+      "counted": "Counted",
+      "totalMinutes": "Total minutes",
+      "totalDays": "Total days",
+      "why": {
+        "exempted": "{n}, exempted employee",
+        "lateIn": "{n}, Late In is not deducted",
+        "earlyOut": "{n}, Early Out is not deducted",
+        "overtime": "{n}, already taken from overtime",
+        "leave_AM": "{n}, approved morning leave",
+        "leave_PM": "{n}, approved afternoon leave",
+        "leave_hourly": "{n}, approved hourly leave",
+        "leave_full_day": "{n}, approved full-day leave",
+        "leave_several": "{n}, approved leave"
+      },
+      "refusal": {
+        "itemUnavailable": "The attendance deduction of {employee} is set to {item}, but that pay item is archived or no longer works out an amount. Correct the pay item, or choose another one in Attendance > Settings > Schedule, then process again.",
+        "itemCompany": "The attendance deduction of {employee} is set to {item}, but that pay item is not available to this [[legalEntity.oneLower]]. Make it available, or choose another one in Attendance > Settings > Schedule, then process again.",
+        "itemFormula": "{item} could not work out the attendance deduction of {employee}. Check the formula of the pay item and the details it reads, then process again.",
+        "itemAmount": "{item} works out an amount below zero for the attendance deduction of {employee}. Correct the formula of the pay item, then process again.",
+        "leaveUnknown": "The approved leave of {employee} on {date} does not say how much of the day it covers, so the late or early minutes cannot be worked out. Correct the leave or the attendance of that day, then process again.",
+        "overtimeUnsettled": "The overtime of {employee} on {date} is not settled, so it is not known how many late minutes were already taken from it. Complete that overtime, then process again.",
+        "leaveHidden": "Your access does not include the leave and schedule of {employee}, so the attendance deduction cannot be worked out. Ask somebody with HR access to this [[legalEntity.oneLower]] to process this payroll."
       }
     }
   },
@@ -18347,7 +18382,7 @@
       "ruleEarly": "Early out",
       "recordSwitchLabel": "Record these minutes",
       "recordSwitchFrom": "recording from {date}",
-      "notPayNote": "These minutes are written on the attendance record only. Nothing in payroll reads them, so no payslip is reduced by them. Making them affect someone’s pay would be a separate decision, with its own before and after.",
+      "notPayNote": "These recorded minutes stay on the attendance record only, so no payslip is reduced by them. Payroll Deduction below uses the actual Late In and Early Out minutes.",
       "otEarlyTitle": "Before-shift overtime",
       "otEarlyHint": "Whether time clocked before the scheduled start counts as overtime. There is no approval step behind it: with it on, every pre-shift minute becomes overtime.",
       "otEarlyLabel": "Count time clocked before the scheduled start as overtime",
@@ -48881,6 +48916,71 @@
     "limitStarts": "A saved limit starts with the first overtime cut-off period that begins after you save. Periods already running, and closed payroll, keep the rule they started with.",
     "limitItemRefused": "{item} cannot take the overtime above the maximum for: {names}. The pay item must price hours or days, or be an Overtime item with a Formula ID, and have the same EPF, SOCSO and PCB settings as overtime.",
     "limitItemDayLength": "{item} is priced by the day, but an active Overtime Pattern does not say how many minutes one working day has, for: {names}. Choose a pay item priced by the hour, or complete the Overtime Pattern first."
+  },
+  "attendancePayrollDeduction": {
+    "standardNote": "This is the Standard group. It also applies to every employee who has no Schedule Group.",
+    "title": "Payroll Deduction",
+    "lawNote": "Have these deductions checked against employment law before you switch them on.",
+    "notPayable": "Nothing can be deducted now. Payroll does not add one-off transactions to payslips in this installation, so a deduction cannot be switched on here.",
+    "item": "Deduction Pay Item",
+    "itemNone": "No deduction",
+    "itemHint": "Only deduction items that can work out an amount from minutes are listed. Leave empty for no deduction.",
+    "method": "Deduction Method",
+    "methods": {
+      "late_in": "Late In Only",
+      "early_out": "Early Out Only",
+      "late_in_early_out": "Late In + Early Out"
+    },
+    "methodHints": {
+      "late_in": "Deduct the total Late In minutes.",
+      "early_out": "Deduct the total Early Out minutes.",
+      "late_in_early_out": "Add both together. Example: 15 + 20 = 35 minutes."
+    },
+    "notTwice": "These minutes are not deducted: minutes covered by approved leave, late minutes already taken from overtime, and minutes of exempted employees. Employees paid by the hour get no deduction.",
+    "absentTitle": "Absent Deduction",
+    "absentOn": "Deduct Salary for Absent",
+    "absentHint": "Not ticked by default. A working day with no clocking and no approved leave counts as Absent.",
+    "absentItem": "Absent Deduction Pay Item",
+    "absentChoose": "Choose a pay item",
+    "absentItemHint": "Only deduction items that can work out an amount from days are listed.",
+    "absentPolicy": "If the Payroll Policy already deducts absence days, that continues and no Absent Deduction is added. Employees paid by the day or by the hour get no Absent Deduction.",
+    "yes": "Yes",
+    "no": "No",
+    "startTitle": "Start date",
+    "from": "Applies from",
+    "fromHint": "Today or later. Attendance before this date is not deducted by these settings.",
+    "running": "The saved setting started on {date}. A change starts on the date above.",
+    "whenNote": "The deduction is written when the regular monthly payroll is processed. Attendance recorded after that is not included until the payroll is processed again. Closed payroll never changes.",
+    "history": "Saved settings",
+    "historyNone": "Nothing has been saved, so nothing is deducted.",
+    "savedOn": "Saved on {date}",
+    "states": {
+      "current": "In force",
+      "scheduled": "Starts later",
+      "earlier": "Earlier",
+      "replaced": "Replaced before it started"
+    },
+    "limited": "{item} (some [[legalEntity.otherLower]] only)",
+    "limitedHint": "A pay item for some [[legalEntity.otherLower]] only stops payroll for an employee of another [[legalEntity.oneLower]] in this Schedule Group.",
+    "leftOut": "{n, plural, one {# deduction item is not listed} other {# deduction items are not listed}}",
+    "leftOutMinutes": "These items cannot work out an amount from minutes. To use one, give it a formula in Pay Items that reads the number of minutes.",
+    "leftOutAbsent": "These items cannot work out an amount from days. To use one, give it a rate for each day or a formula that reads the number of days in Pay Items.",
+    "problemArchived": "{item} is archived. Payroll stops for employees with this deduction until you choose another pay item.",
+    "problemAmount": "{item} no longer works out an amount. Payroll stops for employees with this deduction until the pay item is corrected or you choose another one.",
+    "errors": {
+      "changed": "Somebody else saved this deduction setting while you had it open. The saved setting is shown now. Check it and make your change again.",
+      "notPayable": "A deduction cannot be switched on, because Payroll does not add one-off transactions to payslips in this installation.",
+      "method": "Choose a Deduction Method.",
+      "datePast": "Applies from must be today or later.",
+      "dateInvalid": "Enter a valid Applies from date, not more than 24 months ahead.",
+      "absentRequired": "Choose the Absent Deduction Pay Item, or untick Deduct Salary for Absent.",
+      "notFound": "The pay item was not found. Choose another one.",
+      "notDeduction": "{item} is not a deduction item. Choose another one.",
+      "reserved": "{item} is reserved for payroll itself. Choose another pay item.",
+      "archived": "{item} is archived. Choose another pay item.",
+      "noAmountMinutes": "{item} cannot work out an amount from minutes. Choose another pay item.",
+      "noAmountAbsent": "{item} cannot work out an amount from days. Choose another pay item."
+    }
   },
   "attendanceOnBehalf": {
     "requestTitle": "Request On Behalf",

@@ -52,6 +52,7 @@ const EXEMPT: Record<string, string> = {
   'core/payroll.ts#releaseIndividualTxnsConsumed#payroll_individual_txn': 'payroll kernel bookkeeping: reprocess/removal releases rows a payslip no longer pays',
   'core/payroll.ts#teardownDraftChildren#payroll_individual_txn': 'draft teardown detaches rows from a DRAFT run (no payslip to be stale)',
   'packs/payroll/individual-calculation.ts#repriceIndividualLedgerTx#payroll_individual_txn': 'processing-time repricing inside the run being computed; it returns what moved to the run owner',
+  'packs/payroll/attendance-deduction.ts#writeAttendanceDeductionLinesTx#payroll_individual_txn': 'processing-time lines from attendance, inside the run being computed and before its ledger is read (9f9e4adb)',
   'core/movement-history.ts#alignHistoryStartTx#compensation': 'join-date alignment of the first salary record; owned by the movement / information-correction lanes (not reviewed by 124a979e)',
   'core/movement.ts#undoSalaryAfterClosedPayrollTx#compensation': 'movement undo: the Movement planner marks the movement windows (withMovementPayrollWindowsTx)',
   'core/movement.ts#reverseLegTx#employment.payroll_policy_id': 'movement company-transfer reversal: the Movement planner marks the movement windows (withMovementPayrollWindowsTx)',

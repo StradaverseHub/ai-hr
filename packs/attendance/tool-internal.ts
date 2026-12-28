@@ -8,7 +8,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'appendClockingImportRunEventTx','assertCanDecideAttendanceApplicationTx','assertDayNotOwnedByCorrectionTx','assertDutyRosterWriteTx',
   'assertOvertimeSettlementAvailableTx','assertRotationPoolWriteTx','assertSchedulePoolExclusionsTx','assignedClockingSitesTx',
   'attendanceAnalysisSourceTx','attendanceApproverCodesForRequestsTx','attendanceClockDataAdminAllowedTx','attendanceCorrectionClockSourceTx',
-  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendanceOnBehalfSubjectTx',
+  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceDeductionDaysTx','attendanceDeductionEmployeeTx','attendanceDeductionRevisionsTx','attendanceDeductionSettingsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendanceOnBehalfSubjectTx',
   'attendancePolicyCalendarTx','attendancePolicyCompleteApprovedPlanSetTx','attendancePolicyExecutionContextTx','attendancePolicyImportRoutesTx',
   'attendancePolicyPatternBindingTx',
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
@@ -50,7 +50,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'hasPendingAttendanceParticipantAssignment','pendingAttendanceTaskMetadata']},
  {reason:'A pure calculation, check or shape the attendance service and its screens share; it reads and changes no record.',names:[
   'addToOtSplit','allowanceCents','allowanceEmployeeMatches','allowanceMoney','allowancePeriods','applyOtRuleRows','assertClockingFile',
-  'attendanceCorrectionPreparedDigest','attendancePolicyFinancialContract','attendancePolicyRawDay','attendancePolicyRawFigures',
+  'attendanceCorrectionPreparedDigest','attendanceDeductionDayKey','attendancePolicyFinancialContract','attendancePolicyRawDay','attendancePolicyRawFigures',
   'attendancePolicyStoredPartCount','attendancePolicySystemEligibleMinutes','attendancePolicyTraceBinding','attendancePolicyUncapturedRawDay',
   'attendancePolicyUnclockedWorkComparison','breakMinutesOf','bucketForRate','bucketOf','classifyDay','cleanCriteria','cleanScope','clockPolicyTrace',
   'clockPunchOrderRefusal','consolidatedOvertimeStarterIdentity','decodeOwnClockSchedule','deductionMinutes','deductionsApplyOn',
@@ -71,4 +71,6 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
  {reason:'OT Claimable Condition (b0cdd1da): HR writes the templates, their order and the legal check on the settings page, and reads there what decided each request. The AI may neither change who can claim overtime nor say why somebody may not; its own overtime request is judged by the same check as every other.',names:[
   'checkOvertimeClaimMatches','deleteOvertimeClaimTemplate','listOvertimeClaimApplications','listOvertimeClaimTemplates','moveOvertimeClaimTemplate',
   'overtimeClaimForm','saveOvertimeClaimTemplate','searchOvertimeClaimEmployees','setOvertimeClaimTemplateActive']},
+ {reason:'What a Schedule Group deducts from pay for Late In, Early Out and Absent (9f9e4adb): an administrator reads and saves it on the group’s own screen after checking it against employment law, so the AI is never offered any step of it.',names:[
+  'attendanceDeductionPayable','attendanceDeductionSettings','saveAttendanceDeductionSettingTx']},
 ]);

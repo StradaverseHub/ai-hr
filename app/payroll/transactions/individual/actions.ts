@@ -7,7 +7,7 @@ import { scopedAdmin } from '@/lib/scope';
 import { BatchNotDraftError, PayrollPermissionDeniedError, batchEditImpact } from '@/core/payroll';
 import { listIndividualTxnsAcross, listUnattachedTxnSummary } from '@/core/payroll-view';
 import { buildTxnPanel, type TxnPanel } from './existing-context';
-import {previewIndividualTxnInput,PayComponentCompanyError,submissionsOfTxns} from '@/packs/payroll/service';
+import {attendanceDeductionLines,previewIndividualTxnInput,PayComponentCompanyError,submissionsOfTxns} from '@/packs/payroll/service';
 import {
   deriveIndividualTxnAmount,
   employeeDailyRateBasis,
@@ -47,6 +47,7 @@ import {
 } from '@/core/payroll-individual-txn';
 import { PayrollExclusionCoversPeriodError } from '@/core/payroll-exclusion';
 import { monthRange } from '@/lib/roster-month';
+import { AttendanceLineReadOnlyError } from '@/lib/attendance-deduction';
 
 /** 7fbcc1e0 — the last day of a validated 'YYYY-MM' pay month: the date a line with no Effective Date yet reads the
  *  employee's daily rate on (the pricing owner's own default), and the date the day-by-day strip names the rate on. */
@@ -89,6 +90,8 @@ const txnErrorKey = (e: unknown): string =>
   // the generic key would tell the operator the transaction was wrong; it was not, their authority was.
   e instanceof PayrollPermissionDeniedError
     ? 'addToRunDenied'
+    : e instanceof AttendanceLineReadOnlyError
+    ? 'attendanceLineReadOnly'
     : // r255 — the run's month does not cover this person at all, so widening it would mark them for a
       // reprocess no screen can perform. Its own key: "you may not" and "this cannot help you" are two
       // different things to be told, and only one of them is about authority.
@@ -386,6 +389,13 @@ export async function fetchEmployeeTxnPanelAction(input: {
   // The join, the status rule and the cent arithmetic live in a pure module so they are unit-testable
   // without a session (test/existing-txn-context.test.ts) — the same split as history-breakdown.ts.
   const panel = buildTxnPanel(rows, stranded);
+  // 9f9e4adb — a line payroll wrote from attendance shows its dates and cannot be changed here (the service refuses it too): one
+  // read, only when a line came from attendance.
+  const fromAttendance = panel.rows.filter((r) => r.source === 'attendance');
+  if (fromAttendance.length) {
+    const lines = await attendanceDeductionLines(s, fromAttendance.map((r) => r.id));
+    panel.rows = panel.rows.map((r) => (lines[r.id] ? { ...r, editable: false, attendanceDeduction: lines[r.id] } : r));
+  }
   // 6e7d2d2f — rows transferred from a Transaction Submission name it, with a link: one read, only when there are any.
   const fromSubmissions = panel.rows.filter((r) => r.source === 'submission');
   if (!fromSubmissions.length) return panel;

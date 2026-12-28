@@ -25,6 +25,7 @@ import {
 } from '@/components/ui';
 import { RuleForm } from '../../attendance-policy/rules/rule-form';
 import { WageDeductionsCard } from '@/components/schedule-wage-deductions';
+import { SchedulePayrollDeduction, StandardGroupNote } from '@/components/schedule-payroll-deduction';
 import {
   scheduleGroupSectionHref,
   type ScheduleSectionKey,
@@ -42,7 +43,7 @@ import { OvertimeRulesSwitch } from './overtime-rules-switch';
 import { overtimeSwitchView, scheduleOvertimeSettingProps } from './overtime-setting-props';
 import { AttendanceSettingsNavigation } from '@/components/attendance-settings-navigation';
 import { ScheduleRotationEditor, StepMark } from '@/components/schedule-rotation-editor';
-import { getScheduleRotation, legacyOvertimePatternIdForRule, workingShiftSchedule } from '@/packs/attendance/service';
+import { attendanceDeductionSettings, getScheduleRotation, legacyOvertimePatternIdForRule, workingShiftSchedule } from '@/packs/attendance/service';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import {rotationMethodOf,rotationVersionOn,type RotationCycle} from '@/core/week-pattern';
 
@@ -401,8 +402,11 @@ export async function ScheduleGroupSections({
     </tr>
   );
 
+  // 9f9e4adb — Payroll Deduction, Absent Deduction and their start date: read and drawn by their own owners.
+  const payrollDeduction = await attendanceDeductionSettings(s, rule.id);
   const attendanceBody = (
     <>
+      {rule.isDefault && <StandardGroupNote/>}
       <ScheduleClockFields settings={clockCompanies} editing={editing}
         grace={<div className="space-y-3">
         <h3 className="font-semibold">{t('graceTitle')}</h3>
@@ -412,6 +416,7 @@ export async function ScheduleGroupSections({
           defaultValue={rule.earlyGracePeriodMinutes} className={inputCls}/> : <p className="text-sm">{t('minutes',{n:rule.earlyGracePeriodMinutes})}</p>}</Field>
       </div>}/>
 
+      <SchedulePayrollDeduction settings={payrollDeduction} editing={editing}>
       <Card>
         <SectionHeader title={t('recordRulesTitle')} subtitle={t('recordRulesHint')} />
         <div className={tableWrapCls}>
@@ -443,6 +448,7 @@ export async function ScheduleGroupSections({
         </div>
         <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">{t('notPayNote')}</p>
       </Card>
+      </SchedulePayrollDeduction>
       {/* c03670cc — Wage Deductions moved here from General: the same switch, the same service-stamped
           start date (never typed) and the same deduction rules; this section is now its only writer. */}
       <WageDeductionsCard rule={rule} editing={editing}/>
