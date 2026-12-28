@@ -132,7 +132,8 @@ export type HealthLeaveType = {
   noCompanyUsesReplacementCredit?: boolean;
   /**
    * ea12f4c1 — Entitlement Type is No Balance: employees are given no days, so no table, scheme or earning method is missing
-   * and `leaveConfigHealthAll` leaves the type out. Set by the screens that list leave types; omitted ⇒ Balance-Based.
+   * and `leaveConfigHealthAll` leaves the type out. Set by the one projection (core/leave-config-health-input.ts), never by a
+   * caller of it.
    */
   noBalance?: boolean;
 };
