@@ -2,14 +2,13 @@ import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import { getTranslations } from 'next-intl/server';
 
 import { requireAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '@/lib/authz';
-// r299 (3de1453a) — THE PREDICATE THE SWEEP IS ACTUALLY DECIDED ON, read from the engine that decides it.
-// `accrueEarnedLeave` keeps only the types `isEarnedAccrualType` accepts — Annual Leave, by role first and
-// by the code ANNUAL for an unclassified row — BEFORE it reads a single employment. (r293 imported
-// `STANDING_LEAVE_CODES` here; the reporter's rule retired that constant from this sweep.) Imported on the
-// SERVER and handed across as plain booleans: the card is a client island and this module opens the
-// database connection. A second statement of the rule written on this screen would be free to drift from
-// the filter it describes, which is the failure mode r288 and r293 each paid for.
-import { entitlementYearOptions, isEarnedAccrualType } from '@/core/leave';
+// r299, 54667f1a — THE PREDICATE THE RUN IS ACTUALLY DECIDED ON. `accrueEarnedLeave` keeps only the types
+// `creditRunCovers` accepts BEFORE it reads a single employment: Annual Leave, and every other type whose earned
+// method is in use. Asked on the SERVER and handed across as plain booleans: a second statement of the rule
+// written on this screen would be free to drift from the filter it describes, which is the failure mode r288 and
+// r293 each paid for.
+import { entitlementYearOptions } from '@/core/leave';
+import { creditRunCovers } from '@/lib/leave-earning';
 import { listCompanies, listJobGrades, listLeaveTypes } from '@/core/read';
 import { Card, PageHeader, SectionHeader } from '@/components/ui';
 import { EarnedAccrualDialog } from '@/components/leave/earned-accrual-dialog';
@@ -40,14 +39,12 @@ import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config
  * to say so. Grades are the ACTIVE ones (an archived grade cannot be a live scope) and the leave-type
  * list excludes archived types for the same reason.
  *
- * ⚠️ r293 → r299 — EACH LEAVE TYPE CARRIES WHETHER THE SWEEP CAN REACH IT AT ALL. The list itself is
- * unchanged (every active type). r293 MARKED the unreachable ones and kept them selectable; r299
- * (3de1453a) narrowed the engine to Annual Leave on the reporter's instruction ("Only Annual Leave is
- * subject to the Earned Accrual concept") and the picker now DISABLES every other type, tagged
- * Entitlement-based, while Annual Leave carries Earned accrual. The engine is still the control: a crafted
- * scope naming a non-Annual id returns `type_not_swept` and writes nothing. Festive types stay outside the
- * sweep exactly as ADR-0066 §89 wants, because they are not Annual Leave; keying accrual on
- * `accrual_method` alone is still NOT what this does.
+ * ⚠️ r293 → r299 → 54667f1a — EACH LEAVE TYPE CARRIES WHETHER THE RUN CAN REACH IT AT ALL. The list itself is
+ * unchanged (every active type). A type the run does not cover is listed, greyed and tagged Entitlement-based; Annual
+ * Leave and every other type that earns over the year carry Earned accrual. The engine is still the control: a crafted
+ * scope naming any other id returns `type_not_swept` and writes nothing. Festive types stay outside exactly as
+ * ADR-0066 §89 wants, because they are given per event; keying accrual on `accrual_method` alone is still NOT what this
+ * does (`creditRunCovers` also asks whether HR chose the method: lib/leave-earning.ts).
  *
  * THE YEAR LIST IS COMPUTED, NOT READ (`entitlementYearOptions`, currentYear − 3 … currentYear + 6).
  * `leave_year_config` was emptied by migration 0385 and every writer to it deleted, so reading it would
@@ -83,28 +80,24 @@ export default async function LeaveConfigEarnedAccrualPage() {
   /**
    * r293 → r299 — THE PICKER SAYS WHICH TYPES THIS SCREEN CAN ACTUALLY ACCRUE, BEFORE A RUN IS SPENT.
    *
-   * `types` is every ACTIVE leave type (`includeArchived: false` above) — Annual Leave or not — and the
+   * `types` is every ACTIVE leave type (`includeArchived: false` above) — earning or not — and the
    * list stays that way: dropping the rows would hide the very type an operator went looking for, and the
    * engine's typed empty reason (`type_not_swept`) is still the authority on why a run found nothing. Each
    * option carries ONE BOOLEAN, decided here by the engine's own predicate; the card disables and tags on
-   * it and re-derives nothing. `role` rides on `listLeaveTypes`' rows — without it every row would read as
-   * unclassified and fall back to its code, which is the r293 behaviour this round replaces.
+   * it and re-derives nothing.
    *
    * DERIVED FROM THE READ THIS PAGE ALREADY MAKES, so the marking costs no query.
    */
   const accrualTypes = types.map((lt) => ({
     id: lt.id,
     name: lt.name,
-    swept: isEarnedAccrualType(lt),
+    swept: creditRunCovers(lt),
   }));
   /**
-   * ⚠️ THE TENANT'S OWN ANNUAL LEAVE NAME(S), NOT HARDCODED — and that is the load-bearing part. The
-   * reporter's sentence reads "Earned Accrual applies only to Annual Leave (*Annual Leave)": the part in
-   * brackets is whatever the tenant typed, and on the account that raised this it carries an asterisk no
-   * default would. Character for character the filter and the A–Z order the engine's own `type_not_swept`
-   * exit reads (core/leave.ts), and the same list the leave type editor's switch names — three places, one
-   * sentence. `types` is already the non-archived read, the second half of that filter. EMPTY until a type
-   * is switched on (or carries the seeded code), which is true and has a sentence of its own.
+   * ⚠️ THE TENANT'S OWN NAMES FOR THE TYPES THE RUN COVERS, NOT HARDCODED: whatever the tenant typed, asterisk and
+   * all. Character for character the filter and the A–Z order the engine's own `type_not_swept` exit reads
+   * (core/leave.ts). `types` is already the non-archived read, the second half of that filter. EMPTY until a type is
+   * switched on as Annual Leave (or carries the seeded code) or earns over the year, which has a sentence of its own.
    */
   const sweptLeaveTypeNames = accrualTypes
     .filter((lt) => lt.swept)

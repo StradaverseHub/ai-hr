@@ -95,12 +95,12 @@ import {
   APPLICATION_LIMIT_PERIODS,
   type ApplicationLimitPeriod,
   type ServiceBand,
-  // r299 (3de1453a) — the ONE predicate for "Earned Accrual applies to this type" (Annual Leave, role first)
-  // and the engine's earned-method family. The Annual Leave switch and the earned-method refusal below ask
-  // exactly what `accrueEarnedLeave` asks, so the editor can never save a combination the sweep reads
-  // differently.
+  // r299 (3de1453a) — the ONE predicate for "is this the Annual Leave" (role first), and the engine's earned-method
+  // family. 54667f1a: whether a type may earn over the year is asked of lib/leave-earning.ts, as the engine asks it,
+  // so the editor can never save a combination a run reads differently.
   isEarnedAccrualType,
   isEarnedMethod,
+  leaveEarningColumns,
   type LeaveTypeRole,
 } from './leave';
 // Override Leave Application (56910869): the write validator reads the SAME vocabulary the engine acts on,
@@ -3618,8 +3618,8 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
 /**
  * r299 (3de1453a) — "THIS IS OUR ANNUAL LEAVE", DECIDED IN ONE PLACE FOR BOTH OF ITS WRITERS.
  *
- * The switch writes `leave_type.role = 'annual'`, and the reporter's rule ("only Annual Leave is subject to
- * Earned Accrual") makes that the fact the earned sweep keys on. Two services accept it — `updateLeaveType`
+ * The switch writes `leave_type.role = 'annual'`, the fact every Annual Leave rule keys on (and, for such a type, the
+ * earned run: lib/leave-earning.ts). Two services accept it — `updateLeaveType`
  * (the leave type's identity) and `setLeaveTypeRules` (because the switch sits on the Earning Method form,
  * and "switch on + choose Monthly Accrual" has to be ONE save or the method half would be refused against
  * the role the other half was about to write). Both call this, so there is one rule set, not two.

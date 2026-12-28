@@ -91,8 +91,7 @@ import {
   isEarnedMethod,
   YEARLY_ACCRUAL_METHOD,
   YEARLY_END_ACCRUAL_METHOD,
-  // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
-  // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
+  // r299 (3de1453a) — is this the Annual Leave. Whether a type earns over the year is lib/leave-earning.ts's (54667f1a).
   isEarnedAccrualType,
   // 31e39d74 — the bc36c768 not-configured marker, read (never written) so the breakdown can SAY that a
   // type grants nothing because no earning method was chosen, instead of showing the 0.00 that causes.

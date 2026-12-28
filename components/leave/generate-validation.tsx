@@ -249,7 +249,7 @@ export function GenerateChoices({
   );
 }
 
-/** What needs reading about earned Annual Leave, always in view (e5018593): it failed, was held back, or cannot be added. */
+/** What needs reading about leave earned over the year, always in view (e5018593): it failed, was held back, or cannot be added. */
 function AccrualNotices({ run }: { run: GenerationRun }) {
   const t = useTranslations('admin.leave');
   const { accrual, year } = run.result;
@@ -283,7 +283,7 @@ function AccrualNotices({ run }: { run: GenerationRun }) {
   );
 }
 
-/** Both parts of the run by leave type: what it grants, and the earned Annual Leave the same run adds (e5018593). */
+/** Both parts of the run by leave type: what it grants, and the earned days the same run adds (e5018593). */
 function GrantTables({ run }: { run: GenerationRun }) {
   const t = useTranslations('admin.leave');
   const { lines, accrual, year } = run.result;

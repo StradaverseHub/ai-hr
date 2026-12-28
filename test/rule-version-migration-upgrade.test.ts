@@ -79,9 +79,11 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // 10880 (ba72bef2) appends the leave type's own approval workflow: present and null (none chosen) on every retained type.
   // 10910 (ea12f4c1) appends the Entitlement Type: present and Balance-Based on every retained type (none is unpaid with
   // unpaid leave allowed, the only ones it marks).
+  // 10940 (54667f1a) appends when HR last changed how the days arrive: present and null (no change recorded) on every one.
   const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
   const MIN_DAYS_COLUMNS=['min_days_per_application'] as const;
   const APPROVAL_WORKFLOW_COLUMNS=['approval_template_id'] as const;
+  const EARNING_COLUMNS=['earning_changed_at'] as const;
   const TABLE_CARRY_COLUMNS=['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by'] as const;
   const RESIGNATION_COLUMNS=['encashment_pay_item_id','overtaken_pay_item_id','negative_pay_item_id'] as const;
   const withoutPendingYearCycle=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
@@ -89,7 +91,7 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(value.pending_year_cycle_job_id,'leave_type.pending_year_cycle_job_id').toBeNull();
    expect(Object.hasOwn(value,'ai_sensitive'),'leave_type.ai_sensitive added by the tail').toBe(true);
    expect(value.ai_sensitive,'leave_type.ai_sensitive derived from '+JSON.stringify(value.name)).toBe(legacyAiSensitive('leave_type',value));
-   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS]){
+   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS,...EARNING_COLUMNS]){
     expect(Object.hasOwn(value,column),'leave_type.'+column+' added by the tail').toBe(true);
     expect(value[column],'leave_type.'+column).toBeNull();
    }
@@ -99,7 +101,7 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(Object.hasOwn(value,'category'),'leave_type.category added by the tail').toBe(true);
    expect(value.category,'leave_type.category placed from '+JSON.stringify([value.role,value.name])).toBe(leaveCategoryFor({role:value.role as string|null,name:value.name as string}));
    const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;delete original.half_shift_full_deduction;delete original.entitlement_type;
-   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS])delete original[column];
+   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS,...EARNING_COLUMNS])delete original[column];
    return {value:original};
   })});
   // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained

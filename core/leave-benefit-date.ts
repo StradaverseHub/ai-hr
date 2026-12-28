@@ -32,6 +32,7 @@ import { company, domainEvent, employment, employmentLeaveBenefitDate, jobGrade,
 import { isAdmin } from '../lib/authz-model';
 import { isCalendarDate } from '../lib/calendar-date';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { creditRunCovers } from '../lib/leave-earning';
 import type {
   LeaveBenefitDateChange,
   LeaveBenefitDateFigure,

@@ -1,3 +1,19 @@
+# When a leave type's earning method was chosen (board 54667f1a, part 1), 29 December 2026
+
+Reserve `10940_leave_earning_changed_at`, journal index `14340`, timestamp `1795495010940`, SQL SHA-256
+`760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10910_leave_entitlement_type` (index `14310`). `10920` and `10930` are held for other items,
+so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10940
+may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.earning_changed_at` (timestamptz): when HR last moved a leave type between days given up front and days
+earned over the year. No backfill, on purpose: an earned method stored on a type other than Annual Leave before this release is not in
+use until HR chooses a method. The table holds tens of rows per account and is locked briefly. No default, constraint, index, policy,
+function, trigger or grant changes: `leave_type` is granted as a table, and its version trigger (10030) compares whole rows and so covers
+the column. The previous build never names it. Evidence: `test/leave-earning-changed-at-10940-upgrade.test.ts`. This record carries no
+deployment authority.
+
 # Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
 
 Reserve `10910_leave_entitlement_type`, journal index `14310`, timestamp `1795495010910`, SQL SHA-256

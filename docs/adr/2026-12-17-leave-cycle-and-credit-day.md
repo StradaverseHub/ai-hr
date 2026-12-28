@@ -47,7 +47,8 @@ descriptions to sit inside the dropdown.
    - A Calendar Year joiner's first year is the share the up-front path gives (`hireYearGrantDays`): whole months
      remaining for code `ANNUAL`, the Anniversary to Calendar part-year for an `a2c` type, in full for other codes.
      An Anniversary Year opens in the hire month, so its first year is whole.
-   - It is an earned method in every respect: Annual Leave only; credited by Run Earned Accrual (`accrueEarnedLeave`);
+   - It is an earned method in every respect: Annual Leave only (until 29 December 2026: see
+     [Any leave type may earn its days over the year](2026-12-29-leave-earned-over-the-year.md)); credited by Run Earned Accrual (`accrueEarnedLeave`);
      projected by the same kernel (`earnedToDateFor` inside `projectExpectedEntitlement`), so the profile recalculation
      and the a2c correction agree with it; the hire grant and the year-open grant give nothing; the Earned to Date
      rounding (`rounding_*`), carry-forward cap and Maximum Balance apply exactly as for Monthly and Daily Accrual.
@@ -61,7 +62,9 @@ descriptions to sit inside the dropdown.
 5. **Credit on.** Monthly Accrual offers the 1st day (`accrual_day` 1; a stored NULL is kept) or the last day (31,
    which `effectiveAccrualDay` already clamps to the month's last day). A stored day outside {NULL, 1, 31} shows as
    "Day N (current setting)" and is kept until changed. Yearly Accrual offers the 1st day (up front) or the last day
-   (`earned_yearly_end`); the last day is offered only on Annual Leave.
+   (`earned_yearly_end`); the last day is offered only on Annual Leave. Since 29 December 2026 it is offered on every leave type that
+   may earn over the year, and leave given up front shows as Full Entitlement
+   ([decision](2026-12-29-leave-earned-over-the-year.md)).
 6. **One dropdown component, `DescribedSelect`** (`components/ui/described-select.tsx`), replaces OptionGuide for Leave
    Cycle, Earning Method and both Credit on fields. Each choice carries its description inside the list; disabled
    choices are greyed with no reason text; the chosen description shows under the closed field; a hidden input posts

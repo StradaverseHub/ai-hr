@@ -669,25 +669,27 @@ export function EarningMethodForm({
         )}
         {/* 54667f1a (D2) — last in the box, so nothing above it moves when it comes and goes. The tick names the method it was
             given for, and the save refuses an earned method on these leave types without it. */}
-        <div aria-live="polite">
-          {confirming && (
-            <div data-testid="earning-warning" className="space-y-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-              <p>{t('subStep.earningWarning')}</p>
-              <label className="flex items-start gap-2 font-medium pointer-coarse:min-h-11">
-                <input
-                  type="checkbox"
-                  name="earningConfirmed"
-                  value={methodToStore}
-                  required
-                  checked={confirmedFor === methodToStore}
-                  onChange={(e) => setConfirmedFor(e.target.checked ? methodToStore : null)}
-                  className="mt-0.5 size-4 shrink-0"
-                />
-                <span>{t('subStep.earningWarningConfirm')}</span>
-              </label>
-            </div>
-          )}
-        </div>
+        {sweep.needsConfirming && (
+          <div aria-live="polite">
+            {confirming && (
+              <div data-testid="earning-warning" className="space-y-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                <p>{t('subStep.earningWarning')}</p>
+                <label className="flex items-start gap-2 font-medium pointer-coarse:min-h-11">
+                  <input
+                    type="checkbox"
+                    name="earningConfirmed"
+                    value={methodToStore}
+                    required
+                    checked={confirmedFor === methodToStore}
+                    onChange={(e) => setConfirmedFor(e.target.checked ? methodToStore : null)}
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  <span>{t('subStep.earningWarningConfirm')}</span>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
       </PolicyBox>
 
       {/* 845903a3 (r313) — ENTITLEMENT ROUNDING. a76bbe93: the ONE rounding setting on this form. It rounds

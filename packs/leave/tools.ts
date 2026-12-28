@@ -137,7 +137,7 @@ const balance=defineTool({
   // Still `never`: held as a record id (never sent as it is) so the agent runner can name the type by a per-run handle
   // (slice S7; core/agent-run/handles.ts declares the same path and kind).
   f('leaveTypeId','id','never','Record id of the leave type.',{handle:'leave_type'}),leaveTypeName('leaveType'),
-  f('annualLeave','boolean','full','Whether the type is annual leave: an entitlement earned through the year.'),
+  f('annualLeave','boolean','full','Whether the type is annual leave.'),
   f('canApplyFor','number','bands','Days that can still be applied for.'),f('pending','number','bands','Days waiting for approval.')]},
  refusals:[notAuthorised('subject_not_authorised')],
 });

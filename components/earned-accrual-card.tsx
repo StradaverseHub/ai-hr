@@ -21,11 +21,9 @@ export type EarnedScopeOption = { id: string; name: string };
  * r293 existed to remove, and an optional flag defaulting to `true` would quietly restore it on the next
  * call site.
  *
- * r299 (3de1453a) — `swept` now means "this type is Annual Leave", decided on the SERVER by the engine's
- * own `isEarnedAccrualType` (app/admin/leave-config/earned-accrual/page.tsx) and crossing as a plain
- * boolean. This card may not import `core/leave` — it is a client island and that module opens the
- * database connection — so it neither knows nor re-derives what Annual Leave is; it disables and tags on
- * what it is handed.
+ * r299, 54667f1a — `swept` means "the run covers this type", decided on the SERVER by the engine's own
+ * `creditRunCovers` (app/admin/leave-config/earned-accrual/page.tsx) and crossing as a plain boolean. This card
+ * neither knows nor re-derives which types earn over the year; it disables and tags on what it is handed.
  */
 export type EarnedLeaveTypeOption = EarnedScopeOption & { swept: boolean };
 export type EarnedLeaveYearOption = { year: number; status: string };
@@ -55,15 +53,12 @@ export function EarnedAccrualCard({
   /** Already narrowed by the page to the companies this admin administers (RLS re-enforces server-side). */
   companies: EarnedScopeOption[];
   grades: EarnedScopeOption[];
-  /** r293/r299 — every ACTIVE leave type, each carrying whether it is Annual Leave. See the type. */
+  /** r293/r299 — every ACTIVE leave type, each carrying whether the run covers it. See the type. */
   leaveTypes: EarnedLeaveTypeOption[];
   /**
-   * r299 — ⚠️ THE TENANT'S OWN NAME(S) for its ACTIVE Annual Leave, A–Z: the same rows, the same filter and
-   * the same order the engine's `type_not_swept` empty state reads, and the same list the leave type
-   * editor's Annual Leave switch names. NEVER an English default — the reporter's sentence puts THEIR name
-   * in the brackets ("Annual Leave (*Annual Leave)"), asterisk and all. EMPTY until a type is switched on
-   * (or carries the seeded code), which is that account's state on release day and why the empty case has
-   * a sentence of its own.
+   * r299, 54667f1a — ⚠️ THE TENANT'S OWN NAME(S) for the ACTIVE types the run covers, A–Z: the same rows, the same filter
+   * and the same order the engine's `type_not_swept` empty state reads. NEVER an English default. EMPTY until a type
+   * is Annual Leave or earns over the year, which is why the empty case has a sentence of its own.
    */
   sweptLeaveTypeNames: string[];
   /** The entitlement-year list, oldest first — the shared computed range (see the header). */
@@ -200,8 +195,8 @@ export function EarnedAccrualCard({
    * r293 → r299 — THE TYPES THIS SCREEN LISTS BUT MAY NOT RUN.
    *
    * The page hands over every ACTIVE leave type (`listLeaveTypes(s, { includeArchived: false })`).
-   * `accrueEarnedLeave` keeps only Annual Leave (`isEarnedAccrualType`) BEFORE it reads a single
-   * employment, so every other type is entitlement-based and a run over it can only come back empty.
+   * `accrueEarnedLeave` keeps only the types `creditRunCovers` accepts BEFORE it reads a single employment, so
+   * every other type is given in full and a run over it can only come back empty.
    *
    * NOTHING IS RE-DERIVED HERE: `swept` was decided on the server by the engine's own predicate, and this
    * is a partition of the list it arrived in. A client-side rule about which types accrue would be a second
@@ -231,7 +226,7 @@ export function EarnedAccrualCard({
     const r = emptyReason;
     if (!r) return t('earnedPreviewEmpty');
     switch (r.kind) {
-      // r299 — "not Annual Leave". The same reason kind, reworded: the sweep covers Annual Leave only.
+      // 54667f1a — the chosen types do not earn over the year.
       case 'type_not_swept':
         return r.sweptLeaveTypeNames.length
           ? t('earnedEmptyNotSwept', {
@@ -307,16 +302,12 @@ export function EarnedAccrualCard({
           selectAllLabel={t('multiSelectSelectAll')}
           clearAllLabel={t('multiSelectClearAll')}
           selectedCount={(n) => t('multiSelectSelectedCount', { count: n })}
-          /* r299 (3de1453a) — ⚠️ LIST, DO NOT REMOVE — BUT NOW DO DISABLE. r293 wrote "mark, do not remove
-             and do not disable". The "do not remove" half stands: dropping a row would hide the very type
-             someone came looking for. The "do not disable" half is REVERSED, on purpose and on the
-             reporter's explicit instruction (board 3de1453a: only annual leave is subject to the Earned
-             Accrual concept; all other leave types are managed based on entitlement and are not included
-             in the Earned Accrual process). A tickable row the process must never include is an
-             invitation to include it. So every other type is listed, greyed, cannot be ticked, and is
-             tagged Entitlement-based; the annual leave type is tagged Earned accrual. The ENGINE remains the control
-             — a crafted scope naming a non-Annual id still returns `type_not_swept` and writes nothing —
-             so this is the courtesy, not the guard. LEAVE-TYPE picker only; company and grade pass neither. */
+          /* r299 (3de1453a) — ⚠️ LIST, DO NOT REMOVE — BUT DO DISABLE. Dropping a row would hide the very type someone
+             came looking for; a tickable row the process must never include is an invitation to include it. So a type
+             that does not earn over the year is listed, greyed, cannot be ticked, and is tagged Entitlement-based; one
+             that does is tagged Earned accrual. The ENGINE remains the control — a crafted scope naming another id
+             still returns `type_not_swept` and writes nothing — so this is the courtesy, not the guard. LEAVE-TYPE
+             picker only; company and grade pass neither. */
           optionNote={(o) =>
             notSweptIds.has(o.id)
               ? { label: t('earnedTypeEntitlementTag'), tone: 'neutral' }
@@ -340,11 +331,9 @@ export function EarnedAccrualCard({
         </Button>
       </div>
 
-      {/* r299 (3de1453a) — THE REPORTER'S SENTENCE, IN THE REPORTER'S WORDS, with the tenant's own Annual
-          Leave name(s) in the brackets. It replaces r293's "covers only these leave types" paragraph and is
-          drawn whatever is selected, because "All leave types" must say out loud that it means Annual
-          Leave only. When no active type is annual leave the sentence says so and names the switch that
-          fixes it — on release day that is the reporting account's state until they switch it on. */}
+      {/* r299, 54667f1a — which leave types the run covers, by the tenant's own names. Drawn whatever is selected, because
+          "All leave types" must say out loud which ones it means. When there is none the sentence says so and names what
+          fixes it. */}
       <p data-testid="earned-annual-only" className="max-w-2xl rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
         {sweptLeaveTypeNames.length
           ? t('earnedAnnualOnly', { names: nameList(sweptLeaveTypeNames) })

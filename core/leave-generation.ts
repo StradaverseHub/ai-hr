@@ -237,23 +237,24 @@ export type LeaveGenerationEmployee = {
 };
 
 /**
- * r301 (e5018593) — THE EARNED ANNUAL LEAVE HALF OF A GENERATION, present whenever the engine logged at least
+ * r301 (e5018593) — THE EARNED HALF OF A GENERATION (Annual Leave and, since 54667f1a, every type that earns), present whenever the engine logged at least
  * one `earned_method` line (null when it logged none, which is every tenant with no earned type selected).
  *
  * Three figures, each read off the accrual engine's own counters and never re-derived:
- *   posted    = `granted` — pairs topped up. Pairs ARE employees here: r299 allows ONE active Annual Leave.
+ *   posted    = `granted` — pairs of employee and leave type topped up.
  *   upToDate  = Σ breakdown.employeeCount − posted — pairs reached with nothing outstanding.
  *   days      = Σ breakdown.entitlementGenerated.
  */
 export type LeaveGenerationAccrual = {
-  /** `earned_method` lines on Annual Leave — the pairs handed to (or, for a future year, held back from) accrual. */
+  /** `earned_method` lines on a type that earns over the year — the pairs handed to (or, for a future year, held back from)
+   *  accrual. The stored result keeps the field's first name. */
   annualLeaveLines: number;
-  /** r299 stranded lines: an earned method on a type that is NOT Annual Leave. Never accrued, only counted. */
+  /** r299 stranded lines: an earned method that is not in use (lib/leave-earning.ts). Never accrued, only counted. */
   notAnnualLeaveLines: number;
   /** The year has not started. Nothing is accrued in advance: earned days are earned as the year goes by. */
   skippedFutureYear: boolean;
   /**
-   * r301 (parent hand-fix) — PAST-year pairs NOT handed over because the FOLLOWING leave year has already started
+   * r301 (parent hand-fix) — how many employees have a PAST-year pair NOT handed over because the FOLLOWING leave year has already started
    * for them on the ledger. Adding the old year's days now would land after that year's carry forfeit was fixed and
    * carry past the cap (r301 verifier, measured: carried 3 over a cap of 2).
    */
@@ -266,7 +267,7 @@ export type LeaveGenerationAccrual = {
   posted: number;
   upToDate: number;
   days: number;
-  /** One row per Annual Leave type the accrual reached — the preview's "Earned Annual Leave to add" table. */
+  /** One row per leave type the accrual reached — the preview's "Earned leave to add" table. */
   byLeaveType: { leaveTypeId: string; leaveTypeName: string; posted: number; upToDate: number; days: number }[];
   /** The accrual threw. The generation before it is ALREADY COMMITTED and stays so; this is the reason. */
   error: string | null;
@@ -545,12 +546,14 @@ export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' |
   );
   const annualLeaveLines = [...earnedLines.filter((r) => !r.earnedMethodNotAnnualLeave), ...openAnnualLeaveLines];
   const handedLines = annualLeaveLines.filter((r) => !nextYearStarted.has(`${r.employmentId}|${r.leaveTypeId}`));
+  const handedPairs = new Set(handedLines);
   const skippedFutureYear = today < `${year}-01-01`;
   const accrualStart = (): LeaveGenerationAccrual | null => earnedLines.length > 0 || openAnnualLeaveLines.length > 0 ? {
       annualLeaveLines: annualLeaveLines.length,
       notAnnualLeaveLines: earnedLines.filter((r) => r.earnedMethodNotAnnualLeave).length,
       skippedFutureYear,
-      heldBackNextYearStarted: skippedFutureYear ? 0 : annualLeaveLines.length - handedLines.length,
+      // Employees, as the notice says: one may be held back for several leave types.
+      heldBackNextYearStarted: skippedFutureYear ? 0 : new Set(annualLeaveLines.filter((r) => !handedPairs.has(r)).map((r) => r.employmentId)).size,
       forfeits: 0,
       asOf: null,
       posted: 0,
