@@ -311,7 +311,7 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
   it('a refused rules card (the earning method) rolls back the leave type cards around it', async () => {
     const name = 'Fictional Medical Leave';
     const id = await newType(name);
-    await owner.db.update(schema.leaveType).set({ role: 'medical' }).where(eq(schema.leaveType.id, id));
+    await owner.db.update(schema.leaveType).set({ role: 'sick' }).where(eq(schema.leaveType.id, id));
     const before = await columnsOf(id);
     const events = await eventsOn(id, 'leave-type.updated');
     const result = await saveLeaveTypeTabAction({
