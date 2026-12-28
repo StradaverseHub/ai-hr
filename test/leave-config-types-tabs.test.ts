@@ -891,7 +891,6 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.eligibility',
     'tabHint.entitlement',
     'tabHint.application',
-    'tabHint.approvers',
     // 5dce39eb's `moreSettings.title` / `moreSettings.hint` STOOD HERE: 808b50ea removed the section, and the two keys
     // are retired in place in all six catalogues (nothing renders them).
   ];
@@ -915,7 +914,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
     const keys = [...tabKeysFromSource(), 'payroll'];
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
-    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
+    // ba72bef2 — Approval has no hint line: its field says what it does.
+    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual(keys.filter((key) => key !== 'approvers').sort());
   });
 });
 
