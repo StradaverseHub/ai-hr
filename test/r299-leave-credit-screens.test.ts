@@ -35,7 +35,6 @@ const CREDITS = 'app/admin/leave-config/leave-credit/page.tsx';
 const ADD = 'app/admin/leave-config/leave-credit/new/page.tsx';
 const RULES = 'app/admin/leave-config/leave-credit/rules/page.tsx';
 const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
-const COMPANY_RULES = 'app/admin/leave-config/company-rules/page.tsx';
 
 describe('Leave Config › Leave Credit — the row, the tabs, the registry', () => {
   const node = leavePack.navNodes!.find((n) => n.group === 'admin')!;
@@ -70,9 +69,9 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import left the family for the last Leave > Settings card;
     // Leave Credit is still directly after Leave Adjustments, in the same family, in the same order.
     expect(family).toEqual(['leaveAdjustments', 'leaveCredit']);
-    // batch11 — 73772a36's Leave Management row directly after Employee Leave Inquiry, then 60c7dca0's two
+    // batch11 — 73772a36's Leave Management row directly after Employee Leave Inquiry, 40efe4ea's Application Status, then 60c7dca0's two
     // Leave › HR on-behalf rows, before Settings.
-    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings']);
+    expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveApplicationStatus', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings']);
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
@@ -190,23 +189,8 @@ describe('The pages gate on the module — with the wind-down exception on Credi
   });
 });
 
-describe('Company rules no longer renders the toil policy form', () => {
-  it('no form, no picker, no policy read, no company filter, no gate left behind', () => {
-    const src = read(COMPANY_RULES);
-    for (const needle of [
-      'ReplacementCreditConfiguration',
-      'RequestSelectionButtons',
-      'listToilPolicies',
-      'isModuleEnabledOrFalse',
-      '<CompanyFilterSelect',
-      "tr('footnote')",
-    ]) {
-      expect(code(src), needle).not.toContain(needle);
-    }
-    // The encashment policy, which the reporter did not ask to move, stays.
-    expect(src).toContain('<form action={setLeaveEncashmentPolicyAction}');
-  });
-});
+// a708233b — "Company rules no longer renders the toil policy form" STOOD HERE. The page is gone: its address only redirects
+// (test/company-rules-removed-a708233b.test.ts).
 
 describe('/admin/toil redirects to Leave Credit', () => {
   it('is an unguarded stub that forwards its query string', () => {

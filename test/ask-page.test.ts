@@ -58,7 +58,7 @@ describe('the page\'s menu area (D4)',()=>{
    ['/approvals','approvals'],['/approvals/leave/42','approvals'],['/manage/my-team','team'],['/manage',null],['/manage/my-team-old',null],
    ['/attendance','admin'],['/attendance/requests','own_record'],['/attendance/request-status/7','own_record'],
    ['/payroll/transaction-view','admin'],['/payroll','admin'],['/me','own_record'],['/me/payslip','own_record'],['/me/lifecycle/tasks','own_record'],
-   ['/admin/personnel/0c4a7100-0000-4000-8000-000000000002','admin'],['/admin/leave-config/settings','admin'],['/admin/leave-config',null],
+   ['/admin/personnel/0c4a7100-0000-4000-8000-000000000002','admin'],['/admin/leave-config/settings',null],['/admin/leave-config',null],
    ['/recruitment','module_staff'],['/recruitment/approvals','module_staff'],['/recruitments',null],
    ['/lifecycle/v9','module_staff'],['/lifecycle/v9/onboarding','module_staff'],['/lifecycle',null],['/lifecycle/v90',null],
    ['/leaves',null],['/',null],['/assistant',null],

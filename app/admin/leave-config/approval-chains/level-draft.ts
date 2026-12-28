@@ -1,14 +1,19 @@
 import {
-  LEVEL_KINDS, MAX_APPROVAL_STEPS, approvalSourcesOf, expandApprovalChain, isFixedLevelKind,
-  type ApprovalApprover, type ApprovalLevel, type LeaveLevelKind,
+  LEVEL_KINDS, MAX_APPROVAL_STEPS, SUPERIOR_LEVEL_KINDS, approvalSourcesOf, expandApprovalChain, isFixedLevelKind, superiorDepthOf,
+  type ApprovalApprover, type ApprovalLevel, type LeaveLevelKind, type SuperiorLevelKind,
 } from '@/lib/leave-approval-kinds';
 
 /**
  * fda51b37 — THE LEVEL CARDS' WORKING COPY, and the only place it is turned into (and back from) a stored level.
  *
  * lib/leave-approval-kinds.ts owns what a level MEANS and can only hold a level that works. While somebody is editing,
- * a card may be empty, a Selected Employees source may name nobody yet, and "All Approvers" may sit over one source.
- * Those live here, and `levelIssue` is what keeps them from being saved. Pure: no React, no labels.
+ * a card may be empty and a Selected Employees source may name nobody yet. Those live here, and `levelIssue` is what keeps
+ * them from being saved. Pure: no React, no labels.
+ *
+ * bf9cab9e — Direct Superior is ONE source type with a level, stored as five kinds (`SUPERIOR_LEVEL_KINDS`); a level may
+ * hold several of them, each once. "Everyone Needs to Approve" over one Selected Employees card stores each person as a
+ * source of their own, in the order shown, which is what makes every one of them approve; `draftsFromLevels` shows such a
+ * level as the one card it was made from.
  */
 export type LevelMode = 'any_one' | 'all_required';
 export type SourceDraft = { id: string; kind: LeaveLevelKind; employmentIds: string[] };
@@ -18,27 +23,32 @@ export type LevelDraft = { id: string; mode: LevelMode; sequential: boolean; sou
 /** Why a level cannot be saved yet. `source` is the index of the card the message belongs to. */
 export type LevelIssue =
   | { code: 'no_source'; source: null }
-  | { code: 'incomplete'; source: number }
-  | { code: 'all_needs_sources'; source: number };
+  | { code: 'incomplete'; source: number };
 
 /** Stored levels as cards. Ids come from the position, so the server and the browser render the same ones. */
 export function draftsFromLevels(levels: readonly ApprovalLevel[]): LevelDraft[] {
-  return levels.map((level, i) => ({
-    id: `level-${i}`,
-    mode: level.mode ?? 'any_one',
-    sequential: !!level.sequentialSources,
-    sources: approvalSourcesOf(level).map((source, j) => ({
-      id: `level-${i}-source-${j}`,
-      kind: source[0].kind,
-      employmentIds: source.flatMap((a) => (a.employmentId ? [a.employmentId] : [])),
-    })),
-  }));
+  return levels.map((level, i) => {
+    const stored = approvalSourcesOf(level);
+    const everyoneNamed = level.mode === 'all_required' && stored.every((source) => source.length === 1 && isFixedLevelKind(source[0].kind));
+    return {
+      id: `level-${i}`,
+      mode: level.mode ?? 'any_one',
+      sequential: !!level.sequentialSources,
+      sources: (everyoneNamed ? [stored.flat()] : stored).map((source, j) => ({
+        id: `level-${i}-source-${j}`,
+        kind: source[0].kind,
+        employmentIds: source.flatMap((a) => (a.employmentId ? [a.employmentId] : [])),
+      })),
+    };
+  });
 }
 
-/** The tick box is offered only when there is an order to choose. */
-export const offersSequential = (draft: LevelDraft): boolean => draft.sources.length > 1;
-/** Whether the level's sources are asked one after another: ticked, or All Approvers, which for leave always is. */
-export const isSequential = (draft: LevelDraft): boolean => offersSequential(draft) && (draft.sequential || draft.mode === 'all_required');
+/** The tick box can be used only when there is an order to choose. */
+export const offersSequential = (draft: LevelDraft): boolean => draft.sources.length > 1 && draft.mode === 'any_one';
+/** Whether the level's approvers are asked one after another: ticked, or Everyone Needs to Approve with more than one
+ *  approver, which for leave always is. */
+export const isSequential = (draft: LevelDraft): boolean =>
+  draft.mode === 'all_required' ? draft.sources.length > 1 || (draft.sources[0]?.employmentIds.length ?? 0) > 1 : offersSequential(draft) && draft.sequential;
 
 const approversOfSource = (source: SourceDraft): ApprovalApprover[] =>
   isFixedLevelKind(source.kind)
@@ -48,8 +58,9 @@ const approversOfSource = (source: SourceDraft): ApprovalApprover[] =>
 /** The level this card stores, or null while it names nobody. The flags appear only when they apply, so a card opened
  *  from an existing template and left alone gives back exactly the level it was opened from. */
 export function levelFromDraft(draft: LevelDraft): ApprovalLevel | null {
-  const sources = draft.sources.map(approversOfSource).filter((approvers) => approvers.length > 0);
-  if (sources.length === 0) return null;
+  const cards = draft.sources.map(approversOfSource).filter((approvers) => approvers.length > 0);
+  if (cards.length === 0) return null;
+  const sources = draft.mode === 'all_required' && draft.sources.length === 1 ? cards[0].map((approver) => [approver]) : cards;
   if (sources.length < 2 || !isSequential(draft)) {
     const [first, ...others] = sources.flat();
     return { ...first, alternates: others };
@@ -66,12 +77,7 @@ export function levelsFromDrafts(drafts: readonly LevelDraft[]): ApprovalLevel[]
 export function levelIssue(draft: LevelDraft): LevelIssue | null {
   if (draft.sources.length === 0) return { code: 'no_source', source: null };
   const incomplete = draft.sources.findIndex((source) => approversOfSource(source).length === 0);
-  if (incomplete >= 0) return { code: 'incomplete', source: incomplete };
-  // One source has no order to run by, so its people would be "any one of these" whatever the mode says.
-  if (draft.mode === 'all_required' && draft.sources.length === 1 && draft.sources[0].employmentIds.length > 1) {
-    return { code: 'all_needs_sources', source: 0 };
-  }
-  return null;
+  return incomplete >= 0 ? { code: 'incomplete', source: incomplete } : null;
 }
 
 /** The number of steps the levels add to a request when that is more than a request can carry, else null. Only a level
@@ -87,6 +93,15 @@ export function nextSourceKind(draft: LevelDraft | null, offered: readonly Leave
   const used = new Set(draft?.sources.map((source) => source.kind));
   const order: LeaveLevelKind[] = ['hr_admin', ...offered];
   return order.find((kind) => !used.has(kind)) ?? offered[offered.length - 1] ?? 'hr_admin';
+}
+
+/** The superior levels the other sources of this level use. The same level twice would ask the same person twice. */
+export const usedSuperiorKinds = (draft: LevelDraft, exceptId: string | null = null): ReadonlySet<LeaveLevelKind> =>
+  new Set(draft.sources.filter((source) => source.id !== exceptId && superiorDepthOf(source.kind) !== null).map((source) => source.kind));
+/** The lowest superior level this source can take, or null when the others use all five. */
+export function nextSuperiorKind(draft: LevelDraft, exceptId: string | null = null): SuperiorLevelKind | null {
+  const used = usedSuperiorKinds(draft, exceptId);
+  return SUPERIOR_LEVEL_KINDS.find((kind) => !used.has(kind)) ?? null;
 }
 
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {

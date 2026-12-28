@@ -29,8 +29,13 @@ export const NODB_BATCH_FILES=256;
  *   budgets.
  * - domain-event-admin-scope-10390-timing holds access-rule reads to fixed times. In a busy unit on a slow runner the retired
  *   rule text took 4.1-4.7 s against 4 s in three measurements (gate 52248445987); alone the same SHA took 1.3-1.9 s
- *   (focused 52251508426, 52251508535). Alone it keeps every limit unchanged. */
-export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts','test/route-read-budget.test.ts','test/domain-event-admin-scope-10390-timing.test.ts']);
+ *   (focused 52251508426, 52251508535). Alone it keeps every limit unchanged.
+ * - analytics-native-scale builds and reads 50,000 employees within 300 s. Its time follows the runner's processor: alone on one
+ *   SHA it took 104 s and 206 s (focused 52363072083, 52363077607). In a busy unit it took 229-305 s and met the
+ *   limit (gates 52334428408, 52348945794, 52355940077). Alone it keeps the same limit and every assertion.
+ * - access-admin-scope-restricted-cost compares two identical rule bodies by execution time and allows 3%. In a busy unit it
+ *   measured 4.5% (gate 52302572726); alone the same SHA passed (focused 52308811623). Alone it keeps the same ratio. */
+export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts','test/route-read-budget.test.ts','test/domain-event-admin-scope-10390-timing.test.ts','test/analytics-native-scale.test.ts','test/access-admin-scope-restricted-cost.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){

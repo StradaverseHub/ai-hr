@@ -30,10 +30,17 @@ export async function leavePolicyVersionTx(tx:Tx,leaveTypeId:string):Promise<str
 
 /** The built-in chain has no row; its version changes only with the code that defines it. */
 export const BUILTIN_APPROVAL_CHAIN_VERSION='leave_approval_chain:builtin@v1';
-/** Approval chain: the winning rule (and the template it draws its levels from), the tenant default
- * template, or the built-in chain, exactly as the owner's decision says. */
-export async function approvalChainVersionTx(tx:Tx,decision:Pick<ApprovalDecision,'ruleId'|'source'>):Promise<string>{
+/** Approval chain: the workflow the leave type chose (ba72bef2), the winning rule (and the template it draws its levels
+ * from), the tenant default template, or the built-in chain, exactly as the owner's decision says. */
+export async function approvalChainVersionTx(tx:Tx,decision:Pick<ApprovalDecision,'ruleId'|'source'|'templateId'>):Promise<string>{
  if(decision.source==='fallback')return BUILTIN_APPROVAL_CHAIN_VERSION;
+ if(decision.source==='leave-type'){
+  if(!decision.templateId)throw new RuleVersionUnavailable('leave_approval_template');
+  const [chosen]=await tx.select({id:leaveApprovalTemplate.id,ruleVersion:leaveApprovalTemplate.ruleVersion}).from(leaveApprovalTemplate)
+   .where(eq(leaveApprovalTemplate.id,decision.templateId)).limit(1);
+  if(!chosen)throw new RuleVersionUnavailable('leave_approval_template');
+  return `leave_approval_template:${chosen.id}@v${chosen.ruleVersion}`;
+ }
  if(decision.source==='rule'){
   if(!decision.ruleId)throw new RuleVersionUnavailable('leave_approval_policy');
   const [rule]=await tx.select({id:leaveApprovalPolicy.id,ruleVersion:leaveApprovalPolicy.ruleVersion,templateId:leaveApprovalPolicy.templateId})

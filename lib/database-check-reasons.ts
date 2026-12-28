@@ -54,6 +54,7 @@ const NUMBER_RANGE = [
   'company_probation_months_check',
   'employee_tp3_deduction_month_ck',
   'it_asset_request_qty_ck',
+  'leave_generation_run_until_month_check',
   'leave_generation_run_year_check',
   'leave_shared_group_max_days_check',
   'leave_shared_group_total_limit_check',

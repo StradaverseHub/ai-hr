@@ -52,6 +52,8 @@ import {
   type NotificationSeverity,
 } from '../db/schema';
 import { resolveSubjectHead } from './leave';
+import { leaveSuperiorsTx } from './leave-superiors';
+import { superiorDepthOf } from '../lib/leave-approval-kinds';
 import { sanitizeApprovalLevels } from './leave-approval-policy';
 import { isModuleEnabled } from './entitlements';
 
@@ -163,40 +165,13 @@ export async function approverEmploymentsForKind(
    *  to, not whoever the template names today. */
   approverEmploymentId?: string | null,
 ): Promise<string[]> {
+  // bf9cab9e — the second to the fifth person above the employee: the one walk the chain, the decision and the inbox read.
+  const depth = superiorDepthOf(kind);
+  if (depth !== null && depth > 1) return (await leaveSuperiorsTx(tx, subjectEmploymentId)).slice(depth - 1, depth);
   switch (kind) {
     // r293 phase 3 — a named approver IS the recipient; there is nothing to resolve.
     case 'specific_employee':
       return approverEmploymentId ? [approverEmploymentId] : [];
-    case 'manager_manager': {
-      // r293 phase 2 — the second hop, resolved with THE CHAIN'S predicate (the same one the
-      // direct_manager branch below uses), so escalation agrees with whoever the chain says approves.
-      const [mgr] = await tx
-        .select({ id: reportingLine.managerEmploymentId })
-        .from(reportingLine)
-        .where(
-          and(
-            eq(reportingLine.subordinateEmploymentId, subjectEmploymentId),
-            eq(reportingLine.lineType, 'administrative'),
-            lte(reportingLine.validFrom, sql`current_date`),
-            or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
-          ),
-        )
-        .limit(1);
-      if (!mgr?.id) return [];
-      const rows = await tx
-        .select({ id: reportingLine.managerEmploymentId })
-        .from(reportingLine)
-        .where(
-          and(
-            eq(reportingLine.subordinateEmploymentId, mgr.id),
-            eq(reportingLine.lineType, 'administrative'),
-            lte(reportingLine.validFrom, sql`current_date`),
-            or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
-          ),
-        );
-      // Never chase the requester: a two-person cycle would otherwise notify the person who raised it.
-      return [...new Set(rows.map((r) => r.id))].filter((id) => id !== subjectEmploymentId);
-    }
     case 'direct_manager': {
       // WP13: a superseded (corrected or replaced) line is not current authority. assertCanDecide
       // (core/approvals.ts) refuses its manager, and so does a leave direct_manager step, which decides through

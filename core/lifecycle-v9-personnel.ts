@@ -54,7 +54,7 @@ export async function readV9PersonnelTx(tx: Tx, ctx: SessionContext, employmentI
 }
 export async function pushV9PersonnelTx(tx: Tx, ctx: SessionContext, input: { employmentId: string; field: string; before: string; after: string }): Promise<'pushed' | 'conflict'> {
   const subject = await subjectTx(tx, ctx, input.employmentId);
-  if (!v9PersonnelWritableKeys.includes(input.field)) throw new V9Error('This field needs a mapping review in Personnel Management before it can be applied.');
+  if (!v9PersonnelWritableKeys.includes(input.field)) throw new V9Error('This field needs a mapping review in Employee Management before it can be applied.');
   await tx.execute(sql`select id from person where id=${subject.personId}::uuid and tenant_id=${ctx.tenantId}::uuid for update`);
   const values = await readV9PersonnelTx(tx, ctx, input.employmentId);
   if ((values[input.field] ?? '') !== input.before) return 'conflict';

@@ -850,7 +850,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   'payroll-batch.closed': {recipientAudience:'reader',
     kind: 'payslip.ready',
     category: 'payroll',
-    render: () => ({ severity: 'info', title: 'Payslip ready', body: 'Your payslip is ready to view.', linkPath: '/me' }),
+    render: () => ({ severity: 'info', title: 'Payslip ready', body: 'Your payslip is ready to view.', linkPath: '/me/payslip' }),
     recipientPort:'payrollClosed',recipients:readers.payrollClosed,
   },
   // AI v2 Phase 1 slice 3 (core/letter-requests.ts): HR declined an employee's letter request. The employee (the event's

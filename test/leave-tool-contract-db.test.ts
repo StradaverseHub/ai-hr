@@ -11,8 +11,8 @@
  *  3. A database error is never passed on.
  *
  * THE LEAVE CONTRACTS, each compared with what the owner (the Leave facade's own export) returns:
- *  4. Team presence of a request, the company setting, a person's own balance and Leave Credit history: the owner's
- *     rows, without record ids and with the personal values held.
+ *  4. A person's own balance and Leave Credit history: the owner's rows, without record ids and with the personal
+ *     values held.
  *  5. WHOSE records. `leave.team_away`, `leave.requests_to_decide` and `leave.balance` answer only for the subjects My
  *     Team authorises (and, for the balance, the caller's own employment). The case that matters: someone who is
  *     another person's line manager on paper but holds no team role. Row security lets them read that person's leave,
@@ -27,7 +27,7 @@ import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import type {SemanticField} from '../core/semantic-model/types';
-import {NegativeLeaveBalanceLimitExceededError,actionableLeaveRequests,leaveTeamPresence,listLeaveTeamMinimums,listOwnLeaveCreditHistory,myCurrentLeaveCards,
+import {NegativeLeaveBalanceLimitExceededError,actionableLeaveRequests,listOwnLeaveCreditHistory,myCurrentLeaveCards,
  myTeamLeaveProjection,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {bookableWeekdays} from './helpers/leave-year-days';
@@ -86,7 +86,6 @@ beforeAll(async()=>{
  [date]=bookableWeekdays(1,{today});
  requestId=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional contract reason'})).leaveRequestId;
  juniorRequestId=(await requestLeave(junior.ctx,{employmentId:junior.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional junior reason'})).leaveRequestId;
- await owner.db.update(schema.company).set({leaveTeamMinimumPresent:2}).where(eq(schema.company.id,b.companyId));
  // One Leave Credit request of the applicant's, still waiting for a decision.
  workedDate=dayFrom(today,-7);
  const [credit]=await owner.db.insert(schema.replacementLeaveRequest).values({tenantId:b.tenantId,employmentId:applicant.employmentId,unit:'day',totalDays:'1',totalHours:'8',
@@ -216,53 +215,6 @@ describe('reading through a contract, behind a real login',()=>{
 });
 
 describe('Leave reads through their contracts',()=>{
- it('a line manager reads the team presence of a report\'s request: the owner\'s figures, the personal ones held',async()=>{
-  const result=await invokeRead(tool('leave.team_presence_for_request'),boss.ctx,{leaveRequestId:requestId});
-  // The team is the lead, the applicant and the colleague. Approving leaves the lead and the colleague present.
-  expect(revealInProduct(outputOf(result).value)).toEqual({kind:'presence',minimum:2,teamSize:3,days:[{date,present:2}]});
-  // Exactly what the owner returns to this caller: the contract neither adds to it nor reads on anyone else's behalf.
-  expect(revealInProduct(outputOf(result).value)).toEqual(await leaveTeamPresence(boss.ctx,{leaveRequestId:requestId,today:todayInKualaLumpur()}));
-  expect(outputOf(result).removed).toEqual([]);
-  expect(outputOf(result).held).toEqual(['days.date','days.present','teamSize']);
-  // What could travel further: the open fields, and markers where the day and the head counts are.
-  expect(travels(outputOf(result).value)).toEqual({kind:'presence',minimum:2,teamSize:{held:'bands'},days:[{date:{held:'minimum'},present:{held:'bands'}}]});
-  expect(JSON.stringify(result)).not.toContain(date);
- });
-
- it('someone who cannot see the request gets the owner\'s refusal as a code, not data',async()=>{
-  const refused=refusedAs('leave.team_presence_for_request','request_not_readable');
-  const callers:[string,SessionContext][]=[['an employee of another team',outsider.ctx],['an administrator of another tenant',adminCtx(otherTenant)]];
-  for(const [who,ctx] of callers){
-   const result=await invokeRead(tool('leave.team_presence_for_request'),ctx,{leaveRequestId:requestId});
-   expect(travels(result),who).toEqual(refused);
-   expect('output' in result,who).toBe(false);
-   expect(JSON.stringify(result),who).not.toContain(date);
-   // The owner says the same to that caller directly: the refusal is the owner's, not a rule of the contract. Its
-   // sentence is kept for the person and travels no further.
-   await expect(leaveTeamPresence(ctx,{leaveRequestId:requestId,today:todayInKualaLumpur()}),who).rejects.toThrow('The leave request could not be read.');
-   expect(revealInProduct(result),who).toMatchObject({refusal:{code:'request_not_readable',message:'The leave request could not be read.'}});
-   expect(JSON.stringify(result),who).not.toContain('could not be read');
-  }
-  // A request that does not exist reads the same as one the caller may not see.
-  expect(travels(await invokeRead(tool('leave.team_presence_for_request'),boss.ctx,{leaveRequestId:randomUUID()}))).toEqual(refused);
-  // And a malformed id never reaches the owner.
-  expect(await invokeRead(tool('leave.team_presence_for_request'),boss.ctx,{leaveRequestId:'not-a-request'})).toMatchObject({ok:false,refusal:{kind:'invalid_input'}});
- });
-
- it('lists the company setting for its administrator without the record id, and nothing for anyone else',async()=>{
-  const direct=await listLeaveTeamMinimums(hr.ctx);
-  expect(direct).toEqual([{companyId:b.companyId,name:expect.any(String),minimum:2}]);
-  const forAdmin=await invokeRead(tool('leave.team_minimums'),hr.ctx,{});
-  expect(revealInProduct(outputOf(forAdmin).value)).toEqual([{name:direct[0].name,minimum:2}]);
-  expect(outputOf(forAdmin).removed).toEqual([{path:'companyId',reason:'never'}]);
-  expect(outputOf(forAdmin).held).toEqual(['name']);
-  for(const leak of [b.companyId,direct[0].name])expect(JSON.stringify(forAdmin)).not.toContain(leak);
-  // This owner refuses by returning nothing, and the contract returns the same nothing.
-  expect(await listLeaveTeamMinimums(boss.ctx)).toEqual([]);
-  for(const caller of [boss,applicant])
-   expect(await invokeRead(tool('leave.team_minimums'),caller.ctx,{})).toEqual({ok:true,tool:'leave.team_minimums',output:{value:[],removed:[],held:[]}});
- });
-
  it('a person reads their own Leave Credit history: the owner\'s lines, without record ids or typed text',async()=>{
   const direct=await listOwnLeaveCreditHistory(applicant.ctx);
   expect(direct).toHaveLength(1);
@@ -297,8 +249,8 @@ describe('Leave reads through their contracts',()=>{
   expect(result).toEqual({ok:false,tool:'leave.own_credit_history',refusal:{kind:'caller_not_confirmed'}});
   expect(JSON.stringify(result)).not.toContain(workedDate);
   // The same for every read of the pack, whatever it would have returned.
-  for(const [name,input] of [['leave.balance',{employmentId:applicant.employmentId}],['leave.team_minimums',{}],
-   ['leave.team_presence_for_request',{leaveRequestId:requestId}],['leave.team_away',{employmentIds:[applicant.employmentId],from:date,to:date}],
+  for(const [name,input] of [['leave.balance',{employmentId:applicant.employmentId}],
+   ['leave.team_away',{employmentIds:[applicant.employmentId],from:date,to:date}],
    ['leave.requests_to_decide',{employmentIds:[applicant.employmentId]}]] as const)
    expect(await invokeRead(tool(name),borrowed,input),name).toEqual({ok:false,tool:name,refusal:{kind:'caller_not_confirmed'}});
  });

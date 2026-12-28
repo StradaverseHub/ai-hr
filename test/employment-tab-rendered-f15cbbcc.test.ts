@@ -132,7 +132,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   };
   /** The app scrolls inside <main>: the whole page is pictured in a window tall enough to hold it, then the card alone. */
   const picture = async (name: string, card: string) => {
-    // Correct hire details asks for its Business Group after it is drawn, and the row then appears: not half way.
+    // Correct hire details asks for its Business Group after it is drawn: not pictured before the answer is in its row.
     await page.getByText(en.derivedOrganisation.loading).first().waitFor({ state: 'hidden' });
     const size = page.viewportSize()!;
     const more = await page.locator('main').evaluate((el) => el.scrollHeight - el.clientHeight);

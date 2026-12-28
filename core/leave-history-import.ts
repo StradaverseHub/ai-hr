@@ -39,8 +39,8 @@
  * that plainly existed.
  *
  * AND IT REACHES MONEY, which is why r367 is a defect fix and not a preference. A missing debit leaves
- * the ledger balance high; `core/leave-encashment.ts` freezes unused Annual Leave off that same ledger
- * sum at resignation (`ledgerBalanceOf` -> `computeEncashableDays`), so the final payment overpays by
+ * the ledger balance high; payroll's leaver list (`core/payroll.ts` `leaverAdvisory`) suggests the payout of
+ * unused Annual Leave from that same ledger sum, so the final payment overpays by
  * exactly the imported days. Five read surfaces carried the overstated figure with it: app/page.tsx,
  * core/my-leave.ts, app/admin/personnel/[employmentId]/page.tsx, app/leave/employee-balances/rows.ts
  * and core/assistant-tools.ts.
@@ -612,8 +612,8 @@ async function analyze(
  *
  * ONE QUERY for every balance involved, keyed on the pairs the run touches - not one per employee, and not
  * a call into `leaveBalances` per row. The figure is `sum(leave_ledger.days)` over (employment, leave type),
- * which is what BALANCE means everywhere in this product: `core/read.ts`'s `leaveBalances.balance`,
- * `core/leave.ts`'s `leaveBalance` and `core/leave-encashment.ts`'s `ledgerBalanceOf` are all the same sum.
+ * which is what BALANCE means everywhere in this product: `core/read.ts`'s `leaveBalances.balance` and
+ * `core/leave.ts`'s `leaveBalance` are the same sum.
  * Deliberately NOT the additive column formula the ticket proposed - 6574c6b4 removed that because it
  * double-counted and turned a true +14.00 into -14.00.
  *

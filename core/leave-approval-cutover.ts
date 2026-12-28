@@ -12,7 +12,7 @@ export async function leaveApprovalRulesActiveTx(tx: Tx): Promise<boolean> {
 }
 
 /** The old assignment writers stop once the leave types own the routing: their rows are history then. */
-export const ASSIGNMENTS_MOVED_MESSAGE = 'Approval assignments are now set on each leave type, in "Who approves it".';
+export const ASSIGNMENTS_MOVED_MESSAGE = 'Approval assignments are now set on each leave type, under Approval.';
 export async function refuseOldAssignmentWriteTx(tx: Tx): Promise<void> {
   if (await leaveApprovalRulesActiveTx(tx)) throw new Error(ASSIGNMENTS_MOVED_MESSAGE);
 }

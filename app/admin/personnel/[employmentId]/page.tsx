@@ -4120,6 +4120,8 @@ export default async function EmployeePage({
       ? (() => {
           const recordLabel = (r: { kind: string | null; effectiveDate: string }) =>
             `${r.kind ? movementKindLabel(r.kind) : t('movement.hireCorrection.untaggedRecord')} ${formatDmy(r.effectiveDate)}`;
+          const later = (r: Pick<(typeof hireCorrection.fields)[number], 'carriesInto' | 'stoppedBy'>) =>
+            ({ carriesInto: r.carriesInto.map(recordLabel), stoppedBy: r.stoppedBy ? recordLabel(r.stoppedBy) : null });
           const FIELD_LABEL: Record<HireCorrectionField, string> = {
             departmentId: t('movement.field.department'),
             positionId: t('movement.field.position'),
@@ -4136,8 +4138,7 @@ export default async function EmployeePage({
             currentLabel: f.currentLabel,
             originalLabel: f.originalId ? f.originalLabel : t('movement.hireCorrection.noneValue'),
             options: hireCorrectionOptions[f.field],
-            carriesInto: f.carriesInto.map(recordLabel),
-            stoppedBy: f.stoppedBy ? recordLabel(f.stoppedBy) : null,
+            ...later(f),
             reachesCurrent: f.reachesCurrent,
           }));
           return (
@@ -4154,11 +4155,11 @@ export default async function EmployeePage({
                 fields={fields}
                 information={[
                   // One way to change it: the company correction above, while it is offered.
-                  ...(companyEditable?[]:[{field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies} satisfies HireInformationControl]),
+                  ...(companyEditable?[]:[{field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies,...later(hireCorrection.informationLater.companyId)} satisfies HireInformationControl]),
                   {field:'hiredOn',label:t('employmentInfo.groupJoinDate'),value:hireCorrection.groupJoinDate,display:formatDmy(hireCorrection.groupJoinDate),type:'date',required:true},
                   {field:'joinDate',label:t('employmentInfo.joinDate'),value:hireCorrection.joinDate,display:formatDmy(hireCorrection.joinDate),type:'date'},
                   {field:'gradeId',label:t('movement.field.grade'),value:hireCorrection.gradeId??null,display:hireCorrection.gradeName??'—',type:'select',options:hireHeaderOptions?.grades.map(grade=>({id:grade.id,name:grade.name}))},
-                  {field:'employmentType',label:t('movement.field.employmentType'),value:hireCorrection.employmentType,display:movementEmpTypeLabel(hireCorrection.employmentType)??'—',type:'select',required:true,options:['full_time','part_time','contract','intern'].map(value=>({id:value,name:movementEmpTypeLabel(value)??value}))},
+                  {field:'employmentType',label:t('movement.field.employmentType'),value:hireCorrection.employmentType,display:movementEmpTypeLabel(hireCorrection.employmentType)??'—',type:'select',required:true,options:['full_time','part_time','contract','intern'].map(value=>({id:value,name:movementEmpTypeLabel(value)??value})),...later(hireCorrection.informationLater.employmentType)},
                   ...HIRE_SCALAR_INFORMATION_FIELDS.map((field):HireInformationControl=>{
                     const value=hireCorrection.information?.[field]?.value??null;
                     const options=field.endsWith('Unit')?['day','week','month'].map(unit=>({id:unit,name:t(`employmentInfo.unit_${unit}` as 'employmentInfo.unit_month')})):

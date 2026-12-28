@@ -26,7 +26,7 @@ it('retains every document operation and takes exact document / Used by / sent r
  const rows=[...screen.getByRole('list',{name:'Email delivery history'}).children];expect(rows.map(row=>row.id)).toEqual(['delivery-test-mail','delivery-receipt']);expect(within(rows[0] as HTMLElement).getByText('Test send')).toBeVisible();
 });
 it('retains Personnel selections and review values when switching tabs; has no upload without the explicit capability',()=>{
- setup();fireEvent.click(screen.getByRole('tab',{name:'Personnel changes 1'}));const selected=screen.getByRole('checkbox',{name:'Push mobile to Personnel Management'});fireEvent.click(selected);expect(selected).not.toBeChecked();
+ setup();fireEvent.click(screen.getByRole('tab',{name:'Personnel changes 1'}));const selected=screen.getByRole('checkbox',{name:'Push mobile to Employee Management'});fireEvent.click(selected);expect(selected).not.toBeChecked();
  fireEvent.click(screen.getByRole('tab',{name:'Documents & files 2'}));expect(screen.queryByRole('button',{name:'Upload file'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('tab',{name:'Personnel changes 1'}));expect(selected).not.toBeChecked();expect(screen.getAllByText('Not recorded').length).toBeGreaterThanOrEqual(2);
 });
 it('uses the selected configured slot and existing validated POST for dropped files, retaining refused uploads',async()=>{

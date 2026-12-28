@@ -758,9 +758,7 @@
           "pass": "Nobody else you can see is away on these dates.",
           "fail": "Team coverage is below the minimum.",
           "unusual": "Others you can see are away on some of these dates.",
-          "missing": "Who else is away could not be read.",
-          "passMinimum": "At least {minimum, plural, one {# person} other {# people}} of the team stay present on every day of this request.",
-          "failMinimum": "Approving this would leave fewer than {minimum, plural, one {# person} other {# people}} of the team present on {count, plural, one {one day} other {# days}}: {days}."
+          "missing": "Who else is away could not be read."
         },
         "policy_limits": {
           "pass": "The leave type's document and date rules are met.",
@@ -781,9 +779,7 @@
         "passing": "Passes every check ({count})",
         "help": "Showing only requests that pass every check. Select them, then approve or reject them with a confirmation. Nothing is approved automatically."
       },
-      "openOne": "Show the recommendation",
-      "teamDay": "{date} ({present} present)",
-      "teamMoreDays": "{count, plural, one {# more day} other {# more days}}"
+      "openOne": "Show the recommendation"
     },
     "digest": {
       "title": "Your day",
@@ -2685,9 +2681,7 @@
             "balance": "Leave balance",
             "own_credit_history": "My Replacement Credit requests",
             "requests_to_decide": "Leave to approve",
-            "team_away": "Who is away",
-            "team_minimums": "Minimum people present",
-            "team_presence_for_request": "Team presence for a leave request"
+            "team_away": "Who is away"
           },
           "lifecycle": {
             "my_work": "My onboarding and offboarding work",

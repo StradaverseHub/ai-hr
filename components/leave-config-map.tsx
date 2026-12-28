@@ -1,5 +1,5 @@
 /** 010fdbec: the catalogue below still owns screen headers and sibling tabs.
- * Seven destinations are now cards under Leave Settings; operations retain their menu entries. */
+ * The settings destinations are cards under Leave Settings; operations retain their menu entries. */
 /**
  * a6fe37fc — THE MAP OF THE LEAVE CONFIGURATION AREA.
  *
@@ -55,36 +55,10 @@ import { getTranslations } from 'next-intl/server';
 
 /** Every screen in the area. The id is also its label key and its page heading. */
 export type LeaveConfigScreenId =
-  /**
-   * a6fe37fc — `companyRules` JOINED THE MAP AT THE ROUND 5 CUTOVER, one line, exactly as planned.
-   *
-   * Round 3 built it as a screen id with NO map entry: it is the one genuinely new destination in the
-   * redesign (IA §2.0.3) — four settings that belong to a company or the tenant, then spread across three
-   * screens and one step inside every leave type — and it was live ALONGSIDE those surfaces, so listing
-   * it beside the ones it would absorb would have put two entries for one job in front of the
-   * administrator. Carrying the id early is what made this a one-line addition rather than a rename of a
-   * screen the customer had already learned.
-   *
-   * `replacementLeave` and `payrollImpact` are now the ids with no map entry, for the mirror-image
-   * reason: their screens are gone and their settings are ON Company rules, so the ids survive only as
-   * the SECTION headings there (`leaveConfigScreenTitle('replacementLeave')`).
-   *
-   * ── the Round 3 note this replaces, kept because it explains why the id existed before the entry ──
-   *
-   * `/admin/leave-config/company-rules` is the one genuinely new destination in the redesign (IA §2.0.3):
-   * four settings that belong to a company or the tenant, today spread across three screens and one step
-   * inside every leave type. It is built ALONGSIDE those surfaces and replaces none of them yet, so it is
-   * deliberately absent from `LEAVE_CONFIG_MAP` below — the map is the customer's MENU and the menu moves
-   * at the Round 5 cutover, one commit per screen. Listing a half-migrated screen beside the ones it will
-   * absorb would put two entries for one job in front of the administrator.
-   *
-   * The id exists now for two reasons that both cost a round if deferred: the new page must be able to
-   * render the map at all (every leave-config screen reaching every other is the defect this component
-   * was built for), and `leaveConfigScreenTitle('companyRules')` gives that page its heading from the
-   * SAME key the menu entry will use — so Round 5 adds one line to the list rather than renaming a
-   * screen the customer has already learned. Every other id below is on the map; this one joins it there.
-   */
-  | 'companyRules'
+  // a708233b — `companyRules` and `specialSetting` STOOD HERE, with `replacementLeave` and `payrollImpact`, the headings of
+  // the settings Company Rules had absorbed. Both pages are gone: the half-day deduction is on Allowed Durations
+  // (types/half-day-companies.tsx), the encashment policy and the minimum people present no longer exist, and both
+  // addresses are redirect stubs.
   | 'leaveTypes'
   /**
    * 9fc1a7ab (Stage 1) / ef42c78b / 565e61c4 — LEAVE CONFIGURATION'S FIVE STEPS, in the reporter's order: Basic
@@ -105,8 +79,7 @@ export type LeaveConfigScreenId =
    * a32e894e Stage 1 — `leavePayrollImpact`, the last step (Payroll Impact). Not a new
    * route: it is the leave types page drawn in its payroll view (`/admin/leave-config/types?view=payroll`,
    * lib/leave-configuration-tabs.ts LEAVE_PAYROLL_IMPACT_HREF), so it has the same guard, reads and writers as the
-   * Basic Information tab. A different id from `payrollImpact`, the retired Payroll impact screen whose settings
-   * are Company rules' section of that name.
+   * Basic Information tab.
    */
   | 'leavePayrollImpact'
   /**
@@ -129,8 +102,6 @@ export type LeaveConfigScreenId =
    */
   | 'balanceHealth'
   | 'approvalChain'
-  | 'replacementLeave'
-  | 'payrollImpact'
   | 'generateEntitlement'
   /**
    * r281 (09386e29) — `earnedAccrual` (`/admin/leave-config/earned-accrual`), a NEIGHBOUR of Generate
@@ -149,7 +120,7 @@ export type LeaveConfigScreenId =
    * 3fb1a611 (r299) — `leaveCredit` (`/admin/leave-config/leave-credit`) and `leaveCreditRules`
    * (`/admin/leave-config/leave-credit/rules`). Credits lists every Replacement Leave credit movement (earned
    * through a request, added by HR, used, reversed, expired) with its history, and is the Leave Credit row directly
-   * after Leave Adjustments; Rules is the replacement-leave policy that left Company rules. 75bdb706 — they were
+   * after Leave Adjustments; Rules is the replacement-leave policy. 75bdb706 — they were
    * the two TABS of that row; Rules is the Leave > Settings card Replacement Credit Configuration now, a row of its
    * own (`replacementCreditConfig`) at the same address, so neither page draws a tab strip.
    */
@@ -166,7 +137,7 @@ export type LeaveConfigScreenId =
    * group of its own is also what this component's own rule requires (every fly-out row whose
    * destination lives under app/admin/leave-config IS a group, one for one, in order), and it is what
    * makes `leaveConfigPageHeader` give the page its OWN row heading. The tab strip draws nothing for a
-   * group of one — Balance Health, Run earned accrual and Special Setting are the precedents.
+   * group of one — Balance Health and Run earned accrual are the precedents.
    *
    * Its sibling `importLeaveData` keeps its id, its route and its stored role configs and changes only
    * its LABEL, to "Leave Balance Import": two near-identical names for two tools that do opposite
@@ -193,25 +164,7 @@ export type LeaveConfigScreenId =
   | 'leaveBfImport'
   | 'entitlementArchive'
   | 'ledgerArchive'
-  /**
-   * r281 (a73d1e14) — `specialSetting` (`/admin/leave-config/special-setting`), the LAST row, holding
-   * Half Day Deduction.
-   *
-   * The reporter drew three levels — Leave Config, then Special Setting, then Half Day Deduction under
-   * it. THE RAIL IS TWO LEVELS: `NavChildDescriptor` (packs/registry.ts) carries href/labelKey/icon and
-   * no `children`, so a row cannot hold a row. The answer is the house's own single-screen shape:
-   * Special Setting is the ROW and Half Day Deduction is the page it opens — same destination, same
-   * grouping, one click instead of two. The plan says this to the reporter in those words and offers
-   * reject-and-say-so.
-   *
-   * ⚠️ THE ID IS THE ROW, NOT THE SETTING, and that is deliberate. A second special setting later becomes
-   * a second ITEM in this group, and the tab strip appears by itself with the row's name unchanged. An id
-   * named for the half-day rule would have had to be renamed on that day, which is the rename of a screen
-   * the customer has already learned that this component exists to avoid.
-   */
-  | 'specialSetting'
-  // f03e1456 — Leave Reasons (Leave > Settings): the flat list of reasons an application picks from. One screen, one
-  // row, after Special Setting.
+  // f03e1456 — Leave Reasons (Leave > Settings): the flat list of reasons an application picks from. One screen, one row.
   | 'leaveReasons'
   // 73772a36 — Leave Management (Leave > HR since revision 3), the employee workspace. One screen, one row.
   | 'leaveManagement';
@@ -248,7 +201,7 @@ export type LeaveConfigScreenId =
  *     test/leave-config-map.test.ts, not derived, for the same reason the permission registry is not
  *     derived from (see the header above);
  *   · `LeaveConfigMap` renders ONLY the current group's items, as the page's own tab row, and renders
- *     nothing at all when the row owns one screen (Generate Entitlement, Approval Workflow, Company rules);
+ *     nothing at all when the row owns one screen (Generate Entitlement, Approval Workflow);
  *   · the page HEADING is the ROW's label (`leaveConfigRowTitle`), and the map item label is the TAB's
  *     label. One screen, one name, in exactly one place each.
  *
@@ -260,7 +213,7 @@ export type LeaveConfigGroupId =
   // renders nothing for it, and the group exists so the page reads its heading and description through
   // the same helper every other Leave Config page does.
   | 'sharedGroups'
-  // r279 (3fbf7a02) — a one-screen row, like `generate`, `approval` and `companyRules` below it: the
+  // r279 (3fbf7a02) — a one-screen row, like `generate` and `approval` below it: the
   // tab row renders nothing for it, and the group exists so the page reads its heading and description
   // through the same helper every other Leave Config page does.
   | 'balanceHealth'
@@ -280,16 +233,11 @@ export type LeaveConfigGroupId =
   // and description through the same helper every other Leave Config page does.
   | 'earnedAccrual'
   | 'approval'
-  | 'companyRules'
-  // r281 (a73d1e14) — LAST, after Employee Leave Inquiry, where the reporter drew it. A one-screen row
-  // like `generate`, `earnedAccrual` and `companyRules`: the tab strip draws nothing for it today and
-  // appears on its own the day a second special setting joins the group.
-  | 'specialSetting'
-  // f03e1456 — a one-screen row after Special Setting, where its Settings card sits.
+  // f03e1456 — a one-screen row after Approval Workflow, where its Settings card sits.
   | 'leaveReasons'
   // 75bdb706 — a one-screen row after Leave Reasons, where its Settings card sits (it was a tab of `leaveCredit`).
   | 'replacementCreditConfig'
-  // 73772a36 — a one-screen row after Special Setting, where its row sits (a Leave > HR rail row since revision 3).
+  // 73772a36 — a one-screen row (a Leave > HR rail row since revision 3).
   | 'leaveManagement';
 
 /** The `nav.*` key of the submenu row each group IS — the heading of every page in the group. */
@@ -305,8 +253,6 @@ export type LeaveConfigRowNavKey =
   | 'leaveGenerate'
   | 'leaveEarnedAccrual'
   | 'leaveApprovalWorkflow'
-  | 'leaveCompanyRules'
-  | 'leaveSpecialSetting'
   | 'leaveReasons'
   | 'replacementCreditConfig'
   | 'leaveManagement';
@@ -390,22 +336,15 @@ export const LEAVE_CONFIG_MAP: Group[] = [
   // which is the confusion between creating entitlement and topping it up that this separates.
   { id: 'earnedAccrual', navKey: 'leaveEarnedAccrual', items: [{ id: 'earnedAccrual', href: '/admin/leave-config/earned-accrual' }] },
   { id: 'approval', navKey: 'leaveApprovalWorkflow', items: [{ id: 'approvalChain', href: '/admin/leave-config/approval-chains' }] },
-  // a6fe37fc ROUND 5 (cutover) — `replacementLeave` and `payrollImpact` are DELIBERATELY absent: their
-  // screens were absorbed into Company rules, whose page renders `leaveConfigScreenTitle()` of each as a
-  // section heading. Two entries reaching one screen is what this component exists to stop.
-  { id: 'companyRules', navKey: 'leaveCompanyRules', items: [{ id: 'companyRules', href: '/admin/leave-config/company-rules' }] },
-  // r281 (a73d1e14) — LAST, AFTER EMPLOYEE LEAVE INQUIRY, which is where the reporter drew it. That row
-  // is not a group here (its destination is not a Leave Config page), so this group follows Company rules
-  // in THIS list while its row follows the inquiry row in the fly-out — the two orders still agree,
-  // because the agreement is asserted over the rows whose destinations live under the module.
-  { id: 'specialSetting', navKey: 'leaveSpecialSetting', items: [{ id: 'specialSetting', href: '/admin/leave-config/special-setting' }] },
-  // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+  // a708233b — `companyRules` (/admin/leave-config/company-rules) and `specialSetting` (/admin/leave-config/special-setting)
+  // STOOD HERE and are DELIBERATELY GONE with their Settings cards.
+  // f03e1456 — Leave Reasons, after Approval Workflow as its Settings card is.
   { id: 'leaveReasons', navKey: 'leaveReasons', items: [{ id: 'leaveReasons', href: '/admin/leave-config/reasons' }] },
   // 75bdb706 — Replacement Credit Configuration, after Leave Reasons as its Settings card is. The screen id and the
   // address are the ones the Rules tab had; only the row they belong to changed. Being a Settings destination gives
   // the page the Back to Leave Settings link.
   { id: 'replacementCreditConfig', navKey: 'replacementCreditConfig', items: [{ id: 'leaveCreditRules', href: '/admin/leave-config/leave-credit/rules' }] },
-  // 73772a36 — the Leave Management workspace, after Special Setting as its row is. Revision 3 made it a Leave > HR
+  // 73772a36 — the Leave Management workspace, in the order of its row. Revision 3 made it a Leave > HR
   // row (not a Settings destination), so the map draws no Back to Leave Settings link for it.
   { id: 'leaveManagement', navKey: 'leaveManagement', items: [{ id: 'leaveManagement', href: '/admin/leave-config/leave-management' }] },
   // 3f15ffdb (r362) / r378 — LEAVE DATA IMPORT, one screen holding both imports (history and B/F), a group of
@@ -428,18 +367,17 @@ export const LEAVE_CONFIG_MAP: Group[] = [
  * never disagree with the menu entry for it. Every cross-screen link inside the module resolves through
  * here, so it points where the MAP points.
  *
- * `replacementLeave` and `payrollImpact` are excluded by TYPE, not by a runtime fallback: their screens
- * were absorbed into Company rules, so asking this function for their address is a mistake tsc should
- * refuse rather than one this function should paper over with a guessed href.
+ * The ids below are excluded by TYPE, not by a runtime fallback: asking this function for their address is a mistake
+ * tsc should refuse rather than one this function should paper over with a guessed href.
  *
- * 7f69bd71 — `entitlementArchive` and `ledgerArchive` join that exclusion: they are no longer tabs of any
+ * 7f69bd71 — `entitlementArchive` and `ledgerArchive`: they are no longer tabs of any
  * row, so they have no group, no row heading and no map href. The ids survive as the LABELS of the two
  * sub-tabs on the Reset records sub-screen (`leaveConfigScreenTitle`, which takes the wider union), and
  * the address of each record resolves through `leaveConfigRecordHref` below — one source, as before.
  */
 export type MappedLeaveConfigScreenId = Exclude<
   LeaveConfigScreenId,
-  'replacementLeave' | 'payrollImpact' | 'entitlementArchive' | 'ledgerArchive' | 'importLeaveData'
+  'entitlementArchive' | 'ledgerArchive' | 'importLeaveData'
 >;
 
 /**
@@ -509,8 +447,7 @@ export function leaveConfigGroupOf(id: MappedLeaveConfigScreenId): Group {
   return GROUP_BY_ID[id];
 }
 
-/** The TAB label for one screen — the string the tab row shows for it (and, on Company rules, the
- *  section heading of an absorbed screen). Not a page heading any more: see `leaveConfigRowTitle`. */
+/** The TAB label for one screen — the string the tab row shows for it. Not a page heading any more: see `leaveConfigRowTitle`. */
 export async function leaveConfigScreenTitle(id: LeaveConfigScreenId): Promise<string> {
   const t = await getTranslations('admin.leaveConfigMap');
   return t(`item.${id}`);
@@ -549,8 +486,6 @@ const ROW_DESCRIPTION_KEY: Record<LeaveConfigGroupId, [namespace: string, key: s
   generate: ['admin.leaveConfigGenerate', 'pageDescription'],
   earnedAccrual: ['admin.leaveConfigEarnedAccrual', 'pageDescription'],
   approval: ['admin.leaveConfigApprovalChains', 'pageDescription'],
-  companyRules: ['admin.leaveConfigCompanyRules', 'pageDescription'],
-  specialSetting: ['admin.leaveConfigSpecialSetting', 'pageDescription'],
   leaveReasons: ['admin.leaveReasons', 'pageDescription'],
   replacementCreditConfig: ['admin.leaveConfigReplacementCredit', 'pageDescription'],
   leaveManagement: ['admin.leaveManagement', 'pageDescription'],

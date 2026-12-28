@@ -68,7 +68,7 @@ export const PROBATION_AUTOMATION_CATALOGUE: AutomationModuleCatalogue = {
     { id: 'generateDocument', label: 'Generate a document' },
     { id: 'sendEmail', label: 'Send an email' },
     { id: 'notify', label: 'Notify someone' },
-    { id: 'createPosting', label: 'Create Personnel Management posting' },
+    { id: 'createPosting', label: 'Create Employee Management posting' },
     { id: 'startOffboarding', label: 'Start offboarding case' },
     // "Request approval" is deliberately absent: Probation letters use the document's own signing routing (handoff B4).
   ],

@@ -40,11 +40,10 @@ const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave
 // My Leave › Leave Credit History: an own page too, offered only with the paid `toil` add-on.
 const LEAVE_CREDIT=['leave.own_credit_history'];
 const LEAVE_TEAM=['leave.team_away'];
-const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.team_presence_for_request'];
-const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
+const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
-const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_CREDIT,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
-const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_CREDIT,LEAVE_TEAM,LEAVE_APPROVALS);
+const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS);
 // Claims (phase 1): My Claims and Approvals, offered only where the billable module is active.
 const CLAIMS_OWN=['claims.cancel_own_request','claims.own_limits','claims.own_statuses','claims.submit_own_draft'];
 const CLAIMS_APPROVALS=['claims.decide_request','claims.requests_to_decide'];
@@ -122,7 +121,7 @@ describe('the catalogue',()=>{
   expect(JSON.parse(JSON.stringify(toolCatalogue('leave')))).toEqual(JSON.parse(pinned));
   // Key order too: the same contracts give the same bytes.
   expect(JSON.stringify(toolCatalogue('leave'),null,1)+'\n').toBe(pinned);
-  expect(JSON.parse(pinned)).toHaveLength(13);
+  expect(JSON.parse(pinned)).toHaveLength(10);
  });
 
  it('matches the pinned Attendance, Claims, Employees and Payroll catalogues, byte for byte',()=>{
@@ -263,7 +262,7 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['hr_admin'],{snapshot:{enabledModules:['payroll']}})).filter(name=>name.startsWith('payroll.'))).toEqual(ALL_PAYROLL);
   // A login with no person record has no pages of its own: an administrator still has the rest.
   expect(names(caller(['employee'],{personId:undefined,snapshot:TOIL}))).toEqual([]);
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:TOIL}))).toEqual(sorted(ATTENDANCE_TEAM,ATTENDANCE_ADMIN,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS));
   // Roles the menu does not know offer nothing beyond the person's own pages.
   expect(names(caller(['auditor']))).toEqual(sorted(EMPLOYEES_OWN,LEAVE_OWN));
  });
@@ -315,7 +314,7 @@ describe('the caller filter, before its query',()=>{
   expect(names(caller(['employee'],{snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_OWN,EMPLOYEES_OWN,LEAVE_OWN));
   expect(names(caller(['manager'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,EMPLOYEES_OWN,EMPLOYEES_APPROVALS,LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
   expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_CLAIMS,ALL_EMPLOYEES,WITHOUT_TOIL));
-  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  expect(names(caller(['hr_admin'],{personId:undefined,snapshot:CLAIMS}))).toEqual(sorted(CLAIMS_APPROVALS,EMPLOYEES_NO_PERSON,LEAVE_TEAM,LEAVE_APPROVALS));
   expect(names(caller(['hr_admin']))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
   process.env.MODULE_KILL='claims';
   expect(names(caller(['hr_admin'],{snapshot:CLAIMS}))).toEqual(sorted(ALL_EMPLOYEES,WITHOUT_TOIL));
@@ -464,11 +463,11 @@ describe('find',()=>{
   // Every Leave tool has "leave" in its name: the first FIND_LIMIT by name, and a flag that there are more.
   expect(found('leave')).toEqual({matches:leave().slice(0,FIND_LIMIT),more:true});
   expect(FIND_LIMIT).toBe(8);
-  // Name words count twice: decide_request, edit_own_request, request_cancellation and team_presence_for_request have
-  // "request" in the name and "approve(d)/approval" in the purpose; balance, own_credit_history and team_away only one
-  // purpose word, so team_away (last by name) falls past the limit.
+  // Name words count twice: decide_request, edit_own_request and request_cancellation have "request" in the name and
+  // "approve(d)/approval" in the purpose; balance, own_credit_history and team_away only one purpose word; apply and
+  // preview_application none, so those two fall past the limit.
   expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.edit_own_request','leave.request_cancellation',
-   'leave.team_presence_for_request','leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history']
+   'leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history','leave.team_away']
    .map(name=>leave().find(entry=>entry.name===name))});
  });
  it('finds nothing for no words, stop words only, or words no tool has',()=>{
@@ -491,7 +490,7 @@ describe('the fixed tools in an empty session',()=>{
   for(const session of await sessions()){
    const unknown={ok:false,refusal:{kind:'unknown_tool'}};
    expect(findTool(session,{query:'leave balance'})).toEqual({ok:true,tool:'find',matches:[],more:false});
-   for(const name of ['leave.balance','leave.set_team_minimum','leave.no_such_tool']){
+   for(const name of ['leave.balance','leave.decide_request','leave.no_such_tool']){
     expect(describeTool(session,{name})).toEqual({...unknown,tool:'describe'});
     expect(await readTool(session,{name,input:{}})).toEqual({...unknown,tool:'read'});
     expect(await previewTool(session,{name})).toEqual({...unknown,tool:'preview'});

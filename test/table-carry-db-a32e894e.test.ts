@@ -18,7 +18,7 @@ import { createEntitlementTemplate, listEntitlementTemplates, updateEntitlementT
 import { tableCarryColumns, tableCarryFromRules, type TableCarry } from '../core/leave-table-carry';
 import type { LeaveTypeRules } from '../core/leave-compute';
 import { cancelTableCarry, compareTableCarry, confirmTableCarry, TableCarrySwitchError } from '../core/table-carry';
-import { listUnpaidPayItemChoices, setLeaveTypeUnpaidPayItem, UnpaidPayItemError } from '../core/leave-unpaid-pay-item';
+import { LeavePayItemError, leaveTypePayItems, setLeaveTypeUnpaidPayItem } from '../core/leave-unpaid-pay-item';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { createBatch, generatePayslips } from '../core/payroll';
@@ -213,13 +213,13 @@ describe('a32e894e Stage 3 · the unpaid-leave pay item is a label', () => {
     await owner.db.update(schema.payComponent).set({ archivedAt: new Date() }).where(eq(schema.payComponent.id, archived));
     const other = await seedBase();
     const foreign = await payItem('DUPL3', 'deduction', other.tenantId);
-    const choices = (await listUnpaidPayItemChoices(hr)).map((c) => c.id);
+    const choices = (await leaveTypePayItems(hr, upl.id)).deductions.map((c) => c.id);
     expect(choices).toContain(ded);
     for (const id of [earn, archived, foreign]) expect(choices).not.toContain(id);
     for (const id of [earn, archived, foreign, 'not-a-uuid']) {
-      await expect(setLeaveTypeUnpaidPayItem(hr, { leaveTypeId: upl.id, payItemId: id })).rejects.toBeInstanceOf(UnpaidPayItemError);
+      await expect(setLeaveTypeUnpaidPayItem(hr, { leaveTypeId: upl.id, payItemId: id })).rejects.toBeInstanceOf(LeavePayItemError);
     }
-    await expect(setLeaveTypeUnpaidPayItem(adminCtx(other), { leaveTypeId: upl.id, payItemId: foreign })).rejects.toBeInstanceOf(UnpaidPayItemError);
+    await expect(setLeaveTypeUnpaidPayItem(adminCtx(other), { leaveTypeId: upl.id, payItemId: foreign })).rejects.toThrow('Leave type not found.');
     expect(await setLeaveTypeUnpaidPayItem(hr, { leaveTypeId: upl.id, payItemId: ded })).toEqual({ changed: true });
     expect(await setLeaveTypeUnpaidPayItem(hr, { leaveTypeId: upl.id, payItemId: ded })).toEqual({ changed: false });
     const events = await owner.db.select().from(schema.domainEvent)

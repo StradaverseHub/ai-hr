@@ -510,13 +510,14 @@ export function writeDevelopmentRenderedRouteUnion(outputDirectory:string,baseli
  validateNativeShellBaseline(hidden,{candidateSha,controllerSha,runId,harnessSha256,scenarioSha256});
  const plan=nativePreflightRoutePlan(),counts=requireNativeRenderedUnion(rows);
  // Loops and Payroll cycle are part of Teams, and the six AI management pages are parts of AI settings
- // (system-route-manifest.mjs aiAdminRoutes): each part is one address. Group HR's primary page retires 73 documents and
- // Company HR's 71, each its plan's own row count (installNativePrimaryFailureObserver).
+ // (system-route-manifest.mjs aiAdminRoutes): each part is one address. Group HR's primary page retires 74 documents and
+ // Company HR's 72, each its plan's own row count (installNativePrimaryFailureObserver).
  // Board c507f512 took /leave/history and /leave/credit-details out of the employee pool; both only redirect now.
  // Board c7655244 put Leave › Approval Status (/leave/approval-status) in it: one rendered-only row, one more address.
- assert.deepEqual(counts,{total:189,usable:17,scopedDenials:1,renderedOnly:171});
+ // Board 40efe4ea put Leave > HR > Application Status in both HR pools: two rendered-only rows, one more address.
+ assert.deepEqual(counts,{total:191,usable:17,scopedDenials:1,renderedOnly:173});
  const urls=new Set(plan.map(row=>row.requested)).size;
- assert.equal(urls,91,'Full development requested address census differs');
+ assert.equal(urls,92,'Full development requested address census differs');
  const ordered=plan.map(expected=>rows.find(row=>row.actorIndex===expected.actorIndex&&row.requested===expected.requested)!);
  assert(ordered.every(Boolean),'Full development role route evidence missing');
 

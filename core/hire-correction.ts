@@ -3,7 +3,7 @@ import {lockLabelCriteriaTx} from './system-labels';
 import {movementInformationEvidence,type MovementInformationField,type MovementInformationFact} from '../lib/movement-information-evidence';
 import {employmentPaymentMethodOnTx} from './employment-payment-method';
 import type {PaymentMethod} from '../lib/payment-methods';
-import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,recordedMovementOn,type HireEmploymentInformation} from './hire-employment-information';
+import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,inheritedLength,recordedMovementOn,type HireEmploymentInformation} from './hire-employment-information';
 import {withProtectedMovementHistoryTx} from './movement-payroll-protection';
 import {keepLeaveBenefitDateAcrossTx} from './leave-benefit-date-keep';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
@@ -697,6 +697,8 @@ export type HireCorrectionView = {
   joinDate: string | null;
   gradeName: string | null;
   employmentType: string | null;
+  /** The later records a corrected Company or Employment Type is saved into as well, and the one it stops at. */
+  informationLater: Record<'companyId' | 'employmentType', Pick<HireCorrectionFieldView, 'carriesInto' | 'stoppedBy'>>;
   fields: HireCorrectionFieldView[];
   salaryAtHire?: { amount: string; currency: string };
   /** 2260a06b — the current type's end date, when the current type has one. */
@@ -747,6 +749,15 @@ export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employme
       };
     });
 
+    // The same walk as the save (correctHireEmploymentInformationTx).
+    const laterOf = (f: 'companyId' | 'employmentType') => {
+      const n = inheritedLength(plan, f), stop = plan.chain[n];
+      return {
+        carriesInto: plan.chain.slice(1, n).filter((v) => !zeroLength(v.row)).map((v) => ({ kind: v.kind, effectiveDate: v.row.validFrom })),
+        stoppedBy: stop ? { kind: stop.kind, effectiveDate: stop.row.validFrom } : null,
+      };
+    };
+
     const v1 = plan.chain[0];
     const [co] = await tx.select({ name: company.legalName }).from(company).where(eq(company.id, v1.companyId)).limit(1);
     // Job Grade at hire: the hire event's own value where it recorded one (read-only on this form).
@@ -783,6 +794,7 @@ export async function hireCorrectionViewTx(tx: Tx, ctx: SessionContext, employme
       gradeName,
       employmentType: v1.row.employmentType,
       salaryAtHire,
+      informationLater: { companyId: laterOf('companyId'), employmentType: laterOf('employmentType') },
       fields,
       ...(endDate ? { endDate } : {}),
     };

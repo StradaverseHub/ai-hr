@@ -1,3 +1,116 @@
+# A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026
+
+Reserve `10880_leave_type_approval_workflow`, journal index `14280`, timestamp `1795495010880`, SQL SHA-256
+`991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10870_leave_submission_approvers` (index `14270`) with release batch 46 at `6fb6c7dbac`.
+`10820`, `10840` and `10860` belong to other items, so gaps below it are expected. A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 10880 may be installed after it. It needs none of its neighbours; 10870 already
+reads the new column when it is there. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.approval_template_id`: the approval workflow a leave type has chosen for its applications. Its
+foreign key `leave_type_approval_template_tenant_fk` names the tenant with the workflow, for which `leave_approval_template` gains
+the unique key `leave_approval_template_tenant_id_uq` (tenant, id). No cascade: a chosen workflow is not deleted. Both tables hold
+tens of rows per account and are locked briefly, with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables.
+Row security, policies, functions and triggers are unchanged; the leave type version trigger (10030) compares whole rows and covers
+the new column. No backfill and no data script: a leave type without a choice follows the assignments as before. The previous build
+never names the column. This record carries no deployment authority.
+
+# Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
+
+Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256
+`ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10830_leave_superior_levels` (index `14230`) with release batch 46 at `6fb6c7dbac`.
+`10850_leave_half_shift_full_deduction` (index `14250`) is in this branch too; `10820`, `10840` and `10860` belong to other items,
+so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
+10870 may be installed after it. It needs `app.leave_superiors` (10830) and none of its other neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One function, `app.leave_submission_approvers(uuid, uuid[])`: SECURITY DEFINER, read only, EXECUTE for `ai_hr_app` and nobody else.
+It names an approver the service has already worked out (name, Employee ID, position) to the employee or to somebody who may apply
+for them, and answers nothing else. No table, column, policy, index, stored value or grant on a table, no backfill and no data
+script. No read rule changes, so no timing evidence is needed; its cost is in `test/leave-approval-flow-4ba2e127-db.test.ts`. The
+previous build does not call it. This record carries no deployment authority.
+
+# Generate Entitlement Until Month (board 790f6fbc, revision 1), 28 December 2026
+
+Reserve `10860_leave_generation_until_month`, journal index `14260`, timestamp `1795495010860`, SQL SHA-256
+`7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`), whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). `10820` to `10850` are held for other items of the same day. A lower number arriving after a higher one is applied
+would be silently skipped, so nothing below 10860 may be installed after it. It needs none of its neighbours. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Three nullable columns with no default and no backfill: `leave_generation_run.until_month` (CHECK 1 to 12) and
+`leave_generation_run_item.earning_method` and `earned_days`. One row of `bulk_job_kind` (`leave_generation`) gains the optional
+input keys `untilMonth` and `untilYear`. No grant, policy, function, trigger or index changes, so no timing evidence is needed.
+Records only: no calculation reads them, no existing row changes, and the previous web and worker versions keep working after the
+migration. Populated-table evidence: `test/leave-generation-10860-upgrade.test.ts`. This record carries no deployment authority.
+
+# Full-day deduction for half-day shifts, per leave type (board c3d7050f, revision 1), 28 December 2026
+
+Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256
+`d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46, whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). 10820 to 10840 come before it in release batch 47: 10850 must never be installed before them if they ship, because a lower
+number arriving after a higher one is applied would be silently skipped. It needs none of its neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two columns: `leave_type.half_shift_full_deduction` (boolean, not null, default false), the checkbox "Allow Full-Day Deduction for
+Half-Day Shifts", and `leave_request.half_shift_full_deduction` (boolean, null allowed), the rule an application was charged
+under. Neither table is rewritten (a constant default, and a nullable column); each is locked briefly while the catalog changes,
+with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables. Row security, policies, functions, triggers and
+indexes are unchanged; the leave type version trigger (10030) compares whole rows and covers the new column. No backfill and no
+data script: with every box unticked and no stored rule, every figure is what it was. The previous build never names the columns;
+an application it takes after the migration has no stored rule and is read as before. This record carries no deployment authority.
+
+# Application Status, approver names (board 40efe4ea, revision 1), 28 December 2026
+
+Reserve `10840_leave_approver_names`, journal index `14240`, timestamp `1795495010840`, SQL SHA-256
+`0b7a548cdb473f1b3d76a8a5e52f85e6a4acddbc77278443ace9314464c87a42`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46 at `6fb6c7dbac` and on `10830_leave_superior_levels` (index `14230`)
+at `6feda87b54`. IT GOES AFTER 10830: it reads the superiors above the first level through `app.leave_superiors` and
+`app.leave_superior_kinds`, and stops if they are not there. A lower number arriving after a higher one is applied would be silently
+skipped, so nothing below 10840 may be installed after it. It also reads through `app.employment_admin_maps` (7760) and
+`app.subject_head`. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
+
+One new function, `app.leave_request_approver_names(uuid[])` (PUBLIC revoked, `ai_hr_app` executes): the display name and Employee
+ID of the people a leave request waits for or was decided by, for requests of employees in a company the caller administers as HR.
+It is needed because 10360 stops a company's HR from reading a person employed only in another company, and an approver can be
+exactly that. No table, column, index, policy or data change and no data script. No timing evidence is needed: no read rule changes.
+This record carries no deployment authority.
+# Leave approval by a superior up to the fifth level (board bf9cab9e, stage 1), 28 December 2026
+
+Reserve `10830_leave_superior_levels`, journal index `14230`, timestamp `1795495010830`, SQL SHA-256
+`ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe`. PROVISIONAL: allocated by the release coordinator on 28
+December 2026. Built on release batch 45 at `44938bbc91`, whose journal ends at `10800_api_builder_administrator_access` (index
+`14200`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10830 may be installed
+after it. It needs the 0472, 10420 and 10430 bodies (md5 checked) and `online_migration.index_or_defer` (2103). Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+No table, column, rule, stored value or grant on a table. Three new functions (`app.leave_superiors`, which the application asks;
+`app.leave_superior_kinds` and `app.leave_superior_reach`, owner only), three replaced with the same signatures and grants
+(`app.own_leave_request_approvals`, `app.leave_turn_caller`, `app.leave_stand_in_targets`), and two partial indexes on the waiting
+steps (`leave_approval_step_pending_kind_idx`, `leave_cancellation_step_pending_kind_idx`), deferred to the post-migration step on
+a large table. The previous build keeps working on it. Timing evidence: `test/leave-approval-levels-10830-timing.test.ts`. No data
+script. This record carries no deployment authority.
+# Pay items for leave when an employee resigns (board d5444f97, plan revision 1), 28 December 2026
+
+Reserve `10820_leave_resignation_pay_items`, journal index `14220`, timestamp `1795495010820`, SQL SHA-256
+`c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`), whose journal ends at
+`10810_leave_benefit_date_any_date` (index `14210`). A lower number arriving after a higher one is applied would be silently skipped,
+so nothing below 10820 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Additive: three nullable columns on `leave_type`, `encashment_pay_item_id`, `overtaken_pay_item_id` and `negative_pay_item_id`, each
+a reference to `pay_component` with ON DELETE SET NULL (NOT VALID, then validated), like `unpaid_pay_item_id` (10370). They name the
+pay item HR uses for leave when an employee resigns; "Leavers this period" on a draft payroll shows the name, and nothing computes
+with them. Grants and row security: no new grant, the columns inherit the table's (0001, 0396). No table, index, policy, function or
+trigger, no backfill and no data script: every existing row reads NULL, "not set". The previous build ignores the columns and keeps
+working after the migration. This record carries no deployment authority.
+
 # Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
 
 Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256

@@ -93,6 +93,7 @@ export function Combobox({
   required = false,
   disabled = false,
   clearable = true,
+  searchValue = true,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
@@ -125,6 +126,9 @@ export function Combobox({
   disabled?: boolean;
   /** 9d152a92 — false drops the empty placeholder row, for a list whose native <select> offered no blank option. */
   clearable?: boolean;
+  /** ba72bef2 — false searches the words of a row only, for a list whose values are ids: typing "a" must not find a row by a letter
+   *  of an id nobody sees. */
+  searchValue?: boolean;
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean | 'true' | 'false';
@@ -173,8 +177,8 @@ export function Combobox({
   const filtered = useMemo(() => {
     if (!needle) return allRows;
     // Always keep the clear/placeholder row reachable; filter the rest by case-insensitive substring.
-    return allRows.filter((r) => (r.value === '' ? !controlled : r.label.toLowerCase().includes(needle) || r.value.toLowerCase().includes(needle) || !!r.description?.toLowerCase().includes(needle) || !!r.keywords?.toLowerCase().includes(needle)));
-  }, [allRows, controlled, needle]);
+    return allRows.filter((r) => (r.value === '' ? !controlled : r.label.toLowerCase().includes(needle) || (searchValue && r.value.toLowerCase().includes(needle)) || !!r.description?.toLowerCase().includes(needle) || !!r.keywords?.toLowerCase().includes(needle)));
+  }, [allRows, controlled, needle, searchValue]);
   // Opened near the bottom of the window or inside a dialog, the list opens upwards or shrinks to fit.
   useFitToView(open, panelRef, filtered.length);
 

@@ -11,12 +11,10 @@ import { redirect } from 'next/navigation';
  *     `payrollImpact=1` tri-state marker, same `updateLeaveTypeAction`, same column. The derived
  *     "Affects payroll deduction" tick-box came with it, still disabled and still never posted: it
  *     reflects whether the type is paid and has never been a control.
- *   · F40 — the per-COMPANY leave encashment policy (ADR-0069) — is a company rule, so it is on
- *     `/admin/leave-config/company-rules` with the other three, `data-tour="leave-encashment"` and all.
+ *   · F40 — the per-COMPANY leave encashment policy (ADR-0069) — went to Company Rules, and is gone since a708233b.
  *
- * THE STUB POINTS AT COMPANY RULES, which is what IA §2.0's table specifies. It is the one of the two
- * destinations that is a whole screen in its own right; the leave-type switch is one control on a tab,
- * and landing a bookmark there would open a screen with a leave type list and no obvious reason why.
+ * THE STUB POINTS AT LEAVE SETTINGS, where Company Rules itself redirects now: one hop, not two. The leave-type switch is
+ * one control on a tab, and landing a bookmark there would open a list of leave types and no obvious reason why.
  *
  * ⚠️ THIS STUB IS NEVER DELETED (migration order → Round 6).
  *
@@ -38,5 +36,5 @@ export default async function LeavePayrollRedirect({
     else if (Array.isArray(v) && v[0] != null) usp.set(k, v[0]);
   }
   const qs = usp.toString();
-  redirect(`/admin/leave-config/company-rules${qs ? `?${qs}` : ''}`);
+  redirect(`/admin/leave-config/settings${qs ? `?${qs}` : ''}`);
 }

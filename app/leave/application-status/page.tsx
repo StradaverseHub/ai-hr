@@ -1,0 +1,198 @@
+import Link from 'next/link';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { ApplicationStatusDrawer, ApplicationStatusFilter, ViewApplicationLink } from '@/components/leave/application-status-client';
+import { Pager } from '@/components/pager';
+import { Card, EmployeeCode, PageHeader, btnGhost, tableDateCls } from '@/components/ui';
+import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
+import { formatDmy } from '@/lib/date-display';
+import {
+  APPLICATION_STATUSES, APPLICATION_STATUS_CARDS, APPLICATION_STATUS_MAX_PAGE, APPLICATION_STATUS_PATH, APPROVER_ROLES,
+  applicationStatusHref, approverFilterValue, approverKindText, approverText, durationText, isWaitingChoice, leaveDatesText, parseApplicationStatusQuery,
+  type StatusTextDeps,
+} from '@/lib/leave-application-status';
+import { InquiryQueryError } from '@/lib/leave-inquiry-query';
+import { keysetPageState, keysetPagerHrefs, type ListTotal } from '@/lib/pagination';
+import { scopedAdmin } from '@/lib/scope';
+import { cn } from '@/lib/utils';
+import { leaveApplicationStatus, type ApplicationStatusScreen } from '@/packs/leave/service';
+import { ApplicationDetails, ApplicationStatusWord } from './details';
+
+/** Nine columns. On a small laptop the gaps between them are narrower, as in the entitlement table list, and a little narrower
+ *  again in Tamil, whose words are the longest: every language then fits at 1280. */
+const listCls = cn(
+  '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',
+  '@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
+  '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!',
+);
+/** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. Its cells have the
+ *  background of their row, or the words that slide under them would show through. */
+const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
+const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar');
+const detailsHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');
+
+/**
+ * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS (`/leave/application-status`): every leave application in the companies
+ * this HR administrator may see, where each one stands and whose approval it waits for.
+ *
+ * Not Leave › Mine › Approval Status (/leave/approval-status), the signed-in person's own applications.
+ *
+ * VIEW ONLY. No form on it posts, and no control changes a record: approving, rejecting and cancelling stay where they
+ * are. Employee Leave Record keeps Cancel Leave and the export.
+ *
+ * THE ADDRESS IS THE VIEW: the filters, the page and the open application. The whole screen is one read-only snapshot
+ * (core/leave-application-status.ts), so the totals, the list and the panel agree.
+ */
+export default async function LeaveApplicationStatusPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { s: session, scopeIds } = await scopedAdmin();
+  const [t, tLeave, locale, sp] = await Promise.all([getTranslations('leaveApplicationStatus'), getTranslations('leave'), getLocale(), searchParams]);
+
+  let query: ReturnType<typeof parseApplicationStatusQuery>;
+  let screen: ApplicationStatusScreen;
+  try {
+    query = parseApplicationStatusQuery(sp);
+    screen = await leaveApplicationStatus(session, scopeIds, query, locale);
+  } catch (error) {
+    if (!(error instanceof InquiryQueryError)) throw error;
+    return (
+      <div className="w-full space-y-4">
+        <PageHeader title={t('title')} description={t('description')} />
+        <Card className="space-y-3 p-6">
+          <p role="alert" className="text-sm">{t('invalidQuery')}</p>
+          <Link href={APPLICATION_STATUS_PATH} className={btnGhost}>{t('clearFilters')}</Link>
+        </Card>
+      </div>
+    );
+  }
+
+  const { rows, totals, read, details } = screen;
+  const { filters, status } = query;
+  const text: StatusTextDeps = { t: (key, values) => t(key, values), tLeave: (key, values) => tLeave(key, values), either: (names) => new Intl.ListFormat(locale, { type: 'disjunction' }).format(names) };
+  const total = (n: ListTotal) => t('total', { count: n.count, capped: n.capped ? 'yes' : 'no' });
+  const pageState = keysetPageState(query.page, read, rows.map((r) => r.id));
+  const pageHref = (over: Parameters<Parameters<typeof keysetPagerHrefs>[1]>[0]) => applicationStatusHref(query, { page: over, requestId: null });
+  const steps = keysetPagerHrefs(pageState, pageHref);
+  const narrowed = Object.values(filters).some((value) => value !== undefined);
+  const companyName = new Map(screen.companies.map((c) => [c.id, c.name]));
+  const step = (label: string, href: string | null) => href
+    ? <Link href={href} scroll={false} prefetch={false} className={btnGhost}>{label}</Link>
+    : <span aria-disabled className={cn(btnGhost, 'pointer-events-none opacity-50')}>{label}</span>;
+
+  return (
+    <div className="w-full space-y-4">
+      <PageHeader title={t('title')} description={t('description')} />
+
+      <nav aria-label={t('totals')} className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="application-status-totals">
+        {APPLICATION_STATUS_CARDS.map((card) => (
+          <Link
+            key={card}
+            href={applicationStatusHref(query, { status: card, page: null, requestId: null })}
+            scroll={false}
+            prefetch={false}
+            aria-current={status === card ? 'true' : undefined}
+            data-testid={`application-status-total-${card}`}
+            className={cn(
+              'block min-w-0 rounded-lg border px-4 py-3 [overflow-wrap:anywhere] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+              status === card ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-accent',
+            )}
+          >
+            <span className="block text-2xl font-semibold tabular-nums">{total(totals[card])}</span>
+            <span className="block text-sm font-medium">{t(`choice.${card}`)}</span>
+            <span className="block text-xs text-muted-foreground">{t(`cardNote.${card}`)}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <Card className="p-4">
+        <ApplicationStatusFilter
+          path={APPLICATION_STATUS_PATH}
+          values={{
+            q: filters.q ?? '', company: filters.companyId ?? '', department: filters.departmentId ?? '', type: filters.leaveTypeId ?? '',
+            status, approver: approverFilterValue(filters.approver),
+            appliedFrom: filters.appliedFrom ?? '', appliedTo: filters.appliedTo ?? '', from: filters.from ?? '', to: filters.to ?? '',
+          }}
+          size={query.page.size === 25 ? null : String(query.page.size)}
+          companies={screen.companies}
+          departments={screen.departments.map((d) => ({ ...d, company: d.companyId === null ? null : companyName.get(d.companyId) ?? null }))}
+          leaveTypes={[...screen.leaveTypes].sort((a, b) => Number(b.active) - Number(a.active))
+            .map((lt) => ({ value: lt.id, label: lt.active ? lt.name : t('filter.inactiveType', { name: lt.name }) }))}
+          statuses={APPLICATION_STATUSES.map((value) => ({ value, label: t(`choice.${value}`) }))}
+          roles={APPROVER_ROLES.map((role) => ({ value: `role:${role}`, label: approverKindText(text.t, role), description: t('filter.role') }))}
+          approver={filters.approver && 'employmentId' in filters.approver
+            ? { value: filters.approver.employmentId, label: screen.approverName ?? t('filter.selectedPerson') } : null}
+        />
+      </Card>
+
+      <Card className="min-w-0">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+          <p className="text-sm text-muted-foreground" data-testid="application-status-range">
+            {rows.length > 0
+              ? t(isWaitingChoice(status) ? 'orderOldest' : 'orderNewest', { from: pageState.from, to: pageState.to, total: total(read.total) })
+              : t(status === 'waiting' && !narrowed ? 'emptyWaiting' : 'empty')}
+          </p>
+          <div className="flex items-center gap-2">
+            {step(t('previous'), steps.prev)}
+            {step(t('next'), steps.next)}
+          </div>
+        </div>
+        {rows.length > 0 && (
+          <StackedTable label={t('title')} wrapHeadings tableClassName={listCls}>
+            <StackedHead>
+              {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
+                <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
+              ))}
+              <StackedTh className={detailsHeadCls}><span className="sr-only">{t('col.details')}</span></StackedTh>
+            </StackedHead>
+            <StackedBody>
+              {rows.map((r) => {
+                const waitsFor = r.approvers.length > 0 ? approverText(r.approvers, text) : null;
+                return (
+                  <StackedRow key={r.id}>
+                    <StackedTd label={t('col.employee')} role="title" hideLabel>
+                      <span className="block font-medium">{r.employee}</span>
+                      <EmployeeCode code={r.employeeCode} />
+                    </StackedTd>
+                    <StackedTd label={t('col.department')}>{r.department ?? '—'}</StackedTd>
+                    <StackedTd label={t('col.leaveType')}>{r.leaveType}</StackedTd>
+                    <StackedTd label={t('col.leaveDate')}>
+                      {r.startDate === r.endDate ? <span className={tableDateCls}>{formatDmy(r.startDate)}</span> : t.rich('dateRangeCell', {
+                        from: formatDmy(r.startDate), to: formatDmy(r.endDate), d: (chunks) => <span className={tableDateCls}>{chunks}</span>,
+                      })}
+                    </StackedTd>
+                    <StackedTd label={t('col.duration')}>{durationText(text.t, r)}</StackedTd>
+                    <StackedTd label={t('col.applied')}><span className={tableDateCls}>{formatDmy(r.appliedAt)}</span></StackedTd>
+                    <StackedTd label={t('col.approver')}>
+                      {waitsFor ? <><span className="block font-medium">{waitsFor.who}</span>{waitsFor.note && <span className="block text-xs text-muted-foreground">{waitsFor.note}</span>}</> : '—'}
+                    </StackedTd>
+                    <StackedTd label={t('col.status')} role="aside" hideLabel><ApplicationStatusWord row={r} /></StackedTd>
+                    <StackedTd label={t('col.details')} role="full" hideLabel className={detailsCls}>
+                      <ViewApplicationLink
+                        requestId={r.id}
+                        href={applicationStatusHref(query, { requestId: r.id })}
+                        label={t('viewDetailsOf', { name: r.employee, type: r.leaveType, dates: leaveDatesText(text.t, r.startDate, r.endDate) })}
+                      >
+                        {t('viewDetails')}
+                      </ViewApplicationLink>
+                    </StackedTd>
+                  </StackedRow>
+                );
+              })}
+            </StackedBody>
+          </StackedTable>
+        )}
+        <div className="border-t border-border">
+          <Pager state={pageState} hrefFor={pageHref} maxPageSize={APPLICATION_STATUS_MAX_PAGE} />
+        </div>
+      </Card>
+
+      <ApplicationStatusDrawer
+        requestId={query.requestId ?? null}
+        title={details?.row.employee ?? t('title')}
+        context={details ? [details.row.employeeCode, details.row.department, details.row.company].filter(Boolean).join(' · ') : null}
+        closeHref={applicationStatusHref(query, { requestId: null })}
+        closeLabel={t('panel.close')}
+      >
+        {query.requestId ? (details ? <ApplicationDetails details={details} text={text} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
+      </ApplicationStatusDrawer>
+    </div>
+  );
+}

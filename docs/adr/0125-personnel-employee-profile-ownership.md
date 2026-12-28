@@ -56,6 +56,9 @@ Family applicability follows the canonical writer's existing spouse/child field 
 client-safe vocabulary. Manual/import validate-or-ignore behavior is preserved; the new proposal adapter
 refuses inapplicable changes rather than approving a value the writer would ignore. The editor preserves
 and flags a touched field made inapplicable by a relationship change so it can be undone explicitly.
+(Amended by board 07c1e459, 28 Dec 2026: there is no Undo button any more. The touched value stays visible and
+marked, and the text below the record or the bank account says to restore the relationship, or to turn the option on
+again, and then to correct the box. Saving is refused by the owner until that is done, as before.)
 EPF storage representation remains protected; the category and employee figures use the existing
 client-safe election interpretation and country-owned percent presentation. Recorded salary currency is
 separate from its common caption, which makes no fixed-MYR assertion.

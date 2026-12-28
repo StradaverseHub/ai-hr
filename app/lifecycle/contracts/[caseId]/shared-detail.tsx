@@ -458,7 +458,7 @@ export function SharedContractDetail({
                           disabled={busy || checking}
                           onChange={(e) => update({ endReason: e.target.value })}
                         >
-                          <option value="">{copy('Choose a Personnel Management reason')}</option>
+                          <option value="">{copy('Choose an Employee Management reason')}</option>
                           {workspace.reasons.map((reason) => (
                             <option key={reason.code} value={reason.code}>
                               {reasonLabel(reason.code,reason.label)}
@@ -641,7 +641,7 @@ export function SharedContractDetail({
                     {copy('Handed to Offboarding. Last day ')}
                     {contractDate(flow.period.endOn)}
                     {copy(
-                      '. People Ops records termination manually in Personnel Management until clearance is available.',
+                      '. People Ops records termination manually in Employee Management until clearance is available.',
                     )}
                   </p>
                   {flow.offboardingId && (
@@ -817,7 +817,7 @@ export function SharedContractDetail({
             <p className="v9-muted">{copy('An unsigned or overdue contract never ends employment automatically.')}</p>
           </ContractPanel>
           <ContractPanel title={copy('Source and history')}>
-            <p>{copy('Personnel Management owns employment dates, type and contract number. Payroll owns pay.')}</p>
+            <p>{copy('Employee Management owns employment dates, type and contract number. Payroll owns pay.')}</p>
             <p>
               {copy('Business date: ')}
               {contractDate(today)}

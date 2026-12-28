@@ -9290,6 +9290,55 @@
       "when": 1795495010810,
       "tag": "10810_leave_benefit_date_any_date",
       "breakpoints": true
+    },
+    {
+      "idx": 14220,
+      "version": "7",
+      "when": 1795495010820,
+      "tag": "10820_leave_resignation_pay_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 14230,
+      "version": "7",
+      "when": 1795495010830,
+      "tag": "10830_leave_superior_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 14240,
+      "version": "7",
+      "when": 1795495010840,
+      "tag": "10840_leave_approver_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 14250,
+      "version": "7",
+      "when": 1795495010850,
+      "tag": "10850_leave_half_shift_full_deduction",
+      "breakpoints": true
+    },
+    {
+      "idx": 14260,
+      "version": "7",
+      "when": 1795495010860,
+      "tag": "10860_leave_generation_until_month",
+      "breakpoints": true
+    },
+    {
+      "idx": 14270,
+      "version": "7",
+      "when": 1795495010870,
+      "tag": "10870_leave_submission_approvers",
+      "breakpoints": true
+    },
+    {
+      "idx": 14280,
+      "version": "7",
+      "when": 1795495010880,
+      "tag": "10880_leave_type_approval_workflow",
+      "breakpoints": true
     }
   ]
 }

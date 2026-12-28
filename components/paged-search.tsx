@@ -106,9 +106,10 @@ export type PagedSearch = Pick<
 >;
 
 /** The search box of a list. */
-export function PagedSearchBox({ list, label, placeholder, className }: { list: PagedSearch; label: string; placeholder: string; className?: string }) {
+export function PagedSearchBox({ list, label, placeholder, className, id }: { list: PagedSearch; label: string; placeholder: string; className?: string; id?: string }) {
   return (
     <input
+      id={id}
       type="search"
       value={list.search}
       onChange={(e) => {

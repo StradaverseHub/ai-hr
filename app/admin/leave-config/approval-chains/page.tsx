@@ -6,6 +6,7 @@ import { scopedAdmin } from '@/lib/scope';
 import { listCompanies, listJobGrades, listLeaveTypes } from '@/core/read';
 import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { previewApprovalChain } from '@/core/leave';
+import { readEmployeePicks } from '@/packs/leave/service';
 import {
   listApprovalTemplates,
   listEligibilityRuleScopes,
@@ -24,9 +25,10 @@ import {
   unassignApprovalTemplateAction,
 } from '../../leave-approval/actions';
 import { ApprovalRuleScopes, loadApprovalRuleScopes } from '../approval-readout';
+import { searchEmployeePicksAction } from '../employee-picker-actions';
 import { ApprovalChainPreview, type ChainPreviewLabels } from '../../leave-approval/chain-preview';
 import { approvalTemplateLabels } from './labels';
-import { levelsSummary, loadTemplateEmployees } from './page-data';
+import { choosingLeaveTypeWords, levelsSummary, namedInTemplates } from './page-data';
 import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, approvalTemplatesRoot } from './navigation';
 
 /**
@@ -64,8 +66,11 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * ═══ d8f83691 — THE PAGE IS THE TEMPLATES AND THE PREVIEW ═══
  *
  * ASSIGNMENT TEMPLATE SHOWS ONLY WHILE ITS ROWS DECIDE WHO APPROVES: the tenant has not run the one-off
- * conversion (d2736b4c part 2) AND it has at least one active assignment. The leave type's "Who approves it"
- * section owns assignment after that.
+ * conversion (d2736b4c part 2) AND it has at least one active assignment.
+ *
+ * ba72bef2 — a leave type can choose its own workflow (its Approval section), and that choice comes before every row here. A row
+ * for such a leave type is still listed and marked "Not used": it decides again if the choice is cleared. A workflow that a
+ * leave type has chosen cannot be made inactive or deleted; the list says which leave types those are.
  *
  * ⚠️ THE COUNT IS THE WHOLE TENANT'S, NOT THE COMPANIES' IN VIEW. A company-scoped administrator whose own
  * companies have no assignment still sees the section: other companies' assignments exist, the tenant has not
@@ -137,15 +142,14 @@ export default async function LeaveConfigApprovalChainsPage({
     listEligibilityRuleScopes(s),
   ]);
 
-  const [templates, allAssignments, { employees: employeeSearchOptions }, shared] = await Promise.all([
+  const [templates, allAssignments, shared] = await Promise.all([
     listApprovalTemplates(s),
     listTemplateAssignments(s),
-    /* r293 — the population the rule preview's employee box draws from: the scoped read the "pick
-       individually" write paths resolve against (core/read.ts). */
-    loadTemplateEmployees(s, companyIds),
     approvalTemplateLabels(),
   ]);
-  const employeeName = new Map(employeeSearchOptions.map((e) => [e.value, e.name]));
+  /* bf9cab9e — names only for the people the templates name and for the employee being previewed, in one read. */
+  const people = await readEmployeePicks(s, [...namedInTemplates(templates), ...(previewEmployment ? [previewEmployment] : [])]);
+  const employeeName = new Map(people.map((e) => [e.id, e.name]));
   const leaveTypeName = new Map(leaveTypesAll.map((x) => [x.id, x.name]));
   const assignments = allAssignments.filter((a) => companyIds.includes(a.companyId));
 
@@ -164,6 +168,9 @@ export default async function LeaveConfigApprovalChainsPage({
   const rulesActive = ruleUsage.active;
   /* d8f83691 — `allAssignments`, before the company filter: see the header. */
   const showAssignments = !rulesActive && allAssignments.length > 0;
+  /* ba72bef2 — the leave types that chose their own workflow; only a workflow that can be followed takes over the assignments. */
+  const choosing = await choosingLeaveTypeWords();
+  const ownWorkflow = new Set(templates.filter((x) => x.active && x.levels.length > 0).flatMap((x) => x.chosenBy.map((y) => y.id)));
   const ruleScopes = rulesActive ? [] : await loadApprovalRuleScopes(s, companies, templates, tr('scopeUnknown'));
 
   /* Keyed by LEVEL_KINDS value, so a kind added to the vocabulary without a hint renders no hint rather
@@ -171,6 +178,9 @@ export default async function LeaveConfigApprovalChainsPage({
   const kindHints: Record<LeaveLevelKind, string> = {
     direct_manager: t('hintDirectManager'),
     manager_manager: t('hintManagerManager'),
+    third_level_manager: t('hintManagerManager'),
+    fourth_level_manager: t('hintManagerManager'),
+    fifth_level_manager: t('hintManagerManager'),
     department_head: t('hintDepartmentHead'),
     business_unit_head: t('hintBusinessUnitHead'),
     hr_admin: t('hintHr'),
@@ -187,6 +197,9 @@ export default async function LeaveConfigApprovalChainsPage({
   const kindLabels: Record<LeaveLevelKind, string> = {
     direct_manager: t('directSuperior'),
     manager_manager: t('managerManager'),
+    third_level_manager: t('thirdLevelManager'),
+    fourth_level_manager: t('fourthLevelManager'),
+    fifth_level_manager: t('fifthLevelManager'),
     department_head: t('departmentHead'),
     business_unit_head: t('businessUnitHead'),
     hr_admin: t('hr'),
@@ -259,6 +272,8 @@ export default async function LeaveConfigApprovalChainsPage({
     unassign: t('unassign'),
     unassignConfirm: t('unassignConfirm'),
     rolesGatedNote: t('rolesGatedNote'),
+    assignmentNotUsed: p('chosen.assignmentNotUsed'),
+    assignmentNotUsedHelp: p('chosen.assignmentNotUsedHelp'),
     save: tc('save'),
     cancel: t('cancel'),
     chain: t('chain'),
@@ -271,6 +286,9 @@ export default async function LeaveConfigApprovalChainsPage({
     payroll: t('payroll'),
     customRole: t('customRole'),
     managerManager: t('managerManager'),
+    thirdLevelManager: t('thirdLevelManager'),
+    fourthLevelManager: t('fourthLevelManager'),
+    fifthLevelManager: t('fifthLevelManager'),
     specificEmployee: t('specificEmployee'),
     add: t('add'),
     moveUp: t('moveUp'),
@@ -304,17 +322,19 @@ export default async function LeaveConfigApprovalChainsPage({
   };
 
   /* ══ r293 — the PREVIEW's inputs and its result, resolved server-side from the query string. ══
-     `listEmployeePickOptions` is the same scoped population the three "pick individually" write paths
-     resolve against (core/read.ts), so the preview can never name somebody this admin cannot reach. The
+     The employee is one this administrator can read (`readEmployeePicks` answers for nobody else), so the
+     preview can never name somebody this admin cannot reach. The
      leave type defaults to the first in the list rather than to null: a preview needs a type to resolve a
      type-scoped rule, and silently previewing "no leave type" would answer a question nobody asked. */
   const previewLeaveTypeId = previewLeaveType ?? leaveTypesAll[0]?.id ?? null;
-  const previewEmploymentId =
-    previewEmployment && employeeSearchOptions.some((e) => e.value === previewEmployment) ? previewEmployment : null;
+  const previewEmployee = people.find((e) => e.id === previewEmployment) ?? null;
   const previewResult =
-    previewEmploymentId && previewLeaveTypeId
-      ? await previewApprovalChain(s, { employmentId: previewEmploymentId, leaveTypeId: previewLeaveTypeId })
+    previewEmployee && previewLeaveTypeId
+      ? await previewApprovalChain(s, { employmentId: previewEmployee.id, leaveTypeId: previewLeaveTypeId })
       : null;
+  // A rule from before templates can name somebody no template does.
+  const previewNames = (previewResult?.levels ?? []).flatMap((l) => [l.employmentId, ...l.alternates.map((a) => a.employmentId)].filter((id): id is string => id !== null));
+  const previewPeople = [...people, ...(await readEmployeePicks(s, previewNames.filter((id) => !employeeName.has(id))))];
   const previewLabels: ChainPreviewLabels = {
     title: t('previewTitle'),
     hint: t('previewHint'),
@@ -329,10 +349,8 @@ export default async function LeaveConfigApprovalChainsPage({
     flowStart: t('flowStart'),
     flowEnd: t('flowEnd'),
     skipped: t('previewSkipped'),
-    skippedNoManager: t('previewSkippedNoManager'),
-    skippedNoManagerManager: t('previewSkippedNoManagerManager'),
-    skippedNoDepartmentHead: t('previewSkippedNoDepartmentHead'),
-    skippedNoBusinessUnitHead: t('previewSkippedNoBusinessUnitHead'),
+    skippedReasons: shared.preview.skippedReasons,
+    sourceLeaveType: t('previewSourceLeaveType'),
     sourceRule: t('previewSourceRule'),
     sourceTenantDefault: t('previewSourceTenantDefault'),
     sourceFallback: t('previewSourceFallback'),
@@ -404,11 +422,19 @@ export default async function LeaveConfigApprovalChainsPage({
                       ];
                       const usage = ruleUsage.byTemplate.get(tpl.id);
                       const inUse = rulesActive ? (usage?.rules ?? 0) : tpl.assignedCount;
-                      const usedTypes = rulesActive
-                        ? (usage?.leaveTypeIds ?? []).map((id) => leaveTypeName.get(id) ?? p('list.unknownType'))
-                        : tpl.allLeaveTypes ? [p('list.usedByAll')] : tpl.leaveTypeIds.map((id) => leaveTypeName.get(id) ?? p('list.unknownType'));
+                      const assignedTypes = rulesActive ? (usage?.leaveTypeIds ?? []) : tpl.allLeaveTypes ? [] : tpl.leaveTypeIds;
+                      const usedTypes = [
+                        ...(!rulesActive && tpl.allLeaveTypes ? [p('list.usedByAll')] : assignedTypes.map((id) => leaveTypeName.get(id) ?? p('list.unknownType'))),
+                        ...tpl.chosenBy.filter((y) => !assignedTypes.includes(y.id)).map(choosing.nameOf),
+                      ];
                       // Deactivate/delete are refused by the service while in use or the default; say why here.
-                      const locked = tpl.isTenantDefault ? p('list.defaultLocked') : inUse > 0 ? p('list.inUseLocked') : null;
+                      const locked = tpl.isTenantDefault
+                        ? p('list.defaultLocked')
+                        : tpl.chosenBy.length > 0
+                          ? p('chosen.locked', { names: choosing.namesOf(tpl.chosenBy) })
+                          : inUse > 0
+                            ? p('list.inUseLocked')
+                            : null;
                       return (
                         <tr key={tpl.id} className="align-top">
                           <td className="p-3">
@@ -478,9 +504,10 @@ export default async function LeaveConfigApprovalChainsPage({
                 It resolves against real org data through the same matcher and the same drop rule the
                 submission path uses — see chain-preview.tsx's header for why that is not optional. */}
             <ApprovalChainPreview
-              employees={employeeSearchOptions}
+              people={previewPeople}
+              search={searchEmployeePicksAction}
               leaveTypes={leaveTypesAll.map((x) => ({ id: x.id, label: x.name }))}
-              employmentId={previewEmploymentId}
+              employee={previewEmployee}
               leaveTypeId={previewLeaveTypeId}
               result={previewResult}
               labels={previewLabels}
@@ -509,6 +536,7 @@ export default async function LeaveConfigApprovalChainsPage({
                 employmentType: a.employmentType,
                 minDays: a.minDays,
                 maxDays: a.maxDays,
+                notUsed: a.leaveTypeId !== null && ownWorkflow.has(a.leaveTypeId),
               }))}
               companies={companies.map((c) => ({ id: c.id, label: c.name }))}
               leaveTypes={leaveTypesAll.map((x) => ({ id: x.id, label: x.name }))}
