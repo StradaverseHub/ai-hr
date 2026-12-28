@@ -188,3 +188,43 @@ Until stage 2 is built, decision 3 still describes what the program does, and th
 - Time and pages read at scale: `test/leave-approval-levels-10830-timing.test.ts`.
 - The form: `test/leave-approval-level-cards-fda51b37.dom.test.tsx`, `test/leave-approval-levels-bf9cab9e.dom.test.tsx` and
   `test/leave-approval-levels-bf9cab9e.browser.test.tsx` (1280 and 375 pixels wide, by keyboard).
+
+## Addendum: the approvers on the leave form (28 December 2026)
+
+Board 4ba2e127. Request and Request on Behalf show who will approve an application before it is submitted: each level in order
+with the approver's name, Employee ID and position.
+
+### Decisions
+
+1. **One set of rules.** `leaveSubmissionApprovalFlow` (core/leave.ts) calls what the submission calls: the resolver, the gate
+   that decides whether steps are written, the expansion of a level that runs in order, and the drop rule
+   (`resolveChainStepsTx`). It holds no rule of its own and stores nothing. An application whose workflow writes no step is shown
+   with whoever the decision path accepts: the employee's superior, or HR where no superior is recorded.
+2. **The employee on the form, never the person filling it in.** The read authorises its subject as the submission does. An
+   employee named and refused gives nothing; it does not fall back to the caller. Refused, unknown and failed look the same.
+3. **Names come from one function.** An employee cannot read a superior's record. `app.leave_submission_approvers` (migration
+   10870) names an approver to the employee, or to somebody who sees that employee and may apply on behalf, and only where the
+   approver can really be asked: one of the five superiors of `app.leave_superiors`, a head, or a person named in a workflow in
+   use for the employee's company. It returns the name, the Employee ID and the position, and never to an agent.
+4. **An approver who cannot act is not explained.** Somebody who left is shown as "not available", without a name or a reason.
+   In a level where any one is enough they are left out while another approver remains.
+5. **Emergency Leave is split in one place.** `planEmergencyLeavePartsTx` works out the applications an Emergency Leave without a
+   balance source is filed as. The submission writes them; the form asks who approves each, and shows the list once when they
+   agree. The same holds for an application that too little notice turns into another leave type.
+6. **The section is not a condition.** It stands below the dates, keeps its height while it is refreshed, and never shows an
+   answer for another employee or leave type. When it cannot be read, Submit works as before.
+
+### Consequences
+
+- A preview can differ from the application when a workflow, a rule or the reporting line changes in between. The submission
+  decides.
+- The function's list of approvers is an outer limit and so slightly wider than one application: it also names a person whom
+  another leave type's workflow of the same company names.
+- Edit, Edit & Resubmit and the mobile app do not show the section.
+
+### Verification
+
+- What the form shows against the steps that submitting writes, refusals through the database as the restricted role, and the
+  statement count: `test/leave-approval-flow-4ba2e127-db.test.ts`.
+- The applications Emergency Leave is split into, before and after the change: `test/leave-emergency-split-baseline-4ba2e127.test.ts`.
+- The form: `test/leave-approval-flow-4ba2e127.dom.test.tsx` and `test/leave-approval-flow-4ba2e127.browser.test.tsx`.
