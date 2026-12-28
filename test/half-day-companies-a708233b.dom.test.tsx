@@ -252,7 +252,7 @@ describe('a708233b · inside the Allowed Durations card', () => {
       <Shell>
         <LeaveTypeTabs
           type={replacementLeaveType({ name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', durations: ['full_day'], ...over })}
-          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           balanceSourceOptions={[]}
           view="application"

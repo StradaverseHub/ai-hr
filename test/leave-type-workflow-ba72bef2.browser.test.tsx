@@ -58,7 +58,7 @@ async function mount(width: Width, locale: Locale, over: Partial<ApprovalWorkflo
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1016, padding: width === 375 ? '0 16px' : '0 32px' }}>
         <LeaveTypeTabs
           type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000ba72bef2', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null })}
-          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           balanceSourceOptions={[]}
           approvalWorkflow={workflowField(over)}
