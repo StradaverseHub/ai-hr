@@ -195,9 +195,6 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
       ref={root}
       data-testid="leave-reason-picker"
       className="max-w-xl space-y-1.5"
-      onBlur={(event) => {
-        if (open && !event.currentTarget.contains(event.relatedTarget)) close();
-      }}
     >
       <label htmlFor={searchId} className="block text-xs font-medium text-foreground">
         {t('choices')}
@@ -236,7 +233,12 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
           </ul>
         </div>
       ) : null}
-      <div className="relative">
+      <div
+        className="relative"
+        onBlur={(event) => {
+          if (open && !event.currentTarget.contains(event.relatedTarget)) close();
+        }}
+      >
         {/* No name: what is typed here is a search and is never posted. */}
         <input
           ref={box}

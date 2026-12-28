@@ -8,8 +8,9 @@
  *   · one Save: the same while it saves and once it has saved;
  *   · nothing runs over the edge of the screen.
  *
- * Two choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, and a custom rounding
- * table shows its rows. Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
+ * Three choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, a custom rounding
+ * table shows its rows, and the Reason setting shows what belongs to each of its answers (df384f3d, measured in
+ * test/leave-type-reasons-df384f3d.browser.test.tsx). Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -108,7 +109,7 @@ const runsOver = (main: HTMLElement) =>
 
 /** Uses one control as HR would: another choice, the other state, a figure, some words. Returns false when it cannot be used. */
 async function use(el: Element): Promise<boolean> {
-  if (el.matches(':disabled') || el.closest('[aria-hidden="true"]')) return false;
+  if (el.matches(':disabled,[name="leaveReasonSetting"]') || el.closest('[aria-hidden="true"]')) return false;
   if (el instanceof HTMLSelectElement) {
     const next = [...el.options].find((o) => !o.disabled && o.value !== el.value && !(el.name === 'entitlementRoundingMethod' && o.value === 'custom'));
     if (!next) return false;
