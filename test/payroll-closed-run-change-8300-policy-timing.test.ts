@@ -201,6 +201,17 @@ describe('8300 payroll_closed_run_change rules at group scale (71 companies, 1,0
    expect((await unlockClosedBatchPreview(ctx,own))?.reprocessRequired,label).toBe(ownStaff);
    expectBounded('read',`read | ${label}`,await explainWarm(counted.identity,counted.statement),staff.length);
    const explained=await explainWarm(update.identity,update.statement);
+   const seen=new Set<number>(),cold:number[]=[],warm:number[]=[];
+   for(let n=0;n<24;n++)await client.begin(async tx=>{
+    await tx.unsafe(update.identity.sql,update.identity.params as never[]);
+    const [{pid}]=await tx.unsafe('select pg_backend_pid() as pid') as unknown as {pid:number}[];
+    const total=async()=>new Map((await tx.unsafe(CATALOG_BLOCKS) as unknown as {rel:string;blocks:number}[]).map(r=>[r.rel,r.blocks]));
+    const sum=(m:Map<string,number>)=>[...m.values()].reduce((x,y)=>x+y,0);
+    const before=sum(await total()),e=await explainOn(tx,update.statement,await profileOf(tx)),after=sum(await total());
+    console.log('DIAG_8300 '+JSON.stringify({label,n,pid,first:!seen.has(pid),buffers:buffersOf(e),catalog:after-before,ms:e.executionMs}));
+    (seen.has(pid)?warm:cold).push(buffersOf(e));seen.add(pid);throw ROLLBACK;
+   }).catch(error=>{if(error!==ROLLBACK)throw error;});
+   console.log('DIAG_8300_SUMMARY '+JSON.stringify({label,connections:seen.size,cold,warm}));
    expect(explained.plan['Actual Rows'],label).toBe(ownStaff);
    expectBounded('consume',`consume | ${label}`,explained,staff.length);
   }
