@@ -58061,8 +58061,11 @@
     "approvedOf": "{done, number} daripada {total, number} diluluskan",
     "partiallyApproved": "Diluluskan sebahagian",
     "kind": {
-      "direct_manager": "Ketua Langsung",
-      "manager_manager": "Ketua kepada Ketua Langsung",
+      "direct_manager": "Penyelia Langsung",
+      "manager_manager": "Penyelia Langsung Tahap 2",
+      "third_level_manager": "Penyelia Langsung Tahap 3",
+      "fourth_level_manager": "Penyelia Langsung Tahap 4",
+      "fifth_level_manager": "Penyelia Langsung Tahap 5",
       "department_head": "Ketua Jabatan",
       "business_unit_head": "[[role.businessGroupHead]]",
       "specific_employee": "Pekerja Dipilih",

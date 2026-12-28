@@ -58062,7 +58062,10 @@
     "partiallyApproved": "Partially approved",
     "kind": {
       "direct_manager": "Direct Superior",
-      "manager_manager": "Direct Superior's superior",
+      "manager_manager": "Second-Level Direct Superior",
+      "third_level_manager": "Third-Level Direct Superior",
+      "fourth_level_manager": "Fourth-Level Direct Superior",
+      "fifth_level_manager": "Fifth-Level Direct Superior",
       "department_head": "Department Head",
       "business_unit_head": "[[role.businessGroupHead]]",
       "specific_employee": "Selected Employees",

@@ -58062,7 +58062,10 @@
     "partiallyApproved": "Duyệt một phần",
     "kind": {
       "direct_manager": "Cấp trên trực tiếp",
-      "manager_manager": "Cấp trên của cấp trên trực tiếp",
+      "manager_manager": "Cấp trên trực tiếp bậc 2",
+      "third_level_manager": "Cấp trên trực tiếp bậc 3",
+      "fourth_level_manager": "Cấp trên trực tiếp bậc 4",
+      "fifth_level_manager": "Cấp trên trực tiếp bậc 5",
       "department_head": "Trưởng phòng",
       "business_unit_head": "[[role.businessGroupHead]]",
       "specific_employee": "Nhân viên được chọn",

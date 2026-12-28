@@ -17,6 +17,16 @@ import { cn } from '@/lib/utils';
 import { leaveApplicationStatus, type ApplicationStatusScreen } from '@/packs/leave/service';
 import { ApplicationDetails, ApplicationStatusWord } from './details';
 
+/** Nine columns. On a small laptop the gaps between them are narrower, as in the entitlement table list, and a little narrower
+ *  again in Tamil, whose words are the longest: every language then fits at 1280. */
+const listCls = cn(
+  '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',
+  '@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
+  '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!',
+);
+/** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. */
+const detailsCls = 'min-w-32 @3xl:sticky @3xl:right-0 @3xl:z-[5] @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar';
+
 /**
  * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS (`/leave/application-status`): every leave application in the companies
  * this HR administrator may see, where each one stands and whose approval it waits for.
@@ -122,7 +132,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
           </div>
         </div>
         {rows.length > 0 && (
-          <StackedTable label={t('title')} wrapHeadings tableClassName="@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]">
+          <StackedTable label={t('title')} wrapHeadings tableClassName={listCls}>
             <StackedHead>
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
@@ -151,7 +161,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
                       {waitsFor ? <><span className="block font-medium">{waitsFor.who}</span>{waitsFor.note && <span className="block text-xs text-muted-foreground">{waitsFor.note}</span>}</> : '—'}
                     </StackedTd>
                     <StackedTd label={t('col.status')} role="aside" hideLabel><ApplicationStatusWord row={r} /></StackedTd>
-                    <StackedTd label={t('col.details')} role="full" hideLabel className="min-w-34">
+                    <StackedTd label={t('col.details')} role="full" hideLabel className={detailsCls}>
                       <ViewApplicationLink
                         requestId={r.id}
                         href={applicationStatusHref(query, { requestId: r.id })}

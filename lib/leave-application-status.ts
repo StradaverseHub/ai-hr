@@ -7,6 +7,7 @@
  */
 import { formatDmy, formatDmyTime } from './date-display';
 import { todayInKualaLumpur } from './hr-date';
+import { LEVEL_KINDS } from './leave-approval-kinds';
 import { InquiryQueryError, inquiryDate, type InquiryParams } from './leave-inquiry-query';
 import { actingDeciderName, type LeaveTranslate } from './my-leave-history';
 import { parseKeysetPageQuery, type KeysetHrefOver, type KeysetPageQuery } from './pagination';
@@ -148,10 +149,10 @@ export type StatusTextDeps = {
 };
 
 const isRole = (kind: string): kind is ApproverRole => (APPROVER_ROLES as readonly string[]).includes(kind);
-const KINDS = ['direct_manager', 'manager_manager', 'department_head', 'business_unit_head', 'specific_employee', ...APPROVER_ROLES] as const;
-/** The approver type in words. A type this screen does not know is an approver all the same, never a raw code. */
+/** The approver type in words, as the approval template names it (leaveApproval.*). A type this build does not know is an approver
+ *  all the same, never a raw code. */
 export const approverKindText = (t: LeaveTranslate, kind: string): string =>
-  t(`kind.${(KINDS as readonly string[]).includes(kind) ? kind : 'other'}`);
+  t(`kind.${(LEVEL_KINDS as readonly string[]).includes(kind) ? kind : 'other'}`);
 
 /**
  * Who a level waits for, as two lines: the name(s), then the kind of approver. A role reads "HR" and "Any HR administrator".

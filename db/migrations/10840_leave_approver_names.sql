@@ -1,5 +1,6 @@
 -- Leave > HR > Application Status (board 40efe4ea): name the people a leave request waits for, or was decided by, when they
 -- work in another company of the group. Reservation 10840 @ idx 14240 / when 1795495010840, given by the release coordinator.
+-- Needs 10830: app.leave_superiors, the one walk up the reporting line. Without it this migration stops.
 --
 -- THE LIMIT. Since 10360 an HR administrator of one company cannot read the person or employment row of someone employed only
 -- in another company. A request can wait for exactly such a person: a Selected Employee, the head of a department, or a
@@ -10,20 +11,30 @@
 -- administers as HR (app.employment_admin_maps, 7760, the set form of app.is_admin_for: the same companies whose requests HR
 -- reads), app.leave_request_approver_names returns the display name and Employee ID of the people on that request's approval:
 --   - the waiting levels of a pending request, and of a pending cancellation of it: the Selected Employee and the other people
---     who may approve that level, the employee's superior, the superior's superior, or the unit head, each ONLY when a waiting
---     level asks for that kind (a request with no level waits for the superior, as the decision rule has it);
+--     who may approve that level, the employee's superior, the second to the fifth person above them, or the unit head, each
+--     ONLY when a waiting level asks for that kind (a request with no level waits for the superior, as the decision rule has it).
+--     The people between the employee and that superior are not named;
 --   - who decided a level or the request, and the approver a decision was taken for.
 -- Nothing else: no email, IC, company, department, position or status, and no other person of the other company. The approver
--- rules are those of core/leave-on-behalf.ts currentLeaveApproversSql and of 0472, the employee's own reader.
+-- rules are those of core/leave-on-behalf.ts leaveStepApproversSql and of 0472, the employee's own reader: any current
+-- administrative superior at the first level, and app.leave_superiors (10830) above it.
 --
 -- WHO GETS NOTHING. Anybody without an HR administrator or Super Admin role for the employee's company: an employee, a manager,
 -- a payroll partner, HR of another company, another tenant, a blocked, archived or stale login. An id the caller may not read
 -- returns no row, exactly as an unknown id does. A voided person stays unnamed, as 10360 hides them from everyone.
 --
 -- READ COST (ADR 0181, docs/SCALE-AND-RELEASE-RULES.md). One set-based statement for one page of requests, called once. The
--- companies come from one read of the caller's grants; no access function runs per row. More than 2,000 ids is refused.
+-- companies come from one read of the caller's grants; no access function runs per row. The employees whose waiting levels ask
+-- beyond the first superior are walked once, together. More than 2,000 ids is refused.
 --
 -- Applies as the restricted owner. Additive: the previous release never calls it. Rollback: drop the function.
+DO $source_guard$
+BEGIN
+ IF to_regprocedure('app.leave_superiors(uuid[])') IS NULL OR to_regprocedure('app.leave_superior_kinds()') IS NULL THEN
+  RAISE EXCEPTION '10840 needs app.leave_superiors and app.leave_superior_kinds (10830)' USING ERRCODE='55000'; END IF;
+END;
+$source_guard$;
+--> statement-breakpoint
 CREATE FUNCTION app.leave_request_approver_names(p_leave_request_ids uuid[])
 RETURNS TABLE(leave_request_id uuid,employment_id uuid,full_name text,employee_code text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -70,18 +81,19 @@ BEGIN
    WHERE NOT EXISTS(SELECT 1 FROM public.leave_cancellation_step s WHERE s.cancellation_request_id=c.id)
  ), superior AS MATERIALIZED (
   SELECT DISTINCT l.subordinate_employment_id AS subject,l.manager_employment_id AS manager FROM public.reporting_line l
-   WHERE l.subordinate_employment_id IN (SELECT w.subject FROM waiting w WHERE w.kind IN ('direct_manager','manager_manager'))
+   WHERE l.subordinate_employment_id IN (SELECT w.subject FROM waiting w WHERE w.kind='direct_manager')
     AND l.tenant_id=v_tenant AND l.line_type::text='administrative' AND l.superseded_at IS NULL
     AND l.valid_from<=current_date AND (l.valid_to IS NULL OR l.valid_to>current_date)
+ ), higher AS MATERIALIZED (
+  -- The second to the fifth person above the employees whose waiting level asks for one (10830).
+  SELECT s.employment_id AS subject,(app.leave_superior_kinds())[s.depth] AS kind,s.superior_employment_id AS superior
+   FROM app.leave_superiors(ARRAY(SELECT DISTINCT w.subject FROM waiting w WHERE array_position(app.leave_superior_kinds(),w.kind)>1)) s WHERE s.depth>1
  ), people AS (
   SELECT w.request,w.named AS person FROM waiting w WHERE w.kind='specific_employee'
   UNION
   SELECT w.request,s.manager FROM waiting w JOIN superior s ON s.subject=w.subject WHERE w.kind='direct_manager'
   UNION
-  SELECT w.request,l.manager_employment_id FROM waiting w JOIN superior s ON s.subject=w.subject
-   JOIN public.reporting_line l ON l.subordinate_employment_id=s.manager AND l.tenant_id=v_tenant AND l.line_type::text='administrative'
-    AND l.superseded_at IS NULL AND l.valid_from<=current_date AND (l.valid_to IS NULL OR l.valid_to>current_date)
-   WHERE w.kind='manager_manager' AND l.manager_employment_id<>w.subject
+  SELECT w.request,h.superior FROM waiting w JOIN higher h ON h.subject=w.subject AND h.kind=w.kind
   UNION
   SELECT w.request,app.subject_head(w.subject,w.kind) FROM waiting w WHERE w.kind IN ('department_head','business_unit_head')
   UNION

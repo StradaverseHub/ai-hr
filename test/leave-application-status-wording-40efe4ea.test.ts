@@ -3,10 +3,16 @@
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi from '../messages/vi.json';
+import zh from '../messages/zh.json';
 import {
   APPLICATION_STATUSES, APPLICATION_STATUS_CARDS, applicationStatusHref, approverFilterValue, approverText, durationText, isWaitingChoice, leaveDatesText, levelLines, malaysiaDaysBetween,
   parseApplicationStatusQuery, type StatusApprover, type StatusLevel, type StatusTextDeps,
 } from '../lib/leave-application-status';
+import { LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 
@@ -86,6 +92,22 @@ describe('who it waits for', () => {
     ['a level that names nobody at all', [], 'Approver', 'No one is assigned'],
   ])('%s', (_name, approvers, who, note) => {
     expect(approverText(approvers, deps)).toEqual({ who, note });
+  });
+});
+
+describe('the kinds of approver', () => {
+  /** The words of the approval template for the people above the employee, first to fifth. */
+  const TEMPLATE = { direct_manager: 'directSuperior', manager_manager: 'managerManager', third_level_manager: 'thirdLevelManager', fourth_level_manager: 'fourthLevelManager', fifth_level_manager: 'fifthLevelManager' } as const;
+  it.each(Object.entries({ en, ms, zh, ta, th, vi }))('%s: each superior reads here as in the approval template, and no two alike', (_locale, catalogue) => {
+    const here = catalogue.leaveApplicationStatus.kind, there = catalogue.leaveApproval;
+    for (const [kind, key] of Object.entries(TEMPLATE)) expect(here[kind as keyof typeof TEMPLATE], kind).toBe(there[key]);
+    for (const kind of LEVEL_KINDS) expect(here[kind], kind).toBeTruthy();
+    expect(new Set(LEVEL_KINDS.map((kind) => here[kind])).size).toBe(LEVEL_KINDS.length);
+  });
+  it('names the superior asked, by level', () => {
+    expect((['direct_manager', 'manager_manager', 'third_level_manager', 'fourth_level_manager', 'fifth_level_manager'] as const).map((kind) => approverText([person('Dewi Contoh', kind)], deps).note))
+      .toEqual(['Direct Superior', 'Second-Level Direct Superior', 'Third-Level Direct Superior', 'Fourth-Level Direct Superior', 'Fifth-Level Direct Superior']);
+    expect(approverText([role('fifth_level_manager')], deps)).toEqual({ who: 'Fifth-Level Direct Superior', note: 'No one is assigned' });
   });
 });
 

@@ -393,7 +393,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14210,version:'7',when:1795495010810,tag:'10810_leave_benefit_date_any_date',breakpoints:true},
  // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
  {idx:14230,version:'7',when:1795495010830,tag:'10830_leave_superior_levels',breakpoints:true},
- // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. One definer function and its grant. No table, column, policy or data change.
+ // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. Superiors above the first level come from 10830's app.leave_superiors, which it checks for. One definer function and its grant. No table, column, policy or data change.
  {idx:14240,version:'7',when:1795495010840,tag:'10840_leave_approver_names',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[

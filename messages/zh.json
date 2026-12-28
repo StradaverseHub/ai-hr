@@ -58062,7 +58062,10 @@
     "partiallyApproved": "部分批准",
     "kind": {
       "direct_manager": "直属上级",
-      "manager_manager": "直属上级的上级",
+      "manager_manager": "第二级直属上级",
+      "third_level_manager": "第三级直属上级",
+      "fourth_level_manager": "第四级直属上级",
+      "fifth_level_manager": "第五级直属上级",
       "department_head": "部门主管",
       "business_unit_head": "[[role.businessGroupHead]]",
       "specific_employee": "指定员工",

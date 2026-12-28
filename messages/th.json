@@ -58061,8 +58061,11 @@
     "approvedOf": "อนุมัติแล้ว {done, number} จาก {total, number}",
     "partiallyApproved": "อนุมัติบางส่วน",
     "kind": {
-      "direct_manager": "หัวหน้าโดยตรง",
-      "manager_manager": "หัวหน้าของหัวหน้าโดยตรง",
+      "direct_manager": "ผู้บังคับบัญชาโดยตรง",
+      "manager_manager": "ผู้บังคับบัญชาโดยตรงระดับ 2",
+      "third_level_manager": "ผู้บังคับบัญชาโดยตรงระดับ 3",
+      "fourth_level_manager": "ผู้บังคับบัญชาโดยตรงระดับ 4",
+      "fifth_level_manager": "ผู้บังคับบัญชาโดยตรงระดับ 5",
       "department_head": "หัวหน้าแผนก",
       "business_unit_head": "[[role.businessGroupHead]]",
       "specific_employee": "พนักงานที่เลือก",

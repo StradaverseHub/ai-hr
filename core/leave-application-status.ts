@@ -32,6 +32,7 @@ import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetP
 import { actorDisplayNameSql } from './actor-display-names';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
+import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 import { applicationPerDateOutcomesTx, leaveRejectionsTx, splitRootsTx, type OwnPerDateOutcome, type OwnRejection } from './my-leave';
 import { listLeaveTypes } from './read';
 
@@ -113,14 +114,27 @@ function partsOf(status: ApplicationStatusChoice): SQL[] {
   }
 }
 
+/** The deepest level above the first that a waiting step of either kind of request asks a superior at; 1 when none does. */
+function deepestAskedSql(): SQL {
+  const kinds = (table: string) => sql`select s.approver_kind as kind from ${sql.raw(table)} s where s.status='pending' and ${isHigherSuperiorSql(sql`s.approver_kind`)}
+        union all select case when jsonb_typeof(o.entry)='string' then o.entry#>>'{}' else o.entry->>'kind' end from ${sql.raw(table)} s
+          cross join lateral jsonb_array_elements(case when jsonb_typeof(s.approver_alternates)='array' then s.approver_alternates else '[]'::jsonb end) o(entry)
+          where s.status='pending' and s.approver_alternates is not null`;
+  return sql`select coalesce(max(${superiorDepthSql(sql`k.kind`)}),1) as level from (${kinds('leave_approval_step')} union all ${kinds('leave_cancellation_step')}) k`;
+}
+
 const lineNow = (l: string) => sql.raw(`${l}.line_type='administrative' and ${l}.superseded_at is null and ${l}.valid_from<=current_date and (${l}.valid_to is null or ${l}.valid_to>current_date)`);
 
 /**
  * `waiting_for`: the applications that wait for this approver now, whichever kind of request is waiting.
  *
  * A person: starts from the pending levels that name them (the partial indexes of 10420) and the pending requests of the
- * people they answer for (their reports, their reports' reports, the units they head), and keeps those whose CURRENT level
+ * people they answer for (everybody up to five levels below them, the units they head), and keeps those whose CURRENT level
  * the shared approver rule resolves to them. A role: the pending requests whose current level names that role.
+ *
+ * The way down only finds candidates, as app.leave_superior_reach (10830) does for the approver's own screens: no further than
+ * the deepest level a waiting step asks for, so it ends at a loop as well. Who is above an employee is decided by the one walk
+ * up, app.leave_superiors, inside the shared rule.
  */
 function waitingForSql(approver: ApproverFilter): SQL {
   if ('role' in approver) {
@@ -143,10 +157,13 @@ function waitingForSql(approver: ApproverFilter): SQL {
   const applications = leaveStepApproversSql({ of: 'application', requests: candidates(sql.raw('leave_approval_step'), sql.raw('leave_request_id'), sql.raw('leave_request')) });
   const cancellations = leaveStepApproversSql({ of: 'cancellation', requests: candidates(sql.raw('leave_cancellation_step'), sql.raw('cancellation_request_id'), sql.raw('leave_cancellation_request')) });
   return sql`answers_for as materialized (
-      select l.subordinate_employment_id as id from reporting_line l where l.manager_employment_id=${person} and ${lineNow('l')}
-      union
-      select low.subordinate_employment_id from reporting_line high join reporting_line low on low.manager_employment_id=high.subordinate_employment_id and ${lineNow('low')}
-        where high.manager_employment_id=${person} and ${lineNow('high')}
+      with recursive asked as materialized (${deepestAskedSql()}), below(id,level) as (
+        select ${person},0
+        union
+        select l.subordinate_employment_id,b.level+1 from below b join reporting_line l on l.manager_employment_id=b.id and ${lineNow('l')}
+          where b.level<(select asked.level from asked) and l.subordinate_employment_id<>${person}
+      )
+      select b.id from below b where b.level>0
       union
       select a.employment_id from assignment a where a.valid_to is null and a.superseded_at is null and a.department_id in (
         select d.id from department d where d.head_employment_id=${person}
