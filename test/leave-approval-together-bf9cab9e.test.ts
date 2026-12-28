@@ -158,7 +158,7 @@ describe('the words', () => {
     const steps = [ownStep(0, 'Aina', { status: 'approved', decidedByName: 'Aina', decidedAt: at(2) }), ownStep(1, 'Daniel'), ownStep(2, null), ownStep(3, 'Farah', { levelIndex: 1, openTogether: false })];
     expect(pendingApprovalLine(trail(steps))).toEqual({ level: 1, of: 2, kind: 'specific_employee', names: ['Daniel'], everyone: true, roles: ['hr_admin'] });
     expect(approverLine(request, trail(steps), null, own)).toBe('Waiting for Daniel and HR · Level 1 of 2');
-    const lines = approvalProgress(request, trail(steps), own);
+    const lines = approvalProgress(request, trail(steps), null, own);
     expect(lines.filter((l) => l.state === 'current')).toHaveLength(2);
     expect(lines.filter((l) => l.label.startsWith('Level 1'))).toHaveLength(3);
     expect(lines.filter((l) => l.label.startsWith('Level 2')).map((l) => l.state)).toEqual(['upcoming']);
@@ -181,7 +181,7 @@ describe('the words', () => {
     expect(pendingApprovalLine(trail(steps))).toEqual({ level: 1, of: 2, kind: 'specific_employee', names: ['Aina'] });
     const before = steps.map(({ levelIndex: _l, openTogether: _o, ...rest }) => rest) as ApprovalTrailFull['steps'];
     expect(approverLine(request, trail(before), null, own)).toBe(approverLine(request, trail(steps), null, own));
-    expect(approvalProgress(request, trail(before), own)).toEqual(approvalProgress(request, trail(steps), own));
+    expect(approvalProgress(request, trail(before), null, own)).toEqual(approvalProgress(request, trail(steps), null, own));
   });
 
   const screen = createTranslator({ locale: 'en', messages: { screen: en.leaveApplicationStatus }, namespace: 'screen' }) as unknown as StatusTextDeps['t'];

@@ -457,7 +457,7 @@ describe('a cancellation of approved leave', () => {
     const told = async () => {
       await dispatchNotifications(await entitledCtx(f.b));
       const rows = await owner.db.select({ to: schema.notification.recipientEmploymentId }).from(schema.notification).where(eq(schema.notification.kind, 'leave.cancellation-requested'));
-      return rows.map((row) => row.to).sort();
+      return rows.map((row) => String(row.to)).sort();
     };
     const approvers = [f.manager, f.daniel, aina].map((who) => who.employmentId).sort();
     expect((await told()).filter((to) => approvers.includes(to))).toEqual(approvers);
