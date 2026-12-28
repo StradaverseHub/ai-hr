@@ -2,7 +2,8 @@
 
 > Decision record at its recorded date; implementation/status observations are historical. Verify current source and later amendments. [Branch/release policy](../REPOSITORY-AND-ENVIRONMENTS.md) governs operations.
 
-Status: Accepted
+Status: Accepted. The policy and the freeze when a resignation is accepted were withdrawn on 28 December 2026 (board a708233b, last
+section); a balance already frozen keeps everything below.
 Feedback: "Leave Encashment Setting under Leave Module" — Leave module calculates + freezes + exposes
 encashable days; Payroll module (existing `encashmentDivisor`, untouched) does the money conversion.
 
@@ -222,3 +223,24 @@ type's old balance. Both now ask `annualLeaveTypeIdTx` (`core/leave-encashment.t
   latest one, as the profile card does.
 
 The sums, the rounding, the day divisor and the suggested amount are unchanged.
+
+## Amendment, 28 December 2026 (board a708233b): no policy, and a resignation freezes nothing any more
+
+The owner approved the removal of Leave > Settings > Company Rules, where this policy was set (approved plan, revision 3).
+
+- **Accepting a resignation no longer touches leave.** `decideResignation` does not freeze the Annual Leave balance and does not
+  reject waiting Annual Leave, whatever a stored policy row says. Sections 1, 5 and 7 above describe what it did until then.
+  `freezeOnResignationApprovalTx`, `setEncashmentPolicy`, `getEncashmentPolicies` and `computeEncashableDays` are gone, with
+  the card and its server action.
+- **The leaver list shows the live balance** (`encashmentSource: 'live_balance'`), as it already did for a termination entered
+  directly and for a company without the policy. It follows leave that is approved, cancelled or accrued after the
+  resignation, and it is not rounded to whole days. No payroll calculation changed: the divisor, the formula and the choice
+  between a frozen and a live figure are the same. HR should read the list again just before the final payroll.
+- **A balance that is already frozen stays authoritative.** `encashableDaysForEmployment`, the trigger that refuses ledger
+  writes, the accrual sweeps that skip it, the exports and the Personnel card with adjust and unfreeze (section 6) are
+  unchanged. Unfreezing one hands that leaver back to the live balance.
+- **Nothing is deleted.** `leave_encashment_policy` and its rows are kept and not read. `leave_encashment_snapshot`, its trigger
+  and its rows are kept and read. There is no migration.
+- **Before production:** the production database is checked for companies with a stored policy and for frozen balances
+  (decision D3 of the plan). If there are any, the owner is asked first. HR or a legal adviser confirms the basis for paying
+  unused Annual Leave before this is released.

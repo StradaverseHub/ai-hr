@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "Aliran Kelulusan",
     "leaveApproval": "Rantaian kelulusan",
     "leaveReplacement": "Cuti Ganti",
-    "leaveCompanyRules": "Peraturan [[legalEntity.oneLower]]",
     "employeeLeaveInquiry": "Pertanyaan Cuti Pekerja",
-    "leaveSpecialSetting": "Tetapan Khas",
     "leaveReasons": "Sebab Cuti",
     "replacementCreditConfig": "Konfigurasi Kredit Ganti",
     "holidays": "Cuti umum",
@@ -14269,7 +14267,6 @@
       "conditionStep": {
         "criteria": "Kriteria",
         "rules": "Peraturan Permohonan Cuti",
-        "halfDayCompanyWideBadge": "Terpakai seluruh [[legalEntity.oneLower]]",
         "applicationLimitsTitle": "Had Permohonan",
         "applicationLimitYearLabel": "Permohonan maksimum setiap tahun cuti",
         "applicationLimitUnlimited": "Tanpa had",
@@ -14504,15 +14501,7 @@
       "customMessagePlaceholder": "Biarkan kosong untuk menggunakan mesej lalai",
       "customMessageHelp": "Dipaparkan kepada pekerja apabila jenis cuti ini disekat kerana tarikh terlalu ke belakang. Sehingga 500 aksara. Biarkan kosong untuk mengekalkan mesej standard. Hanya terpakai untuk jenis cuti ini.",
       "halfDayDeductionTitle": "Potongan separuh hari",
-      "halfDayDeductionHelp": "Mengawal jumlah cuti yang ditolak apabila pekerja memohon cuti pada hari jadual kerja “Separuh Hari” (ditetapkan pada halaman Tetapan syif). Mati: tolak 0.5 hari. Hidup: tolak 1.0 hari penuh. Hari bekerja penuh tidak akan terjejas.",
       "halfDayDeductionFrozenNote": "Hanya terpakai untuk permohonan baharu — cuti yang telah dihantar atau diluluskan mengekalkan jumlah potongan yang ditunjukkan semasa ia dihantar.",
-      "encashmentSectionTitle": "Dasar Pemvantaian",
-      "encashmentHelp": "Apabila peletakan jawatan pekerja diluluskan, baki Cuti Tahunan yang tidak digunakan boleh dibekukan dan ditukar menjadi angka hari boleh-vantai untuk Penggajian. Modul ini hanya mengira dan membekukan hari cuti — Penggajian mengendalikan penukaran ringgit secara berasingan.",
-      "encashmentEnabled": "Diaktifkan",
-      "encashmentAutoFreeze": "Beku automatik apabila peletakan jawatan diluluskan",
-      "encashmentSave": "Simpan",
-      "encashmentEligibleTypesFixed": "Cuti yang layak: Cuti Tahunan sahaja.",
-      "encashmentRoundingFixed": "Pembundaran: kurang daripada 0.5 hari dibundarkan turun kepada 0; 0.5 hari atau lebih dibundarkan naik kepada hari penuh seterusnya. Angka ini tidak akan kurang daripada 0.",
       "runAccrualAction": "Jalankan Pengumpulan",
       "close": "Tutup",
       "import": {
@@ -14851,13 +14840,14 @@
         }
       },
       "carryPercentLabel": "Peratusan bawa ke hadapan (%)",
-      "halfDayDeductionCompaniesLabel": "[[legalEntity.other]] yang terpakai",
-      "halfDayDeductionCompaniesPlaceholder": "Pilih [[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "Pilih semua",
       "halfDayDeductionClearAll": "Kosongkan semua",
-      "halfDayDeductionAllSelected": "Semua [[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "{count} [[legalEntity.otherLower]] dipilih",
       "halfDayDeductionEmptyNote": "Tidak memilih mana-mana [[legalEntity.oneLower]] akan mematikan peraturan ini di semua tempat: hari separuh akan ditolak 0.5 hari semula.",
+      "halfDayDeductionNone": "Belum dihidupkan untuk mana-mana [[legalEntity.oneLower]].",
+      "halfDayDeductionChange": "Tukar",
+      "halfDayDeductionDialogHelp": "Di [[legalEntity.otherLower]] yang ditanda di sini, cuti sehari penuh pada syif separuh hari menolak 1 hari, untuk setiap jenis cuti.",
+      "halfDayDeductionSearch": "Cari [[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "{count} ditanda",
       "maxNegativeBalanceLabel": "Baki negatif maksimum (hari)",
       "maxNegativeBalanceHelp": "Sejauh mana baki boleh jatuh di bawah sifar. Wajib apabila ditandakan.",
       "maxNegativeBalanceMore": "Had maksimum disemak apabila pekerja memohon dan sekali lagi apabila cuti diluluskan. Permohonan yang melepasinya ditolak, dan mesejnya menyatakan had tersebut.",
@@ -17776,14 +17766,10 @@
       "label": "Tab halaman ini",
       "item": {
         "leaveTypes": "Maklumat Asas",
-        "companyRules": "Peraturan [[legalEntity.oneLower]]",
-        "specialSetting": "Potongan separuh hari",
         "entitlementTables": "Jadual Kelayakan",
         "sharedGroups": "Kumpulan Cuti Dikongsi",
         "balanceHealth": "Kesihatan baki cuti",
         "approvalChain": "Rantaian kelulusan",
-        "replacementLeave": "Cuti ganti",
-        "payrollImpact": "Kesan penggajian",
         "generateEntitlement": "Jana kelayakan",
         "earnedAccrual": "Jalankan pengumpulan terkumpul",
         "adjustments": "Laraskan baki",
@@ -18225,26 +18211,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "Tambah hak cuti yang telah diperoleh tetapi belum dicatat — pratonton larian percubaan dahulu, kemudian sahkan."
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "Tetapan cuti yang menjadi milik sesebuah [[legalEntity.oneLower]] atau seluruh organisasi, dikumpulkan di satu tempat.",
-      "intro": "Tetapan cuti di sini menjadi milik sesebuah [[legalEntity.oneLower]] atau seluruh organisasi dan bukan mana-mana jenis cuti tertentu, jadi ia ditetapkan sekali sahaja dan bukan diulang pada setiap jenis cuti.",
-      "whoQualifies": "Siapa yang boleh mengambil sesuatu jenis cuti, dan siapa yang menerima jadual kelayakan yang mana, ditetapkan di bawah Jenis cuti, bukan di sini.",
-      "teamMinimum": {
-        "title": "Bilangan minimum orang yang hadir",
-        "help": "Cadangan cuti memberitahu pelulus apabila meluluskan sesuatu permohonan akan menyebabkan kurang orang daripada pasukan pekerja hadir pada sesuatu hari, dan menamakan hari-hari tersebut. Pelulus tetap membuat keputusan.",
-        "teamHelp": "Pasukan ialah pengurus langsung pekerja dan semua orang yang melapor kepada pengurus itu. Orang yang bercuti yang diluluskan selama setengah hari atau lebih dikira tidak hadir.",
-        "label": "Bilangan minimum orang yang hadir pada mana-mana hari (biarkan kotak kosong jika tiada minimum)",
-        "save": "Simpan",
-        "none": "Anda tidak mengurus tetapan cuti mana-mana [[legalEntity.oneLower]].",
-        "error": {
-          "invalid": "Masukkan nombor bulat dari 0 hingga 10,000, atau biarkan kotak kosong jika tiada minimum.",
-          "not_allowed": "Anda tidak boleh mengubah tetapan ini untuk [[legalEntity.oneLower]] tersebut."
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "Tetapan yang terpakai merentasi setiap jenis cuti dan bukan milik mana-mana satu daripadanya."
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "Beberapa jenis cuti yang menggunakan satu peruntukan dikongsi."

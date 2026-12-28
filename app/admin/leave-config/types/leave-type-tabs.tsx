@@ -32,7 +32,7 @@ import {
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
-import { HalfShiftCompanyNote } from './half-shift-company-note';
+import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
@@ -166,10 +166,8 @@ export type LeaveTypeTabsData = {
   minDaysPerApplication?: number | null;
   /** 0a9934e0 stage 1 — the type has applications, so the counting choice is shown read-only. */
   hasApplications?: boolean;
-  /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off), and the company-wide setting
-   *  beside it: how many of the companies this administrator manages have it on, and the screen that sets it. */
+  /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off). */
   halfShiftFullDeduction?: boolean;
-  halfShiftCompanies?: { count: number; href: string };
   perDateApproval: boolean;
   duplicateApplicationPolicy: string | null;
   overrideRules: { trigger: string; action: string; enabled: boolean }[] | null;
@@ -302,6 +300,10 @@ export function LeaveTypeTabs({
   /** a32e894e Stage 3 — the Payroll Impact tab's pay items (Unpaid Leave's deduction pay item; Taken Leave and Negative
    *  Leave "Not used by payroll today"), composed on the server with its own form (payroll-impact-items.tsx). */
   payrollItemsSection?: ReactNode;
+  /** a708233b — Half-day deduction, the company setting under the half-day shift box: every company this administrator
+   *  manages and whether it is on there (the `application` view reads them), and the action that saves the whole choice. */
+  halfDayCompanies?: HalfDayCompany[];
+  saveHalfDayCompaniesAction?: SaveHalfDayCompanies;
   /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
    *  to particular companies carries their names as `description` (b3170ce6). */
   orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
@@ -381,7 +383,6 @@ export function LeaveTypeTabs({
     minDaysPerApplication = null,
     hasApplications = false,
     halfShiftFullDeduction = false,
-    halfShiftCompanies,
     perDateApproval,
     duplicateApplicationPolicy,
     overrideRules,
@@ -1317,9 +1318,12 @@ export function LeaveTypeTabs({
                     <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
                       {t(halfShiftApplies ? 'halfShiftHelp' : 'halfShiftNotNeeded')}
                     </p>
-                    {halfShiftApplies && halfShiftCompanies && <HalfShiftCompanyNote companies={halfShiftCompanies.count} href={halfShiftCompanies.href} />}
                   </div>
                 </TabCardForm>
+                {/* a708233b: the company setting stands outside the card's form: it saves by itself, for every leave type. */}
+                {halfDayCompanies && saveHalfDayCompaniesAction && (
+                  <HalfDayCompanies companies={halfDayCompanies} saveAction={saveHalfDayCompaniesAction} />
+                )}
               </Step1Fold>
 
               {/* F15 — supporting document. `document=1`. */}

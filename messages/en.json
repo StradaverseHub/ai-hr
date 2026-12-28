@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "Approval Workflow",
     "leaveApproval": "Approval chain",
     "leaveReplacement": "Replacement Leave",
-    "leaveCompanyRules": "[[legalEntity.one]] rules",
     "employeeLeaveInquiry": "Employee Leave Inquiry",
-    "leaveSpecialSetting": "Special Setting",
     "leaveReasons": "Leave Reasons",
     "replacementCreditConfig": "Replacement Credit Configuration",
     "holidays": "Holidays",
@@ -14269,7 +14267,6 @@
       "conditionStep": {
         "criteria": "Criteria",
         "rules": "Leave Application Rules",
-        "halfDayCompanyWideBadge": "Applies [[legalEntity.oneLower]]-wide",
         "applicationLimitsTitle": "Application Limits",
         "applicationLimitYearLabel": "Maximum application per leave year",
         "applicationLimitUnlimited": "Unlimited",
@@ -14504,15 +14501,7 @@
       "customMessagePlaceholder": "Leave blank to use the default message",
       "customMessageHelp": "Shown to the employee when this leave type is blocked for backdating too far. Up to 500 characters. Leave blank to keep the standard message. Applies to this leave type only.",
       "halfDayDeductionTitle": "Half-day deduction",
-      "halfDayDeductionHelp": "Controls how much leave is deducted when an employee applies leave on a “Half Day” work-schedule day (set on the Shift settings page). Off: deduct 0.5 day. On: deduct 1.0 full day. Full working days are never affected.",
       "halfDayDeductionFrozenNote": "Applies to new applications only — leave already submitted or approved keeps the deduction amount shown at the time it was submitted.",
-      "encashmentSectionTitle": "Encashment policy",
-      "encashmentHelp": "When an employee's resignation is approved, their unused Annual Leave balance can be frozen and converted into an encashable-days figure for Payroll. This module only calculates and freezes leave days — Payroll handles the ringgit conversion separately.",
-      "encashmentEnabled": "Enabled",
-      "encashmentAutoFreeze": "Auto-freeze on resignation approval",
-      "encashmentSave": "Save",
-      "encashmentEligibleTypesFixed": "Eligible leave: Annual Leave only.",
-      "encashmentRoundingFixed": "Rounding: less than 0.5 day rounds down to 0; 0.5 day or more rounds up to the next whole day. The figure never goes below 0.",
       "runAccrualAction": "Run Accrual",
       "close": "Close",
       "import": {
@@ -14851,13 +14840,14 @@
         }
       },
       "carryPercentLabel": "Carry forward percentage (%)",
-      "halfDayDeductionCompaniesLabel": "[[legalEntity.other]] this applies to",
-      "halfDayDeductionCompaniesPlaceholder": "Select [[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "Select all",
       "halfDayDeductionClearAll": "Clear all",
-      "halfDayDeductionAllSelected": "All [[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "{count} [[legalEntity.otherLower]] selected",
       "halfDayDeductionEmptyNote": "Selecting no [[legalEntity.oneLower]] turns the rule off everywhere: half days deduct 0.5 day again.",
+      "halfDayDeductionNone": "Not switched on for any [[legalEntity.oneLower]].",
+      "halfDayDeductionChange": "Change",
+      "halfDayDeductionDialogHelp": "In the [[legalEntity.otherLower]] ticked here, full-day leave on a half-day shift deducts 1 day, for every leave type.",
+      "halfDayDeductionSearch": "Search [[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "{count} ticked",
       "maxNegativeBalanceLabel": "Maximum negative balance (days)",
       "maxNegativeBalanceHelp": "How far below zero the balance may go. Required when ticked.",
       "maxNegativeBalanceMore": "The maximum is checked when an employee applies and again when the leave is approved. An application past it is refused, and the message says what the limit is.",
@@ -17776,14 +17766,10 @@
       "label": "Tabs of this page",
       "item": {
         "leaveTypes": "Basic Information",
-        "companyRules": "[[legalEntity.one]] rules",
-        "specialSetting": "Half-day deduction",
         "entitlementTables": "Entitlement Table",
         "sharedGroups": "Shared Leave Groups",
         "balanceHealth": "Leave balance health",
         "approvalChain": "Approval chain",
-        "replacementLeave": "Replacement leave",
-        "payrollImpact": "Payroll impact",
         "generateEntitlement": "Generate entitlement",
         "earnedAccrual": "Run earned accrual",
         "adjustments": "Adjust balances",
@@ -18225,26 +18211,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "Top up the entitlement already earned and not yet posted — preview the dry run first, then confirm."
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "The leave settings that belong to a [[legalEntity.oneLower]] or to the whole organisation, gathered in one place.",
-      "intro": "The leave settings here belong to a [[legalEntity.oneLower]] or to the whole organisation rather than to any one leave type, so they are set once instead of being repeated on every leave type.",
-      "whoQualifies": "Who may take a leave type, and who receives which entitlement table, is set under Leave types, not here.",
-      "teamMinimum": {
-        "title": "Minimum people present",
-        "help": "Leave recommendations tell the approver when approving a request would leave fewer people of the employee's team present on a day, and name those days. The approver still decides.",
-        "teamHelp": "The team is the employee's line manager and everyone who reports to that manager. People on approved leave of half a day or more count as away.",
-        "label": "Minimum people present on any day (leave the box empty for no minimum)",
-        "save": "Save",
-        "none": "You do not manage the leave settings of any [[legalEntity.oneLower]].",
-        "error": {
-          "invalid": "Enter a whole number of people from 0 to 10,000, or leave the box empty for no minimum.",
-          "not_allowed": "You cannot change this setting for that [[legalEntity.oneLower]]."
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "Settings that apply across every leave type rather than belonging to any one of them."
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "Several leave types drawing on one shared allowance."

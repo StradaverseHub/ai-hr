@@ -58,6 +58,7 @@ import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
 import {
   saveLeaveTypeTabAction,
+  setLeaveHalfDayFullDeductionCompaniesAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -99,9 +100,9 @@ import {
  * The area map and the tour anchor came across with them, for the reasons at their sites below.
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
- *   · the company-wide Half-Day Deduction card is a COMPANY rule, not a property of a leave type —
- *     which is why it used to be drawn once per leave type. It went to Company rules at the cutover and
- *     to the Special Setting row at the reporter's request (r281, a73d1e14).
+ *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
+ *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box in Allowed durations,
+ *     beside that card's form and with its own Save (half-day-companies.tsx).
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -194,11 +195,13 @@ export default async function LeaveConfigTypesPage({
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
+  // a708233b — Application Rules sets Half-day deduction, the company setting, so it reads the companies this administrator
+  // manages (what the save may change) in place of every company: nothing else on that view names one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
   const [types, companies, profileOptionsAll, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
-    listCompanies(s),
+    listCompanies(s, { adminOnly: view === 'application' }),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
     // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
     // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
@@ -392,9 +395,8 @@ export default async function LeaveConfigTypesPage({
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication),
     hasApplications: applicationRule?.hasApplications === true,
-    // c3d7050f: the half-day shift rule, and the company-wide setting that deducts the full day for every leave type.
+    // c3d7050f: the half-day shift rule.
     halfShiftFullDeduction: applicationRule?.halfShiftFullDeduction === true,
-    halfShiftCompanies: { count: applicationRule?.halfShiftFullCompanies ?? 0, href: leaveConfigScreenHref('specialSetting') },
     perDateApproval: lt.perDateApproval ?? false,
     duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
     // A plain array of plain objects — serialisable, so it may cross the boundary.
@@ -482,6 +484,10 @@ export default async function LeaveConfigTypesPage({
             openTab={openStep}
             accrualPointer={accrualPointer}
             payrollItemsSection={payrollItemsNode}
+            halfDayCompanies={view === 'application'
+              ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
+              : undefined}
+            saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
             /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read
                above. Server-composed and handed across the boundary as a rendered node: no closure
                crosses it (r123). */

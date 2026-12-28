@@ -3,8 +3,9 @@
  * Application Rules), RENDERED:
  *   · under the four durations, off by default, with one help line; the tab's one Save sends it under its own marker;
  *   · a leave type that counts calendar days: greyed out with the reason, and saving the card sends neither marker nor box;
- *   · the company note: how many companies have the company setting on, with the link to Special Setting; none, no note;
  *   · the folded section says when it is ticked.
+ * a708233b: the company setting stands under the box as a line with a Change button, which took the place of the note and its
+ * link to Special Setting (test/half-day-companies-a708233b.dom.test.tsx).
  * The harness follows test/69d66f90-leave-policy-one-page.dom.test.tsx. Fictional data only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +39,7 @@ const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
 const LABEL = 'Allow Full-Day Deduction for Half-Day Shifts';
-const HREF = '/admin/leave-config/special-setting';
+const COMPANIES = [{ id: 'c-1', name: 'Fictional Alpha Sdn Bhd', on: true }, { id: 'c-2', name: 'Fictional Beta Sdn Bhd', on: true }];
 
 afterEach(cleanup);
 
@@ -57,6 +58,8 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={saveTab}
+        halfDayCompanies={COMPANIES}
+        saveHalfDayCompaniesAction={async () => ({ ok: true })}
       />
     </NextIntlClientProvider>,
   );
@@ -119,12 +122,11 @@ describe('c3d7050f · a leave type that counts working days', () => {
 describe('c3d7050f · a leave type that counts calendar days', () => {
   it.each([true, false])('greyed out with the reason (stored: %s); saving the card sends neither the marker nor the box', async (stored) => {
     const user = userEvent.setup();
-    const { form, box, posts, save, section, summary } = mount({ counting: 'calendar_days', halfShiftFullDeduction: stored, halfShiftCompanies: { count: 2, href: HREF } });
+    const { form, box, posts, save, section, summary } = mount({ counting: 'calendar_days', halfShiftFullDeduction: stored });
     expect(box.disabled).toBe(true);
     expect(box.checked).toBe(stored);
     expect(section.textContent).toContain('Not needed: this leave type counts calendar days, so every date already deducts 1 day.');
     expect(section.textContent).not.toContain(en.admin.leave.halfShiftHelp);
-    expect(screen.queryByTestId('half-shift-company-note'), 'no company note').toBeNull();
     expect(summary()).toBe('Full day, First Half');
     expect(posts().filter((entry) => entry.startsWith('halfShift'))).toEqual([]);
     await user.click(form.querySelector('input[name="duration"][value="hourly"]') as HTMLInputElement);
@@ -132,35 +134,20 @@ describe('c3d7050f · a leave type that counts calendar days', () => {
   });
 });
 
-describe('c3d7050f · the company note', () => {
-  it.each([[1, 'Already on for every leave type in 1 company.'], [3, 'Already on for every leave type in 3 companies.']] as const)('%d: says so, with the link to Special Setting', (count, words) => {
-    mount({ halfShiftCompanies: { count, href: HREF } });
-    const note = screen.getByTestId('half-shift-company-note');
-    expect(note.textContent).toBe(`${words} Special Setting`);
-    expect(within(note).getByRole('link', { name: 'Special Setting' }).getAttribute('href')).toBe(HREF);
-  });
-  it('no company has it on: no note', () => {
-    mount({ halfShiftCompanies: { count: 0, href: HREF } });
-    expect(screen.queryByTestId('half-shift-company-note')).toBeNull();
-  });
-});
-
 describe('c3d7050f · six languages', () => {
   it.each(LOCALES)('%s: every sentence is there in its own words', (locale) => {
     const m = RAW[locale].admin.leave;
-    const working = mount({ halfShiftFullDeduction: true, halfShiftCompanies: { count: 2, href: HREF } }, locale);
+    const working = mount({ halfShiftFullDeduction: true }, locale);
     expect(working.section.textContent).toContain(m.halfShiftLabel);
     expect(working.section.textContent).toContain(m.halfShiftHelp);
     expect(working.summary()).toContain(m.halfShiftSummary);
-    expect(screen.getByTestId('half-shift-company-note').textContent).toMatch(/2/);
-    expect(screen.getByTestId('half-shift-company-note').textContent).not.toMatch(/[[\]{}]/);
     expect(working.errors).toEqual([]);
     cleanup();
     const calendar = mount({ counting: 'calendar_days' }, locale);
     expect(calendar.section.textContent).toContain(m.halfShiftNotNeeded);
     expect(calendar.errors).toEqual([]);
     if (locale !== 'en') {
-      for (const key of ['halfShiftLabel', 'halfShiftHelp', 'halfShiftNotNeeded', 'halfShiftCompanies', 'halfShiftSummary'] as const) expect(m[key], key).not.toBe(en.admin.leave[key]);
+      for (const key of ['halfShiftLabel', 'halfShiftHelp', 'halfShiftNotNeeded', 'halfShiftSummary'] as const) expect(m[key], key).not.toBe(en.admin.leave[key]);
     }
   });
 });

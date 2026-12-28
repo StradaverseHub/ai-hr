@@ -202,7 +202,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 623cd002 — FOURTEEN: Import Carry Forward took its row (a Leave > Settings card) and its group back together.
     // 75bdb706 — FIFTEEN: Replacement Credit Configuration took its row (a Leave > Settings card) and its group in the
     // same commit; it was the Rules tab of the Leave Credit row.
-    expect(ROWS).toHaveLength(15);
+    // a708233b — THIRTEEN: Company Rules and Special Setting left, each with its group.
+    expect(ROWS).toHaveLength(13);
   });
 
   it('5ca446db — the Leave Inquiry door is the only child with no map group, and it is where r269 put it', () => {
@@ -216,22 +217,11 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     expect(mapless.map((c) => ({ href: c.href, labelKey: c.labelKey }))).toEqual([
       { href: '/leave/employee-balances', labelKey: 'employeeLeaveInquiry' },
     ]);
-    // r269 asked for it "at the bottom, after Company rules", and it is still IMMEDIATELY after Company
-    // rules — the position the reporter asked for, pinned as the PAIR rather than as "last".
-    //
-    // r281 (a73d1e14) — UPDATED, NOT LOOSENED. `CHILDREN.at(-1)` used to be this row and is now Special
-    // Setting, because THAT is where the reporter drew the new row: below the inquiry row, at the very
-    // bottom. "Last" was never this row's property — "immediately after Company rules" was — so the
-    // spelling follows the property rather than the index, and both neighbours are pinned.
-    // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting.
-    // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import (now the last Settings card) is appended below it.
-    // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons sits between Special Setting and Leave Management.
-    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended directly after Import Leave History.
-    // 75bdb706 — UPDATED, NOT LOOSENED: Replacement Credit Configuration sits between Leave Reasons and Leave Management.
-    expect(CHILDREN.map((c) => c.labelKey).slice(-8)).toEqual([
-      'leaveCompanyRules',
+    // Both its neighbours are pinned, rather than "last". r269 asked for it after Company rules, which closed the
+    // configuration rows; a708233b — UPDATED, NOT LOOSENED: Company rules and Special Setting, the row after it, are gone.
+    expect(CHILDREN.map((c) => c.labelKey).slice(-7)).toEqual([
+      'leaveApprovalWorkflow',
       'employeeLeaveInquiry',
-      'leaveSpecialSetting',
       'leaveReasons',
       'replacementCreditConfig',
       'leaveManagement',
@@ -287,11 +277,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // r281 — its row is directly after Generate Entitlement, so its screen is directly after it here.
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/approval-chains',
-      '/admin/leave-config/company-rules',
-      // r281 — its ROW is last (after the inquiry row, where the reporter drew it), so its screen is last
-      // among the rows whose destinations live under the module.
-      '/admin/leave-config/special-setting',
-      // f03e1456 — Leave Reasons, after Special Setting as its Settings card is.
+      // a708233b — Company Rules and Special Setting stood here and are gone.
+      // f03e1456 — Leave Reasons, after Approval Workflow as its Settings card is.
       '/admin/leave-config/reasons',
       // 75bdb706 — Replacement Credit Configuration, after Leave Reasons as its Settings card is. Same address as the
       // Rules tab it was (it stood directly after the credits list above).
@@ -473,7 +460,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // 864b2f2d — NINETEEN: `importLeaveData` left the map (its page is a sub-screen with its own heading).
       // ef42c78b — EIGHTEEN: `employeeAssignment` left the map, folded into `entitlementTables`.
       // 565e61c4 — NINETEEN, with Leave Configuration's `leaveApplicationRules` tab.
-      expect(ids).toHaveLength(19);
+      // a708233b — SEVENTEEN: `companyRules` and `specialSetting` left the map with their pages.
+      expect(ids).toHaveLength(17);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -549,11 +537,6 @@ describe('§C · every page\'s heading is its submenu row, and its description i
         // confusion this item exists to end.
         earnedAccrual: 'admin.leaveConfigEarnedAccrual.pageDescription',
       approval: 'admin.leaveConfigApprovalChains.pageDescription',
-      companyRules: 'admin.leaveConfigCompanyRules.pageDescription',
-        // r281 (a73d1e14) — its own namespace, the house shape. The row describes the CATEGORY ("settings
-        // that apply across every leave type"), not the one setting on it today, so a second special
-        // setting joining the group needs no reworded sentence.
-        specialSetting: 'admin.leaveConfigSpecialSetting.pageDescription',
         // 73772a36 — its own namespace: the workspace describes itself (find an employee, review their leave).
         leaveManagement: 'admin.leaveManagement.pageDescription',
         // f03e1456 — its own namespace: the list describes itself (the reasons employees choose from).
@@ -589,11 +572,13 @@ describe('§C · every page\'s heading is its submenu row, and its description i
     expect(en.nav.leaveGenerate).toBe('Generate Entitlement');
     expect(en.nav.leaveEarnedAccrual).toBe('Run Earned Accrual');
     expect(en.nav.leaveApprovalWorkflow).toBe('Approval Workflow');
-    expect(en.nav.leaveCompanyRules).toBe('Company rules');
-      expect(en.nav.leaveSpecialSetting).toBe('Special Setting');
-      // THE ROW IS THE CATEGORY AND THE TAB IS THE SETTING — the r266 rule, and what makes a second
-      // special setting an addition rather than a rename of a row the customer has learned.
-      expect(en.admin.leaveConfigMap.item.specialSetting).toBe('Half-day deduction');
+    // a708233b — the names of the two retired rows, their tabs and their pages are pruned in every language.
+    for (const [loc, cat] of Object.entries(CATALOGUES)) {
+      for (const gone of ['nav.leaveCompanyRules', 'nav.leaveSpecialSetting', 'admin.leaveConfigMap.item.companyRules', 'admin.leaveConfigMap.item.specialSetting',
+        'admin.leaveConfigMap.item.replacementLeave', 'admin.leaveConfigMap.item.payrollImpact', 'admin.leaveConfigCompanyRules', 'admin.leaveConfigSpecialSetting']) {
+        expect(getPath(cat, gone), `${loc} ${gone}`).toBeUndefined();
+      }
+    }
     // m7 was REVERTED: nav.leaveApproval labels the leaveApproval SCREEN in the users access grid and
     // test/leave-flyout-nav.test.ts (645e67c4) pins that it stays DISTINCT from the menu row's label —
     // a render check once caught the silent rename. The two surfaces keep their own names.
@@ -655,53 +640,26 @@ describe('§D · the moves, and what deliberately did not move', () => {
       expect(accrual.slice(accrual.indexOf('<EarnedAccrualDialog'))).toContain(prop);
   });
 
-  it('eligibility rules stay under Entitlements; Company rules only points at them', () => {
-    const companyRules = read('app/admin/leave-config/company-rules/page.tsx');
-    expect(companyRules).toContain("tPage('whoQualifies')");
-    // r270 (995387c6) — UPDATED, NOT DELETED, AND THE PROPERTY IS NARROWED RATHER THAN LOOSENED.
-    //
-    // This case's subject is "Company rules hosts no eligibility editor and only POINTS at one", and that
-    // is untouched: the two `not.toContain` lines below still carry it. What moved is the pointer's
-    // TARGET. r266 sent it to the Entitlement tables tab because that tab mounted the Benefit schemes
-    // card as well; r270 removes that duplicate copy, so the only place a scheme is edited is each leave
-    // type's Entitlements tab on Leave types. A pointer left on the old target would survive every guard
-    // in this file and land an administrator on a screen with no schemes on it.
-    //
-    // Pinned as the MAP CALL rather than the literal path, deliberately: the whole reason this page
-    // resolves its link through `leaveConfigScreenHref` is that the page and the submenu cannot then
-    // disagree about where a screen lives, and asserting the raw href would break that on the next move.
-    expect(companyRules).toContain("leaveConfigScreenHref('leaveTypes')");
-    expect(companyRules, 'the pointer must not still name the tab the schemes left').not.toContain(
-      "leaveConfigScreenHref('entitlementTables')",
-    );
-    // …AND THE CAPTION MOVED WITH THE HREF. A render check caught this: repointing the link alone left
-    // it reading "Open Entitlement tables" while opening Leave types — a control that says one thing and
-    // does another, which is the very defect this repoint exists to prevent. The label is the map's own
-    // name for the target now, the way the Replacement leave and Payroll impact pointers on this page
-    // already are, so no third spelling of a screen name exists to drift.
-    expect(companyRules, 'the link caption must name the screen it opens').toContain(
-      "await leaveConfigScreenTitle('leaveTypes')",
-    );
-    expect(companyRules, 'the old caption key must not survive its href').not.toContain("tPage('whoQualifiesLink')");
-    expect(companyRules).not.toContain('<EntitlementTablesBlock');
-    expect(companyRules).not.toContain('EligibilityRuleForm');
+  it('eligibility rules stay under Entitlements, and each editor is on exactly one screen', () => {
+    // a708233b — UPDATED: the pointer Company rules carried to the schemes, and the case for it, left with that page. Its
+    // address only redirects, so no editor can be left behind on it, nor on Special Setting's.
+    for (const stub of ['company-rules', 'special-setting']) {
+      const src = read(`app/admin/leave-config/${stub}/page.tsx`);
+      expect(src).toContain('redirect(');
+      expect(src, `${stub} draws nothing`).not.toMatch(/<[A-Z]\w*[\s/>]/);
+    }
     // The tables block is mounted on the Entitlement Table step, and (4a310717) there only: Leave Policy says how the
     // leave type works, and no longer shows the tables a second time.
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
     expect(read('app/admin/leave-config/types/page.tsx')).not.toContain('<EntitlementTablesBlock');
-    // Approval Workflow and Company rules keep their content: the editors are still mounted.
+    // Approval Workflow keeps its content: the editors are still mounted.
     const approval = read('app/admin/leave-config/approval-chains/page.tsx');
     // d2736b4c — the template drawer became the template list (Add/View/Edit are pages under this route).
     for (const needle of ["p('list.title')", '<ApprovalAssignmentManager'])
       expect(approval).toContain(needle);
-    // r281 (a73d1e14) — THE HALF-DAY CARD LEFT THIS SCREEN, so the assertion follows the editor rather
-    // than the address: it is on the Special Setting row now (the reporter asked for it under a heading
-    // of its own), and it must be on EXACTLY one screen — asserted in both directions so a half-done move
-    // that leaves a second copy behind, or one that loses the card altogether, both fail.
-    expect(read('app/admin/leave-config/special-setting/page.tsx')).toContain('<HalfDayCompanyPicker');
-    expect(companyRules, 'the half-day card must not survive on Company rules too').not.toContain(
-      '<HalfDayCompanyPicker',
-    );
+    // r281 / a708233b — THE HALF-DAY SETTING follows its editor, not its address: Company rules, then Special Setting, and
+    // now the Allowed durations card of Application Rules. Exactly one component draws it.
+    expect(read('app/admin/leave-config/types/leave-type-tabs.tsx').match(/<HalfDayCompanies /g)).toHaveLength(1);
     // r281 (cdd7500b) — SHARED LEAVE GROUPS LEFT Company rules for the Leave types screen, at page level.
     // 50d9b809 — AND LEFT THE LEAVE TYPES SCREEN for a page of its own: the editor was a pop-up behind a
     // button there, which the reporter found hard to find and cramped, and they asked for a Leave Settings
@@ -721,15 +679,6 @@ describe('§D · the moves, and what deliberately did not move', () => {
     expect(types).toContain('<LeaveTypeTabs');
     const workspaceMount = types.slice(types.indexOf('<LeaveTypeTabs'));
     expect(workspaceMount.slice(0, workspaceMount.indexOf('/>'))).not.toContain('SharedGroup');
-    expect(companyRules, 'the shared-group card must not survive on Company rules too').not.toContain(
-      '<LeaveSharedGroupConfig',
-    );
-    // Company rules keeps the section the reporter did not ask to move.
-    expect(companyRules).toContain('setLeaveEncashmentPolicyAction');
-    // 3fb1a611 (r299) — UPDATED, NOT LOOSENED: the replacement-leave policy (F38) left too, for Leave Config ›
-    // Leave Credit's Rules tab (test/leave-replacement-config.test.ts follows the editor there). Asserted
-    // ABSENT, so a copy left behind — two editors for one policy — fails here.
-    expect(companyRules).not.toContain('ReplacementCreditConfiguration');
   });
 
   it('the submenu row stays lit on its tabs: the two rows own exactly their other tabs (plus the named sub-screen)', () => {
@@ -770,24 +719,12 @@ describe('§E · the strings, six locales', () => {
     'admin.leaveConfigTypes.rowDescription',
     'admin.leaveConfigAdjustments.pageDescription',
     'admin.leaveConfigGenerate.pageDescription',
-    'admin.leaveConfigCompanyRules.whoQualifies',
-    // r271 (6d29e11c) — `whoQualifiesLink` is PRUNED from all six catalogues. r270 repointed this pointer
-    // at Leave types and captioned it from the map's own screen title, which orphaned the old caption
-    // ("Open Entitlement tables"); it then survived a round as a dead string in six files. A key nothing
-    // renders cannot be pinned as one every catalogue must carry — the assertion below would keep six
-    // translations of a caption alive forever. The sentence it sat beside is still pinned, above.
-
     'admin.leave.entitlementStep.accrualMovedPointer',
     // r281 (09386e29) — Run earned accrual's own row: the nav label, the map item label and the row
     // description. Pinned here because every one of them can ship English-only behind a green 200.
     'nav.leaveEarnedAccrual',
     'admin.leaveConfigMap.item.earnedAccrual',
     'admin.leaveConfigEarnedAccrual.pageDescription',
-    // r281 (a73d1e14) — Special Setting's own row: the nav label, the map item label and the row
-    // description.
-    'nav.leaveSpecialSetting',
-    'admin.leaveConfigMap.item.specialSetting',
-    'admin.leaveConfigSpecialSetting.pageDescription',
     'admin.entitlementArchive.pageDescription',
     // 3f15ffdb (r362) — Leave History Data Import's own row: the nav label, the map item label and the
     // row description, PLUS the RENAMED label of its sibling tab. Every one of them can ship

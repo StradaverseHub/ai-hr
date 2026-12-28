@@ -139,8 +139,7 @@ import {
 } from '@/core/benefit-scheme';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, ReplacementLeaveLinkError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { OverlappingEntitlementSelectionError, ReplacementLeaveLinkError } from '@/packs/leave/service';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -162,11 +161,9 @@ import { packFor } from '@/localization/registry';
 // app/admin/leave-approval/actions.ts share ONE okEntitlements (a 'use server' file can only export
 // async functions, so these helpers could never be exported from here).
 import {
-  COMPANY_RULES,
   ENTITLEMENTS,
   GENERATE,
   ORGANIZATION,
-  SPECIAL_SETTING,
   SYSTEM_LABELS,
   fail,
   failCompany,
@@ -1185,24 +1182,22 @@ export async function runEarnedAccrualAction(
  * "applies nowhere", the same thing every box unticked meant before. That is why there is no guard
  * rejecting an empty post — treating empty as "nothing to do" would make it impossible to turn the last
  * company off, which is exactly the state the old per-row UI could reach trivially.
+ *
+ * a708233b — it answers with a value: the Change dialog in Allowed durations (types/half-day-companies.tsx) stays where it
+ * is, shows a refusal in place, and draws the page below the frame again after a save. The companies it may change are
+ * still decided in the core write alone (`app.is_admin_for`): a company the caller does not manage is neither switched on
+ * by naming it nor switched off by leaving it out.
  */
-export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData) {
-  const s = await getSession();
+export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = await requireAdmin();
   try {
     await setLeaveHalfDayFullDeductionCompanies(s, {
       companyIds: formData.getAll('companyIds').map(String).filter(Boolean),
     });
   } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO WHERE THE CARD IS, not to the leave type screen. This is a
-    // COMPANY decision that used to be drawn once per leave type on the Leave types page; returning to
-    // ENTITLEMENTS would drop the administrator on a screen that no longer shows the setting they just
-    // changed — and, on the error path, would show a message about a form they can no longer see.
-    // r281 (a73d1e14) — SPECIAL_SETTING, not COMPANY_RULES. The card moved to a heading of its own (the
-    // reporter's "Special Setting" row) and the return address moves WITH it, for exactly the reason it
-    // moved off ENTITLEMENTS in the first place.
-    fail(SPECIAL_SETTING, e);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
-  ok(SPECIAL_SETTING);
+  return { ok: true };
 }
 
 // b1b81a08 — createJobGradeAction / updateJobGradeAction / archiveJobGradeAction / deleteJobGradeAction and
@@ -2659,42 +2654,6 @@ export async function closeReplacementLeaveYearAction() {
   }
   revalidatePath(TOIL_POLICY);
   redirect(`${TOIL_POLICY}?job=${job!.id}`);
-}
-
-// ADR-0069 — upsert one company's leave encashment policy (Company Leave Settings -> Encashment Policy).
-// Checkboxes ⇒ presence test.
-export async function setLeaveEncashmentPolicyAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setEncashmentPolicy(s, {
-      companyId: String(fd.get('companyId') ?? ''),
-      enabled: fd.get('enabled') === 'on',
-      autoFreeze: fd.get('autoFreeze') === 'on',
-    });
-  } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO COMPANY RULES. The encashment policy was on Payroll impact
-    // and is on Company rules now (IA §2.0.3, F40); returning to the leave TYPE screen would leave the
-    // administrator looking at a list that does not contain what they just saved.
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
-}
-
-/** Owner decision 12 November 2026 — one company's "minimum people present" for the leave recommendation, from Company
- *  rules. The service authorizes (administrator of that company), changes the value and records the audit event in one
- *  transaction; an empty box clears the minimum. A refusal returns to the same screen in the reader's language. */
-export async function setLeaveTeamMinimumAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setLeaveTeamMinimum(s, { companyId: fd.get('companyId'), minimum: fd.get('minimum') ?? '' });
-  } catch (e) {
-    if (e instanceof LeaveTeamMinimumError) {
-      const t = await getTranslations('admin.leaveConfigCompanyRules.teamMinimum.error');
-      fail(COMPANY_RULES, new Error(t(e.code)));
-    }
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
 }
 
 // ADR-0032 C7 — upsert one company's attendance policy (the no-roster default schedule).

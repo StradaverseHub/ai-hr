@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "ขั้นตอนการอนุมัติ",
     "leaveApproval": "สายอนุมัติ",
     "leaveReplacement": "วันลาทดแทน",
-    "leaveCompanyRules": "กฎของ[[legalEntity.one]]",
     "employeeLeaveInquiry": "การสอบถามข้อมูลการลาของพนักงาน",
-    "leaveSpecialSetting": "การตั้งค่าพิเศษ",
     "leaveReasons": "เหตุผลการลา",
     "replacementCreditConfig": "การตั้งค่าเครดิตทดแทน",
     "holidays": "วันหยุด",
@@ -14269,7 +14267,6 @@
       "conditionStep": {
         "criteria": "เกณฑ์คุณสมบัติ",
         "rules": "กฎการยื่นขอลา",
-        "halfDayCompanyWideBadge": "มีผลทั้ง[[legalEntity.oneLower]]",
         "applicationLimitsTitle": "ขีดจำกัดการยื่นลา",
         "applicationLimitYearLabel": "จำนวนวันลาสูงสุดต่อปีการลา",
         "applicationLimitUnlimited": "ไม่จำกัด",
@@ -14504,15 +14501,7 @@
       "customMessagePlaceholder": "เว้นว่างไว้เพื่อใช้ข้อความเริ่มต้น",
       "customMessageHelp": "แสดงต่อพนักงานเมื่อการลาประเภทนี้ถูกปฏิเสธเพราะย้อนหลังมากเกินไป สูงสุด 500 อักขระ เว้นว่างไว้เพื่อคงข้อความมาตรฐาน ใช้กับการลาประเภทนี้เท่านั้น",
       "halfDayDeductionTitle": "การหักครึ่งวัน",
-      "halfDayDeductionHelp": "ควบคุมจำนวนวันลาที่ถูกหักเมื่อพนักงานลาในวันทำงานแบบ “ครึ่งวัน” (ตั้งค่าที่หน้าตั้งค่ากะการทำงาน). ปิด: หัก 0.5 วัน. เปิด: หัก 1.0 วันเต็ม. วันทำงานเต็มวันจะไม่ได้รับผลกระทบ.",
       "halfDayDeductionFrozenNote": "มีผลกับการขอใหม่เท่านั้น — การลาที่ส่งหรืออนุมัติไปแล้วจะคงจำนวนการหักที่แสดงไว้ขณะส่ง.",
-      "encashmentSectionTitle": "นโยบายการแปลงเป็นเงินสด",
-      "encashmentHelp": "เมื่อการลาออกของพนักงานได้รับการอนุมัติ ยอดวันลาพักร้อนที่ไม่ได้ใช้จะถูกล็อกและแปลงเป็นจำนวนวันที่สามารถแปลงเป็นเงินสดสำหรับฝ่ายบัญชีเงินเดือน โมดูลนี้เพียงคำนวณและล็อกวันลาเท่านั้น — ฝ่ายบัญชีเงินเดือนจะจัดการการแปลงเป็นเงินริงกิตแยกต่างหาก",
-      "encashmentEnabled": "เปิดใช้งาน",
-      "encashmentAutoFreeze": "ล็อกอัตโนมัติเมื่อการลาออกได้รับการอนุมัติ",
-      "encashmentSave": "บันทึก",
-      "encashmentEligibleTypesFixed": "วันลาที่มีสิทธิ์: วันลาพักร้อนเท่านั้น",
-      "encashmentRoundingFixed": "การปัดเศษ: น้อยกว่า 0.5 วันจะปัดลงเป็น 0; 0.5 วันขึ้นไปจะปัดขึ้นเป็นวันเต็มถัดไป ตัวเลขนี้จะไม่ต่ำกว่า 0",
       "runAccrualAction": "เรียกใช้การสะสม",
       "close": "ปิด",
       "import": {
@@ -14851,13 +14840,14 @@
         }
       },
       "carryPercentLabel": "เปอร์เซ็นต์การยกยอด (%)",
-      "halfDayDeductionCompaniesLabel": "[[legalEntity.other]]ที่ใช้การตั้งค่านี้",
-      "halfDayDeductionCompaniesPlaceholder": "เลือก[[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "เลือกทั้งหมด",
       "halfDayDeductionClearAll": "ล้างทั้งหมด",
-      "halfDayDeductionAllSelected": "ทุก[[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "เลือกแล้ว {count} [[legalEntity.otherLower]]",
       "halfDayDeductionEmptyNote": "หากไม่เลือก[[legalEntity.oneLower]]ใดเลย กฎนี้จะถูกปิดใช้งานทุกที่ และวันครึ่งวันจะหักเป็น 0.5 วันอีกครั้ง",
+      "halfDayDeductionNone": "ยังไม่ได้เปิดใช้กับ[[legalEntity.oneLower]]ใด",
+      "halfDayDeductionChange": "เปลี่ยน",
+      "halfDayDeductionDialogHelp": "ใน[[legalEntity.otherLower]]ที่เลือกไว้ที่นี่ การลาเต็มวันในกะครึ่งวันจะหัก 1 วัน สำหรับการลาทุกประเภท",
+      "halfDayDeductionSearch": "ค้นหา[[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "เลือกแล้ว {count}",
       "maxNegativeBalanceLabel": "ยอดคงเหลือติดลบสูงสุด (วัน)",
       "maxNegativeBalanceHelp": "ยอดคงเหลือติดลบได้มากที่สุดเท่าใด ต้องระบุเมื่อเลือก",
       "maxNegativeBalanceMore": "ระบบตรวจสอบจำนวนสูงสุดเมื่อพนักงานยื่นคำขอและอีกครั้งเมื่ออนุมัติ คำขอที่เกินจะถูกปฏิเสธ และข้อความจะระบุขีดจำกัด",
@@ -17776,14 +17766,10 @@
       "label": "แท็บของหน้านี้",
       "item": {
         "leaveTypes": "ข้อมูลพื้นฐาน",
-        "companyRules": "กฎของ[[legalEntity.one]]",
-        "specialSetting": "การหักครึ่งวัน",
         "entitlementTables": "ตารางสิทธิ",
         "sharedGroups": "กลุ่มการลาแบบใช้ร่วมกัน",
         "balanceHealth": "สุขภาพยอดคงเหลือการลา",
         "approvalChain": "สายอนุมัติ",
-        "replacementLeave": "ลาชดเชย",
-        "payrollImpact": "ผลต่อเงินเดือน",
         "generateEntitlement": "สร้างสิทธิ",
         "earnedAccrual": "เรียกใช้การสะสมที่ได้รับ",
         "adjustments": "ปรับยอดคงเหลือ",
@@ -18225,26 +18211,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "เติมสิทธิ์ที่ได้รับมาแล้วแต่ยังไม่ได้บันทึก — ดูตัวอย่างการทดลองรันก่อน แล้วจึงยืนยัน"
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "การตั้งค่าการลาที่เป็นของ[[legalEntity.oneLower]]หนึ่งหรือขององค์กรทั้งหมด รวมไว้ในที่เดียว",
-      "intro": "การตั้งค่าการลาที่นี่เป็นของ[[legalEntity.oneLower]]หนึ่งหรือขององค์กรทั้งหมด ไม่ใช่ของประเภทการลาใดประเภทหนึ่ง จึงตั้งค่าเพียงครั้งเดียวแทนการตั้งซ้ำในทุกประเภทการลา",
-      "whoQualifies": "ใครลาประเภทใดได้ และใครได้รับตารางสิทธิ์ใด ตั้งค่าไว้ใต้ ประเภทการลา ไม่ใช่ที่นี่",
-      "teamMinimum": {
-        "title": "จำนวนคนขั้นต่ำที่ต้องอยู่ปฏิบัติงาน",
-        "help": "คำแนะนำการลาจะแจ้งผู้อนุมัติเมื่อการอนุมัติคำขอจะทำให้คนในทีมของพนักงานที่อยู่ปฏิบัติงานในวันใดวันหนึ่งน้อยกว่าค่านี้ และระบุวันเหล่านั้น ผู้อนุมัติยังคงเป็นผู้ตัดสินใจ",
-        "teamHelp": "ทีมหมายถึงผู้จัดการสายตรงของพนักงานและทุกคนที่รายงานต่อผู้จัดการคนนั้น ผู้ที่ได้รับอนุมัติลาตั้งแต่ครึ่งวันขึ้นไปจะนับว่าไม่อยู่",
-        "label": "จำนวนคนขั้นต่ำที่ต้องอยู่ปฏิบัติงานในแต่ละวัน (เว้นว่างไว้หากไม่มีขั้นต่ำ)",
-        "save": "บันทึก",
-        "none": "คุณไม่ได้ดูแลการตั้งค่าการลาของ[[legalEntity.oneLower]]ใด",
-        "error": {
-          "invalid": "ใส่จำนวนเต็มตั้งแต่ 0 ถึง 10,000 หรือเว้นว่างไว้หากไม่มีขั้นต่ำ",
-          "not_allowed": "คุณไม่สามารถเปลี่ยนการตั้งค่านี้สำหรับ[[legalEntity.oneLower]]นั้นได้"
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "การตั้งค่าที่มีผลกับทุกประเภทการลา แทนที่จะเป็นของประเภทใดประเภทหนึ่ง"
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "การลาหลายประเภทที่ใช้โควตาร่วมกันหนึ่งก้อน"

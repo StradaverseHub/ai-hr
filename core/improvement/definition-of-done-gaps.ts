@@ -39,8 +39,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'semantic,corpus':[
  // Board ef42c78b: the leave guide links Entitlement Table, closing its guide gap.
  'page:/admin/leave-config/entitlement-tables',
- // Board c3d7050f: the leave guide links Special Setting, closing its guide gap.
- 'page:/admin/leave-config/special-setting',
  // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
@@ -105,7 +103,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/ot-claimable',
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
- 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
+ 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
  // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It

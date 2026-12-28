@@ -310,9 +310,9 @@ export const company = pgTable(
     escalationTarget: text('escalation_target').notNull().default('next_level'),
     escalationTargetRole: text('escalation_target_role'),
     escalationUpdatedAt: timestamp('escalation_updated_at', { withTimezone: true }),
-    // Owner decision 12 November 2026 (migration 5161): the fewest people of a team who must be present on any
-    // day, which the approver recommendation's team_coverage check reads. NULL = no minimum (the recommendation is
-    // unchanged). CHECK: NULL or >= 0. Written only by core/leave-team-minimum.ts setLeaveTeamMinimum.
+    // Owner decision 12 November 2026 (migration 5161): the fewest people of a team who must be present on any day.
+    // CHECK: NULL or >= 0. NOT READ AND NOT WRITTEN since board a708233b (28 December 2026), which removed "Minimum
+    // people present": the stored values are kept, and nothing in the product acts on them.
     leaveTeamMinimumPresent: integer('leave_team_minimum_present'),
     // r79a (4fb8b75a step 3) — two per-company HR defaults RELOCATED off company_payroll_config (migration
     // 0324), where they had nothing to do with payroll. Columns on `company` rather than a new table: the
@@ -10618,6 +10618,8 @@ export const feedbackAttachment = pgTable(
 // the money conversion downstream. See core/leave-encashment.ts for the service and docs/adr/0069 for the
 // full design (freeze enforcement, rounding rule, direct-termination bypass). ──────────────────────────
 
+// NOT READ AND NOT WRITTEN since board a708233b (28 December 2026), which removed the Encashment policy: accepting a
+// resignation freezes nothing, whatever a stored row says. The rows are kept. What follows describes them as they were made.
 // One row per company (0086/toil_policy pattern). Eligible leave is Annual only (resolved by the leave type's
 // role, same as leaverAdvisory: annualLeaveTypeIdTx) — no eligible-types column; the rounding rule is a code constant, not
 // configurable, so no rounding column either. Extension path when multi-type arrives: a nullable
@@ -10642,7 +10644,8 @@ export const leaveEncashmentStatusEnum = pgEnum('leave_encashment_status', ['fro
 
 // One row per (resignation, leave type) — currently always the tenant's ANNUAL type. balanceDays is the raw
 // signed ledger balance at the approval date; encashableDays is the auto-computed whole-day figure (clamped
-// >= 0, half-up rounding — see core/leave-encashment.ts computeEncashableDays). overrideDays/overrideReason
+// >= 0, half-up rounding). NO NEW ROW IS MADE since board a708233b; an existing frozen one still decides what payroll
+// pays, still blocks ledger writes, and can still be adjusted and unfrozen. overrideDays/overrideReason
 // are HR's manual adjustment (supports 2dp / half-day increments); when set, override_days is the effective
 // figure everywhere. status flips to 'unfrozen' while HR corrects the ledger, then back to 'frozen' on
 // adjust (adjust re-locks — there is no separate "recalculate" verb). The partial unique index enforces "at

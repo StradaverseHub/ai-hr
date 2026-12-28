@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "Quy trình phê duyệt",
     "leaveApproval": "Chuỗi phê duyệt",
     "leaveReplacement": "Nghỉ bù",
-    "leaveCompanyRules": "Quy định của [[legalEntity.oneLower]]",
     "employeeLeaveInquiry": "Tra cứu nghỉ phép nhân viên",
-    "leaveSpecialSetting": "Thiết lập đặc biệt",
     "leaveReasons": "Lý do nghỉ phép",
     "replacementCreditConfig": "Cấu hình tín dụng nghỉ bù",
     "holidays": "Ngày lễ",
@@ -14269,7 +14267,6 @@
       "conditionStep": {
         "criteria": "Tiêu chí",
         "rules": "Quy tắc xin nghỉ phép",
-        "halfDayCompanyWideBadge": "Áp dụng toàn [[legalEntity.oneLower]]",
         "applicationLimitsTitle": "Giới hạn đơn xin nghỉ",
         "applicationLimitYearLabel": "Số ngày xin nghỉ tối đa mỗi năm nghỉ phép",
         "applicationLimitUnlimited": "Không giới hạn",
@@ -14504,15 +14501,7 @@
       "customMessagePlaceholder": "Để trống để dùng thông báo mặc định",
       "customMessageHelp": "Hiển thị cho nhân viên khi loại nghỉ phép này bị chặn vì lùi ngày quá xa. Tối đa 500 ký tự. Để trống để giữ thông báo tiêu chuẩn. Chỉ áp dụng cho loại nghỉ phép này.",
       "halfDayDeductionTitle": "Trừ lương nửa ngày",
-      "halfDayDeductionHelp": "Kiểm soát số ngày nghỉ bị trừ khi nhân viên xin nghỉ vào ngày làm việc “Nửa ngày” (thiết lập ở trang Cài đặt ca làm việc). Tắt: trừ 0.5 ngày. Bật: trừ 1.0 ngày đầy đủ. Các ngày làm việc đầy đủ không bị ảnh hưởng.",
       "halfDayDeductionFrozenNote": "Chỉ áp dụng cho đơn xin nghỉ mới — đơn đã gửi hoặc đã duyệt vẫn giữ nguyên số ngày trừ được hiển thị lúc gửi.",
-      "encashmentSectionTitle": "Chính sách quy đổi phép năm",
-      "encashmentHelp": "Khi đơn xin nghỉ việc của nhân viên được phê duyệt, số ngày phép năm chưa sử dụng có thể được khóa lại và quy đổi thành số ngày có thể quy đổi tiền cho bộ phận Tiền lương. Mô-đun này chỉ tính toán và khóa số ngày phép — bộ phận Tiền lương sẽ xử lý việc quy đổi sang tiền riêng.",
-      "encashmentEnabled": "Đã bật",
-      "encashmentAutoFreeze": "Tự động khóa khi đơn nghỉ việc được phê duyệt",
-      "encashmentSave": "Lưu",
-      "encashmentEligibleTypesFixed": "Loại phép đủ điều kiện: Chỉ Phép năm.",
-      "encashmentRoundingFixed": "Làm tròn: dưới 0,5 ngày làm tròn xuống 0; từ 0,5 ngày trở lên làm tròn lên ngày tiếp theo. Con số này không bao giờ thấp hơn 0.",
       "runAccrualAction": "Chạy tích lũy",
       "close": "Đóng",
       "import": {
@@ -14851,13 +14840,14 @@
         }
       },
       "carryPercentLabel": "Phần trăm chuyển tiếp (%)",
-      "halfDayDeductionCompaniesLabel": "Các [[legalEntity.otherLower]] áp dụng",
-      "halfDayDeductionCompaniesPlaceholder": "Chọn [[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "Chọn tất cả",
       "halfDayDeductionClearAll": "Xóa tất cả",
-      "halfDayDeductionAllSelected": "Tất cả [[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "Đã chọn {count} [[legalEntity.otherLower]]",
       "halfDayDeductionEmptyNote": "Không chọn [[legalEntity.oneLower]] nào sẽ tắt quy tắc này ở mọi nơi: ngày làm nửa buổi lại trừ 0,5 ngày.",
+      "halfDayDeductionNone": "Chưa bật cho [[legalEntity.oneLower]] nào.",
+      "halfDayDeductionChange": "Đổi",
+      "halfDayDeductionDialogHelp": "Tại các [[legalEntity.otherLower]] được chọn ở đây, nghỉ cả ngày vào ca nửa ngày trừ 1 ngày, cho mọi loại nghỉ.",
+      "halfDayDeductionSearch": "Tìm [[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "Đã chọn {count}",
       "maxNegativeBalanceLabel": "Số dư âm tối đa (ngày)",
       "maxNegativeBalanceHelp": "Số dư có thể xuống dưới 0 bao nhiêu. Bắt buộc khi đã chọn.",
       "maxNegativeBalanceMore": "Mức tối đa được kiểm tra khi nhân viên nộp đơn và một lần nữa khi phê duyệt. Đơn vượt mức bị từ chối, và thông báo nêu rõ giới hạn.",
@@ -17776,14 +17766,10 @@
       "label": "Các thẻ của trang này",
       "item": {
         "leaveTypes": "Thông tin cơ bản",
-        "companyRules": "Quy định của [[legalEntity.oneLower]]",
-        "specialSetting": "Trừ lương nửa ngày",
         "entitlementTables": "Bảng định mức",
         "sharedGroups": "Nhóm nghỉ phép dùng chung",
         "balanceHealth": "Tình trạng số dư nghỉ phép",
         "approvalChain": "Chuỗi phê duyệt",
-        "replacementLeave": "Nghỉ bù",
-        "payrollImpact": "Ảnh hưởng lương",
         "generateEntitlement": "Tạo định mức",
         "earnedAccrual": "Chạy tích lũy đã hưởng",
         "adjustments": "Điều chỉnh số dư",
@@ -18225,26 +18211,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "Bổ sung phần định mức đã tích lũy nhưng chưa ghi sổ — xem trước bản chạy thử trước, rồi xác nhận."
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "Các thiết lập nghỉ phép thuộc về một [[legalEntity.oneLower]] hoặc toàn tổ chức, được gom về một nơi.",
-      "intro": "Các thiết lập nghỉ phép ở đây thuộc về một [[legalEntity.oneLower]] hoặc toàn tổ chức chứ không thuộc riêng loại nghỉ phép nào, nên chỉ cần đặt một lần thay vì lặp lại trên từng loại nghỉ phép.",
-      "whoQualifies": "Ai được nghỉ một loại phép, và ai nhận bảng định mức nào, được đặt trong mục Loại nghỉ phép, không phải ở đây.",
-      "teamMinimum": {
-        "title": "Số người tối thiểu có mặt",
-        "help": "Đề xuất nghỉ phép sẽ báo cho người duyệt khi việc duyệt một đơn khiến số người có mặt trong nhóm của nhân viên vào một ngày ít hơn mức này, và nêu rõ các ngày đó. Người duyệt vẫn là người quyết định.",
-        "teamHelp": "Nhóm gồm quản lý trực tiếp của nhân viên và tất cả những người báo cáo cho quản lý đó. Người nghỉ phép đã được duyệt từ nửa ngày trở lên được tính là vắng mặt.",
-        "label": "Số người tối thiểu có mặt vào bất kỳ ngày nào (để trống nếu không có mức tối thiểu)",
-        "save": "Lưu",
-        "none": "Bạn không quản lý cài đặt nghỉ phép của [[legalEntity.oneLower]] nào.",
-        "error": {
-          "invalid": "Nhập số nguyên từ 0 đến 10.000, hoặc để trống nếu không có mức tối thiểu.",
-          "not_allowed": "Bạn không thể thay đổi cài đặt này cho [[legalEntity.oneLower]] đó."
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "Các thiết lập áp dụng cho mọi loại nghỉ phép thay vì thuộc về riêng loại nào."
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "Nhiều loại nghỉ phép cùng dùng một hạn mức chung."
