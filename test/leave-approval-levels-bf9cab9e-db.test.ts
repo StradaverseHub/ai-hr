@@ -159,7 +159,8 @@ describe('the walk up the reporting line', () => {
     }],
     ['a hire that was voided ends the line', async () => {
       const line = await ladder('first', 4);
-      await owner.db.update(schema.employment).set({ voidedAt: new Date() }).where(eq(schema.employment.id, line[1]!.employmentId));
+      await owner.db.update(schema.employment).set({ voidedAt: new Date(), voidedBy: f.b.adminUserId, voidReason: 'Fictional import error',
+        voidedImportAttemptId: randomUUID(), voidedEmployeeCode: 'FICTIONAL-VOID', employeeCode: null }).where(eq(schema.employment.id, line[1]!.employmentId));
       return idsOf(line.slice(0, 1));
     }],
   ] as [string, () => Promise<string[]>][])('%s', async (_name, arrange) => {
@@ -287,8 +288,10 @@ describe('one request at each level', () => {
     const left = await f.apply(f.nurul, 1);
     expect(await inbox(third)).toEqual([left]);
     await owner.db.update(schema.employment).set({ terminatedOn: addDays(TODAY, -1) }).where(eq(schema.employment.id, third.employmentId));
-    expect(await inbox(third)).toEqual([]);
+    await expect(inbox(third), 'a login whose employment ended opens no inbox').rejects.toThrow('Assigned work is unavailable for this principal');
+    expect(await waitingFor(third)).toEqual(NOTHING);
     await expect(approve(third, left)).rejects.toThrow();
+    expect(await stepsOf(left)).toEqual([{ kind: 'third_level_manager', status: 'pending' }]);
     await expect(approve(line[0]!, left)).rejects.toThrow('Only the third-level superior or HR can decide this leave request');
     expect(await approve(f.hr, left)).toMatchObject({ status: 'approved' });
   });
@@ -343,9 +346,12 @@ describe('turn access for a superior in another company', () => {
     expect([await inbox(former), await inbox(gita)]).toEqual([[], [id]]);
     expect([await waitingFor(former), await outsideLeaveRequest(former.ctx, id), await directReads(former)]).toEqual([NOTHING, null, SEES_NOTHING]);
     await expect(approve(former, id)).rejects.toThrow(NOT_FOUND);
-    // The person above the former superior held no level here before and holds none now.
-    expect(await inbox(line[3]!)).toEqual([]);
-    await expect(approve(line[3]!, id)).rejects.toThrow(NOT_FOUND);
+    // The person above the former superior held no level here before and holds none now. In the first company they still head
+    // Nurul's department (the former superior works there and reports to them), so they see the request as any head does and
+    // are told who decides; in the second company there is nothing to see.
+    expect([await inbox(line[3]!), await waitingFor(line[3]!)]).toEqual([[], NOTHING]);
+    await expect(approve(line[3]!, id)).rejects.toThrow(at === 'first' ? 'Only the third-level superior or HR can decide this leave request' : NOT_FOUND);
+    expect((await stepsOf(id))[0], 'nobody of the three moved it').toEqual({ kind: 'third_level_manager', status: 'pending' });
     expect((await ownLeaveApprovalTrails(f.nurul.ctx, [id])).get(id)!.steps[0]).toMatchObject({ approverName: 'Gita New' });
     expect(await approve(gita, id)).toMatchObject({ advancedTo: 'hr_admin' });
   });
