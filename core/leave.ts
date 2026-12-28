@@ -29,6 +29,7 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 // leave request path for fifteen lines of SELECT.
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
+import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
 import {
   approversOf,
   FIXED_LEVEL_KINDS,
@@ -2867,23 +2868,9 @@ export const EMERGENCY_LEAVE_CODE = 'EMERGENCY';
  *
  * NULL role = unclassified = pre-65f466e2 behaviour. Every reader below therefore asks the role FIRST and
  * falls back to the code, which is what keeps a tenant nobody has classified working exactly as before.
+ * The vocabulary and `leaveTypeIs` live in lib/leave-type-role.ts, for the modules that cannot import this one.
  */
-export const LEAVE_TYPE_ROLES = [
-  'annual',
-  'sick',
-  'hospitalization',
-  'maternity',
-  'paternity',
-  'emergency',
-  'replacement',
-  // 72fca31d (migration 0485) — Marriage Leave. Three rules are scoped to it (one pending application at
-  // a time, single→married on final approval, and the reversal) and NOTHING in the system could name the
-  // type: the pack seeds no MARRIAGE row at all, `lib/leave-groups.ts` / `lib/leave-visual.ts` key the
-  // string 'MARRIAGE' for DISPLAY only, and production's row is coded `MRL`. A code comparison would have
-  // been dead on arrival, which is the entire lesson of 65f466e2 above.
-  'marriage',
-] as const;
-export type LeaveTypeRole = (typeof LEAVE_TYPE_ROLES)[number];
+export { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole };
 
 /** The roles whose right to APPLY is statutory (EA 1955 s.60E/s.60F/s.37/s.60FA) — the role-side twin of
  *  STATUTORY_APPLY_CODES. Emergency is NOT here: it is locked against editing, not statutorily applicable. */
@@ -2894,18 +2881,6 @@ export const STATUTORY_APPLY_ROLES: readonly LeaveTypeRole[] = [
   'maternity',
   'paternity',
 ];
-
-/** Does this leave type play `role`? Role wins; an unclassified row falls back to the seeded code, so
- *  nothing changes for a tenant whose rows the backfill could not classify. */
-export function leaveTypeIs(
-  lt: { role?: string | null; code?: string | null } | null | undefined,
-  role: LeaveTypeRole,
-): boolean {
-  if (lt == null) return false;
-  if (lt.role != null && lt.role !== '') return lt.role === role;
-  const code = (lt.code ?? '').toUpperCase();
-  return code === role.toUpperCase();
-}
 
 /** Is this type one whose right to apply is statutory? Role first, seeded codes as the fallback. */
 export function isStatutoryApplyType(lt: { role?: string | null; code?: string | null } | null | undefined): boolean {

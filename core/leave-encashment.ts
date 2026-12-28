@@ -7,6 +7,7 @@
 import { and, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
+import { annualLeaveTypeOf } from '../lib/leave-type-role';
 import { leaveDaysAreThisSystems } from './leave-charge';
 import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
 import {
@@ -122,14 +123,18 @@ export async function frozenSnapshotFor(tx: Tx, employmentId: string, leaveTypeI
   return row ?? null;
 }
 
-/** The tenant's ANNUAL leave type id, or null if none exists (documented skip — see ADR-0069 §5/§8). */
-async function annualLeaveTypeId(tx: Tx, tenantId: string): Promise<string | null> {
-  const [row] = await tx
-    .select({ id: leaveType.id })
+/** The tenant's Annual Leave type id, or null if none exists (documented skip — see ADR-0069 §5/§8).
+ *
+ *  d5444f97 — found by what the type IS (lib/leave-type-role.ts: its role, the seeded code only for a type nobody has
+ *  classified), never by the code ANNUAL alone. A tenant that archived the seeded ANNUAL and runs Annual Leave under its
+ *  own code was otherwise read at the archived type's old balance. The freeze below and payroll's leaver list both ask
+ *  here, so the day-count that is frozen and the live balance beside it are always the same leave type. */
+export async function annualLeaveTypeIdTx(tx: Tx, tenantId: string): Promise<string | null> {
+  const types = await tx
+    .select({ id: leaveType.id, role: leaveType.role, code: leaveType.code, archivedAt: leaveType.archivedAt })
     .from(leaveType)
-    .where(and(eq(leaveType.tenantId, tenantId), eq(leaveType.code, 'ANNUAL')))
-    .limit(1);
-  return row?.id ?? null;
+    .where(eq(leaveType.tenantId, tenantId));
+  return annualLeaveTypeOf(types)?.id ?? null;
 }
 
 /** Same signed-sum balance read as core/leave.ts leaveBalance (kept local — leave-encashment.ts must not
@@ -144,7 +149,7 @@ async function ledgerBalanceOf(tx: Tx, employmentId: string, leaveTypeId: string
 
 /**
  * Runs inside the caller's transaction (core/offboarding.ts decideResignation, accepted branch, same tx as
- * terminateEmploymentTx). Pre-validates policy on + autoFreeze + an ANNUAL type exists — any precondition
+ * terminateEmploymentTx). Pre-validates policy on + autoFreeze + an Annual Leave type exists — any precondition
  * unmet is a silent no-op (a resignation approval must never fail because of this feature). Idempotent: an
  * existing snapshot for this resignationRequestId is returned unchanged; the insert additionally uses
  * onConflictDoNothing against the unique index as a retry safety net.
@@ -163,8 +168,8 @@ export async function freezeOnResignationApprovalTx(
     .limit(1);
   if (!policy || !policy.enabled || !policy.autoFreeze) return null;
 
-  const annualId = await annualLeaveTypeId(tx, ctx.tenantId);
-  if (!annualId) return null; // documented skip: tenant has no ANNUAL type
+  const annualId = await annualLeaveTypeIdTx(tx, ctx.tenantId);
+  if (!annualId) return null; // documented skip: tenant has no Annual Leave type
 
   await lockLeaveDependenciesTx(tx, ctx.tenantId, [p.employmentId]);
 
@@ -412,7 +417,7 @@ export type EncashmentSnapshotView = {
   overrideReason: string | null;
 };
 
-/** The most recent snapshot for an employment (any leave type — currently always ANNUAL), for the
+/** The most recent snapshot for an employment (any leave type — currently always Annual Leave), for the
  *  people-page card. Null if none exists (policy off, or no resignation approved yet). */
 export function encashmentSnapshotForEmployment(ctx: SessionContext, employmentId: string) {
   return withTenant(ctx, tx => encashmentSnapshotForEmploymentTx(tx, ctx, employmentId));
@@ -487,6 +492,9 @@ export async function encashableDaysForEmployment(tx: Tx, employmentId: string):
     .select()
     .from(leaveEncashmentSnapshot)
     .where(and(eq(leaveEncashmentSnapshot.employmentId, employmentId), eq(leaveEncashmentSnapshot.status, 'frozen')))
+    // d5444f97 — one frozen row per leave type is allowed, and the type that is Annual Leave can change (a new code after
+    // the old one is archived). The latest one answers, as it does on the employee's profile card above.
+    .orderBy(sql`${leaveEncashmentSnapshot.createdAt} desc`)
     .limit(1);
   if (!row) return null;
   const encashableDays = Number(row.encashableDays);
