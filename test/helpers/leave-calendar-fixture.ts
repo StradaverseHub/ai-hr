@@ -8,9 +8,11 @@ import { leaveCalendar, type LeaveCalendarCompanies, type LeaveCalendarScreen } 
 import { allowedCompanies } from '../../core/read';
 import { calendarWeeks, parseLeaveCalendarQuery } from '../../lib/leave-calendar';
 import { owner, type Base } from '../harness';
-import type { Person } from './outside-approver-fixture';
+import type { OutsideApproverFixture, Person } from './outside-approver-fixture';
 
 export const TODAY = '2027-01-13';
+/** HR of the whole group, with the grant a signed-in session carries. */
+export const groupHr = (f: Pick<OutsideApproverFixture, 'hr'>): SessionContext => ({ ...f.hr, grants: [{ role: 'hr_admin', companyId: null }] });
 type Values = typeof schema.leaveRequest.$inferInsert;
 export type DateRow = { date: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; days?: string };
 

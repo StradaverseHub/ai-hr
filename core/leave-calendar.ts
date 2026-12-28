@@ -27,7 +27,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { anyUuid } from '../db/sql-arrays';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { isAdmin } from '../lib/authz-model';
 import { LEAVE_CALENDAR_DAY_PAGE, LEAVE_CALENDAR_DAY_SHOWN, LEAVE_CALENDAR_MAX_PAGE, addIsoDays, calendarPeriod, dayPartOf, isoDaysBetween, rangeProblem,
   type CalendarDay, type DayLeave, type LeaveCalendarQuery, type StoredDuration } from '../lib/leave-calendar';
@@ -47,6 +47,9 @@ type LeaveCalendarViewer = {
   hrCompanyIds: readonly string[];
   /** The companies offered in the header and not chosen: their people are left out of the personal part as well. */
   hiddenCompanyIds: readonly string[];
+  /** The answer of `calendar_scope` for somebody who is not HR, once this snapshot has worked it out. The next statements name it
+   * instead of walking the lines again; row security still decides every row they read. */
+  resolvedIds?: readonly string[];
 };
 
 /** The assignment in force today: a move dated later has not happened yet, and one that was replaced never does. */
@@ -56,28 +59,29 @@ const lineNow = (l: string) => sql.raw(`${l}.line_type='administrative' and ${l}
 /**
  * `calendar_scope(id)`: the employments this person sees on the calendar. Goes after `with recursive`.
  *
+ * `calendar_readable` is what row security lets this person read, asked once. Everything else is taken from it, so nothing can be wider.
  * The walk down starts at the person's own current employments and takes current administrative lines only, never a stand-in or
- * a dotted line. Every step joins `employment`, so it stops where row security does. `union` ends it at a loop.
+ * a dotted line. It stops at an employee who cannot be read or has left. `union` ends it at a loop.
  */
-function leaveCalendarScopeSql({ ctx, hrCompanyIds, hiddenCompanyIds }: LeaveCalendarViewer): SQL {
-  return sql`calendar_own(id,active) as materialized (
-      select e.id,e.terminated_on is null from employment e where ${ownPersonPredicate(ctx)} and e.person_id=${ctx.personId ?? null}::uuid
+function leaveCalendarScopeSql({ ctx, hrCompanyIds, hiddenCompanyIds, resolvedIds }: LeaveCalendarViewer): SQL {
+  if (resolvedIds) return sql`calendar_scope(id) as materialized (select unnest(${uuidArrayParam(resolvedIds)}))`;
+  return sql`calendar_readable(id,person_id,company_id,active) as materialized (select e.id,e.person_id,e.company_id,e.terminated_on is null from employment e),
+    calendar_own(id,active) as materialized (
+      select e.id,e.active from calendar_readable e where ${ownPersonPredicate(ctx)} and e.person_id=${ctx.personId ?? null}::uuid
     ), calendar_line(id) as (
       select o.id from calendar_own o where o.active
       union
       select l.subordinate_employment_id from calendar_line c join reporting_line l on l.manager_employment_id=c.id and ${lineNow('l')}
-        join employment e on e.id=l.subordinate_employment_id and e.terminated_on is null
+        join calendar_readable e on e.id=l.subordinate_employment_id and e.active
     ), calendar_department(id) as (
       select d.id from department d join calendar_own o on o.id=d.head_employment_id and o.active
       union
       select d.id from calendar_department c join department d on d.parent_department_id=c.id
     ), calendar_scope(id) as materialized (
-      select e.id from employment e where ${anyUuid(sql`e.company_id`, hrCompanyIds)}
-      union
-      select e.id from employment e where e.id in (
+      select e.id from calendar_readable e where ${anyUuid(sql`e.company_id`, hrCompanyIds)} or (e.id in (
         select o.id from calendar_own o union select c.id from calendar_line c
         union select a.employment_id from calendar_department c join assignment a on a.department_id=c.id and ${placeNow('a')}
-      ) and not ${anyUuid(sql`e.company_id`, hiddenCompanyIds)}
+      ) and not ${anyUuid(sql`e.company_id`, hiddenCompanyIds)})
     )`;
 }
 
@@ -307,14 +311,14 @@ export type LeaveCalendarScreen = {
 
 const NOTHING_READ: KeysetRead = { total: { count: 0, capped: false }, hasPrev: false, hasNext: false, anchorFound: true };
 
-/** Whether anybody but this person is in their scope, and the leave types of the approved leave in it. */
-async function personalChoicesTx(tx: Tx, viewer: LeaveCalendarViewer): Promise<{ seesOthers: boolean; typeIds: string[] }> {
-  const [row] = await tx.execute<{ others: boolean; types: string[] }>(sql`with recursive ${leaveCalendarScopeSql(viewer)}
-    select exists(select 1 from calendar_scope s where s.id not in (select o.id from calendar_own o)) as others,
+/** Who is in the scope of somebody who is not HR, whether that is anybody but themselves, and the leave types of the approved leave in it. */
+async function personalChoicesTx(tx: Tx, viewer: LeaveCalendarViewer): Promise<{ scopeIds: string[]; seesOthers: boolean; typeIds: string[] }> {
+  const [row] = await tx.execute<{ ids: string[]; others: boolean; types: string[] }>(sql`with recursive ${leaveCalendarScopeSql(viewer)}
+    select coalesce((select array_agg(s.id::text) from calendar_scope s),'{}') as ids,exists(select 1 from calendar_scope s where s.id not in (select o.id from calendar_own o)) as others,
       coalesce((select array_agg(distinct lr.leave_type_id::text) from leave_request lr where lr.employment_id in (select s.id from calendar_scope s) and lr.status not in ('rejected','cancelled')
         and case when exists(select 1 from leave_request_date d where d.leave_request_id=lr.id)
           then exists(select 1 from leave_request_date d where d.leave_request_id=lr.id and d.status='approved') else lr.status='approved' end),'{}') as types`);
-  return { seesOthers: row!.others, typeIds: row!.types };
+  return { scopeIds: row!.ids, seesOthers: row!.others, typeIds: row!.types };
 }
 
 /** The companies this person administers among the chosen ones; none for everybody else. */
@@ -329,9 +333,10 @@ export function leaveCalendar(actor: SessionContext, companies: LeaveCalendarCom
   const ctx = structuredClone(actor), q = structuredClone(query), scopeIds = [...companies.scopeIds], hiddenCompanyIds = companies.allowedIds.filter((id) => !scopeIds.includes(id));
   if (q.page.limit > LEAVE_CALENDAR_MAX_PAGE || q.dayPage.limit > LEAVE_CALENDAR_DAY_PAGE) throw new InquiryQueryError('Invalid page');
   return withTenant(ctx, async (tx) => {
-    const viewer: LeaveCalendarViewer = { ctx, hrCompanyIds: await hrCompaniesTx(tx, ctx, scopeIds), hiddenCompanyIds };
-    const hr = viewer.hrCompanyIds.length > 0;
-    const personal = hr ? null : await personalChoicesTx(tx, viewer);
+    const asked: LeaveCalendarViewer = { ctx, hrCompanyIds: await hrCompaniesTx(tx, ctx, scopeIds), hiddenCompanyIds };
+    const hr = asked.hrCompanyIds.length > 0;
+    const personal = hr ? null : await personalChoicesTx(tx, asked);
+    const viewer: LeaveCalendarViewer = personal ? { ...asked, resolvedIds: personal.scopeIds } : asked;
     const leaveTypes = (await listLeaveTypes(ctx, { locale, includeArchived: true }, tx))
       .filter((t) => personal === null || personal.typeIds.includes(t.id))
       .map((t) => ({ id: t.id, code: t.code, name: t.name, color: t.color ?? null, active: t.archivedAt == null }));

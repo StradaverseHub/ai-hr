@@ -40,8 +40,8 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** Two transactions: the session's companies, then the screen's one snapshot. */
-const BUDGETS={month:{transactions:3,statements:12},list:{transactions:3,statements:12},day:{transactions:3,statements:13},details:{transactions:3,statements:15}};
+/** Three transactions: the session's companies, asked by the session and by the page (one read in a request, where React keeps it), then the screen's one snapshot. */
+const BUDGETS={month:{transactions:3,statements:11},list:{transactions:3,statements:11},day:{transactions:3,statements:12},details:{transactions:3,statements:14}};
 const PERSONAS=['group','multi','single','manager','employee'] as const;
 type Persona=(typeof PERSONAS)[number];
 let b:Base,fixture:ScaleFixture;
@@ -49,21 +49,22 @@ const sessions={} as Record<Persona,SessionContext>;
 const measured:Record<string,unknown>={};
 const DAY='2027-01-13',WIDTH=4;
 
-/** Requests number `from` to `to`: every person in turn, one to five days, spread over the five years to the end of 2027. Of twenty, sixteen are approved; every
- *  tenth is decided date by date, with one date refused in half of those. */
+/** Requests number `from` to `to`: every person in turn, one to five days, spread over the five years to the end of 2027. Of a person's twenty, sixteen are
+ *  approved; every tenth is decided date by date, with one date refused in half of those. `k` is the number of the twenty, another one each time round. */
 async function grow(from:number,to:number){
  const people=fixture.activeEmploymentIds;
  await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason)
-  select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,d.day,d.day+(g%5),1+g%5,
-   (case when g%20=3 then 'pending' when g%20=7 then 'rejected' when g%20 in (11,19) then 'cancelled' else 'approved' end)::leave_request_status,'Fictional '||g
+  select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,d.day,d.day+(k%5),1+k%5,
+   (case when k=3 then 'pending' when k=7 then 'rejected' when k in (11,19) then 'cancelled' else 'approved' end)::leave_request_status,'Fictional '||g||' '||k
   from generate_series(${from}::int,${to}::int) g
+  cross join lateral (select (g+g/${people.length}::int)%20 as k) n
   cross join lateral (select date '2023-01-02'+(abs(hashint4(g)::bigint)%1820)::int as day) d
   join unnest(${'{'+people.join(',')+'}'}::uuid[]) with ordinality e(id,ord) on e.ord=1+g%${people.length}::int`;
  await owner.client`insert into leave_request_date(tenant_id,leave_request_id,subject_employment_id,leave_date,days,status)
-  select r.tenant_id,r.id,r.employment_id,k.day::date,1,(case when r.g%20=0 and k.day::date=r.start_date+1 then 'rejected' else 'approved' end)::leave_request_status
-  from (select q.*,split_part(q.reason,' ',2)::int as g from leave_request q where q.tenant_id=${b.tenantId}::uuid and q.reason like 'Fictional %') r
+  select r.tenant_id,r.id,r.employment_id,k.day::date,1,(case when r.k=2 and k.day::date=r.start_date+1 then 'rejected' else 'approved' end)::leave_request_status
+  from (select q.*,split_part(q.reason,' ',2)::int as g,split_part(q.reason,' ',3)::int as k from leave_request q where q.tenant_id=${b.tenantId}::uuid and q.reason like 'Fictional %') r
   cross join lateral generate_series(r.start_date::timestamp,r.end_date::timestamp,interval '1 day') k(day)
-  where r.g between ${from}::int and ${to}::int and r.g%10=0`;
+  where r.g between ${from}::int and ${to}::int and r.k%10=2`;
  await owner.client.unsafe('analyze public.leave_request, public.leave_request_date, public.reporting_line, public.employment, public.person');
 }
 
@@ -186,6 +187,6 @@ describe('ff39792c: the Leave Calendar at group scale',()=>{
  it('sends the browser no reason and no document',async()=>{
   state.session={...sessions.group};
   const [first]=having(await render({view:'list'}),'data-leave-request');
-  expect(JSON.stringify(await render({day:DAY,leave:String(first!['data-leave-request'])}))).not.toMatch(/Fictional \d+"|"reason"|remark|attachment/i);
+  expect(JSON.stringify(await render({day:DAY,leave:String(first!['data-leave-request'])}))).not.toMatch(/Fictional \d+ \d|"reason"|remark|attachment/i);
  },120_000);
 });

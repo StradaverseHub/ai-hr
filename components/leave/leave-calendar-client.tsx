@@ -35,10 +35,10 @@ export function LeaveCalendarShell({ children }: { children: ReactNode }) {
   return <ShellContext value={{ go: (href) => start(() => router.push(href, { scroll: false })), pending, openerRef }}>{children}</ShellContext>;
 }
 
-/** The part that the controls redraw. */
+/** The part that the controls redraw. It is never shorter than a month, so a short List does not make the page jump. */
 export function CalendarRegion({ children }: { children: ReactNode }) {
   const { pending } = useShell();
-  return <div aria-busy={pending || undefined} data-testid="leave-calendar-region" className={cn('transition-opacity', pending && 'opacity-60')}>{children}</div>;
+  return <div aria-busy={pending || undefined} data-testid="leave-calendar-region" className={cn('min-h-[48rem] transition-opacity', pending && 'opacity-60')}>{children}</div>;
 }
 
 /** Previous, Today, Next and the views. */

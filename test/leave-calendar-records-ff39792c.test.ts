@@ -15,14 +15,16 @@ import * as schema from '../db/schema';
 import { decideLeave, decideLeaveCancellation, decideLeaveDates } from '../core/leave';
 import { LEAVE_CALENDAR_DAY_SHOWN, dayCode, type CalendarDay } from '../lib/leave-calendar';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { dayPanelOf, drawnOn, leaveTypeOf, screenOf, storeLeave } from './helpers/leave-calendar-fixture';
+import { dayPanelOf, drawnOn, groupHr, leaveTypeOf, screenOf, storeLeave } from './helpers/leave-calendar-fixture';
+import type { SessionContext } from '../db/client';
 import { MON, addDays, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
-let f: OutsideApproverFixture;
+let f: OutsideApproverFixture, hr: SessionContext;
 let unpaid: string, medical: string;
 beforeAll(async () => {
   await migrateTestDb(); await resetDb();
   f = await outsideApproverFixture();
+  hr = groupHr(f);
   unpaid = await leaveTypeOf(f.b, 'UNPAID', 'Unpaid Leave', 'grey');
   medical = await leaveTypeOf(f.b, 'MEDICAL', 'Medical Leave', 'red');
 }, 300_000);
@@ -68,16 +70,6 @@ describe('approved is the request and the date', () => {
     expect(await ownMonth(who)).toEqual(on('ANNUAL', 11));
   });
 
-  it('partly approved through the approver\'s own decision (D2)', async () => {
-    const who = await f.hire('Rahim Real Decision');
-    await f.dateByDate(true);
-    const id = await f.apply(who);
-    await decideLeaveDates(f.hr, { leaveRequestId: id, decisions: [0, 1, 2].map((n) => ({ leaveDate: addDays(MON, n), decision: n === 1 ? 'rejected' as const : 'approved' as const, ...(n === 1 ? { rejectReason: 'Stock count' } : {}) })) });
-    await f.dateByDate(false);
-    const { details } = await screenOf(who.ctx, { date: MON, leave: id });
-    expect(details!.leaves).toMatchObject([{ partial: true, days: 2, runs: [{ from: MON, to: MON }, { from: addDays(MON, 2), to: addDays(MON, 2) }] }]);
-  });
-
   it('partly cancelled: the parts that are left follow their own status, and the panel shows the one that was pressed', async () => {
     const who = await f.hire('Chandra Cancelled One Day');
     const id = await f.apply(who, 1, { endDate: addDays(MON, 11) });
@@ -96,6 +88,19 @@ describe('approved is the request and the date', () => {
       const { details } = await screenOf(who.ctx, { leave: row.id });
       expect(details!.leaves).toMatchObject([{ requestId: row.id, cancelling: false, runs: [{ from: row.from, to: row.to }], days: 2 }]);
     }
+  });
+
+  it('partly approved through the approver\'s own decision (D2)', async () => {
+    const who = await f.hire('Rahim Real Decision');
+    await f.line(who, f.manager);
+    await f.dateByDate(true);
+    await f.levels(['direct_manager']);
+    const id = await f.apply(who);
+    await decideLeaveDates(f.manager.ctx, { leaveRequestId: id, decisions: [0, 1, 2].map((n) => ({ leaveDate: addDays(MON, n), decision: n === 1 ? 'rejected' as const : 'approved' as const, ...(n === 1 ? { rejectReason: 'Stock count' } : {}) })) });
+    expect(await f.status(id)).toBe('approved');
+    const { details } = await screenOf(who.ctx, { date: MON, leave: id });
+    expect(details!.leaves).toMatchObject([{ partial: true, days: 2, runs: [{ from: MON, to: MON }, { from: addDays(MON, 2), to: addDays(MON, 2) }] }]);
+    await f.dateByDate(false);
   });
 
   it('sibling rows of one group, one of them cancelled, are two leaves of one person', async () => {
@@ -158,13 +163,13 @@ describe('what a day says', () => {
     const id = await storeLeave(f.b, who, jan(11), jan(15), { leaveTypeId: medical }), after = await storeLeave(f.b, who, jan(18), jan(19), { leaveTypeId: medical });
     const dated = await storeLeave(f.b, who, jan(4), jan(20), { leaveTypeId: medical, status: 'approved' }, [{ date: jan(4) }, { date: jan(12) }, { date: jan(20) }]);
     await owner.db.update(schema.employment).set({ terminatedOn: jan(12) }).where(eq(schema.employment.id, who.employmentId));
-    const shown = async (day: number) => (await dayPanelOf(f.hr, jan(day), { type: medical })).names;
+    const shown = async (day: number) => (await dayPanelOf(hr, jan(day), { type: medical })).names;
     expect([await shown(11), await shown(12), await shown(13), await shown(18)]).toEqual([['Lina Leaver'], ['Lina Leaver'], [], []]);
-    expect((await screenOf(f.hr, { leave: after })).details).toBeNull();
-    const { details } = await screenOf(f.hr, { leave: id });
+    expect((await screenOf(hr, { leave: after })).details).toBeNull();
+    const { details } = await screenOf(hr, { leave: id });
     expect(details!.leaves[0]).toMatchObject({ requestId: id, runs: [{ from: jan(11), to: jan(12) }], days: null, endsWithEmployment: jan(12) });
     // Days stored one by one can still be counted.
-    expect((await screenOf(f.hr, { leave: dated })).details!.leaves[0]).toMatchObject({ requestId: dated, runs: [{ from: jan(4), to: jan(12) }], days: 2, endsWithEmployment: jan(12) });
+    expect((await screenOf(hr, { leave: dated })).details!.leaves[0]).toMatchObject({ requestId: dated, runs: [{ from: jan(4), to: jan(12) }], days: 2, endsWithEmployment: jan(12) });
   });
 });
 
@@ -184,19 +189,19 @@ describe('the numbers agree', () => {
 
   it('entries drawn and "+X more" are the day panel\'s total, in the same order, on every day under every filter', async () => {
     for (const type of [undefined, f.b.annualLeaveTypeId, medical, unpaid]) {
-      const params: Record<string, string> = type ? { type } : {}, screen = await screenOf(f.hr, params);
+      const params: Record<string, string> = type ? { type } : {}, screen = await screenOf(hr, params);
       let crowded = 0;
       for (const d of screen.days!) {
         const { names, more } = drawnOn(screen, d.day);
         if (d.total === 0) { expect([names, more], d.day).toEqual([[], 0]); continue; }
-        const panel = await dayPanelOf(f.hr, d.day, params), at = `${d.day} ${type ?? 'every type'}`;
+        const panel = await dayPanelOf(hr, d.day, params), at = `${d.day} ${type ?? 'every type'}`;
         expect(names.length + more, at).toBe(panel.total);
         expect(panel.names.length, `${at}: the panel lists them all`).toBe(panel.total);
         expect(new Set(panel.names).size, `${at}: each person once`).toBe(panel.total);
         expect(d.shown.map((p) => p.name), `${at}: the first ones of the panel`).toEqual(panel.names.slice(0, LEAVE_CALENDAR_DAY_SHOWN));
         expect([...names].sort(), at).toEqual(d.shown.map((p) => p.name).sort());
         // The List of that one day holds the same people.
-        const list = (await screenOf(f.hr, { ...params, from: d.day, to: d.day, size: '200' })).list!;
+        const list = (await screenOf(hr, { ...params, from: d.day, to: d.day, size: '200' })).list!;
         expect(new Set(list.rows.map((r) => r.name)), at).toEqual(new Set(panel.names));
         if (panel.total > 50) crowded++;
       }
@@ -205,15 +210,15 @@ describe('the numbers agree', () => {
   }, 600_000);
 
   it('leave of several days comes first, then the name', async () => {
-    const { names } = await dayPanelOf(f.hr, jan(11), { type: medical });
-    const long = new Map((await screenOf(f.hr, { type: medical, from: jan(11), to: jan(11), size: '200' })).list!.rows.map((r) => [r.name, r.from < r.to]));
+    const { names } = await dayPanelOf(hr, jan(11), { type: medical });
+    const long = new Map((await screenOf(hr, { type: medical, from: jan(11), to: jan(11), size: '200' })).list!.rows.map((r) => [r.name, r.from < r.to]));
     const wanted = [...names].sort((a, b) => Number(long.get(b)) - Number(long.get(a)) || (a < b ? -1 : 1));
     expect(names).toEqual(wanted);
     expect(new Set(long.values()).size, 'both kinds are there').toBe(2);
   });
 
   it('the List\'s pages hold every leave once, forwards, backwards and from the last page', async () => {
-    const range = { from: '2026-12-01', to: jan(31) }, all = (await screenOf(f.hr, { ...range, size: '200' })).list!;
+    const range = { from: '2026-12-01', to: jan(31) }, all = (await screenOf(hr, { ...range, size: '200' })).list!;
     expect(all.read.total.count).toBe(all.rows.length);
     expect(all.rows.length).toBeGreaterThan(PEOPLE);
     const ids = all.rows.map((r) => r.id);
@@ -221,32 +226,32 @@ describe('the numbers agree', () => {
     const forwards: string[] = [];
     let page = 0, after: string | undefined, read = all.read;
     do {
-      const { list } = await screenOf(f.hr, { ...range, ...(after ? { after, page: String(page) } : {}) });
+      const { list } = await screenOf(hr, { ...range, ...(after ? { after, page: String(page) } : {}) });
       forwards.push(...list!.rows.map((r) => r.id)); read = list!.read; after = list!.rows.at(-1)!.id; page++;
     } while (read.hasNext);
     expect(forwards).toEqual(ids);
-    const last = (await screenOf(f.hr, { ...range, last: '1' })).list!;
+    const last = (await screenOf(hr, { ...range, last: '1' })).list!;
     expect([last.rows.map((r) => r.id), last.read.hasNext, last.read.hasPrev]).toEqual([ids.slice(-25), false, true]);
-    const before = (await screenOf(f.hr, { ...range, before: last.rows[0]!.id, page: '2' })).list!;
+    const before = (await screenOf(hr, { ...range, before: last.rows[0]!.id, page: '2' })).list!;
     expect(before.rows.map((r) => r.id)).toEqual(ids.slice(-50, -25));
   });
 
   it('the day panel goes back a page to where it was', async () => {
-    const first = (await screenOf(f.hr, { day: jan(11) })).dayPanel!;
-    const second = (await screenOf(f.hr, { day: jan(11), dayPage: '1', dayAfter: first.rows.at(-1)!.personId })).dayPanel!;
+    const first = (await screenOf(hr, { day: jan(11) })).dayPanel!;
+    const second = (await screenOf(hr, { day: jan(11), dayPage: '1', dayAfter: first.rows.at(-1)!.personId })).dayPanel!;
     expect([first.rows.length, first.read.hasNext, second.read.hasPrev, second.total]).toEqual([50, true, true, first.total]);
-    const back = (await screenOf(f.hr, { day: jan(11), dayPage: '0', dayBefore: second.rows[0]!.personId })).dayPanel!;
+    const back = (await screenOf(hr, { day: jan(11), dayPage: '0', dayBefore: second.rows[0]!.personId })).dayPanel!;
     expect(back.rows.map((r) => r.personId)).toEqual(first.rows.map((r) => r.personId));
   });
 });
 
 it('a range that cannot be listed lists nothing, and no reason or document is in what the page is given', async () => {
   for (const range of [{ from: jan(31), to: jan(1) }, { from: '2027-01-01', to: '2028-06-01' }]) {
-    const { list } = await screenOf(f.hr, range);
+    const { list } = await screenOf(hr, range);
     expect([list!.rows, list!.read.total.count]).toEqual([[], 0]);
   }
-  const { list } = await screenOf(f.hr, { from: jan(1), to: jan(31), size: '200' });
-  const everything = JSON.stringify([await screenOf(f.hr, { day: jan(11), leave: list!.rows[0]!.id }), list]);
+  const { list } = await screenOf(hr, { from: jan(1), to: jan(31), size: '200' });
+  const everything = JSON.stringify([await screenOf(hr, { day: jan(11), leave: list!.rows[0]!.id }), list]);
   expect(everything).toContain('Crowd');
   expect(everything).not.toMatch(/private reason|wedding|remark|attachment|document|"reason"/i);
 });

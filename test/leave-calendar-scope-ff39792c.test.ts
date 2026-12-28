@@ -3,8 +3,9 @@
  * Everybody below is on approved leave on one day, so what a person sees is a list of names. For each of them the scope rule alone, the month,
  * its count, the List and its count, the day panel, the leave types offered and a leave typed into the address give the SAME answer:
  *  - an employee: themselves; - a manager: the people below them, directly or through others; - a team lead with one report: that one, and not the rest of
- *    their department, which row security does let them read (D1); - a recorded head: the department and the ones below it, with and without
- *    reports; - HR of one company, and of the group; - a person who is HR in one company and a manager in another; - a stand-in: themselves.
+ *    their department, which row security does let them read (D1); - a recorded head with a report: the department and the ones below it;
+ *    - a recorded head WITHOUT a report: themselves, because row security shows them nobody else today and this page gives no new access;
+ *    - HR of one company, and of the group; - a person who is HR in one company and a manager in another; - a stand-in: themselves.
  *  - What is outside reads as nothing, the same as what does not exist, also when it is typed.
  * All names are invented. */
 import { randomUUID } from 'node:crypto';
@@ -14,7 +15,7 @@ import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { leaveCalendarScope } from '../core/leave-calendar';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { companiesOf, dayPanelOf, leaveTypeOf, screenOf, setHead, storeLeave } from './helpers/leave-calendar-fixture';
+import { companiesOf, dayPanelOf, groupHr, leaveTypeOf, screenOf, setHead, storeLeave } from './helpers/leave-calendar-fixture';
 import { outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
 const DAY = '2027-01-13';
@@ -23,8 +24,9 @@ const who: Record<string, Person> = {}, leave: Record<string, string> = {};
 let hrFirst: SessionContext, hrSecondAndLead: SessionContext, group: SessionContext;
 let ownType: string;
 
-/** Everybody in the first company, by department, and in the second. `Director` heads Operations; `Sub` is in a department below it. */
-const FIRST = ['Top Manager', 'Mid Manager', 'Worker One', 'Worker Two', 'Team Lead', 'Lead Report', 'Finance Colleague', 'Director Head', 'Operations One', 'Sub Operations One', 'Head With Reports', 'Head Report', 'Stand In', 'Covered Manager', 'Covered Report', 'Plain Employee', 'Dual Role', 'Fiona First HR'];
+/** Everybody in the first company and in the second. `Operations Head` heads Operations, `Sub Operations` is below it, and only `Operations One`
+ * reports to them. `Director Head` heads Projects, where nobody reports to them. */
+const FIRST = ['Top Manager', 'Mid Manager', 'Worker One', 'Worker Two', 'Team Lead', 'Lead Report', 'Finance Colleague', 'Operations Head', 'Operations One', 'Operations Two', 'Sub Operations One', 'Director Head', 'Projects One', 'Stand In', 'Covered Manager', 'Covered Report', 'Plain Employee', 'Dual Role', 'Fiona First HR'];
 const SECOND = ['Second One', 'Second Two'];
 
 beforeAll(async () => {
@@ -33,7 +35,7 @@ beforeAll(async () => {
   // The fixture's own people are not part of the story.
   const [below] = await owner.db.insert(schema.department).values({ tenantId: f.b.tenantId, companyId: f.b.companyId, name: 'Sub Operations', parentDepartmentId: f.b.deptB }).returning({ id: schema.department.id });
   const [other] = await owner.db.insert(schema.department).values({ tenantId: f.b.tenantId, companyId: f.b.companyId, name: 'Projects' }).returning({ id: schema.department.id });
-  const at: Record<string, string> = { 'Operations One': f.b.deptB, 'Sub Operations One': below!.id, 'Head Report': f.b.deptA };
+  const at: Record<string, string> = { 'Operations Head': f.b.deptB, 'Operations One': f.b.deptB, 'Operations Two': f.b.deptB, 'Sub Operations One': below!.id, 'Projects One': other!.id };
   for (const name of [...FIRST, ...SECOND]) {
     who[name] = await f.hire(name, /Manager|Lead$|Head|Dual/.test(name) ? 'manager' : name.endsWith('HR') ? 'hr_admin' : 'employee', SECOND.includes(name) ? 'second' : 'first');
     if (at[name]) await owner.db.update(schema.assignment).set({ departmentId: at[name] }).where(eq(schema.assignment.employmentId, who[name].employmentId));
@@ -44,10 +46,10 @@ beforeAll(async () => {
   await f.line(who['Worker Two']!, who['Mid Manager']!);
   await f.line(who['Lead Report']!, who['Team Lead']!);
   await f.line(who['Covered Report']!, who['Covered Manager']!);
-  await f.line(who['Head Report']!, who['Head With Reports']!);
+  await f.line(who['Operations One']!, who['Operations Head']!);
   await f.coverFor(who['Covered Manager']!, who['Stand In']!);
-  await setHead(f.b.deptB, who['Director Head']!);
-  await setHead(other!.id, who['Head With Reports']!);
+  await setHead(f.b.deptB, who['Operations Head']!);
+  await setHead(other!.id, who['Director Head']!);
   // Finance has a leave type nobody else uses, for what the filter offers.
   ownType = await leaveTypeOf(f.b, 'SECRET', 'Confidential Leave');
   await storeLeave(f.b, who['Finance Colleague']!, '2027-01-20', '2027-01-20', { leaveTypeId: ownType });
@@ -61,7 +63,7 @@ beforeAll(async () => {
   // HR of the second company, who works in the first one and leads somebody there.
   hrSecondAndLead = await role('Dual Role', f.secondCompanyId);
   await f.line(who['Finance Colleague']!, who['Dual Role']!);
-  group = f.hr;
+  group = groupHr(f);
 }, 600_000);
 afterAll(closeAll);
 
@@ -72,8 +74,8 @@ const CASES: [string, () => SessionContext, string[]][] = [
   ['a manager sees both tiers below them', () => manager('Top Manager'), ['Top Manager', 'Mid Manager', 'Worker One', 'Worker Two']],
   ['the manager in the middle sees down, not up', () => manager('Mid Manager'), ['Mid Manager', 'Worker One', 'Worker Two']],
   ['a team lead with one report sees that one, not the rest of the department', () => manager('Team Lead'), ['Team Lead', 'Lead Report']],
-  ['a recorded head without reports sees the department and the one below it', () => manager('Director Head'), ['Director Head', 'Operations One', 'Sub Operations One']],
-  ['a recorded head with reports sees both', () => manager('Head With Reports'), ['Head With Reports', 'Head Report']],
+  ['a recorded head with a report sees the whole department and the one below it', () => manager('Operations Head'), ['Operations Head', 'Operations One', 'Operations Two', 'Sub Operations One']],
+  ['a recorded head without a report sees only their own', () => manager('Director Head'), ['Director Head']],
   ['a stand-in sees only their own', () => manager('Stand In'), ['Stand In']],
   ['HR of one company sees that company', () => hrFirst, FIRST],
   ['HR of the group sees every company', () => group, [...FIRST, ...SECOND]],
@@ -110,7 +112,13 @@ describe('who sees whom', () => {
     expect(readable).toContain(who['Lead Report']!.employmentId);
     const calendar = await leaveCalendarScope(manager('Team Lead'), await companiesOf(manager('Team Lead')));
     for (const id of calendar) expect(readable, 'never wider than row security').toContain(id);
+    expect(readable, 'the premise: the department is readable').toContain(who['Finance Colleague']!.employmentId);
     expect(calendar).not.toContain(who['Finance Colleague']!.employmentId);
+  });
+
+  it('a recorded head without a report cannot read the department today, so the calendar shows it to them no sooner', async () => {
+    const readable = await withTenant(manager('Director Head'), async (tx) => (await tx.execute<{ id: string }>(sql`select e.id from employment e`)).map((r) => r.id));
+    expect(readable).toEqual([who['Director Head']!.employmentId]);
   });
 
   it('a person with two roles sees the company they are HR of and the people who report to them in the other one', async () => {
@@ -166,7 +174,9 @@ describe('what is outside reads as nothing', () => {
     const mover = await f.hire('Future Mover');
     await storeLeave(f.b, mover, DAY);
     await owner.db.update(schema.assignment).set({ departmentId: f.b.deptB, validFrom: '2999-01-01' }).where(eq(schema.assignment.employmentId, mover.employmentId));
-    expect(await leaveCalendarScope(manager('Director Head'), await companiesOf(manager('Director Head')))).not.toContain(mover.employmentId);
+    const readable = await withTenant(manager('Operations Head'), async (tx) => (await tx.execute<{ id: string }>(sql`select e.id from employment e`)).map((r) => r.id));
+    expect(readable, 'row security shows them already').toContain(mover.employmentId);
+    expect(await leaveCalendarScope(manager('Operations Head'), await companiesOf(manager('Operations Head')))).not.toContain(mover.employmentId);
     const past = await f.hire('Past Report');
     await f.line(past, who['Team Lead']!);
     await owner.db.update(schema.reportingLine).set({ validTo: '2024-02-01' }).where(eq(schema.reportingLine.subordinateEmploymentId, past.employmentId));
