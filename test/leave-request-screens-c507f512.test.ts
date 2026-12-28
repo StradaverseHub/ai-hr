@@ -353,17 +353,19 @@ describe('Replacement Credit Request offers the form exactly where Leave Request
 
 describe('2af612d5 · the link to the setting that keeps the button away', () => {
   let fern: { id: string; name: string }, hrOfFern: SessionContext, hrOfBoth: SessionContext;
-  const only = async (who: SessionContext, companyId: string) => {
-    await owner.db.update(schema.roleAssignment).set({ companyId }).where(eq(schema.roleAssignment.appUserId, who.userId!));
-    return who;
+  /** HR of these companies and no other, as the session of such an account carries it. */
+  const hrOf = async (name: string, companyIds: string[]): Promise<SessionContext> => {
+    const { ctx } = await hire(name, 'hr_admin', 9000);
+    await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, ctx.userId!));
+    await owner.db.insert(schema.roleAssignment).values(companyIds.map((companyId) => ({ tenantId: b.tenantId, appUserId: ctx.userId!, companyId, role: 'hr_admin' as const })));
+    return { ...ctx, grants: companyIds.map((companyId) => ({ role: 'hr_admin', companyId })) };
   };
   const RULES = '/admin/leave-config/leave-credit/rules', SECTION = '#employee-request-permission';
   beforeAll(async () => {
     [fern] = await owner.db.select({ id: schema.company.id, name: schema.company.legalName }).from(schema.company).where(eq(schema.company.legalName, 'Fictional Fern Sdn Bhd'));
     // Both work in the main company. One is HR of the other company only; the other is HR of both.
-    hrOfFern = await only((await hire('Farah Fern', 'hr_admin', 9000)).ctx, fern.id);
-    hrOfBoth = await only((await hire('Bo Both', 'hr_admin', 9000)).ctx, fern.id);
-    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: hrOfBoth.userId!, companyId: b.companyId, role: 'hr_admin' });
+    hrOfFern = await hrOf('Farah Fern', [fern.id]);
+    hrOfBoth = await hrOf('Bo Both', [fern.id, b.companyId]);
   });
   afterEach(async () => { state.scope = undefined; await setToilPolicy(admin, policy(b.companyId, { requestEligibility: null })); });
 

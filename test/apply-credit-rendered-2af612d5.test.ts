@@ -9,7 +9,8 @@
  *  - Nobody may apply: one plain sentence and no button; neither the screen nor the data sent with it has a settings path, the
  *    name of a setting, or a word about pay. HR of that company also gets a link, which opens the switch the sentence names.
  *
- * Pictures and measurements go to AIHR_FOCUSED_EVIDENCE_DIR.
+ * What is measured is checked softly: the journey goes on, so one run names everything that is wrong. Pictures and measurements go
+ * to AIHR_FOCUSED_EVIDENCE_DIR.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -124,8 +125,8 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     expect(await page.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\.|replacementRequest\.|\[\[/);
     const wide = await fits(page);
     checks[`${name}: wider than the screen by`] = wide;
-    expect(wide.page, `${name}: the page does not scroll sideways`).toBeLessThanOrEqual(1);
-    expect(wide.main, `${name}: nor does its own area`).toBeLessThanOrEqual(1);
+    expect.soft(wide.page, `${name}: the page does not scroll sideways`).toBeLessThanOrEqual(1);
+    expect.soft(wide.main, `${name}: nor does its own area`).toBeLessThanOrEqual(1);
   };
   const as = async (who: Person, size: Size, more: { locale?: Locale; theme?: 'classic' | 'monolith'; light?: boolean; address?: string; name?: string } = {}) => {
     const context = await browser!.newContext({ viewport: SIZES[size] });
@@ -149,7 +150,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     // A phone's Filters button says how many are set, so it alone may grow, inside its own row.
     const same = async (step: string) => {
       const [was, now] = [before, await standing(page)].map((all) => ({ ...all, ...(isPhone(size) ? { 'filters button 0': '' } : {}) }));
-      expect(now, `${name}: ${step}`).toEqual(was);
+      expect.soft(now, `${name}: ${step}`).toEqual(was);
     };
     await page.getByTestId('lch-tab-rejected').click();
     await page.waitForURL((url) => url.searchParams.get('status') === 'rejected');
@@ -174,21 +175,21 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   for (const [size, theme] of [['laptop', 'classic'], ['desktop', 'monolith'], ['tablet', 'classic'], ['phone', 'monolith'], ['small', 'monolith']] as const) {
     const page = await as(nurul, size, { theme }), apply = page.locator(APPLY);
     await shot(page, `${size}-1-allowed`);
-    expect(await filled(page), `${size}: one filled button`).toEqual(['Apply Credit']);
-    expect(await page.locator(NOTICE).count(), `${size}: nothing to explain`).toBe(0);
+    expect.soft(await filled(page), `${size}: one filled button`).toEqual(['Apply Credit']);
+    expect.soft(await page.locator(NOTICE).count(), `${size}: nothing to explain`).toBe(0);
     const [button, list, exportButton] = [(await apply.boundingBox())!, (await page.getByTestId('lch-list').boundingBox())!, (await page.getByTestId('lch-export').boundingBox())!];
     checks[`${size}: Apply Credit, the list, Export`] = { button, list, exportButton };
     if (isPhone(size)) {
-      expect(Math.abs(button.width - list.width), `${size}: as wide as the page`).toBeLessThanOrEqual(1);
-      expect(button.y, `${size}: above Export`).toBeLessThan(exportButton.y);
+      expect.soft(Math.abs(button.width - list.width), `${size}: as wide as the page`).toBeLessThanOrEqual(1);
+      expect.soft(button.y, `${size}: above Export`).toBeLessThan(exportButton.y);
     } else {
-      expect(Math.abs(button.x + button.width - (list.x + list.width)), `${size}: at the right edge`).toBeLessThanOrEqual(1);
-      expect(button.x, `${size}: after Export`).toBeGreaterThan(exportButton.x);
+      expect.soft(Math.abs(button.x + button.width - (list.x + list.width)), `${size}: at the right edge`).toBeLessThanOrEqual(1);
+      expect.soft(button.x, `${size}: after Export`).toBeGreaterThan(exportButton.x);
     }
     // The pages are under the list and in the same card; the second one opens.
     const pager = page.getByTestId('lch-pager'), rows = page.locator('[data-testid="lch-card"]:visible, [data-testid="lch-row"]:visible');
     expect(await rows.count(), `${size}: ten to a page`).toBe(10);
-    expect((await pager.boundingBox())!.y, `${size}: pages under the list`).toBeGreaterThan((await rows.last().boundingBox())!.y);
+    expect.soft((await pager.boundingBox())!.y, `${size}: pages under the list`).toBeGreaterThan((await rows.last().boundingBox())!.y);
     await holdsStill(page, size, size);
     await pager.getByRole('link', { name: 'Next', exact: true }).click();
     await page.waitForURL((url) => url.searchParams.has('page'));
@@ -236,11 +237,11 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     expect(await p.locator(`${NOTICE}[role="status"]`).innerText(), name).toBe(sentence);
     expect(await p.locator(APPLY).count(), `${name}: no button`).toBe(0);
     expect(await p.locator(LINK).count(), `${name}: no link`).toBe(0);
-    expect(await filled(p), `${name}: nothing filled`).toEqual([]);
+    expect.soft(await filled(p), `${name}: nothing filled`).toEqual([]);
     const sentToBrowser = await p.content();
-    for (const word of settings) expect(sentToBrowser.includes(word), `${name}: "${word}" was sent`).toBe(false);
-    expect(await p.locator('main').innerHTML(), `${name}: nothing about pay`).not.toMatch(/salary|wage|ceiling/i);
-    for (const hint of [en.replacementRequest.unavailable.hrCheckBodyAdmin, 'No current salary']) expect(sentToBrowser.includes(hint), `${name}: "${hint}" was sent`).toBe(false);
+    for (const word of settings) expect.soft(sentToBrowser.includes(word), `${name}: "${word}" was sent`).toBe(false);
+    expect.soft(await p.locator('main').innerHTML(), `${name}: nothing about pay`).not.toMatch(/salary|wage|ceiling/i);
+    for (const hint of [en.replacementRequest.unavailable.hrCheckBodyAdmin, 'No current salary']) expect.soft(sentToBrowser.includes(hint), `${name}: "${hint}" was sent`).toBe(false);
     await shot(p, name);
     return p;
   };
@@ -262,7 +263,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     const hr = await as(hana, size, { name: `${size}, HR` });
     await shot(hr, `${size}-8-hr-no-permission`);
     expect(await hr.locator(`${NOTICE} p`).allInnerTexts()).toEqual(['You cannot apply for credit yet.', 'Employees of Contoh Retail Sdn Bhd may not ask for a credit. Switch on “Employees may ask for a credit” under Employee Request Permission.']);
-    expect(await filled(hr), 'the link is outlined').toEqual([]);
+    expect.soft(await filled(hr), 'the link is outlined').toEqual([]);
     await hr.locator(LINK).focus();
     await hr.keyboard.press('Enter');
     await hr.waitForURL((url) => url.pathname === '/admin/leave-config/leave-credit/rules');
@@ -278,7 +279,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     expect(await choice.isVisible()).toBe(true);
     const box = (await choice.boundingBox())!;
     checks[`${size}: the switch on the page the link opens`] = box;
-    expect(box.y >= 0 && box.y + box.height <= SIZES[size].height, `${size}: the switch is on the screen`).toBe(true);
+    expect.soft(box.y >= 0 && box.y + box.height <= SIZES[size].height, `${size}: the switch is on the screen`).toBe(true);
     expect(await hr.locator('main').innerText()).toContain('Contoh Retail Sdn Bhd');
     await hr.context().close();
   }
@@ -298,15 +299,15 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
       const words = WORDS[locale], name = `${locale}-${size}-${allowed ? 'allowed' : 'hr'}`;
       const p = await as(allowed ? nurul : hana, size, { locale, name });
       if (allowed) {
-        expect(await filled(p), name).toEqual([words.replacementRequest.trigger]);
+        expect.soft(await filled(p), name).toEqual([words.replacementRequest.trigger]);
         if (isPhone(size)) await p.getByTestId('lch-filters-toggle').click();
         const form = p.getByTestId('lch-filter-form');
         const [clear, apply] = await Promise.all([form.getByRole('link', { name: words.leaveCreditHistory.filters.clear, exact: true }).boundingBox(), form.getByRole('button', { name: words.leaveCreditHistory.filters.apply, exact: true }).boundingBox()]);
         checks[`${name}: filter buttons`] = { clear, apply };
-        if (!isPhone(size)) expect(Math.abs(clear!.y - apply!.y), `${name}: side by side`).toBeLessThanOrEqual(1);
-        expect(Math.abs(clear!.height - apply!.height), `${name}: one line each`).toBeLessThanOrEqual(1);
-        expect((await fits(p)).main, `${name}: the filters fit`).toBeLessThanOrEqual(1);
-      } else expect(await p.locator(LINK).innerText(), name).toBe(words.replacementRequest.unavailable.openSetting);
+        if (!isPhone(size)) expect.soft(Math.abs(clear!.y - apply!.y), `${name}: side by side`).toBeLessThanOrEqual(1);
+        expect.soft(Math.abs(clear!.height - apply!.height), `${name}: one line each`).toBeLessThanOrEqual(1);
+        expect.soft((await fits(p)).main, `${name}: the filters fit`).toBeLessThanOrEqual(1);
+      } else expect.soft(await p.locator(LINK).innerText(), name).toBe(words.replacementRequest.unavailable.openSetting);
       if (locale === 'ta' || locale === 'ms') await shot(p, `12-${name}`);
       await p.context().close();
     }

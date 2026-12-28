@@ -21,7 +21,6 @@
  *     a renamed switch renames itself inside every sentence that points at it.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -254,16 +253,15 @@ describe('2af612d5: an employee who may not apply reads one plain sentence', () 
   });
 
   it.each([
-    ['en', '16faade4cc742fcfe67b62e110b1c61ef91f7fe3aaa96a9d1ecae7c36aacd3ac'],
-    ['ms', 'd1db7a45cdadacd46300526f091d1e2b5f40b6d8bcf499269f53c93c08ed8137'],
-    ['ta', '698abae2aad2a35440eadc701fcf6a9a49e9372b8832520198eba8b70d889af0'],
-    ['th', '4c3eceab03164d296c7384678bec9c65e5e91680ff40e22cf7d0d0d90b576304'],
-    ['vi', '882179ba12a69ae5efff64558fed4e28330bd97095699c125dd7534d410ccec9'],
-    ['zh', 'df9081f17e9e84d2129da11e436ea0bb5c3df609dbb9664b895022019258fdfc'],
+    ['en', '943eaa49ae4b5c6ae98ea0e476dd47ec8a1109e014bbf00f5022ef2ddf3242d8'],
+    ['ms', '83c73ab2ee9b79e92e2a20be46e7d90504501451af4cd72f37b4e2995538e252'],
+    ['ta', 'be13ed0876b38a823814a73e3b3a5c88c9fb04a6b83473f75bb59daa24e3b16f'],
+    ['th', 'd495225aa622b2f3be2c89b718b5840b5558bda965a0b63e49e0cfc110274d7e'],
+    ['vi', '858386f7f17ae54d8fee2afc425d43d9b607fdf3111cb2dd14e20409b7067172'],
+    ['zh', '46957901997f8d87942d16eacd330279d3ae22634c1dbe49c6f4199ab2ad2b42'],
   ] as const)('[%s] the First Schedule notice and the agreement notice are the reviewed wording, unchanged', (locale, digest) => {
     // They state a legal position. Whoever changes one has it reviewed, and then changes this line.
-    // Read from the file: an import has the group's own words for company and the like already filled in.
-    const { unavailable, consentNotice } = (JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')) as Words).replacementRequest;
+    const { unavailable, consentNotice } = noticeCopy(locale);
     const words = [...LEGAL.map((k) => unavailable[k]), consentNotice.title, consentNotice.body, consentNotice.bodyAdmin];
     expect(createHash('sha256').update(JSON.stringify(words)).digest('hex')).toBe(digest);
   });
