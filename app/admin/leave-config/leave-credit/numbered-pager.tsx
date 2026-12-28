@@ -32,7 +32,7 @@ export function NumberedPager({ page, matched, go }: { page: number; matched: nu
         {step(page - 1, t('previous'))}
         {numbers.map((n, i) => (
           <span key={n} className={cn('inline-flex items-center gap-x-2', n !== 1 && n !== page && n !== last && 'max-sm:hidden')}>
-            {i > 0 && n - numbers[i - 1]! > 1 && <span aria-hidden className="text-muted-foreground max-sm:hidden">…</span>}
+            {i > 0 && n - numbers[i - 1]! > 1 && <span aria-hidden className="text-muted-foreground">…</span>}
             {n === page ? (
               <span aria-current="page" className={`${pagerPageNumCls} bg-primary/10 font-semibold max-sm:h-11 max-sm:min-w-11`}>{n}</span>
             ) : (

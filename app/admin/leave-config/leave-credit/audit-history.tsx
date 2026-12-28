@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { EmployeeName, btnGhost, inputCls, tableDateCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
@@ -237,7 +237,7 @@ function Movements({ rows }: { rows: readonly LeaveCreditHistoryLine[] }) {
             <StackedTd label={t('col.by')}>
               {row.actorName ?? (row.actorIsSystem ? t('bySystem') : DAY_DASH)}
               <span className="block text-xs text-muted-foreground">
-                {formatDmyTime(row.recordedAt).split(' ').map((part) => <span key={part} className={tableDateCls}>{part} </span>)}
+                {formatDmyTime(row.recordedAt).split(' ').map((part, i) => <Fragment key={part}>{i > 0 && ' '}<span className={tableDateCls}>{part}</span></Fragment>)}
               </span>
             </StackedTd>
             <StackedTd label={t('col.status')} role="aside">
