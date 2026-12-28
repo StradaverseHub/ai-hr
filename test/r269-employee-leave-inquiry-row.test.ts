@@ -382,7 +382,7 @@ describe('5ca446db — the Entitlements page renders, for real, with no way out 
     expect(html, 'the caption survived somewhere').not.toContain('Employee Balances');
   });
 
-  it("renders a leave type's heading and its four steps, and carries NO link to /leave/employee-balances", async () => {
+  it("renders a leave type's heading and its five steps, and carries NO link to /leave/employee-balances", async () => {
     const html = visible(
       toMarkup(await settle(await EntitlementsPage({ searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) }))),
     );
@@ -391,7 +391,8 @@ describe('5ca446db — the Entitlements page renders, for real, with no way out 
     // 'Leave types' and 'Entitlement tables').
     // a32e894e Stage 1 — the first tab is renamed Basic Information (was Leave Type) and Payroll Impact is the last.
     // ef42c78b — four numbered steps; Employee Assignment is part of Entitlement Table.
-    for (const tab of ['Basic Information', 'Leave Policy', 'Entitlement Table', 'Payroll Impact']) expect(html).toContain(tab);
+    // 565e61c4 — and Application Rules after Leave Policy.
+    for (const tab of ['Basic Information', 'Leave Policy', 'Application Rules', 'Entitlement Table', 'Payroll Impact']) expect(html).toContain(tab);
     // THE ASSERTION THIS FILE EXISTS FOR, on rendered markup rather than on source: the corner link is
     // gone from the screen the reporter photographed.
     expect(html, 'the Employee Balances link is still rendered').not.toContain(`href="${BALANCES_HREF}"`);

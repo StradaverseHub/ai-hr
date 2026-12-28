@@ -14,6 +14,23 @@ It is needed because 10360 stops a company's HR from reading a person employed o
 exactly that. No table, column, index, policy or data change and no data script. No timing evidence is needed: no read rule changes.
 This record carries no deployment authority.
 
+# Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
+
+Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256
+`39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 45, whose journal ends at `10800_api_builder_administrator_access`
+(index `14200`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10810 may be
+installed after it. It needs `10700_leave_benefit_date` (the table it changes) and none of its other neighbours. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One table, `employment_leave_benefit_date`: the CHECK `employment_leave_benefit_date_not_before_grade` goes, `grade_id` and
+`kept_grade_id` may be null, and the CHECK `employment_leave_benefit_date_kept_has_grade` says that an earlier Job Grade is never
+kept without the current one. A row without `kept_grade_id` is a ticked box that changes nobody's leave: every reader that works
+leave out leaves it out. No row security rule, grant, index, function or row changes, no backfill and no data script, so no timing
+evidence is needed (`test/leave-benefit-date-10700-timing.test.ts` still times the unchanged rules). The previous web version keeps
+working after the migration. It does not know a row without `kept_grade_id`, which only the new version writes: before a code
+rollback, end such live rows (the SQL file says how). This record carries no deployment authority.
+
 # API Builder for administrators (board 55958aa0, revision 1), 28 December 2026
 
 Reserve `10800_api_builder_administrator_access`, journal index `14200`, timestamp `1795495010800`, SQL SHA-256

@@ -192,18 +192,17 @@ const L = en.admin.leaveConfigTypes.step1Layout;
 // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
 // 4a310717 — in the order an application meets them; carry forward is on each entitlement table.
-const POLICY_ORDER = [
-  'step1-leave-cycle',
+// 565e61c4 — the cycle is on Leave Policy; the application rules are on Application Rules.
+const FOLDS = [
   'step1-application-timing',
   'step1-duration-calculation',
   'step1-application-fields',
   'step1-application-limits',
 ] as const;
-const FOLDS = POLICY_ORDER.slice(1);
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
 describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
-  it.each(LOCALES)('%s — A, B on Leave Type; the cycle and the application rules on Leave Policy, in order; no missing message', (loc) => {
+  it.each(LOCALES)('%s — A, B on Leave Type; the cycle on Leave Policy; the application rules on Application Rules, in order; no missing message', (loc) => {
     const inOrder = (found: HTMLElement[], order: readonly string[]) => {
       expect(found.every(Boolean), `every section is drawn: ${order.join(', ')}`).toBe(true);
       for (let i = 1; i < found.length; i++) {
@@ -212,13 +211,19 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     };
     const type = mount(loc, 'identity');
     inOrder(TYPE_ORDER.map((id) => byId(panel(type.view.container, 'identity'), id)), TYPE_ORDER);
-    for (const id of POLICY_ORDER) expect(byId(type.view.container, id), `${id} is not on Leave Type`).toBeNull();
+    for (const id of ['step1-leave-cycle', ...FOLDS]) expect(byId(type.view.container, id), `${id} is not on Leave Type`).toBeNull();
     expect(byId(type.view.container, 'step1-payroll-impact'), 'a32e894e — no payroll fold').toBeNull();
     expect(type.errors).toEqual([]);
     cleanup();
     const policy = mount(loc, 'entitlement');
-    inOrder(POLICY_ORDER.map((id) => byId(panel(policy.view.container, 'policy'), id)), POLICY_ORDER);
+    expect(byId(panel(policy.view.container, 'policy'), 'step1-leave-cycle')).toBeTruthy();
+    for (const id of FOLDS) expect(byId(policy.view.container, id), `${id} is not on Leave Policy`).toBeNull();
     expect(policy.errors).toEqual([]);
+    cleanup();
+    const rules = mount(loc, 'application');
+    inOrder(FOLDS.map((id) => byId(panel(rules.view.container, 'application'), id)), FOLDS);
+    expect(byId(rules.view.container, 'step1-leave-cycle'), 'the cycle is not on Application Rules').toBeNull();
+    expect(rules.errors).toEqual([]);
   });
 
   it('A, B and the cycle are always open; the application rules fold, closed, each with a one-line summary', () => {
@@ -230,10 +235,12 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     // e0a606e2 — "Keep this type's name from the AI" is no longer under Name (nor anywhere on the screen).
     expect(byId(type.view.container, 'ai-sensitive-line'), 'e0a606e2 — no AI line').toBeNull();
     cleanup();
-    const { view } = mount('en', 'entitlement', saveSpy(), {
+    const policy = mount('en', 'entitlement');
+    expect(byId(policy.view.container, 'step1-leave-cycle').tagName).not.toBe('DETAILS');
+    cleanup();
+    const { view } = mount('en', 'application', saveSpy(), {
       data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),
     });
-    expect(byId(view.container, 'step1-leave-cycle').tagName).not.toBe('DETAILS');
     for (const id of FOLDS) {
       const fold = byId(view.container, id) as HTMLDetailsElement;
       expect(fold.tagName, id).toBe('DETAILS');

@@ -120,18 +120,26 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   await page.getByTestId('entitlement-table-list').getByText('Fictional RL Table').first().waitFor();
   await retireEntitlementTemplate(w.ctx, { lineageId: table.lineageId, validTo: TODAY });
 
-  // ── No table: the box is free, the settings of days are gone, the cycle and the application rules are there. ──
+  // ── No table: the box is free, the settings of days are gone, the cycle is there; the application rules are the next tab. ──
   await open(page, policy);
   expect([await box.isEnabled(), await box.isChecked()]).toEqual([true, false]);
   expect(await page.getByTestId('follow-rl-credit-use').innerText()).toContain('Used by 2 of 3 companies.');
   const gone = ['policy-earning', 'step1-carry-forward', 'policy-tables', 'policy-negative-balance', 'policy-balance-source'];
   for (const id of gone) expect(await page.getByTestId(id).count(), id).toBe(0);
-  for (const id of ['step1-leave-cycle', 'step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields']) expect(await page.getByTestId(id).count(), id).toBe(1);
+  const rules = ['step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
+  expect(await page.getByTestId('step1-leave-cycle').count()).toBe(1);
+  for (const id of rules) expect(await page.getByTestId(id).count(), id).toBe(0);
   await shot('02-not-ticked');
+  const application = `/admin/leave-config/types?view=application&leaveType=${w.rl}`;
+  await open(page, application);
+  for (const id of rules) expect(await page.getByTestId(id).count(), id).toBe(1);
+  expect(await box.count()).toBe(0);
+  await shot('02-application-rules');
+  await open(page, policy);
 
   // ── Tick, read, cancel; tick, confirm. Nothing on the tab moves. ──
   const before = await positions(page);
-  expect(Object.keys(before).length).toBeGreaterThan(15);
+  expect(Object.keys(before).length).toBeGreaterThan(10);
   const dialog = page.getByRole('alertdialog');
   await box.click();
   await dialog.waitFor();
@@ -207,7 +215,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
 
   // ── A phone: no page slides sideways. ──
   const phone = await session(w.b.adminUserId, { width: 375, height: 812 });
-  for (const [name, path] of [['policy', policy], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`]] as const) {
+  for (const [name, path] of [['policy', policy], ['application', application], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`]] as const) {
     await open(phone.page, path);
     checks[`phone ${name}: page width`] = await phone.page.evaluate(() => document.documentElement.scrollWidth);
     await shot(`10-phone-${name}`, phone.page);
@@ -217,6 +225,6 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   writeFileSync(join(evidence, 'b3a88b4c-checks.json'), JSON.stringify({ checks, browserErrors }, null, 2));
   expect(checks['moved after Cancel']).toEqual([]);
   expect(checks['moved after the box was ticked']).toEqual([]);
-  for (const name of ['policy', 'tables']) expect(checks[`phone ${name}: page width`], name).toBeLessThanOrEqual(375);
+  for (const name of ['policy', 'application', 'tables']) expect(checks[`phone ${name}: page width`], name).toBeLessThanOrEqual(375);
   expect(browserErrors).toEqual([]);
 }, 900_000);

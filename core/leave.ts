@@ -29,6 +29,7 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 // leave request path for fifteen lines of SELECT.
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
+import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
 import {
   approversOf,
   FIXED_LEVEL_KINDS,
@@ -52,6 +53,7 @@ import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, 
 import { isEmploymentEnded } from './employment-status';
 import { storedLeaveCcSources, type LeaveCcRecipient, type LeaveCcSource } from '../lib/leave-approval-cc';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { dayBefore } from '../lib/leave-benefit-date';
 import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
 // d272834b — the option sets the eligibility PICKER offers, needed by `eligibilityRuleList` below. A LEAF
 // client-safe module on purpose: `core/admin.ts` (the write validator) imports THIS file, so the arrow
@@ -2867,23 +2869,9 @@ export const EMERGENCY_LEAVE_CODE = 'EMERGENCY';
  *
  * NULL role = unclassified = pre-65f466e2 behaviour. Every reader below therefore asks the role FIRST and
  * falls back to the code, which is what keeps a tenant nobody has classified working exactly as before.
+ * The vocabulary and `leaveTypeIs` live in lib/leave-type-role.ts, for the modules that cannot import this one.
  */
-export const LEAVE_TYPE_ROLES = [
-  'annual',
-  'sick',
-  'hospitalization',
-  'maternity',
-  'paternity',
-  'emergency',
-  'replacement',
-  // 72fca31d (migration 0485) — Marriage Leave. Three rules are scoped to it (one pending application at
-  // a time, single→married on final approval, and the reversal) and NOTHING in the system could name the
-  // type: the pack seeds no MARRIAGE row at all, `lib/leave-groups.ts` / `lib/leave-visual.ts` key the
-  // string 'MARRIAGE' for DISPLAY only, and production's row is coded `MRL`. A code comparison would have
-  // been dead on arrival, which is the entire lesson of 65f466e2 above.
-  'marriage',
-] as const;
-export type LeaveTypeRole = (typeof LEAVE_TYPE_ROLES)[number];
+export { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole };
 
 /** The roles whose right to APPLY is statutory (EA 1955 s.60E/s.60F/s.37/s.60FA) — the role-side twin of
  *  STATUTORY_APPLY_CODES. Emergency is NOT here: it is locked against editing, not statutorily applicable. */
@@ -2894,18 +2882,6 @@ export const STATUTORY_APPLY_ROLES: readonly LeaveTypeRole[] = [
   'maternity',
   'paternity',
 ];
-
-/** Does this leave type play `role`? Role wins; an unclassified row falls back to the seeded code, so
- *  nothing changes for a tenant whose rows the backfill could not classify. */
-export function leaveTypeIs(
-  lt: { role?: string | null; code?: string | null } | null | undefined,
-  role: LeaveTypeRole,
-): boolean {
-  if (lt == null) return false;
-  if (lt.role != null && lt.role !== '') return lt.role === role;
-  const code = (lt.code ?? '').toUpperCase();
-  return code === role.toUpperCase();
-}
 
 /** Is this type one whose right to apply is statutory? Role first, seeded codes as the fallback. */
 export function isStatutoryApplyType(lt: { role?: string | null; code?: string | null } | null | undefined): boolean {
@@ -11171,9 +11147,13 @@ export function earnedCycleStart(hiredOn: string, asOf: string, cycle: string | 
  * adding a year to a stored ISO date).
  *
  * INCLUSIVE, because ledger comparisons here are `<=`: a 31-December accrual belongs to its own year.
+ *
+ * A cycle that opens in 9999 stops at the last calendar day there is (52307561: a leave benefit date may be that far ahead). The
+ * day after it has a five-digit year, which neither a stored date nor a text comparison can hold.
  */
 export function leaveCycleEnd(cycleStart: string): string {
   const [y, m, d] = cycleStart.split('-').map(Number);
+  if (y >= 9999) return '9999-12-31';
   return new Date(Date.UTC(y + 1, m - 1, d) - 86_400_000).toISOString().slice(0, 10);
 }
 
@@ -11523,7 +11503,7 @@ export function splitEntitlement(
     before = () => 0; // Nothing is credited before the last day of the year, on either table.
   } else if (a2cFirstYear) {
     from = hiredOn;
-    const lastKept = calendarDayBefore(opens);
+    const lastKept = dayBefore(opens);
     const end = serviceEnd !== null && serviceEnd < lastKept ? serviceEnd : lastKept;
     before = (annualDays) => a2cFirstYearEntitledToDate(hiredOn, asOf, annualDays, end);
   } else if (upFront || method === YEARLY_END_ACCRUAL_METHOD) {
@@ -11539,7 +11519,7 @@ export function splitEntitlement(
       opens = `${benefitOn.slice(0, 4)}-${String(firstMonth).padStart(2, '0')}-01`;
     }
     from = earnedAccrualStart({ method, cycleStart, hiredOn, leaveCycle: p.leaveCycle });
-    const lastKept = calendarDayBefore(opens);
+    const lastKept = dayBefore(opens);
     before = (annualDays) => earned(annualDays, asOf < lastKept ? asOf : lastKept);
   }
 
@@ -11550,7 +11530,7 @@ export function splitEntitlement(
   }
   const keptShare = round2(before(keptDays));
   const raw = round2(untickedRaw - (before(currentDays) - before(keptDays)));
-  const lastKept = calendarDayBefore(opens);
+  const lastKept = dayBefore(opens);
   const parts: EntitlementSplitPart[] = [];
   if (p.annual || asOf < opens) parts.push({ table: 'kept', from, to: lastKept < cycleEnd ? lastKept : cycleEnd, annualDays: keptDays, days: keptShare });
   if (opens <= cycleEnd && (p.annual || asOf >= opens)) parts.push(current(round2(raw - keptShare), opens));
@@ -11567,12 +11547,6 @@ export function splitEntitlement(
     }
   }
   return { days, raw, parts, legalMinimumUsed, currentDays };
-}
-
-/** The day before a date-only day, by UTC calendar arithmetic (see `leaveCycleEnd`). */
-function calendarDayBefore(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -13047,7 +13021,7 @@ export function projectExpectedEntitlement(
    *  FUNCTION OF `years` for the reason above. Absent, or answering null ⇒ no benefit date counts, and the figure is the one
    *  this kernel has always given. */
   benefitDate?: { keptBandForYears: (years: number) => KeptTableBand | null; role: string | null },
-): { expected: number; windowStart: string; windowEnd: string; split?: EntitlementSplit } | null {
+): { expected: number; windowStart: string; windowEnd: string; annualDays: number; split?: EntitlementSplit } | null {
   // bc36c768 — THE NOT-CONFIGURED GATE, first, before any method resolution.
   //
   // ⚠️ IT MUST RETURN null (SKIP THE TYPE), NOT 0. All three callers treat null as "leave this
@@ -13205,7 +13179,8 @@ export function projectExpectedEntitlement(
   }
   // c8052ae3: the cycle is a CLOSED interval now — [windowStart, windowEnd] — and both ends travel
   // together so no caller can accidentally use one without the other.
-  return { expected, windowStart, windowEnd: leaveCycleEnd(windowStart), ...(split ? { split } : {}) };
+  // `annualDays` (52307561): the table's own yearly figure, which the Benefit Effective card names.
+  return { expected, windowStart, windowEnd: leaveCycleEnd(windowStart), annualDays: days, ...(split ? { split } : {}) };
 }
 
 /** Anniversary to Calendar (f3a64d90 → adcdf215): the SYSTEM-generated adjustment reasons the a2c first-year

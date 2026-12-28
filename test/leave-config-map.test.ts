@@ -238,7 +238,8 @@ describe('a6fe37fc — the leave configuration map', () => {
     // Employee Assignment).
     // a32e894e Stage 1 — and a fifth, Payroll Impact.
     // ef42c78b — UPDATED, NOT LOOSENED: four again. Employee Assignment is part of Entitlement Table.
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']);
+    // 565e61c4 — five: Application Rules, a view of the Leave Type page, stands after Leave Policy.
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.

@@ -42,7 +42,7 @@ it('renders affected operational routes at desktop and mobile widths without pag
    const page=await context.newPage();page.setDefaultTimeout(60000);
    for(const [device,width,height] of [['desktop',1440,1050],['mobile',390,844]] as const){
     signal.throwIfAborted();await page.setViewportSize({width,height});
-    const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:120000});
+    const response=await preview.goto(page,route,{waitUntil:'domcontentloaded',timeout:120000});
     expect(response?.status()).toBe(200);expect(new URL(page.url()).pathname).toBe(route);
     await page.locator('main h1').first().waitFor();
     await page.waitForLoadState('load');
