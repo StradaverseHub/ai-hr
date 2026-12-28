@@ -34,6 +34,11 @@ leave" and no entitlement table. HR also asked for the conditions of "Who is eli
    leave, has no entitlement table, no override rule in use and no balance source, lends its balance to no type, holds no
    balance for any employee, does not follow Replacement Credit, is not an Event / Lifetime Quota type and is not one of
    the seven kinds above. Such a type already charged every day as unpaid. Everything else stays Balance-Based.
+8. **Imported leave history moves no balance of such a type.** The record is loaded as for any type; a balance source stored
+   from before is not followed, and the preview lists no balance for it. Its ledger row is 0.00 days, as an approval writes
+   it: payroll reads the row's existence to know that the days are deducted here (`core/leave-charge.ts`). Leave
+   Adjustments, the opening balance import and the ledger import are unchanged: HR enters those days by hand, and they count
+   again when the type is Balance-Based.
 
 ## What this replaces
 
