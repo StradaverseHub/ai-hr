@@ -1285,6 +1285,11 @@ describe('administration-scope fast path (9660)',()=>{
   const vacuum=()=>owner.client.unsafe('vacuum (analyze) public.company').simple();
   await owner.client`insert into tenant(id,workos_org_id,name) values(${tenant}::uuid,${'fixture_horizon_'+tenant},'Fictional cleanup tenant 9660')`;
   const before=await pages();
+  const otherUrl=new URL(process.env.TEST_MIGRATION_DATABASE_URL!);otherUrl.pathname='/postgres';
+  const other=postgres(otherUrl.toString(),{max:1,onnotice:()=>{}});let release=()=>{};const gate=new Promise<void>(r=>{release=r;});
+  let opened=()=>{};const isOpen=new Promise<void>(r=>{opened=r;});
+  const neighbour=other.begin(async tx=>{await tx`select pg_current_xact_id()`;opened();await gate;});await isOpen;
+  setTimeout(()=>release(),45000);void neighbour.then(()=>other.end());
   const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{},connection:{application_name:'fixture_snapshot_holder'}});
   let held=0;
   try{
