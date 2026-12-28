@@ -5,10 +5,11 @@ import {derivedOrganisationAction} from '@/app/admin/personnel/derived-organisat
 import type {DerivedOrganisationDisplay} from '@/core/derived-organisation-display';
 export function useDerivedOrganisation(input:{companyId?:string;employmentId?:string;asOf?:string}){
  const key=JSON.stringify([input.companyId,input.employmentId,input.asOf]);
- const [result,setResult]=useState<{key:string;data?:DerivedOrganisationDisplay;failed?:boolean}|null>(null);
- useEffect(()=>{let active=true;if(!input.companyId&&!input.employmentId)return;void derivedOrganisationAction(input).then(data=>{if(active)setResult({key,data});}).catch(()=>{if(active)setResult({key,failed:true});});return()=>{active=false;};},[key,input.companyId,input.employmentId,input.asOf]);
- // `last`: the newest answer there is, also while another date or company is being asked for. Null before the first one.
- return {data:result?.key===key?result.data:undefined,failed:result?.key===key&&result.failed,loading:result?.key!==key,last:result&&{data:result.data,failed:result.failed}};
+ const [result,setResult]=useState<{key:string;companyId?:string;data?:DerivedOrganisationDisplay;failed?:boolean}|null>(null);
+ useEffect(()=>{let active=true;if(!input.companyId&&!input.employmentId)return;void derivedOrganisationAction(input).then(data=>{if(active)setResult({key,companyId:input.companyId,data});}).catch(()=>{if(active)setResult({key,companyId:input.companyId,failed:true});});return()=>{active=false;};},[key,input.companyId,input.employmentId,input.asOf]);
+ // `last`: the newest answer for the same company, also while another date is being asked for. Null before the first one and
+ // once another company is chosen: an answer about one company says nothing about another.
+ return {data:result?.key===key?result.data:undefined,failed:result?.key===key&&result.failed,loading:result?.key!==key,last:result&&result.companyId===input.companyId?{data:result.data,failed:result.failed}:null};
 }
 export function DerivedOrganisationFields({state}:{state:Omit<ReturnType<typeof useDerivedOrganisation>,'last'>}){
  const t=useTranslations('derivedOrganisation'),data=state.data;

@@ -2096,6 +2096,7 @@
           "usePointer": "请使用{type}。",
           "payslipRefusal": "如果原日期与新日期之间已存在工资单，将被拒绝。",
           "notYet": "暂不属于本次更正范围。",
+          "laterHint": "更改上方的值，即可查看哪些后续记录会随之更改。",
           "laterTitle": "以下后续记录也会更改",
           "laterCarries": "{record} — {field}（沿用了原始值）",
           "laterStops": "{record} — 不更改（{field} 在该记录中被明确设置）",

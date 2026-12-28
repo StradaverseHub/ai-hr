@@ -2096,6 +2096,7 @@
           "usePointer": "Use {type}.",
           "payslipRefusal": "Refused if payslips already exist between the old and the new date.",
           "notYet": "Not part of this correction yet.",
+          "laterHint": "Change a value above to see which later records change with it.",
           "laterTitle": "These later records also change",
           "laterCarries": "{record} — {field} (it carried the original value forward)",
           "laterStops": "{record} — not changed ({field} was set there)",
