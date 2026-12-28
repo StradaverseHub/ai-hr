@@ -9156,6 +9156,7 @@
         "cycleUnavailable": "薪资周期不可用",
         "dateOutOfPeriod": "交易日期不在所选发薪周期月份内。",
         "notDraft": "此薪资批次已结账，其交易无法再更改。",
+        "attendanceLineReadOnly": "此行来自考勤，不能在此更改。请更正考勤记录，然后重新处理薪资。",
         "kindLabel": {
           "earning": "收入",
           "deduction": "扣除",
@@ -10180,7 +10181,8 @@
         "EMPTY_SELECTION": "在所选期间，此[[legalEntity.oneLower]]没有明确选择的员工。未创建全[[legalEntity.oneLower]]薪资批次。",
         "INVALID_SELECTION": "员工选择已过期，或不属于所选[[legalEntity.otherLower]]和期间。请检查选择；未创建批次。",
         "DRAFT_REQUIRES_REGULAR": "保存为草稿需要有效的常规薪资周期。",
-        "OVERTIME_LIMIT": "超出每月上限的加班无法按当前设置支付"
+        "OVERTIME_LIMIT": "超出每月上限的加班无法按当前设置支付",
+        "ATTENDANCE_DEDUCTION": "无法计算考勤扣款"
       },
       "resumeStep1Note": "您正在查看薪资流程草稿。此草稿的[[legalEntity.oneLower]]、薪资月份和薪资周期已固定——请继续查看或修改员工选择。如需更改月份或[[legalEntity.oneLower]]，请在薪资流程列表中删除此草稿并创建新的薪资运行。",
       "stepValidation": "薪资验证",
@@ -13603,6 +13605,39 @@
         "dayLength": "超出每月上限的加班按 {item} 支付，该项目按天计价，但加班模式未说明一个工作日有多少分钟。请为该薪资项目设置每小时费率，或完善加班模式并重新计算考勤，然后重试。",
         "floor": "{employee} 在 {date} 的加班低于法定最低标准：其中一部分超出每月上限，而 {item} 支付的金额过低。请检查该薪资项目的费率后重试。",
         "changed": "此批次处理后，{n} 名员工超出每月加班上限的小时数发生了变化：{names}。请重新处理这些员工，然后再次关闭。"
+      }
+    },
+    "attendanceDeduction": {
+      "source": "考勤",
+      "readOnly": "考勤行为只读。如需更改，请更正考勤记录并重新处理。",
+      "daysTitle": "每个日期的迟到和早退分钟",
+      "absentDaysTitle": "缺勤日期",
+      "date": "日期",
+      "lateIn": "迟到",
+      "earlyOut": "早退",
+      "notCounted": "不计入",
+      "counted": "计入",
+      "totalMinutes": "分钟总数",
+      "totalDays": "天数总计",
+      "why": {
+        "exempted": "{n}，获豁免员工",
+        "lateIn": "{n}，迟到不扣款",
+        "earlyOut": "{n}，早退不扣款",
+        "overtime": "{n}，已从加班中扣除",
+        "leave_AM": "{n}，已批准的上午休假",
+        "leave_PM": "{n}，已批准的下午休假",
+        "leave_hourly": "{n}，已批准的按小时休假",
+        "leave_full_day": "{n}，已批准的全天休假",
+        "leave_several": "{n}，已批准的休假"
+      },
+      "refusal": {
+        "itemUnavailable": "{employee} 的考勤扣款设置为 {item}，但该薪资项目已归档或不再能计算金额。请更正该薪资项目，或在考勤 > 设置 > 排班中选择其他项目，然后重新处理。",
+        "itemCompany": "{employee} 的考勤扣款设置为 {item}，但该薪资项目不适用于此[[legalEntity.oneLower]]。请使其可用，或在考勤 > 设置 > 排班中选择其他项目，然后重新处理。",
+        "itemFormula": "{item} 无法计算 {employee} 的考勤扣款。请检查该薪资项目的公式及其读取的资料，然后重新处理。",
+        "itemAmount": "{item} 为 {employee} 的考勤扣款计算出小于零的金额。请更正该薪资项目的公式，然后重新处理。",
+        "leaveUnknown": "{employee} 在 {date} 的已批准休假没有说明涵盖当天多少时间，因此无法计算迟到或早退分钟。请更正当天的休假或考勤，然后重新处理。",
+        "overtimeUnsettled": "{employee} 在 {date} 的加班尚未确定，因此不知道已从中扣除多少迟到分钟。请完成该加班，然后重新处理。",
+        "leaveHidden": "您的权限不包括 {employee} 的休假和排班，因此无法计算考勤扣款。请让拥有此[[legalEntity.oneLower]]人力资源权限的人处理此薪资。"
       }
     }
   },
@@ -18332,7 +18367,7 @@
       "ruleEarly": "早退",
       "recordSwitchLabel": "记录这些分钟",
       "recordSwitchFrom": "自 {date} 起记录",
-      "notPayNote": "这些分钟只写入考勤记录。薪资计算不会读取它们，因此不会有任何工资单因此被扣减。若要让它们影响薪资，那是另一个需要单独决定的事项，并有各自的前后对照。",
+      "notPayNote": "这些记录的分钟只保留在考勤记录中，因此不会有任何工资单因此被扣减。下方的薪资扣款使用实际的迟到和早退分钟。",
       "otEarlyTitle": "班前加班",
       "otEarlyHint": "排定上班时间之前的打卡是否计为加班。其背后没有审批步骤：一旦开启，班前的每一分钟都会成为加班。",
       "otEarlyLabel": "将排定上班时间之前的打卡计为加班",
@@ -48923,6 +48958,71 @@
     "limitStarts": "保存的限制从保存后开始的第一个加班截止周期起生效。已在进行的周期和已关闭的薪资保持原有规则。",
     "limitItemRefused": "{item} 无法为以下单位接收超出上限的加班：{names}。该薪资项目必须按小时或天计价，或是带公式 ID 的加班项目，并且其 EPF、SOCSO 和 PCB 设置须与加班相同。",
     "limitItemDayLength": "{item} 按天计价，但以下单位有生效的加班模式未说明一个工作日有多少分钟：{names}。请选择按小时计价的薪资项目，或先完善加班模式。"
+  },
+  "attendancePayrollDeduction": {
+    "standardNote": "这是标准组。它也适用于所有没有排班组的员工。",
+    "title": "薪资扣款",
+    "lawNote": "启用这些扣款之前，请先对照雇佣法律进行核查。",
+    "notPayable": "目前无法扣款。此安装的薪资不会把一次性交易加入工资单，因此不能在此启用扣款。",
+    "item": "扣款薪资项目",
+    "itemNone": "不扣款",
+    "itemHint": "只列出能够按分钟计算金额的扣款项目。留空表示不扣款。",
+    "method": "扣款方式",
+    "methods": {
+      "late_in": "仅迟到",
+      "early_out": "仅早退",
+      "late_in_early_out": "迟到 + 早退"
+    },
+    "methodHints": {
+      "late_in": "扣除迟到分钟总数。",
+      "early_out": "扣除早退分钟总数。",
+      "late_in_early_out": "两者相加。例如：15 + 20 = 35 分钟。"
+    },
+    "notTwice": "以下分钟不扣款：已批准休假涵盖的分钟、已从加班中扣除的迟到分钟，以及获豁免员工的分钟。时薪员工不扣款。",
+    "absentTitle": "缺勤扣款",
+    "absentOn": "缺勤扣薪",
+    "absentHint": "默认不勾选。没有打卡且没有已批准休假的工作日算作缺勤。",
+    "absentItem": "缺勤扣款薪资项目",
+    "absentChoose": "选择薪资项目",
+    "absentItemHint": "只列出能够按天计算金额的扣款项目。",
+    "absentPolicy": "如果薪资政策已经扣除缺勤天数，将继续按该政策扣除，不会增加缺勤扣款。日薪或时薪员工没有缺勤扣款。",
+    "yes": "是",
+    "no": "否",
+    "startTitle": "开始日期",
+    "from": "适用起始日期",
+    "fromHint": "今天或以后。此日期之前的考勤不会因这些设置而扣款。",
+    "running": "已保存的设置从 {date} 开始。更改从上方日期开始生效。",
+    "whenNote": "扣款在处理常规月薪时写入。之后记录的考勤，要重新处理薪资后才会计入。已结账的薪资永远不会更改。",
+    "history": "已保存的设置",
+    "historyNone": "尚未保存任何设置，因此不扣款。",
+    "savedOn": "保存于 {date}",
+    "states": {
+      "current": "生效中",
+      "scheduled": "稍后开始",
+      "earlier": "较早",
+      "replaced": "开始前已被取代"
+    },
+    "limited": "{item}（仅限部分[[legalEntity.otherLower]]）",
+    "limitedHint": "如果薪资项目仅限部分[[legalEntity.otherLower]]使用，此排班组中其他[[legalEntity.oneLower]]的员工会使薪资处理停止。",
+    "leftOut": "{n, plural, other {# 个扣款项目未列出}}",
+    "leftOutMinutes": "这些项目无法按分钟计算金额。如需使用，请在薪资项目中为其设置读取分钟数的公式。",
+    "leftOutAbsent": "这些项目无法按天计算金额。如需使用，请在薪资项目中为其设置每日费率或读取天数的公式。",
+    "problemArchived": "{item} 已归档。在您选择其他薪资项目之前，有此扣款的员工的薪资处理会停止。",
+    "problemAmount": "{item} 不再能计算金额。在更正该薪资项目或选择其他项目之前，有此扣款的员工的薪资处理会停止。",
+    "errors": {
+      "changed": "您打开期间，有人保存了此扣款设置。现在显示的是已保存的设置。请核对后重新更改。",
+      "notPayable": "无法启用扣款，因为此安装的薪资不会把一次性交易加入工资单。",
+      "method": "请选择扣款方式。",
+      "datePast": "适用起始日期必须是今天或以后。",
+      "dateInvalid": "请输入有效的适用起始日期，且不超过未来 24 个月。",
+      "absentRequired": "请选择缺勤扣款薪资项目，或取消勾选缺勤扣薪。",
+      "notFound": "找不到该薪资项目。请选择其他项目。",
+      "notDeduction": "{item} 不是扣款项目。请选择其他项目。",
+      "reserved": "{item} 由薪资系统保留使用。请选择其他薪资项目。",
+      "archived": "{item} 已归档。请选择其他薪资项目。",
+      "noAmountMinutes": "{item} 无法按分钟计算金额。请选择其他薪资项目。",
+      "noAmountAbsent": "{item} 无法按天计算金额。请选择其他薪资项目。"
+    }
   },
   "attendanceOnBehalf": {
     "requestTitle": "代为申请",

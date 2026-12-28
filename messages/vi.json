@@ -9156,6 +9156,7 @@
         "cycleUnavailable": "Không có thông tin chu kỳ lương",
         "dateOutOfPeriod": "Ngày giao dịch nằm ngoài tháng của kỳ lương đã chọn.",
         "notDraft": "Kỳ lương này đã đóng nên không thể thay đổi các giao dịch của nó nữa.",
+        "attendanceLineReadOnly": "Dòng này đến từ chấm công và không thể thay đổi tại đây. Hãy sửa bản ghi chấm công rồi xử lý lại bảng lương.",
         "kindLabel": {
           "earning": "Thu nhập",
           "deduction": "Khoản khấu trừ",
@@ -10180,7 +10181,8 @@
         "EMPTY_SELECTION": "Không có nhân viên được chọn cụ thể nào thuộc [[legalEntity.oneLower]] này trong kỳ đã chọn. Không tạo đợt lương cho toàn [[legalEntity.oneLower]].",
         "INVALID_SELECTION": "Lựa chọn nhân viên đã cũ hoặc nằm ngoài các [[legalEntity.otherLower]] và kỳ đã chọn. Hãy kiểm tra lựa chọn; chưa tạo đợt lương.",
         "DRAFT_REQUIRES_REGULAR": "Lưu bản nháp yêu cầu kỳ lương Thông thường đang hoạt động.",
-        "OVERTIME_LIMIT": "Không thể trả giờ làm thêm vượt giới hạn tháng theo cài đặt hiện tại"
+        "OVERTIME_LIMIT": "Không thể trả giờ làm thêm vượt giới hạn tháng theo cài đặt hiện tại",
+        "ATTENDANCE_DEDUCTION": "Không thể tính khoản khấu trừ chấm công"
       },
       "resumeStep1Note": "Bạn đang xem lại bản nháp quy trình tính lương. [[legalEntity.one]], tháng lương và chu kỳ lương của bản nháp này đã được cố định — hãy tiếp tục để xem lại hoặc điều chỉnh danh sách nhân viên. Để thay đổi tháng hoặc [[legalEntity.oneLower]], hãy xóa bản nháp này khỏi danh sách Quy trình tính lương và tạo một lần chạy mới.",
       "stepValidation": "Xác thực bảng lương",
@@ -13603,6 +13605,39 @@
         "dayLength": "Giờ làm thêm vượt giới hạn tháng được trả theo {item}, khoản mục này tính tiền theo ngày, nhưng Mẫu làm thêm giờ không cho biết một ngày làm việc có bao nhiêu phút. Hãy đặt mức theo giờ cho khoản mục lương, hoặc hoàn thiện Mẫu làm thêm giờ và tính lại chấm công, rồi thử lại.",
         "floor": "Giờ làm thêm của {employee} ngày {date} thấp hơn mức tối thiểu theo luật: một phần vượt giới hạn tháng và {item} trả quá thấp cho phần đó. Hãy kiểm tra mức của khoản mục lương đó rồi thử lại.",
         "changed": "Số giờ vượt giới hạn làm thêm tháng đã thay đổi sau khi kỳ lương này được xử lý, cho {n} nhân viên: {names}. Hãy xử lý lại những người này, sau đó đóng lại."
+      }
+    },
+    "attendanceDeduction": {
+      "source": "Chấm công",
+      "readOnly": "Các dòng từ chấm công chỉ để xem. Để thay đổi, hãy sửa bản ghi chấm công và xử lý lại.",
+      "daysTitle": "Số phút Đi muộn và Về sớm của từng ngày",
+      "absentDaysTitle": "Các ngày vắng mặt",
+      "date": "Ngày",
+      "lateIn": "Đi muộn",
+      "earlyOut": "Về sớm",
+      "notCounted": "Không tính",
+      "counted": "Được tính",
+      "totalMinutes": "Tổng số phút",
+      "totalDays": "Tổng số ngày",
+      "why": {
+        "exempted": "{n}, nhân viên được miễn",
+        "lateIn": "{n}, không khấu trừ Đi muộn",
+        "earlyOut": "{n}, không khấu trừ Về sớm",
+        "overtime": "{n}, đã trừ vào giờ làm thêm",
+        "leave_AM": "{n}, nghỉ phép buổi sáng đã duyệt",
+        "leave_PM": "{n}, nghỉ phép buổi chiều đã duyệt",
+        "leave_hourly": "{n}, nghỉ phép theo giờ đã duyệt",
+        "leave_full_day": "{n}, nghỉ phép cả ngày đã duyệt",
+        "leave_several": "{n}, nghỉ phép đã duyệt"
+      },
+      "refusal": {
+        "itemUnavailable": "Khoản khấu trừ chấm công của {employee} được đặt là {item}, nhưng khoản lương đó đã được lưu trữ hoặc không còn tính được số tiền. Hãy sửa khoản lương, hoặc chọn khoản khác tại Chấm công > Cài đặt > Lịch làm việc, rồi xử lý lại.",
+        "itemCompany": "Khoản khấu trừ chấm công của {employee} được đặt là {item}, nhưng khoản lương đó không dùng được cho [[legalEntity.oneLower]] này. Hãy cho phép sử dụng, hoặc chọn khoản khác tại Chấm công > Cài đặt > Lịch làm việc, rồi xử lý lại.",
+        "itemFormula": "{item} không thể tính khoản khấu trừ chấm công của {employee}. Hãy kiểm tra công thức của khoản lương và các thông tin mà nó đọc, rồi xử lý lại.",
+        "itemAmount": "{item} tính ra số tiền dưới 0 cho khoản khấu trừ chấm công của {employee}. Hãy sửa công thức của khoản lương rồi xử lý lại.",
+        "leaveUnknown": "Nghỉ phép đã duyệt của {employee} ngày {date} không cho biết bao gồm bao nhiêu phần của ngày, nên không thể tính số phút đi muộn hoặc về sớm. Hãy sửa nghỉ phép hoặc chấm công của ngày đó rồi xử lý lại.",
+        "overtimeUnsettled": "Giờ làm thêm của {employee} ngày {date} chưa hoàn tất, nên không biết bao nhiêu phút đi muộn đã được trừ vào đó. Hãy hoàn tất giờ làm thêm đó rồi xử lý lại.",
+        "leaveHidden": "Quyền truy cập của bạn không bao gồm nghỉ phép và lịch làm việc của {employee}, nên không thể tính khoản khấu trừ chấm công. Hãy nhờ người có quyền nhân sự của [[legalEntity.oneLower]] này xử lý bảng lương này."
       }
     }
   },
@@ -18332,7 +18367,7 @@
       "ruleEarly": "Về sớm",
       "recordSwitchLabel": "Ghi lại số phút này",
       "recordSwitchFrom": "ghi từ {date}",
-      "notPayNote": "Những phút này chỉ được ghi vào bản ghi chấm công. Không có phần nào của bảng lương đọc chúng, nên không phiếu lương nào bị trừ vì chúng. Để chúng ảnh hưởng đến lương của ai đó là một quyết định riêng, với so sánh trước và sau của riêng nó.",
+      "notPayNote": "Những phút đã ghi này chỉ nằm trên bản ghi chấm công, nên không phiếu lương nào bị trừ vì chúng. Khấu trừ lương bên dưới dùng số phút Đi muộn và Về sớm thực tế.",
       "otEarlyTitle": "Tăng ca trước ca",
       "otEarlyHint": "Thời gian chấm công trước giờ bắt đầu có được tính là tăng ca hay không. Không có bước phê duyệt nào phía sau: khi bật, mọi phút trước ca đều thành tăng ca.",
       "otEarlyLabel": "Tính thời gian chấm công trước giờ bắt đầu là tăng ca",
@@ -48923,6 +48958,71 @@
     "limitStarts": "Giới hạn đã lưu bắt đầu từ kỳ chốt làm thêm giờ đầu tiên bắt đầu sau khi bạn lưu. Các kỳ đang chạy và bảng lương đã đóng giữ nguyên quy tắc ban đầu.",
     "limitItemRefused": "{item} không thể nhận giờ làm thêm vượt mức tối đa cho: {names}. Khoản mục lương phải tính tiền theo giờ hoặc ngày, hoặc là khoản mục Làm thêm giờ có Mã công thức, và có cùng cài đặt EPF, SOCSO và PCB như làm thêm giờ.",
     "limitItemDayLength": "{item} tính tiền theo ngày, nhưng một Mẫu làm thêm giờ đang hoạt động không cho biết một ngày làm việc có bao nhiêu phút, cho: {names}. Hãy chọn khoản mục lương tính theo giờ, hoặc hoàn thiện Mẫu làm thêm giờ trước."
+  },
+  "attendancePayrollDeduction": {
+    "standardNote": "Đây là nhóm Tiêu chuẩn. Nhóm này cũng áp dụng cho mọi nhân viên không có Nhóm lịch làm việc.",
+    "title": "Khấu trừ lương",
+    "lawNote": "Hãy kiểm tra các khoản khấu trừ này theo luật lao động trước khi bật.",
+    "notPayable": "Hiện không thể khấu trừ. Bảng lương trong bản cài đặt này không đưa giao dịch một lần vào phiếu lương, nên không thể bật khấu trừ tại đây.",
+    "item": "Khoản lương khấu trừ",
+    "itemNone": "Không khấu trừ",
+    "itemHint": "Chỉ liệt kê các khoản khấu trừ có thể tính số tiền từ số phút. Để trống nếu không khấu trừ.",
+    "method": "Cách khấu trừ",
+    "methods": {
+      "late_in": "Chỉ Đi muộn",
+      "early_out": "Chỉ Về sớm",
+      "late_in_early_out": "Đi muộn + Về sớm"
+    },
+    "methodHints": {
+      "late_in": "Khấu trừ tổng số phút Đi muộn.",
+      "early_out": "Khấu trừ tổng số phút Về sớm.",
+      "late_in_early_out": "Cộng cả hai. Ví dụ: 15 + 20 = 35 phút."
+    },
+    "notTwice": "Những phút sau không bị khấu trừ: phút được nghỉ phép đã duyệt bao gồm, phút đi muộn đã trừ vào giờ làm thêm, và phút của nhân viên được miễn. Nhân viên hưởng lương theo giờ không bị khấu trừ.",
+    "absentTitle": "Khấu trừ vắng mặt",
+    "absentOn": "Trừ lương khi vắng mặt",
+    "absentHint": "Mặc định không chọn. Ngày làm việc không có chấm công và không có nghỉ phép đã duyệt được tính là Vắng mặt.",
+    "absentItem": "Khoản lương khấu trừ vắng mặt",
+    "absentChoose": "Chọn khoản lương",
+    "absentItemHint": "Chỉ liệt kê các khoản khấu trừ có thể tính số tiền từ số ngày.",
+    "absentPolicy": "Nếu Chính sách bảng lương đã khấu trừ ngày vắng mặt, khoản đó tiếp tục và không thêm Khấu trừ vắng mặt. Nhân viên hưởng lương theo ngày hoặc theo giờ không có Khấu trừ vắng mặt.",
+    "yes": "Có",
+    "no": "Không",
+    "startTitle": "Ngày bắt đầu",
+    "from": "Áp dụng từ",
+    "fromHint": "Hôm nay hoặc sau đó. Chấm công trước ngày này không bị khấu trừ bởi các cài đặt này.",
+    "running": "Cài đặt đã lưu bắt đầu từ {date}. Thay đổi bắt đầu từ ngày ở trên.",
+    "whenNote": "Khoản khấu trừ được ghi khi xử lý bảng lương tháng thường kỳ. Chấm công ghi nhận sau đó chưa được tính cho đến khi bảng lương được xử lý lại. Bảng lương đã đóng không bao giờ thay đổi.",
+    "history": "Các cài đặt đã lưu",
+    "historyNone": "Chưa lưu gì, nên không khấu trừ gì.",
+    "savedOn": "Lưu ngày {date}",
+    "states": {
+      "current": "Đang hiệu lực",
+      "scheduled": "Bắt đầu sau",
+      "earlier": "Trước đó",
+      "replaced": "Đã thay trước khi bắt đầu"
+    },
+    "limited": "{item} (chỉ một số [[legalEntity.otherLower]])",
+    "limitedHint": "Khoản lương chỉ dành cho một số [[legalEntity.otherLower]] sẽ làm dừng xử lý bảng lương nếu Nhóm lịch làm việc này có nhân viên của [[legalEntity.oneLower]] khác.",
+    "leftOut": "{n, plural, other {# khoản khấu trừ không được liệt kê}}",
+    "leftOutMinutes": "Các khoản này không thể tính số tiền từ số phút. Để dùng, hãy đặt công thức đọc số phút trong Khoản lương.",
+    "leftOutAbsent": "Các khoản này không thể tính số tiền từ số ngày. Để dùng, hãy đặt mức cho mỗi ngày hoặc công thức đọc số ngày trong Khoản lương.",
+    "problemArchived": "{item} đã được lưu trữ. Việc xử lý bảng lương của nhân viên có khoản khấu trừ này sẽ dừng cho đến khi bạn chọn khoản lương khác.",
+    "problemAmount": "{item} không còn tính được số tiền. Việc xử lý bảng lương của nhân viên có khoản khấu trừ này sẽ dừng cho đến khi khoản lương được sửa hoặc bạn chọn khoản khác.",
+    "errors": {
+      "changed": "Có người đã lưu cài đặt khấu trừ này khi bạn đang mở. Cài đặt đã lưu hiện được hiển thị. Hãy kiểm tra và thực hiện lại thay đổi.",
+      "notPayable": "Không thể bật khấu trừ vì Bảng lương trong bản cài đặt này không đưa giao dịch một lần vào phiếu lương.",
+      "method": "Chọn Cách khấu trừ.",
+      "datePast": "Áp dụng từ phải là hôm nay hoặc sau đó.",
+      "dateInvalid": "Nhập ngày Áp dụng từ hợp lệ, không quá 24 tháng tới.",
+      "absentRequired": "Chọn Khoản lương khấu trừ vắng mặt, hoặc bỏ chọn Trừ lương khi vắng mặt.",
+      "notFound": "Không tìm thấy khoản lương. Hãy chọn khoản khác.",
+      "notDeduction": "{item} không phải khoản khấu trừ. Hãy chọn khoản khác.",
+      "reserved": "{item} dành riêng cho bảng lương. Hãy chọn khoản lương khác.",
+      "archived": "{item} đã được lưu trữ. Hãy chọn khoản lương khác.",
+      "noAmountMinutes": "{item} không thể tính số tiền từ số phút. Hãy chọn khoản lương khác.",
+      "noAmountAbsent": "{item} không thể tính số tiền từ số ngày. Hãy chọn khoản lương khác."
+    }
   },
   "attendanceOnBehalf": {
     "requestTitle": "Gửi yêu cầu thay",

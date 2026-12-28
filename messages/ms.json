@@ -9156,6 +9156,7 @@
         "cycleUnavailable": "Kitaran gaji tidak tersedia",
         "dateOutOfPeriod": "Tarikh transaksi berada di luar bulan tempoh gaji yang dipilih.",
         "notDraft": "Proses gaji ini telah ditutup, jadi transaksinya tidak boleh diubah lagi.",
+        "attendanceLineReadOnly": "Baris ini datang daripada kehadiran dan tidak boleh diubah di sini. Betulkan rekod kehadiran, kemudian proses gaji sekali lagi.",
         "kindLabel": {
           "earning": "Pendapatan",
           "deduction": "Potongan",
@@ -10180,7 +10181,8 @@
         "EMPTY_SELECTION": "Tiada pekerja dalam pilihan khusus tergolong dalam [[legalEntity.oneLower]] ini bagi tempoh yang dipilih. Proses seluruh [[legalEntity.oneLower]] tidak dicipta.",
         "INVALID_SELECTION": "Pilihan pekerja sudah lapuk atau di luar [[legalEntity.otherLower]] dan tempoh yang dipilih. Semak pilihan; tiada proses dicipta.",
         "DRAFT_REQUIRES_REGULAR": "Simpan sebagai draf memerlukan kitaran gaji Biasa yang aktif.",
-        "OVERTIME_LIMIT": "Kerja lebih masa melebihi had bulanan tidak boleh dibayar mengikut tetapan semasa"
+        "OVERTIME_LIMIT": "Kerja lebih masa melebihi had bulanan tidak boleh dibayar mengikut tetapan semasa",
+        "ATTENDANCE_DEDUCTION": "Potongan kehadiran tidak dapat dikira"
       },
       "resumeStep1Note": "Anda sedang menyemak draf proses gaji. [[legalEntity.one]], bulan gaji dan kitaran gaji adalah tetap untuk draf ini — teruskan untuk menyemak atau meminda pemilihan pekerja. Untuk menukar bulan atau [[legalEntity.oneLower]], padam draf ini daripada senarai Proses Gaji dan cipta larian baharu.",
       "stepValidation": "Pengesahan Gaji",
@@ -13603,6 +13605,39 @@
         "dayLength": "Kerja lebih masa melebihi had bulanan dibayar di bawah {item}, yang dikira mengikut hari, tetapi Corak Kerja Lebih Masa tidak menyatakan berapa minit dalam satu hari bekerja. Berikan item gaji itu kadar sejam, atau lengkapkan Corak Kerja Lebih Masa dan kira semula kehadiran, kemudian cuba lagi.",
         "floor": "Kerja lebih masa {employee} pada {date} kurang daripada minimum undang-undang: sebahagiannya melebihi had bulanan dan {item} membayar terlalu rendah untuknya. Semak kadar item gaji itu, kemudian cuba lagi.",
         "changed": "Jam yang melebihi had kerja lebih masa bulanan berubah selepas proses ini dijalankan, bagi {n} pekerja: {names}. Proses semula mereka, kemudian tutup semula."
+      }
+    },
+    "attendanceDeduction": {
+      "source": "Kehadiran",
+      "readOnly": "Baris kehadiran adalah baca sahaja. Betulkan rekod kehadiran dan proses sekali lagi untuk mengubahnya.",
+      "daysTitle": "Minit Lewat masuk dan Balik awal bagi setiap tarikh",
+      "absentDaysTitle": "Tarikh tidak hadir",
+      "date": "Tarikh",
+      "lateIn": "Lewat masuk",
+      "earlyOut": "Balik awal",
+      "notCounted": "Tidak dikira",
+      "counted": "Dikira",
+      "totalMinutes": "Jumlah minit",
+      "totalDays": "Jumlah hari",
+      "why": {
+        "exempted": "{n}, pekerja dikecualikan",
+        "lateIn": "{n}, Lewat masuk tidak dipotong",
+        "earlyOut": "{n}, Balik awal tidak dipotong",
+        "overtime": "{n}, sudah ditolak daripada kerja lebih masa",
+        "leave_AM": "{n}, cuti pagi yang diluluskan",
+        "leave_PM": "{n}, cuti petang yang diluluskan",
+        "leave_hourly": "{n}, cuti mengikut jam yang diluluskan",
+        "leave_full_day": "{n}, cuti sehari penuh yang diluluskan",
+        "leave_several": "{n}, cuti yang diluluskan"
+      },
+      "refusal": {
+        "itemUnavailable": "Potongan kehadiran {employee} ditetapkan kepada {item}, tetapi item gaji itu telah diarkibkan atau tidak lagi mengira amaun. Betulkan item gaji, atau pilih yang lain di Kehadiran > Tetapan > Jadual, kemudian proses sekali lagi.",
+        "itemCompany": "Potongan kehadiran {employee} ditetapkan kepada {item}, tetapi item gaji itu tidak tersedia untuk [[legalEntity.oneLower]] ini. Jadikannya tersedia, atau pilih yang lain di Kehadiran > Tetapan > Jadual, kemudian proses sekali lagi.",
+        "itemFormula": "{item} tidak dapat mengira potongan kehadiran {employee}. Semak formula item gaji dan butiran yang dibacanya, kemudian proses sekali lagi.",
+        "itemAmount": "{item} mengira amaun di bawah sifar untuk potongan kehadiran {employee}. Betulkan formula item gaji, kemudian proses sekali lagi.",
+        "leaveUnknown": "Cuti {employee} yang diluluskan pada {date} tidak menyatakan berapa banyak daripada hari itu dilindungi, jadi minit lewat atau awal tidak dapat dikira. Betulkan cuti atau kehadiran hari itu, kemudian proses sekali lagi.",
+        "overtimeUnsettled": "Kerja lebih masa {employee} pada {date} belum selesai, jadi tidak diketahui berapa minit lewat sudah ditolak daripadanya. Lengkapkan kerja lebih masa itu, kemudian proses sekali lagi.",
+        "leaveHidden": "Akses anda tidak merangkumi cuti dan jadual {employee}, jadi potongan kehadiran tidak dapat dikira. Minta seseorang yang mempunyai akses HR kepada [[legalEntity.oneLower]] ini untuk memproses gaji ini."
       }
     }
   },
@@ -18332,7 +18367,7 @@
       "ruleEarly": "Balik awal",
       "recordSwitchLabel": "Rekodkan minit ini",
       "recordSwitchFrom": "direkod mulai {date}",
-      "notPayNote": "Minit ini ditulis pada rekod kehadiran sahaja. Tiada apa-apa dalam penggajian membacanya, jadi tiada slip gaji dikurangkan kerananya. Menjadikannya mempengaruhi gaji seseorang adalah keputusan berasingan, dengan perbandingan sebelum dan selepasnya sendiri.",
+      "notPayNote": "Minit yang direkodkan ini kekal pada rekod kehadiran sahaja, jadi tiada slip gaji dikurangkan kerananya. Potongan Gaji di bawah menggunakan minit Lewat masuk dan Balik awal yang sebenar.",
       "otEarlyTitle": "Kerja lebih masa sebelum syif",
       "otEarlyHint": "Sama ada waktu direkod sebelum waktu mula dikira sebagai kerja lebih masa. Tiada langkah kelulusan di belakangnya: apabila dihidupkan, setiap minit sebelum syif menjadi kerja lebih masa.",
       "otEarlyLabel": "Kira waktu direkod sebelum waktu mula sebagai kerja lebih masa",
@@ -48923,6 +48958,71 @@
     "limitStarts": "Had yang disimpan bermula dengan tempoh tutup kira kerja lebih masa pertama yang bermula selepas anda menyimpan. Tempoh yang sedang berjalan, dan gaji yang telah ditutup, mengekalkan peraturan asalnya.",
     "limitItemRefused": "{item} tidak boleh menerima kerja lebih masa melebihi maksimum bagi: {names}. Item gaji itu mesti mengira jam atau hari, atau menjadi item Kerja Lebih Masa dengan ID Formula, dan mempunyai tetapan KWSP, PERKESO dan PCB yang sama seperti kerja lebih masa.",
     "limitItemDayLength": "{item} dikira mengikut hari, tetapi Corak Kerja Lebih Masa yang aktif tidak menyatakan berapa minit dalam satu hari bekerja, bagi: {names}. Pilih item gaji yang dikira mengikut jam, atau lengkapkan Corak Kerja Lebih Masa dahulu."
+  },
+  "attendancePayrollDeduction": {
+    "standardNote": "Ini ialah kumpulan Standard. Ia juga terpakai kepada setiap pekerja yang tiada Kumpulan Jadual.",
+    "title": "Potongan Gaji",
+    "lawNote": "Pastikan potongan ini disemak dengan undang-undang pekerjaan sebelum anda menghidupkannya.",
+    "notPayable": "Tiada apa-apa boleh dipotong sekarang. Penggajian tidak menambah transaksi sekali ke dalam slip gaji dalam pemasangan ini, jadi potongan tidak boleh dihidupkan di sini.",
+    "item": "Item Gaji Potongan",
+    "itemNone": "Tiada potongan",
+    "itemHint": "Hanya item potongan yang boleh mengira amaun daripada minit disenaraikan. Biarkan kosong untuk tiada potongan.",
+    "method": "Kaedah Potongan",
+    "methods": {
+      "late_in": "Lewat Masuk Sahaja",
+      "early_out": "Balik Awal Sahaja",
+      "late_in_early_out": "Lewat Masuk + Balik Awal"
+    },
+    "methodHints": {
+      "late_in": "Potong jumlah minit Lewat masuk.",
+      "early_out": "Potong jumlah minit Balik awal.",
+      "late_in_early_out": "Campurkan kedua-duanya. Contoh: 15 + 20 = 35 minit."
+    },
+    "notTwice": "Minit berikut tidak dipotong: minit yang dilindungi cuti yang diluluskan, minit lewat yang sudah ditolak daripada kerja lebih masa, dan minit pekerja yang dikecualikan. Pekerja bergaji jam tidak dikenakan potongan.",
+    "absentTitle": "Potongan Tidak Hadir",
+    "absentOn": "Potong Gaji kerana Tidak Hadir",
+    "absentHint": "Tidak ditanda secara lalai. Hari bekerja tanpa rekod masa dan tanpa cuti yang diluluskan dikira sebagai Tidak hadir.",
+    "absentItem": "Item Gaji Potongan Tidak Hadir",
+    "absentChoose": "Pilih item gaji",
+    "absentItemHint": "Hanya item potongan yang boleh mengira amaun daripada hari disenaraikan.",
+    "absentPolicy": "Jika Dasar Gaji sudah memotong hari tidak hadir, potongan itu diteruskan dan tiada Potongan Tidak Hadir ditambah. Pekerja bergaji hari atau jam tidak dikenakan Potongan Tidak Hadir.",
+    "yes": "Ya",
+    "no": "Tidak",
+    "startTitle": "Tarikh mula",
+    "from": "Terpakai mulai",
+    "fromHint": "Hari ini atau kemudian. Kehadiran sebelum tarikh ini tidak dipotong oleh tetapan ini.",
+    "running": "Tetapan yang disimpan bermula pada {date}. Perubahan bermula pada tarikh di atas.",
+    "whenNote": "Potongan ditulis apabila gaji bulanan biasa diproses. Kehadiran yang direkodkan selepas itu tidak termasuk sehingga gaji diproses sekali lagi. Gaji yang telah ditutup tidak pernah berubah.",
+    "history": "Tetapan yang disimpan",
+    "historyNone": "Tiada apa-apa disimpan, jadi tiada apa-apa dipotong.",
+    "savedOn": "Disimpan pada {date}",
+    "states": {
+      "current": "Berkuat kuasa",
+      "scheduled": "Bermula kemudian",
+      "earlier": "Terdahulu",
+      "replaced": "Diganti sebelum bermula"
+    },
+    "limited": "{item} (sebahagian [[legalEntity.otherLower]] sahaja)",
+    "limitedHint": "Item gaji untuk sebahagian [[legalEntity.otherLower]] sahaja akan menghentikan proses gaji bagi pekerja [[legalEntity.oneLower]] lain dalam Kumpulan Jadual ini.",
+    "leftOut": "{n, plural, other {# item potongan tidak disenaraikan}}",
+    "leftOutMinutes": "Item ini tidak boleh mengira amaun daripada minit. Untuk menggunakannya, berikan formula yang membaca bilangan minit dalam Item Gaji.",
+    "leftOutAbsent": "Item ini tidak boleh mengira amaun daripada hari. Untuk menggunakannya, berikan kadar bagi setiap hari atau formula yang membaca bilangan hari dalam Item Gaji.",
+    "problemArchived": "{item} telah diarkibkan. Proses gaji berhenti bagi pekerja dengan potongan ini sehingga anda memilih item gaji lain.",
+    "problemAmount": "{item} tidak lagi mengira amaun. Proses gaji berhenti bagi pekerja dengan potongan ini sehingga item gaji dibetulkan atau anda memilih yang lain.",
+    "errors": {
+      "changed": "Orang lain telah menyimpan tetapan potongan ini semasa anda membukanya. Tetapan yang disimpan kini dipaparkan. Semak dan buat perubahan anda sekali lagi.",
+      "notPayable": "Potongan tidak boleh dihidupkan kerana Penggajian tidak menambah transaksi sekali ke dalam slip gaji dalam pemasangan ini.",
+      "method": "Pilih Kaedah Potongan.",
+      "datePast": "Terpakai mulai mestilah hari ini atau kemudian.",
+      "dateInvalid": "Masukkan tarikh Terpakai mulai yang sah, tidak lebih daripada 24 bulan ke hadapan.",
+      "absentRequired": "Pilih Item Gaji Potongan Tidak Hadir, atau nyahtanda Potong Gaji kerana Tidak Hadir.",
+      "notFound": "Item gaji tidak dijumpai. Pilih yang lain.",
+      "notDeduction": "{item} bukan item potongan. Pilih yang lain.",
+      "reserved": "{item} dikhaskan untuk penggajian sendiri. Pilih item gaji lain.",
+      "archived": "{item} telah diarkibkan. Pilih item gaji lain.",
+      "noAmountMinutes": "{item} tidak boleh mengira amaun daripada minit. Pilih item gaji lain.",
+      "noAmountAbsent": "{item} tidak boleh mengira amaun daripada hari. Pilih item gaji lain."
+    }
   },
   "attendanceOnBehalf": {
     "requestTitle": "Mohon Bagi Pihak",
