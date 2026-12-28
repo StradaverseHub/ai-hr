@@ -90,9 +90,21 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await preview.start();
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
+  // React throws the server's page away and draws it again when the two differ. That is a fault of the page, not of the timing.
+  const redrawn: string[] = [];
+  const note = (text: string) => { if (/hydrat|did(?:n't| not) match/i.test(text)) redrawn.push(text.slice(0, 600)); };
+  page.on('console', (message) => note(message.text()));
+  page.on('pageerror', (error) => note(String(error)));
   const open = async (path: string) => {
     expect((await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
     await page.waitForLoadState('load');
+    // The server's HTML is still moved into its place after `load`. Only once React has taken the part over does it stand still.
+    const part = path.startsWith('/payroll/') ? 'leavers-table' : 'payroll-unpaid-section';
+    await page.waitForFunction((id) => {
+      const found = document.querySelectorAll(`[data-testid="${id}"]`);
+      return found.length === 1 && Object.keys(found[0]).some((key) => key.startsWith('__reactFiber'));
+    }, part);
+    expect(redrawn, `${path} is drawn once`).toEqual([]);
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
   /** The page scrolls inside its frame, so the part the picture is about is brought into it first. */
