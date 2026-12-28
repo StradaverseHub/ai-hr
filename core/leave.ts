@@ -30,6 +30,7 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
 import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
+import { leaveMinimumOf, leaveTypeAllowsDuration, meetsLeaveMinimum, type LeaveDurationSource } from '../lib/leave-durations';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import {
   approversOf,
@@ -604,28 +605,24 @@ export class LeaveMinDaysPerApplicationError extends Error {
 }
 
 /** 0a9934e0 stage 1 — the pure minimum check shared by submission and edit. NULL ⇒ no minimum; Emergency Leave is
- *  exempt. Throws LeaveMinDaysPerApplicationError when the counted days fall short. */
+ *  exempt. Throws LeaveMinDaysPerApplicationError when the application falls short (lib/leave-durations.ts
+ *  `meetsLeaveMinimum`: 54667f1a, a full day on a half-day shift counts as 1 day against a minimum of 1 or less). */
 export function assertMinDaysPerApplication(
-  lt: {
+  lt: LeaveDurationSource & {
     name: string;
     role?: string | null;
     code?: string | null;
-    minDaysPerApplication?: string | number | null;
     customMessages?: Record<string, string> | null;
   },
-  days: number,
+  application: { days: number; duration: LeaveDurationType },
 ): void {
-  if (lt.minDaysPerApplication == null || leaveTypeIs(lt, 'emergency')) return;
-  const min = Number(lt.minDaysPerApplication);
-  if (!Number.isFinite(min) || min <= 0) return;
-  if (days < min) {
-    throw new LeaveMinDaysPerApplicationError({
-      leaveTypeName: lt.name,
-      minDays: min,
-      requestedDays: days,
-      customMessage: lt.customMessages?.minDaysPerApplication || undefined,
-    });
-  }
+  if (leaveTypeIs(lt, 'emergency') || meetsLeaveMinimum(lt, application)) return;
+  throw new LeaveMinDaysPerApplicationError({
+    leaveTypeName: lt.name,
+    minDays: leaveMinimumOf(lt.minDaysPerApplication)!,
+    requestedDays: application.days,
+    customMessage: lt.customMessages?.minDaysPerApplication || undefined,
+  });
 }
 
 // Application Limits (feedback c6ffa725, migration 0335): this leave TYPE sets a maximum number of days an
@@ -975,17 +972,6 @@ export class LeaveOverrideConsentRequiredError extends Error {
     this.minAdvanceDays = detail.minAdvanceDays;
     this.paidDays = detail.paidDays;
     this.unpaidDays = detail.unpaidDays;
-  }
-}
-
-/** Override Leave Application: a `convert_to_emergency` rule is enabled but the tenant has no Emergency
- *  Leave type to convert TO. Refusing loudly is the only safe answer — quietly falling back to the ordinary
- *  refusal would leave HR looking at a rule that is on and doing nothing, which is the config-trap this
- *  panel goes out of its way to avoid elsewhere (the hidden backdating / advance-notice fields for EL). */
-export class LeaveOverrideTargetMissingError extends Error {
-  constructor(targetCode: string) {
-    super(`This leave type's override rule converts to ${targetCode}, but no such leave type is configured.`);
-    this.name = 'LeaveOverrideTargetMissingError';
   }
 }
 
@@ -3346,13 +3332,13 @@ function edgeAwareSpanDays(
 
 /**
  * b19e17cd — may this application carry `halfDayEdge`? Thrown before any day is counted, by submission and edit:
- * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs Second Half ticked
- * on the type, 'last' (morning off) needs First Half and 'both' needs the two; Maternity Leave (a run of whole
- * statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
+ * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs a leave type that allows
+ * Second Half, 'last' (morning off) First Half and 'both' the two (lib/leave-durations.ts); Maternity Leave (a run of
+ * whole statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
  * Then D2: each edge date must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with every one that is not.
  */
 function assertLeaveHalfDayEdgeAllowed(
-  lt: { durations?: unknown; role?: string | null; code?: string | null } | null | undefined,
+  lt: (LeaveDurationSource & { role?: string | null; code?: string | null }) | null | undefined,
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
   durationType: LeaveDurationType,
 ): void {
@@ -3361,8 +3347,7 @@ function assertLeaveHalfDayEdgeAllowed(
     throw new LeaveDurationNotAllowedError();
   }
   if (leaveTypeIs(lt, 'maternity')) throw new LeaveDurationNotAllowedError();
-  const allow = (lt?.durations as string[] | null) ?? [];
-  if (!leaveHalfDayEdgeDays(p).every((half) => allow.includes(half.slot))) throw new LeaveDurationNotAllowedError();
+  if (!leaveHalfDayEdgeDays(p).every((half) => leaveTypeAllowsDuration(lt, half.slot))) throw new LeaveDurationNotAllowedError();
 }
 function assertLeaveHalfDayEdgeCounted(
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
@@ -3753,7 +3738,8 @@ const leaveTypeRequestColumns = {
   allowNegativeBalance: leaveType.allowNegativeBalance,
   maxConsecutiveDays: leaveType.maxConsecutiveDays,
   maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
-  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known.
+  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known. 54667f1a: it also
+  // decides which durations the type allows, with `durations` above (lib/leave-durations.ts).
   minDaysPerApplication: leaveType.minDaysPerApplication,
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
@@ -3905,7 +3891,8 @@ function noticeConversionRule(lt: { code: string; role?: string | null; override
 }
 
 /**
- * The leave type such a rule converts an application into, or undefined when there is none.
+ * The leave type such a rule converts an application into, or undefined when it is not active (`noticeOfferTx` below then
+ * makes no offer).
  *
  * 65f466e2 — THE TARGET IS CONFIGURATION, NOT A CODE THE SOFTWARE ASSUMES. This used to look up `code = 'EMERGENCY'`
  * unconditionally. Production's Emergency Leave type is coded `EL`, so the query returned nothing and every employee who
@@ -3929,6 +3916,24 @@ async function noticeConversionTargetTx(tx: Tx, rule: { targetLeaveTypeId?: stri
 }
 
 /**
+ * 54667f1a — WHAT AN APPLICATION WITH TOO LITTLE NOTICE IS OFFERED: the leave type it may be sent as (HR's tick box
+ * "Offer Emergency Leave when the notice is too short"), or null when nothing is offered and the ordinary refusal stands.
+ * The one answer for submission, the form's preview, the approvers shown beforehand and an application opened again.
+ *
+ * WHEN THE EMERGENCY LEAVE TYPE IS MADE INACTIVE the stored rule stays and offers nothing: the employee reads that the
+ * notice is too short, as on a leave type without the box, and never that a setting they cannot change is wrong. It offers
+ * again once that leave type is active. An offer the employee had on screen when it was made inactive ends the same way.
+ */
+async function noticeOfferTx(
+  tx: Tx,
+  lt: { code: string; role?: string | null; overrideRules: unknown } | undefined,
+  leaveTypeId: string,
+): Promise<LeaveTypeRequestRow | null> {
+  const rule = noticeConversionRule(lt, leaveTypeId);
+  return rule ? ((await noticeConversionTargetTx(tx, rule)) ?? null) : null;
+}
+
+/**
  * c507f512 — why a leave starting on this date would be refused today for WHEN it starts: too long ago, too little
  * notice, or a leave year after this one; null when none of them applies. The refusals requestLeave throws, from the
  * same helpers and in its order, for a form that opens on dates chosen some time ago. Advisory: requestLeave decides.
@@ -3948,8 +3953,7 @@ export async function leaveStartDateRefusalTx(
   const minAdvance = lt.minAdvanceDays ?? null;
   const dayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
   const { given } = await resolveNoticeGivenTx(tx, { ...p, minAdvance, dayType });
-  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt.overrideRules), 'advance_notice_not_met');
-  if (minAdvance != null && given < minAdvance && rule?.action !== 'convert_to_emergency')
+  if (minAdvance != null && given < minAdvance && !(await noticeOfferTx(tx, lt, lt.id)))
     return new LeaveAdvanceNoticeRequiredError(minAdvance, lt.name, undefined, dayType);
   const year = Number(p.startDate.slice(0, 4));
   return year > Number(p.today.slice(0, 4)) ? new LeaveYearNotOpenError(year) : null;
@@ -4294,21 +4298,16 @@ export async function requestLeave(
       //
       // THIS IS 65f466e2, SHIPPED AS A RULE RATHER THAN A BRANCH. Absent a rule — which is every leave type
       // until HR enables one — nothing below this block runs and the refusal is byte-identical to today's.
-      // An enabled `block` rule also lands on that same refusal, deliberately: HR having decided to refuse
-      // and nobody having decided yet must produce the same answer for the employee, and differ only in
-      // what the configuration screen can say about it.
-      const rule = noticeConversionRule(lt, p.leaveTypeId);
-      if (rule) {
+      // An enabled `block` rule also lands on that same refusal, and so does a rule whose Emergency Leave type is not
+      // active (54667f1a, noticeOfferTx).
+      const target = await noticeOfferTx(tx, lt, p.leaveTypeId);
+      if (target) {
         // ROUTE THROUGH THE EXISTING ENGINE. The target type is read with the SAME column shape, so every
         // rule the ordinary path applies is applied to the converted application too — including, crucially,
         // Emergency Leave's own BALANCE DEDUCTION SOURCE. That is the point of 65f466e2 and the reason the
         // conversion must not invent a second path: Emergency is a CATEGORY, not an entitlement, so a
         // converted application still deducts from whatever source HR pointed Emergency Leave at (Annual),
         // exactly as a directly-filed Emergency application does.
-        const target = await noticeConversionTargetTx(tx, rule);
-        // Still a real state, and still loud: the chosen type can be archived after the rule was written.
-        // The message names what was CHOSEN, so HR can see which configuration to repair.
-        if (!target) throw new LeaveOverrideTargetMissingError(rule.targetLeaveTypeId ?? EMERGENCY_LEAVE_CODE);
         // b3a88b4c — a rule may convert into Replacement Leave: nobody reaches it here who could not apply for it directly.
         await followingReplacementLeaveAllowedTx(tx, ctx, target, p.employmentId, p.today ?? todayInKualaLumpur());
         // 7daac043: the notice actually given, in the unit the rule was judged in — the same figure the gate
@@ -4405,16 +4404,16 @@ export async function requestLeave(
       ({ hours, fromTime, toTime } = hourlyLeaveWindow(p));
     }
 
-    // ADR-0048: a non-full-day duration must be enabled on the leave type's allow-list, and confined to a
-    // single day. (full_day is always allowed and keeps the original range path unchanged.)
+    // ADR-0048: a non-full-day duration must be one the leave type allows (54667f1a: its minimum days per application
+    // decides, lib/leave-durations.ts), and confined to a single day. (full_day is always allowed and keeps the original
+    // range path unchanged.)
     if (durationType !== 'full_day') {
-      const allow = (lt?.durations as string[] | null) ?? [];
-      if (!allow.includes(durationType)) throw new LeaveDurationNotAllowedError();
+      if (!leaveTypeAllowsDuration(lt, durationType)) throw new LeaveDurationNotAllowedError();
       if (p.startDate !== p.endDate) {
         throw new Error('Half-day and hourly leave must be a single day (start and end dates must match)');
       }
     }
-    // b19e17cd — a half day on the first or last date: allowed by the type's First/Second Half ticks, on a
+    // b19e17cd — a half day on the first or last date: allowed where the type allows that half, on a
     // multi-day full-day application only (the Emergency decomposition refused it before reaching here).
     const halfDayEdge: LeaveHalfDayEdge | null = p.halfDayEdge ?? null;
     assertLeaveHalfDayEdgeAllowed(lt, { startDate: p.startDate, endDate: p.endDate, halfDayEdge }, durationType);
@@ -4519,7 +4518,7 @@ export async function requestLeave(
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
     // 0a9934e0 stage 1 — Minimum days per application, on the days this application charges (Emergency exempt).
-    if (lt) assertMinDaysPerApplication(lt, days);
+    if (lt) assertMinDaysPerApplication(lt, { days, duration: durationType });
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit-time balance guard. When the leave type
     // has allow_negative_balance=false (the default), reject an application whose days exceed the employee's
@@ -5164,9 +5163,8 @@ export async function previewLeaveDeduction(
     if (lt) {
       const rules = normalizeLeaveOverrideRules(lt.overrideRules);
       const today = p.today ?? todayInKualaLumpur();
-      const advance = resolveLeaveOverrideRule(rules, 'advance_notice_not_met');
       const noticeMin = lt.minAdvanceDays ?? null;
-      if (advance && !isAdmin(ctx) && !leaveTypeIs(lt, 'emergency') && noticeMin != null) {
+      if (noticeMin != null && !isAdmin(ctx) && noticeConversionRule(lt, lt.id)) {
         // 7daac043 — the SAME unit-aware measurement requestLeave makes, from the SAME two sources, behind
         // the SAME guards: no extra query on the calendar reading (every type until an administrator
         // changes one), and none for a backdated start whose notice window is empty either way. `hols` /
@@ -5183,17 +5181,14 @@ export async function previewLeaveDeduction(
           noticeHolidays = await resolveHolidaySet(tx, p.employmentId, today, p.startDate);
         }
         const noticeGiven = noticeDaysGiven(today, p.startDate, noticeDayType, noticeRoster, noticeHolidays, noticeRotation);
-        if (noticeGiven < noticeMin) {
-          let toTypeName: string | null = null;
-          if (advance.action === 'convert_to_emergency') {
-            toTypeName = (await noticeConversionTargetTx(tx, advance))?.name ?? null;
-          }
+        const target = noticeGiven < noticeMin ? await noticeOfferTx(tx, lt, lt.id) : null;
+        if (target) {
           overrides.push({
-            toTypeName,
+            toTypeName: target.name,
             trigger: 'advance_notice_not_met',
-            action: advance.action,
-            consentToken: leaveOverrideConsentToken('advance_notice_not_met', advance.action),
-            needsConsent: leaveOverrideNeedsConsent(advance.action),
+            action: 'convert_to_emergency',
+            consentToken: leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency'),
+            needsConsent: leaveOverrideNeedsConsent('convert_to_emergency'),
             fromTypeName: lt.name ?? null,
             daysInAdvance: noticeGiven,
             minAdvanceDays: noticeMin,
@@ -6131,7 +6126,7 @@ export type LeaveSubmissionFlow = { state: 'dates_needed' } | { state: 'flow'; p
  *
  * It decides nothing of its own. The subject is authorised as requestLeave authorises it; the leave type an application is
  * filed as, and the parts Emergency Leave is split into, come from the functions the submission calls
- * (noticeConversionRule, noticeConversionTargetTx, planEmergencyLeavePartsTx); the levels come from
+ * (noticeOfferTx, planEmergencyLeavePartsTx); the levels come from
  * resolveRequestApprovalChain, requiresApprovalSteps and resolveChainStepsTx, which write the steps. Nothing is stored: the
  * submission works it all out again, and an administrator may have changed a workflow in between.
  *
@@ -6224,14 +6219,13 @@ async function submissionApplicationsTx(
   let filedAs = lt;
   let splits = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
   // Too little notice, where HR's rule files the application as another leave type (requestLeave, trigger 1).
-  const rule = !splits && span && !isAdmin(ctx) && lt.minAdvanceDays != null ? noticeConversionRule(lt, lt.id) : null;
-  if (rule && span) {
-    const minAdvance = lt.minAdvanceDays!;
+  const minAdvance = !splits && !isAdmin(ctx) && noticeConversionRule(lt, lt.id) ? lt.minAdvanceDays : null;
+  if (minAdvance != null && span) {
     const { given } = await resolveNoticeGivenTx(tx, {
       employmentId, startDate: span.startDate, today, minAdvance, dayType: resolveAdvanceNoticeDayType(lt.minAdvanceDayType),
     });
     if (given < minAdvance) {
-      const target = await noticeConversionTargetTx(tx, rule);
+      const target = await noticeOfferTx(tx, lt, lt.id);
       if (!target) return null;
       filedAs = target;
       splits = target.balanceSourceTypeId == null;
@@ -9635,8 +9629,7 @@ async function editLeaveRequestInTransaction(
       }
     }
     if (durationType !== 'full_day') {
-      const allow = (lt.durations as string[] | null) ?? [];
-      if (!allow.includes(durationType)) throw new LeaveDurationNotAllowedError();
+      if (!leaveTypeAllowsDuration(lt, durationType)) throw new LeaveDurationNotAllowedError();
       if (p.startDate !== p.endDate) {
         throw new Error('Half-day and hourly leave must be a single day (start and end dates must match)');
       }
@@ -9714,7 +9707,7 @@ async function editLeaveRequestInTransaction(
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
     // 0a9934e0 stage 1 — the same minimum on an edit, measured on the edited days (Emergency exempt).
-    assertMinDaysPerApplication(lt, days);
+    assertMinDaysPerApplication(lt, { days, duration: durationType });
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit/edit-time balance guard, mirroring the
     // requestLeave check. availableLeaveBalance EXCLUDES this very request (req.id) from its own pending

@@ -4796,7 +4796,6 @@
       "eventQuotaMaxTotalDays": "{typeName} allows at most {maxDays} day(s) over your service. {usedDays} day(s) have already been applied for, so {available} day(s) are left and this application of {days} day(s) cannot be submitted.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
-      "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
       "cancellationCreditBlocked": "This Replacement Leave can't be cancelled: {credits}. A credit that has expired can't be given back.",
       "cancellationCreditExpired": "the credit for the day worked on {workedDate} expired on {expiresOn}",
       "cancellationCreditPaidOut": "the credit for the day worked on {workedDate} was paid out when it expired on {expiresOn}",

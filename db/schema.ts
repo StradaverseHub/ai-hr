@@ -1579,11 +1579,11 @@ export const leaveType = pgTable('leave_type', {
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
-  // ADR-0048: allow-list of duration types this leave type supports, e.g.
-  // ["full_day","half_day_am","half_day_pm","hourly"]. null ⇒ full-day-only (preserves existing types).
-  // requestLeave rejects a chosen duration not in this list.
+  // ADR-0048: the durations this leave type supports besides full days, e.g. ["half_day_am","half_day_pm","hourly"]; null ⇒
+  // full days only. 54667f1a: NOT A SETTING ANY MORE. minDaysPerApplication decides the durations, and every save of it writes
+  // them here, for the build before this one. Read in lib/leave-durations.ts and nowhere else; ask that module.
   durations: jsonb('durations').$type<string[]>(),
-  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in the Allowed durations card: a full-day
+  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in Leave Duration Calculation: a full-day
   // application on a half-day shift deducts 1 day instead of 0.5. Either this or company.leaveHalfDayFullDeduction is
   // enough. Read for a working-day type only (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
   halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
@@ -2080,6 +2080,9 @@ export const leaveType = pgTable('leave_type', {
   //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
   //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
   //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  //     54667f1a (migration 10950): it also decides which durations the type allows (lib/leave-durations.ts). No column
+  //     default on purpose: every writer that creates a leave type states 1, so the build before this one, which reads the two
+  //     columns as separate settings, never creates a type whose half days it would refuse.
   minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The

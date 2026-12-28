@@ -34,7 +34,6 @@ import {
   LeaveDocumentSizeError,
   UnpaidConsentRequiredError,
   LeaveOverrideConsentRequiredError,
-  LeaveOverrideTargetMissingError,
   HourlyLeaveTimeRangeError,
   LeaveNoDaysInRangeError,
   LeaveHalfDayEdgeNotWorkingDayError,
@@ -436,10 +435,6 @@ export async function localizeLeaveError(
       ? t('overrideConsentRequiredConvert', { typeName: e.toTypeName ?? '', fromTypeName: e.fromTypeName ?? name ?? '' })
       : t('overrideConsentRequiredSplit', { paid: e.paidDays ?? 0, unpaid: e.unpaidDays ?? 0 });
   }
-  // A conversion rule is enabled but there is no Emergency Leave type to convert TO. Refused loudly rather
-  // than quietly falling back to the ordinary refusal, so HR is not left looking at a rule that is on and
-  // doing nothing.
-  if (e instanceof LeaveOverrideTargetMissingError) return t('overrideTargetMissing');
   // Partial Leave Approval (0131): a manager rejected a leave date without a reason. Localized so the
   // approvals inbox shows the translated mandatory-reason message, not the raw English Error string.
   if (e instanceof MissingRejectReasonError) return t('rejectReasonRequired');

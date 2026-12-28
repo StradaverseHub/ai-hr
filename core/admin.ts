@@ -52,7 +52,6 @@ import {
   // `MAX_SERVICE_BANDS` left this file's import list with it: they were only ever used INSIDE the
   // validator, and an unused import of the constant is how a second literal creeps back in.
   validateServiceBands,
-  LEAVE_DURATION_TYPES,
   todayInKualaLumpur,
   STATUTORY_APPLY_CODES,
   // Edit Leave Type Code (a7194511): EMERGENCY joins the statutory codes as a LOCKED code — its literal
@@ -65,7 +64,6 @@ import {
   leaveTypeIs,
   type AccrualConfig,
   type DayTypeInclusion,
-  type LeaveDurationType,
   type LeaveEligibility,
   type ProbationEligibility,
   PROBATION_ELIGIBILITY_VALUES,
@@ -158,6 +156,9 @@ import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave
 import { copyEntitlementTablesTx } from './entitlement-template';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, followsReplacementCredit } from './replacement-leave-link';
+// 54667f1a — the minimum days per application decides the durations; the Emergency Leave box of Minimum Advance Notice.
+import { leaveDurationRuleOf, leaveMinimumOf, NEW_LEAVE_TYPE_MINIMUM, storedDurationsFor } from '../lib/leave-durations';
+import { activeEmergencyTypeOf, LeaveEmergencyOfferError, withEmergencyLeaveOffer } from '../lib/leave-emergency-offer';
 // ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
 import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
 import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
@@ -903,6 +904,8 @@ export async function createLeaveType(
         // approved leave SWITCHED OFF, as the reporter asked. The column default already says false; written
         // out here so this writer's intent does not depend on a default somebody may one day change.
         employeeCancelApproved: false,
+        // 54667f1a (D8) — a new type starts with a minimum of 1 day, so it allows full days only (lib/leave-durations.ts).
+        minDaysPerApplication: NEW_LEAVE_TYPE_MINIMUM,
         yearCycleOverride: newTypeCycle,
         ...(active ? {} : { archivedAt: sql`now()` }),
       })
@@ -3533,14 +3536,24 @@ export async function setCompanySharedLabels(_ctx: SessionContext, _p: {companyI
  * Records who restricted a type via a before/after event (substrate discipline) — hence the
  * read-before-write SELECT inside the tx.
  */
-/** ADR-0048: normalise the allowed-durations allow-list. undefined ⇒ untouched; an array is filtered to
- *  the known set; empty or full-day-only ⇒ null (full-day-only, the clean default). */
-function cleanDurations(d: LeaveDurationType[] | null | undefined): LeaveDurationType[] | null | undefined {
-  if (d === undefined) return undefined;
-  if (d == null) return null;
-  const set = new Set(d.filter((x): x is LeaveDurationType => LEAVE_DURATION_TYPES.includes(x)));
-  set.delete('full_day'); // full_day is always available; storing only it is the same as null
-  return set.size === 0 ? null : [...set];
+/** 54667f1a: what the Emergency Leave box writes, or nothing when the box did not change. Read in the save's transaction, under
+ *  the lock that making a leave type active or inactive takes too. */
+async function emergencyLeaveOfferTx(
+  tx: Tx,
+  before: { role: string | null; code: string; overrideRules: unknown },
+  offer: boolean,
+): Promise<{ overrideRules: LeaveOverrideRule[] | null } | undefined> {
+  if (leaveTypeIs(before, 'emergency')) throw new LeaveEmergencyOfferError('emergencyItself');
+  const emergency = activeEmergencyTypeOf(
+    await tx
+      .select({ id: leaveType.id, role: leaveType.role, code: leaveType.code })
+      .from(leaveType)
+      .where(and(isNull(leaveType.archivedAt), or(eq(leaveType.role, 'emergency'), isNull(leaveType.role)))),
+  );
+  if (!emergency) throw new LeaveEmergencyOfferError('noEmergencyType');
+  const stored = normalizeLeaveOverrideRules(before.overrideRules);
+  const next = withEmergencyLeaveOffer(stored, emergency.id, offer);
+  return next === stored ? undefined : { overrideRules: next.length > 0 ? next : null };
 }
 
 /** Day Type Inclusion (feedback ef6d7146): normalise the five-toggle re-inclusion vector. undefined ⇒
@@ -3795,7 +3808,6 @@ export async function updateLeaveType(
     // posted alongside the eligibility sub-form. null ⇒ clear (no restriction); 'confirmed_only' /
     // 'probation_only' set the rule. Validated against the closed set (the DB CHECK is defence-in-depth).
     probationEligibility?: ProbationEligibility | null;
-    durations?: LeaveDurationType[] | null;
     // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts", its OWN tri-state (undefined = column untouched). Read by
     // core/leave.ts for a type that counts working days; stored, and without effect, for one that counts calendar days.
     halfShiftFullDeduction?: boolean;
@@ -3848,6 +3860,8 @@ export async function updateLeaveType(
     // 0a9934e0 stage 1 (migration 10170) — Minimum days per application. OWN tri-state: undefined ⇒ column
     // untouched; null ⇒ no minimum; a figure ⇒ at least 0.5 and a multiple of 0.5 (the DB CHECK restates it).
     // A maximum consecutive figure below the minimum is refused, whichever of the two this save changes.
+    // 54667f1a: it also decides which durations the type allows (lib/leave-durations.ts), so this save writes them too.
+    // The durations are not a setting of their own any more, and there is no other way to save them.
     minDaysPerApplication?: number | null;
     // 0a9934e0 stage 1 — Leave Duration Calculation: HR may now choose how this type counts days. OWN
     // tri-state (undefined ⇒ untouched). Refused once any application of the type exists, because cancelling part
@@ -3936,6 +3950,11 @@ export async function updateLeaveType(
     // against the closed trigger/action vocabulary AND against "at most one enabled action per trigger",
     // because two enabled actions for one trigger is a contradiction rather than a precedence question.
     overrideRules?: LeaveOverrideRule[] | null;
+    /** 54667f1a: the tick box "Offer Emergency Leave when the notice is too short" in Minimum Advance Notice. OWN tri-state
+     *  (undefined ⇒ the rules stay as stored). It is one of the rules above, stored as it always was, with the
+     *  organisation's active Emergency Leave type as its target; the rules of the other trigger are not touched. Refused on
+     *  Emergency Leave itself and while there is no active Emergency Leave type (lib/leave-emergency-offer.ts). */
+    offerEmergencyLeave?: boolean;
     // Configurable Negative Leave Balance Validation (feedback 0ef0defd): whether employees may SUBMIT/EDIT a
     // leave application of this type that exceeds their available balance. OWN tri-state (undefined =
     // allow_negative_balance column untouched), mirroring duplicateApplicationPolicy — its own "Allow Negative
@@ -4041,8 +4060,6 @@ export async function updateLeaveType(
   }
   const touchEligibility = p.eligibility !== undefined;
   const nextEligibility = touchEligibility ? cleanEligibility(p.eligibility) : undefined;
-  const touchDurations = p.durations !== undefined;
-  const nextDurations = cleanDurations(p.durations);
 
   // Doc-config validation (kept minimal — the fields are a fixed, closed set).
   const touchDoc =
@@ -4243,7 +4260,7 @@ export async function updateLeaveType(
     p.maxDaysPerLeaveYear != null &&
     (!Number.isFinite(p.maxDaysPerLeaveYear) || p.maxDaysPerLeaveYear <= 0 || p.maxDaysPerLeaveYear > 9999)
   ) {
-    throw new Error('“Maximum application per leave year” must be greater than 0 and no more than 9999 days.');
+    throw new Error('“Maximum days per leave year” must be greater than 0 and no more than 9999 days.');
   }
   // ad9cb5c5: mirrors migration 0352's vocabulary CHECK. Validated rather than silently coerced — an
   // unrecognised period would fall back to leave_year at read time, so accepting it here would store a
@@ -4480,6 +4497,8 @@ export async function updateLeaveType(
         eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Duplicate Leave Application Restriction (d5e51c34): selected for the before/after audit diff.
         duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
+        // 54667f1a: the stored rules the Emergency Leave box is one of, and the audit diff.
+        overrideRules: leaveType.overrideRules,
         // Configurable Negative Leave Balance Validation (0ef0defd): selected for the before/after audit diff.
         allowNegativeBalance: leaveType.allowNegativeBalance,
         maxNegativeBalance: leaveType.maxNegativeBalance,
@@ -4760,6 +4779,17 @@ export async function updateLeaveType(
         throw new Error('“Maximum consecutive leave” cannot be less than “Minimum days per application”.');
       }
     }
+    // 54667f1a — the minimum decides the durations, so they are written with it: the build before this one reads the column,
+    // and offers the same choices after a code rollback. A leave type that kept durations its minimum does not stand for
+    // (migration 10950 left it) keeps them while its minimum is saved unchanged; another minimum brings it onto the table.
+    const keepsDurations = !!before && !leaveDurationRuleOf(before).followsMinimum
+      && leaveMinimumOf(before.minDaysPerApplication) === (nextMinDays ?? null);
+    const nextDurations = touchMinDays && !keepsDurations ? storedDurationsFor(nextMinDays) : undefined;
+    // 54667f1a — the Emergency Leave box, decided under the lock on what is stored: which type it leads to, and whether the
+    // box may be saved at all.
+    const emergencyOffer = p.offerEmergencyLeave !== undefined && before
+      ? await emergencyLeaveOfferTx(tx, before, p.offerEmergencyLeave)
+      : undefined;
     // 0a9934e0 stage 1 — the counting rule locks once the type has any application (one indexed EXISTS).
     if (touchCounting && before && p.counting !== before.counting) {
       const [used] = await tx.select({ id: leaveRequest.id }).from(leaveRequest)
@@ -4780,7 +4810,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(codeSet);
     mergeLeaveTypeUpdateValues((touchEligibility ? { eligibility: nextEligibility } : {}));
     mergeLeaveTypeUpdateValues(probationSet);
-    mergeLeaveTypeUpdateValues((touchDurations ? { durations: nextDurations } : {}));
+    mergeLeaveTypeUpdateValues((nextDurations !== undefined ? { durations: nextDurations } : {}));
     mergeLeaveTypeUpdateValues((touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction } : {}));
     mergeLeaveTypeUpdateValues((approvalWorkflow ? { approvalTemplateId: approvalWorkflow.after?.id ?? null } : {}));
     mergeLeaveTypeUpdateValues(docSet);
@@ -4801,6 +4831,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchCustomMessages ? { customMessages: nextCustomMessages } : {}));
     mergeLeaveTypeUpdateValues(dayTypeInclusionSet);
     mergeLeaveTypeUpdateValues(overrideRulesSet);
+    mergeLeaveTypeUpdateValues(emergencyOffer ?? {});
     mergeLeaveTypeUpdateValues(leaveUnitSet);
     mergeLeaveTypeUpdateValues((deferredA2cJobId ? { pendingYearCycleJobId: deferredA2cJobId } : touchYearCycle ? { ...yearCycleSet, pendingYearCycleJobId: null } : {}));
     // r299 (3de1453a): the Annual Leave switch's patch — empty unless the role actually moves.
@@ -4874,6 +4905,7 @@ export async function updateLeaveType(
           ...(touchPaid ? { paid: before?.paid ?? null } : {}),
           ...(aiMarkRaised ? { aiSensitive: false } : {}),
           ...(touchDuplicatePolicy ? { duplicateApplicationPolicy: before?.duplicateApplicationPolicy ?? null } : {}),
+          ...(touchOverrideRules || emergencyOffer ? { overrideRules: before?.overrideRules ?? null } : {}),
           ...(touchNegativeBalance
             ? {
                 allowNegativeBalance: before?.allowNegativeBalance ?? null,
@@ -4940,7 +4972,7 @@ export async function updateLeaveType(
           // Edit Leave Type Code (a7194511): the persisted new code (only present when it changed).
           ...(codeChanged ? { code: normalizedNewCode } : {}),
           eligibility: touchEligibility ? nextEligibility : (before?.eligibility ?? null),
-          durations: touchDurations ? nextDurations : (before?.durations ?? null),
+          durations: nextDurations !== undefined ? nextDurations : (before?.durations ?? null),
           ...(touchDoc
             ? {
                 requiresDocument: p.requiresDocument ?? before?.requiresDocument ?? null,
@@ -4956,6 +4988,7 @@ export async function updateLeaveType(
           ...(touchDuplicatePolicy
             ? { duplicateApplicationPolicy: p.duplicateApplicationPolicy ?? before?.duplicateApplicationPolicy ?? null }
             : {}),
+          ...(touchOverrideRules || emergencyOffer ? { overrideRules: { ...overrideRulesSet, ...emergencyOffer }.overrideRules ?? null } : {}),
           ...(touchNegativeBalance
             ? {
                 allowNegativeBalance: p.allowNegativeBalance ?? before?.allowNegativeBalance ?? null,

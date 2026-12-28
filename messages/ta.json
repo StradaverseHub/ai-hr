@@ -4796,7 +4796,6 @@
       "eventQuotaMaxTotalDays": "{typeName} உங்கள் பணிக்காலத்தில் அதிகபட்சம் {maxDays} நாட்கள் அனுமதிக்கிறது. ஏற்கனவே {usedDays} நாள் விண்ணப்பிக்கப்பட்டுள்ளது, எனவே {available} நாள் மட்டுமே மீதம்; இந்த {days} நாள் விண்ணப்பத்தைச் சமர்ப்பிக்க முடியாது.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
-      "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
       "cancellationCreditBlocked": "இந்த மாற்று விடுப்பை ரத்து செய்ய முடியாது: {credits}. காலாவதியான வரவைத் திருப்பித் தர முடியாது.",
       "cancellationCreditExpired": "{workedDate} அன்று வேலை செய்த நாளுக்கான வரவு {expiresOn} அன்று காலாவதியானது",
       "cancellationCreditPaidOut": "{workedDate} அன்று வேலை செய்த நாளுக்கான வரவு {expiresOn} அன்று காலாவதியானபோது பணமாக்கப்பட்டது",

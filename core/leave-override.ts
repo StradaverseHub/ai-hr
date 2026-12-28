@@ -145,7 +145,7 @@ export function normalizeLeaveOverrideRules(v: unknown): LeaveOverrideRule[] {
     // the code lookup" (today's behaviour). A malformed target must never become a conversion into some
     // OTHER leave type; null is the safe landing, exactly as an unrecognised trigger is simply not a rule.
     // The id is NOT verified to exist here — this function is pure and has no database. The engine
-    // resolves it and raises LeaveOverrideTargetMissingError if it has since been archived or deleted.
+    // resolves it and makes no offer while that leave type is archived or deleted (54667f1a, noticeOfferTx).
     // THE KEY IS OMITTED WHEN THERE IS NO TARGET, not stored as null. This column is written back
     // wholesale on every save, so emitting `targetLeaveTypeId: null` would add a key to every existing
     // rule the first time anything is saved — a data change nobody asked for, on a JSONB column whose

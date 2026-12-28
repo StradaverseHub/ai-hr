@@ -25,6 +25,7 @@
 import { roundingBandErrors } from './leave-compute';
 import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
 import { normalizeLeaveOverrideRules, resolveLeaveOverrideRule } from './leave-override';
+import { leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 
 /** `applicationLimits` is Application Limits (0a9934e0; on Application Rules since 565e61c4), where the minimum and the maximums are edited. */
@@ -177,15 +178,16 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   if (min != null && yearLimit != null && yearLimit > 0 && yearLimit < min) {
     out.push({ code: 'minDaysAboveYearLimit', severity: 'warning', step: 'applicationLimits' });
   }
-  // A half-day application counts half a day, so a minimum above 0.5 refuses every one: Step 1's own warning
-  // (`step1Rules.halfDayWarning`), restated here.
-  if (min != null && min > 0.5 && (r.durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm')) {
+  // A half-day application counts half a day, so a minimum above 0.5 refuses every one. 54667f1a: the minimum decides the
+  // durations, so this and the next one can only stand on a leave type that kept its own (lib/leave-durations.ts).
+  const allowed = leaveDurationRuleOf(r).durations;
+  if (min != null && min > 0.5 && (allowed.includes('half_day_am') || allowed.includes('half_day_pm'))) {
     out.push({ code: 'minDaysRefusesHalfDay', severity: 'warning', step: 'applicationLimits' });
   }
   // PR 575 — an hourly application counts its hours over the standard 8-hour day (`hourlyLeaveDays`), on one date. A
   // minimum above one day asks for an hourly application longer than a working day: possible (up to 24 hours), so a
   // warning only. A minimum of one day or less is a lower bound on the hours, a setting HR may want.
-  if (min != null && min > 1 && (r.durations ?? []).includes('hourly')) {
+  if (min != null && min > 1 && allowed.includes('hourly')) {
     out.push({ code: 'minDaysRefusesHourly', severity: 'warning', step: 'applicationLimits' });
   }
   // PR 575 — the submit guard (core/leave.ts) lets an application past a short balance or quota only by an enabled

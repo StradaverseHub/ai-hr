@@ -4796,7 +4796,6 @@
       "eventQuotaMaxTotalDays": "{typeName} 在服务期内最多可休 {maxDays} 天。已申请 {usedDays} 天，仅剩 {available} 天，因此无法提交这次 {days} 天的申请。",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
-      "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
       "cancellationCreditBlocked": "此补休假无法取消：{credits}。已到期的额度无法退回。",
       "cancellationCreditExpired": "{workedDate} 工作日的额度已于 {expiresOn} 到期",
       "cancellationCreditPaidOut": "{workedDate} 工作日的额度已于 {expiresOn} 到期时折现",

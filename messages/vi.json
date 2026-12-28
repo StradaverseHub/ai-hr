@@ -4796,7 +4796,6 @@
       "eventQuotaMaxTotalDays": "{typeName} cho phép tối đa {maxDays} ngày trong thời gian làm việc của bạn. Đã có {usedDays} ngày được đăng ký nên chỉ còn {available} ngày, và không thể nộp đơn {days} ngày này.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
-      "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
       "cancellationCreditBlocked": "Không thể hủy đơn Nghỉ bù này: {credits}. Tín dụng đã hết hạn không thể hoàn lại.",
       "cancellationCreditExpired": "tín dụng cho ngày làm việc {workedDate} đã hết hạn vào {expiresOn}",
       "cancellationCreditPaidOut": "tín dụng cho ngày làm việc {workedDate} đã được trả thành tiền khi hết hạn vào {expiresOn}",

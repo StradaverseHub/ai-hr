@@ -159,6 +159,7 @@ import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
+import { allowedLeaveDurations } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
@@ -2080,7 +2081,10 @@ export function listLeaveTypes(
         // b3a88b4c — "Follow RL Credit" as saved. Whether it is in force also needs the add-on
         // (core/replacement-leave-link.ts followsReplacementCredit); never branch on this value alone.
         followReplacementCredit: leaveType.followReplacementCredit,
+        // 54667f1a — answered below as the durations the type allows (lib/leave-durations.ts), which its minimum decides;
+        // the minimum itself is not sent on.
         durations: leaveType.durations,
+        minDaysPerApplication: leaveType.minDaysPerApplication,
         archivedAt: leaveType.archivedAt,
         // a32e894e revision 4 — whether a leave type may be deleted is asked of the server for ONE type, when its Delete
         // is pressed (core/leave-type-delete.ts), so this list no longer carries `inUse` and what a delete would take.
@@ -2107,8 +2111,9 @@ export function listLeaveTypes(
     // arbitrary and can change as rows are updated. So this is strictly more deterministic for every
     // caller, including listVisibleLeaveTypes, which filters this same projection.
     return rows
-      .map(({ i18n, reasonShown, tickedReasonIds, ...r }) => ({
+      .map(({ i18n, reasonShown, tickedReasonIds, minDaysPerApplication, durations, ...r }) => ({
         ...r,
+        durations: allowedLeaveDurations({ minDaysPerApplication, durations }),
         reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, reasonShown, tickedReasonIds }),
         name: pickName(r.name, i18n, opts.locale),
       }))
@@ -2249,10 +2254,10 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
 /**
  * 0a9934e0 stage 1 — each leave type's Minimum days per application and whether any application of it exists, for the
  * Leave types panel's Step 1 only. One statement for the tenant (row security scopes it); the EXISTS stops at the
- * first request. NOT a column of listLeaveTypes, for the same reason as the category above: that projection feeds
+ * first request. NOT in what listLeaveTypes answers, for the same reason as the category above: that list feeds
  * employee screens, the mobile app and the AI context, and these two only drive this admin panel (the minimum is
- * enforced in core/leave.ts from its own read; the application flag locks the Leave Duration Calculation choice,
- * which updateLeaveType refuses on its own as well).
+ * enforced in core/leave.ts from its own read, and the list carries only the durations it decides (54667f1a); the
+ * application flag locks the Leave Duration Calculation choice, which updateLeaveType refuses on its own as well).
  *
  * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts". The company setting beside it (Half-day
  * deduction) comes with the page's own read of the companies (a708233b).
@@ -2484,7 +2489,9 @@ const ELIGIBLE_LEAVE_TYPE_FIELDS = {
           // Feedback 9d8cf621: the apply-time custom message (applyNotice key) is read off this JSONB to show
           // the HR-authored notice under the leave-type select on the /me apply form.
           customMessages: leaveType.customMessages,
+          // 54667f1a — the two behind the durations a type allows (lib/leave-durations.ts); the list carries the answer.
           durations: leaveType.durations,
+          minDaysPerApplication: leaveType.minDaysPerApplication,
           archivedAt: leaveType.archivedAt,
           // ad965821 — Balance Deduction Source (cdf9ca48), already projected by listLeaveTypes at the top
           // of this file. The /leave Request Leave option maps it into LeaveTypeOption.borrowsBalance, which
@@ -2503,8 +2510,9 @@ function eligibleLeaveTypesFrom(types: readonly EligibleLeaveTypeRow[], emp: App
     return types
       .filter((t) => mayOfferLeaveType(audience, t, employmentId, emp, today))
       .map(
-        ({ i18n, eligibility, probationEligibility, role, followReplacementCredit, ...r }) => ({
+        ({ i18n, eligibility, probationEligibility, role, followReplacementCredit, minDaysPerApplication, durations, ...r }) => ({
           ...r,
+          durations: allowedLeaveDurations({ minDaysPerApplication, durations }),
           name: pickName(r.name, i18n, locale),
         }),
       );

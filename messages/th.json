@@ -4796,7 +4796,6 @@
       "eventQuotaMaxTotalDays": "{typeName} ให้สูงสุด {maxDays} วันตลอดอายุงานของคุณ ได้ยื่นขอแล้ว {usedDays} วัน จึงเหลือ {available} วัน และไม่สามารถยื่นคำขอ {days} วันนี้ได้",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
-      "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
       "cancellationCreditBlocked": "ไม่สามารถยกเลิกวันลาทดแทนนี้ได้: {credits} เครดิตที่หมดอายุแล้วไม่สามารถคืนได้",
       "cancellationCreditExpired": "เครดิตของวันที่ทำงาน {workedDate} หมดอายุเมื่อ {expiresOn}",
       "cancellationCreditPaidOut": "เครดิตของวันที่ทำงาน {workedDate} ถูกจ่ายเป็นเงินเมื่อหมดอายุ {expiresOn}",
