@@ -56,8 +56,10 @@ const places = (page: Page) => page.evaluate(() => {
   const unsaved = '[data-testid="tab-save-bar"] [aria-live], [data-testid="tab-save-bar"] [aria-live] *, [data-testid^="step-marker-unsaved"]';
   const parts = [...main.querySelectorAll<HTMLElement>('h1,h2,h3,p,legend,fieldset,label,input:not([type="hidden"]),select,button,a,li,nav,section,form,[data-testid]')].filter((el) => !el.matches(unsaved));
   return parts.flatMap((el, i) => {
-    const r = el.getBoundingClientRect();
-    return r.width && r.height ? [`${i} ${el.tagName} ${el.dataset.testid ?? el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 24)}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`] : [];
+    const r = el.getBoundingClientRect(), own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim();
+    // The dot stands inside its heading, after the words, so a heading is measured without its right edge.
+    const box = [r.x, r.y, ...(/^H[1-3]$/.test(el.tagName) ? [] : [r.width]), r.height].map(Math.round);
+    return r.width && r.height ? [`${i} ${el.tagName} ${el.dataset.testid ?? el.getAttribute('name') ?? own.slice(0, 24)}: ${box.join(' ')}`] : [];
   });
 });
 /** How far anything slides sideways, and which of the parts this item adds has words wider than itself. */
