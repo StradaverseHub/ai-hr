@@ -23,6 +23,8 @@ const MAX_CARDS = 8;
  */
 const SCREEN_OF: Readonly<Record<string, AskScreen>> = Object.freeze({
   '/leave': 'leave',
+  // c7655244 — the person's own applications are Leave › Approval Status on the web; /leave/history only redirects there.
+  '/leave/approval-status': 'leaveHistory',
   '/leave/history': 'leaveHistory',
   '/approvals': 'approvals',
   '/me/payslip': 'pay',

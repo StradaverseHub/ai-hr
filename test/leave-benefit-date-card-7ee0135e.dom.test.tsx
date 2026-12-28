@@ -10,7 +10,7 @@ import en from '../messages/en.json';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDateHistoryAnswer, LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import type { LeaveBenefitDatePreview } from '../lib/leave-benefit-date';
-import { comparison, history, inUseNow, nextYearDate, toCome, toComeInUse, wrongDate } from './helpers/leave-benefit-date-preview';
+import { comparison, history, inUseNow, nextYearDate, noDate, toCome, toComeInUse } from './helpers/leave-benefit-date-preview';
 
 const edge = vi.hoisted(() => ({ redraw: vi.fn(), success: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => '/admin/personnel/emp-fictional', useSearchParams: () => new URLSearchParams() }));
@@ -192,16 +192,14 @@ describe('the comparison and the date', () => {
     expect(button()).toBeEnabled();
   });
 
-  it.each([
-    ['2026-06-30', wrongDate('dateBeforeGrade', '2026-06-30'), 'The date cannot be before the current Job Grade started (01-Jul-2026).'],
-    ['2028-01-01', wrongDate('dateTooLate', '2028-01-01'), 'The date cannot be after 31-Dec-2027, the end of the next leave year.'],
-    ['', wrongDate('dateMissing', null), w.refusal.dateMissing],
-  ])('a date that cannot be saved (%s): said once the box is ticked, and Save is off', async (value, answer, said) => {
-    await open({ ask: async (input) => ok(input.benefitOn === undefined ? comparison() : answer) });
-    await changeDate(value);
-    expect(message()).toHaveTextContent(w.notUsed);
+  // 52307561: the two limits of the date are gone, and it can only be changed once the box is ticked
+  // (test/leave-benefit-date-any-date-card-52307561.dom.test.tsx). What is left to refuse is no date at all.
+  it('no date: said, and Save is off', async () => {
+    const { ask } = await open({ ask: async (input) => ok(input.benefitOn === undefined ? comparison() : noDate()) });
     await click(box());
-    expect(message()).toHaveTextContent(said);
+    await changeDate('');
+    expect(ask).toHaveBeenLastCalledWith({ employmentId: 'emp-fictional', benefitOn: '' });
+    expect(message()).toHaveTextContent(w.refusal.dateMissing);
     expect(way('ticked')).toHaveTextContent(w.noComparison);
     expect([reason().disabled, button().disabled]).toEqual([true, true]);
     // The ordinary figures stay readable.
@@ -218,10 +216,11 @@ describe('the comparison and the date', () => {
     expect(message()).toHaveTextContent(w.notUsed);
   });
 
-  it.each(['noEarlierGrade', 'noCurrentGrade', 'earlierGradeNotRecorded', 'employeeLeft'] as const)('%s: the box and the date are off, and the reason is on the card', async (unavailable) => {
-    await open({ ask: async () => ok(comparison({ unavailable, benefitOn: null, ticked: null, set: null })) });
+  // 52307561: the one employee who cannot have a date. One Job Grade, none, or an earlier one not recorded no longer stop it.
+  it('employeeLeft: the box and the date are off, and the reason is on the card', async () => {
+    await open({ ask: async () => ok(comparison({ unavailable: 'employeeLeft', ticked: null, set: null })) });
     expect([box().disabled, date().disabled, button().disabled]).toEqual([true, true, true]);
-    expect(message()).toHaveTextContent(w.refusal[unavailable]);
+    expect(message()).toHaveTextContent(w.refusal.employeeLeft);
   });
 
   it('both ways the same, and a leave type with an earned figure, a legal minimum, a frozen balance and no earlier table', async () => {
@@ -255,7 +254,7 @@ describe('the comparison and the date', () => {
   });
 
   it('a date that cannot be saved has no comparison, so no reason is given for one', async () => {
-    await open({ ask: async () => ok({ ...wrongDate('dateTooLate', '2028-01-01'), notSplit: ['Annual Leave'] }) });
+    await open({ ask: async () => ok({ ...noDate(), notSplit: ['Annual Leave'] }) });
     expect(screen.getByTestId('benefit-effective-notes').textContent!.trim()).toBe(w.changeTables);
   });
 });

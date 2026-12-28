@@ -4,10 +4,20 @@
  * on the server, and the browser never calculates a day.
  */
 
-/** Why the box cannot be used for this employee at all. */
-export type LeaveBenefitDateUnavailable = 'noCurrentGrade' | 'noEarlierGrade' | 'earlierGradeNotRecorded' | 'employeeLeft';
-/** What is wrong with the date itself. */
-export type LeaveBenefitDateIssue = 'dateMissing' | 'dateBeforeGrade' | 'dateTooLate';
+/** Why the box cannot be used for this employee at all. Every current employee can have it (52307561). */
+export type LeaveBenefitDateUnavailable = 'employeeLeft';
+/** What is wrong with the date itself. Any calendar date is accepted, however early or late (52307561). */
+export type LeaveBenefitDateIssue = 'dateMissing';
+/**
+ * Why the date changes nothing in this leave year (52307561). It can be saved all the same, and the card says which it is:
+ *  · `noGrade`, `oneGrade` — there is no Job Grade, or there has only been one: true for whatever date is entered;
+ *  · `beforeLeaveYear`, `beforeJoining` — today's table already counts for the whole of the year, or from the first day;
+ *  · `earlierGradeNotRecorded` — the Job Grade held just before the date is not known, so neither is its table;
+ *  · `sameDays` — both tables give the same.
+ */
+export type LeaveBenefitDateNoDifference = 'noGrade' | 'oneGrade' | 'beforeLeaveYear' | 'beforeJoining' | 'earlierGradeNotRecorded' | 'sameDays';
+/** What leave follows without a tick, in the words of the card. */
+export type LeaveBenefitDateReference = 'noGrade' | 'oneGrade' | 'latestGrade' | 'latestGradeUndated';
 /** Every reason a save is refused, apart from the right to maintain the employee. */
 export type LeaveBenefitDateRefusal =
   | LeaveBenefitDateUnavailable
@@ -64,18 +74,34 @@ export type LeaveBenefitDateSave = {
   fingerprint: string;
 };
 
+/** A leave type that gives the same days either way. */
+export type LeaveBenefitDateSameDays = {
+  leaveTypeId: string;
+  leaveType: string;
+  days: number;
+  /** Only where the date is on or before the first day of the leave year, and the employee was there on it: today's table counts
+   *  for the whole year, so the card can name its yearly days, and the balance each way. */
+  wholeYear?: { tableDays: number; balance: number; tickedBalance: number };
+};
+
 export type LeaveBenefitDatePreview = {
   /** The day the figures are for, from the HR date owner. */
   asOf: string;
+  /** The Group Join Date: years of service count from it, whatever date is entered. */
+  joinedOn: string;
   gradeName: string | null;
+  /** null = no Job Grade, or Employment History does not say since when. */
   gradeStartedOn: string | null;
+  /** The Job Grade whose tables count until the day before `benefitOn`; null = none is kept for it. */
   keptGradeName: string | null;
+  /** What the unticked box follows. */
+  reference: LeaveBenefitDateReference;
+  /** The date the box starts with when none is in use: the start of the Job Grade, or else the Group Join Date. */
+  defaultOn: string;
   /** The date in use now; null = the box is not ticked. */
   inUse: string | null;
   /** The date these figures compare with, as the service read it. */
   benefitOn: string | null;
-  /** The last date that may be entered: the end of the next leave year. */
-  latestOn: string;
   unavailable: LeaveBenefitDateUnavailable | null;
   issue: LeaveBenefitDateIssue | null;
   /** The leave year the two boxes describe; null = no leave type is given to this employee by year. */
@@ -83,8 +109,10 @@ export type LeaveBenefitDatePreview = {
   notTicked: LeaveBenefitDateFigure[];
   /** null = there is no date to compare with (`unavailable` or `issue` says why). */
   ticked: LeaveBenefitDateFigure[] | null;
+  /** Why `benefitOn` changes nothing in this leave year; null = it does, or there is no date to compare with. */
+  noDifference: LeaveBenefitDateNoDifference | null;
   /** The leave types that give the same days either way. */
-  same: { leaveTypeId: string; leaveType: string; days: number }[];
+  same: LeaveBenefitDateSameDays[];
   /** The earlier grade has no table for these: they stay as today. */
   notSplit: string[];
   /** Balances frozen for leave encashment: never corrected. */
@@ -99,14 +127,18 @@ export type LeaveBenefitDatePreview = {
 export type LeaveBenefitDateRecord = {
   id: string;
   benefitOn: string;
+  /** null = the employee had no Job Grade. */
+  gradeId: string | null;
   gradeName: string | null;
+  /** null = no earlier Job Grade's tables were kept, and the date changed no leave. */
+  keptGradeId: string | null;
   keptGradeName: string | null;
   setAt: string;
   setBy: string | null;
   reason: string | null;
   /** Carried on by the system when the start date of the Job Grade was corrected. */
   carriedOn: boolean;
-  /** In use, and its date has not arrived yet. */
+  /** In use, and the table of today's Job Grade starts to count on a day that has not arrived yet. */
   toCome: boolean;
   endedAt: string | null;
   endedBy: string | null;
@@ -114,14 +146,14 @@ export type LeaveBenefitDateRecord = {
   endedReason: string | null;
 };
 
-/** The day a refusal of the date names: the start of the Job Grade, or the last date that may be entered. */
-export const refusalDate = (code: LeaveBenefitDateRefusal, p: Pick<LeaveBenefitDatePreview, 'gradeStartedOn' | 'latestOn'>): string | null =>
-  code === 'dateTooLate' ? p.latestOn : p.gradeStartedOn;
+/** Something is still to happen on the date: it has not come, and there is an earlier table to step from. */
+export const waitsForDate = (p: Pick<LeaveBenefitDatePreview, 'asOf' | 'benefitOn' | 'noDifference'>): boolean =>
+  p.benefitOn !== null && p.benefitOn > p.asOf && (p.noDifference === null || p.noDifference === 'sameDays');
 
-/** The day before: the last day of the earlier Job Grade's table. */
+/** The day before: the last day of the earlier Job Grade's table. From the text of the date, because `Date.UTC` reads the years
+ *  1 to 99 as 1901 to 1999. */
 export function dayBefore(day: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
 /** 1 and 9 for "January to September": a span of whole months within one calendar year. null = name its dates instead. */

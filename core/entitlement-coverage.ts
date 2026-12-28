@@ -251,10 +251,12 @@ export function ownRows(fields: ReadonlySet<string>, options: { name?: boolean }
   return own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``;
 }
 
-/** 7ee0135e: the Job Grade whose table an employee keeps until their leave benefit date, joined to `employment` as `kept_table`. */
+/** 7ee0135e: the Job Grade whose table an employee keeps until their leave benefit date, joined to `employment` as `kept_table`.
+ *  A date that keeps no grade's table (52307561) is not joined: the employee reads as one without a date. */
 export const keptGradeJoin = (asOf: string): SQL =>
   sql`left join employment_leave_benefit_date kept_table on kept_table.employment_id = employment.id and kept_table.tenant_id = employment.tenant_id
-              and kept_table.ended_at is null and kept_table.grade_id = employment.grade_id and kept_table.benefit_on > ${asOf}::date`;
+              and kept_table.ended_at is null and kept_table.grade_id = employment.grade_id and kept_table.kept_grade_id is not null
+              and kept_table.benefit_on > ${asOf}::date`;
 
 /** Selected with today's Job Grade, and selected with the kept one. A selection that names no grade is both or neither. */
 export function selectedByGrade(criteria: OrgCriteria): { today: SQL; kept: SQL } {

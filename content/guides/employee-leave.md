@@ -1,16 +1,18 @@
-Open [Leave Request](/leave) to apply, follow your applications, and check eligibility and balances. For colleagues' availability use [Team leave tracker](/leave/tracker); it does not replace your personal balance record.
+Open [Leave Request](/leave) to check your balances and apply, and [Approval Status](/leave/approval-status) to follow your applications. For colleagues' availability use [Team leave tracker](/leave/tracker); it does not replace your personal balance record.
+
+My Leave Balance is the first thing on Leave Request. Choose Apply Leave, at the top right of My Leave Balance, to open the leave form. The button is there even when no balance is shown, because some leave types need none; it is missing only when there is no leave type you can apply for.
 
 ## Apply
 
-1. Confirm the employment/company shown.
+1. Choose Apply Leave on My Leave Balance, then confirm the employment/company shown.
 2. Select the leave type and dates. Choose full-day, half-day or hourly duration when the type offers it. Beside each leave type the list says how many days you can still book, for example 8.50 days available, or that no balance is needed. It is the same figure the system checks when you submit. Types with days left come first and types with none come last. A type with no days left stays in the list; ask HR about your days before you apply for it.
 3. Review the deduction preview, non-working days, balance and any shared-pool or eligibility explanation. A multi-day date range does not always deduct one day per calendar date.
 4. Complete the required reason or supporting information. Review any proposed unpaid portion and consent before submitting.
-5. Submit and check the saved request under Leave Application History on [Leave Request](/leave). The list opens on Pending; choose another status, or Show all, for the rest. Submission is not approval.
+5. Submit. The confirmation message has a link to [Approval Status](/leave/approval-status), where the saved request is listed. The list opens on every status, latest first; filter by From Date, To Date, Status or Leave Type, or choose Clear to see everything again. A pending request says whose approval it waits for and at which level. Submission is not approval.
 
 ## Change or cancel
 
-Choose View Details on the request and use the actions available for its current state. Pending requests may offer edit or withdrawal. Approved leave uses the cancellation process and can require a further approval; selected-date cancellation is different from cancelling the entire request. Wait for the recorded outcome before assuming a balance has been restored.
+On [Approval Status](/leave/approval-status), choose View Details on the request and use the actions available for its current state. The panel shows each approval stage that is done or still to come, and the current approver. Pending requests may offer edit or withdrawal. Approved leave uses the cancellation process and can require a further approval; selected-date cancellation is different from cancelling the entire request. Wait for the recorded outcome before assuming a balance has been restored.
 
 Requests can have partial outcomes. Read the approved/rejected dates and remaining request rather than relying only on the original total.
 
@@ -18,7 +20,7 @@ Requests can have partial outcomes. Read the approved/rejected dates and remaini
 
 Choose View Details on a rejected or cancelled application, then Edit & Resubmit. The form opens with the earlier leave type, dates, reason, remark and document. Change what you need and choose Resubmit for approval. This makes a new application with its own Application ID; the earlier one stays as it is, and each shows a link to the other. Every current leave rule is checked again and approval starts from the first level, even if the earlier application had been approved before it was cancelled.
 
-An application can be resubmitted once. If the new one is also rejected or cancelled, continue from the new one. For a part of divided Emergency Leave, a record from an earlier system, a previous employment, or an application with some dates approved, use Apply for Leave instead.
+An application can be resubmitted once. If the new one is also rejected or cancelled, continue from the new one. For a part of divided Emergency Leave, a record from an earlier system, a previous employment, or an application with some dates approved, use Apply Leave on [Leave Request](/leave) instead.
 
 ## Replacement credit and details
 

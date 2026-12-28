@@ -2,10 +2,9 @@
 
 Reserve `10820_leave_resignation_pay_items`, journal index `14220`, timestamp `1795495010820`, SQL SHA-256
 `c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e`. PROVISIONAL: allocated by the release
-coordinator on 28 December 2026. Built on release batch 45 (`44938bbc91`), whose journal ends at
-`10800_api_builder_administrator_access` (index `14200`). 10810 IS RESERVED ELSEWHERE for work that is not in this branch: 10820 must
-never be installed before it if it ships, because a lower number arriving after a higher one is applied would be silently skipped.
-It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`), whose journal ends at
+`10810_leave_benefit_date_any_date` (index `14210`). A lower number arriving after a higher one is applied would be silently skipped,
+so nothing below 10820 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
 reservation. Applies as the restricted owner.
 
 Additive: three nullable columns on `leave_type`, `encashment_pay_item_id`, `overtaken_pay_item_id` and `negative_pay_item_id`, each
@@ -14,6 +13,23 @@ pay item HR uses for leave when an employee resigns; "Leavers this period" on a 
 with them. Grants and row security: no new grant, the columns inherit the table's (0001, 0396). No table, index, policy, function or
 trigger, no backfill and no data script: every existing row reads NULL, "not set". The previous build ignores the columns and keeps
 working after the migration. This record carries no deployment authority.
+
+# Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
+
+Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256
+`39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 45, whose journal ends at `10800_api_builder_administrator_access`
+(index `14200`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10810 may be
+installed after it. It needs `10700_leave_benefit_date` (the table it changes) and none of its other neighbours. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One table, `employment_leave_benefit_date`: the CHECK `employment_leave_benefit_date_not_before_grade` goes, `grade_id` and
+`kept_grade_id` may be null, and the CHECK `employment_leave_benefit_date_kept_has_grade` says that an earlier Job Grade is never
+kept without the current one. A row without `kept_grade_id` is a ticked box that changes nobody's leave: every reader that works
+leave out leaves it out. No row security rule, grant, index, function or row changes, no backfill and no data script, so no timing
+evidence is needed (`test/leave-benefit-date-10700-timing.test.ts` still times the unchanged rules). The previous web version keeps
+working after the migration. It does not know a row without `kept_grade_id`, which only the new version writes: before a code
+rollback, end such live rows (the SQL file says how). This record carries no deployment authority.
 
 # API Builder for administrators (board 55958aa0, revision 1), 28 December 2026
 

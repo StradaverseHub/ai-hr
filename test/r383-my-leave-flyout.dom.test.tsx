@@ -20,6 +20,8 @@ beforeEach(()=>{location.path='/leave/credit';});
 // same href /leave/credit); the three name lookups below pin the new wording.
 // c507f512 — UPDATED, NOT LOOSENED: Leave Request Status and Replacement Credit Details have no row any more; the credit
 // row reads "Replacement Credit Request" and still uses the toil gate, the two core leave rows stay without it.
+// c7655244 — UPDATED, NOT LOOSENED: Approval Status (/leave/approval-status) is the second row, core like Leave Request,
+// so it is listed with and without `toil`.
 describe('My Leave uses the shared sidebar flyout',()=>{
  it.each([false,true])('keeps leaf links outside the rail and swaps/dismisses one panel in collapsed=%s',collapsed=>{
   const {container}=show(collapsed);const rail=container.querySelector('aside')!;expect(rail).not.toBeNull();
@@ -28,7 +30,7 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   expect(leave).toHaveAttribute('aria-expanded','false');
   fireEvent.click(leave);const panel=screen.getByRole('navigation',{name:messages.nav.moduleLeave});
   expect(rail.contains(panel)).toBe(false);
-  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/credit','/leave/details','/leave/tracker?calendar=1']);
+  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/approval-status','/leave/credit','/leave/details','/leave/tracker?calendar=1']);
   expect(within(panel).getByRole('link',{name:'Replacement Credit Request'})).toHaveAttribute('aria-current','page');
   expect(within(panel).getByRole('link',{name:'Leave Request'})).not.toHaveAttribute('aria-current');
   expect(within(panel).getAllByRole('link').filter(link=>link.getAttribute('aria-current')==='page').map(link=>link.getAttribute('href'))).toEqual(['/leave/credit']);
@@ -53,7 +55,7 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   // r389: must drop Leave Credit History, which belongs to the sellable `toil` add-on.
   const coreLeave=screen.getByRole('button',{name:messages.nav.moduleLeave});expect(coreLeave.classList.contains('bg-accent')).toBe(true);
   expect(screen.queryByRole('button',{name:messages.nav.moduleAttendance})).toBeNull();
-  fireEvent.click(coreLeave);const corePanel=screen.getByRole('navigation',{name:messages.nav.moduleLeave});expect(within(corePanel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/details','/leave/tracker?calendar=1']);
+  fireEvent.click(coreLeave);const corePanel=screen.getByRole('navigation',{name:messages.nav.moduleLeave});expect(within(corePanel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/approval-status','/leave/details','/leave/tracker?calendar=1']);
   expect(within(corePanel).queryByRole('link',{name:'Replacement Credit Request'})).toBeNull();
  });
  it('offers the credit entry only with toil and lights only it on its own address',()=>{
@@ -61,7 +63,7 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   const off=show(false,['attendance']);
   // The Leave module remains available while its paid credit children are absent.
   fireEvent.click(screen.getByRole('button',{name:messages.nav.moduleLeave}));
-  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/details','/leave/tracker?calendar=1']);
+  expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/approval-status','/leave/details','/leave/tracker?calendar=1']);
   expect(within(screen.getByRole('navigation',{name:messages.nav.moduleLeave})).queryByRole('link',{name:'Replacement Credit Request'})).toBeNull();
   off.unmount();
   show(false,['toil']);
@@ -69,7 +71,7 @@ describe('My Leave uses the shared sidebar flyout',()=>{
   expect(leave.classList.contains('bg-accent'),'My Leave is the open section on '+path).toBe(true);
   fireEvent.click(leave);
   const panel=screen.getByRole('navigation',{name:messages.nav.moduleLeave});
-  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/credit','/leave/details','/leave/tracker?calendar=1']);
+  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/leave','/leave/approval-status','/leave/credit','/leave/details','/leave/tracker?calendar=1']);
   expect(within(panel).getByRole('link',{name:'Replacement Credit Request'})).toHaveAttribute('aria-current','page');
   expect(within(panel).getAllByRole('link').filter(link=>link.getAttribute('aria-current')==='page').map(link=>link.getAttribute('href'))).toEqual([path]);
   expect(within(panel).getByRole('link',{name:'Leave Request'})).not.toHaveAttribute('aria-current');

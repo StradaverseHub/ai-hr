@@ -213,11 +213,15 @@ describe('the start date of the grade, corrected in Employment History', () => {
     expect((await dateRows(id)).at(-1)).toMatchObject({ gradeStartedOn: '2026-10-01', benefitOn: '2026-10-01', endedAt: null });
   });
 
-  it('to a day after the benefit date: it stays ended, and the save says so', async () => {
+  // 52307561: a benefit date may be before the start of the Job Grade, so this correction ends it no longer.
+  it('to a day after the benefit date: carried on, and she had JG1 on the day before it', async () => {
     const id = await ticked();
-    expect((await move(id, '2026-10-02')).leaveBenefitDate).toBe('ended');
+    expect((await move(id, '2026-10-02')).leaveBenefitDate).toBe('kept');
     expect(await gradeOf(id)).toBe(w.jg2);
-    await expectEnded(id, 'grade_corrected', 12);
+    expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_corrected'], [BENEFIT_ON, null]]);
+    expect((await dateRows(id)).at(-1)).toMatchObject({ gradeId: w.jg2, keptGradeId: w.jg1, gradeStartedOn: '2026-10-02', benefitOn: BENEFIT_ON });
+    await recalculate(id);
+    expect(await left(id)).toBe(9);
   });
 
   it('to another grade: it stays ended', async () => {
@@ -333,6 +337,7 @@ describe('records imported for reference only (Movement import, "Historical reco
     expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
     expect(await leaveBenefitDateInUse(w.ctx, id)).toBe(BENEFIT_ON);
     expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id })).keptGradeName).toBe('JG1');
-    expect((await previewLeaveBenefitDate(w.ctx, { employmentId: only })).unavailable).toBe('noEarlierGrade');
+    // No earlier grade, so nothing is kept for any date (52307561: it can be entered all the same).
+    expect(await previewLeaveBenefitDate(w.ctx, { employmentId: only, benefitOn: BENEFIT_ON })).toMatchObject({ unavailable: null, noDifference: 'oneGrade', keptGradeName: null });
   });
 });

@@ -9826,7 +9826,8 @@ export const benefitPeriodSnapshot = pgTable(
 
 // 7ee0135e revision 3 (migration 10700) — LEAVE BENEFIT DATE: the day an employee's leave starts to follow their current Job
 // Grade, when HR ticks "Leave follows this benefit effective date". One live row (ended_at null) per employment at most; it
-// counts only while the employment's grade is still `gradeId`. A changed date ends the old row and inserts a new one. No live
+// counts only while the employment's grade is still `gradeId`, and only with a `keptGradeId`: without one (52307561, migration
+// 10810) it is the ticked box and its date, and changes no leave. A changed date ends the old row and inserts a new one. No live
 // row = every leave figure is worked out exactly as without this table. Written through core/leave-benefit-date-row.ts only;
 // read by the entitlement resolver (core/entitlement-template.ts) and the Profile > Leave card. No foreign keys beyond the
 // tenant (see the migration). The reason HR typed is on the event, because this row is readable wherever the leave is.
@@ -9838,8 +9839,8 @@ export const employmentLeaveBenefitDate = pgTable(
     id: id(),
     tenantId: tenantId(),
     employmentId: uuid('employment_id').notNull(),
-    gradeId: uuid('grade_id').notNull(),
-    keptGradeId: uuid('kept_grade_id').notNull(),
+    gradeId: uuid('grade_id'),
+    keptGradeId: uuid('kept_grade_id'),
     gradeStartedOn: date('grade_started_on').notNull(),
     benefitOn: date('benefit_on').notNull(),
     setBy: uuid('set_by'),
@@ -9851,7 +9852,7 @@ export const employmentLeaveBenefitDate = pgTable(
   (t) => [
     uniqueIndex('employment_leave_benefit_date_live_uq').on(t.tenantId, t.employmentId).where(sql`ended_at is null`),
     index('employment_leave_benefit_date_history_idx').on(t.tenantId, t.employmentId, t.setAt),
-    check('employment_leave_benefit_date_not_before_grade', sql`${t.benefitOn} >= ${t.gradeStartedOn}`),
+    check('employment_leave_benefit_date_kept_has_grade', sql`${t.gradeId} is not null or ${t.keptGradeId} is null`),
   ],
 );
 export type LeaveBenefitDateRow = typeof employmentLeaveBenefitDate.$inferSelect;
