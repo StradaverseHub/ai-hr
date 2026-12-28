@@ -117,7 +117,8 @@ beforeAll(async () => {
     .values([{ tenantId: b.tenantId, code: 'FG5', name: 'Fictional Grade Five' }, { tenantId: b.tenantId, code: 'FG6', name: 'Fictional Grade Six' }]).returning({ id: schema.jobGrade.id });
 
   await type('A01'); await seedEntitlement(ctx, { leaveTypeId: id.A01, annualDays: 10, gradeId: five, validFrom: LAST_JAN, name: 'A01 grade five' });
-  await type('A02'); await table(id.A02, 5, 'A02 the only table');
+  // Its two days left over may be carried: Brought Forward is what is left over within the limit.
+  await type('A02', { carryForwardEnabled: true, carryForwardMax: '5' }); await table(id.A02, 5, 'A02 the only table');
   await type('A03'); await table(id.A03, 3, 'A03 first'); const chosen = await table(id.A03, 4, 'A03 the default');
   await setLeaveTypeDefaultTemplate(ctx, { leaveTypeId: id.A03, templateLineageId: chosen.lineageId });
   await type('A04'); await table(id.A04, 0, 'A04 gives 0 days');

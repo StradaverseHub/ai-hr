@@ -41,6 +41,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
+import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
@@ -92,6 +93,9 @@ beforeAll(async()=>{
  await owner.db.update(schema.employment).set({gradeId:g1,confirmationDate:'2022-04-01'}).where(eq(schema.employment.id,s1));
  await owner.db.update(schema.employment).set({gradeId:g2,confirmationDate:'2022-04-01',resignationDate:'2099-12-31'}).where(eq(schema.employment.id,s2));
  await owner.db.update(schema.employment).set({gradeId:g1,confirmationDate:'2022-04-01'}).where(eq(schema.employment.id,s3));
+ // 639fc85c: the tab lists a leave type that a table gives the employee or that holds days. The fixture has no tables, so
+ // the days are recorded.
+ await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:s1,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'12',effectiveOn:`${todayInKualaLumpur().slice(0,4)}-01-01`});
 },600_000);
 afterAll(async()=>{console.log('LEAVE_MANAGEMENT_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 

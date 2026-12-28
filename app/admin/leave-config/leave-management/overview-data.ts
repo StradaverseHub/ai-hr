@@ -90,14 +90,14 @@ export async function leaveEntitlementOverviewTx(
     ?? (await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: false, asOf: today }));
 
   const storyIds = [...new Set(typeRows.map((r) => balanceStoryTypeId(r)))];
-  const { hiredOn, cycleByType } = await leaveManagementYearInputsTx(tx, ctx, scope, query, storyIds);
+  const { hiredOn, cycleByType, perEventTypeIds } = await leaveManagementYearInputsTx(tx, ctx, scope, query, storyIds);
   const years = hiredOn && storyIds.length > 0 ? await offeredLeaveYears(ctx, employmentId, today, hiredOn, cycleByType, tx) : [currentYear];
   const selectedYear = resolveSelectedLeaveYear(rawYear, years, currentYear);
 
   let rows: LeaveEntitlementOverviewRow[];
   let asOf: string;
   const dated = (r: EmployeeBalanceRow, at: string): LeaveEntitlementOverviewRow =>
-    ({ ...r, asOf: at, perEvent: cycleByType.get(balanceStoryTypeId(r)) === 'event', recorded: recordedFor(r) });
+    ({ ...r, asOf: at, perEvent: perEventTypeIds.has(balanceStoryTypeId(r)), recorded: recordedFor(r) });
   if (selectedYear === currentYear) {
     todayRows ??= await hrRows(today);
     asOf = today;

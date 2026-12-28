@@ -21,6 +21,7 @@ import {
   A2C_RECALC_REASON_PREFIX, AGED_FORFEIT_REASON, CARRY_FORFEIT_REASON_CAP, CARRY_FORFEIT_REASON_EXPIRY, EVENT_QUOTA_REASON,
   INELIGIBLE_GRANT_REVERSAL_REASON, POLICY_RECALC_REASON_PREFIX, PROFILE_RECALC_REASON_PREFIX, countedDateWeightsForSpans, resolveLeaveYearCycle,
 } from './leave';
+import { EVENT_CYCLE_OVERRIDE } from './leave-compute';
 import { leaveInquiryRecordsKeysetPageTx, verifiedInquirySelectionTx, type LeaveInquiryContext } from './leave-inquiry';
 import { classifyLedgerAdjustment, leaveBalancesTx } from './read';
 import type { KeysetPageQuery } from '../lib/pagination';
@@ -113,6 +114,9 @@ export async function leaveManagementHeaderTx(
  * company's cycle — the one resolver My Leave and the engine use). ONE statement for ONE employment, under the same
  * verified selection as the header. The years themselves come from My Leave's `offeredLeaveYears`; nothing here
  * decides a year.
+ *
+ * 639fc85c — `perEventTypeIds`: the leave types given per event. The resolver above answers only which YEAR such a type runs
+ * on (the company's), so this is read from the type's own setting.
  */
 export async function leaveManagementYearInputsTx(
   tx: Tx,
@@ -120,7 +124,7 @@ export async function leaveManagementYearInputsTx(
   scope: LeaveInquiryContext,
   query: InquiryQuery,
   leaveTypeIds: readonly string[],
-): Promise<{ hiredOn: string | null; cycleByType: Map<string, string | null | undefined> }> {
+): Promise<{ hiredOn: string | null; cycleByType: Map<string, string | null | undefined>; perEventTypeIds: ReadonlySet<string> }> {
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   const ids = [...new Set(leaveTypeIds)];
   const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null }>(sql`
@@ -136,6 +140,7 @@ export async function leaveManagementYearInputsTx(
   return {
     hiredOn: row.hiredOn,
     cycleByType: new Map(ids.map((id) => [id, resolveLeaveYearCycle(overrides[id], row.companyCycle)])),
+    perEventTypeIds: new Set(ids.filter((id) => overrides[id] === EVENT_CYCLE_OVERRIDE)),
   };
 }
 
