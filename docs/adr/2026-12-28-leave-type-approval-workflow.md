@@ -46,7 +46,8 @@ priority rules. HR asked for one field: which approval workflow does this leave 
   what writes the rules the matcher still reads. An account that already moved has no editor for those rules now; it chooses
   a workflow on the leave type, or keeps its rules as they are.
 - Per-date approval is unchanged and stands below the field.
-- Requests already submitted keep the approvers and CC people frozen on them.
+- Requests already submitted keep the approvers and CC people frozen on them. One that is edited while it waits is routed again,
+  as before this change, and then follows the choice.
 
 ## Evidence
 

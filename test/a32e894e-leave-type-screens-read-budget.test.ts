@@ -61,10 +61,11 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
  * run 52217533108. 565e61c4: the Review & Activate page and its budget (5 / 15) are gone; Application Rules is what was the
  * lower half of Leave Policy, drawn from the same reads, so it has the same budget. e0a606e2: the page no longer reads the leave type's AI name mark
- * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. */
+ * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
+ * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:10,statements:22},
+ typeScreen:{transactions:8,statements:16},
  policyScreen:{transactions:7,statements:14},
  applicationScreen:{transactions:7,statements:14},
  payrollScreen:{transactions:8,statements:16},

@@ -577,16 +577,9 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     }
   });
 
-  it.each(LOCALES)('%s states the two counted messages as ICU plurals', async (loc) => {
+  it.each(LOCALES)('%s names the workflow a listed rule comes from', async (loc) => {
     const messages = (await import(`../messages/${loc}.json`)).default as Record<string, unknown>;
     const ns = (messages.admin as Record<string, Record<string, string>>).leaveConfigApprovalChains;
-    // A bare "{n} rules" reads wrong in English at n=1 and is unformattable in the four locales whose
-    // plural rules differ; next-intl throws FORMATTING_ERROR at RENDER time on a malformed one.
-    for (const k of ['otherRules', 'candidateRules'] as const) {
-      expect(ns[k], `${loc}.${k}`).toMatch(/\{n,\s*plural,/);
-      expect(ns[k]).toContain('other {');
-      expect(ns[k]).toContain('#');
-    }
     expect(ns.sourceTemplate, `${loc}.sourceTemplate`).toContain('{name}');
   });
 
@@ -612,8 +605,6 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     });
     const args: Record<string, Record<string, unknown>[]> = {
       sourceTemplate: [{ name: 'Standard' }],
-      otherRules: [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 5 }],
-      candidateRules: [{ n: 0 }, { n: 1 }, { n: 2 }, { n: 5 }],
     };
     for (const k of NEW_KEYS) {
       for (const bag of args[k] ?? [{}]) {

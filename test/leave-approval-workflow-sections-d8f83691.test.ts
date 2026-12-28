@@ -20,7 +20,7 @@ import { createElement } from 'react';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ session: undefined as unknown, cookies: {} as Record<string, string>, messageErrors: [] as string[] }));
+const state = vi.hoisted(() => ({ session: undefined as unknown, cookies: {} as Record<string, string>, messageErrors: [] as string[], assignmentRows: [] as { leaveTypeId: string | null; notUsed: boolean }[] }));
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-pathname': '/admin/leave-config/approval-chains' }),
   cookies: async () => ({
@@ -52,6 +52,16 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getSession: async () => state.session,
   getBrowserCommandSession: async () => state.session,
 }));
+
+// ba72bef2 — a tree snapshot drops true and false, so what the page says about each assignment is kept as it is handed over.
+vi.mock('../app/admin/leave-approval/template-manager', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../app/admin/leave-approval/template-manager')>();
+  const ApprovalAssignmentManager = (props: Parameters<typeof original.ApprovalAssignmentManager>[0]) => {
+    state.assignmentRows = props.assignments;
+    return original.ApprovalAssignmentManager(props);
+  };
+  return { ...original, ApprovalAssignmentManager };
+});
 
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -158,7 +168,7 @@ function islands(tree: unknown, type: string): Record<string, unknown>[] {
   walk(tree);
   return out;
 }
-type AssignmentIsland = { assignments: { ruleId: string; companyId: string; leaveTypeId: string | null; notUsed: boolean }[]; companies: { id: string }[] };
+type AssignmentIsland = { assignments: { ruleId: string; companyId: string }[]; companies: { id: string }[] };
 const assignmentIsland = (page: Awaited<ReturnType<typeof renderPage>>) => page.islands('ApprovalAssignmentManager') as unknown as AssignmentIsland[];
 
 async function expectEscalationStillStored() {
@@ -424,9 +434,9 @@ describe('ba72bef2 — the page says which assignments a leave type\'s own workf
     // An assignment for every leave type still decides for the others, so it is never marked.
     await createLeaveApprovalRule(admin, { companyId: companyB, templateId: standard, levels: [] });
     const marked = async () => {
+      state.assignmentRows = [];
       const page = await renderPage(admin);
-      const [island] = assignmentIsland(page);
-      return { page, marked: island.assignments.filter((a) => a.notUsed).map((a) => a.leaveTypeId), all: island.assignments.length };
+      return { page, marked: state.assignmentRows.filter((a) => a.notUsed).map((a) => a.leaveTypeId), all: state.assignmentRows.length };
     };
     const before = await marked();
     expect(before, 'nothing chosen: every assignment decides').toMatchObject({ marked: [], all: 3 });

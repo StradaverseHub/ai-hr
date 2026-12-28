@@ -173,7 +173,7 @@ describe('ba72bef2 · many workflows', () => {
     expect(overruns(field)).toEqual([]);
     await userEvent.keyboard('{End}');
     await frames();
-    const reached = document.getElementById(screen.getByRole('combobox').getAttribute('aria-activedescendant')!)!;
+    const reached = document.getElementById(screen.getByRole('combobox', { name: words('en').search }).getAttribute('aria-activedescendant')!)!;
     expect(reached.textContent).toBe('Fictional Workflow 57');
     const box = list.getBoundingClientRect(), row = reached.getBoundingClientRect();
     expect([row.top >= box.top - 1, row.bottom <= box.bottom + 1], 'and it is in sight').toEqual([true, true]);

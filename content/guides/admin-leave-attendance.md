@@ -21,7 +21,7 @@ These controls are on every row of [Leave Configuration](/admin/leave-config/typ
 
 ## Approval workflow of a leave type
 
-Basic Information has one Approval Workflow field under Approval. Select it, search by name and choose a workflow. Its steps are shown under the field. Save applies it to new applications for this leave type in every company. Applications already submitted keep their approvers.
+Basic Information has one Approval Workflow field under Approval. Select it, search by name and choose a workflow. Its steps are shown under the field. Save applies it to new applications for this leave type in every company. Applications already submitted keep their approvers. One that is edited while it waits is sent to the approvers that apply on that day.
 
 - **Before it is saved.** If the choice changes who approves, you see the companies it changes, with who approves now and after, and confirm first.
 - **Not chosen.** Applications follow the order in Settings > Approval Workflow. Use the X in the field to go back to this.

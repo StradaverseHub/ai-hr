@@ -6,7 +6,8 @@
  *   · what each state says: chosen, nothing chosen, none available, no longer available, read-only, Emergency Leave;
  *   · a choice that changes who approves is confirmed first, with who approves now and after by company; one that changes
  *     nobody is saved without a question; a check that fails or refuses saves nothing and says why on the card;
- *   · per-date approval stays below it, a card of its own.
+ *   · per-date approval stays below it, a card of its own;
+ *   · on Settings > Approval Workflow an assignment of a leave type with its own workflow says "Not used" and why.
  * Mounted under the shipping catalogues in six languages with next-intl's onError collected, so a missing message fails here.
  * Where things stand on the page is test/leave-type-workflow-ba72bef2.browser.test.tsx; what is stored and who approves is
  * test/leave-type-workflow-ba72bef2-db.test.ts. Fictional names only.
@@ -27,6 +28,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import { ApprovalAssignmentManager, type AssignmentRow, type TemplateManagerLabels } from '../app/admin/leave-approval/template-manager';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { ApprovalWorkflowFieldData, CheckLeaveTypeWorkflow } from '../app/admin/leave-config/types/approval-workflow-field';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
@@ -81,6 +83,8 @@ function mount(over: Partial<ApprovalWorkflowFieldData> = {}, o: { locale?: Loca
 const trigger = () => screen.getByRole('button', { name: W.label });
 const posted = (field: HTMLElement) => field.querySelector<HTMLInputElement>('input[name="approvalTemplateId"]')!.value;
 const result = () => screen.getByTestId('approval-workflow-result');
+/** The field's own list; the page has ordinary dropdowns with options of their own. */
+const options = () => within(screen.getByRole('listbox')).queryAllByRole('option');
 const save = () => within(screen.getByTestId('tab-save-bar')).getByRole<HTMLButtonElement>('button', { name: en.admin.leave.save });
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(trigger());
@@ -123,7 +127,7 @@ describe('ba72bef2 · the field can only choose', () => {
       await user.click(button!);
       expect(await screen.findByRole('combobox', { name: W.search })).toBeTruthy();
       check();
-      const names = screen.getAllByRole('option').map((o) => o.textContent);
+      const names = options().map((o) => o.textContent);
       expect(names, 'only the workflows that exist').toEqual([
         ...(over.chosen === RETIRED ? [`${RETIRED.name} (not available)`] : []), ...(over.options ?? [STANDARD, MANAGEMENT, THREE_STEP]).map((o) => o.name),
       ]);
@@ -137,7 +141,7 @@ describe('ba72bef2 · the field can only choose', () => {
     await user.click(trigger());
     const search = await screen.findByRole<HTMLInputElement>('combobox', { name: W.search });
     await user.type(search, 'Manager and Fin');
-    expect(screen.queryAllByRole('option')).toEqual([]);
+    expect(options()).toEqual([]);
     expect(within(screen.getByRole('listbox')).getByText('No matching workflow')).toBeTruthy();
     expect(within(field).queryAllByRole('button').filter((el) => el !== trigger()), 'no Add, no Create').toEqual([]);
     await user.keyboard('{Enter}');
@@ -186,9 +190,9 @@ describe('ba72bef2 · choosing, searching and clearing', () => {
     await user.keyboard('{Enter}');
     const search = await screen.findByRole<HTMLInputElement>('combobox', { name: W.search });
     await waitFor(() => expect(document.activeElement).toBe(search));
-    expect(screen.getAllByRole('option')).toHaveLength(60);
+    expect(options()).toHaveLength(60);
     await user.keyboard('workflow 4');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['4', ...Array.from({ length: 10 }, (_, i) => `4${i}`)].map((n) => `Fictional Workflow ${n}`));
+    expect(options().map((o) => o.textContent)).toEqual(['4', ...Array.from({ length: 10 }, (_, i) => `4${i}`)].map((n) => `Fictional Workflow ${n}`));
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(posted(field)).toBe(many[40].id);
     expect(document.activeElement).toBe(trigger());
@@ -350,5 +354,41 @@ describe('ba72bef2 · a choice that changes who approves is confirmed first', ()
     expect(screen.getByTestId('step-marker-failed-approvers')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(saveTab).not.toHaveBeenCalled();
+  });
+});
+
+describe('ba72bef2 · Settings > Approval Workflow marks the assignments a leave type\'s own workflow replaces', () => {
+  it.each(LOCALES)('%s — "Not used" with the reason, on those assignments only, and they can still be removed', (locale) => {
+    const chosen = CATALOGUES[locale].leaveApprovalTemplates.chosen;
+    const errors: string[] = [];
+    // Every other label of the card is its own key, so only the words under test can match.
+    const labels = new Proxy({ assignmentNotUsed: chosen.assignmentNotUsed, assignmentNotUsedHelp: chosen.assignmentNotUsedHelp } as Record<string, string>, {
+      get: (own, key) => own[key as string] ?? String(key),
+    }) as unknown as TemplateManagerLabels;
+    const row = (n: number, notUsed: boolean): AssignmentRow => ({
+      ruleId: `rule-${n}`, templateId: STANDARD.id, companyId: 'first', leaveTypeId: `type-${n}`, gradeId: null, gradeGroupId: null, employmentType: null, minDays: null, maxDays: null, notUsed,
+    });
+    const { container } = render(
+      <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never} onError={(e) => { errors.push(String((e as Error).message ?? e)); }}>
+        <ApprovalAssignmentManager
+          templates={[]}
+          assignments={[row(1, true), row(2, false)]}
+          companies={[{ id: 'first', label: 'Fictional First Sdn Bhd' }]}
+          leaveTypes={[{ id: 'type-1', label: 'Fictional Study Leave' }, { id: 'type-2', label: 'Fictional Sick Leave' }]}
+          grades={[]}
+          eligibilityRules={[]}
+          actions={{ assign: async () => {}, unassign: async () => {} }}
+          labels={labels}
+        />
+      </NextIntlClientProvider>,
+    );
+    const rows = [...container.querySelectorAll<HTMLElement>('details li')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain(chosen.assignmentNotUsed);
+    expect(rows[0].textContent).toContain(chosen.assignmentNotUsedHelp);
+    expect(rows[1].textContent, 'an assignment that decides has no mark').not.toContain(chosen.assignmentNotUsed);
+    for (const li of rows) expect(within(li).getByText('unassign'), 'still there to remove').toBeTruthy();
+    expect(container.querySelector('summary')!.textContent, 'and on the closed line').toContain(chosen.assignmentNotUsed);
+    expect(errors, errors.join('\n')).toEqual([]);
   });
 });
