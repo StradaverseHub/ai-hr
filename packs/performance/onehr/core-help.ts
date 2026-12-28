@@ -4,6 +4,11 @@
  * HELP_QA (app.py:26339) and HELP_LISTS (app.py:27289), checked word for word against
  * scripts/onehr-parity/fixtures/slice-e-cc994df2.json. This module imports nothing:
  * it cannot reach a model, a database or the network.
+ *
+ * Two lists live here. `CORE_PAGE_HELP` is what the pages show today: questions about viewing the 2027 record, whose words
+ * are in messages/<locale>.json (`performanceCore.help.items`). `CORE_HELP_LISTS` and `coreHelpList` are OneHR's own words
+ * for the KPI check-in, moderation and admin screens; no page shows them until those screens exist here, because they
+ * describe saving results, attaching files and an agent chat that these pages do not have.
  */
 
 /** HELP_LIST_MAX (app.py:26286): at most five answers a list. */
@@ -76,8 +81,15 @@ export function mineKpiKeys(keys: readonly CoreHelpKey[], nrGate: boolean): Core
 
 export type CoreHelpScreen = 'my-kpis' | 'team' | 'kpi-list';
 
+/** The questions each page answers, at most HELP_LIST_MAX. When a page gains or loses something, change its list. */
+export const CORE_PAGE_HELP: Readonly<Record<CoreHelpScreen, readonly string[]>> = {
+  'my-kpis': ['whoSets', 'wrong', 'method', 'myResult', 'myDownload'],
+  team: ['teamWho', 'teamOpen', 'setNotSet', 'teamResults', 'teamChange'],
+  'kpi-list': ['listWho', 'listFind', 'setNotSet', 'listCorrect', 'listDownload'],
+};
+
 /**
- * The Help list a Core screen shows. My KPIs: the employee's KPI check-in list; My team: the line manager's
+ * OneHR's Help list for a screen, kept for the check-in stage (see the head of this file). My KPIs: the employee's KPI check-in list; My team: the line manager's
  * moderation list, labelled "Team · KPI moderation" as OneHR's check-in labels a team view (_HELP_VIEW_LABEL);
  * the admin KPI list: the admin list. `nrGate` is whether the cycle is past the KPI Not-relevant gate.
  */

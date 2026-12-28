@@ -59,8 +59,8 @@ import {myTaskSummary} from '../core/approvals-inbox';
 import {masterReportCatalogue} from '../core/employee-master-access';
 import {getPerformanceHome} from '../packs/performance/onehr/performance-home-service';
 import {intakeForSession} from '../packs/performance/onehr/core-intake-store';
-import {adminKpiList} from '../packs/performance/onehr/core-read-service';
-import {coreViewsRuntime,readOrRefusal} from '../packs/performance/onehr/core-views-runtime';
+import {adminKpiList,adminKpiListPage} from '../packs/performance/onehr/core-read-service';
+import {coreListRuntime,coreViewsRuntime,readOrRefusal} from '../packs/performance/onehr/core-views-runtime';
 import {performanceWorkspace} from '../packs/performance/onehr/service';
 import {attendanceOnBehalfSubject,canActOnBehalf} from '../core/attendance-on-behalf';
 import {attendanceMonthSummaryKeysetPage,listAttendanceCorrections} from '../core/attendance';
@@ -387,6 +387,14 @@ const SCREEN_PROBES:Record<string,Probe>={
  performanceCoreKpiList:async f=>{
   const result=await probe('performanceCoreKpiList','adminKpiList',f.foreign,()=>withTenant(A.ctx,async tx=>{const rt=await coreViewsRuntime(tx,A.ctx);return (await readOrRefusal(rt,r=>adminKpiList(r.store,r.viewer,r.options)));}));
   expect(result.value).toEqual({refused:'The KPI list is for Group People admins.'});
+  // The page reads one page at a time through its own runtime: the same refusal, and nobody when the gate is not asked.
+  const page={search:'',page:parseKeysetPageQuery({})};
+  const paged=await probe('performanceCoreKpiList','adminKpiListPage',f.foreign,()=>withTenant(A.ctx,async tx=>readOrRefusal(await coreListRuntime(tx,A.ctx),r=>adminKpiListPage(r.store,r.viewer,r.options,page))));
+  expect(paged.value).toEqual({refused:'The KPI list is for Group People admins.'});
+  for(const reach of ['unit','business_group','tenant'] as const){
+   const rows=await probe('performanceCoreKpiList',`adminPeoplePage ${reach}`,f.foreign,()=>withTenant(A.ctx,async tx=>(await coreListRuntime(tx,A.ctx)).store.adminPeoplePage(A.employmentId,reach,page,'2026 Year-End')));
+   expect(rows.value).toMatchObject({people:[]});
+  }
  },
  attendanceRequestOnBehalf:async f=>{
   await probe('attendanceRequestOnBehalf','canActOnBehalf(request)',f.foreign,()=>canActOnBehalf(A.ctx,'request'));

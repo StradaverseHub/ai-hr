@@ -19,8 +19,8 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   `lib/permissions.ts` registers them as `performanceCore` (the three pages) and `performanceCoreKpiList`, so the own-data
   sweep probes Core's own readers.
 - No new ability was needed: every gate is slice A's table, applied inside slice C's service. The pages and routes re-derive
-  no access. A refusal from the service shows its own words on the page (`CoreRefusal`); a download route answers it with a
-  403 in the same words. Any other error is a plain 500 ("The download is unavailable."). A missing session is a 401.
+  no access. A refusal from the service shows on the page (`CoreRefusal`) in the reader's language; a download route answers
+  it with a 403 in the same words. Any other error is a plain 500 ("The download is unavailable."). A missing session is a 401.
 - The admin KPI list **page** is slice E. Slice D gives only its download route.
 
 ### What each page shows, and never shows
@@ -49,8 +49,14 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 - `coreViewsRuntime` now takes the viewer's roles and `peopleInReach` from slice F's intake (`core-intake-store.ts`); see
   "Slice F" below. My team, Leader and the admin list answer for the people who hold those roles.
 - The year and history label are fixed in `CORE_VIEW_OPTIONS` (2027; "2026 Year-End").
-- Page labels are English constants (`CORE_VIEW_LABELS`), not i18n catalogue keys. Moving them into the
-  catalogue is a follow-up.
+
+### Languages
+- Every word on the four pages, the correction form and Help is a `performanceCore` message in `messages/<locale>.json`
+  (en, zh, ms, ta, th, vi). Companies and groups are named through the organisation tokens, following board 3c752416: a
+  BU CEO heads a company (`[[role.legalEntityCeo]]`), and OneHR's business group is the group at the top (`[[groupRoot.one]]`).
+- The services keep their fixed English refusals. `app/performance/core/refusal-words.ts` maps each one to its message; a
+  sentence that is not listed is shown as written, and the test below fails until it is listed.
+- What a person typed (KPI names, descriptions, units, plans, CSF labels) is shown as stored. The Excel files stay in English.
 
 ### Tests
 - `test/onehr-core-slice-d-views.dom.test.tsx` renders each page from the real service on a synthetic store. It checks:
@@ -60,6 +66,8 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   - no talent appears;
   - the wording is "Group People";
   - the Download sits in the header's right-hand slot.
+- `test/onehr-core-languages.dom.test.tsx` draws every page, the correction dialog and Help in each language; a missing word
+  fails, and so does an English sentence left in another language or a service refusal with no message.
 - `test/onehr-core-slice-d-downloads.test.ts`, for each route, checks:
   - the route passes only its service function;
   - a 403 in the service's words without the ability (falsified: a gate-less function hands the same viewer a file);
@@ -70,10 +78,14 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 ## Slice E: admin and help
 
 ### Admin KPI list (`app/performance/core/kpi-list/`)
-- The page reads slice C's `adminKpiList` and nothing else, mirroring OneHR's admin people list and each person's KPI
+- The page reads slice C's `adminKpiListPage` and nothing else, mirroring OneHR's admin people list and each person's KPI
   page (`admin_person_kpi`, app.py:141998 at cc994df2).
-- "Search in" filters the people in place. The table scrolls inside itself (`max-h-[28rem] overflow-y-auto`).
-  Download sits on the right of the header and goes to `/performance/core/kpi-list/download` (slice D's route).
+- It loads one page of people at a time (25, 50, 100 or 200; keyset paging, ADR 0181), in the People directory's order: name,
+  then employment id. `core-kpi-list-store.ts` finds the page in SQL from the companies the admin's grant covers
+  (`adminCompanyIds` in `core-intake.ts`, the same rule `peopleInReach` applies), so it never loads the HR master.
+- "Search in" is a GET form (`?q=`): the database searches the whole list by name, Employee ID or department. The table scrolls inside itself (`max-h-[28rem] overflow-y-auto`).
+  Download sits on the right of the header and goes to `/performance/core/kpi-list/download` (slice D's route); it always
+  holds the whole list, never only the page or the search.
 - It shows no Total KPI score, no past talent status and no Reopen. It reuses slice D's `PeopleTable`, so a 2026 band
   shows only where the viewer holds `admin_history.view`.
 - Who can use it: the list and its Download for the super admin (tenant),
@@ -83,7 +95,8 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 ### Super admin correction (`core-admin-correction.ts`, `kpi-list/actions.ts`, `kpi-list/correction-form.tsx`)
 - Only the super admin corrects another person's KPI record: `kpi_record.correct` through slice B's `correctionRefusal`
   (OneHR `_kpi_mod_edit_ok`, app.py:141956). The server action checks the ability before any read.
-- The person is picked from the admin's own list, never typed (`_admin_list_choice`, app.py:142503). The server takes
+- The person is picked from the people on the page shown, never typed (`_admin_list_choice`, app.py:142503); the list's search
+  brings anyone else, and the form says so when nobody on the page has a record. The server takes
   only an employment in that list that has a record, and refuses a line or plan that is not that person's.
 - The value before is read from the database, never posted. A weight stays 0-100 (app.py:134174 / 134217), with at most
   2 decimals; a target has at most 4: what the column would round is refused, so the audit says what is stored. An order
@@ -97,16 +110,20 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   "Correct", red; where a reason is required it stays disabled until one is typed. The form redraws the page itself after a save.
 
 ### Help's fixed answers (`core-help.ts`, `core-help-panel.tsx`, `layout.tsx`)
-- Help's answers are fixed words, never a model, mirroring `HELP_QA` / `HELP_LISTS` and `_help_items` (app.py:27396:
-  dedupe, unknown keys skipped, at most `HELP_LIST_MAX` = 5).
-- `_help_mine_kpi_keys` (app.py:26321) swaps `kpi_agent` for `kpi_nr` past the KPI Not-relevant gate. The pages pass
-  `nrGate: false` until the Not-relevant port lands.
+- Help's answers are fixed words, never a model.
+- **What the pages show** is `CORE_PAGE_HELP`: up to five questions a page about what that page does today (who sets the KPIs,
+  who is in the list, how to search, who can correct, what the download holds). The words are the `performanceCore.help`
+  messages. When a page gains or loses something, change its list in the same pull request.
+- **OneHR's own lists** (`HELP_QA` / `HELP_LISTS`, `_help_items` app.py:27396, `_help_mine_kpi_keys` app.py:26321) stay ported
+  in the same file as `coreHelpList`, for the check-in, moderation and admin screens. No page shows them: they answer
+  about saving results, attaching files and OneHR Agent, which these pages do not have.
 - `layout.tsx` wraps the Core pages in `CoreFrame`, which puts the list for the page in the left panel: My KPIs, My
   team and the admin KPI list. The Leader page has none, as OneHR has no Help list for it. No slice D page was edited.
 - Staff text never mentions Reopen. `core-help.ts` has no imports.
 
 ### Tests
-- `test/onehr-core-slice-e-help.test.ts` (11) checks:
+- `test/onehr-core-slice-e-help.test.ts` checks:
+  - each page's questions have words in all six languages and name nothing the pages do not have;
   - parity with `scripts/onehr-parity/fixtures/slice-e-cc994df2.json` (OneHR's own `_help_items` /
     `_help_mine_kpi_keys`), equal words;
   - falsification of the dedupe, the cap and the swap;
@@ -115,21 +132,21 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 - `test/onehr-core-slice-e-correction.test.ts` (23) checks the writer and the server action's body. Each guard is
   falsified: no ability, no reason, over 300 words, injection text, out of reach, another person's line, a weight over
   100, and an order clash. On every refusal nothing is written; on success there is exactly one audit row.
-- `test/onehr-core-slice-e-admin.dom.test.tsx` (11) checks:
-  - Search in, the scroll class, and Download's place and link;
+- `test/onehr-core-slice-e-admin.dom.test.tsx` checks:
+  - Search in as a GET form, the pager's place, the scroll class, and Download's place and link;
   - no total, talent or Reopen;
   - the form only for the super admin, and the person as a select limited to people with a record;
   - the dialog naming the person, with a red Confirm that is disabled until a reason is typed;
   - Help in the left panel.
 - `test/onehr-core-read-budget.test.ts` runs the pages and `correctKpiRecordAction` on a real Postgres under RLS, with
-  migration 10710's tables: who reads what, the write rules, and the transactions and statements of each.
+  migration 10710's tables: who reads what, the write rules, and the transactions and statements of each. It walks the KPI
+  list forwards and backwards for each kind of admin and compares it with the full reader, and proves the search.
 
 ### Decided (under the standing rule in `CORE-ACCESS.md`)
 - The admin KPI list is for super, BG and BU admins; BG and BU admins view only; the correction is super admin only.
 - A correction asks a reason only for a method or unit change (`reasonRequired`, as OneHR); any reason given is still
   capped at 300 words and screened.
-- The Help hint on My KPIs and My team reads "Not here? Ask Group People." (`CORE_HELP_HINT`), since these pages have no
-  chat; the admin hint is OneHR's.
+- The Help hint reads "Not here? Ask Group People." on every page, since these pages have no chat.
 - OneHR's lock on a person's KPI record once their result is released comes with the Year-End release slice.
 
 ## Slice F: intake, line changes and the OneHR extract
@@ -159,8 +176,8 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 ### Deviations and open questions
 - **The company tree is read from `company.parent_company_id`**, not from the published organisation mapping `main`'s admin
   functions follow. Where the two differ an admin's list can miss people, and row-level security still hides anyone `main` hides.
-- **The KPI list has no paging**: it loads the whole scope in a fixed number of statements, but the page grows with the
-  tenant (docs/SCALE-AND-RELEASE-RULES.md asks for paging). To settle before Core is switched on for a large tenant.
+- **The Excel download and the correction still read the whole scope** in a fixed number of statements; the KPI list page reads
+  one page. To settle for the correction, which needs one person only, before Core is switched on for a large tenant.
 - **Tenant-wide `hr_admin` / `performance_comp_partner`** (no company): OneHR has no admin between the super admin and a
   BG admin, so this grant gives **no Core admin reach**: no admin role, no rows, no correction. Decided
   under the standing rule (least access where OneHR has no equivalent).

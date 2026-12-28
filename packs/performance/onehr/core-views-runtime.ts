@@ -12,9 +12,10 @@
  */
 import { myEmploymentsTx } from '@/core/read';
 import type { SessionContext, Tx } from '@/db/client';
-import type { CoreReadOptions, CoreReadStore, CoreViewer } from './core-read-service';
+import type { AdminListStore, CoreReadOptions, CoreReadStore, CoreViewer } from './core-read-service';
 import { createDrizzleCoreStore } from './core-read-store';
 import { intakeForSession } from './core-intake-store';
+import { adminListForSession } from './core-kpi-list-store';
 
 /** The 2027 KPI record and the 2026 Year-End history the launch views read. */
 export const CORE_VIEW_OPTIONS: CoreReadOptions = { year: 2027, historyLabel: '2026 Year-End' };
@@ -29,6 +30,24 @@ export async function coreViewsRuntime(tx: Tx, s: SessionContext): Promise<CoreV
   return {
     store: createDrizzleCoreStore(tx, intake.peopleInReach),
     viewer: employmentId ? { employmentId, roles: intake.rolesOf(employmentId) } : null,
+    options: CORE_VIEW_OPTIONS,
+  };
+}
+
+export interface CoreListRuntime { store: AdminListStore; viewer: CoreViewer | null; options: CoreReadOptions }
+
+/**
+ * The KPI list page's runtime: the viewer's admin grants and the companies they cover, never the whole HR master. The
+ * viewer's roles are `employee` and their admin roles only; no leader role is worked out, because no leader reads this page.
+ */
+export async function coreListRuntime(tx: Tx, s: SessionContext): Promise<CoreListRuntime> {
+  const rows = await myEmploymentsTx(tx, s);
+  const employmentId = rows[0]?.employmentId ?? null;
+  const { kpiRecords, history } = createDrizzleCoreStore(tx);
+  const list = employmentId ? await adminListForSession(tx, s, employmentId) : null;
+  return {
+    store: { kpiRecords, history, adminPeoplePage: list?.adminPeoplePage ?? (() => { throw Error('The KPI list needs a viewer.'); }) },
+    viewer: employmentId && list ? { employmentId, roles: list.roles } : null,
     options: CORE_VIEW_OPTIONS,
   };
 }
@@ -50,7 +69,7 @@ export function refusalOf(e: unknown): string | null {
 }
 
 /** Run one service read; a refusal comes back as `{ refused }`, every other error propagates. */
-export async function readOrRefusal<T>(rt: CoreViewsRuntime, read: (rt: CoreViewsRuntime & { viewer: CoreViewer }) => Promise<T>): Promise<{ value: T } | { refused: string }> {
+export async function readOrRefusal<R extends { viewer: CoreViewer | null }, T>(rt: R, read: (rt: R & { viewer: CoreViewer }) => Promise<T>): Promise<{ value: T } | { refused: string }> {
   if (!rt.viewer) return { refused: NO_EMPLOYMENT };
   try {
     return { value: await read({ ...rt, viewer: rt.viewer }) };

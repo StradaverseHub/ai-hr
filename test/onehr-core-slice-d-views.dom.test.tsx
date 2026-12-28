@@ -8,13 +8,18 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { CoreRefusal, CORE_VIEW_LABELS, LeaderScreen, MyKpisScreen, MyTeamScreen } from '../app/performance/core/core-views';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import messages from '../messages/en.json';
+import { CoreRefusal, LeaderScreen, MyKpisScreen, MyTeamScreen } from '../app/performance/core/core-views';
 import * as svc from '../packs/performance/onehr/core-read-service';
 import type { CoreRole } from '../packs/performance/onehr/core-permissions';
 import { KPI_TOTAL, TALENT, fixtureStore } from './onehr-core-slice-d-fixture';
 
 const O: svc.CoreReadOptions = { year: 2027, historyLabel: '2026 Year-End' };
 const v = (roles: CoreRole[]): svc.CoreViewer => ({ employmentId: 'E0', roles });
+
+const wrap = (ui: ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{ui}</NextIntlClientProvider>);
 
 afterEach(cleanup);
 
@@ -52,7 +57,7 @@ function assertActionOnRight(c: HTMLElement) {
 describe('My KPIs', () => {
   it('shows the own lines as stored, with no total and no band while withheld', async () => {
     const view = await svc.myKpis(fixtureStore(), v(['employee']), O);
-    const { container } = render(<MyKpisScreen view={view} downloadHref="/performance/core/my-kpis/download" />);
+    const { container } = wrap(<MyKpisScreen view={view} downloadHref="/performance/core/my-kpis/download" />);
     expect(container.querySelectorAll('[data-core-kpi-line]')).toHaveLength(2);
     expect(container.textContent).toContain('Own KPI one');
     expect(container.textContent).toContain('Own KPI two');
@@ -65,24 +70,24 @@ describe('My KPIs', () => {
   it('shows the own 2026 band only once released to the person, and still no total', async () => {
     const view = await svc.myKpis(fixtureStore({ releasedToPerson: true }), v(['employee']), O);
     expect(view.history.some((h) => h.kpiTotal === KPI_TOTAL)).toBe(true); // the service carries it; the page must drop it
-    const { container } = render(<MyKpisScreen view={view} downloadHref="/x" />);
+    const { container } = wrap(<MyKpisScreen view={view} downloadHref="/x" />);
     expect(container.querySelector('[data-core-band="pm"]')?.textContent).toContain('ME');
     assertNoTotalNoTalent(container);
   });
 
   it('says "Group People" when there is no record, never HR', async () => {
     const view: svc.MyKpisView = { record: null, history: [] };
-    const { container } = render(<MyKpisScreen view={view} downloadHref="/x" />);
+    const { container } = wrap(<MyKpisScreen view={view} downloadHref="/x" />);
     expect(container.textContent).toContain('Group People');
     expect(container.textContent).not.toMatch(/\bHR\b|HRBP/);
-    expect(CORE_VIEW_LABELS.noRecord).toContain('Group People');
+    expect(messages.performanceCore.noRecord).toContain('Group People');
   });
 });
 
 describe('My team', () => {
   it('lists the reports with their records and no band columns until released to leaders', async () => {
     const people = await svc.myTeam(fixtureStore(), v(['employee', 'line_manager']), O);
-    const { container } = render(<MyTeamScreen people={people} downloadHref="/performance/core/team/download" />);
+    const { container } = wrap(<MyTeamScreen people={people} downloadHref="/performance/core/team/download" />);
     expect(container.querySelectorAll('[data-core-person]')).toHaveLength(3);
     expect(container.textContent).toContain('Team KPI one');
     const heads = [...container.querySelectorAll('[data-core-people] > thead th')].map((t) => t.textContent);
@@ -94,16 +99,16 @@ describe('My team', () => {
 
   it('shows the bands once released to leaders, never a total or talent', async () => {
     const people = await svc.myTeam(fixtureStore({ releasedToLeaders: true }), v(['employee', 'line_manager']), O);
-    const { container } = render(<MyTeamScreen people={people} downloadHref="/x" />);
+    const { container } = wrap(<MyTeamScreen people={people} downloadHref="/x" />);
     const heads = [...container.querySelectorAll('[data-core-people] > thead th')].map((t) => t.textContent);
     expect(heads).toEqual(expect.arrayContaining(['Performance', 'Potential']));
     expect(container.textContent).toContain('ME');
     assertNoTotalNoTalent(container);
   });
 
-  it('renders the service refusal in its own words for a non-manager', async () => {
+  it('renders the service refusal for a non-manager', async () => {
     await expect(svc.myTeam(fixtureStore(), v(['employee']), O)).rejects.toThrow('My team is for line managers.');
-    const { container } = render(<CoreRefusal title="My team" message="My team is for line managers." />);
+    const { container } = wrap(<CoreRefusal screen="team" message="My team is for line managers." />);
     expect(container.querySelector('[data-core-refusal]')?.textContent).toBe('My team is for line managers.');
   });
 });
@@ -111,7 +116,7 @@ describe('My team', () => {
 describe('Leader', () => {
   it('a HOD sees unit counts and the records, no total, no talent', async () => {
     const reaches = await svc.leaderView(fixtureStore(), v(['employee', 'hod']), O);
-    const { container } = render(<LeaderScreen reaches={reaches} />);
+    const { container } = wrap(<LeaderScreen reaches={reaches} />);
     expect(container.querySelector('[data-core-reach="department"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-core-unit]').length).toBeGreaterThan(0);
     expect(container.textContent).toContain('Team KPI one');
@@ -120,7 +125,7 @@ describe('Leader', () => {
 
   it('a calibrator sees counts and only the bands the service returns, never a KPI record', async () => {
     const reaches = await svc.leaderView(fixtureStore(), v(['employee', 'calibrator']), O);
-    const { container } = render(<LeaderScreen reaches={reaches} />);
+    const { container } = wrap(<LeaderScreen reaches={reaches} />);
     expect(container.querySelector('[data-core-reach="calibration_group"]')).not.toBeNull();
     expect(container.querySelector('[data-core-kpi-lines]')).toBeNull();
     for (const p of reaches[0].people) {
@@ -133,7 +138,7 @@ describe('Leader', () => {
   it('a leader reach with no record and no band shows counts only, no people table', () => {
     const reaches: svc.LeaderReach[] = [{ reach: 'calibration_group', units: [{ businessGroup: 'BG1', company: 'Co1', department: 'D', people: 2, withRecord: 1, withPlan: 0 }],
       people: [{ employmentId: 'E1', employeeNo: 'ZZ-T1', name: 'Person 1', businessGroup: 'BG1', company: 'Co1', department: 'D', record: null, hasRecord: true, hasPlan: false, history: [] }] }];
-    const { container } = render(<LeaderScreen reaches={reaches} />);
+    const { container } = wrap(<LeaderScreen reaches={reaches} />);
     expect(container.querySelectorAll('[data-core-unit]')).toHaveLength(1);
     expect(container.querySelector('[data-core-people]')).toBeNull();
   });
