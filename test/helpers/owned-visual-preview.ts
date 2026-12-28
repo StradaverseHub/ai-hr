@@ -78,7 +78,7 @@ export class OwnedVisualPreview{
   await this.acquire();
   if(!await portFree(url.hostname,Number(url.port)))throw Error(`Visual preview port ${url.port} is already in use; another server would answer this file's requests`);
   this.child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname',url.hostname,'--port',url.port],{
-   detached:true,cwd:process.cwd(),env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',AUTH_PROVIDER:'workos',ALLOW_DEMO_SESSION:'true',DEV_USER_ID:'',DATABASE_URL:process.env.TEST_DATABASE_URL!,MIGRATION_DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL!,NODE_OPTIONS:`--max-old-space-size=12288 --require ${resolve('test/helpers/heap-peak-preload.cjs')}`,AIHR_HEAP_PEAK_DIR:resolve(this.evidenceDir,'operational-preview-heap')},stdio:['ignore','pipe','pipe']});
+   detached:true,cwd:process.cwd(),env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',AUTH_PROVIDER:'workos',ALLOW_DEMO_SESSION:'true',DEV_USER_ID:'',DATABASE_URL:process.env.TEST_DATABASE_URL!,MIGRATION_DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL!,NODE_OPTIONS:`--max-old-space-size=900 --require ${resolve('test/helpers/heap-peak-preload.cjs')}`,AIHR_HEAP_PEAK_DIR:resolve(this.evidenceDir,'operational-preview-heap')},stdio:['ignore','pipe','pipe']});
   const child=this.child;
   child.once('spawn',()=>{this.startTicks=this.identity(child);});child.once('close',()=>{this.closed=true;});child.once('error',()=>{this.failed=true;});
   child.stdout?.pipe(this.log,{end:false});child.stderr?.pipe(this.log,{end:false});
@@ -117,7 +117,7 @@ export class OwnedVisualPreview{
  private async restartAnnounced(){
   for(let look=0;look<4;look++){
    let log='';try{log=readFileSync(this.logPath,'utf8');}catch{}
-   if(log.split('Server is approaching the used memory threshold, restarting').length-1>this.restartsExcused){this.restartsExcused++;return true;}
+   if(log.split('Server is approaching the used memory threshold, restarting').length-1>this.restartsExcused){this.restartsExcused++;console.info('PROOF: a cut-off page was asked for again after an announced restart');return true;}
    await delay(500);
   }
   return false;
