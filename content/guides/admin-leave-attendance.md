@@ -47,15 +47,33 @@ Per-date approval is below the field and works as before.
 
 ## Leave Policy
 
-The Leave Policy step says how a leave type works: its leave cycle, earning method, entitlement rounding, the balance it deducts from, negative balance and unpaid leave (UPL). One Save, at the bottom, saves every change on the page. The small "i" beside a setting explains it further.
+The Leave Policy step says how a leave type works: its leave cycle, earning method, entitlement rounding, negative balance and unpaid leave (UPL). One Save, at the bottom, saves every change on the page. The small "i" beside a setting explains it further.
 
 How much leave employees receive, with carry forward, the maximum balance and the default table, is set on the Entitlement Table step. What an application must meet is set on the Application Rules step.
 
 ## Application Rules
 
-The Application Rules step says what an employee's application must meet, in eight sections: Application Timing, Leave Duration Calculation, Application Fields, Allowed Durations, Supporting Document, Application Limits, Duplicate Applications and Cancel Approved Leave. Each section shows what is set, and opens when you select it. The step has its own Save, which changes nothing on Leave Policy. If you leave a step with changes you have not saved, you are asked first.
+The Application Rules step says what an employee's application must meet. Three sections are open: Application Limits, Minimum Advance Notice and Leave Duration Calculation. The others, Backdated leave, Application Fields, Supporting Document and Cancel Approved Leave, show what is set and open when you select them. The step has its own Save, which changes nothing on Leave Policy. If you leave a step with changes you have not saved, you are asked first.
 
-A minimum number of days for one application that is higher than the maximum consecutive days must be corrected here before the leave type can be made active.
+### Application Limits
+
+- **Minimum days per application.** The shortest application an employee may send. It also decides what employees can choose: 1 day or more allows full days only; 0.5 day allows full days and half days; no minimum allows full days, half days and hours. The table under the fields marks the line that applies as you type. A new leave type starts with 1 day.
+- **Maximum consecutive leave.** The longest one application may be, in calendar days or working days.
+- **Maximum days per leave year.** The most days an employee may apply for in one leave year, calendar year or employment.
+
+Leave a field blank for no limit. A minimum that is higher than the maximum consecutive leave must be corrected here before the leave type can be made active. When the minimum is 1 day or less, a full day of leave on a half-day shift counts as 1 day for it, also when only 0.5 day is deducted. Emergency Leave is never refused for being shorter than the minimum; there the minimum only decides what employees can choose. A change applies to new applications and to applications that are edited; applications already submitted stay as they are.
+
+Some older leave types allowed a mix that no minimum stands for, such as the first half of the day only. They keep it, the page says so above the table, and it changes when you save another minimum.
+
+### Minimum Advance Notice
+
+Set how many days before the leave an employee must apply, and whether calendar days or working days count. Leave the days blank for no requirement.
+
+Tick "Offer Emergency Leave when the notice is too short" to give employees another way. When someone applies too late, they are asked whether to submit the application as Emergency Leave. Nothing is sent unless they agree, and the application then follows the rules and the approval of Emergency Leave. Without the tick, an application that is too late is refused. The box is not shown on Emergency Leave itself, nor while your organisation has no active Emergency Leave type. If Emergency Leave is made inactive later, the offer stops and starts again when it is active.
+
+### Settings that are no longer on these pages
+
+Balance Deduction Source, Duplicate Leave Application and the other override rules are no longer set on screen. A leave type that has one of them keeps it, also when you save this page or duplicate the leave type, and a refused application still names the reason. A new leave type uses its own balance and does not check for duplicate applications.
 
 ### The Reason field
 
@@ -71,7 +89,7 @@ The choice applies when an employee applies, edits or resubmits, and when HR app
 
 ### Full-day leave on a half-day shift
 
-A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, open Allowed Durations, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
+A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, go to Leave Duration Calculation on Application Rules, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
 
 Half-day deduction, under that box, does the same for every leave type in the companies you choose. It says how many of your companies have it on. Select Change, tick the companies and save; the change is stored at once, whichever leave type you opened it from. Either setting is enough: while a company has Half-day deduction on, unticking the box on a leave type changes nothing there. You see and change only the companies you manage.
 
