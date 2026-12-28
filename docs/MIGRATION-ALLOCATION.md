@@ -18,7 +18,7 @@ migration. Populated-table evidence: `test/leave-generation-10860-upgrade.test.t
 Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256
 `d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8`. PROVISIONAL: allocated by the release
 coordinator on 28 December 2026. Built on release batch 46, whose journal ends at `10810_leave_benefit_date_any_date`
-(index `14210`). 10820 to 10840 ARE NOT IN THIS BRANCH: 10850 must never be installed before them if they ship, because a lower
+(index `14210`). 10820 to 10840 come before it in release batch 47: 10850 must never be installed before them if they ship, because a lower
 number arriving after a higher one is applied would be silently skipped. It needs none of its neighbours. Admission must recheck
 both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
