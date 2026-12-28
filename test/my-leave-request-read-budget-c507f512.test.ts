@@ -1,11 +1,15 @@
 /**
- * c507f512 — read budgets of the employee's own leave screens on the fictional group of 71 companies and 1,000
- * employments: Leave Request (/leave) with the application history on it, Replacement Credit Request (/leave/credit),
- * and the two retired addresses, which read nothing.
+ * c507f512, c7655244 — read budgets of the employee's own leave screens on the fictional group of 71 companies and 1,000
+ * employments: Leave Request (/leave), Approval Status (/leave/approval-status) with the application history c7655244 moved
+ * there from Leave Request, Replacement Credit Request (/leave/credit), and the two retired addresses, which read nothing.
  *
  * What it proves, besides the recorded ceilings (BUDGETS, first measured on CI; they only go down):
- *  - the history costs the same reads for one application as for sixty: 20 rows a page, each fact read once as a set;
- *  - a line manager with forty reports who hold 200 applications pays no more than an employee with none;
+ *  - c7655244: Leave Request no longer reads the history at all (it costs the same for one application as for sixty), and
+ *    falls below the 23 transactions and 91 statements it was allowed while the history stood on it;
+ *  - the history, on Approval Status, costs the same reads for one application as for sixty: 20 rows a page, each fact
+ *    read once as a set, beside the leave types, the eligible types and the days beside them;
+ *  - a line manager with forty reports who hold 200 applications pays no more than an employee with none, and sees none
+ *    of theirs;
  *  - revision 5: an HR administrator's own page costs no more than an employee's, on the same 1,000 employments, and the
  *    days beside the leave types and the credits behind Replacement Leave cost the same for 5 records as for 250;
  *  - 2af612d5: the credit screen costs the same for 5 records as for 250 (requests, credits HR added and took back,
@@ -48,6 +52,7 @@ import { setReportingLine } from '../core/org';
 import LeavePage from '../app/leave/page';
 import CreditPage from '../app/leave/credit/page';
 import HistoryPage from '../app/leave/history/page';
+import ApprovalStatusPage from '../app/leave/approval-status/page';
 import CreditDetailsPage from '../app/leave/credit-details/page';
 import { buildScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
@@ -65,8 +70,15 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
  *  each one, one read of seven statements for every type together. Measured on 26 December 2026: 22 transactions and 85
  *  statements with sixty applications (20 and 80 with one), and the same for 5 credit records as for 250. The room above
  *  that is again the one more holiday-calendar year. */
+/*  c7655244 moved the history to Approval Status. Leave Request must fall below what it was allowed with the history on it
+ *  (BEFORE_C7655244); its new ceiling is one under each, until the CI measurement (LEAVE_REQUEST_BUDGET lines) lowers it to
+ *  what was measured plus the holiday-year room. Approval Status is new: its first ceiling is set above the reads it makes
+ *  (the history's, plus one read each for the leave types, the eligible types and the days beside them, and the reasons
+ *  when a row can be edited) and is lowered to the CI measurement in the same way. */
+const BEFORE_C7655244 = { leave: { transactions: 23, statements: 91 } };
 const BUDGETS = {
-  leave: { transactions: 23, statements: 91 },
+  leave: { transactions: 22, statements: 90 },
+  status: { transactions: 18, statements: 75 },
   credit: { transactions: 7, statements: 23 },
 };
 
@@ -75,7 +87,7 @@ let one: SessionContext, many: SessionContext, manager: SessionContext, administ
 let creditHolders: string[] = [];
 let reports: string[] = [];
 const measured: Record<string, { transactions: number; statements: number }> = {};
-const page = { leave: LeavePage as unknown as Page, credit: CreditPage as unknown as Page, history: HistoryPage as unknown as Page, details: CreditDetailsPage as unknown as Page };
+const page = { leave: LeavePage as unknown as Page, status: ApprovalStatusPage as unknown as Page, credit: CreditPage as unknown as Page, history: HistoryPage as unknown as Page, details: CreditDetailsPage as unknown as Page };
 type Page = (p: { searchParams: Promise<never> }) => Promise<unknown>;
 
 const measure = async (name: string, which: keyof typeof page, who: SessionContext, sp: Record<string, string> = {}) => {
@@ -157,35 +169,69 @@ function tableRows(html: string): Record<string, string | null>[] {
 
 afterAll(async () => { console.log('LEAVE_REQUEST_BUDGET_SUMMARY ' + JSON.stringify(measured)); await closeAll(); });
 
-describe('Leave Request with its application history', () => {
+describe('Leave Request, without the application history (c7655244)', () => {
+  it('stays below what it was allowed with the history, and costs the same for one application as for sixty', async () => {
+    const few = await measure('leave, one application', 'leave', one);
+    const full = await measure('leave, sixty applications', 'leave', many);
+    expect(full.html, 'no application is drawn on Leave Request').not.toContain('"applicationId"');
+    expect({ transactions: full.transactions, statements: full.statements }).toEqual({ transactions: few.transactions, statements: few.statements });
+    for (const m of [few, full]) {
+      expect(m.transactions).toBeLessThan(BEFORE_C7655244.leave.transactions);
+      expect(m.statements).toBeLessThan(BEFORE_C7655244.leave.statements);
+      expect(m.transactions).toBeLessThanOrEqual(BUDGETS.leave.transactions);
+      expect(m.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
+    }
+  });
+
+  it('a manager of forty pays no more than an employee, and an HR administrator gets no list of employees', async () => {
+    const boss = await measure('leave, manager of forty', 'leave', manager);
+    expect(boss.transactions).toBeLessThanOrEqual(measured['leave, one application'].transactions + 1);
+    expect(boss.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
+    const own = await measure('leave, HR administrator', 'leave', administrator);
+    expect(own.html, 'no employee list').toContain('"employeeOptions":null');
+    expect(own.transactions).toBeLessThanOrEqual(measured['leave, sixty applications'].transactions);
+    expect(own.statements).toBeLessThanOrEqual(measured['leave, sixty applications'].statements);
+  });
+
+  it('an address that still asks for the list is forwarded to Approval Status with its view, and ?apply=1 stays', async () => {
+    state.session = one;
+    await expect(page.leave({ searchParams: Promise.resolve({ hStatus: 'approved', hSort: 'oldest', leaveYear: '2025' }) as never }))
+      .rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/leave/approval-status?hStatus=approved&hSort=oldest') });
+    // ?apply=1 is Leave Request's own (it opens the apply form there), even beside a list parameter.
+    const stays = await page.leave({ searchParams: Promise.resolve({ apply: '1', hStatus: 'approved' }) as never }).then((tree) => JSON.stringify(serverTreeSnapshot(tree)));
+    expect(stays.split('"triggerLabel":"leave.applyLeaveButton"').length - 1, 'one Apply Leave button').toBe(1);
+  });
+});
+
+describe('Approval Status, the application history (c7655244)', () => {
   it('stays within its budget, and costs the same for sixty applications as for the statuses on one page', async () => {
-    const few = await measure('leave, one application', 'leave', one, { hStatus: 'all' });
-    const full = await measure('leave, sixty applications', 'leave', many, { hStatus: 'all' });
-    const next = await measure('leave, sixty applications, oldest first', 'leave', many, { hStatus: 'all', hSort: 'oldest' });
+    const few = await measure('approval status, one application', 'status', one);
+    const full = await measure('approval status, sixty applications', 'status', many);
+    const next = await measure('approval status, sixty applications, oldest first', 'status', many, { hSort: 'oldest' });
+    expect((few.html.match(/"applicationId":/g) ?? []).length, 'their one application').toBe(1);
     expect((full.html.match(/"applicationId"/g) ?? []).length, 'a page of 20 was drawn').toBeGreaterThanOrEqual(20);
     expect({ transactions: next.transactions, statements: next.statements }).toEqual({ transactions: full.transactions, statements: full.statements });
     for (const m of [few, full]) {
-      expect(m.transactions).toBeLessThanOrEqual(BUDGETS.leave.transactions);
-      expect(m.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
+      expect(m.transactions).toBeLessThanOrEqual(BUDGETS.status.transactions);
+      expect(m.statements).toBeLessThanOrEqual(BUDGETS.status.statements);
     }
     // The one application is approved; a full page also has cancelled and rejected ones, each one more read of its set.
     expect(full.transactions - few.transactions).toBeLessThanOrEqual(2);
   });
 
-  it('a manager pays nothing for the applications of forty reports, and sees none of them', async () => {
-    const own = await measure('leave, manager of forty', 'leave', manager, { hStatus: 'all' });
+  it('a manager sees their own application only, not the 200 of forty reports, and pays nothing for them', async () => {
+    const own = await measure('approval status, manager of forty', 'status', manager);
     expect((await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(inArray(schema.leaveRequest.employmentId, reports))).length).toBe(200);
     expect(own.html.match(/"applicationId":/g)).toHaveLength(1);
-    expect(own.transactions).toBeLessThanOrEqual(measured['leave, one application'].transactions + 1);
-    expect(own.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
+    expect(own.transactions).toBeLessThanOrEqual(measured['approval status, one application'].transactions + 1);
+    expect(own.statements).toBeLessThanOrEqual(BUDGETS.status.statements);
   });
 
-  it('an HR administrator pays no more than an employee with as many applications, and gets no list of employees', async () => {
-    const own = await measure('leave, HR administrator', 'leave', administrator, { hStatus: 'all' });
+  it('an HR administrator sees their own applications, at no more than an employee with as many', async () => {
+    const own = await measure('approval status, HR administrator', 'status', administrator);
     expect((own.html.match(/"applicationId"/g) ?? []).length, 'their own applications are drawn').toBeGreaterThanOrEqual(20);
-    expect(own.html, 'no employee list').toContain('"employeeOptions":null');
-    expect(own.transactions).toBeLessThanOrEqual(measured['leave, sixty applications'].transactions);
-    expect(own.statements).toBeLessThanOrEqual(measured['leave, sixty applications'].statements);
+    expect(own.transactions).toBeLessThanOrEqual(measured['approval status, sixty applications'].transactions);
+    expect(own.statements).toBeLessThanOrEqual(measured['approval status, sixty applications'].statements);
   });
 });
 

@@ -100,10 +100,11 @@ describe('r355 · the details screen and its route are gone, and nothing points 
     // ⚠️ THE CODE, NOT THE COMMENTARY. lib/permissions.ts explains in prose WHY the entry was removed and
     // names the route while doing so, so a bare `not.toContain` would fail against correct code.
     expect(codeOnly(perms), 'no registered route for the deleted page').not.toContain("'/leave/shared/[groupId]'");
-    expect(codeOnly(perms), 'the existing leave column carries Leave Request, Replacement Credit Request and Leave Details').toContain(
+    expect(codeOnly(perms), 'the existing leave column carries Leave Request, Approval Status, Replacement Credit Request and Leave Details').toContain(
       // r404 (42e55e2b) — '/leave/details' rides the same column; still one My Absence column (asserted below).
       // c507f512 — '/leave/history' and '/leave/credit-details' only redirect now, so they left the column.
-      "routes: ['/leave', '/leave/credit', '/leave/details']",
+      // c7655244 — '/leave/approval-status', the person's own applications, rides it too.
+      "routes: ['/leave', '/leave/approval-status', '/leave/credit', '/leave/details']",
     );
     // The employee's own credits share this self-service column; it is not a resurrection of the retired pooled-group
     // page or a second function-access label.

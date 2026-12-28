@@ -25,6 +25,7 @@ export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze
  '/attendance/requests':'own_record',
  '/claims':'own_record',
  '/leave':'own_record',
+ '/leave/approval-status':'own_record',
  '/leave/credit':'own_record',
  '/lifecycle/v9':'module_staff',
  '/manage/my-team':'team',

@@ -198,7 +198,8 @@ describe('drift guards (source assertions)', () => {
     expect(listRead).toMatch(/listLeaveRequestsKeysetPageTx\(\s*tx, ctx,\s*\{ \.\.\.filter,/);
     expect(listRead).toContain('countLeaveRequestsByStatusTx(tx, { ...filter,');
     expect(listRead).not.toContain('companyIds');
-    const page = read('app/leave/page.tsx');
+    // c7655244 — the list is read on its own screen, Leave › Approval Status, after that page's short-page guard.
+    const page = read('app/leave/approval-status/page.tsx');
     const guard = page.indexOf('if (me == null) {');
     const load = page.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);

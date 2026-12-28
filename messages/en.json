@@ -486,6 +486,7 @@
     "leaveDataImport": "Import Leave History",
     "myLeave": "My Leave",
     "leaveOverview": "Leave Request",
+    "leaveApprovalStatus": "Approval Status",
     "leaveCreditHistory": "Replacement Credit Request",
     "leaveDetails": "Leave Details",
     "myTeam": "My Team",
@@ -4512,6 +4513,7 @@
     "ownLeaveOnly": "Your own leave. Other employees are under <link>{tracker}</link>.",
     "title": "Leave",
     "description": "Your leave applications, their status and approval progress.",
+    "requestDescription": "Check your leave balance, apply for leave and see your upcoming leave.",
     "chipRequested": "Requested",
     "chipApproved": "Approved",
     "chipPending": "Pending",
@@ -4546,6 +4548,7 @@
     "requestsEmptyFiltered": "No {status} requests.",
     "requestLeaveToggle": "+ Request leave",
     "requestLeave": "Apply for Leave",
+    "applyLeaveButton": "Apply Leave",
     "submittedToast": "Leave request submitted successfully.",
     "updatedToast": "Leave request updated.",
     "withdrawnToast": "Leave request cancelled.",
@@ -5229,7 +5232,8 @@
       "progressSubmittedOnBehalf": "Submitted on behalf by {name}",
       "actingOnBehalf": "{name}, on behalf of {approver} (Approve on Behalf)",
       "actingAdministrator": "{name} (HR, for {approver})",
-      "actingDelegate": "{name} (stand-in for {approver})"
+      "actingDelegate": "{name} (stand-in for {approver})",
+      "dashboardUnavailable": "Your leave balances could not be loaded just now. You can still apply for leave; refresh the page to try again."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5264,6 +5268,13 @@
       "showAll": "Show all",
       "datesReversed": "To Date must be on or after From Date.",
       "separatedOn": "Separated on {date}, when some days were given back"
+    },
+    "approvalStatus": {
+      "title": "Approval Status",
+      "empty": "No leave applications found.",
+      "toBalance": "Go to My Leave Balance",
+      "clearFilters": "Clear filters",
+      "leaveRequestLine": "To see where your leave applications stand, open <link>{screen}</link>."
     }
   },
   "leaveTracker": {

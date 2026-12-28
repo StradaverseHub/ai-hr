@@ -97,18 +97,18 @@ describe('notification dispatch + reads (ADR-0034 34-2)', () => {
     expect(await listNotifications(A.ctx, B.employmentId)).toHaveLength(0);
   });
 
-  it('a MIXED leave-request.approved (payload.mixed=true) renders the "partially approved" body + /me deep-link', async () => {
+  it('a MIXED leave-request.approved (payload.mixed=true) renders the "partially approved" body + a link to the application', async () => {
     const A = await makeEmployee();
-    await owner.db.insert(schema.domainEvent).values([
-      // A mixed per-date outcome tags the approved event with mixed: true (see core/leave finalizeLeaveApproval).
-      event('leave-request.approved', A.employmentId, { decision: 'approved', mixed: true }),
-    ]);
+    // A mixed per-date outcome tags the approved event with mixed: true (see core/leave finalizeLeaveApproval).
+    const approved = event('leave-request.approved', A.employmentId, { decision: 'approved', mixed: true });
+    await owner.db.insert(schema.domainEvent).values([approved]);
     expect((await dispatchNotifications(adminCtx(b), {})).created).toBe(1);
     const [n] = await listNotifications(A.ctx, A.employmentId);
     expect(n.kind).toBe('leave.approved');
     expect(n.title).toBe('Leave partially approved');
     expect(n.body).toMatch(/partially|breakdown|some dates/i);
-    expect(n.linkPath).toBe('/me');
+    // c7655244 — the notification opens the application itself on Leave › Approval Status (it opened /me before).
+    expect(n.linkPath).toBe(`/leave/approval-status?request=${approved.aggregateId}`);
   });
 
   it('a MIXED approval carrying perDateOutcome lists the approved + rejected dates and the reason (R17 600be8ac)', async () => {

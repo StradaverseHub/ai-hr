@@ -192,8 +192,10 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
       expect(leavePage.includes(own), `${own} is not duplicated on Overview`).toBe(false);
     }
     expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
-    const guardAt = leavePage.indexOf('if (me == null) {');
-    const loadAt = leavePage.indexOf('loadOwnLeaveHistory({');
+    // c7655244 — the own list is read on Approval Status, behind that page's own early return.
+    const statusPage = read('app/leave/approval-status/page.tsx');
+    const guardAt = statusPage.indexOf('if (me == null) {');
+    const loadAt = statusPage.indexOf('loadOwnLeaveHistory({');
     expect(guardAt).toBeGreaterThan(-1);
     expect(loadAt).toBeGreaterThan(guardAt);
     // The mine() self-ban is unchanged: on /approvals the viewer's OWN row shows a label, never a control.

@@ -217,9 +217,11 @@ describe('the filters and the counts', () => {
     expect((await list(who.ctx, { locale: 'ms' })).leaveTypes.find((t) => t.id === other)?.name).toBe('Cuti Lama');
   });
 
-  it('opens on Pending with the count of every status, whether or not any is pending', async () => {
+  // c7655244 (D1) — the list opens on every status, latest submitted first (it opened on Pending before).
+  it('opens on every status, latest first, with the count of every status', async () => {
     const opening = await screen(who.ctx, {});
-    expect(opening.entries.map((e) => e.id)).toEqual([id.monthEnd]);
+    expect(opening.entries.map((e) => e.id)).toEqual([id.old, id.march, id.oneDay, id.monthEnd, id.yearEnd]);
+    expect((await screen(who.ctx, { hStatus: 'pending' })).entries.map((e) => e.id), 'Pending is one choice away').toEqual([id.monthEnd]);
     expect(opening.statuses).toEqual(['All (5)', 'Pending (1)', 'Approved (2)', 'Rejected (1)', 'Cancelled (1)']);
     const none = await screen(who.ctx, { hFrom: '2026-02-28', hTo: '2026-02-28' });
     expect(none.entries).toEqual([]);
@@ -337,7 +339,7 @@ describe('which status an application stands under, and what is said beside it',
     expect(offered.map((e) => e.statusKey).sort()).toEqual(['cancelled', 'cancelled', 'cancelled', 'rejected']);
     expect(offered.map((e) => e.id)).toEqual(expect.arrayContaining([id.rejected, id.withdrawn, id.byHr]));
     const told = (e: LeaveHistoryEntry) => (e.resubmit as ReactElement<{ originalId: string; reference: string; returnContext: string; ended: unknown }>).props;
-    expect(told(before.get(id.rejected)!)).toMatchObject({ originalId: id.rejected, reference: requestRefOf(id.rejected), returnContext: 'hStatus=all',
+    expect(told(before.get(id.rejected)!)).toMatchObject({ originalId: id.rejected, reference: requestRefOf(id.rejected), returnContext: '',
       ended: { status: 'rejected', on: formatDmy(today), reason: 'Stock count that week' } });
     expect(told(before.get(id.byHr)!).ended).toEqual({ status: 'cancelled', line: expect.stringMatching(/^Cancelled by Hana HR · /) });
     // Where it is not offered the panel says what to do instead; a pending or an approved one needs no such line.
@@ -348,8 +350,8 @@ describe('which status an application stands under, and what is said beside it',
     const made = (await resubmitLeave(emp.ctx, { originalId: id.rejected, leaveTypeId: b.annualLeaveTypeId, startDate: day(28), endDate: day(28), attachment: 'none', today: applyOn })).leaveRequestId;
     const after = await under('all');
     expect(after.get(id.rejected)).toMatchObject({ resubmit: null, resubmitNote: null,
-      resubmittedAs: { applicationId: requestRefOf(made), statusLabel: 'Pending', href: `/leave?hStatus=all&request=${made}` } });
-    expect(after.get(made)).toMatchObject({ statusKey: 'pending', resubmissionOf: { applicationId: requestRefOf(id.rejected), href: `/leave?hStatus=all&request=${id.rejected}` } });
+      resubmittedAs: { applicationId: requestRefOf(made), statusLabel: 'Pending', href: `/leave/approval-status?request=${made}` } });
+    expect(after.get(made)).toMatchObject({ statusKey: 'pending', resubmissionOf: { applicationId: requestRefOf(id.rejected), href: `/leave/approval-status?request=${id.rejected}` } });
     // The other one opens although the list is filtered to a status it does not have.
     expect((await screen(emp.ctx, { hStatus: 'rejected', request: made })).openEntry).toMatchObject({ id: made, resubmissionOf: { applicationId: requestRefOf(id.rejected) } });
   });

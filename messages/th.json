@@ -486,6 +486,7 @@
     "leaveDataImport": "นำเข้าประวัติการลา",
     "myLeave": "การลาของฉัน",
     "leaveOverview": "คำขอลา",
+    "leaveApprovalStatus": "สถานะการอนุมัติ",
     "leaveCreditHistory": "คำขอเครดิตทดแทน",
     "leaveDetails": "รายละเอียดวันลา",
     "myTeam": "ทีมของฉัน",
@@ -4512,6 +4513,7 @@
     "ownLeaveOnly": "การลาของคุณเอง การลาของพนักงานคนอื่นอยู่ใน<link>{tracker}</link>",
     "title": "การลา",
     "description": "คำขอลาของคุณ สถานะ และความคืบหน้าการอนุมัติ",
+    "requestDescription": "ตรวจสอบยอดวันลา ยื่นขอลา และดูการลาที่กำลังจะมาถึงของคุณ",
     "chipRequested": "ขอแล้ว",
     "chipApproved": "อนุมัติแล้ว",
     "chipPending": "รออนุมัติ",
@@ -4546,6 +4548,7 @@
     "requestsEmptyFiltered": "ไม่มีคำขอ{status}",
     "requestLeaveToggle": "+ ขอลา",
     "requestLeave": "ขอลา",
+    "applyLeaveButton": "ยื่นลา",
     "submittedToast": "ส่งคำขอลาเรียบร้อยแล้ว",
     "updatedToast": "แก้ไขคำขอลาแล้ว",
     "withdrawnToast": "ยกเลิกคำขอลาแล้ว",
@@ -5229,7 +5232,8 @@
       "progressSubmittedOnBehalf": "ยื่นแทนโดย {name}",
       "actingOnBehalf": "{name} แทน {approver} (อนุมัติแทน)",
       "actingAdministrator": "{name} (HR แทน {approver})",
-      "actingDelegate": "{name} (ผู้ทำหน้าที่แทน {approver})"
+      "actingDelegate": "{name} (ผู้ทำหน้าที่แทน {approver})",
+      "dashboardUnavailable": "ไม่สามารถโหลดยอดวันลาของคุณได้ในขณะนี้ คุณยังยื่นขอลาได้ รีเฟรชหน้าเพื่อลองอีกครั้ง"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5264,6 +5268,13 @@
       "showAll": "แสดงทั้งหมด",
       "datesReversed": "“ถึงวันที่” ต้องไม่อยู่ก่อน “ตั้งแต่วันที่”",
       "separatedOn": "แยกรายการเมื่อ {date} เมื่อมีการคืนวันลาบางส่วน"
+    },
+    "approvalStatus": {
+      "title": "สถานะการอนุมัติ",
+      "empty": "ไม่พบคำขอลา",
+      "toBalance": "ไปที่ยอดวันลาของฉัน",
+      "clearFilters": "ล้างตัวกรอง",
+      "leaveRequestLine": "หากต้องการดูสถานะคำขอลาของคุณ ให้เปิด <link>{screen}</link>"
     }
   },
   "leaveTracker": {

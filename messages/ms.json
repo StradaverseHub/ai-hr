@@ -486,6 +486,7 @@
     "leaveDataImport": "Import Sejarah Cuti",
     "myLeave": "Cuti Saya",
     "leaveOverview": "Permohonan Cuti",
+    "leaveApprovalStatus": "Status Kelulusan",
     "leaveCreditHistory": "Permohonan Kredit Ganti",
     "leaveDetails": "Butiran Cuti",
     "myTeam": "Pasukan Saya",
@@ -4512,6 +4513,7 @@
     "ownLeaveOnly": "Cuti anda sendiri. Cuti pekerja lain berada di <link>{tracker}</link>.",
     "title": "Cuti",
     "description": "Permohonan cuti anda, statusnya dan kemajuan kelulusan.",
+    "requestDescription": "Semak baki cuti anda, mohon cuti dan lihat cuti anda yang akan datang.",
     "chipRequested": "Dimohon",
     "chipApproved": "Diluluskan",
     "chipPending": "Tertangguh",
@@ -4546,6 +4548,7 @@
     "requestsEmptyFiltered": "Tiada permohonan {status}.",
     "requestLeaveToggle": "+ Mohon cuti",
     "requestLeave": "Mohon cuti",
+    "applyLeaveButton": "Mohon Cuti",
     "submittedToast": "Permohonan cuti berjaya dihantar.",
     "updatedToast": "Permohonan cuti dikemas kini.",
     "withdrawnToast": "Permohonan cuti dibatalkan.",
@@ -5229,7 +5232,8 @@
       "progressSubmittedOnBehalf": "Dihantar bagi pihak oleh {name}",
       "actingOnBehalf": "{name}, bagi pihak {approver} (Lulus Bagi Pihak)",
       "actingAdministrator": "{name} (HR, untuk {approver})",
-      "actingDelegate": "{name} (pengganti untuk {approver})"
+      "actingDelegate": "{name} (pengganti untuk {approver})",
+      "dashboardUnavailable": "Baki cuti anda tidak dapat dimuatkan sekarang. Anda masih boleh memohon cuti; muat semula halaman untuk mencuba lagi."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5264,6 +5268,13 @@
       "showAll": "Tunjukkan semua",
       "datesReversed": "Tarikh Hingga mesti pada atau selepas Tarikh Dari.",
       "separatedOn": "Diasingkan pada {date}, apabila sebahagian hari dipulangkan"
+    },
+    "approvalStatus": {
+      "title": "Status Kelulusan",
+      "empty": "Tiada permohonan cuti ditemui.",
+      "toBalance": "Pergi ke Baki Cuti Saya",
+      "clearFilters": "Kosongkan tapisan",
+      "leaveRequestLine": "Untuk melihat status permohonan cuti anda, buka <link>{screen}</link>."
     }
   },
   "leaveTracker": {

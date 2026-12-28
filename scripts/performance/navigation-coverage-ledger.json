@@ -103,6 +103,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.leaveApprovalStatus",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveApprovalStatus",
+      "declaredHref": "/leave/approval-status",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.leaveCreditHistory",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveCreditHistory",

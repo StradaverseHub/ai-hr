@@ -505,9 +505,11 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
   ],
 };
 
-// r389 (a6a4aa5f, ba039150, bc3e203d), c507f512 — the menu reads Leave Request, Replacement Credit Request, Leave
-// Details. c507f512 took out two rows: Leave Request Status (/leave/history), whose list is on Leave Request now, and
-// Replacement Credit Details (/leave/credit-details), which is part of Replacement Credit Request. Both addresses redirect.
+// r389 (a6a4aa5f, ba039150, bc3e203d), c507f512, c7655244 — the menu reads Leave Request, Approval Status, Replacement
+// Credit Request, Leave Details. c507f512 took out two rows: Leave Request Status (/leave/history), whose list it put on
+// Leave Request, and Replacement Credit Details (/leave/credit-details), which is part of Replacement Credit Request. Both
+// addresses redirect. c7655244 gave the list its own row again, Approval Status (/leave/approval-status), directly below
+// Leave Request, under the name My Attendance gives its own approval status row (decision D3); /leave/history opens it.
 //   · `leaveOverview` KEEPS ITS KEY and changes its VALUE to "Leave Request" in all six locales: the key is
 //     what tests, the mobile preview's twin (mobilePreview.leave.overview) and saved role configs name, and
 //     the destination did not move. The page heading says the same (leave.myAbsenceTitle).
@@ -559,6 +561,9 @@ export const LEAVE_SELF_NAV: NavNodeGroupDescriptor = {
   group: 'main', labelKey: 'myLeave', icon: CalendarDays, activeMatch: 'children',
   children: [
     {href:'/leave', labelKey:'leaveOverview', icon:CalendarDays, exactHref:true},
+    // c7655244 — Leave › Approval Status: the person's own leave applications and whose approval each one waits for.
+    // NOT module-gated: leave is core, and the page reads only the signed-in person's own applications.
+    {href:'/leave/approval-status', labelKey:'leaveApprovalStatus', icon:ListChecks, exactHref:true},
     {href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true},
     // r404 (42e55e2b) — My Leave › Leave Details: the employee's own balance for every leave type, laid out
     // like HR's Employee Balances. Last, as the plan says. NOT module-gated:
