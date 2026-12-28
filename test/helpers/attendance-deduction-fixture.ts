@@ -94,11 +94,12 @@ export async function present(f:Deductions,employmentId:string,p:{from?:string;t
 }
 const leaveTypes=new Map<string,string>();
 /** Approved leave as it is on file. */
-export async function approvedLeave(f:Deductions,employmentId:string,p:{from:string;to?:string;type:'full_day'|'half_day_am'|'half_day_pm'|'hourly';days?:string;fromTime?:string;toTime?:string;hours?:string;paid?:boolean}):Promise<string>{
+export async function approvedLeave(f:Deductions,employmentId:string,p:{from:string;to?:string;type:'full_day'|'half_day_am'|'half_day_pm'|'hourly';days?:string;fromTime?:string;toTime?:string;hours?:string;paid?:boolean;
+ /** Charged by the rule that a half-day shift costs a full day (c3d7050f). */halfShiftFull?:boolean}):Promise<string>{
  const code=p.paid===false?'UNPAID_F':'PAID_F',key=f.b.tenantId+code;
  if(!leaveTypes.has(key))leaveTypes.set(key,(await owner.db.insert(s.leaveType).values({tenantId:f.b.tenantId,code,name:`Fictional ${p.paid===false?'unpaid':'paid'} leave`,paid:p.paid!==false}).returning({id:s.leaveType.id}))[0].id);
  return (await owner.db.insert(s.leaveRequest).values({tenantId:f.b.tenantId,employmentId,leaveTypeId:leaveTypes.get(key)!,startDate:p.from,endDate:p.to??p.from,days:p.days??(p.type==='full_day'?'1':p.type==='hourly'?'0.25':'0.5'),
-  durationType:p.type,status:'approved',...(p.fromTime?{fromTime:p.fromTime,toTime:p.toTime}:{}),...(p.hours?{hours:p.hours}:{})}).returning({id:s.leaveRequest.id}))[0].id;
+  durationType:p.type,status:'approved',...(p.fromTime?{fromTime:p.fromTime,toTime:p.toTime}:{}),...(p.hours?{hours:p.hours}:{}),...(p.halfShiftFull===undefined?{}:{halfShiftFullDeduction:p.halfShiftFull})}).returning({id:s.leaveRequest.id}))[0].id;
 }
 
 export const openRun=async(f:Deductions,p:{companyId?:string;period?:string}={})=>(await createBatch(f.ctx,{companyId:p.companyId??f.b.companyId,payPeriod:p.period??PERIOD})).batchId;

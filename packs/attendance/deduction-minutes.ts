@@ -63,7 +63,8 @@ const mirrored=(breaks:readonly Break[])=>breaks.map(row=>({from:-row.to,to:-row
  *  - everything, for a day the group exempts;
  *  - minutes that approved leave covers. A first half moves the time the employee was due to the end of that half, a second half
  *    moves the time they could leave to its start, and the same grace is applied there. Hourly leave covers Late In first and
- *    then Early Out, of the two that are deducted. Full day leave covers the day. Never less than zero;
+ *    then Early Out, of the two that are deducted. Full day leave covers the day, and so does half-day leave on a half working
+ *    day. Never less than zero;
  *  - late minutes that were already taken from the day's overtime.
  * It answers 'unknown', and never a guess, when the leave of the day has no certain length or its overtime is not settled.
  */
@@ -87,6 +88,10 @@ export function countDeductionMinutes(day:DeductionMinutesDay,method:AttendanceD
    if(!measured(piece.days)||piece.days>1||!measured(fullDay)||fullDay===0)return {state:'unknown',reason:'leaveUnknown'};
    if(piece.session==='AM')morning+=piece.days*fullDay;else afternoon+=piece.days*fullDay;
   }
+  // Half-day leave is measured in full days, as the allowances measure it (core/attendance-shortfall.ts), so on a half working day
+  // it is as long as the day itself. There it covers the day like full-day leave: whichever half was taken, nothing in it is late or early.
+  const ownMinutes=trace.schedule.normalMinutesOverride??trace.schedule.scheduledMinutes;
+  if(measured(ownMinutes)&&ownMinutes>0&&morning+afternoon>=ownMinutes)return counted(0,0,0,session);
   // The minutes hourly leave has left for Early Out once it has covered the time from the start of work to the clock-in.
   const lateHours=rawLate>0?Math.min(hours,workingBetween(startAbs,trace.lateness!.checkInAbs,placed)):0;
   if(rawLate>0&&(morning||lateHours)){

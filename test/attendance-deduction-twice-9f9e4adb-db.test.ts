@@ -60,6 +60,27 @@ describe('9f9e4adb · approved leave on the day',()=>{
   const run=await processed(f);expect(await facts(p.own)).toEqual([]);expect(await less(run,p)).toBe(0);
  },120_000);
 
+ it('a half working day: leave of a half or of the whole day covers all of it, however it was charged, and hourly leave its hours',async()=>{
+  // Saturdays from 09:00 to 13:30. A whole day of leave there is charged 0.5, or 1 where the leave type says so (c3d7050f).
+  const saturday={shift:{halfPattern:[6]}};
+  const clockedIn=await pair('Fictional Saturday on leave',async id=>{
+   await approvedLeave(f,id,{from:may(2),type:'half_day_am'});await clocked(f,id,may(2),'09:40','12:00');
+   await approvedLeave(f,id,{from:may(9),type:'half_day_pm'});await clocked(f,id,may(9),'10:00','13:30');
+   await approvedLeave(f,id,{from:may(16),type:'full_day',days:'0.5',halfShiftFull:false});await clocked(f,id,may(16),'10:00','12:00');
+   await approvedLeave(f,id,{from:may(23),type:'full_day',days:'1',halfShiftFull:true});await clocked(f,id,may(23),'10:00','12:00');
+   await clocked(f,id,may(30),'09:20','13:20');await present(f,id);},saturday);
+  const away=await pair('Fictional Saturday away',async id=>{
+   await approvedLeave(f,id,{from:may(9),type:'half_day_am'});await approvedLeave(f,id,{from:may(16),type:'full_day',days:'0.5',halfShiftFull:false});
+   await approvedLeave(f,id,{from:may(23),type:'full_day',days:'1',halfShiftFull:true});
+   await approvedLeave(f,id,{from:may(30),type:'hourly',fromTime:'09:00',toTime:'10:00',hours:'1'});await clocked(f,id,may(30),'10:00','12:30');await present(f,id);},saturday);
+  const run=await processed(f);
+  // Only the 30th has no leave: 20 late and 10 early.
+  expect(await facts(clockedIn.own)).toEqual([['late_early','30.00',[[may(2),0],[may(9),0],[may(16),0],[may(23),0],[may(30),30]]]]);expect(await less(run,clockedIn)).toBe(1500);
+  expect(await dayRow(clockedIn.own,may(2))).toMatchObject({lateInMinutes:40,earlyOutMinutes:90,leaveMinutes:130,leaveSession:'AM'});
+  // The 2nd has neither clocking nor leave: one absent day, also on a half working day. On the 30th the hour covers coming at 10:00, not leaving at 12:30.
+  expect(await facts(away.own)).toEqual([['absent','1.00',[[may(2),1]]],['late_early','60.00',[[may(30),60]]]]);expect(await less(run,away)).toBe(13_000);
+ },180_000);
+
  it('unpaid leave is charged by payroll once: no Absent line, and no late minutes of the half that is leave',async()=>{
   const p=await pair('Fictional unpaid',async id=>{
    await approvedLeave(f,id,{from:may(4),type:'full_day',paid:false});await approvedLeave(f,id,{from:may(5),type:'half_day_am',paid:false});

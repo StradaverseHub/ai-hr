@@ -8,14 +8,14 @@ import {AttendanceDeductionError,AttendanceLineReadOnlyError,attendanceDeduction
  standingDeductionSettings,type AttendanceDeductionDay,type AttendanceDeductionSetting} from '../lib/attendance-deduction';
 
 type Trace=NonNullable<DeductionMinutesDay['trace']>;
-type Shape={inAt?:number;outAt?:number;grace?:number;include?:boolean;start?:number;end?:number;full?:number;breaks?:{start:string;end:string;paid?:boolean;flexible?:boolean;flexibleMinutes?:number}[];breakMinutes?:number;flexibleBreak?:number};
+type Shape={inAt?:number;outAt?:number;grace?:number;include?:boolean;start?:number;end?:number;full?:number;/** The working minutes of this day, where it is shorter than a full one. */own?:number;breaks?:{start:string;end:string;paid?:boolean;flexible?:boolean;flexibleMinutes?:number}[];breakMinutes?:number;flexibleBreak?:number};
 /** What attendance recorded for a clocked day, and the late and early minutes it worked out from it. */
 function recorded(p:Shape):Pick<DeductionMinutesDay,'lateIn'|'earlyOut'|'trace'>{
  const start=p.start??540,end=p.end??1080,grace=p.grace??0,include=p.include??false,late=p.inAt===undefined?0:p.inAt-start,early=p.outAt===undefined?0:end-p.outAt;
  const over=(minutes:number)=>minutes<=grace?0:include?minutes:minutes-grace;
  return {lateIn:over(late),earlyOut:over(early),trace:{
   lateness:{checkInAbs:p.inAt??start,startAbs:start,graceMinutes:grace,includeGrace:include},earlyOut:{checkOutAbs:p.outAt??end,endAbs:end,graceMinutes:grace,includeGrace:include},
-  schedule:{startAbs:start,endAbs:end,fullDayNormalMinutes:p.full??540,breakMinutes:p.breakMinutes??0},
+  schedule:{startAbs:start,endAbs:end,fullDayNormalMinutes:p.full??540,scheduledMinutes:p.own??p.full??540,normalMinutesOverride:null,breakMinutes:p.breakMinutes??0},
   formulaSchedule:{breakPeriods:p.breaks??null,flexibleBreakMinutes:p.flexibleBreak??null}} as unknown as Trace};
 }
 const day=(p:Shape,over:Partial<DeductionMinutesDay>={}):DeductionMinutesDay=>({...recorded(p),leave:[],overtimeOffset:0,exempted:false,...over});
@@ -92,6 +92,26 @@ describe('9f9e4adb · minutes that approved leave covers',()=>{
  });
  it('full-day leave covers the whole day',()=>{
   expect(countDeductionMinutes(day({inAt:600,outAt:700},{leave:[{session:'full_day',days:1,minutes:null}]}),'late_in_early_out')).toMatchObject({counted:0,leaveMinutes:440,leaveSession:'full_day'});
+ });
+ it('on a half working day half-day leave is as long as the day: whichever half was taken, coming late and leaving early are both covered',()=>{
+  // 09:00 to 13:30, 270 of the 540 minutes of a full day. In at 10:00 and out at 12:00: 60 late and 90 early.
+  const half={end:810,own:270,inAt:600,outAt:720};
+  expect(counted(day(half))).toBe(150);
+  for(const [piece,leaveSession] of [[AM,'AM'],[PM,'PM']] as const)
+   expect(countDeductionMinutes(day(half,{leave:[piece]}),'late_in_early_out')).toEqual({state:'counted',counted:0,leaveMinutes:150,leaveSession,overtimeOffset:0,exempted:false});
+  // With a break from 13:00 to 14:00 the half day is 240 of 480 minutes.
+  for(const piece of [AM,PM])expect(counted(day({...LUNCH,...half,own:240},{leave:[piece]}))).toBe(0);
+  // Late minutes that leave covers need no answer about overtime.
+  expect(counted(day(half,{leave:[PM],overtimeOffset:null}),'late_in')).toBe(0);
+ });
+ it('on a half working day full-day leave covers the day whether it was charged as half a day or as one, and hourly leave covers its hours',()=>{
+  const half={end:810,own:270,inAt:600,outAt:720};
+  for(const days of [0.5,1])expect(counted(day(half,{leave:[{session:'full_day',days,minutes:null}]}))).toBe(0);
+  // 100 minutes: the 60 late ones and 40 of the 90 early ones.
+  expect(countDeductionMinutes(day(half,{leave:[hours(100)]}),'late_in_early_out')).toMatchObject({counted:50,leaveMinutes:100});
+ });
+ it('on a full day a half still covers its own half only',()=>{
+  expect(counted(day({inAt:600,outAt:1050},{leave:[PM]}),'late_in')).toBe(60);expect(counted(day({inAt:830,outAt:1050},{leave:[AM]}),'early_out')).toBe(30);
  });
  it('a night shift is measured across midnight',()=>{
   // 22:00 to 06:00 with a break from 02:00 to 03:00: 420 minutes, half of them end at 01:30. In at 01:40.
