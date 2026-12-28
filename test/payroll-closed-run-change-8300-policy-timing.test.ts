@@ -78,20 +78,60 @@ async function seedChanges(){
  await owner.db.insert(schema.payrollClosedRunChange).values(staff.map(e=>({tenantId:b.tenantId,batchId:runOf.get(e.companyId)!,employmentId:e.id,source:'compensation'})));
  await owner.client.unsafe('vacuum (analyze) app.payroll_closed_run_change');
 }
-/** A rolled-back warm-up, then the measured run: the first run in a session also pays catalog and plan-cache misses. */
+const MAX_ATTEMPTS=5;
+/** Blocks this transaction has fetched so far from each pg_catalog relation (pg_class, which the probe reads itself, left out). */
+const CATALOG_BLOCKS=`select c.oid::regclass::text as rel,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks from pg_class c
+ where c.relnamespace in ('pg_catalog'::regnamespace,'pg_toast'::regnamespace) and c.relname not like 'pg_class%' and pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+/** A warm-up, then the measured run, in ONE transaction and so on one server connection; each run is rolled back to its own
+ * savepoint. The driver gives every new transaction the next idle connection, so a warm-up in a transaction of its own warmed
+ * another session: gate 52192680750 measured the consume at 2,995 buffers for one administrator and 572 for the other with the
+ * same plan, rows and loops. A run during which the session filled a cache from pg_catalog is measured again, at most
+ * MAX_ATTEMPTS times in all (the rule of test/helpers/voided-policy-timing.ts); a run that fetches the same catalog blocks as
+ * the one before is the statement's steady work and is kept; if every run was disturbed the least disturbed one is kept. No run
+ * is chosen or repeated because of its own count or time, every run is printed, and the ceilings are unchanged. */
 async function explainWarm(identity:Captured,statement:Captured):Promise<Explained>{
- await explainRolledBack(identity,statement);
- return explainRolledBack(identity,statement);
+ let out:Explained|undefined;
+ await client.begin(async tx=>{
+  await tx.unsafe(identity.sql,identity.params as never[]);
+  const profile=await profileOf(tx);
+  const catalogBlocks=async()=>new Map((await tx.unsafe(CATALOG_BLOCKS) as unknown as {rel:string;blocks:number}[]).map(r=>[r.rel,r.blocks]));
+  const once=async():Promise<Explained>=>{
+   let measured:Explained|undefined;
+   await tx.savepoint(async nested=>{measured=await explainOn(nested,statement,profile);throw ROLLBACK;}).catch(error=>{if(error!==ROLLBACK)throw error;});
+   return measured!;
+  };
+  await once();
+  const attempts:{explained:Explained;catalog:string;total:number}[]=[];
+  for(let kept=false;!kept&&attempts.length<MAX_ATTEMPTS;){
+   const before=await catalogBlocks();
+   const explained=await once();
+   const read=[...await catalogBlocks()].map(([rel,blocks])=>[rel,blocks-(before.get(rel)??0)] as const).filter(([,blocks])=>blocks>0).sort(([x],[y])=>x<y?-1:1);
+   attempts.push({explained,catalog:JSON.stringify(read),total:read.reduce((n,[,blocks])=>n+blocks,0)});
+   kept=read.length===0||attempts.at(-2)?.catalog===attempts.at(-1)!.catalog;
+   if(kept)out=explained;
+  }
+  out??=attempts.reduce((best,a)=>a.total<best.total?a:best).explained;
+  console.log('POLICY_TIMING_8300_ATTEMPTS '+JSON.stringify(attempts.map(a=>({buffers:buffersOf(a.explained),executionMs:a.explained.executionMs,catalogBlocks:a.total,...(a.explained===out?{kept:true}:{})}))));
+  throw ROLLBACK;
+ }).catch(error=>{if(error!==ROLLBACK)throw error;});
+ return out!;
+}
+type Session={unsafe:(sql:string,params?:never[])=>PromiseLike<unknown>};
+const buffersOf=(e:Explained)=>(e.plan['Shared Hit Blocks']??0)+(e.plan['Shared Read Blocks']??0);
+async function profileOf(tx:Session):Promise<Explained['profile']>{
+ return (await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
+   current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`) as Explained['profile'][])[0];
+}
+async function explainOn(tx:Session,statement:Captured,profile:Explained['profile']):Promise<Explained>{
+ const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]) as Record<string,unknown>[];
+ const plan=rows[0]['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number}];
+ return {plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],profile};
 }
 async function explainRolledBack(identity:Captured,statement:Captured):Promise<Explained>{
  let out:Explained|undefined;
  await client.begin(async tx=>{
   await tx.unsafe(identity.sql,identity.params as never[]);
-  const [profile]=await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
-   current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`) as unknown as Explained['profile'][];
-  const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
-  const plan=(rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number}];
-  out={plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],profile};
+  out=await explainOn(tx,statement,await profileOf(tx));
   throw ROLLBACK;
  }).catch(error=>{if(error!==ROLLBACK)throw error;});
  return out!;
@@ -108,7 +148,7 @@ function expectBounded(kind:Kind,label:string,explained:Explained,stored:number)
  const all=nodes(explained.plan);
  const policyNodes=all.filter(n=>n['Relation Name']==='payroll_closed_run_change'||n['Relation Name']==='payroll_batch');
  const maxLoops=Math.max(0,...policyNodes.map(n=>n['Actual Loops']??0));
- const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
+ const buffers=buffersOf(explained);
  console.log('POLICY_TIMING_8300 '+JSON.stringify({kind,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,maxPolicyNodeLoops:maxLoops,stored,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,200):null}))}));
  expect(policyNodes.length,`${label}: the plan reads payroll_closed_run_change or payroll_batch`).toBeGreaterThan(0);
