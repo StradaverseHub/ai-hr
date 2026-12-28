@@ -44,3 +44,58 @@ export const bothInView = async (page: Page, first: string, last: string): Promi
   await page.waitForTimeout(300);
   return seen();
 };
+
+/** For a page on which NOTHING may change while something opens over it. Stricter than `watchPlaces`, which names a part by its
+ * number in the page: a list that empties and fills again gives its rows new numbers there, and a row that was away for ten
+ * frames looks as if it had stood still. Here every element keeps one name from the first frame on. One that is taken away
+ * adds 'gone', one that comes later begins with 'not there', and a control that is switched off says so. `scrollers` give how
+ * far they are scrolled and how much there is to scroll. Read it with `stillSeen`; `moved` works on its `places`. */
+export const watchStill = (page: Page, parts: string, scrollers: string) => page.evaluate(([wanted, scrolling]) => {
+  const seen = { frames: 0, places: {} as Record<string, string[]>, stop: false };
+  (window as unknown as { still: typeof seen }).still = seen;
+  const names = new Map<Element, string>();
+  const note = (el: Element, kind: string, now: string) => {
+    let name = names.get(el);
+    if (!name) {
+      const words = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent?.trim().replace(/\s+/g, ' ').slice(0, 32) ?? '';
+      name = `${kind}${el.tagName.toLowerCase()} ${words} #${names.size + 1}`;
+      names.set(el, name);
+      seen.places[name] = seen.frames ? ['not there'] : [];
+    }
+    const lines = seen.places[name];
+    if (lines.at(-1) !== now) lines.push(now);
+  };
+  const scrolls = new Map<Element, string[]>();
+  const tick = () => {
+    if (seen.stop) return;
+    const shown = new Set<Element>();
+    for (const el of document.querySelectorAll<HTMLElement>(wanted)) {
+      const r = el.getBoundingClientRect(), pressed = el.tagName === 'BUTTON';
+      if (r.width === 0 && r.height === 0) continue;
+      shown.add(el);
+      // A pressed button is drawn slightly smaller for a moment; its middle and its laid-out size do not change.
+      const at = pressed ? [r.x + r.width / 2, r.y + r.height / 2, el.offsetWidth, el.offsetHeight] : [r.x, r.y, r.width, r.height];
+      note(el, '', at.map(Math.round).join(' ') + ((el as HTMLButtonElement).disabled ? ' off' : ''));
+    }
+    for (const el of names.keys()) if (!shown.has(el)) note(el, '', 'gone');
+    for (const el of document.querySelectorAll<HTMLElement>(scrolling)) {
+      let lines = scrolls.get(el);
+      if (!lines) {
+        lines = seen.frames ? ['not there'] : [];
+        scrolls.set(el, lines);
+        seen.places[`scroll of ${el.tagName.toLowerCase()} ${el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? ''} #${scrolls.size}`] = lines;
+      }
+      const now = `${Math.round(el.scrollTop)} ${Math.round(el.scrollLeft)} of ${el.scrollHeight} ${el.scrollWidth}`;
+      if (lines.at(-1) !== now) lines.push(now);
+    }
+    seen.frames++;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}, [parts, scrollers] as const);
+
+export const stillSeen = (page: Page): Promise<{ frames: number; places: Places }> => page.evaluate(() => {
+  const w = window as unknown as { still: { frames: number; places: Record<string, string[]>; stop: boolean } };
+  w.still.stop = true;
+  return { frames: w.still.frames, places: w.still.places };
+});
