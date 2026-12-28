@@ -7180,7 +7180,11 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
     ? openLeaveSteps(p.steps).filter((step) => p.stepsOnBehalf!.includes(step.stepIndex))
     : await chooseOpenLeaveStepsTx(tx, ctx, p);
   const [current] = closed;
-  if (!current) return null;
+  if (!current) {
+    // Only a request without a pending step is decided as a whole by the caller: never one that still asks somebody.
+    if (openLeaveSteps(p.steps).length) throw new LeaveStaleStepError();
+    return null;
+  }
   // Somebody asked twice in different roles answers for one step at a time: never for another than the one they saw.
   if (p.expectedStepIndex != null && !closed.some((step) => step.stepIndex === p.expectedStepIndex)) throw new LeaveStaleStepError();
   await p.writeStepDecision(closed);
