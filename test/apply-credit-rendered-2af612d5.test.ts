@@ -126,8 +126,11 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `2af612d5-apply-${name}.png`) });
   const visit = async (page: Page, address: string, name: string) => {
     expect((await preview!.goto(page, address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), name).toBe(200);
-    await page.getByTestId('lch-list').waitFor();
+    // While the page streams in, a hidden copy of the list can stand beside the one on the screen for a moment. Wait for the one that
+    // is seen; once the page has settled there is exactly one.
+    await page.getByTestId('lch-list').filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
+    await expect.poll(() => page.getByTestId('lch-list').count(), { timeout: 30_000, message: `${name}: one list` }).toBe(1);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\.|replacementRequest\.|\[\[/);
     const wide = await fits(page);
