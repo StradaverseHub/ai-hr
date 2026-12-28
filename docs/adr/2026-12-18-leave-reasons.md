@@ -2,7 +2,9 @@
 
 Date: 18 December 2026. Status: built on branch `claude/leave-reasons-f03e1456` for review. Migration:
 `10190_leave_reason` (journal index 13590). Not installed. The approved plan on board item f03e1456 (revision 1) is the
-requirement. This record grants no deployment authority.
+requirement. This record grants no deployment authority. Amended 29 December 2026 by
+[leave reasons by leave type](2026-12-29-leave-reasons-by-type.md) (board df384f3d): whether a reason is asked, and which ones,
+is now a setting of the leave type.
 
 ## Context
 

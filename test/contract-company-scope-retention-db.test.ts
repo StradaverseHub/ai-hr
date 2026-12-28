@@ -103,6 +103,10 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // treatment, with 10910's exact type, default and CHECK: present only while the fixture seeds, dropped before the first
   // snapshot, because 10910 adds it without IF NOT EXISTS.
   await storage.unsafe("ALTER TABLE public.leave_type ADD COLUMN entitlement_type text NOT NULL DEFAULT 'balance' CONSTRAINT leave_type_entitlement_type_check CHECK (entitlement_type IN ('balance','none'))");
+  // 10930 (board df384f3d) adds leave_type.reason_shown, which today's schema names on every insert (as DEFAULT). Same
+  // treatment, with 10930's exact type and default: present only while the fixture seeds, dropped before the first snapshot,
+  // because 10930 adds it without IF NOT EXISTS.
+  await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN reason_shown boolean NOT NULL DEFAULT true');
   // 10940 (board 54667f1a) adds leave_type.earning_changed_at, which today's schema names on every insert (as DEFAULT). Same
   // treatment, with 10940's exact type: present only while the fixture seeds, dropped before the first snapshot, because
   // 10940 adds it without IF NOT EXISTS.
@@ -262,6 +266,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN half_shift_full_deduction, DROP COLUMN approval_template_id');
   await storage.unsafe('ALTER TABLE public.leave_request DROP COLUMN half_shift_full_deduction');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN entitlement_type');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN reason_shown');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN earning_changed_at');
   await storage.unsafe('DROP FUNCTION app.actor_display_names(uuid[])');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;

@@ -2,8 +2,8 @@
 
 Reserve `10940_leave_earning_changed_at`, journal index `14340`, timestamp `1795495010940`, SQL SHA-256
 `760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b`. PROVISIONAL: allocated by the release
-coordinator on 29 December 2026. Built on `10910_leave_entitlement_type` (index `14310`). `10920` and `10930` are held for other items,
-so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10940
+coordinator on 29 December 2026. Built on `10930_leave_type_reason` (index `14330`), which goes in first or with it. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10940
 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
 and every competing reservation. Applies as the restricted owner.
 
@@ -13,6 +13,22 @@ use until HR chooses a method. The table holds tens of rows per account and is l
 function, trigger or grant changes: `leave_type` is granted as a table, and its version trigger (10030) compares whole rows and so covers
 the column. The previous build never names it. Evidence: `test/leave-earning-changed-at-10940-upgrade.test.ts`. This record carries no
 deployment authority.
+
+# The leave reasons of a leave type (board df384f3d, revision 2), 28 December 2026
+
+Reserve `10930_leave_type_reason`, journal index `14330`, timestamp `1795495010930`, SQL SHA-256
+`d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10910_leave_entitlement_type` (index `14310`) with release batch 48. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so
+nothing below 10930 may be installed after it. It needs none of its neighbours; it needs `10190_leave_reason`, whose key it names.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+One column, `leave_type.reason_shown`: boolean, NOT NULL, default true. One unique key on `leave_type`,
+`leave_type_id_tenant_uq` (id, tenant). One table, `leave_type_reason`: a leave type and a leave reason of the same tenant, with
+who ticked it and when; both foreign keys name the tenant, and the ticks of a deleted leave type go with it. Row security on: the tenant reads, an administrator adds and removes,
+and there is no UPDATE grant. No backfill, no function or trigger, and no policy or grant of another table changes. The previous build
+ignores both: every leave type then offers every active reason. This record carries no deployment authority.
 
 # Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
 

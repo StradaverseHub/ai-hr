@@ -4588,7 +4588,10 @@
     "fieldStartDate": "开始日期",
     "fieldEndDate": "结束日期",
     "fieldReason": "原因（选填）",
+    "fieldReasonRequired": "原因",
+    "requiredMark": "必填",
     "reasonPlaceholder": "家庭出游",
+    "reasonChoose": "选择原因",
     "reasonNone": "无原因",
     "reasonKept": "{reason}（保留）",
     "submitRequest": "提交申请",
@@ -4750,7 +4753,8 @@
       "resubmitDocumentChanged": "无法读取所附文件。请重新选择文件，或将其移除。",
       "documentRequiredAfter": "{typeName}超过 {days} 天时需要提供证明文件。",
       "documentRequired": "{typeName}需要提供证明文件（例如医疗证明）。",
-      "employeeRemarkRequired": "{typeName}需要填写员工备注。",
+      "employeeRemarkRequired": "{typeName}需要填写原因或员工备注。",
+      "reasonRequired": "{typeName}需要填写原因。",
       "backdatingNotAllowed": "{typeName}的申请回溯日期不能超过 {days} 天。",
       "fileTypeNotAllowed": "不允许的文件类型 — 接受：{allowed}。",
       "fileTooLarge": "文件超过 {mb} MB 上限。",
@@ -4819,8 +4823,7 @@
     },
     "documentLabel": "证明文件",
     "documentHint": "某些请假类型需要（例如医疗证明）。允许的文件类型和大小限制取决于所选的请假类型。",
-    "employeeRemarkLabel": "员工备注",
-    "employeeRemarkRequiredHint": "某些请假类型需要填写备注。",
+    "employeeRemarkOptionalLabel": "员工备注（选填）",
     "documentRequiredBadge": "需要文件",
     "breakdown": {
       "viewBreakdown": "明细",
@@ -18082,6 +18085,26 @@
         "failed": "无法检查将发生的更改，因此未保存任何内容。请重试。"
       }
     },
+    "leaveTypeReason": {
+      "notShown": "不显示",
+      "requiredSummary": "必填，{count, number} 个原因",
+      "optionalHint": "员工会看到所有启用的原因，也可以留空。",
+      "hiddenHint": "员工申请此假期类型时看不到“原因”字段。",
+      "choices": "员工可选择的原因",
+      "search": "搜索原因",
+      "count": "已选 {chosen} 个，共 {total} 个。在<link>{place}</link>中管理列表。",
+      "allUntilChosen": "在您选择之前，员工会看到所有启用的原因。",
+      "noMatch": "没有匹配的原因",
+      "noneActive": "没有启用的原因",
+      "noneToChoose": "没有启用的原因。请先在<link>{place}</link>中添加。",
+      "inactive": "停用",
+      "remove": "移除{name}",
+      "refused": {
+        "chooseOne": "请至少选择一个原因。",
+        "noneToChoose": "没有启用的原因。请先在“请假原因”中添加。",
+        "unavailable": "所选的某个原因已停用。请刷新页面后重新选择。"
+      }
+    },
     "leaveConfigBalanceHealth": {
       "pageDescription": "哪些假期类型今天可以产生余额，以及其余类型还缺少什么。"
     },
@@ -19539,6 +19562,8 @@
       "errorNameTooLong": "原因名称最多 {max} 个字符。",
       "errorNameTaken": "名为“{name}”的原因已存在。",
       "errorNotFound": "该原因已不存在。请刷新页面后重试。",
+      "errorNeeded": "“{name}”是员工申请{names}时可选择的最后一个启用原因。请先在那里选择其他原因。",
+      "neededByInactive": "{name}（停用）",
       "toastCreated": "已添加原因。",
       "toastUpdated": "已更新原因。",
       "toastActivated": "已启用原因。",

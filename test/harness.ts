@@ -150,6 +150,8 @@ const ALL_TABLES = [
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
   // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
   'entitlement_eligibility_member',
+  // df384f3d (10930) — the reasons ticked for a leave type. Before the reasons and the leave types it names.
+  'leave_type_reason',
   // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
   'leave_reason',
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.

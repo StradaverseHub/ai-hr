@@ -4588,7 +4588,10 @@
     "fieldStartDate": "Tarikh mula",
     "fieldEndDate": "Tarikh tamat",
     "fieldReason": "Sebab (pilihan)",
+    "fieldReasonRequired": "Sebab",
+    "requiredMark": "wajib",
     "reasonPlaceholder": "Perjalanan keluarga",
+    "reasonChoose": "Pilih sebab",
     "reasonNone": "Tiada sebab",
     "reasonKept": "{reason} (dikekalkan)",
     "submitRequest": "Hantar permohonan",
@@ -4750,7 +4753,8 @@
       "resubmitDocumentChanged": "Dokumen yang dilampirkan tidak dapat dibaca. Pilih fail itu semula, atau buang.",
       "documentRequiredAfter": "Dokumen sokongan diperlukan untuk {typeName} yang melebihi {days} hari.",
       "documentRequired": "Dokumen sokongan diperlukan untuk {typeName} (cth. sijil perubatan).",
-      "employeeRemarkRequired": "Catatan pekerja diperlukan untuk {typeName}.",
+      "employeeRemarkRequired": "Sebab atau catatan pekerja diperlukan untuk {typeName}.",
+      "reasonRequired": "Sebab diperlukan untuk {typeName}.",
       "backdatingNotAllowed": "{typeName} tidak boleh diundurkan tarikh lebih daripada {days} hari.",
       "fileTypeNotAllowed": "Jenis fail tidak dibenarkan — diterima: {allowed}.",
       "fileTooLarge": "Fail melebihi had {mb} MB.",
@@ -4819,8 +4823,7 @@
     },
     "documentLabel": "Dokumen sokongan",
     "documentHint": "Diperlukan untuk sesetengah jenis cuti (cth. sijil perubatan). Jenis dan had saiz fail bergantung pada jenis cuti yang dipilih.",
-    "employeeRemarkLabel": "Catatan pekerja",
-    "employeeRemarkRequiredHint": "Catatan diperlukan untuk sesetengah jenis cuti.",
+    "employeeRemarkOptionalLabel": "Catatan pekerja (pilihan)",
     "documentRequiredBadge": "dokumen diperlukan",
     "breakdown": {
       "viewBreakdown": "Pecahan",
@@ -18082,6 +18085,26 @@
         "failed": "Perubahan yang akan berlaku tidak dapat disemak, jadi tiada apa-apa disimpan. Cuba lagi."
       }
     },
+    "leaveTypeReason": {
+      "notShown": "Tidak dipaparkan",
+      "requiredSummary": "Wajib, {count, plural, other {# sebab}}",
+      "optionalHint": "Pekerja melihat semua sebab yang aktif dan boleh membiarkannya kosong.",
+      "hiddenHint": "Pekerja tidak melihat medan Sebab untuk jenis cuti ini.",
+      "choices": "Sebab yang boleh dipilih oleh pekerja",
+      "search": "Cari sebab",
+      "count": "{chosen} daripada {total} dipilih. Urus senarai di <link>{place}</link>.",
+      "allUntilChosen": "Sehingga anda memilih, pekerja melihat semua sebab yang aktif.",
+      "noMatch": "Tiada sebab yang sepadan",
+      "noneActive": "Tiada sebab yang aktif",
+      "noneToChoose": "Tiada sebab yang aktif. Tambah satu di <link>{place}</link> dahulu.",
+      "inactive": "Tidak aktif",
+      "remove": "Buang {name}",
+      "refused": {
+        "chooseOne": "Pilih sekurang-kurangnya satu sebab.",
+        "noneToChoose": "Tiada sebab yang aktif. Tambah satu di Sebab Cuti dahulu.",
+        "unavailable": "Sebab yang dipilih tidak lagi aktif. Muat semula halaman dan pilih semula."
+      }
+    },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Jenis cuti yang boleh menghasilkan baki hari ini, dan apa yang masih kurang sebelum yang lain boleh."
     },
@@ -19539,6 +19562,8 @@
       "errorNameTooLong": "Nama sebab tidak boleh melebihi {max} aksara.",
       "errorNameTaken": "Sebab bernama \"{name}\" sudah wujud.",
       "errorNotFound": "Sebab ini tidak lagi wujud. Muat semula halaman dan cuba lagi.",
+      "errorNeeded": "\"{name}\" ialah sebab aktif terakhir yang boleh dipilih oleh pekerja untuk {names}. Pilih sebab lain di sana dahulu.",
+      "neededByInactive": "{name} (tidak aktif)",
       "toastCreated": "Sebab ditambah.",
       "toastUpdated": "Sebab dikemas kini.",
       "toastActivated": "Sebab diaktifkan.",

@@ -8,7 +8,7 @@ import * as s from '../../db/schema';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {setLeaveTypeRules,updateLeaveType} from '../../core/admin';
 import {setReportingLine} from '../../core/workforce-commands';
-import {createEntitlementTemplate,setLeaveTypeDefaultTemplate,setLeaveApprovalPolicy,openLeaveYear,requestLeave,pendingLeaveDecisionChoiceMetadataTx} from '../../packs/leave/service';
+import {createEntitlementTemplate,createLeaveReason,setLeaveTypeDefaultTemplate,setLeaveApprovalPolicy,openLeaveYear,requestLeave,pendingLeaveDecisionChoiceMetadataTx} from '../../packs/leave/service';
 import {readOwnLeaveCandidateTx} from '../../core/assistant-actions/own-leave-candidate';
 import {prepareReviewedReportingLineSourceTx} from '../../core/assistant-actions/reviewed-reporting-line-source';
 import {prepareReviewedLeaveDecisionSourceTx} from '../../core/assistant-actions/reviewed-leave-decision-source';
@@ -40,7 +40,9 @@ export async function populateAiDeliveryWorkforce(c:AiDeliveryFixtureContext){
  for(const a of actors){const [row]=await c.owner.db.select({personId:s.employment.personId,companyId:s.employment.companyId,hiredOn:s.employment.hiredOn,terminatedOn:s.employment.terminatedOn}).from(s.employment).where(and(eq(s.employment.tenantId,c.tenantId),eq(s.employment.id,a.employmentId)));if(!row||row.personId!==a.personId||row.companyId!==c.companyId||row.hiredOn>c.today||row.terminatedOn!==null)throw unavailable();}
  const year=Number(c.today.slice(0,4)),yearStart=String(year)+'-01-01';
  const [annual]=await c.owner.db.select().from(s.leaveType).where(and(eq(s.leaveType.tenantId,c.tenantId),eq(s.leaveType.code,'ANNUAL'))).limit(1);if(!annual)throw unavailable();
- await updateLeaveType(c.bootstrapCtx,{id:annual.id,name:annual.name,employeeRemarkRequired:true});
+ // df384f3d: a Required leave type names the reasons people may choose; the assistant's typed text is still accepted.
+ const appointment=await createLeaveReason(c.bootstrapCtx,{name:'Fictional personal appointment'});
+ await updateLeaveType(c.bootstrapCtx,{id:annual.id,name:annual.name,leaveReason:{setting:'required',reasonIds:[appointment.id]}});
  const template=await createEntitlementTemplate(c.bootstrapCtx,{leaveTypeId:annual.id,name:'Fictional Full AI Browser Annual 20',validFrom:yearStart,serviceBands:[{fromYears:0,toYears:null,days:20,carryForwardDays:0,maxBalanceDays:20}]});
  const bound=await setLeaveTypeDefaultTemplate(c.bootstrapCtx,{leaveTypeId:annual.id,templateLineageId:template.lineageId});if(bound.defaultTemplateLineageId!==template.lineageId)throw unavailable();
  await setLeaveTypeRules(c.bootstrapCtx,{id:annual.id,accrualMethod:'lump_sum'});

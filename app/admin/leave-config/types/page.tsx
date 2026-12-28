@@ -202,7 +202,8 @@ export default async function LeaveConfigTypesPage({
     listLeaveTypes(s, { includeArchived: true }),
     view === 'application' ? listCompanies(s, { adminOnly: true }) : [],
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
-    listLeaveTypeApplicationRules(s),
+    // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
+    listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null }),
   ]);
   // The one leave type this screen draws. The others are read with it because its settings name them (whose balance it
   // may take, which one is the active Annual Leave). Deleted between the two reads: the list says so.
@@ -310,6 +311,8 @@ export default async function LeaveConfigTypesPage({
     allowedMimeTypes: (lt.allowedMimeTypes as string[] | null) ?? null,
     maxDocBytes: lt.maxDocBytes,
     employeeRemarkRequired: lt.employeeRemarkRequired,
+    reasonShown: lt.reasonRule.setting !== 'hidden',
+    reasonOptions: applicationRule?.reasonOptions ?? null,
     hrRemarkRequired: lt.hrRemarkRequired,
     backdatingLimitDays: lt.backdatingLimitDays ?? null,
     // numeric() columns arrive as strings from the driver — Number() them, or the number
@@ -436,6 +439,7 @@ export default async function LeaveConfigTypesPage({
             accrualPointer={accrualPointer}
             approvalWorkflow={approvalWorkflow}
             checkWorkflowAction={checkLeaveTypeWorkflowAction}
+            leaveReasonsHref={leaveConfigScreenHref('leaveReasons')}
             halfDayCompanies={view === 'application'
               ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
               : undefined}

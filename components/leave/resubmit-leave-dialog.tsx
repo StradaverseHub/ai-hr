@@ -198,6 +198,16 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                       summaryAction={summaryAction}
                       onZeroDaysChange={setZeroDays}
                       replacementCredits={opening.replacementCredits}
+                      // A new application takes its reason from today's list, so nothing is kept (df384f3d).
+                      reasonField={(leaveType) => (
+                        <LeaveReasonField
+                          reasons={opening.reasons}
+                          rule={leaveType?.reasonRule}
+                          current={{ reason: opening.reason }}
+                          keep={false}
+                          note={<Note text={opening.notes.reason} />}
+                        />
+                      )}
                       arrange={(part) => (
                         <>
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -209,15 +219,12 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                           <Note text={opening.notes.dates} />
                           {part.halfDays}
                           {part.figures}
-                          <div>
-                            <LeaveReasonField reasons={opening.reasons} current={{ reason: opening.reason }} />
-                            <Note text={opening.notes.reason} />
-                          </div>
+                          {part.reason}
                           <div>
                             <DocumentField earlier={opening.document} reference={opening.reference} />
                             <Note text={opening.notes.document} />
                           </div>
-                          <Field label={t('employeeRemarkLabel')}>
+                          <Field label={t('employeeRemarkOptionalLabel')}>
                             <textarea name="employeeRemark" rows={2} defaultValue={opening.remark} className={`${inputCls} h-auto`} />
                           </Field>
                           <div className="space-y-4 empty:hidden">{part.typeDetails}</div>

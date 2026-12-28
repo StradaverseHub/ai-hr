@@ -4588,7 +4588,10 @@
     "fieldStartDate": "Start date",
     "fieldEndDate": "End date",
     "fieldReason": "Reason (optional)",
+    "fieldReasonRequired": "Reason",
+    "requiredMark": "required",
     "reasonPlaceholder": "Family trip",
+    "reasonChoose": "Choose a reason",
     "reasonNone": "No reason",
     "reasonKept": "{reason} (kept)",
     "submitRequest": "Submit request",
@@ -4750,7 +4753,8 @@
       "resubmitDocumentChanged": "The attached document could not be read. Choose the file again, or remove it.",
       "documentRequiredAfter": "A supporting document is required for {typeName} exceeding {days} days.",
       "documentRequired": "A supporting document is required for {typeName} (e.g. a medical certificate).",
-      "employeeRemarkRequired": "An employee remark is required for {typeName}.",
+      "employeeRemarkRequired": "A reason or an employee remark is required for {typeName}.",
+      "reasonRequired": "A reason is required for {typeName}.",
       "backdatingNotAllowed": "{typeName} cannot be backdated more than {days} day(s).",
       "fileTypeNotAllowed": "File type not allowed — accepted: {allowed}.",
       "fileTooLarge": "File exceeds the {mb} MB limit.",
@@ -4819,8 +4823,7 @@
     },
     "documentLabel": "Supporting document",
     "documentHint": "Required for some leave types (e.g. a medical certificate). Allowed types and size limits depend on the selected leave type.",
-    "employeeRemarkLabel": "Employee remark",
-    "employeeRemarkRequiredHint": "A remark is required for some leave types.",
+    "employeeRemarkOptionalLabel": "Employee remark (optional)",
     "documentRequiredBadge": "document required",
     "breakdown": {
       "viewBreakdown": "Breakdown",
@@ -18082,6 +18085,26 @@
         "failed": "What would change could not be checked, so nothing was saved. Try again."
       }
     },
+    "leaveTypeReason": {
+      "notShown": "Not shown",
+      "requiredSummary": "Required, {count, plural, one {# reason} other {# reasons}}",
+      "optionalHint": "Employees see all active reasons and may leave it empty.",
+      "hiddenHint": "Employees do not see the Reason field for this leave type.",
+      "choices": "Reasons employees can choose",
+      "search": "Search reasons",
+      "count": "{chosen} of {total} chosen. Manage the list in <link>{place}</link>.",
+      "allUntilChosen": "Until you choose, employees see all active reasons.",
+      "noMatch": "No matching reason",
+      "noneActive": "No active reasons",
+      "noneToChoose": "There are no active reasons. Add one in <link>{place}</link> first.",
+      "inactive": "Inactive",
+      "remove": "Remove {name}",
+      "refused": {
+        "chooseOne": "Choose at least one reason.",
+        "noneToChoose": "There are no active reasons. Add one in Leave Reasons first.",
+        "unavailable": "A chosen reason is no longer active. Refresh the page and choose again."
+      }
+    },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Which leave types can produce a balance today, and what is missing before the rest can."
     },
@@ -19539,6 +19562,8 @@
       "errorNameTooLong": "A reason name can be at most {max} characters.",
       "errorNameTaken": "A reason named \"{name}\" already exists.",
       "errorNotFound": "This reason no longer exists. Refresh the page and try again.",
+      "errorNeeded": "\"{name}\" is the last active reason employees can choose for {names}. Choose another reason there first.",
+      "neededByInactive": "{name} (inactive)",
       "toastCreated": "Reason added.",
       "toastUpdated": "Reason updated.",
       "toastActivated": "Reason activated.",

@@ -305,6 +305,8 @@ export default async function LeavePage({
     // c507f512 revision 5 — what stands beside the name: the days the submission will check, or what is said instead.
     // Absent when the figures could not be read; for a type whose available days HR hides it holds no figure.
     offer: offerOf(lt.id),
+    // df384f3d — what this type's Reason field asks, and which reasons it offers.
+    reasonRule: lt.reasonRule,
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
   // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is

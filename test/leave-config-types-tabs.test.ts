@@ -37,6 +37,8 @@ const read = (rel: string) => readFileSync(resolve(here, '..', rel), 'utf8');
 const TABS = 'app/admin/leave-config/types/leave-type-tabs.tsx';
 const FORMS = 'app/admin/leave-config/types/leave-type-sub-forms.tsx';
 const PAGE = 'app/admin/leave-config/types/page.tsx';
+/** df384f3d: the Reason setting the Application Fields form mounts. */
+const REASON_SETTING = 'app/admin/leave-config/types/leave-reason-setting.tsx';
 
 /**
  * 3ac01b97 (owner-approved plan, one Save per tab) — a card that takes part in its tab's one Save renders
@@ -335,8 +337,11 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
     posted('hrRemarkRequired'),
   ],
   applicationFields: [
-    postedAs('requiresDocumentValue', /field: 'requiresDocumentValue'/),
-    postedAs('employeeRemarkRequiredValue', /field: 'employeeRemarkRequiredValue'/),
+    posted('requiresDocumentValue'),
+    // df384f3d: Required, Optional or Not shown, and the reasons ticked for Required. The setting is a marker of its own: a
+    // page without it (an older one) leaves both as stored.
+    posted('leaveReasonSetting'),
+    posted('leaveTypeReasonIds'),
   ],
   minDays: [posted('minDaysPerApplication'), posted('customMessageMinDays')],
   counting: [posted('countingValue')],
@@ -367,7 +372,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
  * ViewConfigExplanationFields — and a body-only scan would call those fields missing.
  */
 const COMPONENT_SOURCE = new Map<string, string>(
-  [tabsSrc, formsSrc].flatMap((src) => {
+  [tabsSrc, formsSrc, read(REASON_SETTING)].flatMap((src) => {
     const decls = [...src.matchAll(/^(?:export )?function ([A-Z][A-Za-z0-9]*)\s*\(/gm)];
     return decls.map(
       (d, i) =>
@@ -587,7 +592,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // ea12f4c1 — F13, who is eligible, left the screen on purpose; pinned as absent below.
     ['F14 durations', 'name="duration"'],
     // 0a9934e0 stage 1 — the Required / Optional switch moved to Step 1's Application Fields.
-    ['F15 document', "field: 'requiresDocumentValue'"],
+    ['F15 document', 'name="requiresDocumentValue"'],
     ['F15 file types', 'name="allowedMimeType"'],
     ['F16 backdating', 'name="backdatingLimitDays"'],
     ['F17 advance notice', 'name="minAdvanceDays"'],

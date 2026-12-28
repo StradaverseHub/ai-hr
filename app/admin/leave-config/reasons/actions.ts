@@ -2,6 +2,8 @@
 
 import { getTranslations } from 'next-intl/server';
 
+import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
+import { LeaveReasonNeededError } from '@/core/leave-type-reasons';
 import { requireAdmin } from '@/lib/authz';
 import {
   createLeaveReason,
@@ -24,6 +26,13 @@ async function failure(e: unknown): Promise<never> {
   if (e instanceof LeaveReasonNameTooLongError) return fail(LEAVE_REASONS, t('errorNameTooLong', { max: LEAVE_REASON_NAME_MAX }));
   if (e instanceof LeaveReasonNameTakenError) return fail(LEAVE_REASONS, t('errorNameTaken', { name: e.reasonName }));
   if (e instanceof LeaveReasonNotFoundError) return fail(LEAVE_REASONS, t('errorNotFound'));
+  // df384f3d — the last active reason a Required leave type has, and which leave types those are.
+  if (e instanceof LeaveReasonNeededError) {
+    const names = e.leaveTypes.map((type) => (type.inactive ? t('neededByInactive', { name: type.name }) : type.name));
+    return fail(LEAVE_REASONS, t('errorNeeded', { name: e.reasonName, names: names.join(', ') }));
+  }
+  // Switching a reason off waits its turn with the leave types' own saves (core/leave-dependency-lock.ts).
+  if (e instanceof LeaveDependencyUnavailable) return fail(LEAVE_REASONS, (await getTranslations('admin.leaveTypeList.reason'))('busy'));
   return fail(LEAVE_REASONS, e);
 }
 
