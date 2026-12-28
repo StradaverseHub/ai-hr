@@ -9346,6 +9346,13 @@
       "when": 1795495010910,
       "tag": "10910_leave_entitlement_type",
       "breakpoints": true
+    },
+    {
+      "idx": 14340,
+      "version": "7",
+      "when": 1795495010940,
+      "tag": "10940_leave_earning_changed_at",
+      "breakpoints": true
     }
   ]
 }
