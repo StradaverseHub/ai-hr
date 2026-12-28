@@ -281,3 +281,6 @@ permission or migration changes.
 - **The step bar reads in full.** Names and descriptions wrap instead of being cut; the steps share their rows, so the states
   stand in one line and the bar is as tall on one step as on another (`components/ui/step-progress.tsx`). A bar whose steps have
   no description is drawn as before.
+- *Amended 28 December 2026 (board ea12f4c1):* five steps for a Balance-Based leave type; three (Basic Information,
+  Application Rules, Payroll Impact) for one whose Entitlement Type is No Balance. "Who is eligible" is no longer a section
+  of Basic Information; its saved conditions stay in force. See [the Entitlement Type record](2026-12-28-leave-entitlement-type.md).

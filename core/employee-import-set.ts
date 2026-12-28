@@ -45,6 +45,7 @@ import {withSystemLabelCompanyTx} from './system-label-selection';
 import {deriveCompanyOrganisationTx} from './company-organisation';
 import {organisationBusinessUnit,organisationManagedTx} from './organisation-write-policy';
 import {requireEmployeeCode} from '../lib/employee-code';
+import {leaveTypeHasNoBalance} from '../lib/leave-entitlement-type';
 import {lockAccessConfigurationTx,lockProfileValueSharedTx} from './access-configuration-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
 import {isCarrierPrincipalCurrentTx} from './carrier-principal';
@@ -178,7 +179,7 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
  if(hires.some(h=>JSON.stringify(h.grantLeaveTypes??[])!==JSON.stringify(grantTypes)))decline('grant-types');
  if(grantTypes.length){
   // Every company of the group is in the pack's country (checked above).
-  const typeRuleRows=await tx.select({id:leaveType.id,yearCycleOverride:leaveType.yearCycleOverride,followReplacementCredit:leaveType.followReplacementCredit,...leaveTypeRuleColumns}).from(leaveType).where(inArray(leaveType.id,grantTypes.map(t=>t.id)));
+  const typeRuleRows=await tx.select({id:leaveType.id,yearCycleOverride:leaveType.yearCycleOverride,followReplacementCredit:leaveType.followReplacementCredit,entitlementType:leaveType.entitlementType,...leaveTypeRuleColumns}).from(leaveType).where(inArray(leaveType.id,grantTypes.map(t=>t.id)));
   const rulesById=new Map(typeRuleRows.map(r=>[r.id,r]));
   // As hireEmployee: a type that follows Replacement Credit gets its days from approved credits only (b3a88b4c).
   const followingCredit=await followingLeaveTypeIdsTx(tx,ctx,typeRuleRows);
@@ -186,8 +187,8 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
   const resolvers=new Map<string,Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
   for(const day of new Set(hires.map(h=>h.hiredOn)))resolvers.set(day,await buildTemplateEntitlementResolver(tx,{employmentIds:rows.filter((_,i)=>hires[i].hiredOn===day).map(r=>r.employmentId),leaveTypeIds:grantTypes.map(t=>t.id),asOf:day,benefitDates:'none'}));
   rows.forEach((r,i)=>{for(const lt of grantTypes){
-   // As hireEmployee: an Event / Lifetime Quota type is never granted at hire.
-   if(rulesById.get(lt.id)?.yearCycleOverride===EVENT_CYCLE_OVERRIDE||followingCredit.has(lt.id))continue;
+   // As hireEmployee: an Event / Lifetime Quota type is never granted at hire, nor a No Balance type (ea12f4c1).
+   if(rulesById.get(lt.id)?.yearCycleOverride===EVENT_CYCLE_OVERRIDE||followingCredit.has(lt.id)||leaveTypeHasNoBalance(rulesById.get(lt.id)))continue;
    const grant=hireOpeningGrantDays({pack:pack!,leaveType:lt,templateBand:resolvers.get(hires[i].hiredOn)!.bandFor(r.employmentId,lt.id,0),rules:rulesById.get(lt.id),hiredOn:hires[i].hiredOn});
    if(grant!==null)ledger.push({tenantId:tenant,employmentId:r.employmentId,leaveTypeId:lt.id,entryType:'accrual',days:grant.toFixed(2),effectiveOn:hires[i].hiredOn});
   }});

@@ -55,7 +55,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
             counting, durations: ['full_day', 'half_day_am', 'half_day_pm'], halfShiftFullDeduction: ticked,
           })}
           sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-          orgAssignmentOptions={{}}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           balanceSourceOptions={[]}
           view="application"
           updateTypeAction={noop}

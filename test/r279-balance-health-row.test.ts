@@ -461,7 +461,7 @@ describe('r279 §C — and it is GONE from the Leave types tab, which still rend
       expect(html, `${key} is still on the Leave types tab`).not.toContain(et(key));
     // …and the page really rendered its CONTENT, not just a header: the leave type's own sections and its one
     // Save are here, so "the card is absent" is a statement about a page that drew everything else.
-    for (const kept of [`id="section-eligibility-${b.annualLeaveTypeId}"`, `id="section-approvers-${b.annualLeaveTypeId}"`, 'data-testid="tab-save-bar"'])
+    for (const kept of [`id="section-identity-${b.annualLeaveTypeId}"`, `id="section-approvers-${b.annualLeaveTypeId}"`, 'data-testid="tab-save-bar"'])
       expect(html, "the leave type's sections must still render").toContain(kept);
     //
     // ⚠️ THE PER-TYPE NOTICE IS PINNED IN §A, NOT HERE, AND THAT IS A LIMIT OF THIS HARNESS RATHER THAN A

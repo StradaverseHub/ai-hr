@@ -47,6 +47,18 @@ describe('Assistant setup readiness for leave, attendance and onboarding',()=>{
   const row=leave!.types.find(type=>type.name===annual.name);
   expect(row?.status).toBe('blocked');expect(row?.findings).toContain('no_earning_method');
  });
+ // ea12f4c1 — a No Balance leave type is given no days, so nothing of its entitlement can be missing.
+ it('leaves a No Balance leave type out, and names it as blocked again once it is Balance-Based',async()=>{
+  const ctx=await hr(),name='Fictional Readiness No Balance Leave';
+  const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'FIC_READY',name,paid:false,entitlementType:'none',accrualMethod:null,accrualUnconfigured:new Date()}).returning({id:schema.leaveType.id});
+  const without=(await modules(ctx)).leave!;
+  expect(without.types.length).toBeGreaterThan(0);
+  expect(without.types.map(row=>row.name)).not.toContain(name);
+  await owner.db.update(schema.leaveType).set({entitlementType:'balance'}).where(eq(schema.leaveType.id,type.id));
+  const listed=(await modules(ctx)).leave!;
+  expect(listed.types.find(row=>row.name===name)).toMatchObject({status:'blocked',findings:expect.arrayContaining(['no_earning_method'])});
+  expect([listed.types.length,listed.blocked]).toEqual([without.types.length+1,without.blocked+1]);
+ });
  it('counts the gazetted public holidays loaded for the company\'s country this year against the minimum',async()=>{
   const ctx=await hr(),year=Number(todayInKualaLumpur().slice(0,4));
   const [company]=await owner.db.select({country:schema.company.country}).from(schema.company).where(eq(schema.company.id,base.companyId));

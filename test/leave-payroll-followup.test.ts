@@ -326,7 +326,9 @@ describe('leave decisions and payroll follow-up', () => {
     expect((await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, typeId)))[0].paid).toBe(false);
   });
 
-  it.each([true, false])('charged-history import follows the same closed-run workflow (opening balances net=%s)', async openingBalancesAreNet => {
+  // ea12f4c1 — a No Balance leave type gives payroll the same answer: its days are unpaid whether or not a balance loses them.
+  it.each([['balance', true], ['balance', false], ['none', true], ['none', false]] as const)('charged-history import follows the same closed-run workflow (Entitlement Type %s, opening balances net=%s)', async (entitlementType, openingBalancesAreNet) => {
+    await owner.db.update(schema.leaveType).set({ entitlementType }).where(eq(schema.leaveType.id, typeId));
     const batchId = await processed(); await closeBatch(hr, { batchId }); const originalSlip = await slip(batchId);
     const result = await commitLeaveHistoryImport(hr, { openingBalancesAreNet, records: [{
       employee_no: subject.code, leave_reference: `OLD/${randomUUID()}`, leave_code: 'UNPAID',
@@ -337,6 +339,35 @@ describe('leave decisions and payroll follow-up', () => {
     expect(result.imported).toBe(1);
     expect(await listPayrollLeaveExceptions(hr, batchId)).toHaveLength(openingBalancesAreNet ? 0 : 1);
     expect(await slip(batchId)).toEqual(originalSlip);
+  });
+
+  // ea12f4c1 — an imported day of a No Balance type stood on the ledger before and stands in unpaid_days now: pay reads it once.
+  it('an imported record of a No Balance leave type is deducted once, by the amount it was deducted before', async () => {
+    const pay = (row: Awaited<ReturnType<typeof slip>>) => ({
+      basicSalary: Number(row.basicSalary), grossPay: Number(row.grossPay), otherDeductions: Number(row.otherDeductions),
+      totalDeductions: Number(row.totalDeductions), netPay: Number(row.netPay), employerCost: Number(row.employerCost),
+    });
+    const batchId = await processed(), without = pay(await slip(batchId));
+    await owner.db.update(schema.leaveType).set({ entitlementType: 'none' }).where(eq(schema.leaveType.id, typeId));
+    const result = await commitLeaveHistoryImport(hr, { openingBalancesAreNet: false, records: [{
+      employee_no: subject.code, leave_reference: `OLD/${randomUUID()}`, leave_code: 'UNPAID',
+      entitlement_year: monday.slice(0, 4), leave_start_date: monday, leave_end_date: wednesday,
+      number_of_day: '3', session: '', entry_date: '', submit_date: '', approved_date: '', remark: 'Historical migration',
+    }] });
+    expect(result.imported).toBe(1);
+    const reprocess = (reason: string) => generatePayslips(hr, { batchId, reprocessSubset: { employmentIds: [subject.employmentId], reason } });
+    await reprocess('Imported unpaid leave');
+    const now = pay(await slip(batchId));
+    expect(now.otherDeductions).toBeGreaterThan(without.otherDeductions);
+    expect(now.netPay).toBeLessThan(without.netPay);
+
+    // The same record as the import wrote it before: three days off the ledger, and unpaid_days empty.
+    const [leave] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId));
+    expect(leave.unpaidDays).toBe('3.00');
+    await owner.db.update(schema.leaveLedger).set({ days: '-3.00' }).where(eq(schema.leaveLedger.sourceRequestId, leave.id));
+    await owner.db.update(schema.leaveRequest).set({ unpaidDays: null }).where(eq(schema.leaveRequest.id, leave.id));
+    await reprocess('Compare the two records');
+    expect(pay(await slip(batchId))).toEqual(now);
   });
 
   it.each(['neither', 'original', 'survivor'] as const)('a first-day split tracks both cutoff windows and refuses either closed run (%s closed)', async closed => {

@@ -69,7 +69,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -90,7 +89,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -127,7 +125,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
@@ -144,7 +142,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
 /** 69d66f90 Stage 1 — each workspace tab is ONE save panel: the Leave Type sections save in `identity`, the Leave Policy
  *  section in `policy`, Application Rules in `application` (565e61c4), Payroll Impact in `payroll`. */
 const PANEL_OF: Record<string, string> = {
-  identity: 'identity', eligibility: 'identity', approvers: 'identity',
+  identity: 'identity', approvers: 'identity',
   entitlement: 'policy', application: 'application', payroll: 'payroll',
 };
 const panel = (container: HTMLElement, tab: TabKey) =>
@@ -224,12 +222,6 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(panel(view.container, 'identity').hidden).toBe(false);
     expect(barSave().disabled).toBe(true);
     expect(replace, 'the page below the frame is drawn again').toHaveBeenCalledTimes(1);
-  });
-
-  it('tab 2 — the eligibility card is the tab\'s one card', () => {
-    const { view } = mount('en', 'eligibility');
-    // 69d66f90 — the section, on the Leave Type page's one panel.
-    expect(view.container.querySelectorAll('[data-step-section="eligibility"] form[data-tab-card="type"]')).toHaveLength(1);
   });
 
   // 4a310717 — the default table is chosen on the Entitlement Table step; the rounding is this page's card of the other kind.

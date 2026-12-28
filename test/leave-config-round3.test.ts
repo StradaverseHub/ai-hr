@@ -609,7 +609,7 @@ describe('a6fe37fc R3 · every form still posts every field its action READS', (
     // reason, so the narrow read is the page's one company read there. Driven per person, against the database, in
     // test/half-day-companies-scope-a708233b.test.ts.
     const page = read(POSTED_FROM.setLeaveHalfDayFullDeductionCompaniesAction);
-    expect(page.match(/listCompanies\([^;\n]*\)/g)).toEqual(["listCompanies(s, { adminOnly: view === 'application' })"]);
+    expect(page.match(/listCompanies\([^;\n]*\)/g)).toEqual(["listCompanies(s, { adminOnly: true })"]);
     expect(page).toMatch(
       /halfDayCompanies=\{view === 'application'\s*\? companies\.map\(\(c\) => \(\{ id: c\.id, name: c\.name, on: c\.leaveHalfDayFullDeduction \}\)\)\s*: undefined\}/,
     );

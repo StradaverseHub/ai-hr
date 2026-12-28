@@ -21,6 +21,7 @@ import { creditRegisterFigures, type CreditRegisterStatus } from '../lib/leave-c
 import type { CreditDayType } from '../lib/leave-credit-history';
 import { byUsefulness, REPLACEMENT_ENTRY_KINDS, type EventLeave, type ReplacementEntryKind, type ReplacementTotals } from '../lib/leave-details';
 import { HR_LOCAL_TZ } from '../lib/hr-date';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 
 /** The employment is the signed-in person's. Repeated in every statement below. */
 const ownEmployment = (ctx: SessionContext, employmentId: string): SQL =>
@@ -41,7 +42,7 @@ export async function ownLeaveTypeFactsTx(tx: Tx, ctx: SessionContext, employmen
   const rows = await tx
     .select({
       id: leaveType.id, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride,
-      eventDaysPerEvent: leaveType.eventDaysPerEvent, eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
+      entitlementType: leaveType.entitlementType, eventDaysPerEvent: leaveType.eventDaysPerEvent, eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
       companyCycle: sql<string | null>`(select co.leave_cycle from ${employment} mine join ${company} co on co.id = mine.company_id
         where mine.id = ${employmentId}::uuid and mine.person_id = ${ctx.personId ?? null}::uuid)`,
     })
@@ -49,7 +50,8 @@ export async function ownLeaveTypeFactsTx(tx: Tx, ctx: SessionContext, employmen
     .where(inArray(leaveType.id, ids));
   return new Map(rows.map((r) => {
     const cycle = resolveLeaveYearCycle(r.yearCycleOverride, r.companyCycle);
-    const quota = eventQuotaConfig(r);
+    // ea12f4c1 — a No Balance type is given no days, so none per event either.
+    const quota = leaveTypeHasNoBalance(r) ? null : eventQuotaConfig(r);
     const event: EventLeave = quota && { perEvent: quota.daysPerEvent, maxEvents: quota.maxEvents, maxTotalDays: quota.maxTotalDays };
     return [r.id, { cycle, event, replacement: isReplacementLeaveType(r) }];
   }));

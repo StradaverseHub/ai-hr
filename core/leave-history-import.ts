@@ -66,9 +66,17 @@
  * make the pool's figure wrong in one direction and EL's in the other. Same resolution the submit guard
  * and `finalizeLeaveApproval` use, so all three are talking about one balance.
  *
+ * A NO BALANCE LEAVE TYPE (ea12f4c1) HAS NO BALANCE TO TAKE DAYS FROM: neither its own nor that of a source it had before. Its
+ * records are not in the preview's balance table, and are written as `finalizeLeaveApproval` writes the same leave: every day in
+ * `unpaid_days`, and a ledger row of 0.00 days. The row moves nothing and is needed all the same. It says that this system settles
+ * the days (core/leave-charge.ts), and without it payroll would stop deducting an imported unpaid day it deducts today.
+ * `unpaid_days` is what Taken adds to the debits (core/read.ts), so the days are still shown as taken. Payroll counts the record's
+ * days once: a leave type marked unpaid is counted by its days, never by its days and `unpaid_days`. With opening balances
+ * already net neither is written, as for any other type.
+ *
  * DAYS, AND WHY THE FILE'S FIGURE IS THE ONE DEBITED. `-days`, the figure the file states and the figure
  * written to `leave_request.days`, so the record and the movement can never disagree. `unpaid_days` is
- * not part of this contract (the file has no such column) and is left NULL, so there is nothing to
+ * not part of this contract (the file has no such column) and is left NULL for a type that has a balance, so there is nothing to
  * subtract - the mirror of `finalizeLeaveApproval`'s `-(approvedDays - unpaidDays)` with the second term
  * absent. The calendar disagreement this module already flags is deliberately NOT applied here either:
  * the old system's rest days are not ours, and a debit derived from OUR calendar would silently move a
@@ -142,6 +150,7 @@ import {
   person,
 } from '../db/schema';
 import { isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import {
   LEAVE_HISTORY_COLUMNS,
   LEAVE_HISTORY_REQUIRED_KEYS,
@@ -245,6 +254,8 @@ type ResolvedRow = {
    * PREVIEW and the WRITE cannot name two different ledgers.
    */
   balanceTypeId: string;
+  /** ea12f4c1 - false for a No Balance leave type: `balanceTypeId` is the type itself, and no day comes off it. */
+  usesBalance: boolean;
   startDate: string;
   endDate: string;
   days: number;
@@ -312,8 +323,9 @@ async function analyze(
    */
   const typeById = new Map(types.map((t) => [t.id, t]));
   const codeById = new Map(types.map((t) => [t.id, t.code]));
+  const usesBalance = (leaveTypeId: string): boolean => !leaveTypeHasNoBalance(typeById.get(leaveTypeId));
   const balanceTypeOf = (leaveTypeId: string): string =>
-    typeById.get(leaveTypeId)?.balanceSourceTypeId ?? leaveTypeId;
+    (usesBalance(leaveTypeId) ? typeById.get(leaveTypeId)?.balanceSourceTypeId : null) ?? leaveTypeId;
   // b3a88b4c — a record that takes days off a type following Replacement Credit would take days no credit gave. The record
   // alone (opening balances already net of leave taken) still loads.
   const followingCredit = deducts && types.some((t) => t.followReplacementCredit)
@@ -546,6 +558,7 @@ async function analyze(
       employeeName: emp?.fullName ?? '',
       leaveTypeId: leaveTypeId ?? '',
       balanceTypeId: leaveTypeId ? balanceTypeOf(leaveTypeId) : '',
+      usesBalance: !!leaveTypeId && usesBalance(leaveTypeId),
       startDate: start ?? '',
       endDate: end ?? '',
       days: Number.isFinite(days) ? days : 0,
@@ -591,7 +604,7 @@ async function analyze(
 
   const rows = resolved.map((r) => r.result);
   const balanceImpact = deducts
-    ? await balanceImpactOf(ctx, resolved.filter((r) => r.result.status === 'valid'), codeById, outerTx)
+    ? await balanceImpactOf(ctx, resolved.filter((r) => r.result.status === 'valid' && r.usesBalance), codeById, outerTx)
     : [];
   const preview: LeaveHistoryImportPreview = {
     total: records.length,
@@ -793,7 +806,7 @@ export async function commitLeaveHistoryImport(
         const r = fresh.resolved[0];
         if (fresh.resolved.length !== 1 || !r || r.result.status !== 'valid'
           || r.employmentId !== nominated.employmentId || r.leaveTypeId !== nominated.leaveTypeId
-          || r.balanceTypeId !== nominated.balanceTypeId || r.entitlementYear !== nominated.entitlementYear
+          || r.balanceTypeId !== nominated.balanceTypeId || r.usesBalance !== nominated.usesBalance || r.entitlementYear !== nominated.entitlementYear
           || r.startDate !== nominated.startDate || r.endDate !== nominated.endDate
           || r.days !== nominated.days || r.durationType !== nominated.durationType) {
           throw new Error('That history row changed; review it again.');
@@ -822,6 +835,8 @@ export async function commitLeaveHistoryImport(
           entitlementYear: r.entitlementYear,
           submittedOn: r.submitDate,
           importedHistory: true,
+          // ea12f4c1 - as an approval of a No Balance leave type records it (see the header).
+          ...(deducts && !r.usesBalance ? { unpaidDays: r.days.toFixed(2) } : {}),
         }).returning({ id: leaveRequest.id });
         /**
          * r367 - THE OTHER HALF, IN THE SAME TRANSACTION. This is the whole of the money fix: r362 wrote
@@ -844,6 +859,9 @@ export async function commitLeaveHistoryImport(
          * a debit without its record would be worse still.
          *
          * `openingBalancesAreNet = true` writes nothing here, which is r362's behaviour exactly.
+         *
+         * ea12f4c1 - a No Balance type's row is 0.00 days (see the header), and payroll is told about it as about any other
+         * record this system settles: its days are unpaid, whatever the balance.
          */
         if (deducts && created) {
           await tx.insert(leaveLedger).values({
@@ -851,7 +869,7 @@ export async function commitLeaveHistoryImport(
             employmentId: r.employmentId,
             leaveTypeId: r.balanceTypeId,
             entryType: 'debit',
-            days: (-r.days).toFixed(2),
+            days: (r.usesBalance ? -r.days : 0).toFixed(2),
             sourceRequestId: created.id,
             effectiveOn: r.startDate,
           });

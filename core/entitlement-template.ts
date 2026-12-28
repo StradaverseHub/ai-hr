@@ -122,6 +122,7 @@ import {
   type OrgCriteria,
 } from './org-criteria';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
 
@@ -2132,7 +2133,7 @@ export const emptyTemplateEntitlementResolver = (): TemplateEntitlementResolver 
 export type TemplateResolverInputs = {
   templatesAt(asOf: string, leaveTypeIds: readonly string[]): TemplateSelect[];
   leaveTypeIdsWithRulesAt(asOf: string, leaveTypeIds: readonly string[]): Set<string>;
-  defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null }[];
+  defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null; entitlementType: string }[];
   rulesAt(asOf: string): RuleSelect[];
   /** 7ee0135e revision 3 — `countingLeaveBenefitDatesTx`'s rows among these employments. */
   countingBenefitDates(employmentIds: readonly string[]): LeaveBenefitDate[];
@@ -2172,6 +2173,15 @@ export async function buildTemplateEntitlementResolver(
   if (empIds.length === 0 || typeIds.length === 0) return empty;
 
   const templates = pre ? activeTemplatesFrom(pre.templatesAt(p.asOf, typeIds)) : await activeTemplatesAt(tx, p.asOf, typeIds);
+  if (templates.size === 0) return empty;
+  // ea12f4c1 — A NO BALANCE TYPE KEEPS ITS TABLES AND GIVES NOBODY DAYS FROM THEM, so for every reader of this resolver it is a
+  // type with no table. Its tables answer again once HR sets it back to Balance-Based. Read with the default tables below.
+  const typeRows = pre ? pre.defaultLineages(typeIds) : await tx
+    .select({ id: leaveType.id, lineageId: leaveType.defaultEntitlementTemplateLineageId, entitlementType: leaveType.entitlementType })
+    .from(leaveType)
+    .where(inArray(leaveType.id, typeIds));
+  const givesNoDays = new Set(typeRows.filter((row) => leaveTypeHasNoBalance(row)).map((row) => row.id));
+  for (const [lineageId, t] of templates) if (givesNoDays.has(t.leaveTypeId)) templates.delete(lineageId);
   // r209 — captured HERE, before any short-circuit, because every `return empty` below is a case where the
   // question "does this type have a table at all" still has a real answer and the screens need it. A tenant
   // whose only eligibility rule expired takes the `matchedByEmp.size === 0` exit two blocks down with six
@@ -2238,11 +2248,7 @@ export async function buildTemplateEntitlementResolver(
   // pointing at another leave type's table is refused at write time and ignored here regardless.
   const defaultTemplateByType = new Map<string, EntitlementTemplateRow>();
   {
-    const defaults = pre ? pre.defaultLineages(typeIds) : await tx
-      .select({ id: leaveType.id, lineageId: leaveType.defaultEntitlementTemplateLineageId })
-      .from(leaveType)
-      .where(inArray(leaveType.id, typeIds));
-    for (const row of defaults) {
+    for (const row of typeRows) {
       if (!row.lineageId) continue;
       const tpl = templates.get(row.lineageId);
       if (tpl && tpl.leaveTypeId === row.id) defaultTemplateByType.set(row.id, tpl);
@@ -2478,6 +2484,8 @@ export async function buildTemplateEntitlementResolver(
  * 1 January and the year-open granted nobody anything. Use `templateStartsWithinWindow` above whenever the
  * question spans a PERIOD. This one is correct only where `asOf` is genuinely the single instant the
  * caller resolves at — which is `accrueEarnedLeave`, its remaining caller, running at today's date.
+ *
+ * ea12f4c1 — A NO BALANCE TYPE IS NOT CONFIGURED TO GIVE DAYS, whatever tables it still keeps: it is never in this set.
  */
 export async function leaveTypeIdsWithTemplatesAt(tx: Tx, asOf: string): Promise<Set<string>> {
   const rows = await tx
@@ -2487,6 +2495,7 @@ export async function leaveTypeIdsWithTemplatesAt(tx: Tx, asOf: string): Promise
       and(
         lte(entitlementTemplate.validFrom, asOf),
         or(isNull(entitlementTemplate.validTo), gt(entitlementTemplate.validTo, asOf)),
+        sql`not exists (select 1 from ${leaveType} lt where lt.id = ${entitlementTemplate.leaveTypeId} and lt.entitlement_type = 'none')`,
       ),
     );
   return new Set(rows.map((r) => r.id));

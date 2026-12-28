@@ -158,6 +158,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2033,6 +2034,9 @@ export function listLeaveTypes(
         // the "my setting didn't save" report this list has already had twice).
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // ea12f4c1 — Entitlement Type: the choice on Basic Information, and what the Apply list says beside the type. Never
+        // compared by hand: lib/leave-entitlement-type.ts leaveTypeHasNoBalance.
+        entitlementType: leaveType.entitlementType,
         // r301 (83511d3b) — the Cancel Approved Leave card. MUST be projected or the switch renders OFF (and
         // the notice / approval / notify settings at their defaults) on every reload, and the card's next
         // save writes those defaults back over what HR had set.
@@ -2135,6 +2139,8 @@ export type LeaveTypeScreenIdentity = {
   followsReplacementCredit: boolean;
   /** ef42c78b — the leave cycle is Event / Lifetime Quota: days are given per event, not from a table. */
   eventCycle: boolean;
+  /** ea12f4c1 — Entitlement Type is No Balance: no Leave Policy step and no Entitlement Table step. */
+  noBalance: boolean;
   /**
    * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the leave
    * type exists; Leave Policy by `leavePolicyStepCompleted`; Application Rules (565e61c4) by
@@ -2168,6 +2174,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         accrualMethod: leaveType.accrualMethod,
         balanceSourceName: source.name,
         followReplacementCredit: leaveType.followReplacementCredit,
+        entitlementType: leaveType.entitlementType,
         yearCycleOverride: leaveType.yearCycleOverride,
         eventDaysPerEvent: leaveType.eventDaysPerEvent,
         accrualUnconfigured: leaveType.accrualUnconfigured,
@@ -2186,7 +2193,8 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       .limit(1);
     if (!row) return null;
     const follows = followsReplacementCredit(row, ctx);
-    const eventCycle = row.yearCycleOverride === 'event';
+    const noBalance = leaveTypeHasNoBalance(row);
+    const eventCycle = !noBalance && row.yearCycleOverride === 'event';
     const ruleFacts: LeavePolicyRuleFacts = {
       role: row.role,
       code: row.code,
@@ -2205,6 +2213,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       maxDaysPerLeaveYear: null,
       durations: null,
       followsReplacementCredit: follows,
+      entitlementType: row.entitlementType,
     };
     return {
       id: row.id,
@@ -2215,14 +2224,15 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       color: row.color,
       icon: row.icon,
       accrualMethod: row.accrualMethod,
-      balanceSourceName: row.balanceSourceName,
+      balanceSourceName: noBalance ? null : row.balanceSourceName,
       followsReplacementCredit: follows,
       eventCycle,
+      noBalance,
       completedSteps: {
         basic: true,
         policy: leavePolicyStepCompleted(ruleFacts),
         application: leaveApplicationStepCompleted(ruleFacts),
-        tables: row.tableInForce || eventCycle || follows,
+        tables: row.tableInForce || eventCycle || follows || noBalance,
         payroll: true,
       },
     };
@@ -4685,6 +4695,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       role: leaveType.role,
       balanceSourceTypeId: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt,
       eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit,
+      entitlementType: leaveType.entitlementType,
     };
     const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n };
     const profileColumns = { gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory };
@@ -4783,7 +4794,9 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
      */
     const pools = new Map<string, string[]>(); // source type id → member type ids (source included)
     for (const r of out) {
-      const src = visualByType.get(r.leaveTypeId)?.balanceSourceTypeId;
+      const type = visualByType.get(r.leaveTypeId);
+      // ea12f4c1 — a No Balance type uses nobody's balance: a source stored from before is kept and not read.
+      const src = leaveTypeHasNoBalance(type) ? null : type?.balanceSourceTypeId;
       if (!src) continue;
       const members = pools.get(src);
       if (members) members.push(r.leaveTypeId);

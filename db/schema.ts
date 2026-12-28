@@ -1855,6 +1855,14 @@ export const leaveType = pgTable('leave_type', {
    */
   followReplacementCredit: boolean('follow_replacement_credit').notNull().default(false),
   /**
+   * ea12f4c1 (migration 10910) — ENTITLEMENT TYPE, on Basic Information. 'balance' (every row that predates it, except the
+   * unpaid types the migration marked): employees are given days and each application uses them. 'none', No Balance: no days
+   * are given and every day taken is unpaid leave. Never compare the column: lib/leave-entitlement-type.ts
+   * `leaveTypeHasNoBalance` is the one question. NOT NULL DEFAULT 'balance'; a DB CHECK holds the two values. The
+   * service (core/admin.ts updateLeaveType) refuses 'none' for the types that need a balance and keeps `paid` false.
+   */
+  entitlementType: text('entitlement_type').$type<'balance' | 'none'>().notNull().default('balance'),
+  /**
    * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
    * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
    * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).

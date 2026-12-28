@@ -44,7 +44,8 @@ const stepsSrc = readFileSync(resolve(here, '../lib/leave-configuration-tabs.ts'
  * requirement is untouched by that and is what this file still guards: HR can tell AT A GLANCE which
  * section they are editing, and exactly one renders at a time.
  */
-const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
+// ea12f4c1 (owner-approved plan) removed `eligibility`, "Who is eligible".
+const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] as const;
 
 /**
  * 69d66f90 Stage 1 (owner-approved plan) — THE STEP BAR IS GONE. Each tab is one page; 27136ea6's requirement (HR can
@@ -68,7 +69,7 @@ describe('27136ea6 · 69d66f90 · each section is named by its heading, with its
     expect(panelSrc).not.toContain('hiddenStep');
     expect(panelSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
     // Every view stacks the sections it owns (565e61c4: there is no view that draws none, so nothing asks any more).
-    expect(stepsSrc).toMatch(/type: \['identity', 'eligibility', 'approvers'\],\s*policy: \['entitlement'\],\s*application: \['application'\],\s*payroll: \['payroll'\],/);
+    expect(stepsSrc).toMatch(/type: \['identity', 'approvers'\],\s*policy: \['entitlement'\],\s*application: \['application'\],\s*payroll: \['payroll'\],/);
     expect(panelSrc.includes('openCards')).toBe(false);
     expect(panelSrc.includes("{activeStep === '")).toBe(false);
   });

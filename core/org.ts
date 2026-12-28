@@ -72,6 +72,7 @@ import { assertProfileValueAllowed, ProfileOptionValueError, type ProfileOptionC
 // 23ad620e — the emergency contact is a per-person register now, not five person columns.
 import { writeSingleEmergencyContactInTx } from './emergency-contacts';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-period';
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
@@ -624,7 +625,7 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
           // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
-          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, entitlementType: leaveType.entitlementType, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
@@ -634,6 +635,8 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
           // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
           if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
           if (followingCredit.has(lt.id)) continue;
+          // ea12f4c1 — a No Balance type gives no days, whatever table it kept from before.
+          if (leaveTypeHasNoBalance(typeRulesById.get(lt.id))) continue;
           const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({

@@ -14428,15 +14428,9 @@
       "remove": "Remove",
       "add": "Add",
       "eligibilityTitle": "Eligibility rules",
-      "eligibilityHelp": "These rules control both who can see and who can apply for this leave type. Statutory entitlements are never blocked.",
-      "eligibilityUndisclosedNote": "Employees who haven't disclosed the gated attribute won't see this type — ask them to complete their profile.",
       "eligibilityOpenToAll": "Open to all employees",
       "eligibilityEdit": "Edit rules",
-      "eligibilityGenderLabel": "Gender",
       "eligibilityGenderAny": "Any",
-      "eligibilityGenderMale": "Male",
-      "eligibilityGenderFemale": "Female",
-      "eligibilityMaritalLabel": "Marital status",
       "eligibilityMaritalAny": "Any",
       "eligibilityMaritalSingle": "Single",
       "eligibilityMaritalMarried": "Married",
@@ -14444,16 +14438,9 @@
       "eligibilityMaritalDivorced": "Divorced",
       "eligibilityMaritalWidowed": "Widowed",
       "eligibilityMaritalSeparated": "Separated",
-      "eligibilityMinServiceLabel": "Minimum service",
-      "eligibilityMinServiceUnitLabel": "Unit",
       "eligibilityMinServiceSuffix": "months",
       "eligibilitySummaryOnly": "{who} only",
       "eligibilitySummaryService": "≥ {n} {unit} service",
-      "eligibilityMultiHint": "Select one or more; leave empty to allow everyone.",
-      "eligibilityProbationLabel": "Probation status",
-      "eligibilityProbationNone": "No restriction",
-      "eligibilityProbationConfirmedOnly": "Confirmed employees only",
-      "eligibilityProbationProbationOnly": "Employees on probation only",
       "eligibilitySummaryConfirmedOnly": "Confirmed only",
       "eligibilitySummaryProbationOnly": "On probation only",
       "allowedDurationsLabel": "Allowed Durations",
@@ -14711,8 +14698,6 @@
       "allowUplHelp": "Set what happens to days the balance does not cover.",
       "allowUplMore": "No: the balance and the Negative Balance setting decide. Yes: the application goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll.",
       "eligibilityChipAddPlaceholder": "Add…",
-      "eligibilitySearchPlaceholder": "Search…",
-      "eligibilityNoResults": "No results found",
       "eligibilityInactiveChoice": "{label} (inactive)",
       "categoryGeneral": "General",
       "categoryEntitlement": "Entitlement",
@@ -15052,6 +15037,7 @@
       "cancelApprovedNotifyHelp": "Recipients see an alert in the in-app notification bell. Email also requires category permission, recipient consent and an active SMTP relay.",
       "generateOutcome_not_eligible": "Not eligible — the leave type’s conditions exclude this employee",
       "generateOutcome_follows_replacement_credit": "Follows Replacement Credit — days come only from approved credits, so nothing was generated",
+      "generateOutcome_no_balance": "No Balance: employees are given no days, so nothing was generated",
       "processingJob": {
         "title": {
           "leave_generation": "Generating entitlement",
@@ -17236,8 +17222,9 @@
       "ruleExpiredBadge": "Expired — covers nobody",
       "ruleTargetStopped": "{table} — stopped, so this scheme reaches nobody",
       "ruleExpiringBadge": "Ends soon",
-      "inheritedTitle": "Already set on the leave type (Who is eligible tab)",
+      "inheritedTitle": "Already set on this leave type",
       "inheritedNote": "These conditions decide whether an employee may take this leave at all, and they already apply to every scheme below. Do not repeat them here — what you set below decides only WHICH entitlement table an eligible employee gets.",
+      "inheritedReadOnly": "These conditions still decide who may take this leave. They can no longer be changed on screen.",
       "inheritedNone": "This leave type sets no conditions of its own, so it is open to every employee. Everything below decides only which entitlement table they get.",
       "rulesNamingTip": "Tip: use the same scheme name on every leave type it covers, and the employee's profile shows that one name.",
       "inheritedMarital": "Marital status",
@@ -17652,7 +17639,7 @@
       "tryAgain": "Try again",
       "title": "Employee Coverage",
       "intro": "See which entitlement table each employee receives.",
-      "ownEligibility": "This leave type has its own “Who is eligible” rule. The figures and this list are about tables only. An employee outside that rule is marked “Not eligible for this leave type”.",
+      "ownEligibility": "This leave type has conditions of its own, shown above. The figures and this list are about tables only. An employee outside those conditions is marked “Not eligible for this leave type”.",
       "search": "Search",
       "searchPlaceholder": "Name or employee ID",
       "filter": {
@@ -17687,7 +17674,7 @@
       "notRecorded": "Not recorded",
       "noTable": "None",
       "notEligible": "Not eligible for this leave type",
-      "notEligibleLong": "This employee is not eligible for this leave type, by its own “Who is eligible” rule. The table above gives them no days.",
+      "notEligibleLong": "This employee is not eligible for this leave type, by the conditions already set on it. The table above gives them no days.",
       "years": "{years, plural, =0 {Under 1 year} one {# year} other {# years}}",
       "days": "{v} {cat, select, one {day} other {days}}",
       "reason": {
@@ -17796,7 +17783,7 @@
       },
       "stepsLabel": "Steps of this leave type",
       "stepDescription": {
-        "leaveTypes": "Leave details and eligibility",
+        "leaveTypes": "Leave details and entitlement type",
         "leavePolicy": "Policy rules and settings",
         "leaveApplicationRules": "Application requirements and restrictions",
         "entitlementTables": "Entitlement and eligibility configurations",
@@ -17819,7 +17806,6 @@
       "moreAbout": "More about {title}",
       "tab": {
         "identity": "The leave type",
-        "eligibility": "Who is eligible",
         "entitlement": "What they are entitled to",
         "application": "How it is applied for",
         "approvers": "Approval",
@@ -17827,17 +17813,38 @@
       },
       "tabHint": {
         "identity": "What this leave type is called, and how it behaves.",
-        "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
         "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
         "payroll": "What payroll does with this leave type. Save saves every changed card on this tab."
+      },
+      "entitlementType": {
+        "title": "Entitlement Type",
+        "balance": "Balance-Based",
+        "balanceHelp": "Employees are given days, and each application uses them.",
+        "none": "No Balance",
+        "noneHelp": "No days are given. Every day taken is unpaid leave.",
+        "checkFailed": "The employees could not be counted. Try again.",
+        "refusedTitle": "No Balance cannot be chosen",
+        "close": "Close",
+        "confirmTitle": "Choose No Balance?",
+        "confirmBody": "{count, plural, one {# employee still has} other {# employees still have}} a balance of {name}. The days stay on record, but applications no longer use them: every day taken becomes unpaid leave.",
+        "confirmButton": "Choose No Balance",
+        "alwaysUnpaid": "This leave type is always unpaid, because its Entitlement Type is No Balance.",
+        "refused": {
+          "statutory": "This leave type gives employees days, so it stays Balance-Based.",
+          "balance_used": "Other leave types take their days from this one: {names}. Change that first.",
+          "follows_credit": "This leave type follows Replacement Credit. Untick “Follow RL Credit” on Leave Policy first.",
+          "always_unpaid": "The Entitlement Type of this leave type is No Balance, so it is always unpaid. Choose Balance-Based on Basic Information first.",
+          "source_has_no_balance": "{names} has no balance to share. Choose another leave type.",
+          "balance_held": "{count, plural, one {# employee has} other {# employees have}} a balance of this leave type. Choose Balance-Based, then No Balance again, to confirm it."
+        }
       },
       "moreSettings": {
         "title": "More settings",
         "hint": "Whether the AI is told this type’s name."
       },
       "entitlementStep": {
-        "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
+        "schemeExplainer": "The conditions already set on the leave type decide whether an employee can take it. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
       },
       "saveBar": {
         "label": "Save this tab",
@@ -17849,13 +17856,16 @@
         "otherTabs": "Save first — these tabs have unsaved changes:",
         "otherTabsHelp": "Changes are kept until you leave this leave type.",
         "invalid": "Nothing was saved. Reload the page and try again.",
+        "eligibilityRemoved": "“Who is eligible” is no longer set on this page. The saved conditions stay as they are and nothing was saved. Reload the page and try again.",
         "notFound": "This leave type no longer exists. Nothing was saved.",
         "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again.",
         "discardConfirmTitle": "Discard your changes on this tab?",
         "discardConfirmDescription": "The changes you made on this tab will be lost and the saved settings shown again.",
         "discardConfirmKeep": "Keep editing"
       },
-      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.",
+      "employeeAccessNote": "Employees see and can apply for this leave type when they are eligible for it. The Entitlement Table step shows who receives it, and any conditions already set.",
+      "employeeAccessNoteNone": "Every employee can see and apply for this leave type.",
+      "employeeAccessNoteConditions": "Employees who meet the conditions below can see and apply for this leave type. The conditions can no longer be changed on screen.",
       "stepUnsaved": "Unsaved changes in this section",
       "stepFailed": "The last save failed in this section",
       "step1Rules": {
@@ -18812,6 +18822,7 @@
       "impactTitle": "What this will do to each balance",
       "impactHint": "Worked out from the records that will be imported and each balance as it stands now. Nothing is written until you confirm.",
       "impactNoneHint": "Nothing. You have told us the balances you are starting from already have this leave taken out, so no balance will change.",
+      "impactNoBalanceHint": "No line in this file would change a balance.",
       "impactNegativeWarning": "{count} line(s) would take a balance below zero. That happens when the employee has not earned those days yet — look at the marked line(s) before you confirm.",
       "impactColCode": "Balance",
       "impactColRecords": "Records",
@@ -19697,7 +19708,7 @@
       "countKeeping": "<b>{count, number}</b> more {count, plural, one {holds days or has an application, and keeps} other {hold days or have an application, and keep}} Replacement Leave.",
       "countLeaving": "<b>{count, number}</b> {count, plural, one {employee} other {employees}} will no longer see Replacement Leave. {count, plural, one {This employee holds} other {They hold}} no days.",
       "countOtherDays": "<b>{count, number}</b> {count, plural, one {employee holds} other {employees hold}} days that did not come from a credit. Any such days stay.",
-      "confirmConditions": "Replacement Leave’s own “Who is eligible” conditions are kept but not used while the box is ticked.",
+      "confirmConditions": "The conditions already set on Replacement Leave are kept but not used while the box is ticked.",
       "refused": {
         "not_replacement_leave": "Only the Replacement Leave type that approved credits are added to can follow Replacement Credit, and it must stay the Replacement Leave type while it does.",
         "module_off": "Replacement Credit is not switched on for this account.",

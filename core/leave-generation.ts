@@ -882,7 +882,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export const UP_FRONT_METHOD = 'grant_on_hire_prorated';
 
 /** 790f6fbc — lines the run could not have given days on, whatever the employee's service: their reason is the whole answer. */
-const NO_SUMMARY: ReadonlySet<LeaveYearGrantOutcome> = new Set(['not_eligible', 'pack_blocked', 'follows_replacement_credit']);
+const NO_SUMMARY: ReadonlySet<LeaveYearGrantOutcome> = new Set(['not_eligible', 'pack_blocked', 'follows_replacement_credit', 'no_balance']);
 
 /**
  * 790f6fbc — one line's row of the preview's table, from the engine that decided the line: the earned accrual's own pair, or the

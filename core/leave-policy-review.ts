@@ -25,6 +25,7 @@
 import { roundingBandErrors } from './leave-compute';
 import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
 import { normalizeLeaveOverrideRules, resolveLeaveOverrideRule } from './leave-override';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 
 /** `applicationLimits` is Application Limits (0a9934e0; on Application Rules since 565e61c4), where the minimum and the maximums are edited. */
 export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'applicationLimits' | 'tables' | 'assignment';
@@ -86,6 +87,9 @@ export type LeavePolicyRuleFacts = {
   overrideRules?: unknown;
   /** b3a88b4c — the type follows Replacement Credit: its stored earning method and rounding shape nothing. */
   followsReplacementCredit?: boolean;
+  /** ea12f4c1 — 'none' is a No Balance type: Leave Policy and Entitlement Table are not shown for it, so nothing kept there
+   *  is checked. Absent reads as Balance-Based. */
+  entitlementType?: string | null;
 };
 
 /** What the Entitlement Table step already knows about the type, as at today. */
@@ -104,13 +108,17 @@ export type LeavePolicyTableFacts = {
 /** The findings that refuse activation. Read only from the leave type's own columns. */
 export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolicyFinding[] {
   const out: LeavePolicyFinding[] = [];
-  if (r.yearCycleOverride === 'event' && !(Number(r.eventDaysPerEvent) > 0)) {
+  // ea12f4c1 — the cycle, the earning method and the rounding of a No Balance type shape nothing and HR cannot see them.
+  // Its Application Rules are in force like any other's, so their check below stays.
+  const noBalance = leaveTypeHasNoBalance(r);
+  if (!noBalance && r.yearCycleOverride === 'event' && !(Number(r.eventDaysPerEvent) > 0)) {
     out.push({ code: 'eventDaysMissing', severity: 'blocking', step: 'cycle' });
   }
-  if (!r.followsReplacementCredit && r.roundingMethod === 'custom' && r.roundingBands != null && roundingBandErrors(r.roundingBands).length > 0) {
+  if (!noBalance && !r.followsReplacementCredit && r.roundingMethod === 'custom' && r.roundingBands != null && roundingBandErrors(r.roundingBands).length > 0) {
     out.push({ code: 'roundingInvalid', severity: 'blocking', step: 'earning' });
   }
   if (
+    !noBalance &&
     !r.followsReplacementCredit &&
     r.entitlementRoundingMethod === 'custom' &&
     r.entitlementRoundingBands != null &&
@@ -120,7 +128,7 @@ export function leavePolicyBlockingFindings(r: LeavePolicyRuleFacts): LeavePolic
   }
   // Earned Accrual (Monthly, Daily, Yearly at the end of the year …) applies only to the Annual Leave:
   // `setLeaveTypeRules` refuses to set it on any other type, so activation refuses to start one that carries it.
-  if (!r.followsReplacementCredit && isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
+  if (!noBalance && !r.followsReplacementCredit && isEarnedMethod(r.accrualMethod) && !isEarnedAccrualType({ role: r.role, code: r.code })) {
     out.push({ code: 'earnedMethodNotAnnual', severity: 'blocking', step: 'earning' });
   }
   // 0a9934e0 stage 1 — `updateLeaveType` refuses to save a Maximum consecutive leave below the Minimum days per
@@ -142,8 +150,11 @@ function appliedMinDays(r: LeavePolicyRuleFacts): number | null {
 /** Every finding: the blocking ones first, then the warnings. */
 export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicyTableFacts): LeavePolicyFinding[] {
   const out = leavePolicyBlockingFindings(r);
-  if (r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
-  const noTableNeeded = tables.daysFromCredits === true && tables.tablesInForce === 0;
+  // ea12f4c1 — a No Balance type has no cycle, earning method, table or balance to warn about; the warnings about its
+  // Minimum days per application against the leave-year limit and the durations below still apply.
+  const noBalance = leaveTypeHasNoBalance(r);
+  if (!noBalance && r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
+  const noTableNeeded = noBalance || (tables.daysFromCredits === true && tables.tablesInForce === 0);
   if (r.accrualUnconfigured != null && !noTableNeeded) out.push({ code: 'earningNotChosen', severity: 'warning', step: 'earning' });
   // An Event / Lifetime Quota type grants per event, not from a table.
   if (r.yearCycleOverride !== 'event' && tables.tablesInForce === 0 && !noTableNeeded) {
@@ -152,10 +163,10 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   if (tables.uncoveredEmployees > 0 && !noTableNeeded) {
     out.push({ code: 'employeesUncovered', severity: 'warning', step: 'assignment', count: tables.uncoveredEmployees });
   }
-  if (tables.employeesInTwoTables > 0) {
+  if (!noBalance && tables.employeesInTwoTables > 0) {
     out.push({ code: 'employeesInTwoTables', severity: 'warning', step: 'assignment', count: tables.employeesInTwoTables });
   }
-  if (r.allowNegativeBalance === true && r.maxNegativeBalance == null) {
+  if (!noBalance && r.allowNegativeBalance === true && r.maxNegativeBalance == null) {
     out.push({ code: 'negativeWithoutLimit', severity: 'warning', step: 'balance' });
   }
   const min = appliedMinDays(r);
@@ -184,7 +195,7 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   const balanceRule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(r.overrideRules), 'insufficient_balance');
   const shortBalanceSplits = (balanceRule != null && balanceRule.action !== 'block') || (balanceRule == null && r.allowUnpaidLeave === true);
   const eventDays = r.eventDaysPerEvent == null ? null : Number(r.eventDaysPerEvent);
-  if (min != null && r.yearCycleOverride === 'event' && eventDays != null && eventDays > 0 && eventDays < min && !shortBalanceSplits) {
+  if (!noBalance && min != null && r.yearCycleOverride === 'event' && eventDays != null && eventDays > 0 && eventDays < min && !shortBalanceSplits) {
     out.push({ code: 'minDaysAboveEventDays', severity: 'warning', step: 'cycle' });
   }
   // PR 575 — the same guard, for a table-based type measured against its own balance: when every band of every table
@@ -193,6 +204,7 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   // adjusted or overridden. Each can legitimately supply the days, so a warning that names them, never a refusal.
   const highest = tables.highestTableDays == null ? null : Number(tables.highestTableDays);
   if (
+    !noBalance &&
     min != null &&
     r.yearCycleOverride !== 'event' &&
     tables.tablesInForce > 0 &&

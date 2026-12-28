@@ -52,12 +52,12 @@ const noop = () => {};
 function leaveType(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   return {
     id: 'lt-hospital', name: 'Hospitalisation Leave', code: 'HOSPITAL_FIC', description: null, paid: true,
-    eligibility: null, durations: null,
+    durations: null,
     requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024,
     employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null,
     maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null,
     customMessages: null, dayTypeInclusion: null, color: null, icon: null,
-    leaveUnit: 'day', yearCycleOverride: null, probationEligibility: null,
+    leaveUnit: 'day', yearCycleOverride: null,
     role: null, counting: 'working_days', perDateApproval: false, duplicateApplicationPolicy: 'allow',
     overrideRules: null, allowNegativeBalance: false, maxNegativeBalance: null, balanceSourceTypeId: null,
     allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false,
@@ -82,7 +82,7 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveType
     <LeaveTypeTabs
       type={data}
       sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-      orgAssignmentOptions={{}}
+      checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
       balanceSourceOptions={[]}
       openTab="identity"
       updateTypeAction={noop}

@@ -14428,15 +14428,9 @@
       "remove": "Buang",
       "add": "Tambah",
       "eligibilityTitle": "Peraturan kelayakan",
-      "eligibilityHelp": "Peraturan ini mengawal siapa yang boleh melihat dan siapa yang boleh memohon jenis cuti ini. Hak berkanun tidak sekali-kali disekat.",
-      "eligibilityUndisclosedNote": "Pekerja yang belum mendedahkan atribut berkenaan tidak akan melihat jenis ini — minta mereka melengkapkan profil.",
       "eligibilityOpenToAll": "Terbuka kepada semua pekerja",
       "eligibilityEdit": "Sunting peraturan",
-      "eligibilityGenderLabel": "Jantina",
       "eligibilityGenderAny": "Mana-mana",
-      "eligibilityGenderMale": "Lelaki",
-      "eligibilityGenderFemale": "Perempuan",
-      "eligibilityMaritalLabel": "Taraf perkahwinan",
       "eligibilityMaritalAny": "Mana-mana",
       "eligibilityMaritalSingle": "Bujang",
       "eligibilityMaritalMarried": "Berkahwin",
@@ -14444,16 +14438,9 @@
       "eligibilityMaritalDivorced": "Bercerai",
       "eligibilityMaritalWidowed": "Balu/Duda",
       "eligibilityMaritalSeparated": "Berpisah",
-      "eligibilityMinServiceLabel": "Perkhidmatan minimum",
-      "eligibilityMinServiceUnitLabel": "Unit",
       "eligibilityMinServiceSuffix": "bulan",
       "eligibilitySummaryOnly": "{who} sahaja",
       "eligibilitySummaryService": "≥ {n} {unit} perkhidmatan",
-      "eligibilityMultiHint": "Pilih satu atau lebih; biarkan kosong untuk membenarkan semua orang.",
-      "eligibilityProbationLabel": "Status percubaan",
-      "eligibilityProbationNone": "Tiada sekatan",
-      "eligibilityProbationConfirmedOnly": "Pekerja disahkan sahaja",
-      "eligibilityProbationProbationOnly": "Pekerja dalam percubaan sahaja",
       "eligibilitySummaryConfirmedOnly": "Disahkan sahaja",
       "eligibilitySummaryProbationOnly": "Dalam percubaan sahaja",
       "allowedDurationsLabel": "Tempoh dibenarkan",
@@ -14711,8 +14698,6 @@
       "allowUplHelp": "Tetapkan apa yang berlaku kepada hari yang tidak dilindungi oleh baki.",
       "allowUplMore": "Tidak: baki dan tetapan Baki Negatif menentukan. Ya: permohonan diteruskan sebagai satu permohonan. Hari yang dilindungi baki dipotong daripada jenis cuti ini, atau daripada sumber potongannya. Hanya lebihan menjadi cuti tanpa gaji dan dihantar ke penggajian.",
       "eligibilityChipAddPlaceholder": "Tambah…",
-      "eligibilitySearchPlaceholder": "Cari…",
-      "eligibilityNoResults": "Tiada hasil ditemui",
       "eligibilityInactiveChoice": "{label} (tidak aktif)",
       "categoryGeneral": "Umum",
       "categoryEntitlement": "Hak Cuti",
@@ -15052,6 +15037,7 @@
       "cancelApprovedNotifyHelp": "Penerima melihat makluman dalam loceng aplikasi. E-mel juga memerlukan kategori dibenarkan, persetujuan penerima dan geganti SMTP aktif.",
       "generateOutcome_not_eligible": "Tidak layak — syarat jenis cuti ini tidak merangkumi pekerja tersebut",
       "generateOutcome_follows_replacement_credit": "Mengikut Kredit Ganti — hari cuti hanya datang daripada kredit yang diluluskan, jadi tiada apa-apa dijana",
+      "generateOutcome_no_balance": "Tiada Baki: pekerja tidak diberi hari cuti, jadi tiada apa-apa dijana",
       "processingJob": {
         "title": {
           "leave_generation": "Menjana kelayakan",
@@ -17236,8 +17222,9 @@
       "ruleExpiredBadge": "Tamat tempoh — tidak merangkumi sesiapa",
       "ruleTargetStopped": "{table} — dihentikan, jadi skim ini tidak sampai kepada sesiapa",
       "ruleExpiringBadge": "Akan tamat tidak lama lagi",
-      "inheritedTitle": "Sudah ditetapkan pada jenis cuti (tab Siapa yang layak)",
+      "inheritedTitle": "Sudah ditetapkan pada jenis cuti ini",
       "inheritedNote": "Syarat ini menentukan sama ada seseorang pekerja layak mengambil cuti ini langsung, dan ia sudah terpakai kepada setiap skim di bawah. Jangan ulang di sini — apa yang anda tetapkan di bawah hanya menentukan JADUAL kelayakan mana yang diterima oleh pekerja yang layak.",
+      "inheritedReadOnly": "Syarat ini masih menentukan siapa yang boleh mengambil cuti ini. Syarat ini tidak lagi boleh diubah pada skrin.",
       "inheritedNone": "Jenis cuti ini tidak menetapkan sebarang syarat sendiri, jadi ia terbuka kepada semua pekerja. Semua di bawah hanya menentukan jadual kelayakan mana yang mereka terima.",
       "rulesNamingTip": "Petua: gunakan nama skim yang sama pada setiap jenis cuti yang dirangkuminya, dan profil pekerja akan memaparkan satu nama itu.",
       "inheritedMarital": "Status perkahwinan",
@@ -17652,7 +17639,7 @@
       "tryAgain": "Cuba lagi",
       "title": "Liputan Pekerja",
       "intro": "Lihat jadual kelayakan yang diterima oleh setiap pekerja.",
-      "ownEligibility": "Jenis cuti ini mempunyai peraturan “Siapa yang layak” sendiri. Angka dan senarai ini hanya tentang jadual. Pekerja di luar peraturan itu ditandakan “Tidak layak untuk jenis cuti ini”.",
+      "ownEligibility": "Jenis cuti ini mempunyai syaratnya sendiri, ditunjukkan di atas. Angka dan senarai ini hanya tentang jadual. Pekerja di luar syarat itu ditandakan “Tidak layak untuk jenis cuti ini”.",
       "search": "Cari",
       "searchPlaceholder": "Nama atau ID pekerja",
       "filter": {
@@ -17687,7 +17674,7 @@
       "notRecorded": "Tidak direkodkan",
       "noTable": "Tiada",
       "notEligible": "Tidak layak untuk jenis cuti ini",
-      "notEligibleLong": "Pekerja ini tidak layak untuk jenis cuti ini, mengikut peraturan “Siapa yang layak” jenis cuti itu sendiri. Jadual di atas tidak memberikan sebarang hari kepadanya.",
+      "notEligibleLong": "Pekerja ini tidak layak untuk jenis cuti ini, mengikut syarat yang sudah ditetapkan padanya. Jadual di atas tidak memberikan sebarang hari kepadanya.",
       "years": "{years, plural, =0 {Kurang daripada 1 tahun} other {# tahun}}",
       "days": "{v} hari",
       "reason": {
@@ -17796,7 +17783,7 @@
       },
       "stepsLabel": "Langkah bagi jenis cuti ini",
       "stepDescription": {
-        "leaveTypes": "Butiran cuti dan syarat kelayakan",
+        "leaveTypes": "Butiran cuti dan jenis kelayakan",
         "leavePolicy": "Peraturan dan tetapan polisi",
         "leaveApplicationRules": "Keperluan dan sekatan permohonan",
         "entitlementTables": "Konfigurasi kelayakan dan syarat",
@@ -17819,7 +17806,6 @@
       "moreAbout": "Lagi tentang {title}",
       "tab": {
         "identity": "Jenis cuti",
-        "eligibility": "Siapa yang layak",
         "entitlement": "Apa kelayakan mereka",
         "application": "Cara ia dipohon",
         "approvers": "Kelulusan",
@@ -17827,17 +17813,38 @@
       },
       "tabHint": {
         "identity": "Nama jenis cuti ini dan cara ia berfungsi.",
-        "eligibility": "Siapa yang boleh mengambil cuti ini. Medan yang dibiarkan kosong bermaksud sesiapa sahaja.",
         "entitlement": "Berapa hari, dan siapa menerima jadual yang mana.",
         "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Simpan menyimpan setiap kad yang diubah pada tab ini.",
         "payroll": "Apa yang modul gaji lakukan dengan jenis cuti ini. Simpan menyimpan setiap kad yang diubah dalam tab ini."
+      },
+      "entitlementType": {
+        "title": "Jenis Kelayakan",
+        "balance": "Berasaskan Baki",
+        "balanceHelp": "Pekerja diberi hari cuti, dan setiap permohonan menggunakannya.",
+        "none": "Tiada Baki",
+        "noneHelp": "Tiada hari cuti diberikan. Setiap hari yang diambil ialah cuti tanpa gaji.",
+        "checkFailed": "Pekerja tidak dapat dikira. Cuba lagi.",
+        "refusedTitle": "Tiada Baki tidak boleh dipilih",
+        "close": "Tutup",
+        "confirmTitle": "Pilih Tiada Baki?",
+        "confirmBody": "{count, plural, other {# pekerja masih mempunyai}} baki {name}. Hari itu kekal dalam rekod, tetapi permohonan tidak lagi menggunakannya: setiap hari yang diambil menjadi cuti tanpa gaji.",
+        "confirmButton": "Pilih Tiada Baki",
+        "alwaysUnpaid": "Jenis cuti ini sentiasa tanpa gaji, kerana Jenis Kelayakannya ialah Tiada Baki.",
+        "refused": {
+          "statutory": "Jenis cuti ini memberi pekerja hari cuti, jadi ia kekal Berasaskan Baki.",
+          "balance_used": "Jenis cuti lain mengambil hari daripada jenis cuti ini: {names}. Ubah itu dahulu.",
+          "follows_credit": "Jenis cuti ini mengikut Kredit Ganti. Nyahtanda “Follow RL Credit” di Polisi Cuti dahulu.",
+          "always_unpaid": "Jenis Kelayakan jenis cuti ini ialah Tiada Baki, jadi ia sentiasa tanpa gaji. Pilih Berasaskan Baki di Maklumat Asas dahulu.",
+          "source_has_no_balance": "{names} tiada baki untuk dikongsi. Pilih jenis cuti lain.",
+          "balance_held": "{count, plural, other {# pekerja mempunyai}} baki jenis cuti ini. Pilih Berasaskan Baki, kemudian Tiada Baki sekali lagi, untuk mengesahkannya."
+        }
       },
       "moreSettings": {
         "title": "Tetapan lain",
         "hint": "Sama ada AI diberitahu nama jenis ini."
       },
       "entitlementStep": {
-        "schemeExplainer": "Kelayakan (tab Siapa yang layak) menentukan sama ada pekerja boleh mengambil jenis cuti ini. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
+        "schemeExplainer": "Syarat yang sudah ditetapkan pada jenis cuti menentukan sama ada pekerja boleh mengambilnya. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
       },
       "saveBar": {
         "label": "Simpan tab ini",
@@ -17849,13 +17856,16 @@
         "otherTabs": "Simpan dahulu — tab ini mempunyai perubahan yang belum disimpan:",
         "otherTabsHelp": "Perubahan dikekalkan sehingga anda meninggalkan jenis cuti ini.",
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
+        "eligibilityRemoved": "“Siapa yang layak” tidak lagi ditetapkan di halaman ini. Syarat yang disimpan kekal seperti sedia ada dan tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
         "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi.",
         "discardConfirmTitle": "Buang perubahan anda pada tab ini?",
         "discardConfirmDescription": "Perubahan yang anda buat pada tab ini akan hilang dan tetapan yang disimpan akan dipaparkan semula.",
         "discardConfirmKeep": "Teruskan menyunting"
       },
-      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Tetapkannya di Siapa yang layak.",
+      "employeeAccessNote": "Pekerja melihat dan boleh memohon jenis cuti ini apabila mereka layak untuknya. Langkah Jadual Kelayakan menunjukkan siapa yang menerimanya, dan apa-apa syarat yang sudah ditetapkan.",
+      "employeeAccessNoteNone": "Setiap pekerja boleh melihat dan memohon jenis cuti ini.",
+      "employeeAccessNoteConditions": "Pekerja yang memenuhi syarat di bawah boleh melihat dan memohon jenis cuti ini. Syarat itu tidak lagi boleh diubah pada skrin.",
       "stepUnsaved": "Perubahan belum disimpan dalam bahagian ini",
       "stepFailed": "Simpanan terakhir dalam bahagian ini gagal",
       "step1Rules": {
@@ -18812,6 +18822,7 @@
       "impactTitle": "Apa yang ini akan lakukan kepada setiap baki",
       "impactHint": "Dikira daripada rekod yang akan diimport dan setiap baki seperti sekarang. Tiada apa ditulis sebelum anda mengesahkan.",
       "impactNoneHint": "Tiada. Anda telah memberitahu kami bahawa baki yang anda mulakan sudah ditolak cuti ini, jadi tiada baki akan berubah.",
+      "impactNoBalanceHint": "Tiada baris dalam fail ini akan mengubah sebarang baki.",
       "impactNegativeWarning": "{count} baris akan menjadikan baki kurang daripada sifar. Itu berlaku apabila pekerja belum memperoleh hari tersebut — lihat baris yang ditanda sebelum anda mengesahkan.",
       "impactColCode": "Baki",
       "impactColRecords": "Rekod",
@@ -19697,7 +19708,7 @@
       "countKeeping": "<b>{count, number}</b> lagi mempunyai hari cuti atau permohonan, dan tetap melihat Cuti Ganti.",
       "countLeaving": "<b>{count, number}</b> pekerja tidak akan melihat Cuti Ganti lagi. Mereka tidak mempunyai hari cuti.",
       "countOtherDays": "<b>{count, number}</b> pekerja mempunyai hari cuti yang bukan daripada kredit. Hari cuti sedemikian kekal.",
-      "confirmConditions": "Syarat “Siapa yang layak” Cuti Ganti sendiri disimpan tetapi tidak digunakan selagi kotak ini ditandakan.",
+      "confirmConditions": "Syarat yang sudah ditetapkan pada Cuti Ganti disimpan tetapi tidak digunakan selagi kotak ini ditandakan.",
       "refused": {
         "not_replacement_leave": "Hanya jenis Cuti Ganti yang menerima kredit yang diluluskan boleh mengikut Kredit Ganti, dan ia mesti kekal sebagai jenis Cuti Ganti sepanjang masa itu.",
         "module_off": "Kredit Ganti tidak diaktifkan untuk akaun ini.",

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { leaveTypeEditOffer, leaveTypeOffer, orderLeaveTypesByOffer, replacementCreditLines, type LeaveTypeOffer, type LeaveTypeOfferFacts } from '../lib/leave-type-offer';
 
 const facts = (over: Partial<LeaveTypeOfferFacts> = {}): LeaveTypeOfferFacts => ({
-  sourceTypeId: 'a', emergencySplit: false, paid: true, allowNegativeBalance: false, maxNegativeBalance: null, allowUnpaidLeave: false, balanceRule: null, eventQuota: false, available: 0, ...over,
+  sourceTypeId: 'a', emergencySplit: false, noBalance: false, paid: true, allowNegativeBalance: false, maxNegativeBalance: null, allowUnpaidLeave: false, balanceRule: null, eventQuota: false, available: 0, ...over,
 });
 
 describe('what stands beside a type', () => {
@@ -22,6 +22,8 @@ describe('what stands beside a type', () => {
     ['a floor of nought is no floor', { allowNegativeBalance: true, maxNegativeBalance: 0 }, { kind: 'none', days: 0 }],
     ['a floor that is switched off', { maxNegativeBalance: 3 }, { kind: 'none', days: 0 }],
     ['unpaid leave', { paid: false, allowUnpaidLeave: true }, { kind: 'unpaid', paid: false }],
+    ['No Balance, whatever it kept: days, a floor, a rule that blocks, a quota', { noBalance: true, paid: false, available: 9, allowNegativeBalance: true, maxNegativeBalance: 3, balanceRule: 'block', eventQuota: true }, { kind: 'unpaid', paid: false }],
+    ['No Balance with a balance below zero', { noBalance: true, paid: false, available: -2 }, { kind: 'unpaid', paid: false }],
     ['paid leave with days left, unpaid after', { allowUnpaidLeave: true, available: 1 }, { kind: 'days', days: 1 }],
     ['paid leave, none left, unpaid allowed', { allowUnpaidLeave: true }, { kind: 'unpaid', paid: true }],
     ['a rule that blocks comes before everything else', { balanceRule: 'block', allowUnpaidLeave: true, allowNegativeBalance: true, maxNegativeBalance: 3 }, { kind: 'none', days: 0 }],
@@ -34,7 +36,7 @@ describe('what stands beside a type', () => {
   });
 
   it('a hidden figure leaves an answer with nothing in it to read, whatever the settings are', () => {
-    for (const over of [{}, { emergencySplit: true }, { allowUnpaidLeave: true, paid: false }, { eventQuota: true }]) {
+    for (const over of [{}, { emergencySplit: true }, { allowUnpaidLeave: true, paid: false }, { eventQuota: true }, { noBalance: true, paid: false }]) {
       expect(leaveTypeOffer(facts({ ...over, available: null }))).toEqual({ kind: 'hidden' });
       expect(leaveTypeEditOffer(facts({ ...over, available: null }), { sourceTypeId: 'a', days: '2.00', unpaidDays: null })).toEqual({ kind: 'hidden' });
     }
@@ -50,6 +52,9 @@ describe('beside a type on Edit', () => {
   });
   it('gives back the paid part alone of an application that was split into paid and unpaid days', () => {
     expect(leaveTypeEditOffer(facts({ available: 0 }), { sourceTypeId: 'a', days: '5.00', unpaidDays: '1.00' })).toEqual({ kind: 'days', days: 4 });
+  });
+  it('says the same unpaid leave for a No Balance type, and gives no days back to it', () => {
+    expect(leaveTypeEditOffer(facts({ noBalance: true, paid: false, available: 4, eventQuota: true }), { sourceTypeId: 'a', days: '2.00', unpaidDays: '2.00' })).toEqual({ kind: 'unpaid', paid: false });
   });
   it('asks no override rule, as the service asks none there, and says nothing for a quota that depends on a date', () => {
     expect(leaveTypeEditOffer(facts({ sourceTypeId: 'b', balanceRule: 'block', allowUnpaidLeave: true }), own)).toEqual({ kind: 'unpaid', paid: true });
