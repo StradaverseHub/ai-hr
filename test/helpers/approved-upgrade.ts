@@ -1859,7 +1859,14 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
   if(witness){
    const additions=tableName==='domain_event'||tableName==='audit'?witness.events:tableName==='access_group_grant'?witness.grants:tableName==='access_user_override'?witness.overrides:[];
    const added=additions.find(value=>value.id===row.id);
-   if(added){const raw=witness.eventsRaw.find(value=>value.id===row.id);expect([canonical(added),...(raw?[canonical(raw)]:[])]).toContain(canonical(normalized));return [];}
+   if(added){
+    const raw=witness.eventsRaw.find(value=>value.id===row.id);
+    // A fixture may capture only its original columns (captureTenantUpgradeRows), while a row added in the final phase
+    // (10800's events) carries every current column: it is then compared on exactly the fixture's columns, each of which
+    // the validated row must have.
+    const project=(value:Row)=>Object.keys(normalized).every(key=>Object.hasOwn(value,key))?[canonical(Object.fromEntries(Object.keys(normalized).map(key=>[key,value[key]])))]:[];
+    expect([canonical(added),...(raw?[canonical(raw)]:[]),...project(added),...(raw?project(raw):[])]).toContain(canonical(normalized));return [];
+   }
    const pairs=name==='app.access_profile_write_generation'?witness.generations:tableName==='access_configuration'?witness.configurations:[];
    const pair=pairs.find(value=>value.after.tenant_id===row.tenant_id);
    if(pair){

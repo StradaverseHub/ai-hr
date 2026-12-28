@@ -834,6 +834,26 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      for(const [id,row]of before){const to=backfill(row);expect(after.get(id),table+' keeps '+id).toEqual(to===null?row:{...row,year_cycle_override:to,...('rule_version' in row?{rule_version:Number(row.rule_version)+1}:{})});}
      continue;
     }
+    // 10800 (55958aa0) gives a new revision (and updated_at) to each customer whose active System or HR Administrators
+    // role received the API Builder permissions, derived here from the original role rows. Every original configuration
+    // row is still there, and nothing else in any of them changes.
+    if(table==='public.access_configuration'){
+     type ConfigRow={tenant_id:string;revision?:string;updated_at?:string};
+     const roleRows=combinedRows['public.access_group']?.rows.map(row=>JSON.parse(row) as {tenant_id:string;legacy_key:string|null;retired_at:string|null});
+     const holders=roleRows&&new Set(roleRows.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null).map(row=>row.tenant_id));
+     const byTenant=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as ConfigRow;return [value.tenant_id,value] as const;}));
+     const before=byTenant(original.rows),after=byTenant(retained[table].rows);
+     expect(before.size,table+' has one row per customer').toBe(original.rows.length);expect(after.size,table+' keeps every customer').toBe(before.size);
+     for(const [tenant,row]of before){
+      const now=after.get(tenant)!;expect(now,table+' keeps '+tenant).toBeDefined();
+      const unrevised=(value:ConfigRow)=>Object.fromEntries(Object.entries(value).filter(([key])=>key!=='revision'&&key!=='updated_at'));
+      expect(unrevised(now),table+' keeps '+tenant+' apart from its revision').toEqual(unrevised(row));
+      const moved=now.revision!==row.revision;
+      if(holders)expect(moved,table+' '+tenant+' revision moves exactly when 10800 granted').toBe(holders.has(tenant));
+      if(!moved)expect(now,table+' keeps '+tenant).toEqual(row);
+     }
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }

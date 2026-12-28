@@ -130,7 +130,18 @@ it('preserves populated Rewards history, seats, shared policies and both notific
   validateMigrationLedgerRows(expectedLedger,completeLedger);
   expect(completeLedger.slice(0,start)).toEqual(baselineLedger);
   expect(await storage.client`select uploaded_award_digest from reward_unit where id=${ids.unit}`).toEqual([{uploaded_award_digest:null}]);
-  expect(retainedUpgradeSnapshot(await unchangedRows(),approvedUpgrade)).toEqual(retainedUpgradeSnapshot(before!));
+  // 10800 (55958aa0) records one system event for this customer when its active System or HR Administrators role received
+  // the API Builder permissions. In the owner-shaped course it runs in the whole-source migrate above, after the witness
+  // was taken, so the event is validated here and then set aside; nothing else in the audit may change.
+  const [{holders}]=await storage.client`select count(*)::int as holders from access_group where tenant_id=${ids.tenant} and legacy_key in ('system_administrator','hr_admin') and retired_at is null`;
+  const retainedNow=async()=>{
+   const rows=await unchangedRows();
+   const granted=rows.audit.filter(row=>row.event_type==='access-configuration.api-builder-administrators-granted');
+   expect(granted).toHaveLength(holders>0?1:0);
+   for(const row of granted)expect(row).toMatchObject({aggregate_type:'access-configuration',aggregate_id:ids.tenant,actor_type:'system',actor_id:null,payload:expect.objectContaining({migration:'10800_api_builder_administrator_access'})});
+   return retainedUpgradeSnapshot({...rows,audit:rows.audit.filter(row=>!granted.includes(row))},approvedUpgrade);
+  };
+  expect(await retainedNow()).toEqual(retainedUpgradeSnapshot(before!));
   const seats=await storage.client`select id,valid_from::text,valid_to,covers_user_id,restored_reason,restored_fingerprint from reward_member where unit_id=${ids.unit} order by id`;
   expect(seats.map(row=>row.id).sort()).toEqual([ids.grMember,ids.buMember].sort());
   for(const seat of seats)expect(seat).toMatchObject({valid_from:migrationClock.day,valid_to:null,covers_user_id:null,restored_reason:null,restored_fingerprint:null});
@@ -143,7 +154,7 @@ it('preserves populated Rewards history, seats, shared policies and both notific
   });
   // The old review has no current-transaction bootstrap receipt: even a real administrator must request a change.
   await expect(storage.client.begin(async tx=>{await actor(tx,ids.requester,'super_admin',true);await tx`insert into reward_member(tenant_id,unit_id,user_id,role) values(${ids.tenant},${ids.unit},${ids.checker},'gr')`;})).rejects.toMatchObject({code:'42501'});
-  expect(retainedUpgradeSnapshot(await unchangedRows(),approvedUpgrade)).toEqual(retainedUpgradeSnapshot(before!));
+  expect(await retainedNow()).toEqual(retainedUpgradeSnapshot(before!));
   const changes=[{unitId:ids.unit,revision:2,before:null,after:{userId:ids.employeeUser,role:'pbp'}}];
   // Board 6b85f06a (9010): Security Center roles give no Rewards access. The system administrator is listed once for Group
   // Rewards to keep or revoke (no access meanwhile) and cannot request a change; nothing is written.

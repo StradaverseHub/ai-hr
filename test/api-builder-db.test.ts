@@ -113,9 +113,17 @@ describe('4972accf + 55958aa0: API Builder permissions',()=>{
   expect(single.abilities).toMatchObject({view:true,manage:true,approve:true});
   expect(single.companies.map(row=>row.id)).toEqual([fixture.singleCompanyId]);
   expect(await code(apiBuilderPageContext(outsider))).toBe('forbidden');
-  // A customer clears them from HR Administrators in Roles (decision D3): nobody of this role reaches API Builder.
-  await owner.db.execute(sql`update access_group_grant a set retired_at=now() from access_group g
-   where g.id=a.group_id and g.tenant_id=a.tenant_id and g.legacy_key='hr_admin' and a.tenant_id=${b.tenantId}::uuid and a.capability_id like 'integration.%' and a.retired_at is null`);
+  // A customer clears them from HR Administrators in Roles (decision D3): a company-by-company HR administrator, who
+  // holds them only through that role, no longer reaches API Builder.
+  const retire=(legacyKey:string)=>owner.db.execute(sql`update access_group_grant a set retired_at=now() from access_group g
+   where g.id=a.group_id and g.tenant_id=a.tenant_id and g.legacy_key=${legacyKey} and a.tenant_id=${b.tenantId}::uuid and a.capability_id like 'integration.%' and a.retired_at is null`);
+  await retire('hr_admin');
+  expect(await code(apiBuilderPageContext(approver))).toBe('forbidden');
+  // A group-wide HR administrator is also a System Administrator (0579), so still holds them through that role.
+  expect((await apiBuilderPageContext(manager)).abilities).toMatchObject({view:true,manage:true,approve:true});
+  // The rest of this file works on explicit grants only: the System Administrators' rows are retired too (owner only;
+  // that role is protected in Roles), after which nobody of the fixture reaches API Builder.
+  await retire('system_administrator');
   expect(await code(apiBuilderPageContext(manager))).toBe('forbidden');
   expect(await code(createConnection(manager,connectionInput()))).toBe('forbidden');
   // Granted from here on: the manager everywhere, the approver everywhere, a viewer in one company only.
