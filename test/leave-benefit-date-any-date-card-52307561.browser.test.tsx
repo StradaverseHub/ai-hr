@@ -215,7 +215,8 @@ describe('the parts that scroll', () => {
 
   it.each([[375, 'light'], [375, 'dark'], [1360, 'light'], [1360, 'dark']] as const)('View history at %i px, %s: its lists go down and, on a phone, sideways', async (width, mode) => {
     if (history.status !== 'ok') throw new Error('no history');
-    const dates = Array.from({ length: 40 }, (_, i) => ({ ...history.dates[1], id: `date-${i}` }));
+    const [, ended] = history.dates;
+    const dates = Array.from({ length: 40 }, (_, i) => ({ ...ended, id: `date-${i}` }));
     await mount('en', width, () => comparison(), { dark: mode === 'dark', history: { ...history, dates } });
     await act(async () => { screen.getByTestId('benefit-effective-view-history').click(); });
     const panel = await screen.findByTestId('benefit-effective-history');
