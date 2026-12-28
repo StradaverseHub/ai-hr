@@ -238,7 +238,7 @@ export function HiringTemplateForm({
           key={companyId ?? ALL}
           mode="template"
           templateScope={scope}
-          templateCompany={companyName}
+          companyName={companyName}
           readOnly={readOnly}
           today={today}
           data={data}

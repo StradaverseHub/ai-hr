@@ -72,7 +72,8 @@ function openForm(over: Partial<Parameters<typeof HiringTemplateForm>[0]> = {}, 
     catalogs={catalogsOf(values.companyId)} today="2026-12-23" saveAction={saveAction} catalogsAction={catalogsAction} {...over} />));
 }
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement;
-const controls = () => [...document.querySelectorAll<Control>('[data-personnel-field]')];
+// f15cbbcc — the Company is text here, not a grey box: a field somebody can only read is not a control.
+const controls = () => [...document.querySelectorAll<Control>('[data-personnel-field]')].filter((field) => field.matches('input, select, textarea, button'));
 const idOf = (path: string) => PERSONNEL_FIELDS.find((f) => f.form?.draftPath === path)!.id;
 const box = (path: string) => { const found = document.querySelector<Control>(`[data-personnel-field="${idOf(path)}"]`); expect(found, path).toBeTruthy(); return found!; };
 /** Greyed itself, or inside a group that is (View greys whole tabs). */

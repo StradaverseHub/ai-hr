@@ -247,14 +247,14 @@ describe('570e3311 — employee detail page wiring pins', () => {
   // The Employment tab's Organisation Assignment section is now VIEW-ONLY — there are no selects and no Save,
   // so the failure mode is gone at the root rather than patched. What must hold instead is that the read-only
   // display still SHOWS an off-list stored value, which it does by reading the label off the `current`
-  // assignment projection rather than by looking it up in a scoped option list.
+  // assignment projection rather than by looking it up in a scoped option list. (f15cbbcc draws the section in its own
+  // file; test/organisation-assignment-f15cbbcc.dom.test.tsx renders it.)
   it('displays the stored BU / Department / Position from the assignment projection, not a scoped list', () => {
-    for (const expr of [
-      '{readOnlyValue("employment.organisation_assignment.businessunitname", current?.businessUnit)}',
-      '{readOnlyValue("employment.organisation_assignment.departmentname", current?.department)}',
-      '{readOnlyValue("employment.organisation_assignment.positionname", current?.position)}',
-    ]) {
-      expect(PAGE, `${expr} must render the stored label directly`).toContain(expr);
+    const start = PAGE.indexOf('<OrganisationAssignment\n');
+    expect(start).toBeGreaterThan(-1);
+    const section = PAGE.slice(start, PAGE.indexOf('/>', start));
+    for (const expr of ['businessUnit: current?.businessUnit,', 'department: current?.department,', 'position: current?.position,']) {
+      expect(section, `${expr} must hand over the stored label directly`).toContain(expr);
     }
     // And the selects that needed pinning are really gone.
     expect(PAGE).not.toContain('name="businessUnitId"\n');

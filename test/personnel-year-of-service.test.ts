@@ -299,8 +299,12 @@ describe('Employment tab source guards (4ea70bb7)', () => {
   });
 
   it('the two captions still render under their own labels', () => {
-    expect(src).toContain("{t('employmentInfo.groupService')}: {groupServiceLabel ?? '—'}");
-    expect(src).toContain("{t('employmentInfo.currentCompanyService')}: {currentServiceLabel ?? '—'}");
+    // 14ea8ebd — the captions are drawn by the sections file, from the two figures the page works out.
+    expect(src).toContain('groupServiceLabel={groupServiceLabel}');
+    expect(src).toContain('currentServiceLabel={currentServiceLabel}');
+    const sections = read('app/admin/personnel/[employmentId]/employment-dates-sections.tsx');
+    expect(sections).toContain("{t('employmentInfo.groupService')}: {groupServiceLabel ?? '—'}");
+    expect(sections).toContain("{t('employmentInfo.currentCompanyService')}: {currentServiceLabel ?? '—'}");
   });
 
   it('ONE formatter serves all three figures (no second piece of date arithmetic)', () => {

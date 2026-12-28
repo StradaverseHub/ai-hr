@@ -52,8 +52,8 @@ describe('7da649d3 pending exit notice', () => {
       'Department, position and direct superior stay the same until then',
       'Payroll pays up to the Resignation Date 20-Nov-2026',
     ]);
-    expect(en.people.detail.employmentInfo.resignationMovementNote).toContain('payroll pays up to the Resignation Date');
-    expect(en.people.detail.employmentInfo.resignationMovementNote).toContain('Serving Notice until the last working day');
+    // 14ea8ebd — the note under the resignation dates is one short line; the notice above it says what payroll does.
+    expect(en.people.detail.employmentInfo.resignationMovementNote).toBe('Changed through Movement.');
   });
 
   it('shows a resignation without the placement line; with no Resignation Date recorded it names only the last working day', () => {

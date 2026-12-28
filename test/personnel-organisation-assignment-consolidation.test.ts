@@ -278,6 +278,10 @@ describe('consolidated Organisation Assignment save — both legs in one submit'
 });
 
 const REPO = path.resolve(__dirname, '..');
+/** 14ea8ebd — what the Employment Dates form draws, in its own file. */
+const sectionsSrc = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/employment-dates-sections.tsx'), 'utf8');
+/** f15cbbcc — Organisation Assignment on the Employment tab, as text, in its own file. */
+const organisationSrc = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/organisation-assignment.tsx'), 'utf8');
 const pageSrc = fs.readFileSync(
   path.join(REPO, 'app/admin/personnel/[employmentId]/page.tsx'),
   'utf8',
@@ -320,15 +324,15 @@ describe('8ebabbf2 — the Employment tab has no organisation-assignment writer 
     // The eight flat columns, the four effective-dated fields and the grade: none may be submitted from
     // this page any more. Checked by input NAME, because a `name` is exactly what makes a control a writer.
     for (const f of ORG_FIELDS) {
-      expect(pageSrc, `${f} must not be submittable from the Employment tab`).not.toContain(`name="${f}"`);
+      expect(pageSrc + organisationSrc, `${f} must not be submittable from the Employment tab`).not.toContain(`name="${f}"`);
     }
     for (const f of ['departmentId', 'positionId', 'gradeId', 'employmentType']) {
-      // The pre-transaction Company correction block (9464bd56) keeps its own department/position/BU
-      // pickers, so these names may still appear — but never inside a setEmploymentInfoAction form.
+      // Movement's own controls on this page may use these names — but never inside a setEmploymentInfoAction form.
       const infoForm = pageSrc.slice(
         pageSrc.indexOf('<form action={setEmploymentInfoAction}'),
         pageSrc.indexOf('</form>', pageSrc.indexOf('<form action={setEmploymentInfoAction}')),
-      );
+      ) + sectionsSrc;
+      expect(infoForm).toContain('<EmploymentDatesSections');
       expect(infoForm, `${f} must not ride along on the Employment Dates save`).not.toContain(`name="${f}"`);
     }
   });
@@ -338,14 +342,17 @@ describe('8ebabbf2 — the Employment tab has no organisation-assignment writer 
     expect(pageSrc).not.toContain("t('employmentInfo.assignmentEffectiveDateHelp')");
     expect(pageSrc).not.toContain("t('employmentInfo.saveAssignment')");
     // The section heading stays — it is still a section, just a read-only one.
-    expect(pageSrc).toContain("t('employmentInfo.assignmentGroup')");
+    expect(pageSrc).toContain('<OrganisationAssignment');
+    expect(organisationSrc).toContain("t('employmentInfo.assignmentGroup')");
   });
 
   it('points the administrator at Movement where the editing used to be', () => {
-    expect(pageSrc).toContain("t('employmentInfo.assignmentViewOnlyNote')");
-    expect(pageSrc).toContain("t('employmentInfo.assignmentViewOnlyLink')");
-    // The link must open the New Event form itself, not merely the Movement tab.
-    expect(pageSrc).toContain("const newMovementHref = movementPageHref(emp.employmentId, 'new')");
+    expect(organisationSrc).toContain("t('employmentInfo.assignmentViewOnlyNote')");
+    expect(organisationSrc).toContain("t('employmentInfo.assignmentViewOnlyLink')");
+    // The link opens the New Event form itself for HR who may use it. HR who may only view get the history instead,
+    // because that form answers "page not found" to them (14ea8ebd; opened for real in employment-tab-14ea8ebd.test.ts).
+    expect(pageSrc).toContain('const changeInMovement = movementPointer(emp.employmentId, { canCorrectMovement, canRehire });');
+    expect(pageSrc.match(/pointer=\{changeInMovement\}/g)).toHaveLength(2);
   });
 
   it('still adds no migration — this item changes presentation and permissions only', () => {
@@ -382,15 +389,16 @@ describe('i18n', () => {
   it('carries the view-only pointer text in all six locales', () => {
     for (const loc of LOCALES) {
       const ei = load(loc).people.detail.employmentInfo;
-      for (const k of ['assignmentViewOnlyNote', 'assignmentViewOnlyLink', 'joinDatesViewOnlyNote']) {
+      for (const k of ['assignmentViewOnlyNote', 'assignmentViewOnlyLink', 'joinDatesViewOnlyNote', 'resignationMovementNote', 'movementHistoryLink', 'viewInMovement',
+        'orgGroup', 'assignmentGroupJob', 'assignmentGroupOther', 'assignmentCurrentFrom', 'assignmentLastFrom']) {
         expect(typeof ei[k], `${loc} must define ${k}`).toBe('string');
         expect(ei[k].trim().length, `${loc}: ${k} must not be blank`).toBeGreaterThan(0);
       }
       // Each locale must be a real translation, not the English string copied through.
       if (loc !== 'en') {
-        expect(ei.assignmentViewOnlyNote, `${loc} must not fall back to English`).not.toBe(
-          load('en').people.detail.employmentInfo.assignmentViewOnlyNote,
-        );
+        for (const k of ['assignmentViewOnlyNote', 'assignmentGroupJob', 'assignmentGroupOther', 'assignmentCurrentFrom', 'assignmentLastFrom', 'companyCorrectionTitle', 'companyCorrectionNote']) {
+          expect(ei[k], `${loc}: ${k} must not fall back to English`).not.toBe(load('en').people.detail.employmentInfo[k]);
+        }
       }
     }
   });
