@@ -8,7 +8,11 @@
  *     than a hundred, saved with the tab's one Save, and are still there after a reload; the two removed lines are gone;
  *   · back on the payroll: Leave Encashment for days left, Negative Leave below zero, "None needed" at zero, with the days
  *     and amounts as they were;
- *   · both at the width of a phone, with nothing over the edge of the page.
+ *   · both at the width of a phone, with nothing over the edge of the page;
+ *   · a leave type marked as unpaid has its pay item and no resignation section.
+ *
+ * THE PICTURES for the reviewer are `d5444f97-picture-*`: both screens on a desktop and at 375 pixels, in English and Tamil.
+ * Select test/security-center-sidebar.dom.test.tsx in the same run: the runner installs the fonts for Tamil with it.
  */
 import { afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -202,7 +206,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
 
   // A phone.
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 812 });
   await open(payroll);
   expect(await leavers()).toEqual(chosen);
   expect(await sideways(), 'the table scrolls inside its card, not the page').toBeLessThanOrEqual(0);
@@ -214,8 +218,44 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await expect.poll(listDrawn, { message: 'the last list, on a phone' }).toEqual([true, true, true]);
   const list = await page.getByRole('listbox').boundingBox();
   expect(list!.x).toBeGreaterThanOrEqual(0);
-  expect(list!.x + list!.width).toBeLessThanOrEqual(390);
+  expect(list!.x + list!.width).toBeLessThanOrEqual(375);
   await page.screenshot({ path: join(evidence, 'd5444f97-payroll-impact-phone.png') });
+
+  // The pictures: high enough to show the whole tab and the whole list. On a phone the list is also shown from its far end.
+  const picture = async (name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: join(evidence, `d5444f97-picture-${name}.png`), animations: 'disabled' });
+  };
+  for (const [width, height] of [[1440, 1300], [375, 2000]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const locale of ['en', 'ta'] as const) {
+      await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
+      await open(impact);
+      expect(await sideways(), `Payroll Impact, ${locale} at ${width}`).toBeLessThanOrEqual(0);
+      await section.scrollIntoViewIfNeeded();
+      await picture(`payroll-impact-${width}-${locale}`);
+      await open(payroll);
+      expect(await sideways(), `the leaver list, ${locale} at ${width}`).toBeLessThanOrEqual(0);
+      await table.scrollIntoViewIfNeeded();
+      await picture(`leavers-${width}-${locale}`);
+      if (width < 1440) {
+        await table.evaluate((el) => { el.parentElement!.scrollLeft = el.scrollWidth; });
+        await picture(`leavers-${width}-${locale}-far-end`);
+      }
+    }
+  }
+  await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
+
+  // A leave type marked as unpaid: its pay item, and no resignation section.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  const [upl] = await owner.db.insert(s.payComponent).values(item('UPL', 'Unpaid leave', 'deduction')).returning({ id: s.payComponent.id });
+  const [unpaid] = await owner.db.insert(s.leaveType)
+    .values({ tenantId: b.tenantId, code: 'FIC_UNPAID', name: 'Fictional Unpaid Leave', paid: false, unpaidPayItemId: upl.id }).returning({ id: s.leaveType.id });
+  await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
+  expect(await page.getByTestId('pay-item-unpaid').locator('button[aria-haspopup="listbox"]').innerText()).toBe('Unpaid leave (UPL)');
+  expect(await page.getByTestId('payroll-unpaid-section').locator('input[name="unpaid"]').isChecked()).toBe(true);
+  expect(await section.count(), 'no resignation section here').toBe(0);
+  await picture('unpaid-leave-1440-en');
 
   await page.close();
   await context.close();

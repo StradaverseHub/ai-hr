@@ -1249,7 +1249,7 @@ export default async function BatchPage({
                         {l.payItem.item === null
                           ? t('payItemNotSet')
                           : l.payItem.item.active
-                            ? `${l.payItem.item.name} (${l.payItem.item.code})`
+                            ? <span className="font-medium">{`${l.payItem.item.name} (${l.payItem.item.code})`}</span>
                             : t('payItemInactive', { item: `${l.payItem.item.name} (${l.payItem.item.code})` })}
                         {/* This page is for administrators, who set the pay items on Annual Leave's Payroll Impact tab. */}
                         {!l.payItem.item?.active && l.payItem.leaveTypeId ? (
