@@ -123,6 +123,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
   /** What is measured in a language this machine has no font for is recorded, not judged. */
   const judged = (locale: Locale, name: string, value: unknown, wanted: unknown) => { checks[name] = value; save(); if (canDraw(locale)) expect(value, name).toEqual(wanted); };
 
+  const TALL: Record<Size, number> = { 1280: 2600, 768: 3000, 375: 4600 };
   // ── 1. The box ────────────────────────────────────────────────────────────────────────────────────────────────────
   const edit = `/admin/leave-config/approval-chains/${template!.id}/edit`, BOX = '#template-levels section:first-of-type label input[type="checkbox"]';
   for (const [locale, size] of LOOKS) {
@@ -132,10 +133,10 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     expect([await box.getAttribute('aria-label'), await box.isChecked(), await box.isEnabled()]).toEqual([words.sequential, true, true]);
     const ticked = await places(page);
     expect(ticked.length).toBeGreaterThan(15);
-    await whole(page, `form-ticked-${size}-${locale}`);
+    await whole(page, `form-ticked-${size}-${locale}`, TALL[size]);
     await box.uncheck();
     judged(locale, `${size} ${locale} moved by unticking`, (await places(page)).filter((at, i) => at !== ticked[i]), []);
-    await whole(page, `form-not-ticked-${size}-${locale}`);
+    await whole(page, `form-not-ticked-${size}-${locale}`, TALL[size]);
     await box.check();
     judged(locale, `${size} ${locale} moved by ticking`, (await places(page)).filter((at, i) => at !== ticked[i]), []);
     judged(locale, `${size} ${locale} form sideways`, await sideways(page) <= 1, true);
@@ -177,15 +178,17 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
       expect(await mainText(page), `${name} ${locale} ${size}`).toContain(progress(locale, 1));
       // Marcus is asked by both requests; Grace only by the one that asks everyone at once.
       expect(await page.locator('main button[data-action-approval]').filter({ visible: true }).count(), name).toBe(name === 'superior' ? 2 : 1);
-      await whole(page, `approvals-${name}-${size}-${locale}`, 1000);
+      await whole(page, `approvals-${name}-${size}-${locale}`, size === 1280 ? 1000 : 1900);
       await page.context().close();
     }
   }
-  for (const who of [f.daniel, evan]) {
+  // Nothing waits for these two: Daniel, who has answered, is taken to the decisions they took; Evan, of the next level, to Home.
+  for (const [who, at, named] of [[f.daniel, '/approvals/history', true], [evan, '/', false]] as const) {
     const page = await as(who, 1280);
     expect((await preview.goto(page, '/approvals', { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await page.waitForLoadState('networkidle');
-    expect([who.name, (await page.locator('main').innerText()).includes('Nurul Aina')], 'has answered, or is not asked yet').toEqual([who.name, false]);
+    expect([who.name, new URL(page.url()).pathname, (await page.locator('main').innerText()).includes('Nurul Aina'), await page.locator(APPROVE).count()]).toEqual([who.name, at, named, 0]);
+    await shot(page, `nothing-waits-${who.name.split(' ')[0]!.toLowerCase()}-1280`);
     await page.context().close();
   }
 
