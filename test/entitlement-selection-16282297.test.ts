@@ -95,8 +95,8 @@ const named = (templateLineageId: string, employmentIds: string[]) =>
     selection: { mode: 'named', ops: [{ kind: 'add', employmentIds }] },
     today: TODAY,
   });
-const byCriteria = (templateLineageId: string, criteria: OrgCriteria) =>
-  saveEntitlementTableSelection(ctx(), { templateLineageId, selection: { mode: 'criteria', criteria }, today: TODAY });
+const byCriteria = (templateLineageId: string, criteria: OrgCriteria, everyone = false) =>
+  saveEntitlementTableSelection(ctx(), { templateLineageId, selection: { mode: 'criteria', criteria, everyone }, today: TODAY });
 
 beforeAll(async () => {
   await migrateTestDb();
@@ -225,7 +225,7 @@ describe('C · the overlap check', () => {
     // The default table is a fallback, never a conflict, even when it selects everyone.
     const d = await table(type.id, 'Everyone else');
     await setLeaveTypeDefaultTemplate(ctx(), { leaveTypeId: type.id, templateLineageId: d.lineageId });
-    await expect(byCriteria(d.lineageId, {})).resolves.toMatchObject({ mode: 'criteria' });
+    await expect(byCriteria(d.lineageId, {}, true)).resolves.toMatchObject({ mode: 'criteria' });
 
     // Fixed: the named table takes someone the criteria table does not hold.
     await named(q.lineageId, [deptB[0].id]);
@@ -244,7 +244,7 @@ describe('D · the selection panel', () => {
     const type = await newType('Panel');
     const s = await table(type.id, 'Panel table');
     const search = (filter: unknown, ops: unknown = []) =>
-      searchEntitlementSelection(ctx(), { templateLineageId: s.lineageId, filter, ops, today: TODAY });
+      searchEntitlementSelection(ctx(), { templateLineageId: s.lineageId, selection: { mode: 'named', ops }, filter, today: TODAY });
 
     const byName = await search({ search: deptB[1].name });
     expect(byName.rows.map((r) => r.employmentId)).toEqual([deptB[1].id]);
@@ -254,15 +254,15 @@ describe('D · the selection panel', () => {
     }
 
     const allA = await search({}, [{ kind: 'addFiltered', filter: { criteria: { departmentIds: [b.deptA] } } }]);
-    expect(allA.selected).toBe(deptA.length);
+    expect(allA.check?.chosen).toBe(deptA.length);
     expect(allA.rows.filter((r) => r.selected).map((r) => r.employmentId).sort()).toEqual(deptA.map((e) => e.id).sort());
     const cleared = await search({}, [{ kind: 'addFiltered', filter: { criteria: { departmentIds: [b.deptA] } } }, { kind: 'clear' }]);
-    expect(cleared.selected).toBe(0);
+    expect(cleared.check?.chosen).toBe(0);
     const lessOne = await search({}, [
       { kind: 'addFiltered', filter: { criteria: { departmentIds: [b.deptA] } } },
       { kind: 'remove', employmentIds: [deptA[0].id] },
     ]);
-    expect(lessOne.selected).toBe(deptA.length - 1);
+    expect(lessOne.check?.chosen).toBe(deptA.length - 1);
 
     await expect(
       saveEntitlementTableSelection(ctx(), { templateLineageId: s.lineageId, selection: { mode: 'named', ops: [{ kind: 'clear' }] }, today: TODAY }),
@@ -274,7 +274,7 @@ describe('D · the selection panel', () => {
       today: TODAY,
     });
     const reopened = await search({});
-    expect(reopened.selected).toBe(deptA.length);
+    expect(reopened.check?.chosen).toBe(deptA.length);
     const listed = await listEntitlementTableEmployees(ctx(), { templateLineageId: s.lineageId, today: TODAY });
     expect(listed.rows.map((r) => r.employmentId).sort()).toEqual(deptA.map((e) => e.id).sort());
   });

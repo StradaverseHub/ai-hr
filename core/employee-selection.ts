@@ -23,6 +23,7 @@ import { foldEmployeeCode } from '../lib/employee-search';
 import { parsePastedEmploymentIds, pastedReferenceKeys, resolveEmploymentSelection } from '../lib/employment-selection';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { LIST_COUNT_CAP, cappedTotal, type ListTotal } from '../lib/pagination';
+import { SELECTION_IDS_PER_OP_MAX } from '../lib/selection-ops';
 import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -40,13 +41,16 @@ export type SelectionFilter = { search?: string; criteria?: OrgCriteria };
 export type SelectionOp =
   | { kind: 'add' | 'remove'; employmentIds: string[] }
   | { kind: 'addFiltered' | 'removeFiltered'; filter: SelectionFilter }
+  /** 4a310717: the employees another entitlement table names. Only an owner that asks for it (`cleanSelectionOps`) reads it. */
+  | { kind: 'addFromTable'; templateLineageId: string }
   | { kind: 'clear' };
 
-export type SelectionInput = { mode: 'criteria'; criteria: OrgCriteria } | { mode: 'named'; ops: SelectionOp[] };
+/** `everyone` (4a310717): filters that narrow nothing are a choice only when somebody ticked "All active employees". */
+export type SelectionInput = { mode: 'criteria'; criteria: OrgCriteria; everyone?: boolean } | { mode: 'named'; ops: SelectionOp[] };
 
+export { SELECTION_IDS_PER_OP_MAX };
 export const SELECTION_PAGE = 50;
 export const SELECTION_OPS_MAX = 40;
-export const SELECTION_IDS_PER_OP_MAX = 500;
 /** The panel's "N matching" stops counting here and reads "10,000+". */
 export const SELECTION_MATCH_CAP = 10_000;
 
@@ -56,7 +60,20 @@ export const SELECTION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  *  `EntitlementSelectionError`, the name it had before the engine was shared. */
 export class EmployeeSelectionError extends Error {
   constructor(
-    readonly code: 'invalid' | 'table_missing' | 'empty_named' | 'out_of_scope' | 'code_taken' | 'stale',
+    readonly code:
+      | 'invalid'
+      | 'table_missing'
+      | 'empty_named'
+      | 'out_of_scope'
+      | 'code_taken'
+      | 'stale'
+      // 4a310717 — an entitlement table's selection: nothing narrowed and "All active employees" not ticked, a group with
+      // nobody in it, a table no longer in force, no company chosen by an administrator of some companies, too many changes.
+      | 'empty_criteria'
+      | 'no_match'
+      | 'table_stopped'
+      | 'company_needed'
+      | 'too_many_changes',
     message: string,
   ) {
     super(message);
@@ -94,11 +111,12 @@ function cleanIds(raw: unknown): string[] {
   return [...new Set(ids)];
 }
 
-/** The panel's pending changes from untrusted JSON. Bounded so one request cannot build an unbounded statement. */
-export function cleanSelectionOps(raw: unknown): SelectionOp[] {
+/** The panel's pending changes from untrusted JSON. Bounded so one request cannot build an unbounded statement. `fromTables`:
+ *  this owner also takes the employees another entitlement table names. */
+export function cleanSelectionOps(raw: unknown, options: { fromTables?: boolean } = {}): SelectionOp[] {
   if (!Array.isArray(raw)) return [];
   if (raw.length > SELECTION_OPS_MAX) {
-    throw new EmployeeSelectionError('invalid', 'Too many changes at once. Save the selection, then continue.');
+    throw new EmployeeSelectionError('too_many_changes', 'Too many changes at once. Save the selection, then continue.');
   }
   return raw.map((op): SelectionOp => {
     const o = op && typeof op === 'object' ? (op as Record<string, unknown>) : {};
@@ -111,6 +129,11 @@ export function cleanSelectionOps(raw: unknown): SelectionOp[] {
         return { kind: o.kind, filter: cleanSelectionFilter(o.filter) };
       case 'clear':
         return { kind: 'clear' };
+      case 'addFromTable':
+        if (options.fromTables && typeof o.templateLineageId === 'string' && SELECTION_UUID.test(o.templateLineageId)) {
+          return { kind: 'addFromTable', templateLineageId: o.templateLineageId.toLowerCase() };
+        }
+        throw new EmployeeSelectionError('invalid', 'That change to the selection is not recognised.');
       default:
         throw new EmployeeSelectionError('invalid', 'That change to the selection is not recognised.');
     }
@@ -137,12 +160,27 @@ export function selectionFilterCondition(filter: SelectionFilter, asOf: string):
   return sql`(${orgCriteriaPredicate({ criteria: filter.criteria ?? {}, asOf })} and ${searchCondition(filter.search)})`;
 }
 
-/** Ticked, after the panel's pending changes: the saved members, then each op in order. Pure SQL, no id list. */
-export function selectionTickedCondition(saved: SQL, ops: readonly SelectionOp[], asOf: string): SQL {
+/**
+ * Ticked, after the panel's pending changes: the saved members, then each op in order. Pure SQL, no id list.
+ *
+ * `takenElsewhere` (4a310717): employees "tick all matching" passes over, because another entitlement table has them. Only that
+ * op does: an employee ticked one by one, or saved earlier, stays ticked and is reported as being in two tables. `membersOf`:
+ * who another table names, for `addFromTable`.
+ */
+export function selectionTickedCondition(
+  saved: SQL,
+  ops: readonly SelectionOp[],
+  asOf: string,
+  options: { takenElsewhere?: SQL; membersOf?: (templateLineageId: string) => SQL } = {},
+): SQL {
   let expr: SQL = saved;
   for (const op of ops) {
     if (op.kind === 'clear') {
       expr = sql`false`;
+      continue;
+    }
+    if (op.kind === 'addFromTable') {
+      if (options.membersOf) expr = sql`((${expr}) or ${options.membersOf(op.templateLineageId)})`;
       continue;
     }
     const hit =
@@ -151,7 +189,8 @@ export function selectionTickedCondition(saved: SQL, ops: readonly SelectionOp[]
           ? sql`employment.id = any(${uuidArrayParam(op.employmentIds)})`
           : sql`false`
         : selectionFilterCondition(op.filter, asOf);
-    expr = op.kind === 'add' || op.kind === 'addFiltered' ? sql`((${expr}) or ${hit})` : sql`((${expr}) and not ${hit})`;
+    if (op.kind === 'addFiltered' && options.takenElsewhere) expr = sql`((${expr}) or (${hit} and not ${options.takenElsewhere}))`;
+    else expr = op.kind === 'add' || op.kind === 'addFiltered' ? sql`((${expr}) or ${hit})` : sql`((${expr}) and not ${hit})`;
   }
   return expr;
 }

@@ -134,6 +134,7 @@
  "legalMinimumLeaveCode",
  "listActiveLeaveReasons",
  "listAdjustmentAudience",
+ "listEntitlementSelectionSources",
  "listEntitlementTableEmployees",
  "listEntitlementTemplatesTx",
  "listLeaveAdjustmentsPage",

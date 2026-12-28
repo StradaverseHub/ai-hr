@@ -86,7 +86,6 @@ export function RequestSelectionButtons({
                 {note}
               </p>
             ) : null,
-            rows: 'organisation',
             search,
             save,
           }}

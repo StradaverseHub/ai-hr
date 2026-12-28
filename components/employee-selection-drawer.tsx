@@ -1,12 +1,16 @@
 'use client';
 
 /**
- * SELECT ELIGIBLE EMPLOYEES: the panel, once. 16282297 built it for entitlement tables; cc6006e7 stage 1 gave it a second
- * owner, the company's choice of who may ask for a replacement credit. This file is the panel and the list drawer; an OWNER
- * (`EmployeeSelectionOwner`) says whose selection it is: its title, its filters, and the three calls that search, save and
- * list. The owners are app/admin/leave/entitlements/templates/entitlement-selection-panel.tsx,
- * app/admin/leave-config/leave-credit/rules/request-selection.tsx and, for its filters alone (b0cdd1da),
- * app/admin/attendance/settings/ot-claimable/template-form.tsx.
+ * SELECT ELIGIBLE EMPLOYEES inside one company: the panel, once. 16282297 built it for entitlement tables; cc6006e7 stage 1
+ * gave it a second owner, the company's choice of who may ask for a replacement credit. This file is the panel and the list
+ * drawer; an OWNER (`EmployeeSelectionOwner`) says whose selection it is: its title, its filters, and the two calls that search
+ * and save. The owners are app/admin/leave-config/leave-credit/rules/request-selection.tsx and, for its filters alone
+ * (b0cdd1da), app/admin/attendance/settings/ot-claimable/template-form.tsx.
+ *
+ * 4a310717: an entitlement table has its own panel now (app/admin/leave/entitlements/templates/entitlement-selection-drawer.tsx),
+ * because its choice is one of several that must not overlap: it shows what saving would do to every table. What this one draws
+ * for its two owners did not change (test/employee-selection-drawer-4a310717.dom.test.tsx). Both hold their pending changes with
+ * lib/selection-ops.ts, and an entitlement table's "View list" is still the list drawer below.
  *
  * NEVER EVERY EMPLOYEE IN THE BROWSER. The panel holds the filters, the search and a list of pending CHANGES
  * (`SelectionOp`), never the selected set. Each page of rows, its ticks and the two counts come from the server
@@ -23,6 +27,7 @@ import { Drawer } from '@/components/ui/drawer';
 import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import { inputCls } from '@/components/ui';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { withSelectionOp } from '@/lib/selection-ops';
 import { cn } from '@/lib/utils';
 import type { SelectionCandidate, SelectionCursor, SelectionOp, SelectionSearchResult, TableEmployee } from '@/packs/leave/service';
 
@@ -33,7 +38,7 @@ export type SelectionFilterField = { name: string; label: string; options: { val
 export type SelectionCriteria = Record<string, string[]>;
 
 export type SelectionAnswer<T> = { ok: true; value: T } | { ok: false; error: string };
-/** `details` is drawn under the refusal (an entitlement table lists the employees in two tables). */
+/** `details` is drawn over the list, under the filters. */
 export type SelectionSaveAnswer = { ok: true } | { ok: false; error: string; details?: ReactNode };
 export type SelectionToSave = { mode: 'criteria'; criteria: SelectionCriteria } | { mode: 'named'; ops: SelectionOp[] };
 
@@ -48,26 +53,22 @@ export type EmployeeSelectionOwner = {
   /** Said above the filters, e.g. that an older kind of selection is still in force. */
   note?: ReactNode;
   /**
-   * What a row shows. 'company': name, employee ID and company, for a selection that spans companies. 'organisation': name
-   * with the ID below, department, job grade and employment type, for a selection inside one company.
-   */
-  rows: 'company' | 'organisation';
-  /**
    * b0cdd1da: the filters are the whole choice, and the form behind the panel saves them (OT Claimable Condition). The two ways to
    * choose are not offered, `save` hands the filters to that form, and the page is not drawn again. The button then says this.
    */
   filtersOnly?: { saveLabel: string };
-  /** The three must keep their identity between renders (useCallback): a new one reloads the list. */
+  /** The two must keep their identity between renders (useCallback): a new one reloads the list. */
   search: (input: { filter: { search: string; criteria: SelectionCriteria }; ops: SelectionOp[]; after: SelectionCursor | null }) => Promise<SelectionAnswer<SelectionSearchResult>>;
   save: (selection: SelectionToSave) => Promise<SelectionSaveAnswer>;
 };
 
 export const selectionBtn =
   'inline-flex min-h-9 items-center rounded-md border border-border px-3 text-sm hover:bg-muted disabled:opacity-50';
-const primaryBtn =
+export const selectionPrimaryBtn =
   'inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50';
 
-/** Only the multi-choice axes travel; a stored range axis (hire dates, years of service) is kept as it was. */
+/** A saved choice's lists, for the filters. A range (hire dates, years of service) is NOT among them and would be lost by a save:
+ *  an owner whose saved choices may hold one keeps it itself (`splitGroupLimits`, lib/selection-limits.ts). */
 export function selectionCriteriaOf(raw: Record<string, unknown> | null | undefined): SelectionCriteria {
   const out: SelectionCriteria = {};
   for (const [k, v] of Object.entries(raw ?? {})) if (Array.isArray(v)) out[k] = v.filter((x): x is string => typeof x === 'string');
@@ -76,7 +77,6 @@ export function selectionCriteriaOf(raw: Record<string, unknown> | null | undefi
 
 export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSelectionOwner; onClose: () => void }) {
   const { id, title, mode: savedMode, criteria: savedCriteria, filterFields, note, filtersOnly, search: searchOwner, save: saveOwner } = owner;
-  const organisation = owner.rows === 'organisation';
   const t = useTranslations('admin.entitlementSelection');
   const router = useRouter();
   const [mode, setMode] = useState<'criteria' | 'named'>(savedMode ?? 'criteria');
@@ -136,7 +136,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
     }
   };
 
-  const push = (op: SelectionOp) => setOps((prev) => [...prev, op]);
+  const push = (op: SelectionOp) => setOps((prev) => withSelectionOp(prev, op));
   const lastRow = rows[rows.length - 1];
 
   const save = async () => {
@@ -168,11 +168,11 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
       onOpenChange={(o) => (o ? null : onClose())}
       title={title}
       // Three filters across need the room; an open filter list in the third column still fits inside the panel.
-      className={organisation ? 'lg:w-[56rem]' : undefined}
+      className="lg:w-[56rem]"
       footer={
         <>
           {/* In the footer, a refusal grows upwards over the list: the filters HR was using do not move. */}
-          {organisation && problem ? <div className="mb-2">{problem}</div> : null}
+          {problem ? <div className="mb-2">{problem}</div> : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm" data-testid="selection-count">
               {counts ? t('selectedCount', { count: counts.selected }) : ''}
@@ -181,8 +181,8 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
               <button type="button" className={selectionBtn} onClick={onClose} disabled={busy}>
                 {t('cancel')}
               </button>
-              <button type="button" className={primaryBtn} onClick={save} disabled={busy}>
-                {filtersOnly ? filtersOnly.saveLabel : organisation ? <SaveLabel saving={saving} /> : busy ? t('saving') : t('saveSelection')}
+              <button type="button" className={selectionPrimaryBtn} onClick={save} disabled={busy}>
+                {filtersOnly ? filtersOnly.saveLabel : <SelectionSaveLabel saving={saving} />}
               </button>
             </div>
           </div>
@@ -190,7 +190,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
       }
     >
       <div className="space-y-4">
-        {filtersOnly ? null : <fieldset className={organisation ? 'grid gap-3 sm:grid-cols-2' : 'space-y-2'}>
+        {filtersOnly ? null : <fieldset className="grid gap-3 sm:grid-cols-2">
           {(['criteria', 'named'] as const).map((m) => (
             <label key={m} className="flex items-start gap-2 text-sm">
               <input type="radio" name={`selection-mode-${id}`} checked={mode === m} onChange={() => switchMode(m)} />
@@ -208,7 +208,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
             <span className="mb-1 block text-xs text-muted-foreground">{t('searchLabel')}</span>
             <input className={inputCls} value={search} placeholder={t('searchPlaceholder')} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <div className={cn('grid gap-3 sm:grid-cols-2', organisation && 'lg:grid-cols-3')}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filterFields.map((f) => (
               <MultiSelectPopover
                 key={f.name}
@@ -258,27 +258,17 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
           )}
         </div>
 
-        {organisation ? null : problem}
         {details}
 
-        {/* 'organisation': columns of a fixed width, so another set of rows does not shift them. */}
-        <table className={cn('w-full text-sm', organisation && 'table-fixed [overflow-wrap:anywhere]')}>
+        {/* Columns of a fixed width, so another set of rows does not shift them. */}
+        <table className="w-full text-sm table-fixed [overflow-wrap:anywhere]">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="w-8 p-2" />
               <th className="p-2">{t('colEmployee')}</th>
-              {organisation ? (
-                <>
-                  <th className="p-2">{t('colDepartment')}</th>
-                  <th className="p-2">{t('colJobGrade')}</th>
-                  <th className="p-2">{t('colEmploymentType')}</th>
-                </>
-              ) : (
-                <>
-                  <th className="p-2">{t('colEmployeeId')}</th>
-                  <th className="p-2">{t('colCompany')}</th>
-                </>
-              )}
+              <th className="p-2">{t('colDepartment')}</th>
+              <th className="p-2">{t('colJobGrade')}</th>
+              <th className="p-2">{t('colEmploymentType')}</th>
             </tr>
           </thead>
           <tbody>
@@ -293,15 +283,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
                     onChange={(e) => push({ kind: e.target.checked ? 'add' : 'remove', employmentIds: [r.employmentId] })}
                   />
                 </td>
-                {organisation ? (
-                  <OrganisationCells row={r} />
-                ) : (
-                  <>
-                    <td className="p-2">{r.name}</td>
-                    <td className="p-2">{r.employeeCode ?? ''}</td>
-                    <td className="p-2">{r.company}</td>
-                  </>
-                )}
+                <OrganisationCells row={r} />
               </tr>
             ))}
           </tbody>
@@ -319,7 +301,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
 
 /** Both labels lie on one place, so the button is as wide as the longer one and Cancel beside it never moves; "Saving…" is
  *  said while the selection is saved, not while the list is searched. */
-function SaveLabel({ saving }: { saving: boolean }) {
+export function SelectionSaveLabel({ saving }: { saving: boolean }) {
   const t = useTranslations('admin.entitlementSelection');
   return (
     <span className="grid place-items-center">

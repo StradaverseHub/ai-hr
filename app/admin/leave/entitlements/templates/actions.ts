@@ -119,8 +119,16 @@ function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: stri
   return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;
 }
 
-/** Success: back to the step the form was typed on, otherwise the standalone screen. */
-function saved(fd: FormData, msg: string): never {
+/**
+ * Success: back to the step the form was typed on, otherwise the standalone screen.
+ *
+ * 4a310717 — `newTable`: a table saved for the first time on its leave type's Entitlement Table step has nobody in it yet. The
+ * save returns to that table's form with its selection panel open (`#select-<table>`, entitlement-selection-panel.tsx), so
+ * choosing its employees is the next thing HR does and not something to remember. Closing the panel leaves the table saved.
+ */
+function saved(fd: FormData, msg: string, newTable?: string): never {
+  const tables = newTable && !returnFor(fd) ? idIn(fd, 'tablesLeaveTypeId') : '';
+  if (tables) redirect(`${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, { editTemplate: newTable, toast: msg })}#select-${newTable}`);
   // No revalidatePath (the frame-redraw ratchet): these tabs are dynamic, so the redirect draws them fresh.
   const tab = leaveTabReturnFor(fd, { toast: msg });
   if (tab) redirect(tab);
@@ -233,8 +241,9 @@ export async function setLeaveTypeDefaultTemplateAction(formData: FormData) {
 
 export async function createEntitlementTemplateAction(formData: FormData) {
   const s = await requireAdmin();
+  let created: Awaited<ReturnType<typeof createEntitlementTemplate>>;
   try {
-    await createEntitlementTemplate(s, {
+    created = await createEntitlementTemplate(s, {
       leaveTypeId: String(formData.get('leaveTypeId') ?? ''),
       name: String(formData.get('name') ?? ''),
       serviceBands: bandsFrom(formData),
@@ -245,7 +254,7 @@ export async function createEntitlementTemplateAction(formData: FormData) {
     refused(formData, e);
   }
   await recomputeAfterSave(s, String(formData.get('leaveTypeId') ?? ''), 'entitlement_template_created');
-  saved(formData, `Saved ${String(formData.get('name') ?? '')}`);
+  saved(formData, `Saved ${String(formData.get('name') ?? '')}`, created.lineageId);
 }
 
 /**

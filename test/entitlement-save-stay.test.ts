@@ -157,6 +157,23 @@ describe('9b0503ac — entitlement saves stay on the screen they were made on', 
     expect(revalidateSpy).toHaveBeenCalledWith(TEMPLATES);
   });
 
+  it('4a310717: a NEW table typed on a leave type\'s Entitlement Table step returns to that table with its selection panel open; an edit does not', async () => {
+    const name = `Panel Table ${randomUUID().slice(0, 8)}`;
+    const typed = { leaveTypeId: b.annualLeaveTypeId, tablesLeaveTypeId: b.annualLeaveTypeId, name, serviceBands: JSON.stringify(tier(12, 16, 20)), validFrom: '2026-01-01' };
+    const target = new URL(await captureRedirect(() => createEntitlementTemplateAction(fd(typed))), 'http://local.example');
+    const { lineageId } = (await listEntitlementTemplates(adminCtx(b), {})).find((r) => r.name === name)!;
+    expect(target.pathname).toBe(TEMPLATES);
+    expect(target.searchParams.get('leaveType')).toBe(b.annualLeaveTypeId);
+    expect(target.searchParams.get('editTemplate')).toBe(lineageId);
+    expect(target.searchParams.get('toast')).toContain(name);
+    expect(target.hash, 'after the query, or the toast would be lost').toBe(`#select-${lineageId}`);
+
+    const refused = new URL(await captureRedirect(() => createEntitlementTemplateAction(fd({ ...typed, name: '' }))), 'http://local.example');
+    expect([refused.searchParams.has('error'), refused.hash]).toEqual([true, '']);
+    const edited = new URL(await captureRedirect(() => updateEntitlementTemplateAction(fd({ ...typed, lineageId, validFrom: '2027-01-01' }))), 'http://local.example');
+    expect([edited.searchParams.get('leaveType'), edited.searchParams.has('editTemplate'), edited.hash]).toEqual([b.annualLeaveTypeId, false, '']);
+  });
+
   it('updateEntitlementTemplateAction (an edit, which supersedes) stays on the same screen', async () => {
     const { lineageId, name } = await seedTemplate(`Edit Table ${randomUUID().slice(0, 8)}`);
     redirectSpy.mockClear();

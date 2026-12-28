@@ -118,6 +118,14 @@ describe('legacy Schedule feedback forwarding', () => {
     expect(state.router.replace).toHaveBeenCalledExactlyOnceWith(path, {scroll:false});
   });
 
+  it('4a310717: a new entitlement table\'s address keeps the panel it opens', () => {
+    const table = '#select-00000000-0000-4000-8000-0000000000a1';
+    location('/admin/leave-config/entitlement-tables', 'leaveType=x&toast=Saved', table);
+    render(shell(<ToastFromQuery/>));
+    expect(state.success).toHaveBeenCalledExactlyOnceWith('Saved');
+    expect(state.router.replace).toHaveBeenCalledExactlyOnceWith('/admin/leave-config/entitlement-tables?leaveType=x'+table, {scroll:false});
+  });
+
   it('server alias guards first, forwards allowlisted query feedback and keeps its established default anchor', async () => {
     await expect(OldWorkSchedulePage({searchParams:Promise.resolve({error:['first & error','second'],toast:'Saved + done',target:'https://evil.example'})})).rejects.toThrow('REDIRECT:/admin/attendance/settings?error=first+%26+error&toast=Saved+%2B+done');
     expect(state.requireAdmin).toHaveBeenCalledOnce();
