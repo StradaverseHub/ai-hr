@@ -113,12 +113,12 @@ import {
   CalendarPlus,
   CalendarRange,
   ClipboardList,
+  FileClock,
   FileUp,
   GitBranch,
   HeartPulse,
   Layers,
   ListChecks,
-  ListTodo,
   Play,
   Settings2,
   Repeat2,
@@ -546,7 +546,7 @@ export const LEAVE_ON_BEHALF_ROWS = [
 ] as const;
 /** 40efe4ea — Leave › HR › Application Status: every leave application in HR's companies, and who it waits for. View only. */
 export const LEAVE_APPLICATION_STATUS_ROW = {
-  href: '/leave/application-status', labelKey: 'leaveApplicationStatus', icon: ListTodo, adminOnly: true, exactHref: true,
+  href: '/leave/application-status', labelKey: 'leaveApplicationStatus', icon: FileClock, adminOnly: true, exactHref: true,
 } as const;
 const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,

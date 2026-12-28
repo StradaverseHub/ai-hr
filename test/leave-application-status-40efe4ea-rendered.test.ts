@@ -17,6 +17,8 @@ import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { decideLeave } from '../core/leave';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
+import en from '../messages/en.json';
+import ta from '../messages/ta.json';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 import { MON, addDays, outsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -221,6 +223,21 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await open(page);
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'light').toBe(false);
     await whole(page, `light-${locale}-${size}-list`);
+    if (size === 'desktop') {
+      // Two status screens in one menu: the person's own applications under Mine, HR's list under HR after Leave Management.
+      const { nav } = locale === 'ta' ? ta : en;
+      await page.getByRole('button', { name: nav.moduleLeave, exact: true }).first().click();
+      const menu = page.locator('[id^="nav-flyout-"],[id^="atelier-flyout-"]').filter({ visible: true }).first();
+      await menu.waitFor();
+      await page.waitForTimeout(400);
+      await shot(page, `light-${locale}-menu`);
+      const lines = (await menu.innerText()).split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
+      const places = [nav.sectionMine, nav.leaveApprovalStatus, nav.sectionHR, nav.leaveManagement, nav.leaveApplicationStatus].map((label) => lines.indexOf(label.toLowerCase()));
+      expect(places.every((at, i) => at >= 0 && (i === 0 || at > places[i - 1]!)), `${locale}: ${lines.join(' | ')}`).toBe(true);
+      expect(places[4], `${locale}: directly after Leave Management`).toBe(places[3]! + 1);
+      expect(await menu.locator('a[href^="/leave/ap"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')))).toEqual(['/leave/approval-status', '/leave/application-status']);
+      await page.keyboard.press('Escape');
+    }
     await open(page, `?request=${second}`);
     await page.waitForTimeout(500);
     await shot(page, `light-${locale}-${size}-panel`);
