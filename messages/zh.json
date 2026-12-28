@@ -6512,18 +6512,9 @@
     "pcbSingle": "单身",
     "pcbMarriedSpouseNotWorking": "已婚 · 配偶无业",
     "pcbMarriedSpouseWorking": "已婚 · 配偶在职",
-    "myPayslips": "我的工资单",
     "lastPayslip": "最近一期工资单",
-    "noPayslipsYet": "暂无工资单。工资单将在薪资批次关闭并发布后显示。",
-    "selectMonth": "工资月份",
-    "selectCycle": "发薪周期",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "周期",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "应发",
-    "colDeductions": "扣除",
-    "colNet": "实发",
     "colStatus": "状态",
     "noPayslips": "暂无工资单。",
     "taxReliefTp1": "个人税务减免 (TP1)",
@@ -6562,14 +6553,7 @@
       "cancelled": "已取消",
       "partiallyApproved": "部分批准"
     },
-    "payrollStatus": {
-      "draft": "草稿",
-      "processed": "已处理",
-      "closed": "已关闭",
-      "processing": "处理中"
-    },
     "payslip": {
-      "backToWorkspace": "我的资料",
       "title": "工资单 · {payPeriod}",
       "earnings": "收入",
       "basicSalary": "基本工资",
@@ -6992,8 +6976,6 @@
     "emergencyPhone2Label": "紧急电话 2",
     "emergencyAddressLabel": "紧急联系人地址",
     "tabsEmpty": "这里暂无内容。",
-    "viewAttendanceHistory": "查看我的完整考勤记录",
-    "fileAttendanceRequest": "提交考勤申请",
     "dateBreakdown": {
       "title": "查看日期明细",
       "approved": "已批准",
@@ -20150,7 +20132,7 @@
     "navTitle": "你的导航栏",
     "navBody": "所有模块都在左侧边栏。你能看到的内容取决于你的角色——员工、经理和 HR 管理员各有专属工具。",
     "workspaceTitle": "我的资料",
-    "workspaceBody": "你的专属中心：个人资料、工资单、休假余额和考勤——关于你的一切，尽在一处。",
+    "workspaceBody": "你的专属中心：个人资料、银行信息、休假余额和考勤——关于你的一切，尽在一处。",
     "kbTitle": "知识库",
     "kbBody": "每个模块的分步指南，以及[[legalEntity.oneLower]]的政策和文档。不确定如何操作时，先来这里查看。",
     "approvalsTitle": "审批",
@@ -20167,23 +20149,23 @@
       "me": {
         "intro": {
           "title": "你的自助服务中心",
-          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息、工资单，以及休假和考勤摘要。"
+          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息，以及休假和考勤摘要。"
         },
         "contact": {
           "title": "你的联系方式",
-          "body": "使用“申请编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
+          "body": "使用“编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
         },
         "bank": {
           "title": "银行与法定信息",
-          "body": "查看已记录的银行及法定资料。使用“申请编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
+          "body": "查看已记录的银行及法定资料。使用“编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
         },
         "payslips": {
           "title": "你的工资单",
-          "body": "每个发薪周期都会显示在这里。点击某个周期可打开完整工资单并下载。"
+          "body": "工资单在“我的工资单”中。选择年份、月份和薪资周期即可查看，并可下载 PDF。"
         },
         "attendance": {
           "title": "考勤摘要",
-          "body": "请在“我的考勤”打卡。这里的链接可打开考勤记录和考勤更正申请。"
+          "body": "这里显示你的工作时间表资料。请在“我的考勤”打卡并提交考勤申请。"
         },
         "leave": {
           "title": "休假余额与申请",
@@ -28949,10 +28931,7 @@
       "privacy": "您的助手数据",
       "accessTitle": "助手权限",
       "grantSelf": "在 AI 设置中为自己开通权限",
-      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。",
-      "dataTitle": "您的助手数据",
-      "dataHelp": "即使您已不再拥有权限，也可以清除已保存的聊天内容、反馈、评分和其他助手数据。",
-      "dataLink": "管理您的助手数据"
+      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。"
     },
     "launcher": {
       "open": "询问助手",
@@ -36843,7 +36822,7 @@
     "tabPermission": "页签权限",
     "sectionPermission": "分组权限",
     "groupPermissionHelp": "页签和分组限制优先。可编辑遵循各字段设置；只读禁止修改；隐藏会从“我的资料”移除信息。",
-    "requestEdit": "申请编辑",
+    "requestEdit": "编辑",
     "save": "保存更改",
     "cancel": "取消",
     "saving": "正在保存…",
@@ -36854,8 +36833,7 @@
     "unavailable": "不可用",
     "notRecorded": "未记录",
     "recordedValue": "已记录值",
-    "clear": "清空此值",
-    "undo": "撤销更改",
+    "changed": "已更改，尚未保存",
     "leaveUnsaved": "离开此页面并放弃尚未保存的更改？",
     "seedWithheld": "未为您填写：{fields}。银行账号和身份证件号码绝不会从 AI Centre 带入，请在此自行输入。",
     "viewHelp": "查看本人的人事记录。待审批申请不会替代主记录。",
@@ -36904,8 +36882,8 @@
     "waitingFields": "等待审批：{fields}",
     "moduleUnavailable": "{module}模块不可用。现有的核心雇佣资料仍可查看。",
     "statutoryUnavailable": "此雇佣记录没有受支持的国家包，因此银行及法定资料不可用。其他获准的个人资料字段仍可使用。",
-    "notApplicable": "此字段不适用于所选关系。保存前请撤销此更改或恢复原关系。",
-    "bankNotApplicable": "仅在启用相应自定义收款人选项时，此值才适用。请先启用该选项，或撤销此项更改后再保存。",
+    "notApplicable": "上方有一个已输入的值不适用于所选关系（带蓝点的灰色框）。请恢复原关系，更正该框后再保存。",
+    "bankNotApplicable": "上方有一个已输入的值仅在启用相应自定义收款人选项时适用（带蓝点的灰色框）。请重新启用该选项，更正该框后再保存。",
     "taxNotApplicable": "已保存的税务情形为“无”时，无法更改兼容用的数字类别。请通过税务选择流程更改该情形。",
     "childCountDerived": "此符合资格的子女人数来自家庭记录或已记录的子女减免表。减免模式和来源记录由人力资源部门维护。",
     "hide": "隐藏",
@@ -36917,8 +36895,11 @@
     "savePhotoPermission": "保存照片权限",
     "allowOwnPhoto": "允许员工上传或替换自己的照片",
     "ownPhoto": "个人照片",
+    "changePhoto": "更换个人照片",
     "uploadPhoto": "上传照片",
     "photoFormats": "PNG 或 JPG，最大 2 MB。",
+    "photoWrongType": "只能使用 PNG 或 JPG 照片。",
+    "photoTooLarge": "照片超过 2 MB。请选择较小的文件。",
     "photoSaveFailed": "无法保存照片。请检查文件及当前权限。",
     "namedRouting": "指定人事审批人",
     "routingEnabled": "使用指定人事审批规则",
@@ -44840,11 +44821,6 @@
       "not_allowed": "您无法执行此操作。",
       "unavailable": "暂时无法使用。请稍后再试。",
       "conflict": "自您打开后此内容已更改。请重新查看。"
-    },
-    "entry": {
-      "title": "向人力资源部门提交的私密个案",
-      "help": "以书面形式向人力资源个案处理人提出申诉、骚扰、安全问题或其他敏感事项。AI Centre 绝不会读取这些内容。",
-      "open": "私密个案"
     },
     "me": {
       "title": "向人力资源部门提交的私密个案",

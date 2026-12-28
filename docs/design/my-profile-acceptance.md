@@ -9,7 +9,7 @@ All outcomes below require implementation and subsequent coordinated verificatio
 | No Today or clocking block, all themes | /me presentation only | Actual Classic/Monolith/light/dark plus My Attendance unchanged |
 | Personnel-style photo/summary | safe session-derived projection + shared header | own employee, manager-own, unlinked, multiple employment, leaver |
 | Eleven applicable tabs and every field disposition | Personnel descriptors + ESS adapters | actual-source inventory/parity, labels/options/formats, protected redactions |
-| Cross-tab Request to Edit / Save / Cancel | single editor state + safe action | keyboard, focus, narrow viewport, unsaved, cancel/no-op no writes |
+| Cross-tab Edit (Request to Edit until 07c1e459) / Save / Cancel | single editor state + safe action | keyboard, focus, narrow viewport, unsaved, cancel/no-op no writes |
 | Admin Editable / View Only | existing tenant setting, explicit metadata | group-admin writes; scoped-HR read only; employee/manager/foreign deny |
 | Immediate and waiting outcomes atomic | profile_change_request + canonical Tx owners | late failure rolls back all; omitted/clear distinction; safe errors |
 | Approval freshness and history | existing request/decision owner | stale master/options/policy/archived IDs refuse; approve/reject/no-self; both queues |

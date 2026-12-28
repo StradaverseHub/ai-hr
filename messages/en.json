@@ -6512,18 +6512,9 @@
     "pcbSingle": "Single",
     "pcbMarriedSpouseNotWorking": "Married · spouse not working",
     "pcbMarriedSpouseWorking": "Married · spouse working",
-    "myPayslips": "My payslips",
     "lastPayslip": "Last payslip",
-    "noPayslipsYet": "No payslips available yet. A payslip appears here once its payroll run is closed and released.",
-    "selectMonth": "Payroll month",
-    "selectCycle": "Pay cycle",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "Period",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "Gross",
-    "colDeductions": "Deductions",
-    "colNet": "Net",
     "colStatus": "Status",
     "noPayslips": "No payslips yet.",
     "taxReliefTp1": "Personal Tax Relief (TP1)",
@@ -6595,14 +6586,7 @@
       "cancelled": "Cancelled",
       "partiallyApproved": "Partially approved"
     },
-    "payrollStatus": {
-      "draft": "Draft",
-      "processed": "Processed",
-      "closed": "Closed",
-      "processing": "Processing"
-    },
     "payslip": {
-      "backToWorkspace": "My Profile",
       "title": "Payslip · {payPeriod}",
       "earnings": "Earnings",
       "basicSalary": "Basic salary",
@@ -6992,8 +6976,6 @@
     "emergencyPhone2Label": "Emergency phone 2",
     "emergencyAddressLabel": "Emergency contact address",
     "tabsEmpty": "Nothing to show here.",
-    "viewAttendanceHistory": "View my full attendance history",
-    "fileAttendanceRequest": "File an attendance request",
     "dateBreakdown": {
       "title": "View date breakdown",
       "approved": "Approved",
@@ -20150,7 +20132,7 @@
     "navTitle": "Your navigation",
     "navBody": "Every module lives in this sidebar. What you see here depends on your role — employees, managers and HR admins each get their own tools.",
     "workspaceTitle": "My Profile",
-    "workspaceBody": "Your personal hub: profile, payslips, leave balance and attendance — everything about you, in one place.",
+    "workspaceBody": "Your personal hub: profile, bank details, leave balance and attendance — everything about you, in one place.",
     "kbTitle": "Knowledge Base",
     "kbBody": "Step-by-step guides for every module, plus your [[legalEntity.oneLower]]’s policies and documents. Start here whenever you’re unsure how something works.",
     "approvalsTitle": "Approvals",
@@ -20167,23 +20149,23 @@
       "me": {
         "intro": {
           "title": "Your self-service home",
-          "body": "This is your personal hub. We'll walk through your profile, bank and statutory details, payslips, and your leave and attendance summary."
+          "body": "This is your personal hub. We'll walk through your profile, bank and statutory details, and your leave and attendance summary."
         },
         "contact": {
           "title": "Your contact details",
-          "body": "Use Request to Edit to change fields permitted by Admin. Contacts may save immediately; other changes need approval. Conflicting addresses stay available for HR review."
+          "body": "Use Edit to change fields permitted by Admin. Contacts may save immediately; other changes need approval. Conflicting addresses stay available for HR review."
         },
         "bank": {
           "title": "Bank and statutory",
-          "body": "Review recorded bank and statutory details. Use Request to Edit for permitted changes and Save to submit them through the existing approval workflow."
+          "body": "Review recorded bank and statutory details. Use Edit for permitted changes and Save to submit them through the existing approval workflow."
         },
         "payslips": {
           "title": "Your payslips",
-          "body": "Every pay period lands here. Click a period to open the full payslip and download it."
+          "body": "Your payslips are on My Payslip. Choose the year, month and pay cycle to see one, and download it as a PDF."
         },
         "attendance": {
           "title": "Attendance summary",
-          "body": "Clock in and out under My Attendance. The links here open your attendance history and correction requests."
+          "body": "Your work schedule details are shown here. Clock in and out, and send attendance requests, under My Attendance."
         },
         "leave": {
           "title": "Leave balances and requests",
@@ -28949,10 +28931,7 @@
       "privacy": "Your Assistant data",
       "accessTitle": "Assistant access",
       "grantSelf": "Give yourself access in AI settings",
-      "privacyHelp": "Each of these asks before it erases. Your HR records are never changed.",
-      "dataTitle": "Your Assistant data",
-      "dataHelp": "Clear your saved chat text, feedback, ratings and other Assistant data, even if you no longer have access.",
-      "dataLink": "Manage your Assistant data"
+      "privacyHelp": "Each of these asks before it erases. Your HR records are never changed."
     },
     "launcher": {
       "open": "Ask the Assistant",
@@ -36843,7 +36822,7 @@
     "tabPermission": "Tab access",
     "sectionPermission": "Section access",
     "groupPermissionHelp": "Tab and section limits take priority. Editable follows each field; View only prevents changes; Hide removes the information from My Profile.",
-    "requestEdit": "Request to edit",
+    "requestEdit": "Edit",
     "save": "Save changes",
     "cancel": "Cancel",
     "saving": "Saving…",
@@ -36854,8 +36833,7 @@
     "unavailable": "Unavailable",
     "notRecorded": "Not recorded",
     "recordedValue": "Recorded value",
-    "clear": "Clear value",
-    "undo": "Undo change",
+    "changed": "Changed, not saved yet",
     "leaveUnsaved": "Leave this page and discard your unsaved changes?",
     "seedWithheld": "Not filled in for you: {fields}. Bank account and identity numbers are never carried over from AI Centre, so type them here yourself.",
     "viewHelp": "Review your own Personnel record. Pending requests do not replace the master record.",
@@ -36904,8 +36882,8 @@
     "waitingFields": "Waiting for approval: {fields}",
     "moduleUnavailable": "The {module} module is unavailable. Existing core employment facts remain visible.",
     "statutoryUnavailable": "Bank and statutory information is unavailable because this employment has no supported country pack. Other permitted profile fields remain available.",
-    "notApplicable": "This field does not apply to the selected relationship. Undo it or restore the relationship before saving.",
-    "bankNotApplicable": "This value applies only when its custom holder option is enabled. Enable that option or undo this change before saving.",
+    "notApplicable": "A value entered above does not apply to the selected relationship (grey box with a blue dot). Restore the relationship, then correct the box before saving.",
+    "bankNotApplicable": "A value entered above applies only when its custom holder option is on (grey box with a blue dot). Turn the option on again, then correct the box before saving.",
     "taxNotApplicable": "The numeric compatibility category cannot be changed while the saved tax circumstance is None. Use the tax selection workflow to change that circumstance.",
     "childCountDerived": "This qualifying-child count is derived from Family records or the recorded child-relief table. HR maintains the relief mode and source records.",
     "hide": "Hide",
@@ -36917,8 +36895,11 @@
     "savePhotoPermission": "Save photo permission",
     "allowOwnPhoto": "Allow employees to upload or replace their own photo",
     "ownPhoto": "Profile photo",
+    "changePhoto": "Change profile photo",
     "uploadPhoto": "Upload photo",
     "photoFormats": "PNG or JPG, up to 2 MB.",
+    "photoWrongType": "Only PNG or JPG photos can be used.",
+    "photoTooLarge": "The photo is larger than 2 MB. Choose a smaller file.",
     "photoSaveFailed": "The photo could not be saved. Check the file and your current permission.",
     "namedRouting": "Named HR approvers",
     "routingEnabled": "Use named HR approval routes",
@@ -44840,11 +44821,6 @@
       "not_allowed": "You cannot do this.",
       "unavailable": "This is not available just now. Please try again later.",
       "conflict": "This changed since you opened it. Please check it again."
-    },
-    "entry": {
-      "title": "Private cases with HR",
-      "help": "Raise a grievance, harassment, a safety concern or another sensitive matter in writing with your HR case handlers. The AI Centre never reads it.",
-      "open": "Private cases"
     },
     "me": {
       "title": "Private cases with HR",

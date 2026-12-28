@@ -10,13 +10,15 @@ review fields under Employment. Their stable IDs are retained. The separate ESS 
 including its existing My Performance destination; it does not require its own registered field descriptors.
 Administrative Personnel no longer mounts the duplicated Change history or Employment review panels; Audit Trail and the separate review workflows retain their records. Stable field IDs and ESS dispositions remain.
 Dated Holiday Calendar controls are HR-only specialist inputs under Attendance, with no ESS mutation binding.
+Board item 07c1e459 (28 Dec 2026): payslips are read on My Payslip and attendance under My Attendance, not here;
+the own AI data controls and private cases have no card here (ADR-0169, ADR-0173).
 
 Each stable Personnel descriptor below has an explicit ESS disposition. Import/report eligibility does
 not grant employee access. Visible means an authorized own fact, not access to its administrative writer;
 missing/ambiguous historical evidence is Unavailable, not today's value or invented zero. Dedicated
 Payroll/document/Leave/Attendance owners retain their module, release and visibility guards.
 
-One Request to Edit, Save and Cancel spans tabs. Only touched permitted fields are submitted. Saved
+One Edit, Save and Cancel spans tabs. Only touched permitted fields are submitted. Saved
 contacts and waiting proposals remain distinct, masked as appropriate. Exact record IDs are rechecked;
 Primary/Highest/child-relief changes remain canonical owner operations. HR decides without self-approval.
 
