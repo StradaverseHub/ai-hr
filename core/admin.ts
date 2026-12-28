@@ -156,7 +156,7 @@ import { copyEntitlementTablesTx } from './entitlement-template';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, followsReplacementCredit } from './replacement-leave-link';
 // ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
-import { isLeaveEntitlementType, leaveTypeHasNoBalance, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
+import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
 import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
 import { findReplacementLeaveTypeIdTx } from './toil';
 
@@ -3980,7 +3980,7 @@ export async function updateLeaveType(
      *  this service's `leave-type.updated` event. */
     followReplacementCredit?: boolean;
     /** ea12f4c1 (migration 10910) — Entitlement Type. OWN tri-state (undefined ⇒ column untouched); Basic Information posts
-     *  it with its own `entitlementType=1` marker. Saving No Balance also sets `paid` to false, in this same transaction and
+     *  it with the name and code. Saving No Balance also sets `paid` to false, in this same transaction and
      *  through the same payroll lock; going back to Balance-Based leaves `paid` as it is. What is refused:
      *  core/leave-no-balance.ts. */
     entitlementType?: LeaveEntitlementType;
@@ -5567,9 +5567,11 @@ export async function duplicateLeaveType(
     // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
     const earnedDropped = isEarnedMethod(settings.accrualMethod) && !isEarnedAccrualType({ role: null, code });
     const earningReset = earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {};
+    // ea12f4c1 — a code that makes the copy one of the leave types that must give days makes it Balance-Based.
+    const mustGiveDays = noBalanceRefusedFor({ role: null, code }) ? { entitlementType: 'balance' as const } : {};
     const [row] = await tx
       .insert(leaveType)
-      .values({ ...settings, ...earningReset, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
+      .values({ ...settings, ...earningReset, ...mustGiveDays, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
       .returning({ id: leaveType.id })
       .catch((e) => {
         if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
