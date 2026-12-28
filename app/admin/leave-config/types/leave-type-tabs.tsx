@@ -5,6 +5,7 @@ import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
 import type { LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
@@ -30,6 +31,7 @@ import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveT
 import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
+import { LeaveReasonSettingField, useLeaveReasonSetting, type LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { ResignationPayItemsCard, UnpaidLeaveCard } from './payroll-impact-items';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
@@ -126,7 +128,11 @@ export type LeaveTypeTabsData = {
   mandatoryAfterDays: number | null;
   allowedMimeTypes: string[] | null;
   maxDocBytes: number;
+  /** df384f3d — the Reason setting, as stored (lib/leave-reason-choice.ts): Required, and whether the field is shown. */
   employeeRemarkRequired: boolean;
+  reasonShown?: boolean;
+  /** df384f3d — every leave reason of the account and whether this type has it ticked. Read on Application Rules only. */
+  reasonOptions?: LeaveReasonSettingData['options'] | null;
   hrRemarkRequired: boolean;
   backdatingLimitDays: number | null;
   maxDaysPerLeaveYear: number | null;
@@ -263,6 +269,7 @@ export function LeaveTypeTabs({
   isAnnualLeave = false,
   replacement = null,
   checkFollowAction,
+  leaveReasonsHref = '',
   conditionsLine = null,
   checkNoBalanceAction,
   updateTypeAction,
@@ -332,6 +339,8 @@ export function LeaveTypeTabs({
    */
   replacement?: ReplacementLeaveCardData | null;
   checkFollowAction?: CheckFollowReplacementCredit;
+  /** df384f3d — where the reasons are kept, for the link under the Reason setting. */
+  leaveReasonsHref?: string;
   updateTypeAction: Action;
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
@@ -341,6 +350,7 @@ export function LeaveTypeTabs({
   const tTabs = useTranslations('admin.leaveConfigTypes');
   const tMapItem = useTranslations('admin.leaveConfigMap.item');
   const tFollow = useTranslations('admin.followReplacementCredit');
+  const tReason = useTranslations('admin.leaveTypeReason');
 
   const {
     id,
@@ -353,6 +363,8 @@ export function LeaveTypeTabs({
     allowedMimeTypes,
     maxDocBytes,
     employeeRemarkRequired,
+    reasonShown = true,
+    reasonOptions,
     hrRemarkRequired,
     backdatingLimitDays,
     maxDaysPerLeaveYear,
@@ -451,9 +463,21 @@ export function LeaveTypeTabs({
           back: backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays }),
           advance: minAdvanceDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: minAdvanceDays }),
         });
+  const reasonSetting: LeaveReasonSettingData = {
+    setting: leaveReasonSettingOf({ employeeRemarkRequired, reasonShown }),
+    options: reasonOptions ?? [],
+  };
+  const reasonsTicked = reasonSetting.options.filter((option) => option.active && option.ticked).length;
   const fieldsSummary = tTabs('step1Layout.fieldsSummary', {
     attachment: requiresDocument ? tTabs('step1Rules.required') : tTabs('step1Rules.optional'),
-    reason: employeeRemarkRequired ? tTabs('step1Rules.required') : tTabs('step1Rules.optional'),
+    reason:
+      reasonSetting.setting === 'hidden'
+        ? tReason('notShown')
+        : reasonSetting.setting === 'optional'
+          ? tTabs('step1Rules.optional')
+          : reasonsTicked > 0
+            ? tReason('requiredSummary', { count: reasonsTicked })
+            : tTabs('step1Rules.required'),
   });
 
   // The Code field is editable ONLY for custom (non-statutory) types: the five seeded statutory codes —
@@ -1061,37 +1085,15 @@ export function LeaveTypeTabs({
               </Step1Fold>
 
               <Step1Fold testId="step1-application-fields" title={tTabs('step1Rules.fieldsTitle')} summary={fieldsSummary}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg border border-border bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch requires_document and employee_remark_required (tri-state) */}
-                  <input type="hidden" name="applicationFields" value="1" />
-                  {(
-                    [
-                      { field: 'requiresDocumentValue', label: tTabs('step1Rules.attachmentLabel'), on: requiresDocument },
-                      { field: 'employeeRemarkRequiredValue', label: tTabs('step1Rules.reasonLabel'), on: employeeRemarkRequired },
-                    ] as const
-                  ).map((row) => (
-                    <fieldset key={row.field} className="space-y-1">
-                      <legend className="text-xs font-medium text-foreground">{row.label}</legend>
-                      <div className="flex gap-4">
-                        {(['required', 'optional'] as const).map((opt) => (
-                          <label key={opt} className="flex items-center gap-1.5 text-xs text-foreground">
-                            <input
-                              type="radio"
-                              name={row.field}
-                              value={opt}
-                              defaultChecked={(row.on ? 'required' : 'optional') === opt}
-                              className="size-3.5 border-border"
-                            />
-                            {tTabs(`step1Rules.${opt}`)}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
-                </TabCardForm>
+                <ApplicationFieldsForm
+                  // Opens again on what is stored after a save, as the other cards that hold a choice do.
+                  key={[requiresDocument, reasonSetting.setting, ...reasonSetting.options.filter((option) => option.ticked).map((option) => option.id)].join('\u0001')}
+                  leaveType={{ id, name }}
+                  requiresDocument={requiresDocument}
+                  reason={reasonSetting}
+                  reasonsHref={leaveReasonsHref}
+                  updateTypeAction={updateTypeAction}
+                />
                 <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: t('documentSectionTitle') })}</p>
                 {/* F29 — the message an employee sees on the apply form. `applyNotice=1`. */}
                 <PolicyBox title={t('applyNoticeSectionTitle')} hint={t('applyNoticeHelp')}>
@@ -1582,6 +1584,55 @@ const asIconKey = (v: string | null): LeaveIconKey | '' =>
   v && (LEAVE_ICON_KEYS as readonly string[]).includes(v) ? (v as LeaveIconKey) : '';
 const asColorToken = (v: string | null): LeaveColorToken | '' =>
   v && (LEAVE_COLOR_TOKENS as readonly string[]).includes(v) ? (v as LeaveColorToken) : '';
+
+/**
+ * 0a9934e0, df384f3d — APPLICATION FIELDS: whether the attachment is Required or Optional, and the Reason setting with the
+ * reasons employees can choose (leave-reason-setting.tsx). One card, one marker: the action reads the Reason setting only from
+ * a form that posts it. The card asks for a reason to be ticked before the tab is saved.
+ */
+function ApplicationFieldsForm({
+  leaveType,
+  requiresDocument,
+  reason: storedReason,
+  reasonsHref,
+  updateTypeAction,
+}: {
+  leaveType: { id: string; name: string };
+  requiresDocument: boolean;
+  reason: LeaveReasonSettingData;
+  reasonsHref: string;
+  updateTypeAction: Action;
+}) {
+  const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
+  const reason = useLeaveReasonSetting(storedReason);
+  return (
+    <TabCardForm kind="type" action={updateTypeAction} check={reason.check} className="space-y-3 rounded-lg border border-border bg-background p-3">
+      <input type="hidden" name="id" value={leaveType.id} />
+      {/* preserve the name — this form does not edit it */}
+      <input type="hidden" name="name" value={leaveType.name} />
+      {/* marker: tells the action to touch requires_document (tri-state); the Reason setting is its own marker */}
+      <input type="hidden" name="applicationFields" value="1" />
+      <fieldset className="space-y-1">
+        <legend className="text-xs font-medium text-foreground">{tRules('attachmentLabel')}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {(['required', 'optional'] as const).map((opt) => (
+            <label key={opt} className="flex items-center gap-1.5 text-xs text-foreground">
+              <input
+                type="radio"
+                name="requiresDocumentValue"
+                value={opt}
+                defaultChecked={(requiresDocument ? 'required' : 'optional') === opt}
+                className="size-3.5 border-border"
+              />
+              {tRules(opt)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <LeaveReasonSettingField state={reason} reasonsHref={reasonsHref} />
+    </TabCardForm>
+  );
+}
 
 /**
  * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. TWO markers, one submit: `identity=1` (name / code; a32e894e: no

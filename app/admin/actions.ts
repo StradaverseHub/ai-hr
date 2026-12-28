@@ -181,8 +181,10 @@ import {
 } from './_redirects';
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
+import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-type-reasons';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
-import { followRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
+import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
+import { followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -1984,7 +1986,6 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     mandatoryAfterDays?: number | null;
     allowedMimeTypes?: string[];
     maxDocBytes?: number;
-    employeeRemarkRequired?: boolean;
     hrRemarkRequired?: boolean;
   } = {};
   // 0a9934e0 stage 1 — the two Required / Optional switches (attachment, reason) MOVED to Step 1's Application
@@ -2001,12 +2002,17 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     };
   }
   if (fd.get('applicationFields') === '1') {
-    docFields = {
-      ...docFields,
-      requiresDocument: fd.get('requiresDocumentValue') === 'required',
-      employeeRemarkRequired: fd.get('employeeRemarkRequiredValue') === 'required',
-    };
+    docFields = { ...docFields, requiresDocument: fd.get('requiresDocumentValue') === 'required' };
   }
+  // df384f3d — the Reason setting on the same card, in a field that is its own marker, with the whole list ticked while it is
+  // Required. A form without the field (a page opened before it existed posts `employeeRemarkRequiredValue`, which is not read
+  // any more) or with a value that is not one of the three leaves the setting and the ticks as stored. The service decides
+  // which ids may be ticked.
+  const reasonSetting = fd.get('leaveReasonSetting');
+  const reasonIds = String(fd.get('leaveTypeReasonIds') ?? '').split(',').filter((id) => id !== '');
+  const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = !isLeaveReasonSetting(reasonSetting)
+    ? {}
+    : { leaveReason: reasonSetting === 'required' ? { setting: reasonSetting, reasonIds } : { setting: reasonSetting } };
   // Unpaid payroll-impact: the sub-form posts `payrollImpact=1` (marker) so a rename / eligibility / durations
   // / document edit that omits it leaves send_to_payroll untouched (same tri-state guard). "Affects payroll
   // deduction" is display-only (derived from !paid) and is NOT read/forwarded here.
@@ -2326,6 +2332,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...halfShiftFields,
       ...approvalWorkflowFields,
       ...docFields,
+      ...leaveReasonFields,
       ...payrollFields,
       ...requestRuleFields,
       ...partialFields,
@@ -2389,6 +2396,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
       failEntitlements(new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')), leaveTypeId);
     }
     if (e instanceof LeaveTypeWorkflowError) failEntitlements(new Error(await workflowRefusalText(e)), leaveTypeId);
+    if (e instanceof LeaveTypeReasonError) failEntitlements(new Error(await leaveReasonRefusalText(e)), leaveTypeId);
     const raw = e instanceof Error ? e.message : String(e);
     if (raw.startsWith('Failed query:')) {
       console.error('updateLeaveTypeAction — database error while saving a leave type:', e);
@@ -2526,6 +2534,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       }
       // ba72bef2 — the chosen approval workflow, refused with the reason.
       if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
+      // df384f3d — Required with no active reason ticked, or a reason that cannot be ticked.
+      if (e instanceof LeaveTypeReasonError) return { index, error: await leaveReasonRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.
       if (e instanceof LeavePayItemError) {
         const words = e.problems.map(({ use, reason, item }) =>

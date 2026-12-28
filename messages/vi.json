@@ -4588,7 +4588,10 @@
     "fieldStartDate": "Ngày bắt đầu",
     "fieldEndDate": "Ngày kết thúc",
     "fieldReason": "Lý do (tùy chọn)",
+    "fieldReasonRequired": "Lý do",
+    "requiredMark": "bắt buộc",
     "reasonPlaceholder": "Đi du lịch gia đình",
+    "reasonChoose": "Chọn lý do",
     "reasonNone": "Không có lý do",
     "reasonKept": "{reason} (giữ nguyên)",
     "submitRequest": "Gửi yêu cầu",
@@ -4750,7 +4753,8 @@
       "resubmitDocumentChanged": "Không thể đọc tài liệu đính kèm. Hãy chọn lại tệp, hoặc gỡ bỏ.",
       "documentRequiredAfter": "Cần có tài liệu hỗ trợ cho {typeName} vượt quá {days} ngày.",
       "documentRequired": "Cần có tài liệu hỗ trợ cho {typeName} (ví dụ: giấy chứng nhận y tế).",
-      "employeeRemarkRequired": "Cần có ghi chú của nhân viên cho {typeName}.",
+      "employeeRemarkRequired": "Cần có lý do hoặc ghi chú của nhân viên cho {typeName}.",
+      "reasonRequired": "Cần có lý do cho {typeName}.",
       "backdatingNotAllowed": "{typeName} không thể đặt ngày lùi quá {days} ngày.",
       "fileTypeNotAllowed": "Loại tệp không được phép — chấp nhận: {allowed}.",
       "fileTooLarge": "Tệp vượt quá giới hạn {mb} MB.",
@@ -4819,8 +4823,7 @@
     },
     "documentLabel": "Tài liệu hỗ trợ",
     "documentHint": "Bắt buộc đối với một số loại nghỉ phép (ví dụ: giấy chứng nhận y tế). Loại tệp và giới hạn kích thước được phép tùy thuộc vào loại nghỉ phép đã chọn.",
-    "employeeRemarkLabel": "Ghi chú của nhân viên",
-    "employeeRemarkRequiredHint": "Một số loại nghỉ phép yêu cầu phải có ghi chú.",
+    "employeeRemarkOptionalLabel": "Ghi chú của nhân viên (tùy chọn)",
     "documentRequiredBadge": "cần tài liệu",
     "breakdown": {
       "viewBreakdown": "Phân tích",
@@ -18064,6 +18067,26 @@
         "failed": "Không kiểm tra được những gì sẽ thay đổi nên chưa lưu gì. Hãy thử lại."
       }
     },
+    "leaveTypeReason": {
+      "notShown": "Không hiển thị",
+      "requiredSummary": "Bắt buộc, {count, number} lý do",
+      "optionalHint": "Nhân viên thấy tất cả lý do đang dùng và có thể để trống.",
+      "hiddenHint": "Nhân viên không thấy trường Lý do cho loại nghỉ phép này.",
+      "choices": "Lý do nhân viên có thể chọn",
+      "search": "Tìm lý do",
+      "count": "Đã chọn {chosen} trên {total}. Quản lý danh sách trong <link>{place}</link>.",
+      "allUntilChosen": "Cho đến khi bạn chọn, nhân viên thấy tất cả lý do đang dùng.",
+      "noMatch": "Không có lý do phù hợp",
+      "noneActive": "Không có lý do đang dùng",
+      "noneToChoose": "Không có lý do đang dùng. Hãy thêm một lý do trong <link>{place}</link> trước.",
+      "inactive": "Ngừng dùng",
+      "remove": "Bỏ {name}",
+      "refused": {
+        "chooseOne": "Chọn ít nhất một lý do.",
+        "noneToChoose": "Không có lý do đang dùng. Hãy thêm một lý do trong Lý do nghỉ phép trước.",
+        "unavailable": "Một lý do đã chọn không còn dùng nữa. Hãy tải lại trang và chọn lại."
+      }
+    },
     "leaveConfigBalanceHealth": {
       "pageDescription": "Những loại nghỉ phép nào có thể tạo ra số dư hôm nay, và những loại còn lại còn thiếu gì."
     },
@@ -19521,6 +19544,8 @@
       "errorNameTooLong": "Tên lý do tối đa {max} ký tự.",
       "errorNameTaken": "Lý do có tên \"{name}\" đã tồn tại.",
       "errorNotFound": "Lý do này không còn tồn tại. Hãy tải lại trang và thử lại.",
+      "errorNeeded": "\"{name}\" là lý do đang dùng cuối cùng mà nhân viên có thể chọn cho {names}. Hãy chọn lý do khác ở đó trước.",
+      "neededByInactive": "{name} (ngừng dùng)",
       "toastCreated": "Đã thêm lý do.",
       "toastUpdated": "Đã cập nhật lý do.",
       "toastActivated": "Đã kích hoạt lý do.",

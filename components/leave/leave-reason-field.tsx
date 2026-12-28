@@ -1,50 +1,110 @@
 'use client';
 
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Field, inputCls } from '../ui';
-import { KEEP_LEAVE_REASON } from '@/lib/leave-reason-form';
+import { offeredLeaveReasons, type LeaveReasonRule } from '@/lib/leave-reason-choice';
+import { KEEP_LEAVE_REASON, NO_LEAVE_REASON } from '@/lib/leave-reason-form';
+import { cn } from '@/lib/utils';
 
 export type LeaveReasonChoice = { id: string; name: string };
 
+const OPTIONAL: LeaveReasonRule = { setting: 'optional', reasonIds: [] };
+
 /**
- * f03e1456 — the Reason field of the leave application forms (apply, and edit a pending application).
+ * f03e1456, df384f3d — the Reason field of the leave application forms: apply, on behalf, edit a pending application, and
+ * edit & resubmit. What it asks follows the leave type chosen on the form (`rule`, lib/leave-reason-choice.ts):
  *
- * With no active reasons (`reasons` empty or absent) it is today's typed box, unchanged, so nothing changes for
- * employees until HR adds the first reason on Leave Settings > Leave Reasons. With active reasons it is a drop-down
- * of them, alphabetically, after a "No reason" choice (the reason stays optional). On the edit form, the recorded
- * wording is matched against today's active reasons: the same wording is selected; anything else (typed by hand, or a
- * reason since renamed or deactivated) shows as "kept", selected, so saving the edit without touching the field keeps
- * exactly what was recorded. The server decides everything again (lib/leave-reason-form.ts, core/leave-reason.ts).
+ *  · Required: the reasons HR ticked for that leave type, and one must be chosen.
+ *  · Optional: every active reason, after "No reason".
+ *  · Not shown: nothing is drawn, and nothing is posted.
+ *
+ * With no active reasons (`reasons` empty or absent) it is the typed box instead, so nothing changes for employees until HR
+ * adds the first reason on Leave Settings > Leave Reasons.
+ *
+ * The field stays mounted while the leave type changes. A choice the new type does not offer is not shown and not posted;
+ * one it does offer stays. On the edit form the recorded wording is matched against today's active reasons: the same wording
+ * is selected; anything else (typed by hand, a reason since renamed or deactivated, or one no longer ticked) shows as "kept",
+ * selected, so saving the edit without touching the field keeps exactly what was recorded. It can be kept only while the
+ * application stays on its leave type (`keep`). The server decides everything again (core/leave-reason.ts).
  */
 export function LeaveReasonField({
   reasons,
+  rule = OPTIONAL,
   current,
+  keep = true,
+  note,
 }: {
   reasons?: readonly LeaveReasonChoice[];
-  /** The edit form's application: the reason wording it records today. Absent on the apply form. */
+  /** The Reason setting of the leave type chosen on the form. Absent (no type chosen yet): Optional. */
+  rule?: LeaveReasonRule;
+  /** What an application being edited or sent again records today. Absent on the apply form. */
   current?: { reason?: string | null };
+  /** The recorded reason may be kept as it is: editing, with the application's own leave type chosen. */
+  keep?: boolean;
+  /** Why the recorded reason could not be carried over: drawn under the field while the leave type does not offer it. */
+  note?: ReactNode;
 }) {
   const t = useTranslations('leave');
+  const recorded = current?.reason || null;
+  const listed = recorded ? reasons?.find((r) => r.name === recorded) : undefined;
+  const [typed, setTyped] = useState(recorded ?? '');
+  const [choice, setChoice] = useState(listed ? listed.id : recorded ? KEEP_LEAVE_REASON : current && keep ? NO_LEAVE_REASON : '');
+
+  if (rule.setting === 'hidden') return null;
+  const required = rule.setting === 'required';
+  const label = { label: t(required ? 'fieldReasonRequired' : 'fieldReason'), required, requiredAriaLabel: t('requiredMark') };
+
   if (!reasons || reasons.length === 0) {
     return (
-      <Field label={t('fieldReason')}>
-        <input name="reason" defaultValue={current?.reason ?? ''} className={inputCls} placeholder={t('reasonPlaceholder')} />
-      </Field>
+      <div>
+        <Field {...label}>
+          <input
+            name="reason"
+            required={required}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            className={inputCls}
+            placeholder={t('reasonPlaceholder')}
+          />
+        </Field>
+        {note}
+      </div>
     );
   }
-  const listed = current?.reason ? reasons.find((r) => r.name === current.reason) : undefined;
-  const kept = !listed && current?.reason ? current.reason : null;
-  const initial = listed ? listed.id : kept ? KEEP_LEAVE_REASON : '';
+
+  const offered = offeredLeaveReasons(rule, reasons);
+  const isOffered = (id: string | undefined) => offered.some((r) => r.id === id);
+  const kept = keep && recorded && !isOffered(listed?.id) ? recorded : null;
+  const value = isOffered(choice)
+    ? choice
+    : kept && (choice === KEEP_LEAVE_REASON || choice === listed?.id)
+      ? KEEP_LEAVE_REASON
+      : !required && choice === NO_LEAVE_REASON
+        ? NO_LEAVE_REASON
+        : '';
   return (
-    <Field label={t('fieldReason')}>
-      <select name="leaveReasonId" defaultValue={initial} className={inputCls} data-testid="leave-reason-select">
-        <option value="">{t('reasonNone')}</option>
-        {kept != null && <option value={KEEP_LEAVE_REASON}>{t('reasonKept', { reason: kept })}</option>}
-        {reasons.map((r) => (
-          <option key={r.id} value={r.id}>{r.name}</option>
-        ))}
-      </select>
-    </Field>
+    <div>
+      <Field {...label}>
+        <select
+          name="leaveReasonId"
+          required={required}
+          value={value}
+          onChange={(event) => setChoice(event.target.value)}
+          className={cn(inputCls, value === '' && 'text-muted-foreground')}
+          data-testid="leave-reason-select"
+        >
+          {/* Shown while nothing is chosen; not one of the choices. */}
+          <option value="" hidden>{t('reasonChoose')}</option>
+          {!required && <option value={NO_LEAVE_REASON} className="text-foreground">{t('reasonNone')}</option>}
+          {kept != null && <option value={KEEP_LEAVE_REASON} className="text-foreground">{t('reasonKept', { reason: kept })}</option>}
+          {offered.map((r) => (
+            <option key={r.id} value={r.id} className="text-foreground">{r.name}</option>
+          ))}
+        </select>
+      </Field>
+      {!isOffered(listed?.id) && note}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
+import type { LeaveReasonRule } from '@/lib/leave-reason-choice';
 import type { LeaveTypeOffer } from '@/lib/leave-type-offer';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
 import { LeaveTypeOfferField, NoLeaveDaysLine, hasLeaveTypeOffers } from './leave-type-offer';
@@ -20,6 +21,8 @@ export type EditLeaveTypeOption = {
   /** c507f512 revision 5 — the days beside the name, with this application's own days given back. Absent on every type ⇒
    *  the plain list of names. */
   offer?: LeaveTypeOffer | null;
+  /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
+  reasonRule?: LeaveReasonRule;
 };
 
 /**
@@ -187,8 +190,8 @@ export function EditLeaveDialog({
 
             {selected?.offer?.kind === 'none' && <NoLeaveDaysLine />}
 
-            <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />
-            <Field label={t('employeeRemarkLabel')}>
+            <LeaveReasonField reasons={reasons} rule={selected?.reasonRule} current={{ reason: current.reason }} keep={typeId === current.leaveTypeId} />
+            <Field label={t('employeeRemarkOptionalLabel')}>
               <textarea name="employeeRemark" rows={2} defaultValue={current.employeeRemark ?? ''} className={inputCls} />
             </Field>
 

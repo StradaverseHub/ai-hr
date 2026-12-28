@@ -4588,7 +4588,10 @@
     "fieldStartDate": "วันที่เริ่ม",
     "fieldEndDate": "วันที่สิ้นสุด",
     "fieldReason": "เหตุผล (ไม่บังคับ)",
+    "fieldReasonRequired": "เหตุผล",
+    "requiredMark": "จำเป็น",
     "reasonPlaceholder": "ไปเที่ยวกับครอบครัว",
+    "reasonChoose": "เลือกเหตุผล",
     "reasonNone": "ไม่ระบุเหตุผล",
     "reasonKept": "{reason} (คงไว้)",
     "submitRequest": "ส่งคำขอ",
@@ -4750,7 +4753,8 @@
       "resubmitDocumentChanged": "ไม่สามารถอ่านเอกสารที่แนบได้ โปรดเลือกไฟล์อีกครั้ง หรือนำออก",
       "documentRequiredAfter": "ต้องมีเอกสารประกอบสำหรับ {typeName} ที่เกิน {days} วัน",
       "documentRequired": "ต้องมีเอกสารประกอบสำหรับ {typeName} (เช่น ใบรับรองแพทย์)",
-      "employeeRemarkRequired": "ต้องมีหมายเหตุของพนักงานสำหรับ {typeName}",
+      "employeeRemarkRequired": "ต้องมีเหตุผลหรือหมายเหตุของพนักงานสำหรับ {typeName}",
+      "reasonRequired": "ต้องมีเหตุผลสำหรับ {typeName}",
       "backdatingNotAllowed": "ไม่สามารถย้อนหลัง {typeName} เกิน {days} วันได้",
       "fileTypeNotAllowed": "ไม่อนุญาตประเภทไฟล์นี้ — ที่ยอมรับ: {allowed}",
       "fileTooLarge": "ไฟล์เกินขีดจำกัด {mb} MB",
@@ -4819,8 +4823,7 @@
     },
     "documentLabel": "เอกสารประกอบ",
     "documentHint": "จำเป็นสำหรับการลาบางประเภท (เช่น ใบรับรองแพทย์) ประเภทไฟล์และขนาดที่อนุญาตขึ้นอยู่กับประเภทการลาที่เลือก",
-    "employeeRemarkLabel": "หมายเหตุของพนักงาน",
-    "employeeRemarkRequiredHint": "การลาบางประเภทจำเป็นต้องมีหมายเหตุ",
+    "employeeRemarkOptionalLabel": "หมายเหตุของพนักงาน (ไม่บังคับ)",
     "documentRequiredBadge": "ต้องมีเอกสาร",
     "breakdown": {
       "viewBreakdown": "รายละเอียด",
@@ -18064,6 +18067,26 @@
         "failed": "ตรวจสอบสิ่งที่จะเปลี่ยนไม่ได้ จึงยังไม่ได้บันทึกอะไร โปรดลองอีกครั้ง"
       }
     },
+    "leaveTypeReason": {
+      "notShown": "ไม่แสดง",
+      "requiredSummary": "บังคับ, {count, number} เหตุผล",
+      "optionalHint": "พนักงานเห็นเหตุผลที่ใช้งานอยู่ทั้งหมดและเว้นว่างไว้ได้",
+      "hiddenHint": "พนักงานจะไม่เห็นช่องเหตุผลสำหรับประเภทการลานี้",
+      "choices": "เหตุผลที่พนักงานเลือกได้",
+      "search": "ค้นหาเหตุผล",
+      "count": "เลือกแล้ว {chosen} จาก {total} รายการ จัดการรายการได้ที่<link>{place}</link>",
+      "allUntilChosen": "พนักงานจะเห็นเหตุผลที่ใช้งานอยู่ทั้งหมดจนกว่าคุณจะเลือก",
+      "noMatch": "ไม่พบเหตุผลที่ตรงกัน",
+      "noneActive": "ไม่มีเหตุผลที่ใช้งานอยู่",
+      "noneToChoose": "ไม่มีเหตุผลที่ใช้งานอยู่ โปรดเพิ่มใน<link>{place}</link>ก่อน",
+      "inactive": "ไม่ใช้งาน",
+      "remove": "นำ {name} ออก",
+      "refused": {
+        "chooseOne": "โปรดเลือกอย่างน้อยหนึ่งเหตุผล",
+        "noneToChoose": "ไม่มีเหตุผลที่ใช้งานอยู่ โปรดเพิ่มในเหตุผลการลาก่อน",
+        "unavailable": "เหตุผลที่เลือกไว้บางรายการไม่ได้ใช้งานแล้ว โปรดรีเฟรชหน้าแล้วเลือกอีกครั้ง"
+      }
+    },
     "leaveConfigBalanceHealth": {
       "pageDescription": "ประเภทการลาใดสร้างยอดคงเหลือได้ในวันนี้ และประเภทที่เหลือยังขาดสิ่งใด"
     },
@@ -19521,6 +19544,8 @@
       "errorNameTooLong": "ชื่อเหตุผลยาวได้ไม่เกิน {max} ตัวอักษร",
       "errorNameTaken": "มีเหตุผลชื่อ \"{name}\" อยู่แล้ว",
       "errorNotFound": "ไม่พบเหตุผลนี้แล้ว กรุณารีเฟรชหน้าแล้วลองอีกครั้ง",
+      "errorNeeded": "\"{name}\" เป็นเหตุผลที่ใช้งานอยู่รายการสุดท้ายที่พนักงานเลือกได้สำหรับ {names} โปรดเลือกเหตุผลอื่นที่นั่นก่อน",
+      "neededByInactive": "{name} (ไม่ใช้งาน)",
       "toastCreated": "เพิ่มเหตุผลแล้ว",
       "toastUpdated": "อัปเดตเหตุผลแล้ว",
       "toastActivated": "เปิดใช้งานเหตุผลแล้ว",
