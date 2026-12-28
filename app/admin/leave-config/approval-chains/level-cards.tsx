@@ -381,7 +381,8 @@ function SourceCard({
           )}
         </div>
       )}
-      {issue}
+      {/* While employees are ticked the line keeps its place, so the first tick moves nothing. */}
+      {issue ?? (fixed && open ? <p aria-hidden="true" data-keep={t('issueIncomplete')} className="invisible text-sm font-medium before:content-[attr(data-keep)]" /> : null)}
       {ended.length > 0 && (
         <p className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
           {t('leftWarning', { names: ended.map(nameOf).join(', ') })}
