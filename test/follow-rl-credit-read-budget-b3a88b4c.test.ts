@@ -51,8 +51,9 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // ef42c78b: the leave type's Replacement Credit settings are read once for the header, the page and the links at its foot
  // (25 / 57 from 26 / 63), and Employee Assignment's list is on the Entitlement Table step (20 / 49; the tab had 21 / 52).
  // e0a606e2: the leave type page no longer reads the AI name mark (one transaction of two statements): 24 / 55.
- // ea12f4c1: nor the organisation choices of the removed "Who is eligible". Measured after it, with what earlier items saved: 7 / 18.
- policyScreen:{transactions:7,statements:18},
+ // ea12f4c1: nor the organisation choices of the removed "Who is eligible" (measured after it, with what earlier items saved:
+ // 7 / 18), nor the companies, which only Application Rules reads (one transaction of two statements).
+ policyScreen:{transactions:6,statements:16},
  tablesScreen:{transactions:20,statements:49},
  audience:{transactions:1,statements:5},
 };

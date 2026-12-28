@@ -170,7 +170,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
 
       await page.getByTestId('entitlement-type').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const before = await places(page);
-      expect(before.length, where).toBeGreaterThan(40);
+      expect(before.length, where).toBeGreaterThan(20);
+      for (const part of ['step-progress', 'entitlement-type', 'step1-visual', 'tab-save-bar', 'leave-type-step-links']) expect(before.some((line) => line.includes(part)), `${where}: ${part} is measured`).toBe(true);
       expect(await steps(), where).toEqual(FIVE);
       // The server takes its time: the choice is marked at once and nothing waits or moves.
       await page.route((url) => url.pathname === TYPES, async (route) => {
