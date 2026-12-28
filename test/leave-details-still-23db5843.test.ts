@@ -214,8 +214,8 @@ it('keeps the page still behind View Details, at three widths and in every theme
       // ── 639fc85c: a search over the leave types, letter by letter, then each filter, then everything back.
       const find = page.getByTestId('leave-entitlement-search'), rowsLeft = () => page.locator('tr[data-filter-row]:visible').count();
       const every = await rowsLeft();
-      // Nothing is scrolled: a page that gets shorter cannot stay scrolled as far as it was.
-      await scrollTo(page, 0);
+      // Scrolled a little: a page that gets shorter would be scrolled back, and would lose its scroll bar.
+      await scrollTo(page, 120);
       await find.evaluate((el) => el.focus({ preventScroll: true }));
       await watchPlaces(page, HEADS);
       await page.keyboard.type('fxe', { delay: 80 });

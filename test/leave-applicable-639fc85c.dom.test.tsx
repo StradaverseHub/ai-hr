@@ -90,7 +90,7 @@ const show = async (rows: LeaveEntitlementOverviewRow[], notCovered: number | un
   const overview: LeaveEntitlementOverview = { employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleNames: [] };
   const drawn = await EntitlementOverview({ overview, notCovered, action: '/admin/leave-config/leave-management', hidden: { emp: EMP, tab: 'entitlement' } });
   const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale={locale} messages={LOCALES[locale]} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
-  return rtlRender(<>{drawn}</>, { wrapper: intl });
+  return rtlRender(<div data-filter-room="">{drawn}</div>, { wrapper: intl });
 };
 const rowOf = (id: string) => document.getElementById(`leave-entitlement-row-${id}`)!;
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -147,30 +147,32 @@ describe('639fc85c searching moves nothing', () => {
   const search = (value: string) => act(() => { fireEvent.change(screen.getByTestId('leave-entitlement-search'), { target: { value } }); });
   const widths = () => [...document.querySelectorAll<HTMLElement>('thead th')].map((el) => el.style.width);
 
-  it('keeps every column as wide as it is with all rows, measures again when the window changes, and lets go at the end', async () => {
+  it('keeps every column as wide and the page as tall as they are with all rows, measures again when the window changes, and lets go at the end', async () => {
     // As a browser lays it out: a column is as wide as its rows need, so it is narrower with fewer of them.
     let each = 100;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const rows = document.querySelectorAll('tr[data-filter-row]:not([hidden])').length;
-      return { width: this.tagName === 'TH' ? each + rows : 0, height: 0, x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, toJSON: () => ({}) };
+      return { width: this.tagName === 'TH' ? each + rows : 0, height: 'filterRoom' in this.dataset ? rows * each : 0, x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, toJSON: () => ({}) };
     });
     await show([row('A'), row('B1'), row('C')], 0);
     const table = screen.getByTestId('leave-entitlement-overview-table'), count = screen.getByTestId('leave-entitlement-filter-count');
+    const room = document.querySelector<HTMLElement>('[data-filter-room]')!;
     expect(widths()).toEqual(Array(9).fill(''));
     expect(count.textContent).toBe('Showing 3 of 3 leave types');
     search('b1');
     expect(widths(), 'measured with all three rows').toEqual(Array(9).fill('103px'));
-    expect(table.style.width).toBe('927px');
+    expect([table.style.width, room.style.minHeight]).toEqual(['927px', '300px']);
     expect(count.textContent).toBe('Showing 1 of 3 leave types');
     search('nothing here');
     expect(widths()).toEqual(Array(9).fill('103px'));
     each = 50;
     act(() => { window.dispatchEvent(new Event('resize')); });
     expect(widths()).toEqual(Array(9).fill('53px'));
+    expect(room.style.minHeight).toBe('150px');
     expect(document.querySelectorAll('tr[data-filter-row]:not([hidden])')).toHaveLength(0);
     search('');
     expect(widths()).toEqual(Array(9).fill(''));
-    expect([table.style.width, table.style.tableLayout]).toEqual(['', '']);
+    expect([table.style.width, table.style.tableLayout, room.style.minHeight]).toEqual(['', '', '']);
     expect(document.querySelectorAll('tr[data-filter-row]:not([hidden])')).toHaveLength(3);
   });
 });

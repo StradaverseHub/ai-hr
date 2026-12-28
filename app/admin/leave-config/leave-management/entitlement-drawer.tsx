@@ -68,20 +68,25 @@ export function OverviewFilters({
         heading.hidden = !groups.has(heading.dataset.groupHeading ?? '');
       }
     };
-    if (!filtered) { keepColumns(table, null); show(true); return; }
-    // 639fc85c: a column is as wide as its widest row, so the headings would slide with every letter typed. While a search or
-    // a filter hides rows, each column keeps the width it has with all of them. Measured again when the window changes size;
-    // the rows come and go within one step, before anything is drawn.
+    // 639fc85c: a column is as wide as its widest row, so the headings would slide with every letter typed; and a page that
+    // gets shorter loses its scroll bar, which moves whatever stands at the right, or is scrolled back by the browser. While
+    // a search or a filter hides rows, each column keeps the width and the page the height it has with all of them. Measured
+    // again for new rows and when the window changes size; the rows come and go within one step, before anything is drawn.
+    const room = table.closest<HTMLElement>('[data-filter-room]');
+    const release = () => { keepColumns(table, null); if (room) room.style.minHeight = ''; };
+    if (!filtered) { release(); show(true); return; }
     const hold = () => {
-      keepColumns(table, null);
+      release();
       show(true);
-      keepColumns(table, [...table.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().width));
+      const widths = [...table.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().width), height = room?.getBoundingClientRect().height ?? 0;
+      keepColumns(table, widths);
+      if (room && height > 0) room.style.minHeight = `${height}px`;
       show(false);
     };
-    if (table.style.width) show(false); else hold();
+    hold();
     window.addEventListener('resize', hold);
-    return () => window.removeEventListener('resize', hold);
-  }, [tableId, visibleKey, filtered]);
+    return () => { window.removeEventListener('resize', hold); release(); };
+  }, [tableId, visibleKey, filtered, rows]);
   const counts = { shown: visible.size, total: rows.length };
 
   return (

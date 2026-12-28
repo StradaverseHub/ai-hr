@@ -264,7 +264,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
               <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : reportView} watchViews loadingLabel={t('loading')}>
                 {tab === 'entitlement' ? (
                   overview && (
-                    <div className="space-y-3">
+                    // 639fc85c: `data-filter-room` keeps its height while a search hides rows (OverviewFilters).
+                    <div className="space-y-3" data-filter-room="">
                       {details && !details.open && (
                         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
                           {t('details.closedNote', { year: overview.selectedYear })}

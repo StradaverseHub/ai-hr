@@ -197,7 +197,7 @@ describe('639fc85c the employee\'s own leave types', () => {
   it('keeps what someone who has left holds, and drops what a rule no longer gives them', async () => {
     await ledger(who.chong, 'A12', 'accrual', '9', LAST_JAN);
     expect((await listed(who.chong)).codes).toContain('A01');
-    await owner.db.update(schema.employment).set({ terminatedOn: `${YEAR - 1}-06-30`, status: 'terminated' }).where(eq(schema.employment.id, who.chong));
+    await owner.db.update(schema.employment).set({ terminatedOn: `${YEAR - 1}-06-30` }).where(eq(schema.employment.id, who.chong));
     const { codes, notCovered } = await listed(who.chong);
     // A rule asks whether they are still employed; the only table and the default table do not. A12 still holds 9 days.
     expect(codes).not.toContain('A01');
