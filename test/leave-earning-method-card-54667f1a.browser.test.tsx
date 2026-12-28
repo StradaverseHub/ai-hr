@@ -140,13 +140,21 @@ describe('54667f1a · the form holds still', () => {
     expect(document.activeElement).toBe(trigger());
     const top = warning.getBoundingClientRect().top - main.getBoundingClientRect().top;
     const now = places(main);
-    const above = (list: Place[]) => list.filter((p, i) => before[i]!.at[1]! < top && before[i]!.el !== box);
+    // What holds the box grows with it, and the Save bar stands at the foot of the window wherever the page is.
+    const counts = (i: number) => !before[i]!.el.contains(box) && !before[i]!.el.closest('[data-testid="tab-save-bar"]');
+    const above = (list: Place[]) => list.filter((_, i) => counts(i) && before[i]!.at[1]! < top);
     expect(above(before).length).toBeGreaterThan(4);
     expect(moved(above(before), above(now)), 'above the warning').toEqual([]);
     // Everything in the box stands above it.
     for (const p of now.filter((q) => box.contains(q.el) && q.el !== box)) expect(p.at[1]! + p.at[3]!, p.what).toBeLessThanOrEqual(top + 0.5);
-    const drop = now.map((p, i) => half(p.at[1]! - before[i]!.at[1]!)).filter((d, i) => before[i]!.at[1]! >= top);
-    expect(new Set(drop).size, 'what is under it moves as one').toBeLessThanOrEqual(1);
+    // The rounding box of the same form stands under it and moves down as one. Beside it, on a wide screen, nothing has to move.
+    const form = box.closest('form')!;
+    const drops = now.flatMap((p, i) => (counts(i) && before[i]!.at[1]! >= top ? [{ own: form.contains(p.el), by: p.at[1]! - before[i]!.at[1]! }] : []));
+    const own = drops.filter((d) => d.own).map((d) => d.by);
+    expect(own.length, 'the rounding box').toBeGreaterThan(0);
+    expect(Math.min(...own)).toBeGreaterThan(20);
+    expect(Math.max(...own) - Math.min(...own), 'as one').toBeLessThanOrEqual(1);
+    for (const d of drops) expect([d.by >= -0.5, d.by <= Math.max(...own) + 0.5]).toEqual([true, true]);
     expect([overruns(box), overruns(main)]).toEqual([[], []]);
     // The tick and the other method change its words' place in nothing.
     await act(async () => { warning.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
