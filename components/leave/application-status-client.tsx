@@ -86,9 +86,9 @@ function FilterForm({ path, values, size, companies, departments, leaveTypes, st
   const pair = (key: 'applied' | 'leave', from: 'appliedFrom' | 'from', to: 'appliedTo' | 'to') => (
     <fieldset className={field}>
       <legend className={label}>{t(`filter.${key}`)}</legend>
-      <div className="grid grid-cols-2 gap-2 [&_[data-date-field]]:min-w-0">
-        <DateField name={from} label={t('filter.fromLabel', { field: t(`filter.${key}`) })} emptyText={t('filter.from')} defaultValue={values[from]} className={`${inputCls} px-2.5`} />
-        <DateField name={to} label={t('filter.toLabel', { field: t(`filter.${key}`) })} emptyText={t('filter.to')} defaultValue={values[to]} className={`${inputCls} px-2.5`} />
+      <div className="grid grid-cols-2 gap-1.5 [&_[data-date-field]]:min-w-0 [&_[data-date-field]]:gap-1">
+        <DateField name={from} label={t('filter.fromLabel', { field: t(`filter.${key}`) })} emptyText={t('filter.from')} defaultValue={values[from]} className={`${inputCls} px-2`} />
+        <DateField name={to} label={t('filter.toLabel', { field: t(`filter.${key}`) })} emptyText={t('filter.to')} defaultValue={values[to]} className={`${inputCls} px-2`} />
       </div>
     </fieldset>
   );
@@ -111,7 +111,8 @@ function FilterForm({ path, values, size, companies, departments, leaveTypes, st
       className="@container"
     >
       {size !== null && <input type="hidden" name="size" value={size} />}
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 @xl:grid-cols-2 @min-[62rem]:grid-cols-[repeat(2,minmax(0,1fr))_repeat(2,minmax(0,1.25fr))]">
+      {/* Two rows of four from a 1280 screen up: the date columns are the widest, so that both dates of a range show whole. */}
+      <div className="grid grid-cols-1 gap-x-3 gap-y-3 @xl:grid-cols-2 @min-[58rem]:grid-cols-[minmax(0,1.33fr)_minmax(0,1fr)_repeat(2,minmax(0,1.5fr))]">
         <label className={field}>
           <span className={label}>{t('filter.employee')}</span>
           <input name="q" type="search" maxLength={100} defaultValue={values.q} placeholder={t('filter.employeePlaceholder')} className={inputCls} />

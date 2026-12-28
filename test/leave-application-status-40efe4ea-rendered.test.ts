@@ -202,6 +202,18 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await shot(page, `${size}-4-cancellation-panel`);
     await page.context().close();
   }
+  // Chosen dates show whole, and the fields stand as in the approved picture: two rows of four on a laptop.
+  for (const [size, viewport] of Object.entries(SIZES)) {
+    const page = await as(hr, viewport);
+    await open(page, '?appliedFrom=2026-11-28&appliedTo=2027-12-30&from=2026-11-28&to=2027-12-30');
+    checks[`${size} dates`] = await page.locator('[data-testid="application-status-filter"] [data-date-display]').evaluateAll((els) => els.map((el) => [el.textContent, el.scrollWidth <= el.clientWidth]));
+    checks[`${size} rows of fields`] = await page.getByTestId('application-status-filter').evaluate((el) => new Set([...el.querySelectorAll(':scope > div:first-of-type > *')].map((f) => Math.round(f.getBoundingClientRect().top))).size);
+    await shot(page, `${size}-5-dates`);
+    save();
+    expect(checks[`${size} dates`], size).toEqual([['28-Nov-2026', true], ['30-Dec-2027', true], ['28-Nov-2026', true], ['30-Dec-2027', true]]);
+    expect(checks[`${size} rows of fields`], size).toBe(size === 'phone' ? 8 : 2);
+    await page.context().close();
+  }
   checks.sent = sent;
   save();
   expect(sent.filter((r) => r.includes(' action') || r.includes('/leave')), 'nothing HR did sent anything but a read').toEqual([]);

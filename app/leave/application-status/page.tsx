@@ -122,7 +122,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
           </div>
         </div>
         {rows.length > 0 && (
-          <StackedTable label={t('title')} wrapHeadings tableClassName="@max-3xl:[overflow-wrap:anywhere]">
+          <StackedTable label={t('title')} wrapHeadings tableClassName="@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]">
             <StackedHead>
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
