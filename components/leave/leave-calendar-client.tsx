@@ -233,8 +233,8 @@ function ChosenPeople({ query, people }: { query: LeaveCalendarQuery; people: Le
           </li>
         ))}
       </ul>
-      {/* On a phone it takes two lines, and is never narrower than its longest word. */}
-      <button type="button" onClick={() => change(query, () => ({ people: [] }))} className="h-8 shrink-0 rounded-md px-2 text-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-min max-sm:max-w-28 max-sm:px-0 max-sm:text-right max-sm:leading-5">{t('showEveryone')}</button>
+      {/* On a phone it takes two lines, and is never narrower than its longest word. The words say so themselves: a phone gives every button its own least width (app/globals.css). */}
+      <button type="button" onClick={() => change(query, () => ({ people: [] }))} className="h-8 shrink-0 rounded-md px-2 text-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:px-0 max-sm:text-right max-sm:leading-5"><span className="max-sm:block max-sm:min-w-min max-sm:max-w-28">{t('showEveryone')}</span></button>
     </div>
   );
 }
