@@ -15528,7 +15528,7 @@
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
         "orgChart": "Everyone can open it. You see yourself; line managers and heads of department also see their reports; HR administrators see the [[legalEntity.otherLower]] they administer.",
         "employeeMasterReports": "Needs a report permission. Without one, the reports refuse to run.",
-        "apiBuilder": "Needs the permission to see API Builder (Roles and User Groups) in the [[legalEntity.otherLower]] concerned; nobody has it at installation. Setting up and running need the permission to set up and run API Builder, and approving needs the permission to approve API Builder actions, in every [[legalEntity.oneLower]] of the action."
+        "apiBuilder": "Needs the permission to see API Builder (Roles and User Groups) in the [[legalEntity.otherLower]] concerned; by default HR administrators and System administrators. Setting up and running need the permission to set up and run API Builder, and approving needs the permission to approve API Builder actions, in every [[legalEntity.oneLower]] of the action."
       },
       "scopedTo": "Scoped to {company} and its sub-[[legalEntity.otherLower]]",
       "screen": {
@@ -38007,8 +38007,8 @@
         "probation": "Configure Probation for all entitled [[legalEntity.otherLower]]. Customer-wide.",
         "supportTickets": "Read, reply to, assign and close the support tickets of the chosen [[legalEntity.otherLower]] on the Support Desk. HR administrators and System administrators have it by default.",
         "workforceInsights": "Open a team's efficiency page in AI Centre, which compares its people as a group with its agents, and set its standard times. For the whole group. Only System administrators have it by default.",
-        "apiBuilder": "View: see the connections, actions and run history of the chosen [[legalEntity.otherLower]]. Add, Edit and Delete: set up connections and their sign-in secrets, build actions, send tests and start runs. Nobody has it by default.",
-        "apiBuilderApproval": "Approve or reject an action before it can send real employee data. The approver is never the person who asked or who last changed the action. Nobody has it by default."
+        "apiBuilder": "View: see the connections, actions and run history of the chosen [[legalEntity.otherLower]]. Add, Edit and Delete: set up connections and their sign-in secrets, build actions, send tests and start runs. HR administrators and System administrators have it by default.",
+        "apiBuilderApproval": "Approve or reject an action before it can send real employee data. The approver is never the person who asked or who last changed the action. HR administrators and System administrators have it by default."
       }
     },
     "members": {

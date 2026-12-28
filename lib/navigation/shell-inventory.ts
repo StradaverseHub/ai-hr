@@ -341,7 +341,8 @@ const SYSTEM_SETTINGS_NODE: CollapsibleGroupItem = {
     { href: '/admin/settings/email', labelKey: 'identityEmail', icon: Mail, identityEmailOnly: true },
     { href: '/admin/settings/email-templates', labelKey: 'emailTemplates', icon: Mail, adminOnly: true },
     // Board 4972accf — API Builder: sends employee data to another system after a second person approves. Offered to
-    // whoever holds "View API actions" in any company (an administrator or not; nobody at installation); the pages and
+    // whoever holds "View API actions" in any company (System and HR Administrators from installation, board 55958aa0,
+    // or anyone granted it in Roles); the pages and
     // every write check the permission again. Not adminOnly: the resolver decides it by API_BUILDER_HREF.
     { href: '/admin/settings/api-builder', labelKey: 'apiBuilder', icon: Cable },
     // 3f44a539 / 4a8a4fff — existing destinations, relocated from the flat Administration menu.

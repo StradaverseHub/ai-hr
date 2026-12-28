@@ -881,6 +881,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14170,when:1795495010770,tag:'10770_movement_replace_postings'},
  // 28 Dec 2026 (board b0cdd1da stage 1, 10780, PROVISIONAL) — OT Claimable Condition: overtime_claim_template, its versions and their salary range, and overtime_claim_decision, with their rules, guards and readers. Additive.
  {idx:14180,when:1795495010780,tag:'10780_overtime_claim_condition'},
+ // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
+ {idx:14200,when:1795495010800,tag:'10800_api_builder_administrator_access'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1052,6 +1054,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10760_payroll_txn_submission_cycle_by_hr':'6ebd9de911c003b78c94e52889a7fe5765042b0fe688bf33f9f63babed8e9089',
  '10770_movement_replace_postings':'f0fd2f6db4d8005ab5b8176693b7b0d497b99819326e4e30790056a8bf932d5d',
  '10780_overtime_claim_condition':'819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c',
+ '10800_api_builder_administrator_access':'a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1771,10 +1774,26 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   // The combined release appends nullable columns (5012 adds the staged-import marker to domain_event). Each is
   // present and null on every upgraded row, and only then is a retained event compared without it.
   await assertCombinedReleaseNulls(db,migrationsFolder);
-  expect((await table(db,'public.domain_event')).map(row=>withoutCombinedReleaseNulls('domain_event',row))).toEqual(eventsAfter);
+  const requestedJournal=JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]};
+  // Board 55958aa0 (10800): the three API Builder permissions for every active System administrator and HR administrator
+  // group, and per customer that received them one system event and a new access configuration revision.
+  const includesApiBuilderAdmins=requestedJournal.entries.some(row=>row.tag==='10800_api_builder_administrator_access');
+  const apiBuilderHolders=includesApiBuilderAdmins?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
+  const apiBuilderTenants=[...new Set(apiBuilderHolders.map(row=>String(row.tenant_id)))].sort();
+  const apiBuilderCapabilities=['integration.api_view','integration.api_manage','integration.api_approve'];
+  const finalEvents=(await table(db,'public.domain_event')).map(row=>withoutCombinedReleaseNulls('domain_event',row));
+  expect(finalEvents.filter(row=>eventsAfter.some(prior=>prior.id===row.id))).toEqual(eventsAfter);
+  const apiBuilderEvents=finalEvents.filter(row=>!eventsAfter.some(prior=>prior.id===row.id));
+  expect(apiBuilderEvents.map(row=>String(row.tenant_id)).sort()).toEqual(apiBuilderTenants);
+  for(const event of apiBuilderEvents){
+   const roles=[...new Set(apiBuilderHolders.filter(row=>row.tenant_id===event.tenant_id).map(row=>String(row.legacy_key)))].sort();
+   expect(event).toMatchObject({aggregate_type:'access-configuration',aggregate_id:event.tenant_id,event_type:'access-configuration.api-builder-administrators-granted',actor_type:'system',actor_id:null,subject_employment_id:null});
+   expect(event.payload).toEqual({capabilityIds:apiBuilderCapabilities,roles,scope:'all-companies',board:'55958aa0',migration:'10800_api_builder_administrator_access'});
+   expect(Date.parse(String(event.occurred_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));
+  }
+  const apiBuilderEventsRaw=([...await db.client`select * from domain_event order by id`] as Row[]).filter(row=>apiBuilderEvents.some(event=>event.id===row.id));
   const finalGroups=await table(db,'public.access_group_grant'),movementGrants=newRows(groupAfter,finalGroups);
   expect(ordered(finalGroups.filter(row=>groupAfter.some(prior=>prior.id===row.id)))).toEqual(ordered(groupAfter));
-  const requestedJournal=JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]};
   const includesMovement=requestedJournal.entries.some(row=>row.tag==='5773_movement_payroll_protection_and_delete');
   const movementHolders=includesMovement?groups.filter(row=>row.legacy_key==='system_administrator'&&row.retired_at===null):[];
   // Board 132ddc4b (10150): "Answer support tickets" for every active System administrator and HR administrator group.
@@ -1782,11 +1801,12 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   const supportHolders=includesSupportAnswer?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
   // AI-native P1-7 (10280): "Workforce insights" is added with no holders; no group grant appears.
   const includesInsights=requestedJournal.entries.some(row=>row.tag==='10280_ai_team_efficiency');
-  // Board 4972accf (10660): the three API Builder permissions are added with no holders; no group grant appears.
+  // Board 4972accf (10660): the three API Builder permissions are added with no holders; 10800 (above) then grants them.
   const includesApiBuilder=requestedJournal.entries.some(row=>row.tag==='10660_api_builder');
   expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered([
    ...movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null})),
-   ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null}))]));
+   ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null})),
+   ...apiBuilderHolders.flatMap(group=>apiBuilderCapabilities.map(capability_id=>({tenant_id:group.tenant_id,group_id:group.id,capability_id,company_id:null,retired_at:null})))]));
   for(const grant of movementGrants){expect(String(grant.id)).toMatch(/^[0-9a-f-]{36}$/);expect(Date.parse(String(grant.created_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));}
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='support.ticket.answer')).toEqual(includesSupportAnswer?[{id:'support.ticket.answer',scope:'company',supported:true,bindings:[{owner:'app.support_desk_company_ids',operation:'read-answer'},{owner:'app.support_ticket_answerers',operation:'assign-notify'},{owner:'app/support/desk/page.tsx',operation:'page'}]}]:[]);
@@ -1796,8 +1816,21 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
    {id:'integration.api_manage',scope:'company',supported:true,bindings:[{owner:'app.api_builder_company_ids',operation:'write'},{owner:'app.api_connection_secret_put',operation:'seal'},{owner:'app.api_connection_secrets',operation:'unseal'},{owner:'core/api-builder/run.ts',operation:'run'}]},
    {id:'integration.api_view',scope:'company',supported:true,bindings:[{owner:'app.api_builder_company_ids',operation:'read'},{owner:'app/admin/settings/api-builder/page.tsx',operation:'page'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
-  expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
-  return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};
+  // Outside 10800's customers the configuration and the profile write generation are exactly as the probation phase left
+  // them; each 10800 customer has a new revision (moving its generation once). The witness then carries the final row.
+  const finalConfigs=await table(db,'public.access_configuration'),finalGenerations=await table(db,'app.access_profile_write_generation');
+  expect(finalConfigs).toHaveLength(configsAfter.length);expect(finalGenerations).toHaveLength(generationsAfter.length);
+  const revised=(tenantId:unknown)=>apiBuilderTenants.includes(String(tenantId))&&configsAfter.some(row=>row.tenant_id===tenantId);
+  for(const after of configsAfter){
+   const final=finalConfigs.find(row=>row.tenant_id===after.tenant_id)!;
+   if(!revised(after.tenant_id)){expect(final).toEqual(after);continue;}
+   expect(final).toEqual({...after,revision:final.revision,updated_at:final.updated_at});expect(final.revision).not.toBe(after.revision);
+   expect(Date.parse(String(final.updated_at))).toBeGreaterThanOrEqual(Date.parse(String(movementClock.at)));
+  }
+  for(const after of generationsAfter)expect(finalGenerations.find(row=>row.tenant_id===after.tenant_id)).toEqual({...after,generation:Number(after.generation)+(revised(after.tenant_id)?1:0)});
+  const finalPair=(rows:Row[])=>({before,after}:{before:Row;after:Row})=>({before,after:rows.find(row=>row.tenant_id===after.tenant_id)!});
+  return {events:[...events,...apiBuilderEvents],eventsRaw:[...eventsRaw.filter(row=>events.some(event=>event.id===row.id)),...apiBuilderEventsRaw],grants:[...grants,...movementGrants],overrides,
+   configurations:configurations.map(finalPair(finalConfigs)),generations:generationPairs.map(finalPair(finalGenerations)),leaveCycles};
  }finally{rmSync(folder,{recursive:true,force:true});}
 }
 /** Remove ONLY exact independently validated new rows, or restore ONLY exact independently
@@ -1826,7 +1859,14 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
   if(witness){
    const additions=tableName==='domain_event'||tableName==='audit'?witness.events:tableName==='access_group_grant'?witness.grants:tableName==='access_user_override'?witness.overrides:[];
    const added=additions.find(value=>value.id===row.id);
-   if(added){const raw=witness.eventsRaw.find(value=>value.id===row.id);expect([canonical(added),...(raw?[canonical(raw)]:[])]).toContain(canonical(normalized));return [];}
+   if(added){
+    const raw=witness.eventsRaw.find(value=>value.id===row.id);
+    // A fixture may capture only its original columns (captureTenantUpgradeRows), while a row added in the final phase
+    // (10800's events) carries every current column: it is then compared on exactly the fixture's columns, each of which
+    // the validated row must have.
+    const project=(value:Row)=>Object.keys(normalized).every(key=>Object.hasOwn(value,key))?[canonical(Object.fromEntries(Object.keys(normalized).map(key=>[key,value[key]])))]:[];
+    expect([canonical(added),...(raw?[canonical(raw)]:[]),...project(added),...(raw?project(raw):[])]).toContain(canonical(normalized));return [];
+   }
    const pairs=name==='app.access_profile_write_generation'?witness.generations:tableName==='access_configuration'?witness.configurations:[];
    const pair=pairs.find(value=>value.after.tenant_id===row.tenant_id);
    if(pair){

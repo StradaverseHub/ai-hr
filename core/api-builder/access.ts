@@ -7,7 +7,8 @@ import type { SessionContext, Tx } from '../../db/client';
 /**
  * Board 4972accf (API Builder, stage 1) — who may do what, and the digests an approval binds.
  *
- * Three company-scoped permissions (migration 10660), held by nobody until an administrator grants them in Roles:
+ * Three company-scoped permissions (migration 10660). Since 10800 (board 55958aa0) the System Administrators (every
+ * company) and HR Administrators (their role's companies) roles hold all three; anyone else is granted them in Roles:
  *  - integration.api_view     see connections, actions, approvals and run history;
  *  - integration.api_manage   create and change them, set sign-in secrets, Test token, Send test, ask for approval and
  *                             Run now;
