@@ -1,6 +1,6 @@
 /**
  * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE: the checks a leave type's policy is read against before it is offered to
- * employees and processed. Pure, so the Leave Policy tab, the activation guard in `archiveLeaveType` and the tests
+ * employees and processed. Pure, so the Review & Activate page, the activation guard in `archiveLeaveType` and the tests
  * read one definition.
  *
  * TWO KINDS OF FINDING, and the split is deliberately conservative:
@@ -138,7 +138,7 @@ function appliedMinDays(r: LeavePolicyRuleFacts): number | null {
   return Number.isFinite(min) && min > 0 ? min : null;
 }
 
-/** Every finding for the Review & Activate step: the blocking ones first, then the warnings. */
+/** Every finding for the Review & Activate page: the blocking ones first, then the warnings. */
 export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicyTableFacts): LeavePolicyFinding[] {
   const out = leavePolicyBlockingFindings(r);
   if (r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
@@ -235,7 +235,7 @@ const BLOCKING_TEXT_EN: Partial<Record<LeavePolicyFinding['code'], string>> = {
   eventDaysMissing: 'the Event / Lifetime Quota cycle has no days per event',
   roundingInvalid: 'the custom rounding table has an error',
   entitlementRoundingInvalid: 'the custom entitlement rounding table has an error',
-  earnedMethodNotAnnual: 'Earned Accrual applies only to your Annual Leave; choose an entitlement-based earning method',
+  earnedMethodNotAnnual: 'Earned Accrual applies only to Annual Leave; choose an entitlement-based earning method',
   minDaysAboveMaxConsecutive: '“Maximum consecutive leave” cannot be less than “Minimum days per application”',
 };
 
@@ -245,7 +245,7 @@ export class LeavePolicyActivationError extends Error {
     super(
       `This leave type cannot be made active yet: ${findings
         .map((f) => BLOCKING_TEXT_EN[f.code] ?? f.code)
-        .join('; ')}. Fix it on the Leave Policy tab (Review & Activate), then make it active.`,
+        .join('; ')}. Fix it, then make it active on Review & Activate.`,
     );
     this.name = 'LeavePolicyActivationError';
   }

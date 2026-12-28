@@ -3656,7 +3656,7 @@ async function resolveAnnualLeaveSwitch(
     const others = await otherActiveAnnualLeaveNames(tx, tenantId, row.id);
     if (others.length > 0) {
       throw new LeaveTypeRuleError(
-        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “This is our Annual Leave” on ${others.join(', ')} first.`,
+        `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “Annual Leave” on ${others.join(', ')} first.`,
       );
     }
     return { roleSet: { role: 'annual' as const }, roleBefore, roleAfter: 'annual' };
@@ -3664,7 +3664,7 @@ async function resolveAnnualLeaveSwitch(
   if (roleBefore !== 'annual') {
     if ((roleBefore == null || roleBefore === '') && isEarnedAccrualType(row)) {
       throw new LeaveTypeRuleError(
-        `${row.name} is recognised as Annual Leave by its code ${row.code}, so “This is our Annual Leave” cannot be switched off on it.`,
+        `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
       );
     }
     return unchanged;
@@ -3674,12 +3674,12 @@ async function resolveAnnualLeaveSwitch(
   // seeded ANNUAL received its role from migration 0387 has exactly this shape.
   if (isEarnedAccrualType({ role: null, code: row.code })) {
     throw new LeaveTypeRuleError(
-      `${row.name} is recognised as Annual Leave by its code ${row.code}, so “This is our Annual Leave” cannot be switched off on it.`,
+      `${row.name} is recognised as Annual Leave by its code ${row.code}, so “Annual Leave” cannot be switched off on it.`,
     );
   }
   if (isEarnedMethod(accrualMethodAfter)) {
     throw new LeaveTypeRuleError(
-      `${row.name} earns its days through Earned Accrual, which applies only to Annual Leave. Change its earning method first, then switch off “This is our Annual Leave”.`,
+      `${row.name} earns its days through Earned Accrual, which applies only to Annual Leave. Change its earning method first, then switch off “Annual Leave”.`,
     );
   }
   return { roleSet: { role: null }, roleBefore, roleAfter: null };
@@ -3947,7 +3947,7 @@ export async function updateLeaveType(
     // untouched), mirroring allowNegativeBalance — its own sub-form posts `allowUpl=1`. false = today's
     // behaviour. Enforced at requestLeave/editLeaveRequest, settled at approval + payroll.
     allowUnpaidLeave?: boolean;
-    /** r299 (3de1453a) — "This is our Annual Leave". OWN tri-state: undefined ⇒ `role` untouched; true ⇒
+    /** r299 (3de1453a) — the "Annual Leave" switch. OWN tri-state: undefined ⇒ `role` untouched; true ⇒
      *  role 'annual'; false ⇒ cleared only when it is 'annual'. Every refusal is in
      *  `resolveAnnualLeaveSwitch`; the before/after role rides this service's `leave-type.updated` event. */
     isAnnualLeave?: boolean;
@@ -4997,7 +4997,7 @@ export async function setLeaveTypeRules(
     entitlementRoundingBands?: RoundingBand[] | null;
     maxBalanceDays?: number | null;
     /**
-     * r299 (3de1453a) — "This is our Annual Leave", posted by the Earning Method form it sits on. Same
+     * r299 (3de1453a) — the "Annual Leave" switch, posted by the Earning Method form it sits on. Same
      * tri-state and the same refusals as `updateLeaveType`'s field of that name (`resolveAnnualLeaveSwitch`
      * is shared). It is here so that switching it on and choosing Monthly Accrual is ONE save, applied in
      * ONE transaction: the earned-method refusal below is judged against the role this save WRITES.
@@ -5263,7 +5263,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {
