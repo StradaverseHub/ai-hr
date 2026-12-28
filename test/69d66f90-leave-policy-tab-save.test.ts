@@ -24,6 +24,9 @@
  *   · overlapping entitlement tables do not refuse an Application Rules save;
  *   · a forged post of the new tab by someone who is not an HR administrator writes nothing.
  *
+ * df384f3d: the Application Fields card posts the Reason setting and the reasons employees can choose, in the place of
+ * "Employee Remark required" (its own cases: test/leave-type-reasons-df384f3d-actions.test.ts).
+ *
  * Mocks and helpers copied from test/3ac01b97-leave-type-tab-save.test.ts. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -72,6 +75,8 @@ import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/acti
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
+/** An active leave reason: a leave type is Required only with one ticked. */
+let reasonId: string;
 const ctx = (): SessionContext => adminCtx(b);
 const code = () => `FIC_${randomUUID().slice(0, 8).toUpperCase().replace(/-/g, '')}`;
 const typeCard = (id: string, name: string, entries: [string, string][]): LeaveTypeTabCard => ({
@@ -95,7 +100,7 @@ const cards = {
   backdating: (id: string, n: string, days: string) => typeCard(id, n, [['backdating', '1'], ['backdatingLimitDays', days]]),
   minAdvance: (id: string, n: string) => typeCard(id, n, [['minAdvance', '1'], ['minAdvanceDays', '2'], ['minAdvanceDayType', 'calendar_days']]),
   applicationFields: (id: string, n: string) =>
-    typeCard(id, n, [['applicationFields', '1'], ['requiresDocumentValue', 'required'], ['employeeRemarkRequiredValue', 'required']]),
+    typeCard(id, n, [['applicationFields', '1'], ['requiresDocumentValue', 'required'], ['leaveReasonSetting', 'required'], ['leaveTypeReasonIds', reasonId]]),
   yearLimit: (id: string, n: string) =>
     typeCard(id, n, [['applicationLimits', '1'], ['maxDaysPerLeaveYearMode', 'limited'], ['maxDaysPerLeaveYear', '10'], ['maxDaysPeriod', 'leave_year']]),
   duplicatePolicy: (id: string, n: string) => typeCard(id, n, [['duplicatePolicy', '1'], ['duplicatePolicyValue', 'restrict_same']]),
@@ -130,7 +135,7 @@ const POLICY_COLUMNS = [
 ];
 const APPLICATION_COLUMNS = [
   'min_advance_days', 'min_advance_day_type', 'backdating_limit_days', 'counting', 'day_type_inclusion', 'requires_document',
-  'employee_remark_required', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
+  'employee_remark_required', 'reason_shown', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
   'min_days_per_application', 'max_consecutive_days', 'max_consecutive_unit', 'max_days_per_leave_year', 'max_days_period', 'override_rules',
   'duplicate_application_policy', 'employee_cancel_approved', 'cancel_notice_days', 'cancel_auto_approve', 'cancel_notify',
 ];
@@ -165,6 +170,7 @@ afterAll(closeAll);
 beforeEach(async () => {
   await resetDb();
   b = await seedBase();
+  [{ id: reasonId }] = await owner.db.insert(schema.leaveReason).values({ tenantId: b.tenantId, name: 'Fictional family matter' }).returning({ id: schema.leaveReason.id });
   state.session = ctx();
 });
 

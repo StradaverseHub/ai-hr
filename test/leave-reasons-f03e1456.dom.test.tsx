@@ -9,7 +9,7 @@
  *  §D Deactivate asks first and names the reason; Activate posts straight away. Each posts the row's id and the
  *     state it is moving to.
  *  §E the form field: today's typed box while the tenant has no active reason; otherwise a drop-down of them with
- *     "No reason" first. On the edit form the recorded wording is selected when it is an active reason, and shown
+ *     "No reason" first, closed on "Choose a reason" (df384f3d). On the edit form the recorded wording is selected when it is an active reason, and shown
  *     as kept (value `keep`) when it is not.
  *  §F lib/leave-reason-form.ts reads the two shapes the field posts.
  *  §G all six locales render the page's own strings rather than message keys.
@@ -29,7 +29,7 @@ import zh from '../messages/zh.json';
 
 import { LeaveReasonsManager, type LeaveReasonsManagerRow } from '../components/leave/leave-reasons-manager';
 import { LeaveReasonField } from '../components/leave/leave-reason-field';
-import { KEEP_LEAVE_REASON, leaveReasonFromForm } from '../lib/leave-reason-form';
+import { KEEP_LEAVE_REASON, NO_LEAVE_REASON, leaveReasonFromForm } from '../lib/leave-reason-form';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -174,14 +174,16 @@ describe('§E the application form field', () => {
     expect((edit.querySelector('input[name="reason"]') as HTMLInputElement).value).toBe('Typed earlier');
   });
 
-  it('is a drop-down of the active reasons, No reason first and selected, on the apply form', () => {
+  it('is a drop-down of the active reasons, No reason first, on the apply form; nothing is chosen until the employee does', () => {
     const form = renderField({ reasons: ACTIVE });
     expect(form.querySelector('input[name="reason"]')).toBeNull();
     const select = form.querySelector('select[name="leaveReasonId"]') as HTMLSelectElement;
     expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
-      ['', 'No reason'], ['r-family', 'Family matters'], ['r-medical', 'Medical appointment'],
+      ['', 'Choose a reason'], [NO_LEAVE_REASON, 'No reason'], ['r-family', 'Family matters'], ['r-medical', 'Medical appointment'],
     ]);
+    expect(select.options[0].hidden, 'the first line is what the closed box says, not a choice').toBe(true);
     expect(select.value).toBe('');
+    expect(select.required).toBe(false);
   });
 
   it('on the edit form selects the recorded reason when it is active, and keeps any other wording', () => {
@@ -196,7 +198,7 @@ describe('§E the application form field', () => {
     expect(s2.selectedOptions[0].textContent).toBe('fam. trip (kept)');
 
     const none = renderField({ reasons: ACTIVE, current: { reason: null } });
-    expect((none.querySelector('select') as HTMLSelectElement).value).toBe('');
+    expect((none.querySelector('select') as HTMLSelectElement).selectedOptions[0].textContent).toBe('No reason');
   });
 });
 
@@ -205,6 +207,7 @@ describe('§F the posted shapes', () => {
   it('reads a listed reason, no reason, keep, or the typed box; always for a form that offers the list', () => {
     expect(leaveReasonFromForm(fd([['leaveReasonId', 'r-family']]))).toEqual({ leaveReasonId: 'r-family', listedReasonOnly: true });
     expect(leaveReasonFromForm(fd([['leaveReasonId', '']]))).toEqual({ listedReasonOnly: true });
+    expect(leaveReasonFromForm(fd([['leaveReasonId', NO_LEAVE_REASON]]))).toEqual({ listedReasonOnly: true });
     expect(leaveReasonFromForm(fd([['leaveReasonId', KEEP_LEAVE_REASON]]))).toEqual({ keepReason: true, listedReasonOnly: true });
     // The select wins over a stray typed value posted beside it.
     expect(leaveReasonFromForm(fd([['leaveReasonId', 'r-family'], ['reason', 'typed']]))).toEqual({ leaveReasonId: 'r-family', listedReasonOnly: true });

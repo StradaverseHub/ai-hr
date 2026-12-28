@@ -8,7 +8,8 @@
  *     minimum is above 0.5; no field for Emergency Leave.
  *   · Leave Duration Calculation: calendar days or working days, the ticks only for working days, a note when stored
  *     ticks are not applied, read-only once the type has applications, the statutory note for Annual and Sick.
- *   · Application Fields: Required / Optional for the attachment and the reason.
+ *   · Application Fields: Required / Optional for the attachment, and the Reason setting (df384f3d: Required, Optional or
+ *     Not shown; its own cases are in test/leave-type-reasons-df384f3d.dom.test.tsx).
  * Harness copied from test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx (shipping catalogues, onError collected).
  * Fictional data only.
  */
@@ -309,19 +310,21 @@ describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
 });
 
 describe('0a9934e0 stage 1 · Application Fields', () => {
-  it('posts Required / Optional for the attachment and the reason on its own marker', async () => {
+  it('posts Required / Optional for the attachment, and the Reason setting as it stands', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
-    const { view } = mount('en', RULES_TAB, saveTab, { data: typeData({ requiresDocument: false, employeeRemarkRequired: true }) });
+    const reason = { id: '0aaaaaaa-0000-4000-8000-0000000004ac', name: 'Family matter (fictional)', active: true, ticked: true };
+    const { view } = mount('en', RULES_TAB, saveTab, { data: typeData({ requiresDocument: false, employeeRemarkRequired: true, reasonOptions: [reason] }) });
     const card = cardWith(view.container, 'applicationFields');
-    expect((card.querySelector('input[name="employeeRemarkRequiredValue"][value="required"]') as HTMLInputElement).checked).toBe(true);
+    expect((card.querySelector('input[name="leaveReasonSetting"][value="required"]') as HTMLInputElement).checked).toBe(true);
     await user.click(card.querySelector('input[name="requiresDocumentValue"][value="required"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(fieldsOf(saveTab.mock.calls[0][0].cards[0])).toMatchObject({
       applicationFields: '1',
       requiresDocumentValue: 'required',
-      employeeRemarkRequiredValue: 'required',
+      leaveReasonSetting: 'required',
+      leaveTypeReasonIds: reason.id,
     });
   });
 });
