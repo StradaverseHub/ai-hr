@@ -58,7 +58,6 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-const main = () => screen.getByTestId('main');
 const levels = () => document.getElementById('template-levels')!;
 const describeControl = (element: Element) => `${element.tagName.toLowerCase()} ${element.getAttribute('aria-label') ?? element.getAttribute('id') ?? element.textContent?.slice(0, 40)}`;
 type Places = Map<string, readonly number[]>;
@@ -79,9 +78,10 @@ const moved = (before: Places, after: Places) => {
   expect(now.length).toBe(before.size);
   return [...before.entries()].flatMap(([label, was], i) => (now[i]![1].every((n, x) => Math.abs(n - was[x]!) <= 0.5) ? [] : [`${label}: ${was.join(' ')} -> ${now[i]![1].join(' ')}`]));
 };
+/** What is drawn past the edge of the levels' own section. */
 const outside = () => {
-  const edge = main().getBoundingClientRect();
-  return [...main().querySelectorAll('*')].filter((element) => {
+  const edge = levels().getBoundingClientRect();
+  return [...levels().querySelectorAll('*')].filter((element) => {
     const box = element.getBoundingClientRect();
     return box.width > 1 && box.height > 1 && (box.right > edge.right + 1 || box.left < edge.left - 1);
   }).map(describeControl);
@@ -206,6 +206,7 @@ describe('with the keyboard alone', () => {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(postedLevels(save)).toEqual([{ kind: 'manager_manager', employmentId: null, source: 1, mode: 'all_required', sequentialSources: true, alternates: [
-      { kind: 'specific_employee', employmentId: id(21), source: 2 }, { kind: 'specific_employee', employmentId: id(20), source: 3 }] }]);
+      // One card, one source; each person in it is asked on their own, in this order (test/leave-approval-level-modes-fda51b37.test.ts).
+      { kind: 'specific_employee', employmentId: id(21), source: 2 }, { kind: 'specific_employee', employmentId: id(20), source: 2 }] }]);
   }, 60_000);
 });
