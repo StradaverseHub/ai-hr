@@ -102,6 +102,7 @@ describe('View Details', () => {
 
   it.each(['Escape', 'Close'])('%s closes it at once, keeps its content until it is gone, and gives the focus back', async (how) => {
     const { rerender } = render(screenWith(AL));
+    const focus = vi.spyOn(document.getElementById(leaveDetailsButtonId(AL))!, 'focus');
     if (how === 'Escape') fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     else fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(push).toHaveBeenCalledExactlyOnceWith(CLOSE, { scroll: false });
@@ -112,6 +113,7 @@ describe('View Details', () => {
     expect(leaving!.isConnected && leaving!.textContent).toContain('Annual records');
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     await waitFor(() => expect(document.activeElement?.id).toBe(leaveDetailsButtonId(AL)));
+    expect(focus.mock.calls, 'and never scrolls the page to it').toEqual([[{ preventScroll: true }]]);
     // The same type opens again.
     rerender(screenWith(AL));
     expect(screen.getByRole('dialog').textContent).toContain('Annual records');

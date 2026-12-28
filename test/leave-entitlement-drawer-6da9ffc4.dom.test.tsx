@@ -221,11 +221,13 @@ describe('6da9ffc4 Details drawer', () => {
     await waitFor(() => expect(document.activeElement?.id).toBe(`leave-entitlement-details-button-${ML}`));
   });
 
-  it('the Close button does the same', async () => {
+  it('the Close button does the same, and never scrolls the page to the row', async () => {
     render(drawer(ML));
+    const focus = vi.spyOn(document.getElementById(`leave-entitlement-details-button-${ML}`)!, 'focus');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(push).toHaveBeenCalledWith(CLOSE, { scroll: false });
     await waitFor(() => expect(document.activeElement?.id).toBe(`leave-entitlement-details-button-${ML}`));
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   it('renders nothing while no leave type is open', () => {
