@@ -7,7 +7,6 @@ import {saveOwnPhotoAction} from './own-photo-action';
 import {getSetting} from '@/core/entitlements';
 import {readProfilePresentationPolicy} from '@/core/profile-edit-policy';
 import Link from 'next/link';
-import {PrivateCaseEntryCard} from '@/components/private-cases/entry-cards';
 import {redirect} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
 import {getSession} from '@/lib/session';
@@ -41,19 +40,18 @@ const MONO_FLUSH='monolith:[&>*]:px-0';
 const MONO_TABLE='monolith:font-mono monolith:text-[13px]';
 const MONO_THEAD='monolith:bg-transparent monolith:font-mono monolith:text-[11px]';
 const MONO_RUN_WORD='monolith:rounded-none monolith:bg-transparent monolith:px-0';
-const MONO_TXT_LINK='monolith:rounded-none monolith:border-x-0 monolith:border-t-0';
 /** My Profile shares Personnel field identities and safe canonical owner projections. Clocking stays on My Attendance. */
 export default async function MePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; month?: string; cycle?: string; asOf?: string; tab?: string; employmentId?:string; profileSeed?:string }>;
+  searchParams: Promise<{ error?: string; asOf?: string; tab?: string; employmentId?:string; profileSeed?:string }>;
 }) {
   const t = await getTranslations('me');
 
   const tp = await getTranslations('people.detail');
   const tRun = await getTranslations('payroll.list.runType'); // Wave 2C — shared run-type labels
   const s = await getSession();
-  const { error, month: spMonth, cycle: spCycle, asOf: spAsOf, tab: spTab, employmentId:requestedEmploymentId, profileSeed:spProfileSeed } = await searchParams;
+  const { error, asOf: spAsOf, tab: spTab, employmentId:requestedEmploymentId, profileSeed:spProfileSeed } = await searchParams;
 
   if (spTab === 'performance') redirect('/me/performance');
 
@@ -82,7 +80,6 @@ export default async function MePage({
   }
 
   const { employmentId } = record;
-  const employments = own;
   const [workspace,facts]=await Promise.all([readOwnProfileWorkspace(s,{employmentId},presentation),readOwnProfileFacts(s,employmentId,presentation)]);
   // AI v2 slice 3 follow-up: a profile change prepared in chat opens the form filled from its own sealed review, which
   // is reopened here as the caller (core/own-profile-edit-seed.ts); the link carries only the review handle.
@@ -93,8 +90,7 @@ export default async function MePage({
   const taxReliefEmploymentIds = payrollOn ? await myTaxReliefEmploymentIds(s) : [];
   const noTaxRelief: TaxReliefResult = { year: Number(todayInKualaLumpur().slice(0, 4)), rows: [], ytd: 0 };
 
-  const [payslips, taxRelief, profileRequests, resignation, myLoans, resignationJourney] = await Promise.all([
-    payrollOn ? myPayslips(s, employments.map((e) => e.employmentId)) : [],
+  const [taxRelief, profileRequests, resignation, myLoans, resignationJourney] = await Promise.all([
     payrollOn ? myTaxRelief(s, taxReliefEmploymentIds) : noTaxRelief,
     myProfileChangeRequests(s,50,presentation),
     tabVisible('Documents')?myResignation(s, employmentId):null,
@@ -124,33 +120,6 @@ export default async function MePage({
   const eaRows = [...eaRowMap.values()].sort(
     (a, b) => a.company.localeCompare(b.company) || b.year.localeCompare(a.year),
   );
-
-  const finalizedPayslips = payslips.filter((p) => p.status === 'closed' && p.released);
-  const payslipMonths = [...new Set(finalizedPayslips.map((p) => p.payPeriod))].sort((a, b) =>
-    a < b ? 1 : a > b ? -1 : 0,
-  );
-  const selectedMonth = spMonth && payslipMonths.includes(spMonth) ? spMonth : payslipMonths[0] ?? '';
-  const monthRows = finalizedPayslips.filter((p) => p.payPeriod === selectedMonth);
-  const cycleKeyOf = (p: { runType: string; runSeq: number }) => `${p.runType}#${p.runSeq}`;
-  const cycleCountByType = monthRows.reduce<Record<string, number>>((acc, p) => {
-    acc[p.runType] = (acc[p.runType] ?? 0) + 1;
-    return acc;
-  }, {});
-  const seenCycleKeys = new Set<string>();
-  const payslipCycles: { key: string; runType: string; runSeq: number }[] = [];
-  for (const p of monthRows) {
-    const key = cycleKeyOf(p);
-    if (seenCycleKeys.has(key)) continue;
-    seenCycleKeys.add(key);
-    payslipCycles.push({ key, runType: p.runType, runSeq: p.runSeq });
-  }
-  const cycleLabelOf = (c: { runType: string; runSeq: number }) =>
-    cycleCountByType[c.runType] > 1
-      ? t('cycleLabel', { runType: tRun(c.runType), seq: c.runSeq })
-      : t('cycleLabelSingle', { runType: tRun(c.runType) });
-  const selectedCycle =
-    spCycle && payslipCycles.some((c) => c.key === spCycle) ? spCycle : payslipCycles[0]?.key ?? '';
-  const displayedPayslips = monthRows.filter((p) => cycleKeyOf(p) === selectedCycle);
 
   const activeTab: MeTabKey = spTab && ME_TAB_SET.has(spTab)
     ? (spTab as MeTabKey)
@@ -202,94 +171,8 @@ export default async function MePage({
         {canSee('compensation','status')&&<ReadField label={tp('status')} value={canSee('compensation','status')&&comp?tp('salaryStatusActive'):null} notSet={notSet} />}
       </ReadCard>}
 
-      {/* r298 — this card, TP1 and My loans are the Payroll pack's; absent (and unread) without Payroll. */}
-      {payrollOn && (
-      <Card className={`overflow-hidden ${MONO_FLUSH}`} data-tour="me-payslips">
-        <SectionHeader title={t('myPayslips')} count={finalizedPayslips.length} className={MONO_ME_SECTION_HEAD} />
-        {payslipMonths.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('noPayslipsYet')}</p>}
-        {payslipMonths.length > 0 && (
-          // Native GET round-trip: `tab=payroll` so the full-document reload lands back on this tab.
-          <form method="get" className="grid grid-cols-1 items-end gap-3 border-b border-border p-4 sm:grid-cols-3">
-            <input type="hidden" name="tab" value="payroll" />
-            <input type="hidden" name="employmentId" value={employmentId} />
-            <Field label={t('selectMonth')}>
-              <select name="month" defaultValue={selectedMonth} className={inputCls}>
-                {payslipMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t('selectCycle')}>
-              <select name="cycle" defaultValue={selectedCycle} className={inputCls}>
-                {payslipCycles.map((cy) => (
-                  <option key={cy.key} value={cy.key}>
-                    {cycleLabelOf(cy)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Button type="submit" size="sm">
-              {t('selectCycle')}
-            </Button>
-          </form>
-        )}
-        <div className="overflow-x-auto">
-          <table className={`w-full text-sm ${MONO_TABLE}`}>
-            <thead className={`bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground ${MONO_THEAD}`}>
-              <tr>
-                <th className="px-4 py-2 font-medium">{t('colPeriod')}</th>
-                <th className="px-4 py-2 font-medium">{t('colCompany')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colGross')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colDeductions')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colNet')}</th>
-                <th className="px-4 py-2 font-medium">{t('colStatus')}</th>
-                <th className="px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {displayedPayslips.map((ps) => (
-                <tr key={ps.id}>
-                  <td className="px-4 py-2.5 font-medium">
-                    <Link href={`/me/payslip/${ps.id}`} className="text-primary hover:underline">
-                      {ps.payPeriod}
-                    </Link>
-                    {ps.runType !== 'regular' && (
-                      <span className={`ml-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 ${MONO_RUN_WORD}`}>
-                        {tRun(ps.runType)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{ps.company}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{rm(ps.gross)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{rm(ps.deductions)}</td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums">{rm(ps.net)}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{t(`payrollStatus.${ps.status}`)}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    <a
-                      href={`/me/payslip/${ps.id}/pdf`}
-                      download
-                      className={`inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted ${MONO_TXT_LINK}`}
-                    >
-                      {t('payslip.downloadPdf')}
-                    </a>
-                  </td>
-                </tr>
-              ))}
-              {displayedPayslips.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                    {t('noPayslips')}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-      )}
-
+      {/* 07c1e459 — payslips are read on My Payslip (/me/payslip), not here.
+          r298 — TP1 and My loans are the Payroll pack's; absent (and unread) without Payroll. */}
       {/* My Payroll — Self Personal Tax Relief (LHDN TP1). Year-scoped, grouped per company. */}
       {payrollOn && (
       <Card className={`overflow-hidden ${MONO_FLUSH}`}>
@@ -492,11 +375,9 @@ export default async function MePage({
   );
 
   const history=profileRequests.map(request=>({id:request.id,status:request.status,createdAt:request.createdAt.toISOString(),decisionReason:request.decisionReason,lines:profileProposalLines(request.proposed,(key,fallback)=>allLabels.has(key)?allLabels(key):fallback,{mask:true})}));
-  const attendancePanel=<Card className="p-4" data-tour="me-attendance"><div className="flex flex-wrap gap-4"><Link href="/attendance" className="text-primary underline">{t('viewAttendanceHistory')}</Link><Link href="/attendance/requests" className="text-primary underline">{t('fileAttendanceRequest')}</Link></div></Card>;
   const leavePanel=<Card className="p-4"><Link href="/leave" className="text-primary underline">{allLabels('nav.myAbsence')}</Link></Card>;
-  // 28 Oct 2026 (owner): the Assistant row is hidden without access, so a person's own Assistant data controls
-  // (which survive access removal) are reached from here.
-  const assistantData=await getTranslations('assistant.home');
+  // 07c1e459 (28 Dec 2026): a person's own AI data controls are offered in AI Centre only (ADR-0169), and private
+  // cases with HR have no card here (ADR-0173). Both pages keep their own checks and still open by address.
   return <div className="mx-auto max-w-[90rem] space-y-5">
     <PageHeader title={t('title')} description={facts.header.company}/>
       <ErrorBanner message={error}/>
@@ -504,9 +385,6 @@ export default async function MePage({
     {ownPhotoSubmissionAllowed(presentation)&&<Card className="p-4"><form action={saveOwnPhotoAction} className="flex flex-wrap items-end gap-3"><input type="hidden" name="employmentId" value={employmentId}/><Field label={te('ownPhoto')}><input type="file" name="photo" accept="image/png,image/jpeg" required className={inputCls}/></Field><Button type="submit" variant="outline">{te('submitPhoto')}</Button><p className="basis-full text-xs text-muted-foreground">{te('photoFormats')}</p></form></Card>}
     {visible.has('profile.personal_details.photo')&&profileRequests.filter(request=>request.status==='pending'&&request.proposed&&typeof request.proposed==='object'&&'kind' in request.proposed&&request.proposed.kind==='photo').map(request=><Card key={request.id} className="space-y-3 p-4"><h3 className="font-medium">{te('pendingPhoto')}</h3><p className="text-sm text-muted-foreground">{te('photoApprovalHelp')}</p><img src={`/me/photo-proposal/${request.id}`} alt={te('proposedPhoto')} className="size-24 rounded-md object-cover"/></Card>)}
     {!workspace.statutoryAvailable&&<Card className="p-4 text-sm text-muted-foreground">{te('countryUnavailable')}</Card>}
-    <ProfileEditor key={employmentId+':'+profileVisibilityFingerprint(visibilityPolicy)+(profileSeed?':'+spProfileSeed:'')} workspace={workspace} seed={profileSeed??undefined} facts={facts} defaultTab={activeTab} history={tabVisible('Others')?history:[]} hiddenTabs={[...hiddenTabs]} extraPanels={{payroll:tabVisible('Payroll')?payrollPanel:null,documents:sectionVisible('Documents','Employee documents')?documentsPanel:null,attendance:tabVisible('Attendance')&&facts.modules.attendance?attendancePanel:null,leave:tabVisible('Leave')&&facts.modules.leave?leavePanel:null,others:tabVisible('Others')?<Card className="p-4"><Link href="/me/performance" className="text-primary underline">{t('myPerformanceLink')}</Link></Card>:null}}/>
-    <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="text-sm font-medium">{assistantData('dataTitle')}</p><p className="mt-1 text-xs text-muted-foreground">{assistantData('dataHelp')}</p></div><Link href="/assistant?view=privacy#assistant-privacy" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{assistantData('dataLink')}</Link></Card>
-    {/* AI v2 W11: a person's private cases with HR, written on their own form, never through the AI (ADR-0173). */}
-    <PrivateCaseEntryCard/>
+    <ProfileEditor key={employmentId+':'+profileVisibilityFingerprint(visibilityPolicy)+(profileSeed?':'+spProfileSeed:'')} workspace={workspace} seed={profileSeed??undefined} facts={facts} defaultTab={activeTab} history={tabVisible('Others')?history:[]} hiddenTabs={[...hiddenTabs]} extraPanels={{payroll:tabVisible('Payroll')?payrollPanel:null,documents:sectionVisible('Documents','Employee documents')?documentsPanel:null,leave:tabVisible('Leave')&&facts.modules.leave?leavePanel:null,others:tabVisible('Others')?<Card className="p-4"><Link href="/me/performance" className="text-primary underline">{t('myPerformanceLink')}</Link></Card>:null}}/>
   </div>;
 }

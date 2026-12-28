@@ -22,15 +22,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.myPrivateCases",
-      "sourceOwner": "lib/navigation/shell-inventory.ts",
-      "sourceKey": "shell-slot:myPrivateCases",
-      "declaredHref": "/me/cases",
-      "status": "uncovered",
-      "owner": "lib/navigation/shell-inventory.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.privateCases",
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:privateCases",

@@ -6482,18 +6482,9 @@
     "pcbSingle": "Độc thân",
     "pcbMarriedSpouseNotWorking": "Đã kết hôn · vợ/chồng không đi làm",
     "pcbMarriedSpouseWorking": "Đã kết hôn · vợ/chồng đi làm",
-    "myPayslips": "Phiếu lương của tôi",
     "lastPayslip": "Phiếu lương gần nhất",
-    "noPayslipsYet": "Chưa có phiếu lương. Phiếu lương sẽ xuất hiện sau khi kỳ lương được chốt và phát hành.",
-    "selectMonth": "Tháng trả lương",
-    "selectCycle": "Chu kỳ trả lương",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "Kỳ",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "Tổng",
-    "colDeductions": "Khấu trừ",
-    "colNet": "Thực lãnh",
     "colStatus": "Trạng thái",
     "noPayslips": "Chưa có phiếu lương nào.",
     "taxReliefTp1": "Giảm trừ thuế cá nhân (TP1)",
@@ -6532,14 +6523,7 @@
       "cancelled": "Đã hủy",
       "partiallyApproved": "Duyệt một phần"
     },
-    "payrollStatus": {
-      "draft": "Nháp",
-      "processed": "Đã xử lý",
-      "closed": "Đã đóng",
-      "processing": "Đang xử lý"
-    },
     "payslip": {
-      "backToWorkspace": "Hồ sơ của tôi",
       "title": "Phiếu lương · {payPeriod}",
       "earnings": "Thu nhập",
       "basicSalary": "Lương cơ bản",
@@ -6962,8 +6946,6 @@
     "emergencyPhone2Label": "Điện thoại khẩn cấp 2",
     "emergencyAddressLabel": "Địa chỉ liên hệ khẩn cấp",
     "tabsEmpty": "Không có gì để hiển thị.",
-    "viewAttendanceHistory": "Xem toàn bộ lịch sử chấm công của tôi",
-    "fileAttendanceRequest": "Gửi đề nghị chấm công",
     "dateBreakdown": {
       "title": "Xem chi tiết theo ngày",
       "approved": "Đã duyệt",
@@ -20235,7 +20217,7 @@
     "navTitle": "Thanh điều hướng của bạn",
     "navBody": "Mọi phân hệ đều nằm trong thanh bên này. Những gì bạn thấy ở đây tùy thuộc vào vai trò của bạn — nhân viên, quản lý và quản trị viên nhân sự đều có công cụ riêng.",
     "workspaceTitle": "Hồ sơ của tôi",
-    "workspaceBody": "Trung tâm cá nhân của bạn: hồ sơ, phiếu lương, số ngày nghỉ phép và chấm công — mọi thứ về bạn, ở cùng một nơi.",
+    "workspaceBody": "Trung tâm cá nhân của bạn: hồ sơ, thông tin ngân hàng, số ngày nghỉ phép và chấm công — mọi thứ về bạn, ở cùng một nơi.",
     "kbTitle": "Cơ sở tri thức",
     "kbBody": "Hướng dẫn từng bước cho mọi phân hệ, cùng với chính sách và tài liệu của [[legalEntity.oneLower]] bạn. Hãy bắt đầu từ đây mỗi khi bạn chưa rõ điều gì đó hoạt động ra sao.",
     "approvalsTitle": "Phê duyệt",
@@ -20252,7 +20234,7 @@
       "me": {
         "intro": {
           "title": "Trang tự phục vụ của bạn",
-          "body": "Đây là trung tâm cá nhân của bạn. Chúng ta sẽ đi qua hồ sơ, thông tin ngân hàng và thông tin pháp định, phiếu lương, cùng tóm tắt nghỉ phép và chấm công của bạn."
+          "body": "Đây là trung tâm cá nhân của bạn. Chúng ta sẽ đi qua hồ sơ, thông tin ngân hàng và thông tin pháp định, cùng tóm tắt nghỉ phép và chấm công của bạn."
         },
         "contact": {
           "title": "Thông tin liên hệ của bạn",
@@ -20264,11 +20246,11 @@
         },
         "payslips": {
           "title": "Phiếu lương của bạn",
-          "body": "Mỗi kỳ lương đều xuất hiện ở đây. Nhấp vào một kỳ để mở phiếu lương đầy đủ và tải xuống."
+          "body": "Phiếu lương của bạn nằm ở trang Phiếu lương của tôi. Chọn năm, tháng và chu kỳ lương để xem, và tải xuống dạng PDF."
         },
         "attendance": {
           "title": "Tóm tắt chấm công",
-          "body": "Chấm công vào và ra tại Chấm công của tôi. Các liên kết ở đây mở lịch sử chấm công và yêu cầu điều chỉnh của bạn."
+          "body": "Thông tin lịch làm việc của bạn được hiển thị ở đây. Chấm công vào và ra, và gửi yêu cầu chấm công, tại Chấm công của tôi."
         },
         "leave": {
           "title": "Số dư và yêu cầu nghỉ phép",
@@ -29017,10 +28999,7 @@
       "privacy": "Dữ liệu Trợ lý của bạn",
       "accessTitle": "Quyền dùng Trợ lý",
       "grantSelf": "Tự cấp quyền trong Cài đặt AI",
-      "privacyHelp": "Mỗi mục đều hỏi trước khi xóa. Hồ sơ nhân sự của bạn không bao giờ bị thay đổi.",
-      "dataTitle": "Dữ liệu Trợ lý của bạn",
-      "dataHelp": "Xóa nội dung trò chuyện, phản hồi, đánh giá và dữ liệu Trợ lý khác đã lưu, kể cả khi bạn không còn quyền dùng.",
-      "dataLink": "Quản lý dữ liệu Trợ lý của bạn"
+      "privacyHelp": "Mỗi mục đều hỏi trước khi xóa. Hồ sơ nhân sự của bạn không bao giờ bị thay đổi."
     },
     "launcher": {
       "open": "Hỏi Trợ lý",
@@ -44908,11 +44887,6 @@
       "not_allowed": "Bạn không thể thực hiện thao tác này.",
       "unavailable": "Hiện không khả dụng. Vui lòng thử lại sau.",
       "conflict": "Nội dung đã thay đổi kể từ khi bạn mở. Vui lòng kiểm tra lại."
-    },
-    "entry": {
-      "title": "Hồ sơ riêng tư với bộ phận nhân sự",
-      "help": "Gửi khiếu nại, vấn đề quấy rối, mối lo ngại về an toàn hoặc vấn đề nhạy cảm khác bằng văn bản tới người xử lý hồ sơ nhân sự. AI Centre không bao giờ đọc nội dung này.",
-      "open": "Hồ sơ riêng tư"
     },
     "me": {
       "title": "Hồ sơ riêng tư với bộ phận nhân sự",

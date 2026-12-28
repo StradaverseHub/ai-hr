@@ -6482,18 +6482,9 @@
     "pcbSingle": "单身",
     "pcbMarriedSpouseNotWorking": "已婚 · 配偶无业",
     "pcbMarriedSpouseWorking": "已婚 · 配偶在职",
-    "myPayslips": "我的工资单",
     "lastPayslip": "最近一期工资单",
-    "noPayslipsYet": "暂无工资单。工资单将在薪资批次关闭并发布后显示。",
-    "selectMonth": "工资月份",
-    "selectCycle": "发薪周期",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "周期",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "应发",
-    "colDeductions": "扣除",
-    "colNet": "实发",
     "colStatus": "状态",
     "noPayslips": "暂无工资单。",
     "taxReliefTp1": "个人税务减免 (TP1)",
@@ -6532,14 +6523,7 @@
       "cancelled": "已取消",
       "partiallyApproved": "部分批准"
     },
-    "payrollStatus": {
-      "draft": "草稿",
-      "processed": "已处理",
-      "closed": "已关闭",
-      "processing": "处理中"
-    },
     "payslip": {
-      "backToWorkspace": "我的资料",
       "title": "工资单 · {payPeriod}",
       "earnings": "收入",
       "basicSalary": "基本工资",
@@ -6962,8 +6946,6 @@
     "emergencyPhone2Label": "紧急电话 2",
     "emergencyAddressLabel": "紧急联系人地址",
     "tabsEmpty": "这里暂无内容。",
-    "viewAttendanceHistory": "查看我的完整考勤记录",
-    "fileAttendanceRequest": "提交考勤申请",
     "dateBreakdown": {
       "title": "查看日期明细",
       "approved": "已批准",
@@ -20235,7 +20217,7 @@
     "navTitle": "你的导航栏",
     "navBody": "所有模块都在左侧边栏。你能看到的内容取决于你的角色——员工、经理和 HR 管理员各有专属工具。",
     "workspaceTitle": "我的资料",
-    "workspaceBody": "你的专属中心：个人资料、工资单、休假余额和考勤——关于你的一切，尽在一处。",
+    "workspaceBody": "你的专属中心：个人资料、银行信息、休假余额和考勤——关于你的一切，尽在一处。",
     "kbTitle": "知识库",
     "kbBody": "每个模块的分步指南，以及[[legalEntity.oneLower]]的政策和文档。不确定如何操作时，先来这里查看。",
     "approvalsTitle": "审批",
@@ -20252,7 +20234,7 @@
       "me": {
         "intro": {
           "title": "你的自助服务中心",
-          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息、工资单，以及休假和考勤摘要。"
+          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息，以及休假和考勤摘要。"
         },
         "contact": {
           "title": "你的联系方式",
@@ -20264,11 +20246,11 @@
         },
         "payslips": {
           "title": "你的工资单",
-          "body": "每个发薪周期都会显示在这里。点击某个周期可打开完整工资单并下载。"
+          "body": "工资单在“我的工资单”中。选择年份、月份和薪资周期即可查看，并可下载 PDF。"
         },
         "attendance": {
           "title": "考勤摘要",
-          "body": "请在“我的考勤”打卡。这里的链接可打开考勤记录和考勤更正申请。"
+          "body": "这里显示你的工作时间表资料。请在“我的考勤”打卡并提交考勤申请。"
         },
         "leave": {
           "title": "休假余额与申请",
@@ -29017,10 +28999,7 @@
       "privacy": "您的助手数据",
       "accessTitle": "助手权限",
       "grantSelf": "在 AI 设置中为自己开通权限",
-      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。",
-      "dataTitle": "您的助手数据",
-      "dataHelp": "即使您已不再拥有权限，也可以清除已保存的聊天内容、反馈、评分和其他助手数据。",
-      "dataLink": "管理您的助手数据"
+      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。"
     },
     "launcher": {
       "open": "询问助手",
@@ -44908,11 +44887,6 @@
       "not_allowed": "您无法执行此操作。",
       "unavailable": "暂时无法使用。请稍后再试。",
       "conflict": "自您打开后此内容已更改。请重新查看。"
-    },
-    "entry": {
-      "title": "向人力资源部门提交的私密个案",
-      "help": "以书面形式向人力资源个案处理人提出申诉、骚扰、安全问题或其他敏感事项。AI Centre 绝不会读取这些内容。",
-      "open": "私密个案"
     },
     "me": {
       "title": "向人力资源部门提交的私密个案",

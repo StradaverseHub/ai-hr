@@ -6482,18 +6482,9 @@
     "pcbSingle": "Single",
     "pcbMarriedSpouseNotWorking": "Married · spouse not working",
     "pcbMarriedSpouseWorking": "Married · spouse working",
-    "myPayslips": "My payslips",
     "lastPayslip": "Last payslip",
-    "noPayslipsYet": "No payslips available yet. A payslip appears here once its payroll run is closed and released.",
-    "selectMonth": "Payroll month",
-    "selectCycle": "Pay cycle",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "Period",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "Gross",
-    "colDeductions": "Deductions",
-    "colNet": "Net",
     "colStatus": "Status",
     "noPayslips": "No payslips yet.",
     "taxReliefTp1": "Personal Tax Relief (TP1)",
@@ -6565,14 +6556,7 @@
       "cancelled": "Cancelled",
       "partiallyApproved": "Partially approved"
     },
-    "payrollStatus": {
-      "draft": "Draft",
-      "processed": "Processed",
-      "closed": "Closed",
-      "processing": "Processing"
-    },
     "payslip": {
-      "backToWorkspace": "My Profile",
       "title": "Payslip · {payPeriod}",
       "earnings": "Earnings",
       "basicSalary": "Basic salary",
@@ -6962,8 +6946,6 @@
     "emergencyPhone2Label": "Emergency phone 2",
     "emergencyAddressLabel": "Emergency contact address",
     "tabsEmpty": "Nothing to show here.",
-    "viewAttendanceHistory": "View my full attendance history",
-    "fileAttendanceRequest": "File an attendance request",
     "dateBreakdown": {
       "title": "View date breakdown",
       "approved": "Approved",
@@ -20235,7 +20217,7 @@
     "navTitle": "Your navigation",
     "navBody": "Every module lives in this sidebar. What you see here depends on your role — employees, managers and HR admins each get their own tools.",
     "workspaceTitle": "My Profile",
-    "workspaceBody": "Your personal hub: profile, payslips, leave balance and attendance — everything about you, in one place.",
+    "workspaceBody": "Your personal hub: profile, bank details, leave balance and attendance — everything about you, in one place.",
     "kbTitle": "Knowledge Base",
     "kbBody": "Step-by-step guides for every module, plus your [[legalEntity.oneLower]]’s policies and documents. Start here whenever you’re unsure how something works.",
     "approvalsTitle": "Approvals",
@@ -20252,7 +20234,7 @@
       "me": {
         "intro": {
           "title": "Your self-service home",
-          "body": "This is your personal hub. We'll walk through your profile, bank and statutory details, payslips, and your leave and attendance summary."
+          "body": "This is your personal hub. We'll walk through your profile, bank and statutory details, and your leave and attendance summary."
         },
         "contact": {
           "title": "Your contact details",
@@ -20264,11 +20246,11 @@
         },
         "payslips": {
           "title": "Your payslips",
-          "body": "Every pay period lands here. Click a period to open the full payslip and download it."
+          "body": "Your payslips are on My Payslip. Choose the year, month and pay cycle to see one, and download it as a PDF."
         },
         "attendance": {
           "title": "Attendance summary",
-          "body": "Clock in and out under My Attendance. The links here open your attendance history and correction requests."
+          "body": "Your work schedule details are shown here. Clock in and out, and send attendance requests, under My Attendance."
         },
         "leave": {
           "title": "Leave balances and requests",
@@ -29017,10 +28999,7 @@
       "privacy": "Your Assistant data",
       "accessTitle": "Assistant access",
       "grantSelf": "Give yourself access in AI settings",
-      "privacyHelp": "Each of these asks before it erases. Your HR records are never changed.",
-      "dataTitle": "Your Assistant data",
-      "dataHelp": "Clear your saved chat text, feedback, ratings and other Assistant data, even if you no longer have access.",
-      "dataLink": "Manage your Assistant data"
+      "privacyHelp": "Each of these asks before it erases. Your HR records are never changed."
     },
     "launcher": {
       "open": "Ask the Assistant",
@@ -44908,11 +44887,6 @@
       "not_allowed": "You cannot do this.",
       "unavailable": "This is not available just now. Please try again later.",
       "conflict": "This changed since you opened it. Please check it again."
-    },
-    "entry": {
-      "title": "Private cases with HR",
-      "help": "Raise a grievance, harassment, a safety concern or another sensitive matter in writing with your HR case handlers. The AI Centre never reads it.",
-      "open": "Private cases"
     },
     "me": {
       "title": "Private cases with HR",

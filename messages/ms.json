@@ -6482,18 +6482,9 @@
     "pcbSingle": "Bujang",
     "pcbMarriedSpouseNotWorking": "Berkahwin · pasangan tidak bekerja",
     "pcbMarriedSpouseWorking": "Berkahwin · pasangan bekerja",
-    "myPayslips": "Slip gaji saya",
     "lastPayslip": "Slip gaji terakhir",
-    "noPayslipsYet": "Tiada slip gaji lagi. Slip gaji akan dipaparkan di sini setelah pemprosesan gaji ditutup dan dikeluarkan.",
-    "selectMonth": "Bulan gaji",
-    "selectCycle": "Kitaran gaji",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "Tempoh",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "Kasar",
-    "colDeductions": "Potongan",
-    "colNet": "Bersih",
     "colStatus": "Status",
     "noPayslips": "Belum ada slip gaji.",
     "taxReliefTp1": "Pelepasan Cukai Peribadi (TP1)",
@@ -6532,14 +6523,7 @@
       "cancelled": "Dibatalkan",
       "partiallyApproved": "Diluluskan sebahagian"
     },
-    "payrollStatus": {
-      "draft": "Draf",
-      "processed": "Diproses",
-      "closed": "Ditutup",
-      "processing": "Sedang diproses"
-    },
     "payslip": {
-      "backToWorkspace": "Profil Saya",
       "title": "Slip gaji · {payPeriod}",
       "earnings": "Pendapatan",
       "basicSalary": "Gaji asas",
@@ -6962,8 +6946,6 @@
     "emergencyPhone2Label": "Telefon kecemasan 2",
     "emergencyAddressLabel": "Alamat hubungan kecemasan",
     "tabsEmpty": "Tiada apa-apa untuk dipaparkan.",
-    "viewAttendanceHistory": "Lihat sejarah kehadiran penuh saya",
-    "fileAttendanceRequest": "Hantar permohonan kehadiran",
     "dateBreakdown": {
       "title": "Lihat pecahan tarikh",
       "approved": "Diluluskan",
@@ -20235,7 +20217,7 @@
     "navTitle": "Navigasi anda",
     "navBody": "Setiap modul terletak di bar sisi ini. Apa yang anda nampak di sini bergantung pada peranan anda — pekerja, pengurus dan pentadbir HR masing-masing mempunyai alat tersendiri.",
     "workspaceTitle": "Profil Saya",
-    "workspaceBody": "Hab peribadi anda: profil, slip gaji, baki cuti dan kehadiran — segala-galanya tentang anda, di satu tempat.",
+    "workspaceBody": "Hab peribadi anda: profil, butiran bank, baki cuti dan kehadiran — segala-galanya tentang anda, di satu tempat.",
     "kbTitle": "Pusat Pengetahuan",
     "kbBody": "Panduan langkah demi langkah untuk setiap modul, serta dasar dan dokumen [[legalEntity.oneLower]] anda. Mulakan di sini setiap kali anda tidak pasti cara sesuatu berfungsi.",
     "approvalsTitle": "Kelulusan",
@@ -20252,7 +20234,7 @@
       "me": {
         "intro": {
           "title": "Laman layan-diri anda",
-          "body": "Ini hab peribadi anda. Kita akan lalui profil, butiran bank dan berkanun, slip gaji, serta ringkasan cuti dan kehadiran anda."
+          "body": "Ini hab peribadi anda. Kita akan lalui profil, butiran bank dan berkanun, serta ringkasan cuti dan kehadiran anda."
         },
         "contact": {
           "title": "Butiran hubungan anda",
@@ -20264,11 +20246,11 @@
         },
         "payslips": {
           "title": "Slip gaji anda",
-          "body": "Setiap tempoh gaji muncul di sini. Klik satu tempoh untuk membuka slip gaji penuh dan memuat turunnya."
+          "body": "Slip gaji anda ada di Slip Gaji Saya. Pilih tahun, bulan dan kitaran gaji untuk melihatnya, dan muat turun sebagai PDF."
         },
         "attendance": {
           "title": "Ringkasan kehadiran",
-          "body": "Rekod masuk dan keluar di Kehadiran Saya. Pautan di sini membuka sejarah kehadiran dan permohonan pembetulan anda."
+          "body": "Butiran jadual kerja anda dipaparkan di sini. Rekod masuk dan keluar, dan hantar permohonan kehadiran, di Kehadiran Saya."
         },
         "leave": {
           "title": "Baki dan permohonan cuti",
@@ -29017,10 +28999,7 @@
       "privacy": "Data Pembantu anda",
       "accessTitle": "Akses Pembantu",
       "grantSelf": "Beri diri anda akses dalam Tetapan AI",
-      "privacyHelp": "Setiap satu bertanya dahulu sebelum memadam. Rekod HR anda tidak pernah diubah.",
-      "dataTitle": "Data Pembantu anda",
-      "dataHelp": "Kosongkan teks sembang, maklum balas, penilaian dan data Pembantu lain yang disimpan, walaupun anda tidak lagi mempunyai akses.",
-      "dataLink": "Urus data Pembantu anda"
+      "privacyHelp": "Setiap satu bertanya dahulu sebelum memadam. Rekod HR anda tidak pernah diubah."
     },
     "launcher": {
       "open": "Tanya Pembantu",
@@ -44908,11 +44887,6 @@
       "not_allowed": "Anda tidak boleh melakukan ini.",
       "unavailable": "Ini tidak tersedia buat masa ini. Sila cuba lagi kemudian.",
       "conflict": "Perkara ini telah berubah sejak anda membukanya. Sila semak semula."
-    },
-    "entry": {
-      "title": "Kes peribadi dengan HR",
-      "help": "Bangkitkan rungutan, gangguan, kebimbangan keselamatan atau perkara sensitif lain secara bertulis kepada pengendali kes HR anda. AI Centre tidak pernah membacanya.",
-      "open": "Kes peribadi"
     },
     "me": {
       "title": "Kes peribadi dengan HR",
