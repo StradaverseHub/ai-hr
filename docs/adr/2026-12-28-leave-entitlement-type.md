@@ -34,6 +34,13 @@ leave" and no entitlement table. HR also asked for the conditions of "Who is eli
    leave, has no entitlement table, no override rule in use and no balance source, lends its balance to no type, holds no
    balance for any employee, does not follow Replacement Credit, is not an Event / Lifetime Quota type and is not one of
    the seven kinds above. Such a type already charged every day as unpaid. Everything else stays Balance-Based.
+8. **Imported leave history moves no balance of such a type.** The record is loaded as for any type; a balance source stored
+   from before is not followed, and the preview lists no balance for it. It is written as an approval writes the same leave:
+   its days in `unpaid_days`, which keeps them in Taken, and a ledger row of 0.00 days, whose existence tells payroll that
+   the days are deducted here (`core/leave-charge.ts`). Payroll counts them once, as before. Like any leave with unpaid days
+   it can be cancelled as a whole and not in part. With balances already net, neither is written. Leave Adjustments, the
+   opening balance import and the ledger import are unchanged: HR enters those days by hand, and they count again when the
+   type is Balance-Based.
 
 ## What this replaces
 

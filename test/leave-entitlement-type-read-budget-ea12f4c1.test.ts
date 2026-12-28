@@ -44,8 +44,9 @@ type Key='check'|'basicInformation'|'applicationRules';
  * needs an ADR note (ADR 0181 or ADR-0057). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:4},
- // The saved conditions name their choices from the account's own lists: one read more than without conditions.
- basicInformation:{transactions:10,statements:22},
+ // The saved conditions name their choices from the account's own lists: one read (1 / 2) more than Basic Information without
+ // conditions, typeScreen of the a32e894e budgets (6 / 12).
+ basicInformation:{transactions:7,statements:14},
  applicationRules:{transactions:6,statements:12},
 };
 type Persona='group'|'multi'|'single';
