@@ -28,6 +28,7 @@ import { addDays, outsideApproverFixture, TODAY } from './helpers/outside-approv
 import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { canDraw } from './helpers/script-fonts';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
 afterAll(async () => {
@@ -236,7 +237,8 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await other.getByTestId('lch-table').waitFor();
     await other.waitForLoadState('networkidle');
     expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
-    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
+    // Without a font for the language its letters are wide empty boxes, and the width says nothing (test/helpers/script-fonts.ts).
+    if (canDraw(locale)) expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
     await other.getByTestId('lch-table').getByTestId('lch-view').first().click();
