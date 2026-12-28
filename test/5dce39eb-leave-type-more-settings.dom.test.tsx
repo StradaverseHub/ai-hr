@@ -164,7 +164,9 @@ describe('e0a606e2 (was 5dce39eb + bcf3c0ce + 808b50ea) · no More settings and 
     expect(m.leave.aiSensitiveLabel, 'the leave label key is removed').toBeUndefined();
     expect(m.leave.aiSensitiveHelp, 'the leave help key is removed').toBeUndefined();
     const basic = view.container.querySelector('[data-testid="step1-basic-info"]') as HTMLElement;
-    expect([...basic.querySelectorAll('input[name]')].map((i) => i.getAttribute('name')).sort()).toEqual(['code', 'name']);
+    // ea12f4c1 — with the code and the name, Entitlement Type: its two choices, the value and the confirmed number.
+    const choice = 'entitlement-type-lt-study-hours';
+    expect([...basic.querySelectorAll('input[name]')].map((i) => i.getAttribute('name')).sort()).toEqual(['code', choice, choice, 'entitlementType', 'name', 'noBalanceEmployees']);
     if (loc === 'en') {
       expect(view.container.textContent).not.toContain(RETIRED_AI_LABEL);
       expect(view.container.textContent).not.toContain(RETIRED_AI_HELP);
