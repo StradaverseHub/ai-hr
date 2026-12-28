@@ -302,7 +302,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   // and the save round-trip). These two are source assertions because what they guard is a swap a tidy-up
   // would make on sight, and neither swap changes a type, breaks a build, or fails any behavioural test.
   it('narrows this page WITHOUT touching the global company-scope cookie', () => {
-    const src = read(PAGE_REL) + read(RULES_PAGE_REL);
+    // 2af612d5 — which companies the page offers is worked out beside the link that opens it, so the two cannot disagree.
+    const src = read(PAGE_REL) + read(RULES_PAGE_REL) + read('lib/replacement-credit-config-access.ts');
     // The selection is a URL parameter. `getScopeIds` is still read — it stays the OUTER bound — but the
     // page must never WRITE `company_scope`, which would silently re-scope Roster, Payroll and the rest.
     // 29246f3d stage 2: the configuration page takes one company or several from the address.

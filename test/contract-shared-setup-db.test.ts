@@ -55,6 +55,9 @@ describe('Mapped Contract starting setup on the existing human kernel',()=>{
   const emails=await listAutomationEmailTemplates(admin,{module:'contract_staff'});expect(emails).toHaveLength(7);for(const [id,doc] of [[103,3],[104,5],[107,4]])expect(emails.find(item=>item.template.id===contractDefaultId(id))?.template.documentIds).toEqual([contractDefaultId(doc)]);
   for(const doc of documents)expect(doc.template.blocks[0]).toMatchObject({type:'letterhead'});
   const workflows=await listAutomationWorkflows(admin,{module:'contract_staff'});expect(workflows).toHaveLength(12);
+  // Board 84b2355f: a new installation names the page of employee records by its present name.
+  const notices=workflows.flatMap(item=>item.workflow.steps).filter(step=>step.id==='pay-notice').map(step=>String(step.params.body));
+  expect(notices).toHaveLength(2);for(const body of notices)expect(body).toContain('needs a manual update in Employee Management › Payroll.');expect(JSON.stringify(workflows)).not.toContain('Personnel Management');
   const renew=workflows.find(item=>item.workflow.id===contractDefaultId(204))!;
   await saveAutomationWorkflow(admin,{workflow:{...renew.workflow,name:'Consultant-reviewed renewal flow',status:'paused'},expectedRevision:renew.revision,reason:'Preserve a later authorized edit'});
   const next=await startContractSharedSetup(admin,mapping);await finish(next.jobId);
@@ -74,6 +77,8 @@ describe('Mapped Contract starting setup on the existing human kernel',()=>{
   const before=await snapshot();const second=await startContractSharedSetup(admin,mapping);await finish(second.jobId);
   const after=await snapshot();expect(after.filter(row=>row.id!==contractDefaultId(107))).toEqual(before);
   expect(after.filter(row=>row.id===contractDefaultId(107))).toHaveLength(1);
+  // Board 84b2355f: what an earlier installation saved keeps the name it was saved with.
+  const installed=JSON.stringify(after.filter(row=>row.kind==='workflow'));expect(installed).toContain('needs a manual update in Personnel Management › Payroll.');expect(installed).not.toContain('Employee Management');
   const state=await contractSharedSetup(admin,b.companyId);expect(state.installed).toBe(true);expect(state.reviewNeeded).toHaveLength(8);expect(state.reviewNeeded).toContainEqual({kind:'workflow',id:contractDefaultId(208),name:'Consultant-owned decline routing'});expect(state.reviewNeeded).toContainEqual({kind:'email',id:contractDefaultId(103),name:'Your end-of-contract letter'});
   const third=await startContractSharedSetup(admin,mapping);await finish(third.jobId);expect(await snapshot()).toEqual(after);
   const [person]=await owner.db.execute<{id:string}>(sql`insert into person(tenant_id,full_name,primary_email) values(${b.tenantId}::uuid,'Fictional access-only administrator',${randomUUID()+'@setup.test'}) returning id`);const userId=await createAppUser(b.tenantId,person.id,'employee'),roleId=randomUUID();await saveContractSharedRole(admin,{id:roleId,name:'Actual setup access only',permissions:['access'],expectedRevision:0});await saveContractSharedMember(admin,{id:randomUUID(),roleId,userId,companyId:null,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false});

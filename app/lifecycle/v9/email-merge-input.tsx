@@ -25,7 +25,7 @@ export function EmailMergeInput({ label, value, disabled, onChange, fieldGroups=
   const maxLength = label === 'Subject' ? 1000 : 20000;
   const term = query.trim().toLowerCase();
   const personnelOnly=fieldGroups===lifecycleEmailFieldGroups;
-  const sourceLabel=copy?.('fieldSource')??(personnelOnly?'Personnel Management':'Offboarding');
+  const sourceLabel=copy?.('fieldSource')??(personnelOnly?'Employee Management':'Offboarding');
   const groups = fieldGroups.map(group => ({
     ...group,
     fields: group.fields.filter(option =>

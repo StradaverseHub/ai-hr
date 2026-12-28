@@ -9,12 +9,12 @@ const document = (fields: Field[]): Document => ({ id: 'document', templateId: '
 it('keeps Personnel values locked and conditional fields tied to their controlling answer', () => {
   const doc = document([field('Name', { owner: 'pmLocked' }), field('Marital status', { type: 'select', options: ['Single', 'Married'] }), field('Spouse name', { when: { field: 'Marital status', value: 'Married' } })]);
   const change = vi.fn(), view = render(<DocumentBody document={doc} editableBy="employee" values={{ Name: 'Actual Personnel value', 'Marital status': 'Single' }} change={change}/>);
-  expect(screen.getByLabelText(/Name.*Personnel Management/)).toBeDisabled();
+  expect(screen.getByLabelText(/Name.*Employee Management/)).toBeDisabled();
   expect(screen.queryByLabelText('Spouse name')).not.toBeInTheDocument();
   view.rerender(<DocumentBody document={doc} editableBy="employee" values={{ Name: 'Actual Personnel value', 'Marital status': 'Married' }} change={change}/>);
   fireEvent.change(screen.getByLabelText('Spouse name'), { target: { value: 'Proposed value' } });
   expect(change).toHaveBeenCalledWith('Spouse name', 'Proposed value');
-  expect(screen.getByLabelText(/Name.*Personnel Management/)).toHaveValue('Actual Personnel value');
+  expect(screen.getByLabelText(/Name.*Employee Management/)).toHaveValue('Actual Personnel value');
 });
 it('records structured table rows with the supplied columns', () => {
   const doc = document([field('Children', { type: 'table', columns: ['Name', 'NRIC'] })]), change = vi.fn();

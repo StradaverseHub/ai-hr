@@ -318,7 +318,7 @@ describe('Employment tab source guards (4ea70bb7)', () => {
   });
 });
 
-describe('Personnel Management rename (4ea70bb7)', () => {
+describe('The one name of /admin/personnel (4ea70bb7, Employee Management since 84b2355f)', () => {
   const catalogues = Object.fromEntries(
     LOCALES.map((loc) => [loc, JSON.parse(read(`messages/${loc}.json`))]),
   ) as Record<(typeof LOCALES)[number], Record<string, never>>;
@@ -341,7 +341,7 @@ describe('Personnel Management rename (4ea70bb7)', () => {
 
   it.each(LOCALES)('locale %s keeps the employee-facing directory its OWN name', (loc) => {
     // THE TRAP: people.list.title is rendered by app/personnel/page.tsx (the directory everybody sees), by
-    // the Excel export header and by the leave tracker. It must NOT have become "Personnel Management".
+    // the Excel export header and by the leave tracker. It must NOT have become "Employee Management".
     const listTitle = at(catalogues[loc], 'people.list.title');
     const adminTitle = at(catalogues[loc], 'people.list.adminTitle');
     const navPeople = at(catalogues[loc], 'nav.people');
@@ -354,7 +354,7 @@ describe('Personnel Management rename (4ea70bb7)', () => {
     // Three links land on /admin/personnel: the admin profile's, the import screen's and the wizard's.
     // Before this item they read People / People / Back to Personnel while the page they arrive at was
     // headed Personnel — renaming the module without them would have left a link labelled "People"
-    // arriving at "Personnel Management". All three now carry the admin module's name.
+    // arriving at "Employee Management". All three now carry the admin module's name.
     const adminTitle = at(catalogues[loc], 'people.list.adminTitle') as string;
     expect(at(catalogues[loc], 'people.detail.backToPersonnelAdmin')).toBe(adminTitle);
     expect(at(catalogues[loc], 'people.import.backLabel')).toBe(adminTitle);
@@ -365,7 +365,7 @@ describe('Personnel Management rename (4ea70bb7)', () => {
 
   it('the two profiles read DIFFERENT back-link keys for their two different destinations', () => {
     // people.detail is shared by the admin record and the employee-facing profile. The admin one goes to
-    // /admin/personnel (Personnel Management); the employee one goes to /personnel (Personnel). A rename
+    // /admin/personnel (Employee Management); the employee one goes to /personnel (Personnel). A rename
     // in place would have moved both — the people.list.title trap, one namespace down.
     const adminDetail = read('app/admin/personnel/[employmentId]/page.tsx');
     const employeeDetail = read('app/personnel/[employmentId]/page.tsx');
@@ -380,11 +380,11 @@ describe('Personnel Management rename (4ea70bb7)', () => {
   });
 
   it('English reads exactly as approved', () => {
-    expect(at(catalogues.en, 'nav.personnelAdmin')).toBe('Personnel Management');
-    expect(at(catalogues.en, 'people.list.adminTitle')).toBe('Personnel Management');
-    expect(at(catalogues.en, 'people.wizard.backLabel')).toBe('Back to Personnel Management');
-    expect(at(catalogues.en, 'people.detail.backToPersonnelAdmin')).toBe('Personnel Management');
-    expect(at(catalogues.en, 'people.import.backLabel')).toBe('Personnel Management');
+    expect(at(catalogues.en, 'nav.personnelAdmin')).toBe('Employee Management');
+    expect(at(catalogues.en, 'people.list.adminTitle')).toBe('Employee Management');
+    expect(at(catalogues.en, 'people.wizard.backLabel')).toBe('Back to Employee Management');
+    expect(at(catalogues.en, 'people.detail.backToPersonnelAdmin')).toBe('Employee Management');
+    expect(at(catalogues.en, 'people.import.backLabel')).toBe('Employee Management');
     expect(at(catalogues.en, 'people.detail.backToPeople')).toBe('People'); // employee-facing, unchanged
     expect(at(catalogues.en, 'people.detail.headerGroupJoinDate')).toBe('Group Join Date');
     expect(at(catalogues.en, 'people.list.title')).toBe('Team Directory');

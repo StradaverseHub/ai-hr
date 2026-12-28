@@ -67,7 +67,7 @@ it.each([1440,390])('renders the approved shared case structure at %i pixels wit
    expect([...deliveries.children].map(row=>row.id)).toEqual(['delivery-test-mail','delivery-receipt']);
    expect(within(deliveries).getByText('Test send')).toBeVisible();
   }else{
-   expect(within(panel).getByRole('checkbox',{name:'Push mobile to Personnel Management'})).toBeVisible();
+   expect(within(panel).getByRole('checkbox',{name:'Push mobile to Employee Management'})).toBeVisible();
    expect(within(panel).getByText('0222222222')).toBeVisible();
   }
   assertWidth();

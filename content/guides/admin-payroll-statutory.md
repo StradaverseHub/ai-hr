@@ -61,7 +61,7 @@ Switch a configuration off to stop new submissions under it. Drafts and returned
 
 In Transaction View's **Transaction Detail**, **Total Overtime** appears in **Summary**. It is already included in gross pay. Individual overtime rate lines remain in the detail area; do not add the summary total to those lines as another payment. The displayed-grid export follows the same placement and retains the same amounts.
 
-Personnel Management's **Bank & Statutory → EPF Contribution** preserves the percentage shown after save and reopen, including decimal rates such as 14.5. The selected EPF category continues to determine which fields are editable and which validation and contribution rules apply.
+Employee Management's **Bank & Statutory → EPF Contribution** preserves the percentage shown after save and reopen, including decimal rates such as 14.5. The selected EPF category continues to determine which fields are editable and which validation and contribution rules apply.
 
 ## Reconcile payroll periods
 

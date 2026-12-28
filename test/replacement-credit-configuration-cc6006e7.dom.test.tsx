@@ -457,6 +457,28 @@ describe('Employee Request Permission', () => {
   const choice = () => screen.getByTestId('replacement-request-choice').textContent;
   const number = () => screen.getByTestId('replacement-request-number').textContent;
 
+  it('is where a link that names it goes, once the section is on the page; any other address stays at the top (2af612d5)', () => {
+    const went: string[] = [];
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, writable: true, value(this: Element) { went.push(this.id); } });
+    try {
+      for (const hash of ['', '#another-part', '#employee-request-permission']) {
+        window.history.replaceState(null, '', `/admin/leave-config/leave-credit/rules${hash}`);
+        render(tree());
+        expect(went, hash).toEqual(hash === '#employee-request-permission' ? ['employee-request-permission'] : []);
+        if (hash !== '#employee-request-permission') cleanup();
+      }
+      expect(document.getElementById('employee-request-permission')).toBe(screen.getByTestId('replacement-credit-section-requests'));
+      // An edit does not move the page again.
+      fireEvent.click(box('employeeRequestEnabled'));
+      expect(went).toHaveLength(1);
+    } finally {
+      window.history.replaceState(null, '', '/');
+      if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('says who may ask and how many, and what the number means while the switch is off', () => {
     render(tree());
     expect([choice(), number()]).toEqual(['Everyone matching: Operations', '18 of 64 employees may ask today']);

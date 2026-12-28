@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 describe('V3.1 intake, selection and checklist rules', () => {
     it('locks only Personnel-supplied values, with HR-only fields independently guarded', () => {
-        expect(() => M.saveCase(config, c, { local: { fullName: 'Changed' } }, hr, env)).toThrow('Personnel');
+        expect(() => M.saveCase(config, c, { local: { fullName: 'Changed' } }, hr, env)).toThrow('This field comes from Employee Management. Edit it there.');
         M.saveCase(config, c, { local: { employeeId: 'E001', costCentre: 'cost-1' } }, hr, env);
         expect(M.effectiveFacts(c).employeeId).toBe('E001');
         expect(() => M.saveCase(config, c, { local: { ic: 'secret' } }, { ...hr, hr: false }, env)).toThrow('HR');
