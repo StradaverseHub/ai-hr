@@ -7,9 +7,10 @@ export function useDerivedOrganisation(input:{companyId?:string;employmentId?:st
  const key=JSON.stringify([input.companyId,input.employmentId,input.asOf]);
  const [result,setResult]=useState<{key:string;data?:DerivedOrganisationDisplay;failed?:boolean}|null>(null);
  useEffect(()=>{let active=true;if(!input.companyId&&!input.employmentId)return;void derivedOrganisationAction(input).then(data=>{if(active)setResult({key,data});}).catch(()=>{if(active)setResult({key,failed:true});});return()=>{active=false;};},[key,input.companyId,input.employmentId,input.asOf]);
- return {data:result?.key===key?result.data:undefined,failed:result?.key===key&&result.failed,loading:result?.key!==key};
+ // `last`: the newest answer there is, also while another date or company is being asked for. Null before the first one.
+ return {data:result?.key===key?result.data:undefined,failed:result?.key===key&&result.failed,loading:result?.key!==key,last:result&&{data:result.data,failed:result.failed}};
 }
-export function DerivedOrganisationFields({state}:{state:ReturnType<typeof useDerivedOrganisation>}){
+export function DerivedOrganisationFields({state}:{state:Omit<ReturnType<typeof useDerivedOrganisation>,'last'>}){
  const t=useTranslations('derivedOrganisation'),data=state.data;
  if(state.failed)return <p role="alert" className="col-span-full text-sm text-destructive">{t('unavailable')}</p>;
  if(!data)return <p role="status" className="col-span-full text-sm text-muted-foreground">{t('loading')}</p>;
