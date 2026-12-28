@@ -1,3 +1,19 @@
+# The leave reasons of a leave type (board df384f3d, revision 2), 28 December 2026
+
+Reserve `10930_leave_type_reason`, journal index `14330`, timestamp `1795495010930`, SQL SHA-256
+`2adce7ce58ef734c13fc1247b62ce9643dec3f44e89ee6c4eccfa95355fc33a3`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10910_leave_entitlement_type` (index `14310`) with release batch 48. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so
+nothing below 10930 may be installed after it. It needs none of its neighbours; it needs `10190_leave_reason`, whose key it names.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+One column, `leave_type.reason_shown`: boolean, NOT NULL, default true. One unique key on `leave_type`,
+`leave_type_id_tenant_uq` (id, tenant). One table, `leave_type_reason`: a leave type and a leave reason of the same tenant, with
+who ticked it and when; both foreign keys name the tenant. Row security on: the tenant reads, an administrator adds and removes,
+and there is no UPDATE grant. No backfill, no function or trigger, and no policy or grant of another table changes. The previous build
+ignores both: every leave type then offers every active reason. This record carries no deployment authority.
+
 # Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
 
 Reserve `10910_leave_entitlement_type`, journal index `14310`, timestamp `1795495010910`, SQL SHA-256

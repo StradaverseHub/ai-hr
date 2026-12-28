@@ -618,6 +618,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14280,version:'7',when:1795495010880,tag:'10880_leave_type_approval_workflow',breakpoints:true},
  // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
  {idx:14310,version:'7',when:1795495010910,tag:'10910_leave_entitlement_type',breakpoints:true},
+ // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant. No company key, no row changed.
+ {idx:14330,version:'7',when:1795495010930,tag:'10930_leave_type_reason',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3894,6 +3896,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10190 (f03e1456): the leave reason list; row security on, not forced (as leave_type). The application reads,
    // inserts and updates it under the three policies registered below, and has no DELETE: a reason is never deleted.
    'leave_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 10930 (df384f3d): the reasons ticked for a leave type; row security on, not forced (as leave_type and leave_reason). The
+   // application reads, adds and removes a row and never changes one.
+   'leave_type_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -4357,6 +4362,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'leave_reason',name:'leave_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
    {table:'leave_reason',name:'leave_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'leave_reason',name:'leave_reason_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   // 10930 (df384f3d): the tenant reads which reasons a leave type offers; an administrator ticks and unticks them.
+   {table:'leave_type_reason',name:'leave_type_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_type_reason',name:'leave_type_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'leave_type_reason',name:'leave_type_reason_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
    // 10480 (revision 2) adds the configuration to the grant's three write rules.
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function

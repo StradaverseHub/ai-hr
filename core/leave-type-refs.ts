@@ -156,6 +156,12 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     disposition: 'config',
     note: 'Membership of a shared-balance group. Removing the type removes its membership, not the group.',
   },
+  {
+    table: 'leave_type_reason',
+    column: 'leave_type_id',
+    disposition: 'config',
+    note: 'The leave reasons ticked for the type (df384f3d, migration 10930). Removing the type removes its choice, never a reason: an application keeps the reason it recorded.',
+  },
 
   // ── configVersions: every version goes with the type, for an administrator of all their companies ───
   {

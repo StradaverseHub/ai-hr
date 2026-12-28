@@ -1535,7 +1535,13 @@ export const leaveType = pgTable('leave_type', {
   //   maxDocBytes: per-file size ceiling. Replaces the previously hard-coded 10 MB; default keeps it.
   maxDocBytes: integer('max_doc_bytes').notNull().default(10 * 1024 * 1024),
   //   employeeRemarkRequired: require a non-empty employee remark on submission.
+  //     df384f3d: this is the stored REQUIRED of the Reason setting. On the web forms it asks for a reason; for a caller
+  //     that does not offer the list of reasons (the mobile app, the assistant) a remark satisfies it too, as before.
   employeeRemarkRequired: boolean('employee_remark_required').notNull().default(false),
+  //   reasonShown (df384f3d, migration 10930): false ⇒ the Reason setting is Not shown: the web forms have no Reason field
+  //     and nothing is recorded. Read with the flag above through lib/leave-reason-choice.ts, where Not shown wins. NOT NULL
+  //     DEFAULT true ⇒ every type that predates it keeps its Reason field.
+  reasonShown: boolean('reason_shown').notNull().default(true),
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
   hrRemarkRequired: boolean('hr_remark_required').notNull().default(false),
@@ -2134,6 +2140,8 @@ export const leaveType = pgTable('leave_type', {
     columns: [t.tenantId, t.approvalTemplateId],
     foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id],
   }),
+  // df384f3d (migration 10930) — what leave_type_reason names a leave type and its tenant by.
+  unique('leave_type_id_tenant_uq').on(t.id, t.tenantId),
 ]);
 
 // Wave 2 (ADR-0041 2E): tenant grade catalog — seniority bands (Executive, Non-Executive, G1…).
@@ -2732,6 +2740,27 @@ export const leaveReason = pgTable(
     unique('leave_reason_id_tenant_uq').on(t.id, t.tenantId),
     uniqueIndex('leave_reason_name_uq').on(t.tenantId, sql`lower(${t.name})`),
     check('leave_reason_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 100 AND ${t.name} = btrim(${t.name})`),
+  ],
+);
+
+// df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
+// > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
+// name the tenant, so a row never joins two accounts. Row security: the tenant reads, an administrator adds and removes;
+// no UPDATE grant. Service: core/leave-type-reasons.ts.
+export const leaveTypeReason = pgTable(
+  'leave_type_reason',
+  {
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    leaveReasonId: uuid('leave_reason_id').notNull(),
+    tenantId: tenantId(),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by'),
+  },
+  (t) => [
+    primaryKey({ name: 'leave_type_reason_pk', columns: [t.leaveTypeId, t.leaveReasonId] }),
+    foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }),
+    foreignKey({ name: 'leave_type_reason_leave_reason_fk', columns: [t.leaveReasonId, t.tenantId], foreignColumns: [leaveReason.id, leaveReason.tenantId] }),
+    index('leave_type_reason_reason_idx').on(t.leaveReasonId),
   ],
 );
 
