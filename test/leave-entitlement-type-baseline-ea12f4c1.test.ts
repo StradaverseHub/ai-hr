@@ -272,7 +272,7 @@ describe('the rules that have nothing to do with a balance refuse as before, wit
     ['next leave year', {}, { startDate: '2027-01-04', endDate: '2027-01-05' }],
     ['a leave type HR made inactive', { archivedAt: new Date('2026-06-01T00:00:00Z') }, {}],
   ] as [string, Partial<TypeRow>, Partial<Submission>][])('%s', async (name, setting, over) => {
-    await setType(types.UNPAID, setting);
+    if (Object.keys(setting).length > 0) await setType(types.UNPAID, setting);
     await goLive();
     const outcome = await refusal(apply(over));
     expect(outcome).toHaveProperty('refused');
@@ -304,7 +304,7 @@ describe('the rules that have nothing to do with a balance refuse as before, wit
 
 describe('payroll', () => {
   it('deducts the same amount for the same approved unpaid leave', async () => {
-    await setCompensation(hr, { employmentId: employee.employmentId, basicSalary: 2600, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
+    await setCompensation(hr, { employmentId: employee.employmentId, basicSalary: 3100, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setStatutoryProfileMY(hr, { personId: employee.personId, icNumber: '900101015201' });
     await goLive();
     for (const over of [{ endDate: TUE }, { startDate: THU, endDate: THU, durationType: 'half_day_am' as const }]) {
@@ -316,7 +316,8 @@ describe('payroll', () => {
     await generatePayslips(hr, { batchId });
     const slips = await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId));
     expect(slips).toHaveLength(1);
-    expect((slips[0]!.statutory as { unpaidLeave?: { days?: number } }).unpaidLeave?.days).toBe(2.5);
+    // RM3,100 over the 31 days of July: RM100 a day, 2.5 days.
+    expect(Number(slips[0]!.otherDeductions)).toBe(250);
     print('payslip', slips);
   });
 });
