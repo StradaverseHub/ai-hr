@@ -883,6 +883,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14180,when:1795495010780,tag:'10780_overtime_claim_condition'},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,when:1795495010800,tag:'10800_api_builder_administrator_access'},
+ // 28 Dec 2026 (board 52307561, 10810, PROVISIONAL) — the leave benefit date may be any date: employment_leave_benefit_date loses the CHECK that the date is not before the grade, grade_id and kept_grade_id may be null, and one CHECK keeps an earlier grade from standing without the current one. No row, policy, grant or index change.
+ {idx:14210,when:1795495010810,tag:'10810_leave_benefit_date_any_date'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1055,6 +1057,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10770_movement_replace_postings':'f0fd2f6db4d8005ab5b8176693b7b0d497b99819326e4e30790056a8bf932d5d',
  '10780_overtime_claim_condition':'819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c',
  '10800_api_builder_administrator_access':'a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf',
+ '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

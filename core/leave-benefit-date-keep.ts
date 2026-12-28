@@ -11,11 +11,11 @@
  * now shows:
  *   · another Job Grade than the row's: ended, and it stays ended;
  *   · the same Job Grade, from the same day, after the same earlier grade, and nothing ended the row: nothing to do;
- *   · the same Job Grade otherwise: a fresh copy carries the date on, with the corrected start and the corrected earlier
- *     grade, when the date is not before the new start and the earlier grade is known. If it is not, the date stays ended
- *     and the caller says so.
+ *   · the same Job Grade otherwise: a fresh copy carries the date on, with the corrected start and with the earlier grade that
+ *     the corrected history gives for the date. It may be before the new start, and it may keep no earlier grade any more, or
+ *     keep one for the first time (52307561): the box stays ticked, and the leave follows the corrected history.
  * An employee who left the grade and came back in two separate saves has no live row when the second one starts, so nothing is
- * revived. A live row that had already stopped counting (the employee is in another grade than the row's) is no date in use
+ * revived. A live row that is no longer in use (the employee is in another grade than the row's) is no date to carry on
  * either: it is ended before the work starts, so a return to its grade cannot revive it.
  *
  * One indexed read for an employee without a live row; the grade periods are read only when there is one.
@@ -36,8 +36,8 @@ export async function keepLeaveBenefitDateAcrossTx<T>(
   work: () => Promise<T>,
 ): Promise<{ result: T; leaveBenefitDate: LeaveBenefitDateFate }> {
   const found = await liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId);
-  if (found && !found.counts) await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'grade_changed' });
-  const before = found?.counts ? found : null;
+  if (found && !found.inUse) await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'grade_changed' });
+  const before = found?.inUse ? found : null;
   const result = await work();
   if (!before) return { result, leaveBenefitDate: null };
 
@@ -51,13 +51,13 @@ export async function keepLeaveBenefitDateAcrossTx<T>(
     if (live) await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'grade_corrected' });
     return { result, leaveBenefitDate: 'ended' as const };
   };
-  if (now?.gradeId !== before.gradeId) return end();
+  if (!now || now.gradeId !== before.gradeId) return end();
 
   // Imported here: core/movement.ts imports this module, and the period reader imports core/movement.ts.
   const { leaveBenefitDatePeriodTx } = await import('./benefit-effective');
-  const period = await leaveBenefitDatePeriodTx(tx, ctx.tenantId, employmentId, todayInKualaLumpur());
-  if (live && period?.startedOn === before.gradeStartedOn && period.keptGradeId === before.keptGradeId) return { result, leaveBenefitDate: 'kept' };
-  if (!period || period.gradeId !== before.gradeId || !period.keptGradeId || before.benefitOn < period.startedOn) return end();
+  const period = await leaveBenefitDatePeriodTx(tx, ctx.tenantId, { employmentId, gradeId: before.gradeId, asOf: todayInKualaLumpur(), benefitOn: before.benefitOn });
+  if (!period) return end();
+  if (live && period.startedOn === before.gradeStartedOn && period.keptGradeId === before.keptGradeId) return { result, leaveBenefitDate: 'kept' };
   if (live) await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'grade_corrected' });
   await insertLeaveBenefitDateTx(tx, ctx, {
     employmentId,
