@@ -8364,12 +8364,17 @@
       "closeBatch": "Tutup kelompok",
       "disclaimer": "<strong>Angka draf.</strong> Amaun berkanun dikira daripada peraturan Malaysia yang disahkan dan berkuat kuasa pada akhir tempoh. Semak setiap slip gaji sebelum menutup — setelah ditutup, kelompok ini tidak boleh diubah. Fail bank (<mono>CP39 / KWSP / PERKESO</mono>) dijana secara berasingan.",
       "leaversTitle": "Pekerja berhenti tempoh ini",
-      "leaversHint": "Pekerja yang tamat perkhidmatan dalam tempoh ini. Amaun ganti yang dicadangkan membayar cuti tahunan mereka yang tidak digunakan pada kadar <strong>1/26 daripada gaji bulanan sehari</strong> — sebagai panduan sahaja, tambahkannya sebagai bonus jika anda memilih untuk membayarnya.",
+      "leaversHint": "Jumlah yang dicadangkan membayar cuti tahunan yang tidak digunakan. Ini sebagai panduan sahaja. Tambahkannya dengan item gaji yang dipaparkan jika anda memilih untuk membayarnya.",
       "colEmployee": "Pekerja",
       "colLastDay": "Hari terakhir",
       "colUnusedAnnual": "Cuti tahunan tidak digunakan",
-      "colOrpPerDay": "ORP / hari",
-      "colSuggestedInLieu": "Ganti dicadangkan",
+      "colOrpPerDay": "Sehari",
+      "colSuggestedInLieu": "Jumlah dicadangkan",
+      "colPayItemToUse": "Item gaji untuk digunakan",
+      "payItemNoneNeeded": "Tidak diperlukan",
+      "payItemNotSet": "Tidak ditetapkan",
+      "payItemInactive": "{item} (tidak aktif)",
+      "payItemChoose": "Pilih item gaji",
       "daysShort": "{d} hari",
       "inputsTitle": "Input gaji",
       "inputsHint": "Input kerja lebih masa, bonus dan PCB setiap pekerja dimasukkan sebelum penjanaan. Kerja lebih masa dikunci sebagai jumlah ringgit manual yang anda kira (sistem tidak mengenakan apa-apa kadar) — guna asas ORP / sejam yang dipaparkan untuk setiap pekerja, atau Praisi kerja lebih masa untuk biar enjin s.60A mengiranya daripada kehadiran. Hari cuti tanpa gaji diperoleh secara automatik daripada cuti tanpa gaji yang diluluskan.",
@@ -17946,17 +17951,30 @@
         }
       },
       "payrollItems": {
-        "unpaidTitle": "Cuti tanpa gaji: item gaji",
-        "unpaidLabel": "Item gaji potongan",
-        "unpaidNone": "Tiada (dipaparkan sebagai Cuti Tanpa Gaji, seperti hari ini)",
-        "unpaidUnavailable": "Item yang disimpan tidak lagi tersedia",
-        "save": "Simpan item gaji",
-        "unpaidHelp": "Cuti tanpa gaji jenis ini dipaparkan pada slip gaji dan dalam laporan di bawah kod dan nama item gaji ini.",
-        "unpaidTreatment": "Hanya label yang berubah. Jumlah yang dipotong serta layanan KWSP, PERKESO, SIP dan PCB kekal sama seperti hari ini.",
-        "unpaidNoChoices": "Belum ada item gaji potongan. Tambah satu di bawah Item Gaji terlebih dahulu.",
-        "takenTitle": "Cuti yang diambil",
-        "negativeTitle": "Baki cuti negatif",
-        "notUsed": "Tidak digunakan oleh gaji pada masa ini."
+        "unpaidLabel": "Item gaji",
+        "unpaidHint": "Dipaparkan pada slip gaji di bawah nama ini. Jumlahnya tidak berubah.",
+        "resignTitle": "Apabila pekerja meletak jawatan",
+        "resignHelp": "Gaji memaparkan item gaji ini di sebelah setiap pekerja yang berhenti. Jumlahnya tidak ditambah secara automatik.",
+        "use": {
+          "unpaid": "Cuti Tanpa Gaji",
+          "encashment": "Penunaian Cuti",
+          "overtaken": "Cuti Terlebih Ambil",
+          "negative": "Cuti Negatif"
+        },
+        "hint": {
+          "encashment": "Untuk hari yang tidak digunakan. Item gaji pendapatan sahaja.",
+          "overtaken": "Cuti yang diambil melebihi yang diperoleh. Belum digunakan oleh gaji.",
+          "negative": "Untuk baki di bawah sifar. Item gaji potongan sahaja."
+        },
+        "choose": "Pilih item gaji",
+        "search": "Cari item gaji",
+        "chooseFor": "Pilih item gaji untuk {use}.",
+        "inactiveOption": "{item} (tidak aktif)",
+        "inactive": "{item} tidak aktif dalam Gaji. Pilih item gaji lain untuk {use}.",
+        "notUsable": "Item gaji itu tidak boleh digunakan untuk {use}. Pilih satu daripada senarai.",
+        "annualOnly": "Item gaji ini ditetapkan pada Cuti Tahunan sahaja.",
+        "noEarnings": "Belum ada item gaji pendapatan. Tambah satu dalam Gaji terlebih dahulu.",
+        "noDeductions": "Belum ada item gaji potongan. Tambah satu dalam Gaji terlebih dahulu."
       }
     },
     "leaveTypeList": {

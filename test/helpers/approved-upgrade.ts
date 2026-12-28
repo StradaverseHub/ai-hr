@@ -885,6 +885,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14200,when:1795495010800,tag:'10800_api_builder_administrator_access'},
  // 28 Dec 2026 (board 52307561, 10810, PROVISIONAL) — the leave benefit date may be any date: employment_leave_benefit_date loses the CHECK that the date is not before the grade, grade_id and kept_grade_id may be null, and one CHECK keeps an earlier grade from standing without the current one. No row, policy, grant or index change.
  {idx:14210,when:1795495010810,tag:'10810_leave_benefit_date_any_date'},
+ // 28 Dec 2026 (board d5444f97, 10820, PROVISIONAL) — leave_type.encashment_pay_item_id, overtaken_pay_item_id and negative_pay_item_id: the pay items HR names for leave when an employee resigns (nullable, ON DELETE SET NULL, NULL on every existing type). No backfill, grant, policy, function, trigger or index.
+ {idx:14220,when:1795495010820,tag:'10820_leave_resignation_pay_items'},
  // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
  {idx:14230,when:1795495010830,tag:'10830_leave_superior_levels'},
  // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. Superiors above the first level come from 10830's app.leave_superiors, which it checks for. One definer function and its grant. No table, column, policy or data change.
@@ -1062,6 +1064,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10780_overtime_claim_condition':'819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c',
  '10800_api_builder_administrator_access':'a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf',
  '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
+ '10820_leave_resignation_pay_items':'c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e',
  '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10840_leave_approver_names':'0b7a548cdb473f1b3d76a8a5e52f85e6a4acddbc77278443ace9314464c87a42',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
@@ -1640,6 +1643,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // 9f7e15ef stage 2 (10640): every request and file that predates it belongs to no application of several dates.
  {tag:'10640_overtime_application',table:'attendance_correction',columns:['overtime_application_id']},
  {tag:'10640_overtime_application',table:'attendance_correction_attachment',columns:['overtime_application_id']},
+ // d5444f97 (10820): no leave type that predates it names a pay item for leave when an employee resigns.
+ {tag:'10820_leave_resignation_pay_items',table:'leave_type',columns:['encashment_pay_item_id','overtaken_pay_item_id','negative_pay_item_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

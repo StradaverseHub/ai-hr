@@ -8364,12 +8364,17 @@
       "closeBatch": "Đóng đợt",
       "disclaimer": "<strong>Số liệu nháp.</strong> Các khoản theo luật được tính từ các quy tắc Malaysia đã xác minh có hiệu lực tại thời điểm cuối kỳ. Hãy kiểm tra mọi phiếu lương trước khi đóng — sau khi đóng, đợt sẽ không thể thay đổi. Các tệp ngân hàng (<mono>CP39 / KWSP / PERKESO</mono>) được tạo riêng.",
       "leaversTitle": "Nhân viên nghỉ việc trong kỳ này",
-      "leaversHint": "Nhân viên chấm dứt hợp đồng trong kỳ này. Khoản thanh toán thay thế đề xuất chi trả số ngày phép năm chưa dùng theo mức <strong>1/26 lương tháng mỗi ngày</strong> — chỉ mang tính tư vấn, hãy thêm vào dưới dạng thưởng nếu bạn chọn chi trả.",
+      "leaversHint": "Số tiền đề xuất chi trả số ngày phép năm chưa dùng. Đây chỉ là thông tin tư vấn. Nếu bạn chọn chi trả, hãy thêm số tiền bằng khoản lương được hiển thị.",
       "colEmployee": "Nhân viên",
       "colLastDay": "Ngày cuối",
       "colUnusedAnnual": "Phép năm chưa dùng",
-      "colOrpPerDay": "ORP / ngày",
-      "colSuggestedInLieu": "Khoản thay thế đề xuất",
+      "colOrpPerDay": "Mỗi ngày",
+      "colSuggestedInLieu": "Số tiền đề xuất",
+      "colPayItemToUse": "Khoản lương cần dùng",
+      "payItemNoneNeeded": "Không cần",
+      "payItemNotSet": "Chưa đặt",
+      "payItemInactive": "{item} (không hoạt động)",
+      "payItemChoose": "Chọn khoản lương",
       "daysShort": "{d} ngày",
       "inputsTitle": "Dữ liệu đầu vào bảng lương",
       "inputsHint": "Dữ liệu tăng ca, thưởng và PCB theo từng nhân viên được nhập trước khi tạo. Tăng ca được nhập dưới dạng số tiền ringgit thủ công bạn tự tính (hệ thống không áp dụng tỷ lệ nào) — dùng cơ sở ORP / theo giờ hiển thị cho từng nhân viên, hoặc Prefill overtime để bộ tính s.60A tính từ chấm công. Ngày nghỉ không lương được tự động lấy từ nghỉ không lương đã duyệt.",
@@ -17946,17 +17951,30 @@
         }
       },
       "payrollItems": {
-        "unpaidTitle": "Nghỉ không lương: khoản lương",
-        "unpaidLabel": "Khoản khấu trừ",
-        "unpaidNone": "Không (hiển thị là Nghỉ không lương như hiện nay)",
-        "unpaidUnavailable": "Khoản đã lưu không còn dùng được",
-        "save": "Lưu khoản lương",
-        "unpaidHelp": "Nghỉ không lương của loại này được hiển thị trên phiếu lương và trong báo cáo theo mã và tên của khoản này.",
-        "unpaidTreatment": "Chỉ nhãn thay đổi. Số tiền khấu trừ và cách tính EPF, SOCSO, EIS và PCB giữ nguyên như hiện nay.",
-        "unpaidNoChoices": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Khoản lương trước.",
-        "takenTitle": "Phép đã nghỉ",
-        "negativeTitle": "Số dư phép âm",
-        "notUsed": "Hiện bảng lương không sử dụng."
+        "unpaidLabel": "Khoản lương",
+        "unpaidHint": "Hiển thị trên phiếu lương theo tên này. Số tiền không thay đổi.",
+        "resignTitle": "Khi nhân viên nghỉ việc",
+        "resignHelp": "Bảng lương hiển thị các khoản lương này bên cạnh mỗi nhân viên nghỉ việc. Bảng lương không tự thêm số tiền.",
+        "use": {
+          "unpaid": "Nghỉ không lương",
+          "encashment": "Quy đổi phép",
+          "overtaken": "Phép nghỉ vượt mức",
+          "negative": "Phép âm"
+        },
+        "hint": {
+          "encashment": "Cho số ngày chưa dùng. Chỉ các khoản thu nhập.",
+          "overtaken": "Phép đã nghỉ vượt quá số đã tích lũy. Bảng lương chưa sử dụng.",
+          "negative": "Cho số dư dưới 0. Chỉ các khoản khấu trừ."
+        },
+        "choose": "Chọn khoản lương",
+        "search": "Tìm khoản lương",
+        "chooseFor": "Chọn khoản lương cho {use}.",
+        "inactiveOption": "{item} (không hoạt động)",
+        "inactive": "{item} không còn hoạt động trong Bảng lương. Chọn khoản lương khác cho {use}.",
+        "notUsable": "Không thể dùng khoản lương đó cho {use}. Hãy chọn một khoản trong danh sách.",
+        "annualOnly": "Các khoản lương này chỉ được đặt ở Nghỉ phép năm.",
+        "noEarnings": "Chưa có khoản thu nhập nào. Hãy thêm một khoản trong Bảng lương trước.",
+        "noDeductions": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Bảng lương trước."
       }
     },
     "leaveTypeList": {

@@ -9292,6 +9292,13 @@
       "breakpoints": true
     },
     {
+      "idx": 14220,
+      "version": "7",
+      "when": 1795495010820,
+      "tag": "10820_leave_resignation_pay_items",
+      "breakpoints": true
+    },
+    {
       "idx": 14230,
       "version": "7",
       "when": 1795495010830,

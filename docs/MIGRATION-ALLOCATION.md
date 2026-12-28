@@ -31,6 +31,22 @@ steps (`leave_approval_step_pending_kind_idx`, `leave_cancellation_step_pending_
 a large table. The previous build keeps working on it. Timing evidence: `test/leave-approval-levels-10830-timing.test.ts`. No data
 script. This record carries no deployment authority.
 
+# Pay items for leave when an employee resigns (board d5444f97, plan revision 1), 28 December 2026
+
+Reserve `10820_leave_resignation_pay_items`, journal index `14220`, timestamp `1795495010820`, SQL SHA-256
+`c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`), whose journal ends at
+`10810_leave_benefit_date_any_date` (index `14210`). A lower number arriving after a higher one is applied would be silently skipped,
+so nothing below 10820 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Additive: three nullable columns on `leave_type`, `encashment_pay_item_id`, `overtaken_pay_item_id` and `negative_pay_item_id`, each
+a reference to `pay_component` with ON DELETE SET NULL (NOT VALID, then validated), like `unpaid_pay_item_id` (10370). They name the
+pay item HR uses for leave when an employee resigns; "Leavers this period" on a draft payroll shows the name, and nothing computes
+with them. Grants and row security: no new grant, the columns inherit the table's (0001, 0396). No table, index, policy, function or
+trigger, no backfill and no data script: every existing row reads NULL, "not set". The previous build ignores the columns and keeps
+working after the migration. This record carries no deployment authority.
+
 # Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
 
 Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256

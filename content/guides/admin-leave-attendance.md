@@ -95,6 +95,19 @@ The box cannot be ticked while an entitlement table for Replacement Leave is in 
 
 Check schedules and attendance records when leave deductions look surprising. Approved unpaid leave can affect payroll, but a processed run is not evidence that a later leave change has been incorporated. Review and use the payroll correction/reprocess workflow for the affected run.
 
+### Pay items for leave
+
+Open a leave type from the list of [leave types](/admin/leave-config/types) and go to its last step, Payroll Impact. The lists offer only active pay items of the right kind, and you can search them by name or code.
+
+- **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change.
+- **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for unused days), Overtaken Leave (a deduction pay item, for leave taken beyond what was earned) and Negative Leave (a deduction pay item, for a balance below zero). Once you change one of them, all three are needed before you can save. You may choose the same pay item twice.
+
+On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Negative Leave when the balance is below zero. Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself. Overtaken Leave is saved but payroll does not use it yet.
+
+If a pay item is switched off in Payroll later, both pages say so. Choose another one on Payroll Impact.
+
+Whether leave may be deducted from an employee's final pay depends on the employment contract and on employment law. Ask your HR lead or a legal adviser before you use the two deduction pay items.
+
 ## Troubleshooting
 
 A zero or masked balance can reflect eligibility, a shared pool, cycle setup or visibility. Inspect the explanatory text and ledger before regenerating or importing again. Check the selected employment when someone has more than one. Use the team tracker for availability and the employee inquiry for an authorized balance investigation.

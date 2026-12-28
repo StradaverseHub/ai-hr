@@ -47,7 +47,10 @@ const PAGE = 'app/admin/leave-config/types/page.tsx';
 const asForms = (src: string) =>
   src
     .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
-    .replaceAll('</TabCardForm>', '</form>');
+    .replaceAll('</TabCardForm>', '</form>')
+    // d5444f97 — "Unpaid leave" is a card of its own (payroll-impact-items.tsx) around the markup this screen still writes.
+    .replace(/<UnpaidLeaveCard(?=\s)/g, '<form')
+    .replaceAll('</UnpaidLeaveCard>', '</form>');
 const rawTabsSrc = read(TABS);
 const rawFormsSrc = read(FORMS);
 const tabsSrc = asForms(rawTabsSrc);
@@ -935,7 +938,7 @@ describe('3ac01b97 · one Save per tab', () => {
   });
 
   it('no card form on the screen has a submit button of its own', () => {
-    const cards = [rawTabsSrc, rawFormsSrc].flatMap((src) =>
+    const cards = [rawTabsSrc, rawFormsSrc, read('app/admin/leave-config/types/payroll-impact-items.tsx')].flatMap((src) =>
       src
         .split('<TabCardForm')
         .slice(1)

@@ -132,6 +132,7 @@ import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
+import { LeavePayItemError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
   createGradeGroup,
   updateGradeGroup,
@@ -2424,7 +2425,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
 export type LeaveTypeTabCard =
-  | { kind: 'type' | 'rules' | 'defaultTable'; entries: [string, string][] }
+  | { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] }
   | { kind: 'approvalRules'; rules: unknown; basis: { lineageId: string; version: number }[] };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string; row?: number | null };
 export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
@@ -2460,6 +2461,29 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     // an empty choice is the real instruction "no default".
     return { kind: 'defaultTable', templateLineageId: String(form.get('defaultTemplateLineageId') ?? '').trim() || null };
   }
+  // d5444f97 — Payroll Impact's pay items. The service checks every one of them; an empty choice is "nothing chosen".
+  const payItem = (name: string) => String(form.get(name) ?? '').trim() || null;
+  if (card.kind === 'unpaidLeave') {
+    form.set('id', leaveTypeId);
+    const { params } = leaveTypeUpdateFromForm(form);
+    // Only the Paid setting and the pay item are this card's: anything else it might have posted is not read.
+    if (params.paid === undefined) return null;
+    return {
+      kind: 'unpaidLeave',
+      params: { id: leaveTypeId, name: params.name, paid: params.paid, a2cInBackground: true },
+      payItemId: payItem('unpaidPayItemId'),
+    };
+  }
+  if (card.kind === 'resignationPayItems') {
+    return {
+      kind: 'resignationPayItems',
+      payItemIds: {
+        encashment: payItem('encashmentPayItemId'),
+        overtaken: payItem('overtakenPayItemId'),
+        negative: payItem('negativePayItemId'),
+      },
+    };
+  }
   return null;
 }
 
@@ -2489,6 +2513,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     const leave = await getTranslations('admin.leave');
     const rules = await getTranslations('leaveApprovalRules.errors');
     const selection = await getTranslations('admin.entitlementSelection');
+    const payItems = await getTranslations('admin.leaveConfigTypes.payrollItems');
     const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
       selection('overlapRefused', {
         count: e.conflictCount,
@@ -2504,6 +2529,16 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };
       }
+      // d5444f97 — each refused pay item in words, named for what it was chosen for.
+      if (e instanceof LeavePayItemError) {
+        const words = e.problems.map(({ use, reason, item }) =>
+          payItems(
+            reason === 'required' ? 'chooseFor' : reason === 'inactive' ? 'inactive' : 'notUsable',
+            { use: payItems(`use.${use}`), item: item ?? '' },
+          ));
+        return { index, error: words.join(' '), code: 'payItem' };
+      }
+      if (e instanceof NotAnnualLeaveError) return { index, error: payItems('annualOnly'), code: 'payItem' };
       if (commands[index]?.kind === 'approvalRules') {
         if (e instanceof LeaveRuleError) return { index, error: rules(e.code, { row: e.row ?? 0 }), code: e.code, row: e.row };
         console.error('saveLeaveTypeTabAction — approval rules card failed:', e);

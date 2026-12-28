@@ -8364,12 +8364,17 @@
       "closeBatch": "关闭批次",
       "disclaimer": "<strong>草稿数据。</strong>法定金额依据期末生效的已核实马来西亚规则计算。关闭前请核对每一份工资单 — 一旦关闭，批次即不可更改。银行文件（<mono>CP39 / KWSP / PERKESO</mono>）将单独生成。",
       "leaversTitle": "本周期离职人员",
-      "leaversHint": "本周期内离职的员工。建议的代偿金额按<strong>每日月薪的 1/26</strong> 支付其未使用的年假 — 仅供参考，如选择支付，请将其作为奖金添加。",
+      "leaversHint": "建议金额用于支付未使用的年假，仅供参考。如选择支付，请使用所示的薪资项目添加。",
       "colEmployee": "员工",
       "colLastDay": "最后工作日",
       "colUnusedAnnual": "未使用年假",
-      "colOrpPerDay": "ORP / 日",
-      "colSuggestedInLieu": "建议代偿",
+      "colOrpPerDay": "每天",
+      "colSuggestedInLieu": "建议金额",
+      "colPayItemToUse": "应使用的薪资项目",
+      "payItemNoneNeeded": "无需",
+      "payItemNotSet": "未设置",
+      "payItemInactive": "{item}（停用）",
+      "payItemChoose": "选择薪资项目",
       "daysShort": "{d} 天",
       "inputsTitle": "薪资输入项",
       "inputsHint": "生成前为每位员工录入的加班、奖金和 PCB 输入项。加班以你自行计算的手动令吉金额录入（系统不套用任何费率）——请使用为每位员工显示的 ORP / 每小时基准，或使用\"预填加班\"让 s.60A 引擎根据考勤计算。无薪假天数依据已批准的无薪假自动得出。",
@@ -17946,17 +17951,30 @@
         }
       },
       "payrollItems": {
-        "unpaidTitle": "无薪假：薪资项目",
-        "unpaidLabel": "扣除类薪资项目",
-        "unpaidNone": "无（如目前一样显示为无薪假）",
-        "unpaidUnavailable": "已保存的项目不再可用",
-        "save": "保存薪资项目",
-        "unpaidHelp": "此类型的无薪假在工资单和报表中以该薪资项目的代码和名称显示。",
-        "unpaidTreatment": "只有标签改变。扣除金额及其 EPF、SOCSO、EIS 和 PCB 处理与目前完全相同。",
-        "unpaidNoChoices": "尚无扣除类薪资项目。请先在“薪资项目”下添加。",
-        "takenTitle": "已休假期",
-        "negativeTitle": "负假期余额",
-        "notUsed": "目前薪资未使用。"
+        "unpaidLabel": "薪资项目",
+        "unpaidHint": "以此名称显示在工资单上。金额不变。",
+        "resignTitle": "员工离职时",
+        "resignHelp": "薪资会在每位离职员工旁显示这些薪资项目，但不会自动添加金额。",
+        "use": {
+          "unpaid": "无薪假",
+          "encashment": "假期折现",
+          "overtaken": "超休假期",
+          "negative": "负数假期"
+        },
+        "hint": {
+          "encashment": "用于未使用的天数。仅限收入类薪资项目。",
+          "overtaken": "已休天数超出已赚取的天数。薪资目前尚未使用。",
+          "negative": "用于余额低于零的情况。仅限扣除类薪资项目。"
+        },
+        "choose": "选择薪资项目",
+        "search": "搜索薪资项目",
+        "chooseFor": "请为{use}选择薪资项目。",
+        "inactiveOption": "{item}（停用）",
+        "inactive": "{item} 已在薪资中停用。请为{use}选择其他薪资项目。",
+        "notUsable": "该薪资项目不能用于{use}。请从列表中选择。",
+        "annualOnly": "这些薪资项目只能在年假上设置。",
+        "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
+        "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }
     },
     "leaveTypeList": {
