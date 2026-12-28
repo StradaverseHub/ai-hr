@@ -22,12 +22,12 @@ beforeAll(migrateTestDb);afterAll(closeAll);
 beforeEach(async()=>{
  f=await deductionBase();late=await minutesItem(f);days=await daysItem(f);ruleId=await group(f,'Fictional group');
  const hired=await worker(f,{ruleId,name:'Fictional subject'});id=hired.employmentId;
- const boss=await hireEmployee(f.ctx,{person:{fullName:'Fictional manager',primaryEmail:randomUUID()+'@fixture.invalid'},companyId:f.b.companyId,departmentId:f.b.deptA,employmentType:'full_time',hiredOn:'2025-01-01'});
+ const boss=await worker(f,{ruleId:null,name:'Fictional manager'});
  const of=async(personId:string,role:'employee'|'manager'):Promise<SessionContext>=>({tenantId:f.b.tenantId,userId:await createAppUser(f.b.tenantId,personId,role),personId,roles:[role],entitlements:harnessSnapshot(f.b.tenantId)});
  employee=await of(hired.personId,'employee');manager=await of(boss.personId,'manager');
  await setReportingLine(f.ctx,{subordinateEmploymentId:id,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2026-01-01'});await setLeaveApprovalPolicy(f.ctx,{companyId:f.b.companyId,levels:['direct_manager']});
  for(const paid of [true,false]){const [type]=await owner.db.insert(s.leaveType).values({tenantId:f.b.tenantId,code:paid?'PAIDX':'UNPAIDX',name:paid?'Fictional paid':'Fictional unpaid',paid,counting:'working_days',allowNegativeBalance:true,maxNegativeBalance:'30',
-  allowedDurations:['full_day','half_day_am','half_day_pm','hourly']} as typeof s.leaveType.$inferInsert).returning({id:s.leaveType.id});types[paid?'paid':'unpaid']=type.id;}
+  durations:['full_day','half_day_am','half_day_pm','hourly']}).returning({id:s.leaveType.id});types[paid?'paid':'unpaid']=type.id;}
 },120_000);
 /** Late on the 4th and the 5th, absent on the 6th, there on every other working day; processed with both deductions on. */
 async function month(){await savedSetting(f,{ruleId,from:may(1),minutes:late,absent:days});await clocked(f,id,may(4),'13:50','18:00');await clocked(f,id,may(5),'09:15','18:00');await present(f,id,{except:[may(4),may(5),may(6)]});run=await processed(f);}

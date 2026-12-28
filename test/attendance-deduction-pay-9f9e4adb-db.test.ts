@@ -38,7 +38,7 @@ describe('9f9e4adb · Late In and Early Out',()=>{
   expect(await lines(people[2])).toEqual([{kind:'late_early',item:'LATE',quantity:'35.00',unit:'minutes',amount:'17.50',date:may(4),days:[[may(4),35]]}]);
   expect(await lines(colleague)).toEqual([]);
   expect([await less(run,people[0],colleague),await less(run,people[1],colleague),await less(run,people[2],colleague)]).toEqual([750,1000,1750]);
-  expect(storedComponentLines((await slip(run,people[2])).statutory).filter(line=>line.code==='LATE').map(line=>sen(line.amount))).toEqual([1750]);
+  expect(storedComponentLines((await slip(run,people[2])).statutory).filter(line=>line.code==='LATE').map(line=>sen(String(line.amount)))).toEqual([1750]);
   // The evidence keeps what attendance recorded, also what the method does not take.
   expect(await dayRow(people[0],may(4))).toMatchObject({lateInMinutes:15,earlyOutMinutes:20,counted:15,leaveMinutes:0,overtimeOffsetMinutes:0,exempted:false});
  },120_000);
@@ -206,7 +206,7 @@ describe('9f9e4adb · processing again',()=>{
   expect((await lines(id)).map(line=>line.item)).toEqual(['LATE']);
   await savedSetting(f,{ruleId,from:may(1),minutes:other});await again(f,run,[id]);
   expect(await lines(id)).toEqual([{kind:'late_early',item:'LATE2',quantity:'15.00',unit:'minutes',amount:'30.00',date:may(4),days:[[may(4),15]]}]);
-  expect(storedComponentLines((await slip(run,id)).statutory).filter(line=>/^LATE/.test(line.code??'')).map(line=>[line.code,sen(line.amount)])).toEqual([['LATE2',3000]]);
+  expect(storedComponentLines((await slip(run,id)).statutory).filter(line=>/^LATE/.test(line.code??'')).map(line=>[line.code,sen(String(line.amount))])).toEqual([['LATE2',3000]]);
  },120_000);
 
  it('a line goes when its minutes are gone, and when the setting is taken away; what HR entered stays',async()=>{

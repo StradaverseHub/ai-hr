@@ -32,13 +32,13 @@ const count=async(query:ReturnType<typeof sql>)=>Number(Array.from(await owner.d
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();for(const code of ['attendance','payroll','typed_pay_components'])await setModule(b.tenantId,code,'active');fixture=await buildScaleFixture(b,{employments:1000,events:200});
- const {group}=fixture.personas,tenant=sql`${b.tenantId}::uuid`;
+ const {group}=fixture.personas;
  ruleId=(await createAttendanceRule(group,{name:'Fictional group 0',description:null,status:'active',lateGracePeriodMinutes:0,lateAfterMinutes:0,lateDeductMinutes:0,includeGraceInLateness:false,earlyGracePeriodMinutes:0,earlyAfterMinutes:0,earlyDeductMinutes:0,
   includeGraceInEarlyOut:false,applyToEarlyOt:false,applyDeductions:false,otRows:[]})).id;
- await owner.db.execute(sql`insert into attendance_rule(tenant_id,name,status) select ${tenant},'Fictional group '||n,'active' from generate_series(1,${GROUPS-1}) n`);
  const item=(await createPayComponent(group,{code:'LATE',name:'Fictional Late',label:'Fictional Late',kind:'deduction',includedInEpf:false,includedInSocsoEis:false,includedInPcb:false,includedInHrdfBase:false,isNonPayable:false,prorates:false,roundingMethod:'none',rule:{kind:'per_day',rate:100}})).id;
  await owner.client.begin(async raw=>{
   await raw`set local session_replication_role = replica`;
+  await raw`insert into attendance_rule(tenant_id,name,status) select ${b.tenantId}::uuid,'Fictional group '||n,'active' from generate_series(1,${GROUPS-1}) n`;
   await raw`insert into attendance_deduction_revision(tenant_id,rule_id,ordinal,effective_from,saved_on,minutes_component_id,minutes_method,absent_component_id,created_by)
    select r.tenant_id,r.id,n,date '2025-01-01'+n*30,date '2025-01-01'+n*30,${item}::uuid,'late_in',${item}::uuid,${b.adminUserId}::uuid from attendance_rule r cross join generate_series(1,4) n where r.tenant_id=${b.tenantId}::uuid`;
   // A processed run of August for every staffed company, a line and a payslip for every employment, 20 charged dates each.

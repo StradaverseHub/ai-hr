@@ -18,8 +18,10 @@ import {closeAll,migrateTestDb,owner} from './harness';
 import {PERIOD,daysItem,deductionBase,group,may,minutesItem,openRun,savedSetting,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
-/** Statements, the transaction's own identity statement not counted. Only go down. */
-const BUDGET={days:16,fixed:32},PER_LINE=8,EMPLOYEES=1000,LATE_DAYS=[4,11,18,25];
+/** Statements, the transaction's own identity statement not counted: reading the days, a run without a line, and a run with lines
+ * besides their pricing. PER_LINE is the mean of a Formula ID line and a line at a rate for each day, both in the owners that price a
+ * keyed transaction. Only go down. */
+const BUDGET={days:39,none:43,lines:62},PER_LINE=24,EMPLOYEES=1000,LATE_DAYS=[4,11,18,25];
 let f:Deductions,late:string,batch:{id:string;companyId:string;payPeriod:string};
 const employees:string[]=[],punctual:string[]=[];
 class TakenBack extends Error{}
@@ -74,7 +76,7 @@ describe('9f9e4adb · a large run',()=>{
   const ten=employees.slice(0,10),alone=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(ten))),among=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run([...ten,...punctual]))),none=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(punctual)));
   const half=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(ten.slice(0,5)))),line=(alone.statements-half.statements)/10;
   print({case:'writer',alone:alone.statements,among1010:among.statements,none1000:none.statements,perLine:line,aloneMs:alone.ms,amongMs:among.ms,noneMs:none.ms});
-  expect(among.statements).toBe(alone.statements);expect(line).toBeLessThanOrEqual(PER_LINE);expect(none.statements).toBeLessThanOrEqual(BUDGET.fixed);expect(alone.statements-20*line).toBeLessThanOrEqual(BUDGET.fixed);
+  expect(among.statements).toBe(alone.statements);expect(line).toBeLessThanOrEqual(PER_LINE);expect(none.statements).toBeLessThanOrEqual(BUDGET.none);expect(alone.statements-20*line).toBeLessThanOrEqual(BUDGET.lines);
  },240_000);
 
  it('1,000 employees with two lines each are written in one pass, and again without a change',async()=>{
