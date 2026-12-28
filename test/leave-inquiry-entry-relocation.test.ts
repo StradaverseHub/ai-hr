@@ -280,6 +280,8 @@ describe('388e53c2 → 5ca446db · the sidebar lights exactly one row, and it is
     // pathname                      My Leave   Team Leave Tracker   Employee Leave Inquiry
     ['/leave', true, false, false],
     // c507f512 — '/leave/history' stood here; it only redirects to '/leave' now, so no screen is drawn on it.
+    // c7655244 — Leave › Approval Status, the person's own applications: a My Leave row.
+    ['/leave/approval-status', true, false, false],
     ['/leave/credit', true, false, false],
     ['/leave/tracker', false, true, false],
     ['/leave/employee-balances', false, false, true],

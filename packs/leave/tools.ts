@@ -398,7 +398,7 @@ export const LEAVE_TOOLS:readonly ToolContract[]=Object.freeze([balance,ownCredi
 export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
   'a2cReprojectionCandidatesTx','accrueExtendedWorkdayToilTx','accrueSelfDeclaredToilTx','accrueToilTx',
-  'allowanceLeaveTypesTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
+  'allowanceLeaveTypesTx','annualLeaveTypeIdTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
   'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',

@@ -486,6 +486,7 @@
     "leaveDataImport": "导入休假历史",
     "myLeave": "我的休假",
     "leaveOverview": "休假申请",
+    "leaveApprovalStatus": "审批状态",
     "leaveCreditHistory": "替假额度申请",
     "leaveDetails": "假期明细",
     "myTeam": "我的团队",
@@ -2504,6 +2505,10 @@
         "gradeSince": "自 {date} 起。通过个人资料 › 变动更改。",
         "gradeChanges": "通过个人资料 › 变动更改。",
         "dateLabel": "福利生效日期",
+        "dateHint": {
+          "tick": "勾选方框后即可输入日期。",
+          "any": "可输入任何日期，包括集团入职日期之前的日期。"
+        },
         "follow": "休假按此福利生效日期计算",
         "viewOnly": "只有可维护此员工的管理员才能更改。",
         "bothWays": "两种算法的休假天数",
@@ -2512,6 +2517,13 @@
         "notTicked": "未勾选",
         "ticked": "已勾选",
         "tickedFrom": "已勾选，自 {date} 起",
+        "reference": {
+          "noGrade": "按集团入职日期 {date} 计算。没有职级。",
+          "oneGrade": "按集团入职日期 {date} 计算。入职以来只有一个职级。",
+          "latestGrade": "整个休假年度按最新职级计算：{grade}，自 {date} 起。",
+          "latestGradeUndated": "整个休假年度按最新职级 {grade} 计算。其开始日期未记录。",
+          "entered": "按输入的日期 {date} 计算。"
+        },
         "toCome": "今天适用 {kept} 额度表。自 {date} 起适用 {grade} 额度表。",
         "inUseNow": "目前使用",
         "afterSave": "保存后",
@@ -2535,9 +2547,16 @@
         "sameToday": "今天两种算法相同：{list}。",
         "changeTables": "更改额度表",
         "noDifference": "没有差别：两种算法的天数相同。",
+        "why": {
+          "noGrade": "此员工没有职级，因此无论输入什么日期，都适用同一额度表。",
+          "oneGrade": "此员工只有过一个职级，因此无论输入什么日期，都适用同一额度表。",
+          "beforeLeaveYear": "没有差别：该日期不晚于本休假年度的第一天，因此全年已适用 {grade} 额度表。以前的年度不会补给天数。服务年数仍从集团入职日期 {joined} 起计算。",
+          "beforeJoining": "没有差别：该日期不晚于集团入职日期 {joined}，因此从第一天起已适用 {grade} 额度表。服务年数仍从集团入职日期起计算。",
+          "earlierGradeNotRecorded": "此日期之前的职级未记录，因此不知道其额度表，不会有任何变化。"
+        },
         "noComparison": "无法比较：请看下方信息。",
         "working": "正在计算休假天数…",
-        "notUsed": "方框未勾选，因此不使用此日期，也不会有任何变化。",
+        "notUsed": "方框未勾选，因此使用默认算法。",
         "inUse": "休假目前按此日期计算。没有需要保存的内容。",
         "inUseToCome": "已保存。{until} 及之前适用 {kept} 额度表，自 {date} 起自动适用 {grade} 额度表。",
         "leaveTypeYear": "{leaveType}（{year}）",
@@ -2552,6 +2571,11 @@
         "notSplit": "原职级没有{list}的额度表，因此保持现状。",
         "frozen": "因休假折现已冻结，不作更改：{list}。",
         "belowZeroConfirm": "我确认余额将低于零。不会从工资中扣除。",
+        "scroll": {
+          "days": "{way}：休假天数",
+          "notes": "休假天数的说明",
+          "message": "保存的影响"
+        },
         "reasonLabel": "原因（必填）",
         "save": "保存",
         "savedSet": "已保存。休假按福利生效日期 {date} 计算。",
@@ -2562,13 +2586,8 @@
         "failed": "无法计算休假天数。",
         "tryAgain": "重试",
         "refusal": {
-          "noCurrentGrade": "此员工没有职级，因此休假不能按福利生效日期计算。",
-          "noEarlierGrade": "此员工只有过一个职级，因此没有可沿用的原额度表。",
-          "earlierGradeNotRecorded": "原职级未记录，因此不知道其额度表。",
           "employeeLeft": "此员工已离职，其休假不再在此更改。",
           "dateMissing": "请输入福利生效日期。",
-          "dateBeforeGrade": "日期不能早于现职级的开始日期（{date}）。",
-          "dateTooLate": "日期不能晚于 {date}，即下一个休假年度的最后一天。",
           "reasonRequired": "请输入原因。",
           "nothingChanged": "没有更改，因此没有需要保存的内容。",
           "previewChanged": "未保存：此页面打开期间数字已变化。现在显示新的数字，请核对后再次保存。",
@@ -4525,6 +4544,7 @@
     "ownLeaveOnly": "这是您自己的假期。其他员工的假期在<link>{tracker}</link>中。",
     "title": "休假",
     "description": "您的休假申请、其状态及审批进度。",
+    "requestDescription": "查看您的假期余额、申请休假并查看即将到来的休假。",
     "chipRequested": "已申请",
     "chipApproved": "已批准",
     "chipPending": "待审",
@@ -4559,6 +4579,7 @@
     "requestsEmptyFiltered": "无{status}申请。",
     "requestLeaveToggle": "+ 申请休假",
     "requestLeave": "申请休假",
+    "applyLeaveButton": "申请休假",
     "submittedToast": "请假申请已成功提交。",
     "updatedToast": "请假申请已更新。",
     "withdrawnToast": "请假申请已取消。",
@@ -5242,7 +5263,8 @@
       "progressSubmittedOnBehalf": "由 {name} 代为提交",
       "actingOnBehalf": "{name}，代表 {approver}（代为审批）",
       "actingAdministrator": "{name}（HR，代 {approver}）",
-      "actingDelegate": "{name}（代理 {approver}）"
+      "actingDelegate": "{name}（代理 {approver}）",
+      "dashboardUnavailable": "暂时无法加载您的假期余额。您仍可申请休假；请刷新页面重试。"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5299,13 @@
       "showAll": "显示全部",
       "datesReversed": "“日期至”不得早于“日期从”。",
       "separatedOn": "于 {date} 因退回部分天数而拆分"
+    },
+    "approvalStatus": {
+      "title": "审批状态",
+      "empty": "未找到休假申请。",
+      "toBalance": "前往我的假期余额",
+      "clearFilters": "清除筛选",
+      "leaveRequestLine": "要查看您的休假申请进度，请打开<link>{screen}</link>。"
     }
   },
   "leaveTracker": {

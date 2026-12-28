@@ -1,7 +1,7 @@
 /**
- * The page behind a dialog or a side panel stays where it is, in a real browser, against the real Leave Request page
- * (preview server, test database, fictional people): the Apply for Leave dialog and the application's View Details panel,
- * in all three themes, at desktop and phone width.
+ * The page behind a dialog or a side panel stays where it is, in a real browser, against the real leave pages (preview
+ * server, test database, fictional people): the Apply for Leave dialog on Leave Request and the application's View Details
+ * panel on Approval Status (c7655244 moved the list there), in all three themes, at desktop and phone width.
  *
  * WHAT WENT WRONG. The dialog library locks the page while a dialog is open and sets the body's top and side padding to 0. In
  * Classic that padding is the gap around the shell, so everything behind the dialog moved 16px up and to the left, and back
@@ -77,22 +77,25 @@ it('moves nothing behind a dialog or a side panel, in every theme, at desktop an
   preview = new OwnedVisualPreview(origin, join(evidence, 'dialog-page-shift-preview.log'), signal, evidence);
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   await preview.start();
-  const open = async (theme: string, viewport: { width: number; height: number }) => {
+  const open = async (theme: string, viewport: { width: number; height: number }, at: Place) => {
     const context = await browser!.newContext({ viewport });
     await context.addCookies([{ name: 'dev_user', value: f.nurul.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
-    expect((await page.goto(`${origin}/leave`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('leave-history-row').first().waitFor();
+    expect((await page.goto(`${origin}${at.path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await at.trigger(page).waitFor();
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1_000); // the shell's own entrance
     return page;
   };
+  // Each opener on the page it is on: Apply Leave on the My Leave Balance heading of Leave Request (12fbab87), View Details
+  // on a row of Approval Status.
   const TRIGGERS = [
-    ['dialog', (page: Page) => page.locator('[data-tour="leave-request"]')],
-    ['side panel', (page: Page) => page.getByTestId('leave-history-row').first().getByRole('button', { name: /^View Details/ })],
+    ['dialog', { path: '/leave', trigger: (page: Page) => page.locator('[data-tour="leave-request"]') }],
+    ['side panel', { path: '/leave/approval-status', trigger: (page: Page) => page.getByTestId('leave-history-row').first().getByRole('button', { name: /^View Details/ }) }],
   ] as const;
-  type Trigger = (typeof TRIGGERS)[number][1];
+  type Place = (typeof TRIGGERS)[number][1];
+  type Trigger = Place['trigger'];
   const openWith = async (page: Page, trigger: Trigger) => {
     await trigger(page).click();
     await page.getByRole('dialog').waitFor();
@@ -119,43 +122,42 @@ it('moves nothing behind a dialog or a side panel, in every theme, at desktop an
 
   const checks: Record<string, unknown> = {};
   try {
-    for (const theme of UI_THEMES) for (const [size, viewport] of SIZES) {
-      const page = await open(theme, viewport);
+    for (const theme of UI_THEMES) for (const [size, viewport] of SIZES) for (const [kind, at] of TRIGGERS) {
+      const page = await open(theme, viewport, at);
       const before = await padding(page);
-      expect(before, `${theme} ${size}: the body's own padding`).toBe(theme !== 'classic' ? '0px' : size === 'phone' ? '12px' : '16px');
-      for (const [kind, trigger] of TRIGGERS) {
-        const name = `${theme} ${size} ${kind}`;
-        const { seen, whileOpen } = await measure(page, trigger, name);
-        checks[name] = { parts: Object.keys(seen).length, before, whileOpen, moved: moved(seen) };
-        expect(Object.keys(seen).length, `${name}: something was measured`).toBeGreaterThan(8);
-        expect(whileOpen, `${name}: the body keeps its padding while it is open`).toBe(before);
-        expect(moved(seen), `${name}: nothing behind it moves`).toEqual([]);
-        // Printing with it open: the print layout has no padding, whatever the theme.
-        await openWith(page, trigger);
-        await page.emulateMedia({ media: 'print' });
-        expect(await padding(page), `${name}: no padding on a printed page`).toBe('0px');
-        await page.emulateMedia({ media: null });
-        await close(page);
-      }
+      expect(before, `${theme} ${size} ${at.path}: the body's own padding`).toBe(theme !== 'classic' ? '0px' : size === 'phone' ? '12px' : '16px');
+      const name = `${theme} ${size} ${kind}`;
+      const { seen, whileOpen } = await measure(page, at.trigger, name);
+      checks[name] = { parts: Object.keys(seen).length, before, whileOpen, moved: moved(seen) };
+      expect(Object.keys(seen).length, `${name}: something was measured`).toBeGreaterThan(8);
+      expect(whileOpen, `${name}: the body keeps its padding while it is open`).toBe(before);
+      expect(moved(seen), `${name}: nothing behind it moves`).toEqual([]);
+      // Printing with it open: the print layout has no padding, whatever the theme.
+      await openWith(page, at.trigger);
+      await page.emulateMedia({ media: 'print' });
+      expect(await padding(page), `${name}: no padding on a printed page`).toBe('0px');
+      await page.emulateMedia({ media: null });
+      await close(page);
       await page.context().close();
     }
 
     // Without the rule the same measurement sees the page move, so the zeroes above mean something.
-    const page = await open('classic', SIZES[0][1]);
-    expect(await page.evaluate(() => {
-      let removed = 0;
-      for (const sheet of [...document.styleSheets]) for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
-        const rule = sheet.cssRules[i];
-        if (rule instanceof CSSStyleRule && rule.selectorText === 'html body[data-scroll-locked]') { sheet.deleteRule(i); removed++; }
-      }
-      return removed;
-    }), 'the rule is in the page').toBe(1);
-    for (const [kind, trigger] of TRIGGERS) {
-      const { seen, whileOpen } = await measure(page, trigger);
-      const [was, open] = seen[Object.keys(seen).find((key) => key.includes(' MAIN '))!]!.map((line) => line.split(' ').map(Number));
-      checks[`without the rule, ${kind}`] = { whileOpen, main: { was, open } };
+    for (const [kind, at] of TRIGGERS) {
+      const page = await open('classic', SIZES[0][1], at);
+      expect(await page.evaluate(() => {
+        let removed = 0;
+        for (const sheet of [...document.styleSheets]) for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+          const rule = sheet.cssRules[i];
+          if (rule instanceof CSSStyleRule && rule.selectorText === 'html body[data-scroll-locked]') { sheet.deleteRule(i); removed++; }
+        }
+        return removed;
+      }), `${kind}: the rule is in the page`).toBe(1);
+      const { seen, whileOpen } = await measure(page, at.trigger);
+      const [was, moved16] = seen[Object.keys(seen).find((key) => key.includes(' MAIN '))!]!.map((line) => line.split(' ').map(Number));
+      checks[`without the rule, ${kind}`] = { whileOpen, main: { was, open: moved16 } };
       expect(whileOpen, `${kind}: the top and the sides lose their padding`).toBe('0px 0px 16px');
-      expect([open![0]! - was![0]!, open![1]! - was![1]!], `${kind}: the page moves 16px left and up without the rule`).toEqual([-16, -16]);
+      expect([moved16![0]! - was![0]!, moved16![1]! - was![1]!], `${kind}: the page moves 16px left and up without the rule`).toEqual([-16, -16]);
+      await page.context().close();
     }
   } finally {
     writeFileSync(join(evidence, 'dialog-page-shift.json'), JSON.stringify(checks, null, 1));

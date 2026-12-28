@@ -22,8 +22,8 @@
  *   • Where the replay cannot tell which grade applied (`gradeKnown: false`), the grade is null ("Not recorded"),
  *     never today's grade.
  *
- * Revision 3 — `leaveBenefitDatePeriodTx` answers from the same periods which Job Grade the employee is in, since when, and
- * which one came before it: the facts a leave benefit date is checked against, so the date and the history cannot disagree.
+ * Revision 3 — `leaveBenefitDatePeriodTx` answers from the same periods since when the employee is in their Job Grade, and which
+ * earlier one a leave benefit date keeps the tables of: the date and the history cannot disagree.
  *
  * Cost: one tenant transaction, READ ONLY. One movement projection for this one employment (its four set reads), one
  * job-grade name read for the grades the periods name, one batched resolver read for the current period and one read
@@ -103,22 +103,46 @@ async function benefitPeriodSpansTx(tx: Tx, tenantId: string, employmentId: stri
   return { periods, currentIndex: periods.findLastIndex((p) => p.startDate <= asOf) };
 }
 
-/** Revision 3 — the current Job Grade period as a leave benefit date needs it. */
+/** Revision 3 — the Job Grade periods as a leave benefit date needs them. */
 export type LeaveBenefitDatePeriod = {
-  /** The grade Employment History places the employee in today; null = none, or it cannot tell. */
-  gradeId: string | null;
+  /** The first day of the current period: the Group Join Date where it is the only one, and for an employee who has not started. */
   startedOn: string;
+  /** Employment History places the employee today in the Job Grade on their record. Where it does not, or cannot tell, neither the
+   *  start nor what came before it is known. */
+  agrees: boolean;
   /** false = the employee has been in this grade since they joined. */
   hasEarlier: boolean;
-  /** The grade of the period before; null with `hasEarlier` = it was never recorded. */
+  /** The Job Grade whose tables count until the day before the date. null = nothing is kept, and the date changes no leave. */
   keptGradeId: string | null;
 };
-export async function leaveBenefitDatePeriodTx(tx: Tx, tenantId: string, employmentId: string, asOf: string): Promise<LeaveBenefitDatePeriod | null> {
-  const spans = await benefitPeriodSpansTx(tx, tenantId, employmentId, asOf);
-  if (!spans || spans.currentIndex < 0) return null;
-  const current = spans.periods[spans.currentIndex];
-  const earlier = spans.periods[spans.currentIndex - 1];
-  return { gradeId: current.gradeId, startedOn: current.startDate, hasEarlier: !!earlier, keptGradeId: earlier?.gradeId ?? null };
+/**
+ * THE KEPT GRADE FOLLOWS THE DATE (52307561). A date in the current period keeps the grade of the period before it, as it always
+ * has. An earlier date keeps the grade the employee was in on the day before the date, which with several past grades need not be
+ * the last one. Nothing is kept when that day is before they joined, when there was no earlier grade or it was never recorded,
+ * when they have no Job Grade today, or when the history does not agree with the record about today's.
+ *
+ * `gradeId` is the grade on the employment row. `benefitOn` null = the first day of the current period.
+ */
+export async function leaveBenefitDatePeriodTx(
+  tx: Tx,
+  tenantId: string,
+  p: { employmentId: string; gradeId: string | null; asOf: string; benefitOn: string | null },
+): Promise<LeaveBenefitDatePeriod | null> {
+  const spans = await benefitPeriodSpansTx(tx, tenantId, p.employmentId, p.asOf);
+  if (!spans) return null;
+  const { periods, currentIndex } = spans;
+  // Not started yet: the first period is the one to come, and nothing comes before it.
+  const current = periods[Math.max(currentIndex, 0)];
+  const agrees = current.gradeKnown && current.gradeId === p.gradeId;
+  const benefitOn = p.benefitOn ?? current.startDate;
+  // The period that holds the day before the date is the last one that started before the date.
+  const held = benefitOn >= current.startDate ? periods[currentIndex - 1] : periods.findLast((period) => period.startDate < benefitOn);
+  return {
+    startedOn: current.startDate,
+    agrees,
+    hasEarlier: currentIndex > 0,
+    keptGradeId: currentIndex > 0 && agrees && p.gradeId ? (held?.gradeId ?? null) : null,
+  };
 }
 
 type RecordedRow = { periodEnd: string; gradeId: string | null; leaveTypeId: string; leaveTypeName: string | null; tableName: string | null; viaDefault: boolean };

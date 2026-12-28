@@ -2,8 +2,8 @@
 
 Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256
 `d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8`. PROVISIONAL: allocated by the release
-coordinator on 28 December 2026. Built on main `066fe753ad`, whose journal ends at `10800_api_builder_administrator_access`
-(index `14200`). 10810 to 10840 ARE NOT IN THIS BRANCH: 10850 must never be installed before them if they ship, because a lower
+coordinator on 28 December 2026. Built on release batch 46, whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). 10820 to 10840 ARE NOT IN THIS BRANCH: 10850 must never be installed before them if they ship, because a lower
 number arriving after a higher one is applied would be silently skipped. It needs none of its neighbours. Admission must recheck
 both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
@@ -14,6 +14,23 @@ with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables.
 indexes are unchanged; the leave type version trigger (10030) compares whole rows and covers the new column. No backfill and no
 data script: with every box unticked and no stored rule, every figure is what it was. The previous build never names the columns;
 an application it takes after the migration has no stored rule and is read as before. This record carries no deployment authority.
+
+# Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
+
+Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256
+`39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 45, whose journal ends at `10800_api_builder_administrator_access`
+(index `14200`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10810 may be
+installed after it. It needs `10700_leave_benefit_date` (the table it changes) and none of its other neighbours. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One table, `employment_leave_benefit_date`: the CHECK `employment_leave_benefit_date_not_before_grade` goes, `grade_id` and
+`kept_grade_id` may be null, and the CHECK `employment_leave_benefit_date_kept_has_grade` says that an earlier Job Grade is never
+kept without the current one. A row without `kept_grade_id` is a ticked box that changes nobody's leave: every reader that works
+leave out leaves it out. No row security rule, grant, index, function or row changes, no backfill and no data script, so no timing
+evidence is needed (`test/leave-benefit-date-10700-timing.test.ts` still times the unchanged rules). The previous web version keeps
+working after the migration. It does not know a row without `kept_grade_id`, which only the new version writes: before a code
+rollback, end such live rows (the SQL file says how). This record carries no deployment authority.
 
 # API Builder for administrators (board 55958aa0, revision 1), 28 December 2026
 

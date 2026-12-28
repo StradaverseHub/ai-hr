@@ -1,6 +1,7 @@
 /**
- * The signed-in person's own leave on Leave Request (/leave): the Leave Application History (c507f512) and the rows
- * of Upcoming Leave (r302). Reads and action owners are unchanged; what the address asks for is lib/own-leave-list.ts.
+ * The signed-in person's own leave: the Leave Application History (c507f512), on its own screen Leave › Approval Status
+ * (/leave/approval-status) since c7655244, and the rows of Upcoming Leave (r302) on Leave Request (/leave). Reads and
+ * action owners are unchanged; what the address asks for is lib/own-leave-list.ts.
  */
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -11,7 +12,7 @@ import { myUpcomingLeave, ownLeaveApprovalTrails, ownLeaveCancellations, ownLeav
 import { ownLeaveRequestList, type OwnLeaveRow } from '@/core/own-leave-screens';
 import { type UpcomingLeaveRow } from '@/components/leave/upcoming-leave';
 import { LEAVE_HISTORY_TABS, applicationDateOutcomeRows, approvalProgress, approverKindLabelKey, approverLine, cancellationLines, isPartiallyApproved, ownLeaveWithdrawable, type HistoryLineDeps, type LeaveHistoryTab } from '@/lib/my-leave-history';
-import { LEAVE_LIST_STATUSES, ownLeaveDatesReversed, ownLeaveNarrowed, ownLeaveParams, ownLeaveView, type OwnLeaveFilter, type OwnLeaveSearch } from '@/lib/own-leave-list';
+import { LEAVE_LIST_STATUSES, OWN_LEAVE_LIST_PATH, ownLeaveDatesReversed, ownLeaveListHref, ownLeaveNarrowed, ownLeaveParams, ownLeaveView, type OwnLeaveFilter, type OwnLeaveSearch } from '@/lib/own-leave-list';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { Card, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
@@ -159,7 +160,7 @@ function standsBySplit(r: OwnLeaveRow, trail: { lineage: 'own' | 'root' | 'unrec
   return trail.submittedAt == null || todayInKualaLumpur(trail.submittedAt) !== todayInKualaLumpur(new Date(r.appliedOn));
 }
 
-/** What stands in the list's place while it is read, so the balances below it start near where they will stay. */
+/** What stands in the list's place while it is read, so the screen does not jump when it arrives. */
 export function OwnLeaveHistoryLoading() {
   return (
     <Card className="space-y-4 p-4" aria-busy="true" data-testid="leave-history-loading">
@@ -172,10 +173,10 @@ export function OwnLeaveHistoryLoading() {
 
 /**
  * c507f512 — the filter row, the list and its pager. Streamed in its own boundary: `data` is started by the page
- * beside its other reads and awaited here, so a slow list never holds the balances back.
+ * beside its other reads and awaited here, so a slow list never holds the page heading back.
  *
  * Every link and form here writes the whole view (lib/own-leave-list.ts) plus `keep`, the page's own state, so
- * filtering, sorting and paging never reset the leave year or the chosen employment.
+ * filtering, sorting and paging never reset the chosen employment or a holiday warning still on screen.
  */
 export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligibleTypeIds, offerFacts, offerEmploymentId, leaveReasons, keep }: {
   data: Promise<OwnLeaveHistoryData>;
@@ -311,7 +312,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
     // button, the application it was resubmitted as, or why neither (use Apply for Leave).
     const facts = list.resubmission.get(r.id);
     const refusal = facts ? leaveResubmissionRefusal(facts) : null;
-    const openHref = (id: string) => `/leave?${new URLSearchParams([...new URLSearchParams(returnContext), ['request', id]])}`;
+    const openHref = (id: string) => ownLeaveListHref([...new URLSearchParams(returnContext), ['request', id]]);
     const resubmitNote = refusal === 'apply_for_leave'
       ? t(facts!.emergencyPart ? 'resubmit.useApplyEmergency' : facts!.importedHistory ? 'resubmit.useApplyImported' : 'resubmit.useApplyPreviousEmployment')
       : refusal === 'partly_approved' || (isPartial && r.status === 'approved') ? t('resubmit.useApplyPartly') : null;
@@ -456,10 +457,8 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
 
   // ── The filter row ──────────────────────────────────────────────────────────────────────────────────────────
   // The counts follow the dates and the leave type and ignore the status, so each one is what choosing it would show.
-  const address = (over: Partial<OwnLeaveFilter>, page: { after?: string; before?: string } = {}) => {
-    const q = new URLSearchParams([...ownLeaveParams({ ...view, ...over }, page), ...keep]);
-    return q.size ? `/leave?${q}` : '/leave';
-  };
+  const address = (over: Partial<OwnLeaveFilter>, page: { after?: string; before?: string } = {}) =>
+    ownLeaveListHref([...ownLeaveParams({ ...view, ...over }, page), ...keep]);
   const every = LEAVE_HISTORY_TABS.reduce((n, status) => n + list.counts[status], 0);
   const statusText = (status: (typeof LEAVE_LIST_STATUSES)[number]) => (status === 'all' ? t('applications.all') : t(`status.${status}`));
   const typeOptions = [
@@ -486,14 +485,22 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
     rejected: t('myLeave.emptyRejected'),
     cancelled: t('myLeave.emptyCancelled'),
   };
-  const emptyText = ownLeaveNarrowed(view) ? t('filters.emptyFiltered') : every === 0 || view.status === 'all' ? t('requestsEmpty') : EMPTY[view.status];
+  // c7655244 — with no applications at all, the way to apply is on My Leave Balance (Leave Request); when the filters hide
+  // the applications there are, the way back is Clear filters.
+  const narrowed = ownLeaveNarrowed(view);
+  const noApplications = !narrowed && every === 0;
+  const emptyText = narrowed ? t('filters.emptyFiltered') : noApplications || view.status === 'all' ? t('approvalStatus.empty') : EMPTY[view.status];
+  const clearHref = address({ status: 'all', leaveTypeIds: [], from: undefined, to: undefined });
+  const balanceQuery = new URLSearchParams(keep.filter(([k]) => k === 'employmentId'));
+  const balanceHref = balanceQuery.size ? `/leave?${balanceQuery}` : '/leave';
+  const emptyActionCls = 'inline-flex min-h-9 items-center rounded-md border border-input px-3 text-sm font-medium hover:bg-muted pointer-coarse:min-h-11';
 
   const step = (label: string, href: string | null) => (href ? <Link href={href} className={pagerStepCls}>{label}</Link> : <span className={pagerStepMutedCls}>{label}</span>);
 
   return (
     <Card className="space-y-4 p-4" data-tour="leave-requests">
       <OwnListFilter
-        action="/leave"
+        action={OWN_LEAVE_LIST_PATH}
         fields={[
           { kind: 'date', name: 'hFrom', label: t('applications.from'), value: view.from ?? null },
           { kind: 'date', name: 'hTo', label: t('applications.to'), value: view.to ?? null },
@@ -501,16 +508,16 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
             kind: 'select',
             name: 'hStatus',
             label: t('applications.status'),
-            value: view.status === 'pending' ? '' : view.status,
+            value: view.status === 'all' ? '' : view.status,
             options: LEAVE_LIST_STATUSES.map((status) => ({
-              value: status === 'pending' ? '' : status,
+              value: status === 'all' ? '' : status,
               label: `${statusText(status)} (${status === 'all' ? every : list.counts[status]})`,
             })),
           },
           { kind: 'select', name: 'hType', label: t('applications.leaveType'), value: typeValue, options: typeOptions },
         ]}
         hidden={[...(view.oldestFirst ? [['hSort', 'oldest'] as [string, string]] : []), ...keep]}
-        clearHref={address({ status: 'pending', leaveTypeIds: [], from: undefined, to: undefined })}
+        clearHref={clearHref}
         applyLabel={t('applications.apply')}
         clearLabel={t('applications.clear')}
         testId="leave-history-filter"
@@ -536,7 +543,12 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
 
       <LeaveHistoryCards entries={entries} openEntry={openEntry} locale={locale} />
       {entries.length === 0 && !reversed && (
-        <p className="text-sm text-muted-foreground" data-testid="leave-history-empty">{emptyText}</p>
+        <div className="flex flex-wrap items-center gap-3" data-testid="leave-history-empty">
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
+          {noApplications
+            ? <Link href={balanceHref} className={emptyActionCls} data-testid="leave-history-empty-balance">{t('approvalStatus.toBalance')}</Link>
+            : <Link href={clearHref} className={emptyActionCls} data-testid="leave-history-empty-clear">{t('approvalStatus.clearFilters')}</Link>}
+        </div>
       )}
 
       {view.status !== 'all' && others.length > 0 && (

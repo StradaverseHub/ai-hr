@@ -29,6 +29,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const leavePage = read('app/leave/page.tsx');
+// c7655244 — the Leave Application History's own screen, Leave › Approval Status.
+const statusPage = read('app/leave/approval-status/page.tsx');
 const ownHistory = read('components/leave/own-leave-history.tsx');
 const groupsCmp = read('components/leave/secondary-leave-groups.tsx');
 const section = read('components/collapsible-card-section.tsx');
@@ -49,11 +51,13 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
  * marker's presence is asserted before anything is sliced with it.
  */
 // r378 moved the own history to a page of its own; c507f512 brought it back to /leave, as a component the page draws
-// in its own boundary. Its markup is the last return of components/leave/own-leave-history.tsx.
+// in its own boundary; c7655244 gave it its own screen again, Approval Status, which draws the same component. Its markup
+// is the last return of components/leave/own-leave-history.tsx.
 const selfBranch = () => {
   const from = ownHistory.indexOf('<Card className="space-y-4 p-4" data-tour="leave-requests">');
   expect(from).toBeGreaterThan(-1);
-  expect(leavePage).toContain('<OwnLeaveHistory');
+  expect(statusPage).toContain('<OwnLeaveHistory');
+  expect(leavePage).not.toContain('<OwnLeaveHistory');
   expect(leavePage).not.toContain('data-tour="leave-requests"');
   return ownHistory.slice(from);
 };
@@ -183,18 +187,19 @@ describe('56a0deb9 §2: the secondary-type "Other leave" breakdown section is re
 });
 
 describe('56a0deb9 §3: breakdown + history side by side for self-service; admin keeps the table', () => {
-  it('the history runs across the FULL width, before the dashboard and Upcoming Leave (c507f512) — no pairing grid', () => {
+  it('c7655244: the history runs across the FULL width of Approval Status; Leave Request is the dashboard, the way to Approval Status, then Upcoming Leave', () => {
     const self = selfBranch();
     expect(self).not.toContain('lg:grid-cols-2');
     expect(self).not.toContain('secondaryBreakdownCard');
     expect(self).toContain('data-tour="leave-requests"');
-    // One page, top to bottom: Leave Application History → dashboard → Upcoming Leave.
-    const historyAt = leavePage.indexOf('<OwnLeaveHistory\n');
+    expect(statusPage.indexOf('<OwnLeaveHistory\n')).toBeGreaterThan(-1);
+    // Leave Request, top to bottom: the dashboard (My Leave Balance is the first thing) → the line → Upcoming Leave.
     const dashAt = leavePage.indexOf('data-tour="me-leave"');
+    const lineAt = leavePage.indexOf('data-testid="leave-approval-status-line"');
     const upcomingAt = leavePage.indexOf("{t('myLeave.upcomingTitle')}");
-    expect(historyAt).toBeGreaterThan(-1);
-    expect(dashAt).toBeGreaterThan(historyAt);
-    expect(upcomingAt).toBeGreaterThan(dashAt);
+    expect(dashAt).toBeGreaterThan(-1);
+    expect(lineAt).toBeGreaterThan(dashAt);
+    expect(upcomingAt).toBeGreaterThan(lineAt);
   });
 
   it('the self-service history keeps every ported affordance — now via the card entries builder', () => {
@@ -214,7 +219,8 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     ]) {
       expect(builder.includes(kept), kept).toBe(true);
     }
-    expect(ownHistory).toContain("t('requestsEmpty')");
+    // c7655244 — "No leave applications found.", with the way to apply or Clear filters beside it.
+    expect(ownHistory).toContain("t('approvalStatus.empty')");
     expect(selfBranch()).toContain('{emptyText}');
   });
 
@@ -284,7 +290,10 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     // to a centred card — a ~3.5s dead pause.
     expect(ownHistory.split('data-tour="leave-requests"').length - 1).toBe(1);
     expect(leavePage).not.toContain('data-tour="leave-requests"');
-    expect(leavePage.indexOf('if (me == null) {')).toBeLessThan(leavePage.indexOf('loadOwnLeaveHistory({'));
+    // c7655244 — the list is read on Approval Status, after its own short-page guard, and not on Leave Request at all.
+    expect(leavePage).not.toContain('loadOwnLeaveHistory(');
+    expect(statusPage.indexOf('if (me == null) {')).toBeGreaterThan(-1);
+    expect(statusPage.indexOf('if (me == null) {')).toBeLessThan(statusPage.indexOf('loadOwnLeaveHistory({'));
     const tours = JSON.parse(read('lib/module-tours.json')) as { leave: { steps: { id: string }[] } };
     expect(tours.leave.steps.map((s) => s.id)).not.toContain('requests');
   });

@@ -1303,7 +1303,7 @@ export function LeaveTypeTabs({
                       greyed out, neither the marker nor the box is sent, so saving the card keeps what is stored. */}
                   <div data-testid="half-shift-deduction" className="space-y-2 border-t border-border pt-3">
                     {halfShiftApplies && <input type="hidden" name="halfShift" value="1" />}
-                    <label className={cn('flex items-center gap-2 text-xs font-medium', halfShiftApplies ? 'text-foreground' : 'text-muted-foreground')}>
+                    <label className={cn('flex items-center gap-2 text-xs font-semibold', halfShiftApplies ? 'text-foreground' : 'text-muted-foreground')}>
                       <input
                         type="checkbox"
                         name="halfShiftFullDeduction"

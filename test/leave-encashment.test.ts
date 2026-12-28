@@ -183,10 +183,10 @@ describe('ADR-0069 — policy gating', () => {
   });
 
   it('no ANNUAL type in tenant: resignation approval still succeeds, no snapshot (failure isolation)', async () => {
-    // Archive the seeded ANNUAL type so annualLeaveTypeId() finds none.
+    // Archive the seeded ANNUAL type so annualLeaveTypeIdTx() finds no active one.
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    // annualLeaveTypeId() in the service does not filter archivedAt (matches leaverAdvisory's lookup by code
-    // only) — so instead directly delete the code to truly have no ANNUAL type, exercising the no-op path.
+    // An archived Annual Leave still answers when no active one does (annualLeaveTypeOf) — so the code goes too, to truly
+    // have no Annual Leave type and exercise the no-op path.
     await owner.db.update(schema.leaveType).set({ code: 'NOT_ANNUAL' }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     const emp = await hire();
     await enablePolicy();
@@ -413,6 +413,109 @@ describe('ADR-0069 — payroll exposure (leaverAdvisory)', () => {
     const row = rows.find((r) => r.employmentId === emp);
     expect(row!.encashmentSource).toBe('live_balance');
     expect(row!.annualBalance).toBe(4);
+  });
+});
+
+describe('d5444f97 — Annual Leave is found by its role, not by the code ANNUAL', () => {
+  const OLD_DAYS = 12;
+  const LIVE_DAYS = 7;
+  /** The tenant's shape after it recoded its Annual Leave: the seeded ANNUAL archived with an old balance on it, and the
+   *  active type under another code, with the annual role. */
+  async function recode(role: 'annual' | null) {
+    await owner.db.update(schema.leaveType).set({ archivedAt: new Date('2026-06-15T00:00:00Z'), role }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    const [al] = await owner.db.insert(schema.leaveType)
+      .values({ tenantId: b.tenantId, code: 'AL', name: 'Annual Leave', role: 'annual', paid: true, allowNegativeBalance: true })
+      .returning({ id: schema.leaveType.id });
+    return al.id;
+  }
+  async function grant(employmentId: string, leaveTypeId: string, days: number) {
+    await owner.db.insert(schema.leaveLedger).values({
+      tenantId: b.tenantId, employmentId, leaveTypeId, entryType: 'accrual', days: String(days), effectiveOn: '2026-01-01',
+    });
+  }
+  async function leaverRow(employmentId: string) {
+    await owner.db.insert(schema.compensation).values({ tenantId: b.tenantId, employmentId, basicSalary: '2600.00', validFrom: '2020-01-01' });
+    const batch = await createBatch(adminCtx(b), { companyId: b.companyId, payPeriod: '2026-07' });
+    const rows = await leaverAdvisory(adminCtx(b), batch.batchId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].employmentId).toBe(employmentId);
+    return rows[0];
+  }
+
+  // The archived row may carry the role too (migration 0387 classified the seeded code) or no role at all.
+  it.each(['annual', null] as const)('ANNUAL archived (role %s), active Annual Leave coded AL: the list reads AL', async (oldRole) => {
+    const emp = await hire();
+    const alId = await recode(oldRole);
+    await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
+    await grant(emp, alId, LIVE_DAYS);
+    await approveResignation(await resign(emp, '2026-07-15'));
+    expect(await leaverRow(emp)).toMatchObject({ encashmentSource: 'live_balance', annualBalance: LIVE_DAYS, basic: 2600, suggested: 700 });
+  });
+
+  it('the resignation freeze takes the same leave type, and closes that type for new and pending applications', async () => {
+    const emp = await hire();
+    const alId = await recode('annual');
+    await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
+    await grant(emp, alId, LIVE_DAYS);
+    await enablePolicy();
+    const pending = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: alId, startDate: '2026-07-10', endDate: '2026-07-10' });
+    await approveResignation(await resign(emp, '2026-07-15'));
+
+    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
+    expect(snap).toMatchObject({ leaveTypeId: alId, balanceDays: LIVE_DAYS, days: LIVE_DAYS, status: 'frozen' });
+    const [request] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, pending.leaveRequestId));
+    expect(request.status).toBe('rejected');
+    await expect(requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: alId, startDate: '2026-07-13', endDate: '2026-07-13' }))
+      .rejects.toThrow(LeaveBalanceFrozenError);
+    expect(await leaverRow(emp)).toMatchObject({ encashmentSource: 'frozen_snapshot', annualBalance: LIVE_DAYS, suggested: 700 });
+  });
+
+  it('a figure frozen earlier on the archived type stays locked until HR unfreezes it; then the active type answers', async () => {
+    const emp = await hire();
+    await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
+    await enablePolicy();
+    await approveResignation(await resign(emp, '2026-07-15')); // frozen while ANNUAL was still the active type
+    const alId = await recode('annual');
+    await grant(emp, alId, LIVE_DAYS);
+    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
+    expect(await leaverRow(emp)).toMatchObject({ encashmentSource: 'frozen_snapshot', annualBalance: OLD_DAYS, suggested: 1200 });
+
+    await unfreezeEncashment(adminCtx(b), { snapshotId: snap!.id, reason: 'Frozen on the old leave type' });
+    const [batch] = await owner.db.select({ id: schema.payrollBatch.id }).from(schema.payrollBatch).where(eq(schema.payrollBatch.tenantId, b.tenantId));
+    expect((await leaverAdvisory(adminCtx(b), batch.id))[0]).toMatchObject({ encashmentSource: 'live_balance', annualBalance: LIVE_DAYS, suggested: 700 });
+  });
+
+  it('two frozen leave types for one employee: the latest frozen figure answers, as on the profile card', async () => {
+    const emp = await hire();
+    const alId = await recode('annual');
+    await approveResignation(await resign(emp, '2026-07-15'));
+    const [resignation] = await owner.db.select({ id: schema.resignationRequest.id }).from(schema.resignationRequest).where(eq(schema.resignationRequest.employmentId, emp));
+    const frozen = (leaveTypeId: string, days: string, createdAt: string) => ({
+      tenantId: b.tenantId, employmentId: emp, resignationRequestId: resignation.id, leaveTypeId,
+      balanceDays: days, encashableDays: days, calculatedAsOf: '2026-07-03', status: 'frozen' as const, createdAt: new Date(createdAt),
+    });
+    // The later row is written first, so the answer cannot come from the order the rows were stored in.
+    await owner.db.insert(schema.leaveEncashmentSnapshot).values(frozen(alId, '7.00', '2026-07-03T02:00:00Z'));
+    await owner.db.insert(schema.leaveEncashmentSnapshot).values(frozen(b.annualLeaveTypeId, '12.00', '2026-07-03T01:00:00Z'));
+    const payroll = await withTenant(adminCtx(b), (tx) => encashableDaysForEmployment(tx, emp));
+    expect(payroll).toMatchObject({ leaveTypeId: alId, days: 7 });
+    expect((await encashmentSnapshotForEmployment(adminCtx(b), emp))!.leaveTypeId).toBe(alId);
+  });
+
+  it('no active Annual Leave: the archived one still answers, as before', async () => {
+    const emp = await hire();
+    await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
+    await owner.db.update(schema.leaveType).set({ archivedAt: new Date('2026-06-15T00:00:00Z') }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    await approveResignation(await resign(emp, '2026-07-15'));
+    expect(await leaverRow(emp)).toMatchObject({ annualBalance: OLD_DAYS, suggested: 1200 });
+  });
+
+  it('a type coded ANNUAL that is recorded as another kind of leave is not Annual Leave', async () => {
+    const emp = await hire();
+    await owner.db.update(schema.leaveType).set({ role: 'sick' }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
+    await approveResignation(await resign(emp, '2026-07-15'));
+    expect(await leaverRow(emp)).toMatchObject({ annualBalance: 0, suggested: 0 });
   });
 });
 

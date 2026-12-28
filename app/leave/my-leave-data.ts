@@ -129,9 +129,17 @@ export async function loadMyLeave(p: {
   const positionsP = catalogueP.then(({ eligibleLeaveTypes }) => readLeaveTypePositions(session, me.employmentId, eligibleLeaveTypes.map((lt) => lt.id)));
 
   // Chain 2 — the dashboard, then what its cards and its selected year decide.
-  const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale });
+  // 12fbab87 — A FAILED DASHBOARD READ NO LONGER FAILS THE PAGE. It answers null: the balance card says its figures could
+  // not be read, and its heading row, with the Apply Leave button, is still drawn. What the dashboard would have decided
+  // falls back to what no dashboard means: no Replacement Leave card (the apply form then reads its credits itself, as
+  // for a type with no card) and the shared groups as of today, which name the apply list's pool headings.
+  const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale })
+    .catch((error: unknown) => {
+      console.error('[leave] the leave balance dashboard could not be read', error);
+      return null;
+    });
   const cardRegisterP = dashboardP.then((dashboard) =>
-    dashboard.cards.some((c) => isReplacementLeaveType(c)) ? readCreditRegister(session, me.employmentId) : null);
+    dashboard?.cards.some((c) => isReplacementLeaveType(c)) ? readCreditRegister(session, me.employmentId) : null);
   // The credits the apply form lists under Replacement Leave: the card's own rows, or, where the type is offered and has
   // no card, the same two reads made for the form.
   const creditLinesP = Promise.all([catalogueP, positionsP, cardRegisterP]).then(async ([{ leaveTypes, eligibleLeaveTypes }, positions, cardRegister]) => {
@@ -147,7 +155,7 @@ export async function loadMyLeave(p: {
   // IS used, it is awaited through `sharedP` and fails the page exactly as the sequential read did.
   earlySharedP?.catch(() => undefined);
   const sharedP = dashboardP.then((dashboard) => {
-    const asOf = leaveYearAsOfFor(dashboard, today);
+    const asOf = dashboard ? leaveYearAsOfFor(dashboard, today) : today;
     // The early read is used only when it was asked for the very asOf the dashboard now names.
     return earlySharedP != null && asOf === knownAsOf ? earlySharedP : sharedFor(asOf);
   });
@@ -172,7 +180,7 @@ export async function loadMyLeave(p: {
     eligibleLeaveTypes: catalogue.eligibleLeaveTypes,
     canApplyOnBehalf,
     dashboard,
-    leaveYearAsOf: leaveYearAsOfFor(dashboard, today),
+    leaveYearAsOf: dashboard ? leaveYearAsOfFor(dashboard, today) : today,
     replacementLedger: cardRegister?.[0] ?? null,
     replacementRequests: cardRegister?.[1] ?? [],
     sharedGroupBalances,

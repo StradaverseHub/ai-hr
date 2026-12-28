@@ -395,32 +395,37 @@ describe('every refusal, in the service', () => {
   const save = (id: string, p: Partial<Parameters<typeof setLeaveBenefitDate>[1]> = {}) =>
     setLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: BENEFIT_ON, reason: REASON, fingerprint: 'none', ...p });
 
-  it('no earlier grade, an earlier grade that was not recorded, no current grade, and an employee who has left', async () => {
-    const jobless = await hire(w, 'NO-GRADE', { gradeId: null });
-    const unknown = await hire(w, 'UNKNOWN-EARLIER', { gradeId: null });
-    await promote(w, unknown);
+  // 52307561: the only employee who cannot have a date. One Job Grade, none, and an earlier one that was not recorded are saved
+  // (test/leave-benefit-date-any-date-52307561.test.ts).
+  it('an employee who has left, also with a date in use', async () => {
     const left = await aina(w, 'LEFT');
-    await owner.db.update(schema.employment).set({ terminatedOn: '2026-11-30' }).where(eq(schema.employment.id, left));
-    for (const [id, code] of [[await hire(w, 'ONE-GRADE'), 'noEarlierGrade'], [unknown, 'earlierGradeNotRecorded'], [jobless, 'noCurrentGrade'], [left, 'employeeLeft']] as const) {
+    const ticked = await aina(w, 'LEFT-TICKED');
+    await tick(w, ticked);
+    for (const id of [left, ticked]) {
+      await owner.db.update(schema.employment).set({ terminatedOn: '2026-11-30' }).where(eq(schema.employment.id, id));
       const before = await everything(id);
       const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: BENEFIT_ON });
-      expect([preview.unavailable, preview.ticked, preview.set, preview.clear], code).toEqual([code, null, null, null]);
-      await refused(id, code, save(id));
+      expect([preview.unavailable, preview.ticked, preview.set, preview.clear]).toEqual(['employeeLeft', null, null, null]);
+      await refused(id, 'employeeLeft', save(id));
+      await refused(id, 'employeeLeft', clearLeaveBenefitDate(w.ctx, { employmentId: id, reason: REASON, fingerprint: 'none' }));
       expect(await everything(id)).toEqual(before);
     }
   });
 
-  it('no date, a date before the grade started, and a date after the next leave year', async () => {
+  it('no date, or not a real one; every real one is accepted', async () => {
     const id = await aina(w);
     const before = await everything(id);
-    for (const [benefitOn, code] of [['', 'dateMissing'], ['2026-02-30', 'dateMissing'], ['01/10/2026', 'dateMissing'], ['2026-06-30', 'dateBeforeGrade'], ['2028-01-01', 'dateTooLate']] as const) {
+    for (const benefitOn of ['', '2026-02-30', '01/10/2026', '0000-01-01', '10000-01-01', '2026-10-01T00:00:00Z']) {
       const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn });
-      expect([preview.issue, preview.ticked, preview.set], benefitOn).toEqual([code, null, null]);
-      await refused(id, code, save(id, { benefitOn }));
+      expect([preview.issue, preview.ticked, preview.set, preview.noDifference], benefitOn).toEqual(['dateMissing', null, null, null]);
+      await refused(id, 'dateMissing', save(id, { benefitOn }));
     }
     expect(await everything(id)).toEqual(before);
-    // The first and the last day that may be used.
-    for (const benefitOn of [PROMOTED, FIXTURE_TODAY, '2026-12-02', '2027-12-31']) expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn })).issue, benefitOn).toBeNull();
+    // 52307561: no first day and no last one.
+    for (const benefitOn of ['0001-01-01', '2015-01-01', '2026-06-30', PROMOTED, FIXTURE_TODAY, '2026-12-02', '2028-01-01', '9999-12-31']) {
+      const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn });
+      expect([preview.unavailable, preview.issue, preview.set === null], benefitOn).toEqual([null, null, false]);
+    }
   });
 
   it('no reason, nothing to save, and a balance below zero that was not confirmed', async () => {
