@@ -118,7 +118,7 @@ export default async function ReplacementCreditRequestPage({
   const datesReversed = creditDatesReversed(q.filters);
   const { rows, counts } = applyCreditRequestFilters(all, q.filters);
   /** Room for the largest number a tab can show, so a filter that takes 14 to 0 does not pull the other tabs along. */
-  const countWidth = `max(1.5rem, calc(${String(all.length).length}ch + 0.75rem))`;
+  const countWidth = `max(1.5rem, calc(${String(all.length).length}ch + 1rem))`;
 
   // A page past the end (a filter narrowed the list under a deep link) opens the last page, not an empty one.
   const lastPage = Math.max(0, Math.ceil(rows.length / q.size) - 1);
@@ -144,7 +144,7 @@ export default async function ReplacementCreditRequestPage({
   const pageNums = Array.from({ length: Math.min(5, lastPage + 1) }, (_, i) => firstNum + i);
 
   return (
-    <div className="w-full min-w-0 space-y-4">
+    <div className="w-full min-w-0 space-y-6">
       <PageHeader
         wideActions
         title={t('title')}

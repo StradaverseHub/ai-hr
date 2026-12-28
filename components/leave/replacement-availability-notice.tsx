@@ -125,7 +125,7 @@ export function ReplacementAvailabilityNotice({
       className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
     >
       <div className="min-w-0">
-        <p className="font-medium">{t((admin && copy.titleAdmin) || copy.title, controls)}</p>
+        <p className="font-semibold">{t((admin && copy.titleAdmin) || copy.title, controls)}</p>
         <p className="mt-0.5">
           {manage ? t(manage.body, { ...controls, company: manage.company }) : t((admin && copy.bodyAdmin) || copy.body, controls)}
         </p>

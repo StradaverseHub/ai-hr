@@ -1,6 +1,6 @@
 /**
  * 2af612d5 — Apply Credit on Replacement Credit Request, in a real browser against the real pages (preview server, test
- * database, fictional people), at 1366, 1920, 768, 390 and 375 wide, in both themes and in six languages.
+ * database, fictional people), at 1366, 1920, 768, 390 and 375 wide, in the three themes and in six languages.
  *
  *  - Somebody who may apply: Apply Credit is the one filled button, on a phone it is as wide as the page and comes first,
  *    and nothing (title, buttons, notice, tabs, filters, list) moves when a filter is applied, matches nothing or is cleared.
@@ -61,8 +61,9 @@ const standing = (page: Page) => page.evaluate((apply) => {
     ['tab', '[data-testid^="lch-tab-"]'], ['filters button', '[data-testid="lch-filters-toggle"]'], ['filter', '[data-testid="lch-filter-form"] :is(label, button, a)'],
   ];
   // The app scrolls inside <main>, and the browser scrolls to a control before it is used: that is not the page moving.
-  const scrolled = document.querySelector('main')!.scrollTop;
-  const at = (el: Element, whole = true) => { const r = el.getBoundingClientRect(); return [r.x, r.y + scrolled, r.width, ...(whole ? [r.height] : [])].map(Math.round).join(' '); };
+  // The row of tabs scrolls sideways in the same way where it is wider than the screen.
+  const down = document.querySelector('main')!.scrollTop, tabs = document.querySelector('[data-testid="lch-tabs"]')!;
+  const at = (el: Element, whole = true) => { const r = el.getBoundingClientRect(); return [r.x + (tabs.contains(el) ? tabs.scrollLeft : 0), r.y + down, r.width, ...(whole ? [r.height] : [])].map(Math.round).join(' '); };
   const out: Record<string, string> = {};
   for (const [name, selector] of parts) [...document.querySelectorAll(selector)].filter((el) => el.getBoundingClientRect().width > 0).forEach((el, i) => { out[`${name} ${i}`] = at(el); });
   out.list = at(document.querySelector('[data-testid="lch-list"]')!, false);
@@ -76,6 +77,8 @@ const filled = (page: Page) => page.evaluate(() => {
   probe.remove();
   return [...document.querySelectorAll<HTMLElement>('main :is(a, button)')].filter((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).backgroundColor === main).map((el) => el.textContent!.trim());
 });
+/** The notice's two lines, as the person reads them. */
+const said = async (page: Page, role: 'status' | 'alert') => (await page.locator(`${NOTICE}[role="${role}"] p`).allInnerTexts()).join('\n');
 const fits = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!;
   return { page: document.documentElement.scrollWidth - innerWidth, main: main.scrollWidth - main.clientWidth };
@@ -128,9 +131,9 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     expect.soft(wide.page, `${name}: the page does not scroll sideways`).toBeLessThanOrEqual(1);
     expect.soft(wide.main, `${name}: nor does its own area`).toBeLessThanOrEqual(1);
   };
-  const as = async (who: Person, size: Size, more: { locale?: Locale; theme?: 'classic' | 'monolith'; light?: boolean; address?: string; name?: string } = {}) => {
+  const as = async (who: Person, size: Size, more: { locale?: Locale; theme?: 'atelier' | 'classic' | 'monolith'; light?: boolean; address?: string; name?: string } = {}) => {
     const context = await browser!.newContext({ viewport: SIZES[size] });
-    await context.addCookies([{ name: 'dev_user', value: who.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: more.locale ?? 'en', url: origin }, { name: UI_THEME_COOKIE, value: more.theme ?? 'monolith', url: origin }]);
+    await context.addCookies([{ name: 'dev_user', value: who.ctx.userId!, url: origin }, { name: LOCALE_COOKIE, value: more.locale ?? 'en', url: origin }, { name: UI_THEME_COOKIE, value: more.theme ?? 'atelier', url: origin }]);
     if (more.light) await context.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch { /* blank page */ } });
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
@@ -171,8 +174,8 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     await same('dates the wrong way round');
   };
 
-  // ── 1. Somebody who may apply, at every width and in both themes.
-  for (const [size, theme] of [['laptop', 'classic'], ['desktop', 'monolith'], ['tablet', 'classic'], ['phone', 'monolith'], ['small', 'monolith']] as const) {
+  // ── 1. Somebody who may apply, at every width and in the three themes.
+  for (const [size, theme] of [['laptop', 'atelier'], ['desktop', 'monolith'], ['tablet', 'classic'], ['phone', 'monolith'], ['small', 'atelier']] as const) {
     const page = await as(nurul, size, { theme }), apply = page.locator(APPLY);
     await shot(page, `${size}-1-allowed`);
     expect.soft(await filled(page), `${size}: one filled button`).toEqual(['Apply Credit']);
@@ -225,7 +228,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   await page.waitForURL((url) => url.searchParams.get('refused') === '1');
   const alert = page.locator(`${NOTICE}[role="alert"]`);
   await alert.waitFor();
-  expect(await alert.innerText()).toBe(NO_PERMISSION);
+  expect(await said(page, 'alert')).toBe(NO_PERMISSION);
   expect(await page.locator(APPLY).count(), 'the button is gone').toBe(0);
   expect(await asked(), 'nothing was written').toEqual([sent]);
   await shot(page, 'laptop-4-refused');
@@ -235,7 +238,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   const settings = [en.admin.replacementCreditConfig.requestsSwitch, en.admin.replacementCreditConfig.requestsTitle, 'leave-credit/rules', en.nav.leaveSettings + ' ›'];
   const saysOnly = async (who: Person, size: Size, sentence: string, name: string, more: Parameters<typeof as>[2] = {}) => {
     const p = await as(who, size, { ...more, name });
-    expect(await p.locator(`${NOTICE}[role="status"]`).innerText(), name).toBe(sentence);
+    expect(await said(p, 'status'), name).toBe(sentence);
     expect(await p.locator(APPLY).count(), `${name}: no button`).toBe(0);
     expect(await p.locator(LINK).count(), `${name}: no link`).toBe(0);
     expect.soft(await filled(p), `${name}: nothing filled`).toEqual([]);
