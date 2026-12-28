@@ -387,7 +387,8 @@ describe('it is still a draft: nothing is lost, nothing is demanded', () => {
 
   it('the company and the reserved Employee ID are shown, and neither is editable', () => {
     wrap();
-    expect(screen.getByText('Acme Sdn Bhd')).toBeTruthy();
+    // f15cbbcc — in the header on every tab, and first in Organisation Assignment, where the record shows it. Text both times.
+    expect(screen.getAllByText('Acme Sdn Bhd').map((el) => el.closest('[data-tabpanel]')?.getAttribute('data-tabpanel') ?? 'header')).toEqual(['header', 'job']);
     expect(screen.getByText('ABC00100')).toBeTruthy();
     // No control anywhere on the screen holds either value — the server pins both, and the screen must
     // not present a box that looks as though it could move them.

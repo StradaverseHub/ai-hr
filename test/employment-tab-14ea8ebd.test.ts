@@ -8,7 +8,7 @@
  * fixtures only; every date is counted from the HR day.
  */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { session } = vi.hoisted(() => ({ session: { s: null as unknown, scopeIds: [] as string[] } }));
@@ -64,23 +64,14 @@ vi.mock('next-intl', async (importOriginal) => {
   };
 });
 
-import type { ReactNode } from 'react';
-import { renderToReadableStream } from 'react-dom/server';
-// @ts-expect-error -- jsdom has no bundled types and @types/jsdom is not installed
-import * as jsdomModule from 'jsdom';
-const { JSDOM } = jsdomModule as unknown as { JSDOM: new (html: string) => { window: Window & typeof globalThis } };
-import { withTenant, type SessionContext } from '../db/client';
+import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import EmployeePage from '../app/admin/personnel/[employmentId]/page';
-import { PersonnelMovementPage } from '../app/admin/personnel/[employmentId]/movement/movement-page';
-import { previewAccessConfiguration, saveAccessConfiguration } from '../core/access-configuration';
-import { accessConfigurationStore } from '../core/access-configuration-store';
 import { createMovementEvent } from '../core/movement';
 import { hireEmployee, setEmploymentInfo, setReportingLine } from '../core/org';
-import { workforceEmploymentAccess } from '../core/workforce-access';
 import { formatDmy } from '../lib/date-display';
 import { movementHistoryHref, movementPageHref } from '../lib/personnel-movement-navigation';
-import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { asViewOnlyHr as viewOnlyHr, employmentTab as tabOf, everyLinkOpens, open, words } from './helpers/employment-tab-page';
 import { day } from './helpers/movement-historical-fixture';
 
 let b: Base;
@@ -107,57 +98,8 @@ const hire = (code: string, hiredOn = day(-900)) => hireEmployee(ctx, {
   companyId: b.companyId, departmentId: b.deptA, positionId: b.positionId, employmentType: 'full_time', hiredOn, employeeCode: code,
 });
 
-const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-async function draw(tree: ReactNode): Promise<Document> {
-  const stream = await renderToReadableStream(tree, { onError: (error) => void console.error(error) });
-  await stream.allReady;
-  return new JSDOM(await new Response(stream).text()).window.document;
-}
-/** The Employment tab, as the person in `session` sees it. */
-async function employmentTab() {
-  const doc = await draw(await EmployeePage({ params: Promise.resolve({ employmentId: id }), searchParams: Promise.resolve({ tab: 'job' }) } as never));
-  const panel = doc.querySelector('[data-tabpanel="job"]');
-  if (!panel) throw new Error('The Employment tab was not drawn');
-  const section = (name: string) => words([...panel.querySelectorAll('#section-employment-info h3')].find((heading) => words(heading) === name)?.closest('section'));
-  return { panel, section, links: [...new Set([...panel.querySelectorAll('a[href]')].map((link) => link.getAttribute('href')!))] };
-}
-/** Opens a link of the tab the way the router would, as the same person. "Page not found" throws. */
-async function open(href: string): Promise<Document> {
-  const url = new URL(href, 'https://hr.example.test');
-  const search = Object.fromEntries(url.searchParams);
-  const [, employmentId, mode, movementId] = /^\/admin\/personnel\/([0-9a-f-]{36})(?:\/movement\/([a-z-]+)(?:\/([0-9a-f-]{36}))?)?$/.exec(url.pathname) ?? [];
-  if (!employmentId) throw new Error(`This test does not know the page behind ${href}`);
-  return draw(mode ? await PersonnelMovementPage({ employmentId, mode, movementId, search })
-    : await EmployeePage({ params: Promise.resolve({ employmentId }), searchParams: Promise.resolve(search) } as never));
-}
-async function everyLinkOpens(links: string[]) {
-  expect(links.length).toBeGreaterThan(1);
-  for (const href of links) {
-    const doc = await open(href).catch((cause) => { throw new Error(`The link ${href} does not open for the person it is shown to`, { cause }); });
-    expect(words(doc.querySelector('h1')), href).not.toBe('');
-  }
-}
-
-/** HR for every company who may see this employee and may not change them, by the installation's own access settings. */
-async function asViewOnlyHr(work: () => Promise<void>) {
-  const { personId } = await hire('VIEWER');
-  const viewOnly: SessionContext = { ...ctx, userId: await createAppUser(b.tenantId, personId, 'hr_admin'), personId, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] };
-  const groupAdmin: SessionContext = { ...ctx, grants: [{ role: 'hr_admin', companyId: null }] };
-  // Installation-wide catalogue row that survives resetDb: put back whatever happens.
-  const [capability] = await owner.db.execute<{ supported: boolean; bindings: unknown }>(sql`select supported, bindings from access_capability where id = 'workforce.maintain'`);
-  try {
-    await owner.db.execute(sql`update access_capability set supported = true, bindings = '[{"owner":"draft-workforce-consumer-fixture","operation":"maintain"}]'::jsonb where id = 'workforce.maintain'`);
-    const current = await withTenant(groupAdmin, (tx) => accessConfigurationStore.loadCurrent(tx, groupAdmin));
-    const edit = { expectedRevision: current.snapshot.revision, command: { kind: 'setOverride' as const, userId: viewOnly.userId!, capabilityId: 'workforce.maintain', companyId: b.companyId, effect: 'deny' as const } };
-    const preview = await previewAccessConfiguration(groupAdmin, edit, accessConfigurationStore);
-    await saveAccessConfiguration(groupAdmin, { ...edit, previewFingerprint: preview.fingerprint }, accessConfigurationStore);
-    expect([await workforceEmploymentAccess(viewOnly, id, 'view'), await workforceEmploymentAccess(viewOnly, id, 'maintain')]).toEqual([true, false]);
-    session.s = viewOnly;
-    await work();
-  } finally {
-    await owner.db.execute(sql`update access_capability set supported = ${capability.supported}, bindings = ${JSON.stringify(capability.bindings)}::jsonb where id = 'workforce.maintain'`);
-  }
-}
+const employmentTab = () => tabOf(id);
+const asViewOnlyHr = async (work: () => Promise<void>) => viewOnlyHr({ b, ctx, session, employmentId: id, viewerPersonId: (await hire('VIEWER')).personId }, work);
 const extend = () => createMovementEvent(ctx, { employmentId: id, kind: 'probationExtension', effectiveDate: day(-5), endDate: day(60), remarks: 'Fictional extension' });
 
 describe('HR who may change the employee', () => {

@@ -845,7 +845,6 @@ export function DraftFormTabs({
     job: tRoot('people.detail.employmentInfo.assignmentGroupJob'),
     other: tRoot('people.detail.employmentInfo.assignmentGroupOther'),
   };
-  const noListForCompany = <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>;
   /** Board f15cbbcc — every Organisation Assignment field, once; `ORGANISATION_ASSIGNMENT_GROUPS` says where it goes. */
   const organisationCells: Record<OrganisationAssignmentField, ReactNode> = {
     // The company is text, never a control (bd271009, 06f0cb8f): it is FIXED once the draft exists, because the held
@@ -891,7 +890,7 @@ export function DraftFormTabs({
           blank={template ? notSet : t('selectPrompt')}
           options={departments.filter((d) => visible(d, true)).map((d) => ({ value: d.id, label: d.label }))}
         />
-        {orgEmpty(departments) && noListForCompany}
+        {orgEmpty(departments) && <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>}
       </PersonnelField>
     ),
     orgBranch: organisationLabelCell('orgBranch'),
@@ -905,7 +904,7 @@ export function DraftFormTabs({
           blank={template ? notSet : t('none')}
           options={positions.filter((p) => visible(p, false)).map((p) => ({ value: p.id, label: p.label }))}
         />
-        {orgEmpty(positions) && noListForCompany}
+        {orgEmpty(positions) && <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>}
       </PersonnelField>
     ),
     grade: (

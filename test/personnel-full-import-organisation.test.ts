@@ -36,12 +36,14 @@ describe('full hire organisation contract',()=>{
   expect(catalog.display('division','DIV-A')).toBe('Shared (DIV-A)');
  });
  it('binds Personnel Category display to its live owner label, retaining the canonical code as fallback',()=>{
-  const page=readFileSync(new URL('../app/admin/personnel/[employmentId]/page.tsx',import.meta.url),'utf8');
-  const start=page.indexOf('<PersonnelField fieldId="employment.additional_organisation_labels.employmentcategory"');
-  expect(start).toBeGreaterThanOrEqual(0);
-  const end=page.indexOf('</PersonnelField>',start);expect(end).toBeGreaterThan(start);
-  const field=page.slice(start,end);expect(field.length).toBeGreaterThan(200);
-  expect(field).toContain('profileOptions.category.find(option=>option.value===emp.employmentCategory)?.label?.trim() || emp.employmentCategory');
+  // f15cbbcc draws the section in its own file, one rule for all eight list fields; the page hands over the stored codes and
+  // the company's lists. Both fallbacks are rendered in test/organisation-assignment-f15cbbcc.dom.test.tsx.
+  const read=(file:string)=>readFileSync(new URL('../app/admin/personnel/[employmentId]/'+file,import.meta.url),'utf8');
+  expect(read('organisation-assignment.tsx')).toContain('listFor(field)?.find((option) => option.value === labels[field])?.label?.trim() || labels[field]');
+  const page=read('page.tsx'),start=page.indexOf('<OrganisationAssignment\n');expect(start).toBeGreaterThanOrEqual(0);
+  const section=page.slice(start,page.indexOf('/>',start));
+  expect(section).toContain('employmentCategory: emp.employmentCategory');
+  expect(section).toContain('lists={readMovementEditorChoices ? profileOptions : null}');
  });
  it('keeps the default category catalogue identifier-first for unrelated import consumers',()=>{
   const catalog=new PersonnelImportCatalog();
