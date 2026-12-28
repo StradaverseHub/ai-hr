@@ -86,5 +86,6 @@ describe('9f9e4adb · a large run',()=>{
   expect(await owner.db.$count(s.payrollAttendanceDeductionDay)).toBe(5*EMPLOYEES);
   const repeated=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(employees)));print({case:'again',statements:repeated.statements,ms:repeated.ms});
   expect(repeated.captured.filter(one=>/^(insert|update|delete)/i.test(one.sql.trim())&&/payroll_/.test(one.sql))).toEqual([]);expect(await stored()).toEqual(first);
- },400_000);
+  // 96,000 statements: 263 and 350 seconds on two shared runners, so 400 would stop a slow one that has nothing wrong.
+ },900_000);
 });
