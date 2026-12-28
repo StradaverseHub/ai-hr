@@ -191,7 +191,8 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     expect(await rows.count(), `${size}: ten to a page`).toBe(10);
     expect.soft((await pager.boundingBox())!.y, `${size}: pages under the list`).toBeGreaterThan((await rows.last().boundingBox())!.y);
     await holdsStill(page, size, size);
-    await pager.getByRole('link', { name: 'Next', exact: true }).click();
+    await visit(page, '/leave/credit', `${size}, all again`);
+    await pager.getByRole('link', { name: /^Next/ }).click();
     await page.waitForURL((url) => url.searchParams.has('page'));
     await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(4);
     await shot(page, `${size}-2-second-page`);
