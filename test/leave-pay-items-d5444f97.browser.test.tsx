@@ -108,11 +108,13 @@ describe('the pay items hold still', () => {
       await settle();
       const search = within(screen.getByTestId(`pay-item-${use}`)).getByRole('combobox');
       const list = screen.getByRole('listbox');
-      // On the screen, and not cut off by the card it is in: what is drawn at its middle is the list itself.
+      // On the screen, and neither cut off nor under the save bar: what is drawn at its top, middle and end is the list itself.
       for (const part of [search, list]) {
         const r = part.getBoundingClientRect();
         expect([r.left >= 0, r.top >= 0, r.right <= width, r.bottom <= window.innerHeight], `${use} list on the screen`).toEqual([true, true, true, true]);
-        expect(part.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), `${use} list drawn over the page`).toBe(true);
+        for (const y of [r.top + 4, r.top + r.height / 2, r.bottom - 4]) {
+          expect(part.contains(document.elementFromPoint(r.left + r.width / 2, y)), `${use} list drawn over the page`).toBe(true);
+        }
       }
       expect(runsOver(main), `${use} list open`).toEqual([]);
       act(() => { fireEvent.change(search, { target: { value: code } }); });

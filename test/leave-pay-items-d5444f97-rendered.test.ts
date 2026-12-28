@@ -14,7 +14,7 @@ import { afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Locator } from 'playwright';
 import { eq } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
 import { setCompensation } from '../core/comp';
@@ -91,14 +91,25 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     await page.waitForLoadState('load');
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
-  const shot = (name: string) => page.screenshot({ path: join(evidence, `d5444f97-${name}.png`), fullPage: true });
+  /** The page scrolls inside its frame, so the part the picture is about is brought into it first. */
+  const shot = async (name: string, part: Locator) => {
+    await part.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(evidence, `d5444f97-${name}.png`) });
+  };
+  /** Whether the open list is what is drawn at its top, middle and end: not cut off, and not under the save bar. */
+  const listDrawn = () => page.getByRole('listbox').evaluate((list) => {
+    const r = list.getBoundingClientRect();
+    return [r.top + 4, r.top + r.height / 2, r.bottom - 4].map((y) => list.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  });
   /** Each leaver's cells after the code, as read on the page. */
   const leavers = async () => {
     const rows = await page.getByTestId('leavers-table').locator('tbody tr').evaluateAll((trs) =>
       trs.map((tr) => [...tr.querySelectorAll('td')].slice(1).map((td) => (td as HTMLElement).innerText.replace(/\s+/g, ' ').trim())));
     return Object.fromEntries(rows.map(([name, ...cells]) => [name, cells]));
   };
-  const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /** How far the page itself could be scrolled sideways: the frame's content area is what scrolls, not the document. */
+  const sideways = () =>
+    page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)));
 
   // Nothing chosen yet.
   const payroll = `/payroll/${batchId}`;
@@ -113,7 +124,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   expect(await leavers()).toEqual({
     'Fictional Plus': [...figures['Fictional Plus'], notSet], 'Fictional Minus': [...figures['Fictional Minus'], notSet], 'Fictional Level': [...figures['Fictional Level'], P.payItemNoneNeeded],
   });
-  await shot('leavers-not-set');
+  await shot('leavers-not-set', page.getByTestId('leavers-table'));
   const link = page.getByTestId('leavers-table').getByRole('link', { name: P.payItemChoose }).first();
   const target = new URL((await link.getAttribute('href'))!, origin);
   expect([target.pathname, target.searchParams.get('view'), target.searchParams.get('leaveType')]).toEqual(['/admin/leave-config/types', 'payroll', annual.id]);
@@ -128,15 +139,18 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     const field = section.getByRole('button', { name: T.use[use], exact: true });
     await field.focus();
     await page.keyboard.press('Enter');
+    await page.getByRole('listbox').waitFor();
+    await expect.poll(listDrawn, { message: `the list of ${use}` }).toEqual([true, true, true]);
     await page.getByRole('combobox', { name: T.search }).fill(code);
-    await expect.poll(() => page.getByRole('option').count()).toBe(1);
+    // In the open list: a page also has the choices of its ordinary lists.
+    await expect.poll(() => page.getByRole('listbox').getByRole('option').count()).toBe(1);
     await page.keyboard.press('Enter');
     await expect.poll(() => field.innerText()).toBe(`${name} (${code})`);
   };
   await choose('encashment', 'LV_ENCASH', 'Leave encashment');
   await saveButton.click();
   await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).waitFor();
-  await shot('payroll-impact-missing');
+  await shot('payroll-impact-missing', section.getByRole('button', { name: T.use.negative, exact: true }));
   await choose('overtaken', 'OVR_LV', 'Overtaken leave');
   await choose('negative', 'NEG_LV', 'Negative leave');
   await saveButton.click();
@@ -144,7 +158,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await open(impact);
   const texts = () => section.locator('button[aria-haspopup="listbox"]').allInnerTexts();
   expect(await texts(), 'kept after a reload').toEqual(['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)', 'Negative leave (NEG_LV)']);
-  await shot('payroll-impact');
+  await shot('payroll-impact', section.getByRole('button', { name: T.use.negative, exact: true }));
 
   // The list again: the names, and every figure as it was.
   await open(payroll);
@@ -156,17 +170,19 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   const table = page.getByTestId('leavers-table');
   const [last, card] = [await table.locator('th').last().boundingBox(), await table.locator('xpath=..').boundingBox()];
   expect(last!.x + last!.width, 'the new column is on the screen at 1440').toBeLessThanOrEqual(card!.x + card!.width + 1);
-  await shot('leavers');
+  await shot('leavers', table);
 
   // A phone.
   await page.setViewportSize({ width: 390, height: 844 });
   await open(payroll);
   expect(await leavers()).toEqual(chosen);
-  expect(await sideways(page), 'the table scrolls inside its card, not the page').toBeLessThanOrEqual(0);
-  await shot('leavers-phone');
+  expect(await sideways(), 'the table scrolls inside its card, not the page').toBeLessThanOrEqual(0);
+  await shot('leavers-phone', table);
   await open(impact);
-  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  expect(await sideways()).toBeLessThanOrEqual(0);
   await section.getByRole('button', { name: T.use.negative, exact: true }).click();
+  await page.getByRole('listbox').waitFor();
+  await expect.poll(listDrawn, { message: 'the last list, on a phone' }).toEqual([true, true, true]);
   const list = await page.getByRole('listbox').boundingBox();
   expect(list!.x).toBeGreaterThanOrEqual(0);
   expect(list!.x + list!.width).toBeLessThanOrEqual(390);

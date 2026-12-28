@@ -53,6 +53,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
@@ -404,6 +405,8 @@ export function TabSaveBar() {
       role="region"
       aria-label={tBar('label')}
       data-testid="tab-save-bar"
+      // d5444f97 — drawn over what scrolls under it, so an open list ends above it (components/ui/fit-to-view.ts).
+      {...{ [FLOATING_BAR_ATTR]: '' }}
       className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[1.25rem] border-t border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
     >
       {elsewhere.length > 0 ? (
