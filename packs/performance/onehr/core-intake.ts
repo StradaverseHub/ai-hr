@@ -103,6 +103,8 @@ export interface Intake {
   adminGrantsOf(grants: readonly IntakeGrant[]): AdminGrant[];
   viewerRolesOf(viewerId: string, grants: readonly IntakeGrant[]): CoreRole[];
   leaderRelationOf(viewerId: string, subjectId: string, grants: readonly IntakeGrant[]): LeaderRelation | null;
+  /** The companies an admin grant covers at `reach`: the one rule for `peopleInReach` and for a reader that asks SQL by company. */
+  adminCompanyIds(reach: CoreScope, grants: readonly IntakeGrant[]): Set<string>;
   peopleInReach(viewerId: string, reach: CoreScope, grants: readonly IntakeGrant[], basis: ReachBasis): CorePerson[];
 }
 
@@ -186,6 +188,19 @@ export function createIntake(snap: IntakeSnapshot): Intake {
     return out;
   };
 
+  const adminCompanyIds = (reach: CoreScope, grants: readonly IntakeGrant[]): Set<string> => {
+    const admin = adminGrantsOf(grants);
+    const covers = (companyId: string): boolean => {
+      switch (reach) {
+        case 'tenant': return admin.some((g) => g.kind === 'super_admin');
+        case 'business_group': return admin.some((g) => g.kind === 'bg_admin' && g.businessGroups.has(businessGroupOf(companyId)));
+        case 'unit': return admin.some((g) => g.kind === 'bu_admin' && g.companies.has(companyId));
+        default: return false; // no admin reach is a reporting line, a department or a calibration group
+      }
+    };
+    return new Set([...companies.keys()].filter(covers));
+  };
+
   const inAdminScope = (a: readonly AdminGrant[], subject: IntakeEmployment): boolean => a.some((g) =>
     g.kind === 'super_admin' || (g.kind === 'bg_admin' && g.businessGroups.has(businessGroupOf(subject.companyId)))
     || (g.kind === 'bu_admin' && g.companies.has(subject.companyId)));
@@ -247,7 +262,6 @@ export function createIntake(snap: IntakeSnapshot): Intake {
     if (!me) return [];
     if (reach === 'self') return [person(me, null)];
     const v = viewerCtx(viewerId, grants);
-    const admin = v.admin;
     const ids = new Set<string>();
     switch (reach) {
       case 'reports':
@@ -261,26 +275,18 @@ export function createIntake(snap: IntakeSnapshot): Intake {
         for (const m of members) if (v.groupsLed.has(m.groupId)) ids.add(m.employmentId);
         break;
       }
-      case 'unit': {
-        const units = new Set(basis === 'leader' ? v.units : []);
-        if (basis === 'admin') for (const g of admin) if (g.kind === 'bu_admin') for (const c of g.companies) units.add(c);
-        for (const e of employments.values()) if (units.has(e.companyId)) ids.add(e.id);
+      case 'unit':
+      case 'business_group':
+      case 'tenant': {
+        const leads = reach === 'unit' ? v.units : reach === 'business_group' ? v.bgCompanies : new Set<string>();
+        const covered = basis === 'admin' ? adminCompanyIds(reach, grants) : leads;
+        for (const e of employments.values()) if (covered.has(e.companyId)) ids.add(e.id);
         break;
       }
-      case 'business_group': {
-        const bgs = new Set<string>();
-        if (basis === 'admin') for (const g of admin) if (g.kind === 'bg_admin') for (const b of g.businessGroups) bgs.add(b);
-        const covers = (companyId: string) => (basis === 'leader' ? v.bgCompanies.has(companyId) : bgs.has(businessGroupOf(companyId)));
-        for (const e of employments.values()) if (covers(e.companyId)) ids.add(e.id);
-        break;
-      }
-      case 'tenant':
-        if (basis === 'admin' && admin.some((g) => g.kind === 'super_admin')) for (const e of employments.values()) ids.add(e.id);
-        break;
     }
     return [...ids].map((id) => employments.get(id)!).filter((e) => e.personId !== me.personId).map((e) => person(e, v))
       .sort((a, b) => a.name.localeCompare(b.name) || a.employmentId.localeCompare(b.employmentId));
   };
 
-  return { tenantId: snap.tenantId, businessGroupOf, seatWorld, adminGrantsOf, viewerRolesOf, leaderRelationOf, peopleInReach };
+  return { tenantId: snap.tenantId, businessGroupOf, seatWorld, adminGrantsOf, viewerRolesOf, leaderRelationOf, adminCompanyIds, peopleInReach };
 }

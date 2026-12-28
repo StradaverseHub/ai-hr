@@ -33762,6 +33762,204 @@
       "help": "AI chose the reading order. These are the original native facts and words; no ratings, decisions or meanings were generated."
     }
   },
+  "performanceCore": {
+    "download": "Download",
+    "titles": {
+      "myKpis": "My KPIs 2027",
+      "team": "My team",
+      "leader": "Leader",
+      "list": "KPI list"
+    },
+    "noRecord": "No 2027 KPIs yet. Your line manager or Group People sets them.",
+    "noPeople": "No one to show yet.",
+    "plan": "Development plan",
+    "planParts": {
+      "experience70": "70% Experience",
+      "exposure20": "20% Exposure",
+      "education10": "10% Education"
+    },
+    "yearEnd2026": "2026 Year-End",
+    "kinds": {
+      "pm": "Performance",
+      "pot": "Potential"
+    },
+    "reach": {
+      "self": "Me",
+      "reports": "My team",
+      "department": "Department",
+      "calibration_group": "Calibration group",
+      "unit": "[[legalEntity.one]]",
+      "business_group": "[[groupRoot.one]]",
+      "tenant": "Everyone"
+    },
+    "lines": {
+      "no": "No.",
+      "kpi": "KPI",
+      "description": "Description",
+      "method": "Method",
+      "unit": "Unit",
+      "weight": "Weight %",
+      "midYear": "Mid-Year",
+      "yearEnd": "Year-End",
+      "unitKpi": "[[legalEntity.short]]"
+    },
+    "methods": {
+      "more": "More is better",
+      "less": "Less is better"
+    },
+    "people": {
+      "employeeId": "Employee ID",
+      "name": "Name",
+      "department": "Department",
+      "kpis": "KPIs",
+      "plan": "Plan",
+      "set": "Set",
+      "notSet": "Not set"
+    },
+    "units": {
+      "group": "[[groupRoot.one]]",
+      "company": "[[legalEntity.one]]",
+      "department": "Department",
+      "people": "People",
+      "withKpis": "With KPIs",
+      "withPlan": "With plan"
+    },
+    "list": {
+      "searchIn": "Search in",
+      "searchPlaceholder": "Name, Employee ID or department",
+      "search": "Search",
+      "clear": "Clear",
+      "noMatch": "No one matches."
+    },
+    "correction": {
+      "title": "Correct a KPI record",
+      "nobodyHere": "No one on this page has a KPI record. Search for the person first.",
+      "person": "Person",
+      "item": "Line or plan",
+      "field": "Field",
+      "value": "New value",
+      "verb": "Correct",
+      "pick": "Pick one",
+      "reason": "Reason",
+      "reasonPlaceholder": "Why this record is corrected (at most 300 words)",
+      "fields": {
+        "kpiName": "KPI",
+        "description": "Description",
+        "method": "Method",
+        "unit": "Unit",
+        "weight": "Weight",
+        "midYearTarget": "Mid-Year target",
+        "yearEndTarget": "Year-End target",
+        "csfLabel": "CSF",
+        "position": "Order",
+        "experience70": "70% Experience",
+        "exposure20": "20% Exposure",
+        "education10": "10% Education"
+      },
+      "dialogTitle": "Correct {name}'s KPI record?",
+      "dialogItem": "{item}: {field}",
+      "pickValue": "No new value: pick one.",
+      "needsValue": "No new value: this field cannot be left empty.",
+      "saves": "New value: {value}. It is saved straight away and kept in the record's audit.",
+      "savesWithReason": "New value: {value}. It is saved straight away, with your reason in the record's audit.",
+      "clears": "{field} will be cleared. It is saved straight away and kept in the record's audit.",
+      "done": "Corrected."
+    },
+    "refusals": {
+      "noEmployment": "There is no employment record to show.",
+      "myKpis": "You cannot open My KPIs.",
+      "myKpisDownload": "You cannot download My KPIs.",
+      "team": "My team is for line managers.",
+      "teamDownload": "Team KPIs are for line managers.",
+      "leader": "The Leader view is for HODs, [[role.legalEntityCeo]]s, calibrators, [[groupRoot.one]] CEOs and Group Chiefs.",
+      "list": "The KPI list is for Group People admins.",
+      "listDownload": "The KPI list download is for Group People admins.",
+      "downloadSignIn": "Sign in to download.",
+      "downloadFailed": "The download is unavailable.",
+      "notFound": "That KPI record is not found.",
+      "notInReach": "That person is not in your list.",
+      "buLine": "This KPI belongs to the unit: only its weight can be changed here.",
+      "noActor": "Sign in again to correct a record.",
+      "required": "This field cannot be left empty.",
+      "number": "Enter a number.",
+      "position": "The order is a whole number from 1 to 999, not used by another line.",
+      "weightDecimals": "A weight has at most 2 decimals.",
+      "targetDecimals": "A target has at most 4 decimals.",
+      "targetSize": "That target is too large.",
+      "superAdminOnly": "Only the super admin corrects a KPI record.",
+      "fieldNotHere": "That field cannot be corrected here.",
+      "reasonRequired": "A reason is required for a method or unit change.",
+      "reasonLength": "Keep the reason to 300 words.",
+      "reasonText": "The reason cannot be saved as written.",
+      "valueText": "The new value cannot be saved as written.",
+      "method": "Method is More is better or Less is better: pick one.",
+      "unit": "Pick a unit from the list.",
+      "weightRange": "A weight is a number from 0 to 100.",
+      "noChange": "Nothing changes."
+    },
+    "help": {
+      "panel": "Help",
+      "hint": "Not here? Ask Group People.",
+      "items": {
+        "whoSets": {
+          "q": "Who sets these KPIs?",
+          "a": "Your line manager or Group People. This page only shows them; nothing is filled in or sent from here."
+        },
+        "wrong": {
+          "q": "Something here is wrong. What do I do?",
+          "a": "Tell your line manager or Group People. Only the super admin can correct a KPI record, and every correction is recorded."
+        },
+        "method": {
+          "q": "What do More is better and Less is better mean?",
+          "a": "More is better: a higher result is a better one, such as sales. Less is better: a lower result is a better one, such as complaints."
+        },
+        "myResult": {
+          "q": "Why can't I see my 2026 result?",
+          "a": "It shows below your KPIs, under 2026 Year-End, once it is released to you. Until then nothing is shown."
+        },
+        "myDownload": {
+          "q": "What is in the download?",
+          "a": "An Excel file with your 2027 KPIs. The development plan and the 2026 result are not in it. The file is in English."
+        },
+        "teamWho": {
+          "q": "Who is in this list?",
+          "a": "The people who report directly to you today. If someone is missing or should not be here, ask Group People to check the reporting line."
+        },
+        "teamOpen": {
+          "q": "How do I see someone's KPIs?",
+          "a": "Click the name. The KPIs and the development plan open below it. A name that does not open has no 2027 KPIs yet."
+        },
+        "setNotSet": {
+          "q": "What do Set and Not set mean?",
+          "a": "Under KPIs, Set means the person has at least one 2027 KPI. Under Plan, Set means they have a development plan."
+        },
+        "teamResults": {
+          "q": "When do I see their 2026 results?",
+          "a": "Once their results are released to leaders. The Performance and Potential columns then show in the list."
+        },
+        "teamChange": {
+          "q": "Can I change a KPI here?",
+          "a": "No, this page only shows them. Ask Group People for a correction."
+        },
+        "listWho": {
+          "q": "Who is in this list?",
+          "a": "Your admin role sets it. The super admin sees everyone; other Group People admins see the [[groupRoot.oneLower]] or [[legalEntity.oneLower]] they look after. You are never in your own list."
+        },
+        "listFind": {
+          "q": "How do I find someone?",
+          "a": "Type part of a name, an Employee ID or a department, then press Search. It looks through your whole list, not only this page."
+        },
+        "listCorrect": {
+          "q": "Who can correct a KPI record?",
+          "a": "Only the super admin, with Correct a KPI record below the list. It offers the people on the page shown, so search for the person first. Each correction keeps the old value, the new value and who made it."
+        },
+        "listDownload": {
+          "q": "What is in the download?",
+          "a": "An Excel file with the KPIs of everyone in your list, not only this page or your search. Development plans and 2026 results are not in it. The file is in English."
+        }
+      }
+    }
+  },
   "allowanceV2": {
     "title": "Attendance Allowance",
     "description": "Configure attendance-linked fixed earnings and deductions, then review their eligible periods before Payroll transfer.",

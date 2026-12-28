@@ -33762,6 +33762,204 @@
       "help": "AI memilih urutan bacaan. Ini ialah fakta dan perkataan asal; tiada penilaian, keputusan atau makna baharu dijana."
     }
   },
+  "performanceCore": {
+    "download": "Muat turun",
+    "titles": {
+      "myKpis": "KPI Saya 2027",
+      "team": "Pasukan saya",
+      "leader": "Pemimpin",
+      "list": "Senarai KPI"
+    },
+    "noRecord": "Belum ada KPI 2027. Pengurus langsung anda atau Group People yang menetapkannya.",
+    "noPeople": "Belum ada sesiapa untuk dipaparkan.",
+    "plan": "Pelan pembangunan",
+    "planParts": {
+      "experience70": "70% Pengalaman",
+      "exposure20": "20% Pendedahan",
+      "education10": "10% Pendidikan"
+    },
+    "yearEnd2026": "Akhir Tahun 2026",
+    "kinds": {
+      "pm": "Prestasi",
+      "pot": "Potensi"
+    },
+    "reach": {
+      "self": "Saya",
+      "reports": "Pasukan saya",
+      "department": "Jabatan",
+      "calibration_group": "Kumpulan kalibrasi",
+      "unit": "[[legalEntity.one]]",
+      "business_group": "[[groupRoot.one]]",
+      "tenant": "Semua orang"
+    },
+    "lines": {
+      "no": "No.",
+      "kpi": "KPI",
+      "description": "Keterangan",
+      "method": "Kaedah",
+      "unit": "Unit",
+      "weight": "Wajaran %",
+      "midYear": "Pertengahan Tahun",
+      "yearEnd": "Akhir Tahun",
+      "unitKpi": "[[legalEntity.short]]"
+    },
+    "methods": {
+      "more": "Lebih tinggi lebih baik",
+      "less": "Lebih rendah lebih baik"
+    },
+    "people": {
+      "employeeId": "ID Pekerja",
+      "name": "Nama",
+      "department": "Jabatan",
+      "kpis": "KPI",
+      "plan": "Pelan",
+      "set": "Ditetapkan",
+      "notSet": "Tidak ditetapkan"
+    },
+    "units": {
+      "group": "[[groupRoot.one]]",
+      "company": "[[legalEntity.one]]",
+      "department": "Jabatan",
+      "people": "Bilangan orang",
+      "withKpis": "Ada KPI",
+      "withPlan": "Ada pelan"
+    },
+    "list": {
+      "searchIn": "Cari dalam senarai",
+      "searchPlaceholder": "Nama, ID Pekerja atau jabatan",
+      "search": "Cari",
+      "clear": "Kosongkan",
+      "noMatch": "Tiada sesiapa yang sepadan."
+    },
+    "correction": {
+      "title": "Betulkan rekod KPI",
+      "nobodyHere": "Tiada sesiapa di halaman ini yang mempunyai rekod KPI. Cari orang itu dahulu.",
+      "person": "Orang",
+      "item": "Baris atau pelan",
+      "field": "Medan",
+      "value": "Nilai baharu",
+      "verb": "Betulkan",
+      "pick": "Pilih satu",
+      "reason": "Sebab",
+      "reasonPlaceholder": "Sebab rekod ini dibetulkan (paling banyak 300 patah perkataan)",
+      "fields": {
+        "kpiName": "KPI",
+        "description": "Keterangan",
+        "method": "Kaedah",
+        "unit": "Unit",
+        "weight": "Wajaran",
+        "midYearTarget": "Sasaran Pertengahan Tahun",
+        "yearEndTarget": "Sasaran Akhir Tahun",
+        "csfLabel": "CSF",
+        "position": "Susunan",
+        "experience70": "70% Pengalaman",
+        "exposure20": "20% Pendedahan",
+        "education10": "10% Pendidikan"
+      },
+      "dialogTitle": "Betulkan rekod KPI {name}?",
+      "dialogItem": "{item}: {field}",
+      "pickValue": "Tiada nilai baharu: pilih satu.",
+      "needsValue": "Tiada nilai baharu: medan ini tidak boleh dibiarkan kosong.",
+      "saves": "Nilai baharu: {value}. Ia disimpan serta-merta dan direkodkan dalam audit rekod ini.",
+      "savesWithReason": "Nilai baharu: {value}. Ia disimpan serta-merta, dengan sebab anda dalam audit rekod ini.",
+      "clears": "{field} akan dikosongkan. Ia disimpan serta-merta dan direkodkan dalam audit rekod ini.",
+      "done": "Dibetulkan."
+    },
+    "refusals": {
+      "noEmployment": "Tiada rekod pekerjaan untuk dipaparkan.",
+      "myKpis": "Anda tidak boleh membuka KPI Saya.",
+      "myKpisDownload": "Anda tidak boleh memuat turun KPI Saya.",
+      "team": "Pasukan saya adalah untuk pengurus langsung.",
+      "teamDownload": "KPI pasukan adalah untuk pengurus langsung.",
+      "leader": "Paparan Pemimpin adalah untuk HOD, CEO [[legalEntity.oneLower]], penentukur, CEO [[groupRoot.oneLower]] dan ketua kumpulan kalibrasi.",
+      "list": "Senarai KPI adalah untuk pentadbir Group People.",
+      "listDownload": "Muat turun senarai KPI adalah untuk pentadbir Group People.",
+      "downloadSignIn": "Log masuk untuk memuat turun.",
+      "downloadFailed": "Muat turun tidak tersedia.",
+      "notFound": "Rekod KPI itu tidak ditemui.",
+      "notInReach": "Orang itu tiada dalam senarai anda.",
+      "buLine": "KPI ini milik unit: hanya wajarannya boleh diubah di sini.",
+      "noActor": "Log masuk semula untuk membetulkan rekod.",
+      "required": "Medan ini tidak boleh dibiarkan kosong.",
+      "number": "Masukkan nombor.",
+      "position": "Susunan ialah nombor bulat dari 1 hingga 999 yang tidak digunakan oleh baris lain.",
+      "weightDecimals": "Wajaran mempunyai paling banyak 2 tempat perpuluhan.",
+      "targetDecimals": "Sasaran mempunyai paling banyak 4 tempat perpuluhan.",
+      "targetSize": "Sasaran itu terlalu besar.",
+      "superAdminOnly": "Hanya super admin yang boleh membetulkan rekod KPI.",
+      "fieldNotHere": "Medan itu tidak boleh dibetulkan di sini.",
+      "reasonRequired": "Sebab diperlukan untuk perubahan kaedah atau unit.",
+      "reasonLength": "Hadkan sebab kepada 300 patah perkataan.",
+      "reasonText": "Sebab itu tidak boleh disimpan seperti yang ditulis.",
+      "valueText": "Nilai baharu itu tidak boleh disimpan seperti yang ditulis.",
+      "method": "Kaedah ialah Lebih tinggi lebih baik atau Lebih rendah lebih baik: pilih satu.",
+      "unit": "Pilih unit daripada senarai.",
+      "weightRange": "Wajaran ialah nombor dari 0 hingga 100.",
+      "noChange": "Tiada apa-apa yang berubah."
+    },
+    "help": {
+      "panel": "Bantuan",
+      "hint": "Tiada di sini? Tanya Group People.",
+      "items": {
+        "whoSets": {
+          "q": "Siapa yang menetapkan KPI ini?",
+          "a": "Pengurus langsung anda atau Group People. Halaman ini hanya memaparkannya; tiada apa-apa diisi atau dihantar dari sini."
+        },
+        "wrong": {
+          "q": "Ada yang salah di sini. Apa perlu saya buat?",
+          "a": "Beritahu pengurus langsung anda atau Group People. Hanya super admin yang boleh membetulkan rekod KPI, dan setiap pembetulan direkodkan."
+        },
+        "method": {
+          "q": "Apakah maksud Lebih tinggi lebih baik dan Lebih rendah lebih baik?",
+          "a": "Lebih tinggi lebih baik: keputusan yang lebih tinggi adalah lebih baik, seperti jualan. Lebih rendah lebih baik: keputusan yang lebih rendah adalah lebih baik, seperti aduan."
+        },
+        "myResult": {
+          "q": "Mengapa saya tidak nampak keputusan 2026 saya?",
+          "a": "Ia dipaparkan di bawah KPI anda, di bahagian Akhir Tahun 2026, setelah dikeluarkan kepada anda. Sebelum itu tiada apa-apa dipaparkan."
+        },
+        "myDownload": {
+          "q": "Apakah kandungan muat turun ini?",
+          "a": "Fail Excel dengan KPI 2027 anda. Pelan pembangunan dan keputusan 2026 tidak termasuk. Fail ini dalam bahasa Inggeris."
+        },
+        "teamWho": {
+          "q": "Siapa dalam senarai ini?",
+          "a": "Orang yang melapor terus kepada anda pada hari ini. Jika ada yang tiada atau tidak sepatutnya di sini, minta Group People menyemak talian pelaporan."
+        },
+        "teamOpen": {
+          "q": "Bagaimana saya melihat KPI seseorang?",
+          "a": "Klik nama itu. KPI dan pelan pembangunan dibuka di bawahnya. Nama yang tidak boleh dibuka belum mempunyai KPI 2027."
+        },
+        "setNotSet": {
+          "q": "Apakah maksud Ditetapkan dan Tidak ditetapkan?",
+          "a": "Di bawah KPI, Ditetapkan bermaksud orang itu mempunyai sekurang-kurangnya satu KPI 2027. Di bawah Pelan, Ditetapkan bermaksud mereka mempunyai pelan pembangunan."
+        },
+        "teamResults": {
+          "q": "Bilakah saya boleh melihat keputusan 2026 mereka?",
+          "a": "Setelah keputusan mereka dikeluarkan kepada pemimpin. Lajur Prestasi dan Potensi kemudian dipaparkan dalam senarai."
+        },
+        "teamChange": {
+          "q": "Bolehkah saya mengubah KPI di sini?",
+          "a": "Tidak, halaman ini hanya memaparkannya. Minta Group People membuat pembetulan."
+        },
+        "listWho": {
+          "q": "Siapa dalam senarai ini?",
+          "a": "Peranan pentadbir anda menentukannya. Super admin melihat semua orang; pentadbir Group People yang lain melihat [[groupRoot.oneLower]] atau [[legalEntity.oneLower]] yang mereka uruskan. Anda tidak pernah berada dalam senarai anda sendiri."
+        },
+        "listFind": {
+          "q": "Bagaimana saya mencari seseorang?",
+          "a": "Taip sebahagian nama, ID Pekerja atau jabatan, kemudian tekan Cari. Carian meliputi seluruh senarai anda, bukan halaman ini sahaja."
+        },
+        "listCorrect": {
+          "q": "Siapa yang boleh membetulkan rekod KPI?",
+          "a": "Hanya super admin, dengan Betulkan rekod KPI di bawah senarai. Ia menawarkan orang di halaman yang dipaparkan, jadi cari orang itu dahulu. Setiap pembetulan menyimpan nilai lama, nilai baharu dan siapa yang membuatnya."
+        },
+        "listDownload": {
+          "q": "Apakah kandungan muat turun ini?",
+          "a": "Fail Excel dengan KPI semua orang dalam senarai anda, bukan halaman ini atau carian anda sahaja. Pelan pembangunan dan keputusan 2026 tidak termasuk. Fail ini dalam bahasa Inggeris."
+        }
+      }
+    }
+  },
   "allowanceV2": {
     "title": "Elaun Kehadiran",
     "description": "Tetapkan pendapatan dan potongan tetap berkaitan kehadiran, kemudian semak tempoh yang layak sebelum dipindahkan ke Gaji.",

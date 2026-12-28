@@ -86,6 +86,17 @@ describe('the response builder', () => {
     expect(await res.text()).toBe('The download is unavailable.');
   });
 
+  it("puts a refusal in the reader's words when it is given them, and leaves the file alone", async () => {
+    const words = vi.fn(async (m: string) => `<${m}>`);
+    const refused = await coreDownloadResponse(svc.adminKpiListDownload, rt(['employee']), words);
+    expect([refused.status, await refused.text()]).toEqual([403, '<The KPI list download is for Group People admins.>']);
+    const nobody = await coreDownloadResponse(svc.myKpisDownload, rt(null), words);
+    expect([nobody.status, await nobody.text()]).toEqual([403, `<${NO_EMPLOYMENT}>`]);
+    words.mockClear();
+    expect((await coreDownloadResponse(svc.myKpisDownload, rt(['employee']), words)).status).toBe(200);
+    expect(words).not.toHaveBeenCalled();
+  });
+
   it('keeps the header filename to safe characters', async () => {
     const res = await coreDownloadResponse(async () => ({ filename: 'a"b\r\n.xlsx', body: Buffer.from('x') }), rt(['employee']));
     expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="a_b__.xlsx"');

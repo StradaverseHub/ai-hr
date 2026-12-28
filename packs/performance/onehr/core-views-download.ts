@@ -16,12 +16,14 @@ export type CoreDownloadFn = (store: CoreReadStore, viewer: CoreViewer, o: CoreR
 export const CORE_DOWNLOAD_HEADERS = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } as const;
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const fail = (message: string, status: number) => new Response(message, { status, headers: { ...CORE_DOWNLOAD_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' } });
+const plain = (message: string, status: number) => new Response(message, { status, headers: { ...CORE_DOWNLOAD_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' } });
 
 /** An ASCII filename for the header (the service's names are ASCII already; this keeps the header safe regardless). */
 const headerName = (name: string) => name.replace(/[^A-Za-z0-9 ._-]/g, '_');
 
-export async function coreDownloadResponse(fn: CoreDownloadFn, rt: CoreViewsRuntime): Promise<Response> {
+/** `words` puts a refusal in the reader's language (the pages' own words); without it the service's English is sent. */
+export async function coreDownloadResponse(fn: CoreDownloadFn, rt: CoreViewsRuntime, words: (message: string) => string | Promise<string> = (m) => m): Promise<Response> {
+  const fail = async (message: string, status: number) => plain(await words(message), status);
   if (!rt.viewer) return fail(NO_EMPLOYMENT, 403);
   let file: Download;
   try {

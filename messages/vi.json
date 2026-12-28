@@ -33762,6 +33762,204 @@
       "help": "AI chọn thứ tự đọc. Đây vẫn là dữ kiện và lời gốc; không tạo xếp hạng, quyết định hoặc ý nghĩa mới."
     }
   },
+  "performanceCore": {
+    "download": "Tải xuống",
+    "titles": {
+      "myKpis": "KPI của tôi 2027",
+      "team": "Nhóm của tôi",
+      "leader": "Lãnh đạo",
+      "list": "Danh sách KPI"
+    },
+    "noRecord": "Chưa có KPI năm 2027. Quản lý trực tiếp của bạn hoặc Group People sẽ đặt KPI.",
+    "noPeople": "Chưa có ai để hiển thị.",
+    "plan": "Kế hoạch phát triển",
+    "planParts": {
+      "experience70": "70% Kinh nghiệm",
+      "exposure20": "20% Học từ người khác",
+      "education10": "10% Đào tạo"
+    },
+    "yearEnd2026": "Cuối năm 2026",
+    "kinds": {
+      "pm": "Hiệu suất",
+      "pot": "Tiềm năng"
+    },
+    "reach": {
+      "self": "Tôi",
+      "reports": "Nhóm của tôi",
+      "department": "Phòng ban",
+      "calibration_group": "Nhóm hiệu chỉnh",
+      "unit": "[[legalEntity.one]]",
+      "business_group": "[[groupRoot.one]]",
+      "tenant": "Mọi người"
+    },
+    "lines": {
+      "no": "STT",
+      "kpi": "KPI",
+      "description": "Mô tả",
+      "method": "Phương thức",
+      "unit": "Đơn vị",
+      "weight": "Trọng số %",
+      "midYear": "Giữa năm",
+      "yearEnd": "Cuối năm",
+      "unitKpi": "[[legalEntity.short]]"
+    },
+    "methods": {
+      "more": "Càng cao càng tốt",
+      "less": "Càng thấp càng tốt"
+    },
+    "people": {
+      "employeeId": "Mã nhân viên",
+      "name": "Tên",
+      "department": "Phòng ban",
+      "kpis": "KPI",
+      "plan": "Kế hoạch",
+      "set": "Đã đặt",
+      "notSet": "Chưa đặt"
+    },
+    "units": {
+      "group": "[[groupRoot.one]]",
+      "company": "[[legalEntity.one]]",
+      "department": "Phòng ban",
+      "people": "Số người",
+      "withKpis": "Có KPI",
+      "withPlan": "Có kế hoạch"
+    },
+    "list": {
+      "searchIn": "Tìm trong danh sách",
+      "searchPlaceholder": "Tên, mã nhân viên hoặc phòng ban",
+      "search": "Tìm kiếm",
+      "clear": "Xóa",
+      "noMatch": "Không có ai phù hợp."
+    },
+    "correction": {
+      "title": "Chỉnh sửa hồ sơ KPI",
+      "nobodyHere": "Không ai trên trang này có hồ sơ KPI. Hãy tìm người đó trước.",
+      "person": "Người",
+      "item": "Dòng hoặc kế hoạch",
+      "field": "Trường",
+      "value": "Giá trị mới",
+      "verb": "Chỉnh sửa",
+      "pick": "Chọn một mục",
+      "reason": "Lý do",
+      "reasonPlaceholder": "Vì sao hồ sơ này được chỉnh sửa (tối đa 300 từ)",
+      "fields": {
+        "kpiName": "KPI",
+        "description": "Mô tả",
+        "method": "Phương thức",
+        "unit": "Đơn vị",
+        "weight": "Trọng số",
+        "midYearTarget": "Mục tiêu giữa năm",
+        "yearEndTarget": "Mục tiêu cuối năm",
+        "csfLabel": "CSF",
+        "position": "Thứ tự",
+        "experience70": "70% Kinh nghiệm",
+        "exposure20": "20% Học từ người khác",
+        "education10": "10% Đào tạo"
+      },
+      "dialogTitle": "Chỉnh sửa hồ sơ KPI của {name}?",
+      "dialogItem": "{item}: {field}",
+      "pickValue": "Chưa có giá trị mới: hãy chọn một mục.",
+      "needsValue": "Chưa có giá trị mới: trường này không được để trống.",
+      "saves": "Giá trị mới: {value}. Thay đổi được lưu ngay và ghi vào nhật ký kiểm toán của hồ sơ.",
+      "savesWithReason": "Giá trị mới: {value}. Thay đổi được lưu ngay, kèm lý do của bạn trong nhật ký kiểm toán của hồ sơ.",
+      "clears": "{field} sẽ bị xóa trống. Thay đổi được lưu ngay và ghi vào nhật ký kiểm toán của hồ sơ.",
+      "done": "Đã chỉnh sửa."
+    },
+    "refusals": {
+      "noEmployment": "Không có hồ sơ việc làm để hiển thị.",
+      "myKpis": "Bạn không thể mở KPI của tôi.",
+      "myKpisDownload": "Bạn không thể tải xuống KPI của tôi.",
+      "team": "Nhóm của tôi dành cho quản lý trực tiếp.",
+      "teamDownload": "KPI của nhóm dành cho quản lý trực tiếp.",
+      "leader": "Trang Lãnh đạo dành cho HOD, CEO [[legalEntity.oneLower]], người hiệu chỉnh, CEO [[groupRoot.oneLower]] và trưởng nhóm hiệu chỉnh.",
+      "list": "Danh sách KPI dành cho quản trị viên Group People.",
+      "listDownload": "Bản tải xuống danh sách KPI dành cho quản trị viên Group People.",
+      "downloadSignIn": "Đăng nhập để tải xuống.",
+      "downloadFailed": "Hiện không thể tải xuống.",
+      "notFound": "Không tìm thấy hồ sơ KPI đó.",
+      "notInReach": "Người đó không có trong danh sách của bạn.",
+      "buLine": "KPI này thuộc về đơn vị: tại đây chỉ có thể đổi trọng số.",
+      "noActor": "Đăng nhập lại để chỉnh sửa hồ sơ.",
+      "required": "Trường này không được để trống.",
+      "number": "Nhập một số.",
+      "position": "Thứ tự là số nguyên từ 1 đến 999, chưa được dòng khác sử dụng.",
+      "weightDecimals": "Trọng số có tối đa 2 chữ số thập phân.",
+      "targetDecimals": "Mục tiêu có tối đa 4 chữ số thập phân.",
+      "targetSize": "Mục tiêu đó quá lớn.",
+      "superAdminOnly": "Chỉ super admin mới được chỉnh sửa hồ sơ KPI.",
+      "fieldNotHere": "Không thể chỉnh sửa trường đó tại đây.",
+      "reasonRequired": "Cần nêu lý do khi đổi phương thức hoặc đơn vị.",
+      "reasonLength": "Giữ lý do trong 300 từ.",
+      "reasonText": "Không thể lưu lý do như đã viết.",
+      "valueText": "Không thể lưu giá trị mới như đã viết.",
+      "method": "Phương thức là Càng cao càng tốt hoặc Càng thấp càng tốt: hãy chọn một.",
+      "unit": "Chọn một đơn vị trong danh sách.",
+      "weightRange": "Trọng số là số từ 0 đến 100.",
+      "noChange": "Không có gì thay đổi."
+    },
+    "help": {
+      "panel": "Trợ giúp",
+      "hint": "Không có ở đây? Hãy hỏi Group People.",
+      "items": {
+        "whoSets": {
+          "q": "Ai đặt các KPI này?",
+          "a": "Quản lý trực tiếp của bạn hoặc Group People. Trang này chỉ hiển thị; không điền hay gửi gì từ đây."
+        },
+        "wrong": {
+          "q": "Có thông tin sai ở đây. Tôi nên làm gì?",
+          "a": "Hãy báo cho quản lý trực tiếp của bạn hoặc Group People. Chỉ super admin mới được chỉnh sửa hồ sơ KPI, và mọi chỉnh sửa đều được ghi lại."
+        },
+        "method": {
+          "q": "Càng cao càng tốt và Càng thấp càng tốt nghĩa là gì?",
+          "a": "Càng cao càng tốt: kết quả cao hơn là tốt hơn, ví dụ doanh số. Càng thấp càng tốt: kết quả thấp hơn là tốt hơn, ví dụ khiếu nại."
+        },
+        "myResult": {
+          "q": "Vì sao tôi không thấy kết quả năm 2026 của mình?",
+          "a": "Kết quả hiện bên dưới KPI của bạn, trong mục Cuối năm 2026, sau khi được công bố cho bạn. Trước đó không có gì được hiển thị."
+        },
+        "myDownload": {
+          "q": "Bản tải xuống có gì?",
+          "a": "Tệp Excel có KPI năm 2027 của bạn. Không có kế hoạch phát triển và kết quả năm 2026. Tệp bằng tiếng Anh."
+        },
+        "teamWho": {
+          "q": "Danh sách này gồm những ai?",
+          "a": "Những người báo cáo trực tiếp cho bạn hôm nay. Nếu thiếu ai hoặc có người không nên ở đây, hãy nhờ Group People kiểm tra tuyến báo cáo."
+        },
+        "teamOpen": {
+          "q": "Làm sao để xem KPI của một người?",
+          "a": "Bấm vào tên. KPI và kế hoạch phát triển mở ra bên dưới. Tên không mở được là chưa có KPI năm 2027."
+        },
+        "setNotSet": {
+          "q": "Đã đặt và Chưa đặt nghĩa là gì?",
+          "a": "Ở cột KPI, Đã đặt nghĩa là người đó có ít nhất một KPI năm 2027. Ở cột Kế hoạch, Đã đặt nghĩa là họ có kế hoạch phát triển."
+        },
+        "teamResults": {
+          "q": "Khi nào tôi thấy kết quả năm 2026 của họ?",
+          "a": "Sau khi kết quả của họ được công bố cho lãnh đạo. Khi đó cột Hiệu suất và Tiềm năng hiện trong danh sách."
+        },
+        "teamChange": {
+          "q": "Tôi có thể đổi KPI ở đây không?",
+          "a": "Không, trang này chỉ hiển thị. Hãy nhờ Group People chỉnh sửa."
+        },
+        "listWho": {
+          "q": "Danh sách này gồm những ai?",
+          "a": "Vai trò quản trị của bạn quyết định điều này. Super admin thấy tất cả mọi người; các quản trị viên Group People khác thấy [[groupRoot.oneLower]] hoặc [[legalEntity.oneLower]] mà họ phụ trách. Bạn không bao giờ có trong danh sách của chính mình."
+        },
+        "listFind": {
+          "q": "Làm sao để tìm một người?",
+          "a": "Nhập một phần tên, mã nhân viên hoặc phòng ban rồi bấm Tìm kiếm. Hệ thống tìm trong toàn bộ danh sách của bạn, không chỉ trang này."
+        },
+        "listCorrect": {
+          "q": "Ai được chỉnh sửa hồ sơ KPI?",
+          "a": "Chỉ super admin, bằng mục Chỉnh sửa hồ sơ KPI bên dưới danh sách. Mục này chỉ có những người trên trang đang hiển thị, nên hãy tìm người đó trước. Mỗi chỉnh sửa lưu giá trị cũ, giá trị mới và người thực hiện."
+        },
+        "listDownload": {
+          "q": "Bản tải xuống có gì?",
+          "a": "Tệp Excel có KPI của mọi người trong danh sách của bạn, không chỉ trang này hay kết quả tìm kiếm. Không có kế hoạch phát triển và kết quả năm 2026. Tệp bằng tiếng Anh."
+        }
+      }
+    }
+  },
   "allowanceV2": {
     "title": "Phụ cấp chuyên cần",
     "description": "Thiết lập khoản thu nhập và khấu trừ cố định theo chấm công, rồi kiểm tra các kỳ đủ điều kiện trước khi chuyển sang bảng lương.",

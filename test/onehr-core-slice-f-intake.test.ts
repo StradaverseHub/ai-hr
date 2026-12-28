@@ -225,6 +225,27 @@ describe('slice F: the views work through the real service with intake wired', (
   });
 });
 
+describe('slice F: the companies an admin grant covers (what the paged KPI list asks SQL for)', () => {
+  const intake = createIntake(snap());
+  const covers = (scope: CoreScope, grants: IntakeGrant[]) => [...intake.adminCompanyIds(scope, grants)].sort();
+  const CASES: [string, CoreScope, IntakeGrant[], string[]][] = [
+    ['the super admin: every company of the tenant, no other tenant', 'tenant', [{ role: 'super_admin', companyId: null }], ['BG1', 'BG2', 'U1', 'U2', 'U2a', 'U3']],
+    ['a BG admin: the whole tree under the group', 'business_group', [{ role: 'hr_admin', companyId: 'BG1' }], ['BG1', 'U1', 'U2', 'U2a']],
+    ['a BU admin: the unit and the units under it', 'unit', [{ role: 'hr_admin', companyId: 'U2' }], ['U2', 'U2a']],
+    ['a performance partner of a unit reads as its BU admin', 'unit', [{ role: 'performance_comp_partner', companyId: 'U3' }], ['U3']],
+    ['a tenant-wide hr_admin: nothing', 'tenant', [{ role: 'hr_admin', companyId: null }], []],
+    ['no grant: nothing', 'tenant', [], []],
+    ['a grant answers at its own reach only', 'tenant', [{ role: 'hr_admin', companyId: 'BG1' }], []],
+    ['an admin reach is never a reporting line', 'reports', [{ role: 'super_admin', companyId: null }], []],
+  ];
+  it.each(CASES)('%s', (_name, scope, grants, expected) => {
+    expect(covers(scope, grants)).toEqual(expected);
+    // The same companies as the people the full reader lists (the viewer has no employment outside U1).
+    const listed = new Set(snap().employments.filter((e) => reach('ADM', scope, grants, snap(), 'admin').includes(e.id)).map((e) => e.companyId));
+    expect([...listed].every((c) => expected.includes(c))).toBe(true);
+  });
+});
+
 describe('slice F: a tenant-wide grant that is not the super admin gives nothing (least access)', () => {
   const intake = createIntake(snap());
   const store: CoreReadStore = {

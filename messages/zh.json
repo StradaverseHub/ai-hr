@@ -33762,6 +33762,204 @@
       "help": "AI 只选择阅读顺序。内容仍是原生事实和原文，不生成评级、决定或新的含义。"
     }
   },
+  "performanceCore": {
+    "download": "下载",
+    "titles": {
+      "myKpis": "我的 2027 年 KPI",
+      "team": "我的团队",
+      "leader": "领导",
+      "list": "KPI 列表"
+    },
+    "noRecord": "尚无 2027 年 KPI。由您的直属经理或 Group People 设定。",
+    "noPeople": "暂无可显示的人员。",
+    "plan": "发展计划",
+    "planParts": {
+      "experience70": "70% 实践经验",
+      "exposure20": "20% 交流学习",
+      "education10": "10% 正式培训"
+    },
+    "yearEnd2026": "2026 年终",
+    "kinds": {
+      "pm": "绩效",
+      "pot": "潜力"
+    },
+    "reach": {
+      "self": "我",
+      "reports": "我的团队",
+      "department": "部门",
+      "calibration_group": "校准组",
+      "unit": "[[legalEntity.one]]",
+      "business_group": "[[groupRoot.one]]",
+      "tenant": "所有人"
+    },
+    "lines": {
+      "no": "序号",
+      "kpi": "KPI",
+      "description": "说明",
+      "method": "方式",
+      "unit": "单位",
+      "weight": "权重 %",
+      "midYear": "年中",
+      "yearEnd": "年终",
+      "unitKpi": "[[legalEntity.short]]"
+    },
+    "methods": {
+      "more": "越高越好",
+      "less": "越低越好"
+    },
+    "people": {
+      "employeeId": "员工编号",
+      "name": "姓名",
+      "department": "部门",
+      "kpis": "KPI",
+      "plan": "计划",
+      "set": "已设置",
+      "notSet": "未设置"
+    },
+    "units": {
+      "group": "[[groupRoot.one]]",
+      "company": "[[legalEntity.one]]",
+      "department": "部门",
+      "people": "人数",
+      "withKpis": "已有 KPI",
+      "withPlan": "已有计划"
+    },
+    "list": {
+      "searchIn": "在列表中搜索",
+      "searchPlaceholder": "姓名、员工编号或部门",
+      "search": "搜索",
+      "clear": "清除",
+      "noMatch": "没有匹配的人员。"
+    },
+    "correction": {
+      "title": "更正 KPI 记录",
+      "nobodyHere": "本页没有人有 KPI 记录。请先搜索该人员。",
+      "person": "人员",
+      "item": "KPI 行或计划",
+      "field": "字段",
+      "value": "新值",
+      "verb": "更正",
+      "pick": "请选择",
+      "reason": "原因",
+      "reasonPlaceholder": "更正此记录的原因（最多 300 个词）",
+      "fields": {
+        "kpiName": "KPI",
+        "description": "说明",
+        "method": "方式",
+        "unit": "单位",
+        "weight": "权重",
+        "midYearTarget": "年中目标",
+        "yearEndTarget": "年终目标",
+        "csfLabel": "CSF",
+        "position": "顺序",
+        "experience70": "70% 实践经验",
+        "exposure20": "20% 交流学习",
+        "education10": "10% 正式培训"
+      },
+      "dialogTitle": "更正 {name} 的 KPI 记录？",
+      "dialogItem": "{item}：{field}",
+      "pickValue": "没有新值：请选择一项。",
+      "needsValue": "没有新值：此字段不能为空。",
+      "saves": "新值：{value}。将立即保存，并记入该记录的审计日志。",
+      "savesWithReason": "新值：{value}。将立即保存，您填写的原因会记入该记录的审计日志。",
+      "clears": "{field}将被清空。将立即保存，并记入该记录的审计日志。",
+      "done": "已更正。"
+    },
+    "refusals": {
+      "noEmployment": "没有可显示的雇佣记录。",
+      "myKpis": "您无法打开“我的 KPI”。",
+      "myKpisDownload": "您无法下载“我的 KPI”。",
+      "team": "“我的团队”仅供直属经理使用。",
+      "teamDownload": "团队 KPI 仅供直属经理使用。",
+      "leader": "“领导”页面仅供 HOD、[[role.legalEntityCeo]]、校准人、[[groupRoot.one]] CEO 和校准组负责人使用。",
+      "list": "KPI 列表仅供 Group People 管理员使用。",
+      "listDownload": "KPI 列表下载仅供 Group People 管理员使用。",
+      "downloadSignIn": "请登录后下载。",
+      "downloadFailed": "暂时无法下载。",
+      "notFound": "找不到该 KPI 记录。",
+      "notInReach": "该人员不在您的列表中。",
+      "buLine": "此 KPI 属于该单位：此处只能更改其权重。",
+      "noActor": "请重新登录后再更正记录。",
+      "required": "此字段不能为空。",
+      "number": "请输入数字。",
+      "position": "顺序须为 1 至 999 的整数，且未被其他行使用。",
+      "weightDecimals": "权重最多两位小数。",
+      "targetDecimals": "目标最多四位小数。",
+      "targetSize": "该目标值过大。",
+      "superAdminOnly": "只有超级管理员可以更正 KPI 记录。",
+      "fieldNotHere": "此处无法更正该字段。",
+      "reasonRequired": "更改方式或单位时必须填写原因。",
+      "reasonLength": "原因请控制在 300 个词以内。",
+      "reasonText": "无法按所写内容保存该原因。",
+      "valueText": "无法按所写内容保存该新值。",
+      "method": "方式为“越高越好”或“越低越好”：请选择一项。",
+      "unit": "请从列表中选择单位。",
+      "weightRange": "权重为 0 至 100 的数字。",
+      "noChange": "没有任何更改。"
+    },
+    "help": {
+      "panel": "帮助",
+      "hint": "这里没有答案？请咨询 Group People。",
+      "items": {
+        "whoSets": {
+          "q": "这些 KPI 由谁设定？",
+          "a": "由您的直属经理或 Group People 设定。本页仅供查看，无需在此填写或提交任何内容。"
+        },
+        "wrong": {
+          "q": "这里的内容有误，怎么办？",
+          "a": "请告知您的直属经理或 Group People。只有超级管理员可以更正 KPI 记录，每次更正都会留有记录。"
+        },
+        "method": {
+          "q": "“越高越好”和“越低越好”是什么意思？",
+          "a": "越高越好：结果越高越好，例如销售额。越低越好：结果越低越好，例如投诉数量。"
+        },
+        "myResult": {
+          "q": "为什么我看不到 2026 年的结果？",
+          "a": "结果向您发布后，会显示在 KPI 下方的“2026 年终”部分。在此之前不会显示任何内容。"
+        },
+        "myDownload": {
+          "q": "下载的文件包含什么？",
+          "a": "一个包含您 2027 年 KPI 的 Excel 文件。其中不含发展计划和 2026 年的结果。文件为英文。"
+        },
+        "teamWho": {
+          "q": "此列表包含哪些人？",
+          "a": "目前直接向您汇报的人员。如果有人缺失或不应在此，请 Group People 核对汇报关系。"
+        },
+        "teamOpen": {
+          "q": "如何查看某人的 KPI？",
+          "a": "点击姓名，KPI 和发展计划会在下方展开。无法展开的姓名表示尚无 2027 年 KPI。"
+        },
+        "setNotSet": {
+          "q": "“已设置”和“未设置”是什么意思？",
+          "a": "在 KPI 列，“已设置”表示该人员至少有一项 2027 年 KPI。在“计划”列，“已设置”表示其已有发展计划。"
+        },
+        "teamResults": {
+          "q": "我何时能看到他们 2026 年的结果？",
+          "a": "在结果向领导发布之后。届时列表中会显示“绩效”和“潜力”两列。"
+        },
+        "teamChange": {
+          "q": "我可以在这里更改 KPI 吗？",
+          "a": "不可以，本页仅供查看。如需更正，请联系 Group People。"
+        },
+        "listWho": {
+          "q": "此列表包含哪些人？",
+          "a": "由您的管理员角色决定。超级管理员可看到所有人；其他 Group People 管理员可看到其负责的[[groupRoot.oneLower]]或[[legalEntity.oneLower]]。您本人不会出现在自己的列表中。"
+        },
+        "listFind": {
+          "q": "如何查找某人？",
+          "a": "输入姓名、员工编号或部门的一部分，然后按“搜索”。系统会搜索您的整个列表，而不只是本页。"
+        },
+        "listCorrect": {
+          "q": "谁可以更正 KPI 记录？",
+          "a": "只有超级管理员可以，使用列表下方的“更正 KPI 记录”。其中仅列出当前页的人员，因此请先搜索该人员。每次更正都会保留旧值、新值和更正人。"
+        },
+        "listDownload": {
+          "q": "下载的文件包含什么？",
+          "a": "一个包含您列表中所有人 KPI 的 Excel 文件，而不只是本页或搜索结果。其中不含发展计划和 2026 年的结果。文件为英文。"
+        }
+      }
+    }
+  },
   "allowanceV2": {
     "title": "考勤津贴",
     "description": "配置与考勤关联的固定收入和扣款，并在转入薪资前审核符合条件的周期。",
