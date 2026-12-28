@@ -22,8 +22,15 @@ export const NODB_BATCH_FILES=256;
  * - onehr-release-two-step and recruitment-agencies each keep up to ten pooled connections of about 100 MB until the file
  *   ends: 1,054 MB and 780 MB of anonymous memory, measured alone (focused 51520414436, 51520419382). Side by side they
  *   passed the 2 GiB cap and PostgreSQL was OOM-killed (gate 51511851175); the same unit passed on a rerun of the same SHA
- *   (focused 51517222936), so it depends on overlap. Alone they keep the same cap. */
-export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts']);
+ *   (focused 51517222936), so it depends on overlap. Alone they keep the same cap.
+ * - route-read-budget renders every page for every persona and drives PostgreSQL to the 2 GiB cap. Beside a second worker the
+ *   server was OOM-killed (gate 52248445987) and 29 unrelated tests failed with it; gate 52234030463 reached the cap too.
+ *   Alone it peaks at 1,851 MiB and never meets the cap (focused 52254522999), so nothing fits beside it. Same cap, same
+ *   budgets.
+ * - domain-event-admin-scope-10390-timing holds access-rule reads to fixed times. In a busy unit on a slow runner the retired
+ *   rule text took 4.1-4.7 s against 4 s in three measurements (gate 52248445987); alone the same SHA took 1.3-1.9 s
+ *   (focused 52251508426, 52251508535). Alone it keeps every limit unchanged. */
+export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts','test/route-read-budget.test.ts','test/domain-event-admin-scope-10390-timing.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){
