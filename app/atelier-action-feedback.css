@@ -35,6 +35,9 @@
   z-index: 1;
   top: 0;
   height: 0;
+  /* 23db5843: the line leaves by the right edge. Unclipped it made <main> wider while it did, and a sideways scroll bar
+     came and went behind whatever was opening. Its height is 0, so only the sideways part may be clipped. */
+  overflow-x: clip;
   pointer-events: none;
 }
 
