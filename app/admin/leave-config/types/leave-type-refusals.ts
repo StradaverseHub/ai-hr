@@ -18,10 +18,10 @@ import {
 } from '@/core/leave-type-delete';
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
+import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
 import { LeaveTypeReasonError } from '@/core/leave-type-reasons';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
-import { LeaveEmergencyOfferError } from '@/lib/leave-emergency-offer';
 import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';

@@ -226,7 +226,8 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       unmount();
       return posted;
     });
-    expect(seen[0]!.length, 'non-vacuous').toBeGreaterThanOrEqual(14);
+    // 54667f1a took three cards away and gave the minimum a second marker.
+    expect(seen[0]!.length, 'non-vacuous').toBeGreaterThanOrEqual(13);
     expect(seen[1]).toEqual(seen[0]);
     expect(seen[2]).toEqual(seen[0]);
   });

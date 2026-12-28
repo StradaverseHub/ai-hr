@@ -33,7 +33,7 @@ SET LOCAL statement_timeout = '60s';
 
 -- BEGIN report (test/leave-durations-10950-upgrade.test.ts runs this block verbatim)
 WITH emergency AS (
-  -- The active Emergency Leave type the notice offer leads to: lib/leave-emergency-offer.ts activeEmergencyTypeOf.
+  -- The active Emergency Leave type the notice offer leads to: core/leave-override.ts activeEmergencyTypeOf.
   SELECT DISTINCT ON (t.tenant_id) t.tenant_id, t.id
     FROM public.leave_type t
    WHERE t.archived_at IS NULL

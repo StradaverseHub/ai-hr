@@ -11,10 +11,9 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
 import { noBalanceRefusal } from '@/core/leave-no-balance';
-import { normalizeLeaveOverrideRules } from '@/core/leave-override';
+import { activeEmergencyTypeOf, normalizeLeaveOverrideRules, offersEmergencyLeave } from '@/core/leave-override';
 import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
-import { activeEmergencyTypeOf, offersEmergencyLeave } from '@/lib/leave-emergency-offer';
 import { annualLeaveTypeOf, leaveTypeIs } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';

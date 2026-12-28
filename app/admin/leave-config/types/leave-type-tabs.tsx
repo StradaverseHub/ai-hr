@@ -174,7 +174,7 @@ export type LeaveTypeTabsData = {
   halfShiftFullDeduction?: boolean;
   perDateApproval: boolean;
   /** 54667f1a — "Offer Emergency Leave when the notice is too short" as stored, or null where the box is not drawn: on Emergency
-   *  Leave itself, and in an organisation with no active Emergency Leave type (lib/leave-emergency-offer.ts). */
+   *  Leave itself, and in an organisation with no active Emergency Leave type (core/leave-override.ts). */
   offersEmergencyLeave?: boolean | null;
   allowNegativeBalance: boolean;
   maxNegativeBalance: number | null;
@@ -457,6 +457,8 @@ export function LeaveTypeTabs({
   const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
+  /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
+  const offersBox = offersEmergencyLeave != null && !isEmergencyType;
   // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave).
   const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true };
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
@@ -897,7 +899,7 @@ export function LeaveTypeTabs({
                   <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
                 </PolicyBox>
               ) : (
-                <PolicyBox testId="step1-minimum-notice" title={t('advanceNoticeSectionTitle')} hint={t('advanceNoticeSectionHelp')} more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp'), offersEmergencyLeave != null && t('offerEmergencyMore')]}>
+                <PolicyBox testId="step1-minimum-notice" title={t('advanceNoticeSectionTitle')} hint={t('advanceNoticeSectionHelp')} more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp'), offersBox && t('offerEmergencyMore')]}>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -930,14 +932,14 @@ export function LeaveTypeTabs({
                     </div>
                     {/* 54667f1a — one of the stored override rules (convert to Emergency Leave), as a box. `offerEmergencyShown=1`
                         says the box was on the page, so an unticked one is a choice and a card without it changes nothing. */}
-                    {offersEmergencyLeave != null && (
+                    {offersBox && (
                       <>
                         <input type="hidden" name="offerEmergencyShown" value="1" />
                         <label className="flex items-start gap-2 text-sm text-foreground">
                           <input
                             type="checkbox"
                             name="offerEmergencyLeave"
-                            defaultChecked={offersEmergencyLeave}
+                            defaultChecked={offersEmergencyLeave === true}
                             className="mt-0.5 size-4 shrink-0 rounded border-border"
                           />
                           {t('offerEmergencyLabel')}

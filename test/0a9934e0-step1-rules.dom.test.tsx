@@ -238,8 +238,9 @@ describe('0a9934e0 stage 1 · Minimum days per application', () => {
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
     expect(cards).toHaveLength(1);
-    // 54667f1a: `minDaysDurations` says the page showed what the minimum allows; the maximums stand in the same card.
-    expect(fieldsOf(cards[0])).toMatchObject({ minDays: '1', minDaysDurations: '1', minDaysPerApplication: '1.50', customMessageMinDays: 'Fictional wording' });
+    // 54667f1a: `minDaysDurations` says the page showed what the minimum allows; the maximums stand in the same card. A browser
+    // posts the figure as the field shows it after the blur, 1.50; user-event sets a number field to the bare number.
+    expect(fieldsOf(cards[0])).toMatchObject({ minDays: '1', minDaysDurations: '1', minDaysPerApplication: '1.5', customMessageMinDays: 'Fictional wording' });
   });
 
   it('shows the stored minimum, and a blank field where there is none', () => {
@@ -269,7 +270,8 @@ describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
     const ticks = view.container.querySelector('[data-testid="inclusion-ticks"]') as HTMLElement;
     expect(ticks.hasAttribute('inert')).toBe(true);
     expect(ticks.hidden, 'greyed out in its place').toBe(false);
-    await user.selectOptions(screen.getByLabelText(R.durationCount), 'working_days');
+    // The notice has a "Count" of its own (54667f1a).
+    await user.selectOptions(within(screen.getByTestId('step1-duration-calculation')).getByLabelText(R.durationCount), 'working_days');
     expect(ticks.hasAttribute('inert')).toBe(false);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));

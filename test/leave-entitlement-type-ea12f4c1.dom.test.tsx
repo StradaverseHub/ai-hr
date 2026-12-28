@@ -150,7 +150,7 @@ describe('§1 the choice', () => {
   });
 
   it.each([
-    ['refused by the server', async () => ({ ok: false as const, error: T.refused.balance_used.replace('{names}', 'Fictional Marriage Leave') }), 'Other leave types take their days from this one: Fictional Marriage Leave. Change that first.'],
+    ['refused by the server', async () => ({ ok: false as const, error: T.refused.balance_used.replace('{names}', 'Fictional Marriage Leave') }), 'Other leave types take their days from this one: Fictional Marriage Leave. While they do, it must keep its balance.'],
     ['the server cannot be reached', async () => { throw new Error('offline'); }, T.checkFailed],
   ] as [string, Check, string][])('%s: the reason is said and the choice goes back', async (_name, check, reason) => {
     const user = userEvent.setup();

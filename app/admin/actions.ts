@@ -181,7 +181,7 @@ import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-type-reasons';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
-import { LeaveEmergencyOfferError } from '@/lib/leave-emergency-offer';
+import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { earningRefusalText, emergencyOfferRefusalText, followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local

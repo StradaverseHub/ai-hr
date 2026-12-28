@@ -105,8 +105,11 @@ import {
 // Override Leave Application (56910869): the write validator reads the SAME vocabulary the engine acts on,
 // so a rule that saves is exactly a rule that fires.
 import {
+  activeEmergencyTypeOf,
+  LeaveEmergencyOfferError,
   normalizeLeaveOverrideRules,
   validateLeaveOverrideRules,
+  withEmergencyLeaveOffer,
   type LeaveOverrideRule,
 } from './leave-override';
 import { countryPacks, packFor } from '../localization/registry';
@@ -156,9 +159,8 @@ import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave
 import { copyEntitlementTablesTx } from './entitlement-template';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, followsReplacementCredit } from './replacement-leave-link';
-// 54667f1a — the minimum days per application decides the durations; the Emergency Leave box of Minimum Advance Notice.
+// 54667f1a — the minimum days per application decides the durations.
 import { leaveDurationRuleOf, leaveMinimumOf, NEW_LEAVE_TYPE_MINIMUM, storedDurationsFor } from '../lib/leave-durations';
-import { activeEmergencyTypeOf, LeaveEmergencyOfferError, withEmergencyLeaveOffer } from '../lib/leave-emergency-offer';
 // ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
 import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
 import { earningNeedsConfirming, earningNotConfirmedError, earningNotInUse, earningRefusedError, earningRefusedFor, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
@@ -3957,7 +3959,7 @@ export async function updateLeaveType(
     /** 54667f1a: the tick box "Offer Emergency Leave when the notice is too short" in Minimum Advance Notice. OWN tri-state
      *  (undefined ⇒ the rules stay as stored). It is one of the rules above, stored as it always was, with the
      *  organisation's active Emergency Leave type as its target; the rules of the other trigger are not touched. Refused on
-     *  Emergency Leave itself and while there is no active Emergency Leave type (lib/leave-emergency-offer.ts). */
+     *  Emergency Leave itself and while there is no active Emergency Leave type (core/leave-override.ts). */
     offerEmergencyLeave?: boolean;
     // Configurable Negative Leave Balance Validation (feedback 0ef0defd): whether employees may SUBMIT/EDIT a
     // leave application of this type that exceeds their available balance. OWN tri-state (undefined =

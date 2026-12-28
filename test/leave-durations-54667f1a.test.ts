@@ -1,6 +1,6 @@
 /**
  * Board 54667f1a — THE ONE ANSWER to "which durations does this leave type allow", and "is this application long enough"
- * (lib/leave-durations.ts), and the Emergency Leave box over the stored override rules (lib/leave-emergency-offer.ts).
+ * (lib/leave-durations.ts), and the Emergency Leave box over the stored override rules (core/leave-override.ts).
  * Pure: no database. What the forms, submission, edit and the settings screen do with the answers is in the tests named in
  * docs/adr/2026-12-29-leave-minimum-decides-durations.md.
  *
@@ -13,7 +13,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { LeaveOverrideRule } from '../core/leave-override';
+import { activeEmergencyTypeOf, offersEmergencyLeave, withEmergencyLeaveOffer, type LeaveOverrideRule } from '../core/leave-override';
 import {
   allowedLeaveDurations,
   durationsForMinimum,
@@ -25,7 +25,6 @@ import {
   NEW_LEAVE_TYPE_MINIMUM,
   storedDurationsFor,
 } from '../lib/leave-durations';
-import { activeEmergencyTypeOf, offersEmergencyLeave, withEmergencyLeaveOffer } from '../lib/leave-emergency-offer';
 
 const HALVES = ['half_day_am', 'half_day_pm'];
 const ALL = [...HALVES, 'hourly'];

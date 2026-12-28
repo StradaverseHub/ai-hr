@@ -2049,7 +2049,7 @@ export function listLeaveTypes(
         cancelAutoApprove: leaveType.cancelAutoApprove,
         cancelNotify: leaveType.cancelNotify,
         // Override Leave Application (56910869): the page reads the "Offer Emergency Leave" box of Minimum Advance
-        // Notice out of it (54667f1a, lib/leave-emergency-offer.ts). The other rules have no screen; they stay in force.
+        // Notice out of it (54667f1a, core/leave-override.ts). The other rules have no screen; they stay in force.
         overrideRules: leaveType.overrideRules,
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
         // message" textarea (MUST be projected or the textarea renders empty on every reload).
