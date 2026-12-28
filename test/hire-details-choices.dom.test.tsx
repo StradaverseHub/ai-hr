@@ -58,6 +58,20 @@ describe('Correct hire details: the later records of a choice', () => {
     expect(says(form), 'a field no later record has anything to do with').toEqual([H.laterNone]);
   });
 
+  it('names them for Company and Employment Type too, in the box and in Review', () => {
+    const select = (name: 'companyId' | 'employmentType', label: string, carriesInto: string[], stoppedBy: string | null) =>
+      ({ field: name, label, value: 'a', display: 'a', type: 'select' as const, required: true, options: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }], carriesInto, stoppedBy });
+    const form = mount({ fields: [field('departmentId', 'dp', [], PROMOTION)], information: [select('companyId', 'Company', [PROMOTION, TRANSFER], null), select('employmentType', 'Employment Type', [PROMOTION], TRANSFER)] });
+    expect(says(form)).toEqual([H.laterHint]);
+    fireEvent.change(form.querySelector('#hire-information-companyId')!, { target: { value: 'b' } });
+    expect(says(form)).toEqual([H.laterTitle, `${PROMOTION} — Company (it carried the original value forward)`, `${TRANSFER} — Company (it carried the original value forward)`]);
+    fireEvent.change(form.querySelector('#hire-information-employmentType')!, { target: { value: 'b' } });
+    expect(says(form)).toEqual([H.laterTitle, `${PROMOTION} — Company, Employment Type (it carried the original value forward)`, `${TRANSFER} — Company (it carried the original value forward)`, `${TRANSFER} — not changed (Employment Type was set there)`]);
+    fireEvent.change(form.querySelector('textarea')!, { target: { value: 'Fictional correction' } });
+    fireEvent.click(screen.getByRole('button', { name: H.review }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(`${PROMOTION} (Company, Employment Type); ${TRANSFER} (Company)`);
+  });
+
   it('keeps the room for every record there can be, unread', () => {
     const form = mount({ fields: [field('departmentId', 'dp', [PROMOTION], TRANSFER), field('costCenterId', 'cc', [PROMOTION, TRANSFER])] });
     const room = form.querySelector('[data-later-records] [aria-hidden="true"]')!;

@@ -63,7 +63,7 @@ export type HireCorrectionFormField = {
   reachesCurrent: boolean;
 };
 
-export type HireInformationControl={field:HireEmploymentInformationField;label:string;value:string|null;display:string;type:'date'|'select'|'number'|'text';required?:boolean;fieldId?:string;options?:HireCorrectionOption[]};
+export type HireInformationControl={field:HireEmploymentInformationField;label:string;value:string|null;display:string;type:'date'|'select'|'number'|'text';required?:boolean;fieldId?:string;options?:HireCorrectionOption[];/** Company and Employment Type are saved into later records too. */carriesInto?:string[];stoppedBy?:string|null};
 
 const selectCls =
   'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
@@ -150,19 +150,25 @@ export function HireCorrectionForm({
   };
 
   /** Later records that take the correction, grouped so one record lists every field it takes. */
-  const carriedInto = (list: HireCorrectionFormField[]) => {
+  type Later = { field: string; label: string; carriesInto: string[]; stoppedBy: string | null };
+  const laterOf = (facts: HireInformationControl[], assignments: HireCorrectionFormField[]): Later[] => [
+    ...facts.flatMap((f) => (f.carriesInto ? [{ field: f.field, label: f.label, carriesInto: f.carriesInto, stoppedBy: f.stoppedBy ?? null }] : [])),
+    ...assignments.map((f) => ({ field: f.field, label: fieldLabel(f.field), carriesInto: f.carriesInto, stoppedBy: f.stoppedBy })),
+  ];
+  const canReach = laterOf(information, fields), reached = laterOf(informationChanged, changed);
+  const carriedInto = (list: Later[]) => {
     const byRecord = new Map<string, Set<string>>();
-    for (const f of list) for (const r of f.carriesInto) byRecord.set(r, (byRecord.get(r) ?? new Set()).add(fieldLabel(f.field)));
+    for (const f of list) for (const r of f.carriesInto) byRecord.set(r, (byRecord.get(r) ?? new Set()).add(f.label));
     return [...byRecord.entries()].map(([record, labels]) => ({ record, fields: [...labels].join(', ') }));
   };
-  const alsoChanges = carriedInto(changed).map((line) => t('recordFields', line));
-  const hasLater = (list: HireCorrectionFormField[]) => list.some((f) => f.carriesInto.length > 0 || f.stoppedBy);
-  const laterRecords = (list: HireCorrectionFormField[]) => (
+  const alsoChanges = carriedInto(reached).map((line) => t('recordFields', line));
+  const hasLater = (list: Later[]) => list.some((f) => f.carriesInto.length > 0 || f.stoppedBy);
+  const laterRecords = (list: Later[]) => (
     <>
       <p className="font-semibold">{t('laterTitle')}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         {carriedInto(list).map(({ record, fields: labels }) => <li key={record}>{t('laterCarries', { record, field: labels })}</li>)}
-        {list.map((f) => f.stoppedBy && <li key={f.field} className="opacity-80">{t('laterStops', { record: f.stoppedBy, field: fieldLabel(f.field) })}</li>)}
+        {list.map((f) => f.stoppedBy && <li key={f.field} className="opacity-80">{t('laterStops', { record: f.stoppedBy, field: f.label })}</li>)}
       </ul>
     </>
   );
@@ -260,17 +266,17 @@ export function HireCorrectionForm({
 
       {/* The later records of the choices above. Which ones there can be is known before anything is chosen, so the room for all
           of them is kept (they are laid out unseen), up to a height from which the list scrolls. Review names them again. */}
-      {fields.length > 0 && (
+      {canReach.length > 0 && (
         <section data-later-records className={cn('m-4 grid rounded-md border px-4 py-3 text-sm',
-          hasLater(changed)
+          hasLater(reached)
             ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
             : 'border-border bg-muted/30 text-muted-foreground')}>
-          {hasLater(fields) ? (
+          {hasLater(canReach) ? (
             <>
-              <div aria-hidden="true" className="invisible col-start-1 row-start-1 max-h-44 overflow-hidden">{laterRecords(fields)}</div>
+              <div aria-hidden="true" className="invisible col-start-1 row-start-1 max-h-44 overflow-hidden">{laterRecords(canReach)}</div>
               <div className="relative col-start-1 row-start-1">
                 <div aria-live="polite" className="absolute inset-0 overflow-y-auto">
-                  {hasLater(changed) ? laterRecords(changed) : <p>{changed.length ? t('laterNone') : t('laterHint')}</p>}
+                  {hasLater(reached) ? laterRecords(reached) : <p>{reached.length ? t('laterNone') : t('laterHint')}</p>}
                 </div>
               </div>
             </>

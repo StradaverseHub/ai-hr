@@ -244,6 +244,11 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
       await centre(type);
       for (const [value, field] of [['intern', INTERNSHIP], ['contract', CONTRACT], ['part_time', null], ['full_time', null], ['contract', CONTRACT], ['intern', INTERNSHIP]] as const) {
         await stands(at(`Employment Type ${value}`), page, () => choose(page, type, value));
+        if (who === 'later records' && value === 'contract') {
+          const lines = (await later(page)).join(' | ');
+          for (const [record, on] of [['Promotion', promoted], ['Transfer', transferred]] as const)
+            expect.soft(lines, at('a later record takes the Employment Type')).toContain(`${record} ${formatDmy(on)} — Employment Type`);
+        }
         const ends = (await controlsOf(page)).map((one) => one.name).filter((name) => name === CONTRACT || name === INTERNSHIP);
         expect.soft(ends, at(`${value}: the end date that counts can be entered, and no other`)).toEqual(field ? [field] : []);
         if (!field) continue;

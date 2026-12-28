@@ -7,6 +7,7 @@
  *   · a mapping covers both companies; the chosen company is not in it; it begins after the hire;
  *   · the employee was recorded in that company before, so its own Business Group comes back;
  *   · nothing is published, so HR's choice counts, and a group the company cannot use is refused.
+ * The later records the form names for a corrected Company are the ones the save writes.
  * A company the person may not maintain is neither read nor saved. Fictional fixtures only.
  */
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createBusinessUnit } from '../core/admin';
 import { companyOrganisationRunReport, decideCompanyOrganisationRun, prepareCompanyOrganisationRun, processCompanyOrganisationRun } from '../core/company-organisation';
 import { derivedOrganisationForForm } from '../core/derived-organisation-display';
-import { correctHireDetails } from '../core/hire-correction';
+import { correctHireDetails, hireCorrectionView } from '../core/hire-correction';
+import { createMovementEvent } from '../core/movement';
 import { hireEmployee } from '../core/org';
 import { setLabelGlobal } from '../core/system-labels';
 import { WorkforceAccessError } from '../core/workforce-access';
@@ -112,6 +114,19 @@ describe('another company on Correct hire details: what is shown is what is save
   it('nothing is published: a Business Group the chosen company cannot use is refused, not saved', async () => {
     await expect(save(harbour)).rejects.toThrow();
     expect(await stored()).toEqual([{ companyId: b.companyId, businessUnitId: consumer }]);
+  });
+});
+
+describe('the later records a corrected Company is saved into', () => {
+  it('are the ones the form names', async () => {
+    await publish(BEFORE, { [b.companyId]: retail, [harbour]: marine });
+    await setLabelGlobal(ctx, { kind: 'department', labelId: b.deptB, isGlobal: true });
+    await createMovementEvent(ctx, { employmentId: employee, kind: 'transfer', effectiveDate: '2025-06-01', departmentId: b.deptB });
+    const { informationLater } = await hireCorrectionView(ctx, employee);
+    const taken = { carriesInto: [{ kind: 'transfer', effectiveDate: '2025-06-01' }], stoppedBy: null };
+    expect(informationLater).toEqual({ companyId: taken, employmentType: taken });
+    await save(harbour);
+    expect(await stored(), 'the hire and the Transfer').toEqual([{ companyId: harbour, businessUnitId: marine }, { companyId: harbour, businessUnitId: marine }]);
   });
 });
 
