@@ -125,14 +125,16 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     const before = await places(page);
     expect(Object.keys(before).length).toBeGreaterThan(13);
     const form = page.getByTestId('application-status-filter');
+    // The open list's own choices: the preview's header has a list of every login.
+    const choices = form.getByRole('listbox').getByRole('option');
     await form.getByRole('button', { name: 'Company', exact: true }).click();
-    await page.getByRole('option', { name: 'Contoh Retail Sdn Bhd' }).click();
+    await choices.filter({ hasText: 'Contoh Retail Sdn Bhd' }).click();
     await form.getByRole('button', { name: 'Current approver', exact: true }).click();
-    await page.getByRole('option', { name: /Jason Contoh/ }).waitFor();
+    await choices.filter({ hasText: 'Jason Contoh' }).waitFor();
     await shot(page, `${size}-2-approvers`);
-    const offered = await page.getByRole('option').allInnerTexts();
+    const offered = await choices.allInnerTexts();
     expect(offered.map((o) => o.split('\n')[0])).toEqual(expect.arrayContaining(['HR', 'Payroll', 'Daniel Lim', 'Farah Contoh', 'Jason Contoh', 'Marcus Manager']));
-    await page.getByRole('option', { name: /Jason Contoh/ }).click();
+    await choices.filter({ hasText: 'Jason Contoh' }).click();
     checks[`${size} moved while choosing`] = Object.entries(await places(page)).filter(([k, v]) => before[k] !== v);
     save();
     expect(checks[`${size} moved while choosing`], `${size}: nothing moves while the filter is filled in`).toEqual([]);
