@@ -261,7 +261,9 @@ describe('r260 — the requestable-field declaration', () => {
     expect(maskAccountNumber(null)).toBeNull();
     expect(formatProposedValue(acct, '1234567890', t, { mask: true })).toBe('•••• 7890');
     expect(formatProposedValue(acct, '1234567890', t, { mask: false })).toBe('1234567890');
-    expect(ME_PAGE).toContain('profileProposalLines(');expect(ME_PAGE).toContain('{mask:true}');expect(ESS_EDITOR).toContain('field.ess.masked&&!touched');
+    expect(ME_PAGE).toContain('profileProposalLines(');expect(ME_PAGE).toContain('{mask:true}');
+    // 07c1e459: the editor only ever holds the hidden form, and what is typed over it goes through one helper that lets no bullet out.
+    expect(ESS_EDITOR).toContain("mask=field.ess.masked&&typeof original==='string'&&original!==''?original:null");expect(ESS_EDITOR).toContain('if(mask!==null){const next=maskedEdit(mask,text,');
     expect(REQUEST_CARD).toContain('formatProposedValue(field, value, t, { mask: true })');
   });
 
@@ -442,7 +444,7 @@ describe('r261 — the two settings are catalogued, and catalogued the way they 
 describe('r261 — a switched-off field is ABSENT from the employee\'s screen, not disabled on it', () => {
   it('the actual editor keeps View Only visible and derives writable controls only from the fresh owner permission sets',()=>{
     expect(ME_PAGE).toContain('readOwnProfileWorkspace(s,{employmentId},presentation)');expect(ESS_EDITOR).toContain('const editable=new Set(workspace.editable),primaryEditable=new Set(workspace.legacyPrimaryEditable)');
-    expect(ESS_EDITOR).toContain('const allowed=applicable&&taxAvailable&&canEdit(field.id,row)');expect(ESS_EDITOR).toContain('{allowed?<div');expect(ESS_EDITOR).toContain('{displayValue}');
+    expect(ESS_EDITOR).toContain('const allowed=applicable&&taxAvailable&&canEdit(field.id,row)');expect(ESS_EDITOR).toContain('{allowed?<dd>');expect(ESS_EDITOR).toContain('{displayValue}');
     expect(ESS_OWNER).toContain('freshProfileEditPolicyTx(tx,ctx)');expect(ESS_OWNER).toContain("throw new EssProfileError('fieldClosed',[field.id])");
     expect(CORE_PROFILE).toContain("profileChangeApprover(ctx)==='group_admin'");expect(CORE_PROFILE).toContain('await assertProfileRouteDecisionTx(tx,ctx,req,options)');
   });
