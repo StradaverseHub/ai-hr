@@ -24,6 +24,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import type { LeaveTypeOption } from '../components/leave-duration-fields';
+import { ApprovalFlow } from '../components/leave/approval-flow';
 import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
 import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '../lib/leave-approval-flow';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
@@ -197,6 +198,12 @@ describe('the pictures', () => {
       cleanup();
     }
   }, 30_000);
+  it('no leave type chosen yet', async () => {
+    await page.viewport(420, 200);
+    document.documentElement.setAttribute('data-ui-theme', 'atelier');
+    render(<NextIntlClientProvider locale="en" messages={en as never}><ApprovalFlow action={async () => null} question={null} waiting={false} /></NextIntlClientProvider>);
+    await print('no-type', section());
+  });
   it.each([1280, 375])('the other cases at %i px', async (width) => {
     for (const [name, answer] of [['hr-decides', EXAMPLES.hrDecides], ['skipped', EXAMPLES.skipped], ['any-one', EXAMPLES.anyOne], ['not-available', EXAMPLES.unavailable],
       ['split-before-dates', EXAMPLES.datesNeeded], ['split', EXAMPLES.split], ['failed', null]] as const) {

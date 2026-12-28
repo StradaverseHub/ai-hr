@@ -205,12 +205,15 @@ with the approver's name, Employee ID and position.
 3. **Names come from one function.** An employee cannot read a superior's record. `app.leave_submission_approvers` (migration
    10870) names an approver to the employee, or to somebody who sees that employee and may apply on behalf, and only where the
    approver can really be asked: one of the five superiors of `app.leave_superiors`, a head, or a person named in a workflow in
-   use for the employee's company. It returns the name, the Employee ID and the position, and never to an agent.
+   use for the employee's company. It returns the name, the Employee ID and the position, never to an agent, and for at most 500
+   ids. A role counts only while the login still holds it. Board 40efe4ea names the approvers of applications that exist, for HR,
+   in a function of its own (migration 10840): other people call that one, so the two stay apart.
 4. **An approver who cannot act is not explained.** Somebody who left is shown as "not available", without a name or a reason.
    In a level where any one is enough they are left out while another approver remains.
 5. **Emergency Leave is split in one place.** `planEmergencyLeavePartsTx` works out the applications an Emergency Leave without a
    balance source is filed as, with the day shares of `planEmergencyPaidParts` (ADR 2026-12-28, half-day shifts). The submission
-   writes them; the form asks who approves each, and shows the list once when they agree. The same holds for an application that too little notice turns into another leave type.
+   writes them; the form asks who approves each, and shows the list once when they agree. The same holds for an application that
+   too little notice turns into another leave type.
 6. **The section is not a condition.** It stands below the dates, keeps its height while it is refreshed, and never shows an
    answer for another employee or leave type. When it cannot be read, Submit works as before.
 
@@ -220,6 +223,9 @@ with the approver's name, Employee ID and position.
   decides.
 - The function's list of approvers is an outer limit and so slightly wider than one application: it also names a person whom
   another leave type's workflow of the same company names.
+- The on-behalf check of one chosen employee (`leaveOnBehalfPersonTx`) reads that employee's company alone. It used to work out
+  every company the caller may act for, which took about 0.3 seconds for an administrator given 71 companies one by one, and the
+  form now asks it again with each change.
 - Edit, Edit & Resubmit and the mobile app do not show the section.
 
 ### Verification
