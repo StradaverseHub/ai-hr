@@ -39,7 +39,7 @@ beforeAll(async () => {
   tree = people.slice(0, NODES);
   // A company with none under it. A superior in a parent company sees their people in its subsidiaries in the ordinary way (7240),
   // so with a home drawn by chance the number that comes through the turn depended on which company it was.
-  const home = scale.operatingCompanyIds[0]!, [cover, ordinary] = people.slice(NODES);
+  const home = scale.companyIds[1]!, [cover, ordinary] = people.slice(NODES);
   const homely = [...tree.slice(0, HOME), cover!];
   await owner.db.execute(sql`update employment set company_id=${home}::uuid where id=any(${uuids(homely.map((n) => n.id))})`);
   for (const node of homely) node.company_id = home;
