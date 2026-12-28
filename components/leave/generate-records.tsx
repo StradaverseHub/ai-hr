@@ -129,7 +129,7 @@ export function GenerateRecords({
             <tr>
               <th scope="col" className={cn(thCls, 'w-31 min-w-31')}>{tRecords('madeAt')}</th>
               <th scope="col" className={cn(thCls, 'w-26 min-w-26')}>{tRecords('runBy')}</th>
-              <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tGenerate('year')}</th>
+              <th scope="col" className={cn(thCls, 'w-22 min-w-22')}>{tGenerate('year')}</th>
               <th scope="col" className={cn(thCls, 'min-w-32')}>{tGenerate('types.label')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{t('adjustmentsSelectionMethod')}</th>
               <th scope="col" className={amountHead}>{tRecords('selected')}</th>

@@ -283,7 +283,8 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // ae9af453 — UPDATED ON PURPOSE: the page reads a page of runs, and a run's results are read by an action when they are
     // opened. Both guard first; the service refuses anybody else itself (test/ae9af453-generate-records.test.ts).
     const page = read('app/admin/leave-config/generate/page.tsx');
-    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage } from '@/packs/leave/service';");
+    // 790f6fbc: and whether a leave type uses the month field, from the same service.
+    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(0);
     expect(page.indexOf('listLeaveGenerationRunsPage(s, at)')).toBeGreaterThan(guard);

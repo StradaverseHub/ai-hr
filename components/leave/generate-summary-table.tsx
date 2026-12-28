@@ -40,7 +40,7 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
     <div className="space-y-2">
       {/* It scrolls sideways on a phone, so the keyboard must be able to reach it. */}
       <div tabIndex={0} className="overflow-x-auto rounded-md border border-border bg-card">
-        <table aria-label={tSummary('aria', { name: employeeName })} data-testid="generate-summary-table" className="w-full min-w-[46rem] text-left text-sm">
+        <table aria-label={tSummary('aria', { name: employeeName })} data-testid="generate-summary-table" data-wrap-headings="" className="w-full min-w-[46rem] text-left text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
             <tr>
               <th scope="col" className={cn(head, frozen, 'bg-muted')}>{tLeaveType('leaveType')}</th>

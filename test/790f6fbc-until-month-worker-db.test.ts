@@ -50,13 +50,18 @@ beforeEach(async () => {
   b = await seedBase();
   w = untilMonthWorld(b);
   state.session = w.ctx;
+  kinds.clear();
   vi.setSystemTime(NOW);
 });
 afterEach(() => { vi.useRealTimers(); });
 afterAll(closeAll);
 
+/** The kinds of step the jobs of this test had. */
+const kinds = new Set<string>();
 async function finish(id: string) {
   for (let i = 0; i < 6000; i += 1) {
+    // The steps of a finished job are cleared, so what it was made of is read while it runs.
+    for (const { kind } of await owner.client<{ kind: string }[]>`select distinct kind from bulk_job_step where job_id = ${id}::uuid`) kinds.add(kind);
     const [row] = await owner.client<{ state: string; notified: boolean }[]>`select state, notified_at is not null as notified from bulk_job where id = ${id}::uuid`;
     if (['completed', 'failed', 'cancelled'].includes(row.state) && row.notified) return row.state;
     if (!(await runBulkJobTick(owner.client, { handlers: [leaveGenerationJobHandler] }))) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -123,7 +128,7 @@ describe('the job is the direct run', () => {
     w = untilMonthWorld(b);
     await mixture(twoParts);
     const rehearsed = await previewLeaveGeneration(w.ctx, everyone(9));
-    const { id, result } = await throughWorker(everyone(9));
+    const { result } = await throughWorker(everyone(9));
     expect(agreed(result)).toEqual(agreed(rehearsed));
     expect(await comparable(result)).toEqual(directSaid);
     expect(await left()).toEqual(directLeft);
@@ -132,8 +137,7 @@ describe('the job is the direct run', () => {
     expect(result.accrual!.posted).toBeGreaterThan(20);
     expect(result.forfeits).toBeGreaterThan(0);
     expect(result.lines.some((l) => l.joinedAfterMonth === '2026-10-05')).toBe(true);
-    const kinds = await owner.client<{ kind: string }[]>`select distinct kind from bulk_job_step where job_id = ${id}::uuid order by 1`;
-    expect(kinds.map((k) => k.kind)).toEqual(['accrue', 'accrue_month', 'open']);
+    expect([...kinds].sort()).toEqual(['accrue', 'accrue_month', 'open']);
   }, 300_000);
 
   it('3,000 employees: the preview, the job, and a second job that adds nothing', async () => {
@@ -196,12 +200,11 @@ describe('across the release', () => {
     // What the version before this one put in the queue is what a run without a month still puts there.
     expect(leaveGenerationJobInput(request)).toEqual({ year: 2026, targetMode: 'criteria', criteria: {} });
     const rehearsed = await previewLeaveGeneration(w.ctx, request);
-    const { id, result } = await throughWorker(request);
+    const { result } = await throughWorker(request);
     expect(agreed(result)).toEqual(agreed(rehearsed));
     expect(result).not.toHaveProperty('untilMonth');
     expect(result.accrual).toMatchObject({ asOf: TODAY });
-    const kinds = await owner.client<{ kind: string }[]>`select distinct kind from bulk_job_step where job_id = ${id}::uuid order by 1`;
-    expect(kinds.map((k) => k.kind)).toEqual(['accrue', 'open']);
+    expect([...kinds].sort()).toEqual(['accrue', 'open']);
     expect(await owner.client`select until_month from leave_generation_run`).toMatchObject([{ until_month: null }]);
   }, 300_000);
 

@@ -160,7 +160,7 @@ describe('what a run says', () => {
     }, async (runId) => {
       const row = await only(runId);
       expect(row).toEqual({
-        id: runId, createdAt: '2026-07-01T06:05:04.321Z', runBy: 'Fictional Officer', leaveYear: 2027,
+        id: runId, createdAt: '2026-07-01T06:05:04.321Z', runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null,
         leaveTypes: ['Annual Leave', 'Fictional Old Leave'], targetMode: 'individual',
         employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
       });

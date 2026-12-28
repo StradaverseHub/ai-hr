@@ -15,7 +15,7 @@ import postgres from 'postgres';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { expect, it } from 'vitest';
-import { createDb, type SessionContext } from '../db/client';
+import { createDb, type SessionContext, type Tx } from '../db/client';
 
 const TAG = '10860_leave_generation_until_month';
 
@@ -86,12 +86,14 @@ it('keeps every stored run as it is, without a month, and takes what the version
     expect((await db.client`select count(*)::int as n from leave_generation_run_item where earning_method is not null or earned_days is not null`)[0].n).toBe(0);
 
     // 2. The web version before this one, in each group's own session; and each sees its own runs only.
+    //    The application's own database role, which row security applies to; the connection of this test is the server's owner.
+    const asApp = <T,>(session: SessionContext, work: (tx: Tx) => Promise<T>) => db.withTenant(session, async (tx) => { await tx.execute(sql`set local role ai_hr_app`); return work(tx); });
     for (const g of groups) {
       const t = g.session.tenantId;
-      const [run] = await db.withTenant(g.session, (tx) => tx.execute<{ id: string; until_month: number | null }>(sql`insert into leave_generation_run (tenant_id, actor_user_id, leave_year, target_mode) values (${t}::uuid, ${g.session.userId}::uuid, 2026, 'individual') returning id, until_month`));
+      const [run] = await asApp(g.session, (tx) => tx.execute<{ id: string; until_month: number | null }>(sql`insert into leave_generation_run (tenant_id, actor_user_id, leave_year, target_mode) values (${t}::uuid, ${g.session.userId}::uuid, 2026, 'individual') returning id, until_month`));
       expect(run.until_month).toBeNull();
-      expect([...await db.withTenant(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome) values (${t}::uuid, ${run.id}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'already_open') returning earning_method, earned_days`))]).toEqual([{ earning_method: null, earned_days: null }]);
-      expect((await db.withTenant(g.session, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from leave_generation_run`)))[0].n).toBe(4);
+      expect([...await asApp(g.session, (tx) => tx.execute(sql`insert into leave_generation_run_item (tenant_id, run_id, employment_id, leave_type_id, outcome) values (${t}::uuid, ${run.id}::uuid, ${g.employment}::uuid, ${g.leaveType}::uuid, 'already_open') returning earning_method, earned_days`))]).toEqual([{ earning_method: null, earned_days: null }]);
+      expect((await asApp(g.session, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from leave_generation_run`)))[0].n).toBe(4);
     }
 
     // 3. The month's rule, for everyone.

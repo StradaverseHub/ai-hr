@@ -57,6 +57,8 @@ export function generationLineReason(
   },
 ): GenerationReason | null {
   if (generationLinePasses(l)) return null;
+  // 790f6fbc — the engine names the day only on a line the chosen month left without days.
+  if (l.joinedAfterMonth) return { key: 'generateReason_joined_after_month', date: l.joinedAfterMonth, fix: null };
   switch (l.outcome) {
     case 'no_entitlement':
       if (l.noEntitlementDetail === 'no_band') return { key: 'generateReason_no_band', fix: 'entitlementTables' };
@@ -70,7 +72,6 @@ export function generationLineReason(
     case 'unconfigured_method':
       return { key: 'generateOutcome_unconfigured_method', fix: 'leaveTypes' };
     case 'earned_method':
-      if (l.joinedAfterMonth) return { key: 'generateReason_joined_after_month', date: l.joinedAfterMonth, fix: null };
       return l.earnedMethodNotAnnualLeave
         ? { key: 'generateOutcomeEarnedMethodNotAnnualLeave', fix: 'leaveTypes' }
         : { key: 'generateOutcome_earned_method', fix: 'earnedAccrual' };

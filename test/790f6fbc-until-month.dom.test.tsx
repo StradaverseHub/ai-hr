@@ -72,6 +72,7 @@ describe('the field', () => {
     await user.selectOptions(month(), 'September');
     await settled();
     expect(server.last()).toMatchObject({ year: 2026, untilMonth: 9, leaveTypeIds: [] });
+    await openStep(user, 'employees');
     expect(stepButton('types').closest('[data-step]')!.textContent).toContain('2026, until September');
     expect(await generate(user)).toEqual([
       ['year', '2026'], ['untilMonth', '9'], ['targetMode', 'criteria'], ['targetModeRadio', 'on'], ['hiredFrom', ''], ['minYearsOfService', ''],
