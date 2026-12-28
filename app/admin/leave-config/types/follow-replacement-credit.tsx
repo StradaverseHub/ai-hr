@@ -29,7 +29,7 @@ export type ReplacementLeaveCardData = {
   tables: { lineageId: string; name: string; href: string }[];
   configurationHref: string;
   /** Which of the type's own settings still have something to show. */
-  shows: { tables: boolean; earning: boolean; negativeBalance: boolean; balanceSource: boolean };
+  shows: { tables: boolean; earning: boolean; negativeBalance: boolean };
 };
 
 export type CheckFollowReplacementCredit = (leaveTypeId: string) => Promise<FollowReplacementCreditCheck>;

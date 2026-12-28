@@ -405,7 +405,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // sentence to an employee about why they cannot request replacement leave.
     // a708233b — COMPANY RULES (`/admin/leave-config/company-rules`) and SPECIAL SETTING
     // (`/admin/leave-config/special-setting`) STOOD IN THIS LIST and are DELIBERATELY GONE, at the administrators'
-    // request. The half-day deduction is on Leave Configuration › Application Rules › Allowed Durations; the encashment
+    // request. The half-day deduction is on Leave Configuration › Application Rules › Leave Duration Calculation; the encashment
     // policy and the minimum people present no longer exist. Both addresses are redirect stubs.
     // f1b994e3 — `{ '/admin/leave/audit', 'leaveAudit' }` STOOD HERE and is DELIBERATELY GONE.
     //

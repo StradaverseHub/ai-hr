@@ -56,7 +56,7 @@ import { getTranslations } from 'next-intl/server';
 /** Every screen in the area. The id is also its label key and its page heading. */
 export type LeaveConfigScreenId =
   // a708233b — `companyRules` and `specialSetting` STOOD HERE, with `replacementLeave` and `payrollImpact`, the headings of
-  // the settings Company Rules had absorbed. Both pages are gone: the half-day deduction is on Allowed Durations
+  // the settings Company Rules had absorbed. Both pages are gone: the half-day deduction is on Leave Duration Calculation
   // (types/half-day-companies.tsx), the encashment policy and the minimum people present no longer exist, and both
   // addresses are redirect stubs.
   | 'leaveTypes'

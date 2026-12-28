@@ -159,7 +159,7 @@ import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
-import { allowedLeaveDurations } from '../lib/leave-durations';
+import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
@@ -1994,7 +1994,7 @@ export function listLeaveTypes(
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"
         // input (MUST be projected here or the input renders empty on every reload — "my setting didn't save").
         backdatingLimitDays: leaveType.backdatingLimitDays,
-        // Minimum advance-notice rule (0159): feeds the admin panel's "Minimum advance days" input (same
+        // Minimum advance-notice rule (0159): feeds the admin panel's "Days before the leave" input (same
         // MUST-be-projected reason as backdatingLimitDays above).
         minAdvanceDays: leaveType.minAdvanceDays,
         // Advance Notice — calendar days or working days (7daac043): feeds the same card's Day Type select.
@@ -2002,25 +2002,22 @@ export function listLeaveTypes(
         // column, so an unprojected one renders as Calendar Days on every reload for a type actually
         // configured in working days, and the next save of that card silently writes the wrong unit back.
         minAdvanceDayType: leaveType.minAdvanceDayType,
-        // Application Limits (c6ffa725): feeds the admin panel's "Application Limits" card — the Unlimited /
-        // Limited radio reads its state from whether this is null, so it MUST be projected or the card
-        // renders as Unlimited on every reload for a type that actually has a limit ("my setting didn't
-        // save", the report this projection list has already had twice).
+        // Application Limits (c6ffa725): feeds the admin panel's "Application Limits" card, where a blank field is
+        // no limit, so it MUST be projected or the card renders blank on every reload for a type that actually
+        // has a limit ("my setting didn't save", the report this projection list has already had twice).
         maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
         // ad9cb5c5 — the window that ceiling is counted over (NULL ⇒ leave year).
         maxDaysPeriod: leaveType.maxDaysPeriod,
-        // Maximum Consecutive Leave (c6ffa725 rev 2): feeds the same card's Unlimited / Limited radio, its
-        // Maximum and its Unit. MUST be projected for the same reason as the line above — the radio reads
-        // its state from whether the figure is null, so an unprojected column renders as Unlimited on every
-        // reload for a type that actually has a cap ("my setting didn't save").
+        // Maximum Consecutive Leave (c6ffa725 rev 2): feeds the same card's Maximum and its Unit. MUST be
+        // projected for the same reason as the line above.
         maxConsecutiveDays: leaveType.maxConsecutiveDays,
         maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
         // Partial Leave Approval (ADR-0068): feeds the admin panel's per-date toggle (MUST be projected or the
         // checkbox renders unchecked on every reload). counting is already selected above — the panel needs it
         // to grey out the toggle for calendar-counted types where the feature can never fire.
         perDateApproval: leaveType.perDateApproval,
-        // Duplicate Leave Application Restriction (d5e51c34): feeds the admin panel's duplicate-policy radio
-        // (MUST be projected or the radio renders at its default on every reload). null ⇒ 'allow' default.
+        // Duplicate Leave Application Restriction (d5e51c34): what a leave type saved before 54667f1a took the card
+        // off the screen; still in force. null ⇒ 'allow'.
         duplicateApplicationPolicy: leaveType.duplicateApplicationPolicy,
         // Configurable Negative Leave Balance Validation (0ef0defd): feeds the admin panel's "Allow Negative
         // Balance" Yes/No radio (MUST be projected or the radio renders at its default on every reload).
@@ -2033,9 +2030,9 @@ export function listLeaveTypes(
         // in force" still means nobody resolves. Unprojected, the picker renders empty on every reload
         // and the health card calls a covered leave type blocked.
         defaultEntitlementTemplateLineageId: leaveType.defaultEntitlementTemplateLineageId,
-        // Balance Deduction Source (cdf9ca48) / Allow Unpaid Leave (a7fab30b): feed the admin panel's two new
-        // Leave Application Rules cards (MUST be projected or both render at their defaults on every reload —
-        // the "my setting didn't save" report this list has already had twice).
+        // Balance Deduction Source (cdf9ca48): no card sets it any more (54667f1a), but a leave type that has one
+        // keeps it, and the list and the type's header say so. Allow Unpaid Leave (a7fab30b) feeds its card (MUST be
+        // projected or it renders at its default on every reload).
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
         // ea12f4c1 — Entitlement Type: the choice on Basic Information, and what the Apply list says beside the type. Never
@@ -2048,10 +2045,8 @@ export function listLeaveTypes(
         cancelNoticeDays: leaveType.cancelNoticeDays,
         cancelAutoApprove: leaveType.cancelAutoApprove,
         cancelNotify: leaveType.cancelNotify,
-        // Override Leave Application (56910869): feeds the admin panel's "Override Leave Application" card —
-        // every row's action select and its on/off switch read their state from here, so an unprojected
-        // column would render every configured rule as off on every reload (the "my setting didn't save"
-        // report this projection list has already had twice).
+        // Override Leave Application (56910869): the page reads the "Offer Emergency Leave" box of Minimum Advance
+        // Notice out of it (54667f1a, lib/leave-emergency-offer.ts). The other rules have no screen; they stay in force.
         overrideRules: leaveType.overrideRules,
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
         // message" textarea (MUST be projected or the textarea renders empty on every reload).
@@ -2270,12 +2265,13 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
   opts: { reasonsFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null }[]> {
-  return withTenant(ctx, async (tx) =>
-    tx
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null }[]> {
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx
       .select({
         id: leaveType.id,
         minDaysPerApplication: leaveType.minDaysPerApplication,
+        durations: leaveType.durations,
         // Written out in full: inside a one-table select drizzle renders ${'$'}{leaveType.id} unqualified ("id"), which the
         // subquery would resolve to lr.id and so never match.
         hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
@@ -2283,8 +2279,13 @@ export function listLeaveTypeApplicationRules(
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
       })
-      .from(leaveType),
-  );
+      .from(leaveType);
+    // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
+    return rows.map(({ durations, ...row }) => {
+      const rule = leaveDurationRuleOf({ minDaysPerApplication: row.minDaysPerApplication, durations });
+      return { ...row, keptDurations: rule.followsMinimum ? null : rule.durations };
+    });
+  });
 }
 
 /**

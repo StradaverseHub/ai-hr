@@ -12,12 +12,17 @@ import { cn } from '@/lib/utils';
  */
 export type LongHelp = readonly (string | false | null | undefined)[];
 
-export function TitleWithNote({ title, more, id }: { title: string; more?: LongHelp; id?: string }) {
+/** `htmlFor`: the title is the name of one field, so it is that field's label instead of a heading. */
+export function TitleWithNote({ title, more, id, htmlFor }: { title: string; more?: LongHelp; id?: string; htmlFor?: string }) {
   const t = useTranslations('admin.leaveConfigTypes');
   return (
     // The height of the "i" whether or not there is one, so boxes beside each other start their fields at the same place.
     <div className="flex min-h-7 items-center gap-0.5">
-      <h4 id={id} className="text-sm font-medium text-foreground">{title}</h4>
+      {htmlFor ? (
+        <label id={id} htmlFor={htmlFor} className="text-sm font-medium text-foreground">{title}</label>
+      ) : (
+        <h4 id={id} className="text-sm font-medium text-foreground">{title}</h4>
+      )}
       <Note label={t('moreAbout', { title })} more={more} />
     </div>
   );

@@ -14,13 +14,11 @@ import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken,
 import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DescribedSelect } from '@/components/ui/described-select';
+import { ApplicationLimitsForm } from './application-limits';
 import {
-  ApplicationLimitsForm,
-  BalanceSourceForm,
   EarningMethodForm,
   LeaveColourPicker,
   LeaveIconPicker,
-  MaxConsecutiveForm,
   NegativeBalanceForm,
   type Action,
   type EarnedSweepFacts,
@@ -32,7 +30,7 @@ import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import { LeaveReasonSettingField, useLeaveReasonSetting, type LeaveReasonSettingData } from './leave-reason-setting';
-import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
+import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
 import { ResignationPayItemsCard, UnpaidLeaveCard } from './payroll-impact-items';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
@@ -92,6 +90,13 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * setting was added, removed or stored differently. The remembered step (`leaveTypeCards:<id>`'s activeTab / policyTab) is no
  * longer read or written: every section is on the page, so there is nothing to restore, and an old payload is ignored.
  * A link naming a section (`?openStep=`) scrolls to it and unfolds it.
+ *
+ * 54667f1a (owner-approved plan) — FOUR CARDS LEFT. Balance Deduction Source left Leave Policy; Allowed Durations, Duplicate
+ * Leave Application and Override Leave Application left Application Rules, with their markers (a page from before posts them and
+ * is refused, app/admin/actions.ts). The minimum under Application Limits decides the durations (lib/leave-durations.ts), the
+ * Emergency Leave offer is a tick box in Minimum Advance Notice, and the half-day shift settings stand in Leave Duration
+ * Calculation. Those three cards are open, as the approved picture draws them; the other rules stay folded beside them. What a
+ * leave type has saved in a card that left stays in force.
  */
 
 /** The sections with a key of their own, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule); ea12f4c1
@@ -101,9 +106,6 @@ export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] 
 const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
 /** a32e894e — plus `payroll`, the Payroll Impact tab, which is not one of the storage-keyed TAB_KEYS. */
 export type TabKey = (typeof TAB_KEYS)[number] | 'payroll';
-
-/** ADR-0048: the four non-full-day durations an admin can enable on a leave type. */
-const DURATION_OPTIONS = ['half_day_am', 'half_day_pm', 'hourly'] as const;
 
 /** Supporting-document config: the closed set of allowed mime types (PDF / JPG / PNG). */
 const DOC_MIME_OPTIONS = [
@@ -123,7 +125,6 @@ export type LeaveTypeTabsData = {
   code: string;
   description: string | null;
   paid: boolean;
-  durations: string[] | null;
   requiresDocument: boolean;
   mandatoryAfterDays: number | null;
   allowedMimeTypes: string[] | null;
@@ -163,18 +164,20 @@ export type LeaveTypeTabsData = {
   noBalanceRefused?: string | null;
   role: string | null;
   counting: string;
-  /** 0a9934e0 stage 1 — Minimum days per application (null ⇒ no minimum). */
+  /** 0a9934e0 stage 1 — Minimum days per application (null ⇒ no minimum). It decides the durations (54667f1a). */
   minDaysPerApplication?: number | null;
+  /** 54667f1a — the durations of a leave type its minimum does not stand for, which it keeps; null for every other one. */
+  keptDurations?: readonly string[] | null;
   /** 0a9934e0 stage 1 — the type has applications, so the counting choice is shown read-only. */
   hasApplications?: boolean;
   /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off). */
   halfShiftFullDeduction?: boolean;
   perDateApproval: boolean;
-  duplicateApplicationPolicy: string | null;
-  overrideRules: { trigger: string; action: string; enabled: boolean }[] | null;
+  /** 54667f1a — "Offer Emergency Leave when the notice is too short" as stored, or null where the box is not drawn: on Emergency
+   *  Leave itself, and in an organisation with no active Emergency Leave type (lib/leave-emergency-offer.ts). */
+  offersEmergencyLeave?: boolean | null;
   allowNegativeBalance: boolean;
   maxNegativeBalance: number | null;
-  balanceSourceTypeId: string | null;
   allowUnpaidLeave: boolean;
   /** r301 (83511d3b, migration 0471) — the Cancel Approved Leave card on tab 4. */
   employeeCancelApproved: boolean;
@@ -185,9 +188,6 @@ export type LeaveTypeTabsData = {
   sendToPayroll: boolean;
   rules: LeaveTypeRules;
 };
-
-/** F23's choices, as the action reads them; a type that stores none allows it. */
-const DUPLICATE_POLICIES = ['allow', 'restrict_same', 'restrict_any'] as const;
 
 /**
  * 5bd47b9c stage 2 — a folding section of the application rules: closed by default, with a one-line summary of its stored
@@ -257,7 +257,6 @@ function Step1Fold({
 export function LeaveTypeTabs({
   type,
   sweep,
-  balanceSourceOptions,
   accrualPointer,
   approvalWorkflow,
   checkWorkflowAction,
@@ -318,8 +317,6 @@ export function LeaveTypeTabs({
   conditionsLine?: ReactNode;
   /** ea12f4c1 — asks the server whether No Balance can be chosen, and how many employees still have a balance. */
   checkNoBalanceAction: CheckNoBalance;
-  /** The types THIS one may draw its balance from — prepared once at page level, not per panel. */
-  balanceSourceOptions: { id: string; name: string }[];
   /** 10b59703 — WHERE Run Earned Accrual WENT. The tool itself is out of the leave type entirely (it runs
    *  a calculation over employees rather than defining one type's rules); this slot carries the one-line
    *  pointer the page composes, so the tab still opens the tool in one click. Server-composed like the
@@ -335,7 +332,7 @@ export function LeaveTypeTabs({
   /**
    * b3a88b4c — Replacement Leave on an account with Replacement Credit: the "Follow RL Credit" box, and which of the type's
    * own settings still have something to show. Its days come from credits, so without an entitlement table the earning
-   * method, rounding, negative balance and balance source cards are not drawn (and so post nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
+   * method, rounding and negative balance cards are not drawn (and so post nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
    */
   replacement?: ReplacementLeaveCardData | null;
   checkFollowAction?: CheckFollowReplacementCredit;
@@ -357,7 +354,6 @@ export function LeaveTypeTabs({
     name,
     code,
     paid,
-    durations,
     requiresDocument,
     mandatoryAfterDays,
     allowedMimeTypes,
@@ -387,14 +383,13 @@ export function LeaveTypeTabs({
     role,
     counting,
     minDaysPerApplication = null,
+    keptDurations = null,
     hasApplications = false,
     halfShiftFullDeduction = false,
     perDateApproval,
-    duplicateApplicationPolicy,
-    overrideRules,
+    offersEmergencyLeave = null,
     allowNegativeBalance,
     maxNegativeBalance,
-    balanceSourceTypeId,
     allowUnpaidLeave,
     employeeCancelApproved,
     cancelNoticeDays,
@@ -404,65 +399,17 @@ export function LeaveTypeTabs({
     rules,
   } = type;
 
-  // 0a9934e0 stage 1 — the Leave Duration Calculation choice as currently picked (the ticks show only for working
-  // days), the minimum as currently typed (for the half-day warning), and the read-only lines tabs 3 and 4 show for
-  // the settings that moved to Step 1.
+  // 0a9934e0 stage 1 — the Leave Duration Calculation choice as currently picked: the ticks, and the half-day shift box beside
+  // them, are for working days only. A type that counts calendar days keeps a stored tick, unused.
   const [countingChoice, setCountingChoice] = useState<string>(counting === 'working_days' ? 'working_days' : 'calendar_days');
-  const [minDaysDraft, setMinDaysDraft] = useState<string>(minDaysPerApplication == null ? '' : String(minDaysPerApplication));
-  const minDaysDraftNumber = minDaysDraft.trim() === '' ? null : Number(minDaysDraft);
-  const halfDaysAllowed = (durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm');
-  const halfDayRefused =
-    minDaysDraftNumber != null && Number.isFinite(minDaysDraftNumber) && minDaysDraftNumber > 0.5 && halfDaysAllowed;
-  const maxConsecutiveSummary =
-    maxConsecutiveDays == null
-      ? t('conditionStep.maxConsecutiveUnlimited')
-      : `${maxConsecutiveDays} ${t(maxConsecutiveUnit === 'working_days' ? 'conditionStep.maxConsecutiveUnitWorking' : 'conditionStep.maxConsecutiveUnitCalendar')}`;
+  const countsWorkingDays = countingChoice === 'working_days';
   const includedDayTypes = DAY_TYPE_INCLUSION_OPTIONS.filter((k) => dayTypeInclusion?.[k] === true);
-  const durationSummary =
-    counting !== 'working_days'
-      ? tTabs('step1Rules.durationCalendar')
-      : includedDayTypes.length === 0
-        ? tTabs('step1Rules.durationWorking')
-        : `${tTabs('step1Rules.durationWorking')} · ${t('dayTypeInclusion.summaryCounts', { list: includedDayTypes.map((k) => t(`dayTypeInclusion.${k}`)).join(', ') })}`;
-  // 5bd47b9c stage 2 — the one-line summaries the folded rule sections show while closed.
-  const overridesOn = (overrideRules ?? []).filter((r) => r.enabled).length;
-  const limitsSummary = [
-    tTabs('step1Layout.limitsSummary', {
-      min: minDaysPerApplication == null ? tTabs('step1Rules.minDaysPlaceholder') : tTabs('step1Rules.valueDays', { n: minDaysPerApplication }),
-      max: maxConsecutiveSummary,
-    }),
-    ...(maxDaysPerLeaveYear == null ? [] : [`${t('conditionStep.applicationLimitYearLabel')}: ${tTabs('step1Rules.valueDays', { n: maxDaysPerLeaveYear })}`]),
-    ...(overridesOn === 0 ? [] : [tTabs('step1Layout.overridesOn', { count: overridesOn })]),
-  ].join(' · ');
-  const allowedHalves = (['half_day_am', 'half_day_pm'] as const).filter((d) => durations?.includes(d));
-  // c3d7050f: the half-day shift rule is about days a leave type counts by the work schedule. Read from the SAVED choice, as
-  // the service does, not from the one being picked above it. A type that counts calendar days keeps a stored tick, unused.
-  const halfShiftApplies = counting === 'working_days';
-  const allowedDurationsSummary = [
-    [
-      t('duration_full_day'),
-      ...(allowedHalves.length === 2 ? [tTabs('review.row.halfDay')] : allowedHalves.map((d) => t(`duration_${d}`))),
-      ...(durations?.includes('hourly') ? [t('duration_hourly')] : []),
-    ].join(', '),
-    ...(halfShiftApplies && halfShiftFullDeduction ? [t('halfShiftSummary')] : []),
-  ].join(' · ');
+  const backdatingSummary = backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays });
   const documentSummary = !requiresDocument
     ? tTabs('review.notRequired')
     : mandatoryAfterDays == null
       ? tTabs('review.required')
       : tTabs('step1Layout.documentAfter', { n: mandatoryAfterDays });
-  const duplicatePolicy = DUPLICATE_POLICIES.find((p) => p === duplicateApplicationPolicy) ?? 'allow';
-  const duplicatePolicyLabel = (p: (typeof DUPLICATE_POLICIES)[number]) =>
-    p === 'allow' ? t('duplicatePolicyAllow') : p === 'restrict_same' ? t('duplicatePolicyRestrictSame') : t('duplicatePolicyRestrictAny');
-  const timingSummary =
-    code === 'EMERGENCY'
-      ? tTabs('step1Layout.timingSummaryEmergency')
-      : backdatingLimitDays == null && minAdvanceDays == null
-        ? t('advanceNoticeSectionHelp')
-        : tTabs('step1Layout.timingSummary', {
-          back: backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays }),
-          advance: minAdvanceDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: minAdvanceDays }),
-        });
   const reasonSetting: LeaveReasonSettingData = {
     setting: leaveReasonSettingOf({ employeeRemarkRequired, reasonShown }),
     options: reasonOptions ?? [],
@@ -511,7 +458,7 @@ export function LeaveTypeTabs({
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
   // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave).
-  const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true, balanceSource: true };
+  const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true };
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
   // ea12f4c1 — every day of a No Balance leave type is unpaid leave.
   const alwaysUnpaid = entitlementType === 'none';
@@ -571,7 +518,6 @@ export function LeaveTypeTabs({
     if (tab === 'policy') setCycleChoice(storedCycle);
     if (tab === 'application') {
       setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
-      setMinDaysDraft(minDaysPerApplication == null ? '' : String(minDaysPerApplication));
       setApplyNoticeEnabled(!!customMessages?.applyNotice);
       setCancelApprovedOn(employeeCancelApproved);
     }
@@ -762,9 +708,9 @@ export function LeaveTypeTabs({
                   check={checkFollowAction}
                 />
               ) : null}
-              {/* Two columns on a wide screen: the cycle and the balance source beside the earning method with its rounding
-                  (one form, one save), then the negative balance beside unpaid leave. In one column they stand in the order
-                  they are decided: cycle, earning, rounding, balance source, negative balance, unpaid leave. */}
+              {/* Two columns on a wide screen: the cycle beside the earning method with its rounding (one form, one save), then
+                  the negative balance beside unpaid leave. In one column they stand in the order they are decided: cycle,
+                  earning, rounding, negative balance, unpaid leave. */}
               <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
                   decided BEFORE the rules that operate inside it. 69d66f90 Stage 1: edited here, first on Leave Policy
@@ -861,21 +807,10 @@ export function LeaveTypeTabs({
               </div>
               )}
 
-              {/* F20 F21 F22 — the BALANCE rules. They were on the old Condition step's application-rule
-                  grid; they are not application rules, they are what an application is measured against. */}
-              {shows.balanceSource && (
-              <PolicyBox testId="policy-balance-source" title={t('balanceSourceSectionTitle')} hint={t('balanceSourceHelp')} more={[t('balanceSourceMore')]}>
-                <BalanceSourceForm
-                  t={t}
-                  id={id}
-                  name={name}
-                  balanceSourceTypeId={balanceSourceTypeId}
-                  options={balanceSourceOptions}
-                  action={updateTypeAction}
-                />
-              </PolicyBox>
-              )}
               </div>
+              {/* F20 F22 — the BALANCE rules. They were on the old Condition step's application-rule grid; they are not application
+                  rules, they are what an application is measured against. F21, Balance Deduction Source, left with 54667f1a: a
+                  leave type that takes another type's balance goes on doing so. */}
               <div id={sectionId('balance')} data-testid="policy-balance" className="grid scroll-mt-2 items-start gap-4 lg:grid-cols-2">
                 {shows.negativeBalance && (
                 <PolicyBox testId="policy-negative-balance" title={t('negativeBalanceSectionTitle')} more={[t('negativeBalanceMore'), t('maxNegativeBalanceMore')]}>
@@ -931,25 +866,45 @@ export function LeaveTypeTabs({
           </CardHeader>
           <CardContent>
           <section data-step-section="application" id={sectionId('application')} className="scroll-mt-2">
-            {/* 4a310717: every rule is a folded section that says what is saved, in the order an application meets them. A fold
-                opens by itself when a card inside changes or reports a problem, and when a link names it. Two stand beside each
-                other on a wide screen, and opening one moves only the rows below it. Each holds everything about its rule. */}
-            <div id={`tab-application-${id}`} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-x-4">
-              <Step1Fold testId="step1-application-timing" title={tTabs('step1Rules.timingTitle')} summary={timingSummary}>
-                {code === 'EMERGENCY' && (
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
-                )}
-                <div className="space-y-3">
+            {/* 54667f1a, as the approved picture draws them: Application Limits across the page, then Minimum Advance Notice and
+                Leave Duration Calculation, open. The other rules are beside them on a wide screen and below them on a narrow one,
+                folded (4a310717): each says what is saved, and opens by itself when a card inside changes or reports a problem,
+                and when a link names it. Opening one moves only the folds under it. */}
+            <div id={`tab-application-${id}`} className="space-y-3">
+              <PolicyBox testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')} hint={tTabs('step1Rules.limitsHint')}>
+                <ApplicationLimitsForm
+                  id={id}
+                  name={name}
+                  emergency={isEmergencyType}
+                  limits={{
+                    minDaysPerApplication,
+                    keptDurations,
+                    maxConsecutiveDays,
+                    maxConsecutiveUnit,
+                    maxDaysPerLeaveYear,
+                    maxDaysPeriod,
+                    minDaysMessage: customMessages?.minDaysPerApplication ?? '',
+                  }}
+                  action={updateTypeAction}
+                />
+              </PolicyBox>
+              <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-x-4">
+              <div className="min-w-0 space-y-3">
               {/* F17 — advance notice and its unit. `minAdvance=1`. Hidden for Emergency Leave for the same reason as
                   backdating. a32e894e Stage 1: its custom message box is gone too (see backdating below). */}
-              {code !== 'EMERGENCY' && (
-                <PolicyBox title={t('advanceNoticeSectionTitle')} hint={t('advanceNoticeSectionHelp')} more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp')]}>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
+              {code === 'EMERGENCY' ? (
+                <PolicyBox testId="step1-emergency-timing" title={tTabs('step1Rules.timingTitle')}>
+                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
+                </PolicyBox>
+              ) : (
+                <PolicyBox testId="step1-minimum-notice" title={t('advanceNoticeSectionTitle')} hint={t('advanceNoticeSectionHelp')} more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp'), offersEmergencyLeave != null && t('offerEmergencyMore')]}>
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
                     {/* marker: tells the action to touch min_advance_days (tri-state guard) */}
                     <input type="hidden" name="minAdvance" value="1" />
+                    <div className="grid items-end gap-3 sm:grid-cols-2">
                     <Field label={t('minAdvanceDaysLabel')}>
                       <input
                         name="minAdvanceDays"
@@ -972,9 +927,139 @@ export function LeaveTypeTabs({
                         <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
                       </select>
                     </Field>
+                    </div>
+                    {/* 54667f1a — one of the stored override rules (convert to Emergency Leave), as a box. `offerEmergencyShown=1`
+                        says the box was on the page, so an unticked one is a choice and a card without it changes nothing. */}
+                    {offersEmergencyLeave != null && (
+                      <>
+                        <input type="hidden" name="offerEmergencyShown" value="1" />
+                        <label className="flex items-start gap-2 text-sm text-foreground">
+                          <input
+                            type="checkbox"
+                            name="offerEmergencyLeave"
+                            defaultChecked={offersEmergencyLeave}
+                            className="mt-0.5 size-4 shrink-0 rounded border-border"
+                          />
+                          {t('offerEmergencyLabel')}
+                        </label>
+                      </>
+                    )}
                   </TabCardForm>
                 </PolicyBox>
               )}
+              {/* F24 — how the days of an application are counted: the choice itself (`counting=1`), which day types are
+                  counted as well (`dayTypeInclusion=1`) and what a half-day shift deducts (`halfShift=1`), each its own form. */}
+              <PolicyBox
+                testId="step1-duration-calculation"
+                title={tTabs('step1Rules.durationTitle')}
+                hint={tTabs('step1Rules.durationHelp')}
+                more={[tTabs('step1Rules.durationMore')]}
+              >
+                <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div className="min-w-0 space-y-4">
+                {hasApplications ? (
+                  <div data-testid="counting-locked" className="rounded-lg border border-border bg-background px-4 py-2">
+                    <TitleWithNote
+                      title={counting === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
+                      more={[tTabs('step1Rules.durationLockedMore')]}
+                    />
+                    <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationLocked')}</p>
+                  </div>
+                ) : (
+                  <TabCardForm kind="type" action={updateTypeAction} className="rounded-lg">
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch counting (tri-state guard) */}
+                    <input type="hidden" name="counting" value="1" />
+                    <Field label={tTabs('step1Rules.durationCount')}>
+                      <select
+                        name="countingValue"
+                        value={countingChoice}
+                        onChange={(e) => setCountingChoice(e.target.value === 'working_days' ? 'working_days' : 'calendar_days')}
+                        className={`${inputCls} w-full`}
+                      >
+                        <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
+                        <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
+                      </select>
+                    </Field>
+                  </TabCardForm>
+                )}
+                {/* c3d7050f: what a full day on a half-day shift deducts. While calendar days count, neither the marker nor the box
+                    is sent, so saving the card keeps what is stored. 54667f1a (D7): it stood under Allowed Durations. */}
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-1.5 rounded-lg">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {countsWorkingDays && <input type="hidden" name="halfShift" value="1" />}
+                  <p className="text-xs font-medium text-muted-foreground">{t('halfShiftHeading')}</p>
+                  <div data-testid="half-shift-deduction" className="space-y-1.5">
+                    <label className={cn('flex items-start gap-2 text-sm', countsWorkingDays ? 'text-foreground' : 'text-muted-foreground')}>
+                      <input
+                        type="checkbox"
+                        name="halfShiftFullDeduction"
+                        defaultChecked={halfShiftFullDeduction}
+                        disabled={!countsWorkingDays}
+                        aria-describedby={`half-shift-help-${id}`}
+                        className="mt-0.5 size-4 shrink-0 rounded border-border"
+                      />
+                      {t('halfShiftLabel')}
+                    </label>
+                    <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
+                      <OneOf lines={[t('halfShiftHelp'), t('halfShiftNotNeeded')]} shown={t(countsWorkingDays ? 'halfShiftHelp' : 'halfShiftNotNeeded')} />
+                    </p>
+                  </div>
+                </TabCardForm>
+                {/* a708233b: the company setting stands outside the card's form: it saves by itself, for every leave type. */}
+                {halfDayCompanies && saveHalfDayCompaniesAction && (
+                  <HalfDayCompanies companies={halfDayCompanies} saveAction={saveHalfDayCompaniesAction} />
+                )}
+                </div>
+                {/* While every calendar day counts the ticks are greyed out in their place. `inert`, never `disabled`: a
+                    disabled tick posts nothing, and the action would read that as cleared. */}
+                <div data-testid="inclusion-ticks" inert={!countsWorkingDays} className={cn('min-w-0', !countsWorkingDays && 'opacity-50')}>
+                <TabCardForm kind="type" action={updateTypeAction} className="rounded-lg">
+                  <input type="hidden" name="id" value={id} />
+                  {/* preserve the name — this form does not edit it */}
+                  <input type="hidden" name="name" value={name} />
+                  {/* marker: tells the action to touch day_type_inclusion (tri-state guard) */}
+                  <input type="hidden" name="dayTypeInclusion" value="1" />
+                  <div role="group" aria-labelledby={`also-count-${id}`} className="flex flex-col gap-1.5">
+                    <TitleWithNote id={`also-count-${id}`} title={tTabs('step1Rules.durationAlsoCount')} more={[tTabs('step1Rules.durationRestOffNote')]} />
+                    {DAY_TYPE_INCLUSION_OPTIONS.map((k) => (
+                      <label key={k} className="flex items-center gap-2 text-sm text-foreground">
+                        <input
+                          type="checkbox"
+                          name={`dayType_${k}`}
+                          defaultChecked={dayTypeInclusion?.[k] === true}
+                          className="size-4 shrink-0 rounded border-border"
+                        />
+                        {dayTypeLabel(k)}
+                      </label>
+                    ))}
+                  </div>
+                </TabCardForm>
+                </div>
+                </div>
+                {includedDayTypes.length > 0 && (
+                  <p
+                    role={countsWorkingDays ? undefined : 'note'}
+                    aria-hidden={countsWorkingDays ? true : undefined}
+                    data-testid={countsWorkingDays ? undefined : 'inclusion-not-applied'}
+                    className={cn(
+                      'rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground',
+                      countsWorkingDays && 'invisible',
+                    )}
+                  >
+                    {tTabs('step1Rules.durationTicksNotApplied')}
+                  </p>
+                )}
+                {isStatutoryDayCountLeaveType({ role, code }) && (
+                  <p data-testid="duration-statutory-note" className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
+                )}
+              </PolicyBox>
+              </div>
+              <div className="min-w-0 space-y-3">
               {/* F16 — backdating. `backdating=1`. Hidden for Emergency Leave: EL is inherently retroactive and is
                   never guarded, so the field would be a value HR could set and the engine would ignore.
                   a32e894e Stage 1 (owner-approved plan) — the custom message box is GONE. The employee sees the
@@ -982,7 +1067,8 @@ export function LeaveTypeTabs({
                   text); the action forwards the message key only when a form carries the field, so this card's save
                   keeps any saved text in the database. */}
               {code !== 'EMERGENCY' && (
-                <PolicyBox title={t('backdatingSectionTitle')} hint={t('backdatingSectionHelp')} more={[t('backdatingSectionMore')]}>
+                <Step1Fold testId="step1-backdated-leave" title={t('backdatingSectionTitle')} summary={backdatingSummary}>
+                  <HintWithNote about={t('backdatingSectionTitle')} hint={t('backdatingSectionHelp')} more={[t('backdatingSectionMore')]} />
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
@@ -1000,89 +1086,8 @@ export function LeaveTypeTabs({
                       />
                     </Field>
                   </TabCardForm>
-                </PolicyBox>
+                </Step1Fold>
               )}
-                </div>
-              </Step1Fold>
-
-              <Step1Fold testId="step1-duration-calculation" title={tTabs('step1Rules.durationTitle')} summary={durationSummary}>
-                <HintWithNote about={tTabs('step1Rules.durationTitle')} hint={tTabs('step1Rules.durationHelp')} more={[tTabs('step1Rules.durationMore')]} />
-                {hasApplications ? (
-                  <div data-testid="counting-locked" className="rounded-lg border border-border bg-background px-4 py-2">
-                    <TitleWithNote
-                      title={counting === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
-                      more={[tTabs('step1Rules.durationLockedMore')]}
-                    />
-                    <p className="text-xs text-muted-foreground">{tTabs('step1Rules.durationLocked')}</p>
-                  </div>
-                ) : (
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-1.5 rounded-lg border border-border bg-background p-3">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch counting (tri-state guard) */}
-                    <input type="hidden" name="counting" value="1" />
-                    {(['calendar_days', 'working_days'] as const).map((opt) => (
-                      <label key={opt} className="flex items-center gap-2 text-xs text-foreground">
-                        <input
-                          type="radio"
-                          name="countingValue"
-                          value={opt}
-                          defaultChecked={(counting === 'working_days' ? 'working_days' : 'calendar_days') === opt}
-                          onChange={() => setCountingChoice(opt)}
-                          className="size-3.5 border-border"
-                        />
-                        {opt === 'working_days' ? tTabs('step1Rules.durationWorking') : tTabs('step1Rules.durationCalendar')}
-                      </label>
-                    ))}
-                  </TabCardForm>
-                )}
-                {/* While every calendar day counts the ticks are greyed out in their place. `inert`, never `disabled`: a
-                    disabled tick posts nothing, and the action would read that as cleared. */}
-                <div data-testid="inclusion-ticks" inert={countingChoice !== 'working_days'} className={cn('space-y-2', countingChoice !== 'working_days' && 'opacity-50')}>
-              {/* F24 — which day types are counted when a leave's duration is calculated.
-                  `dayTypeInclusion=1`. Always editable here: the old screen put a summary behind an
-                  Edit button, which is the extra click #165baee5 removed from the criteria form. */}
-              <PolicyBox title={t('dayTypeInclusion.sectionTitle')} hint={tTabs('step1Rules.durationAlsoCount')} more={[tTabs('step1Rules.durationRestOffNote')]}>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch day_type_inclusion (tri-state guard) */}
-                  <input type="hidden" name="dayTypeInclusion" value="1" />
-                  <div className="flex flex-col gap-1.5">
-                    {DAY_TYPE_INCLUSION_OPTIONS.map((k) => (
-                      <label key={k} className="flex items-center gap-2 text-xs text-foreground">
-                        <input
-                          type="checkbox"
-                          name={`dayType_${k}`}
-                          defaultChecked={dayTypeInclusion?.[k] === true}
-                          className="size-3.5 rounded border-border"
-                        />
-                        {dayTypeLabel(k)}
-                      </label>
-                    ))}
-                  </div>
-                </TabCardForm>
-              </PolicyBox>
-                </div>
-                {includedDayTypes.length > 0 && (
-                  <p
-                    role={countingChoice === 'working_days' ? undefined : 'note'}
-                    aria-hidden={countingChoice === 'working_days' ? true : undefined}
-                    data-testid={countingChoice === 'working_days' ? undefined : 'inclusion-not-applied'}
-                    className={cn(
-                      'rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground',
-                      countingChoice === 'working_days' && 'invisible',
-                    )}
-                  >
-                    {tTabs('step1Rules.durationTicksNotApplied')}
-                  </p>
-                )}
-                {isStatutoryDayCountLeaveType({ role, code }) && (
-                  <p data-testid="duration-statutory-note" className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
-                )}
-              </Step1Fold>
 
               <Step1Fold testId="step1-application-fields" title={tTabs('step1Rules.fieldsTitle')} summary={fieldsSummary}>
                 <ApplicationFieldsForm
@@ -1126,57 +1131,6 @@ export function LeaveTypeTabs({
                     />
                   </TabCardForm>
                 </PolicyBox>
-              </Step1Fold>
-
-              {/* F14 — allowed durations (full day is always available). `durations=1`. */}
-              <Step1Fold testId="step1-allowed-durations" title={t('allowedDurationsLabel')} summary={allowedDurationsSummary}>
-                <p className="text-xs text-muted-foreground">{t('allowedDurationsHelp')}</p>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the durations column (tri-state guard) */}
-                  <input type="hidden" name="durations" value="1" />
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <input type="checkbox" checked disabled className="size-3.5 rounded border-border" />
-                    {t('duration_full_day')}
-                  </label>
-                  {DURATION_OPTIONS.map((d) => (
-                    <label key={d} className="flex items-center gap-2 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        name="duration"
-                        value={d}
-                        defaultChecked={durations?.includes(d) ?? false}
-                        className="size-3.5 rounded border-border"
-                      />
-                      {t(`duration_${d}`)}
-                    </label>
-                  ))}
-                  {/* c3d7050f: what a full day on a half-day shift deducts. `halfShift=1`, its own marker inside this card's form:
-                      greyed out, neither the marker nor the box is sent, so saving the card keeps what is stored. */}
-                  <div data-testid="half-shift-deduction" className="space-y-2 border-t border-border pt-3">
-                    {halfShiftApplies && <input type="hidden" name="halfShift" value="1" />}
-                    <label className={cn('flex items-center gap-2 text-xs font-semibold', halfShiftApplies ? 'text-foreground' : 'text-muted-foreground')}>
-                      <input
-                        type="checkbox"
-                        name="halfShiftFullDeduction"
-                        defaultChecked={halfShiftFullDeduction}
-                        disabled={!halfShiftApplies}
-                        aria-describedby={`half-shift-help-${id}`}
-                        className="size-3.5 shrink-0 rounded border-border"
-                      />
-                      {t('halfShiftLabel')}
-                    </label>
-                    <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
-                      {t(halfShiftApplies ? 'halfShiftHelp' : 'halfShiftNotNeeded')}
-                    </p>
-                  </div>
-                </TabCardForm>
-                {/* a708233b: the company setting stands outside the card's form: it saves by itself, for every leave type. */}
-                {halfDayCompanies && saveHalfDayCompaniesAction && (
-                  <HalfDayCompanies companies={halfDayCompanies} saveAction={saveHalfDayCompaniesAction} />
-                )}
               </Step1Fold>
 
               {/* F15 — supporting document. `document=1`. */}
@@ -1239,162 +1193,6 @@ export function LeaveTypeTabs({
                     />
                     {t('hrRemarkRequiredLabel')}
                   </label>
-                </TabCardForm>
-              </Step1Fold>
-
-              <Step1Fold testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')} summary={limitsSummary}>
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.limitsHint')}</p>
-                <div className="space-y-3">
-                {code !== 'EMERGENCY' ? (
-                  <PolicyBox title={tTabs('step1Rules.minDaysLabel')} hint={tTabs('step1Rules.minDaysHelp')} more={[tTabs('step1Rules.minDaysMore'), tTabs('step1Rules.minDaysMessageHelp')]}>
-                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                      <input type="hidden" name="id" value={id} />
-                      {/* preserve the name — this form does not edit it */}
-                      <input type="hidden" name="name" value={name} />
-                      {/* marker: tells the action to touch min_days_per_application (tri-state guard) */}
-                      <input type="hidden" name="minDays" value="1" />
-                      <Field label={tTabs('step1Rules.minDaysLabel')}>
-                        <input
-                          name="minDaysPerApplication"
-                          type="number"
-                          min="0.5"
-                          step="0.5"
-                          defaultValue={minDaysPerApplication ?? ''}
-                          placeholder={tTabs('step1Rules.minDaysPlaceholder')}
-                          onChange={(e) => setMinDaysDraft(e.currentTarget.value)}
-                          className={`${inputCls} w-full`}
-                        />
-                      </Field>
-                      {/* Its place is kept for a type that allows half days, so nothing moves while the figure is typed. */}
-                      {halfDaysAllowed && (
-                        <p
-                          role={halfDayRefused ? 'status' : undefined}
-                          aria-hidden={halfDayRefused ? undefined : true}
-                          data-testid={halfDayRefused ? 'min-days-half-day-warning' : undefined}
-                          className={cn('rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-foreground', !halfDayRefused && 'invisible')}
-                        >
-                          {tTabs('step1Rules.halfDayWarning', { min: halfDayRefused ? (minDaysDraftNumber ?? 0) : 1 })}
-                        </p>
-                      )}
-                      <Field label={t('customMessageLabel')}>
-                        <textarea
-                          name="customMessageMinDays"
-                          maxLength={500}
-                          rows={2}
-                          defaultValue={customMessages?.minDaysPerApplication ?? ''}
-                          placeholder={t('customMessagePlaceholder')}
-                          className={inputCls}
-                        />
-                      </Field>
-                    </TabCardForm>
-                  </PolicyBox>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{tTabs('step1Rules.minDaysEmergency')}</p>
-                )}
-              {/* F19 — how much in ONE GO, and the unit it is read in. `maxConsecutive=1`. */}
-              <PolicyBox title={t('conditionStep.maxConsecutiveTitle')} more={[t('conditionStep.maxConsecutiveHelp')]}>
-                <MaxConsecutiveForm
-                  t={t}
-                  id={id}
-                  name={name}
-                  maxConsecutiveDays={maxConsecutiveDays}
-                  maxConsecutiveUnit={maxConsecutiveUnit}
-                  action={updateTypeAction}
-                />
-              </PolicyBox>
-                {/* F18 — how much of this type in a YEAR. `applicationLimits=1`. */}
-                <PolicyBox title={t('conditionStep.applicationLimitYearLabel')} more={[t('conditionStep.applicationLimitHelp'), t('conditionStep.applicationLimitPeriodHelp')]}>
-                  <ApplicationLimitsForm
-                    t={t}
-                    id={id}
-                    name={name}
-                    maxDaysPerLeaveYear={maxDaysPerLeaveYear}
-                    maxDaysPeriod={maxDaysPeriod}
-                    action={updateTypeAction}
-                  />
-                </PolicyBox>
-
-                {/* F25 — what happens when one of the rules above is not met. `overrideRules=1`, and the
-                    whole set is REPLACED on save (a partial write is how a rule HR believes they turned
-                    off stays on). The two triggers are the closed set core/leave.ts already detects. */}
-                <PolicyBox title={t('overrideSectionTitle')} hint={t('overrideSectionHelp')} more={[t('overrideSectionMore')]}>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the override_rules column (tri-state guard) */}
-                    <input type="hidden" name="overrideRules" value="1" />
-                    {(
-                      [
-                        { trigger: 'advance_notice_not_met', actions: ['convert_to_emergency', 'block'] },
-                        { trigger: 'insufficient_balance', actions: ['split_unpaid', 'block'] },
-                      ] as const
-                    ).map((row) => {
-                      const stored = (overrideRules ?? []).find((r) => r.trigger === row.trigger);
-                      const actions: readonly string[] = row.actions;
-                      const currentAction = actions.includes(stored?.action ?? '') ? (stored!.action as string) : '';
-                      return (
-                        <div
-                          key={row.trigger}
-                          className="space-y-1.5 border-t border-border pt-2 first:border-t-0 first:pt-0"
-                        >
-                          <Field label={t(`overrideTrigger.${row.trigger}`)}>
-                            <select
-                              name={`override_${row.trigger}`}
-                              defaultValue={currentAction}
-                              aria-label={t(`overrideTrigger.${row.trigger}`)}
-                              className={`${inputCls} w-full`}
-                            >
-                              <option value="">{t('overrideActionNone')}</option>
-                              {row.actions.map((a) => (
-                                <option key={a} value={a}>
-                                  {t(`overrideAction.${a}`)}
-                                </option>
-                              ))}
-                            </select>
-                          </Field>
-                          {/* DEFAULT OFF. An unticked box does not post, and the action reads absent as
-                              enabled:false — configuring a rule and enabling it are two acts. */}
-                          <label className="flex items-start gap-2 text-xs text-foreground">
-                            <input
-                              type="checkbox"
-                              name={`overrideOn_${row.trigger}`}
-                              defaultChecked={stored?.enabled === true}
-                              className="mt-0.5 size-3.5 rounded border-border"
-                            />
-                            <span>{t('overrideEnabledLabel')}</span>
-                          </label>
-                        </div>
-                      );
-                    })}
-                  </TabCardForm>
-                </PolicyBox>
-                </div>
-              </Step1Fold>
-
-              {/* F23 — may an employee double-book a date. `duplicatePolicy=1`. */}
-              <Step1Fold testId="step1-duplicate-applications" title={t('duplicatePolicySectionTitle')} summary={duplicatePolicyLabel(duplicatePolicy)}>
-                <p className="text-xs text-muted-foreground">{t('duplicatePolicyHelp')}</p>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch duplicate_application_policy (tri-state guard) */}
-                  <input type="hidden" name="duplicatePolicy" value="1" />
-                  <div className="space-y-1.5">
-                    {DUPLICATE_POLICIES.map((opt) => (
-                      <label key={opt} className="flex items-start gap-2 text-xs text-foreground">
-                        <input
-                          type="radio"
-                          name="duplicatePolicyValue"
-                          value={opt}
-                          defaultChecked={duplicatePolicy === opt}
-                          className="mt-0.5 size-3.5 border-border"
-                        />
-                        <span>{duplicatePolicyLabel(opt)}</span>
-                      </label>
-                    ))}
-                  </div>
                 </TabCardForm>
               </Step1Fold>
 
@@ -1470,6 +1268,8 @@ export function LeaveTypeTabs({
                   </TabCardForm>
                 </Step1Fold>
               )}
+              </div>
+              </div>
             </div>
           </section>
           </CardContent>

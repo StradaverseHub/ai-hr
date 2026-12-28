@@ -13,8 +13,10 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
 import { noBalanceRefusal } from '@/core/leave-no-balance';
+import { normalizeLeaveOverrideRules } from '@/core/leave-override';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
-import { annualLeaveTypeOf } from '@/lib/leave-type-role';
+import { activeEmergencyTypeOf, offersEmergencyLeave } from '@/lib/leave-emergency-offer';
+import { annualLeaveTypeOf, leaveTypeIs } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
@@ -39,7 +41,6 @@ import {
   type LeaveWorkspaceView,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { followsReplacementCredit } from '@/packs/leave/service';
 import { entitlementTableForRuleLineage } from '@/core/entitlement-template';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
@@ -99,8 +100,8 @@ import {
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
  *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
- *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box in Allowed durations,
- *     beside that card's form and with its own Save (half-day-companies.tsx).
+ *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box, now in Leave Duration
+ *     Calculation (54667f1a), beside that card's forms and with its own Save (half-day-companies.tsx).
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -206,8 +207,8 @@ export default async function LeaveConfigTypesPage({
     // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
     listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null }),
   ]);
-  // The one leave type this screen draws. The others are read with it because its settings name them (whose balance it
-  // may take, which one is the active Annual Leave). Deleted between the two reads: the list says so.
+  // The one leave type this screen draws. The others are read with it because its settings name them (which one is the
+  // active Annual Leave, whether there is an active Emergency Leave to offer). Deleted between the two reads: the list says so.
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
@@ -245,7 +246,7 @@ export default async function LeaveConfigTypesPage({
 
   // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
   // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method that keeps
-  // the type from being made active, a negative balance or a shared balance the application check still uses.
+  // the type from being made active, a negative balance the application check still uses.
   const setup = await replacementSetupOf(type);
   const ownTables = !!setup && setup.tables.length > 0;
   const replacement: ReplacementLeaveCardData | null = setup && {
@@ -261,7 +262,6 @@ export default async function LeaveConfigTypesPage({
       tables: ownTables,
       earning: ownTables || (!setup.follows && isEarnedMethod(lt.accrualMethod)),
       negativeBalance: ownTables || lt.allowNegativeBalance === true,
-      balanceSource: ownTables || lt.balanceSourceTypeId != null,
     },
   };
 
@@ -299,6 +299,9 @@ export default async function LeaveConfigTypesPage({
       ? (sp.openStep as LeaveWorkspaceSection)
       : undefined;
 
+  // 54667f1a — the Emergency Leave type a short-notice application can be offered as; from the read above, so no other query.
+  const emergencyType = activeEmergencyTypeOf(types);
+
   const data: LeaveTypeTabsData = {
     id: lt.id,
     name: lt.name,
@@ -307,7 +310,6 @@ export default async function LeaveConfigTypesPage({
     paid: lt.paid,
     entitlementType: noBalance ? 'none' : 'balance',
     noBalanceRefused,
-    durations: (lt.durations as string[] | null) ?? null,
     requiresDocument: lt.requiresDocument,
     mandatoryAfterDays: lt.mandatoryAfterDays ?? null,
     allowedMimeTypes: (lt.allowedMimeTypes as string[] | null) ?? null,
@@ -347,16 +349,17 @@ export default async function LeaveConfigTypesPage({
     counting: lt.counting ?? 'working_days',
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication),
+    // 54667f1a: the durations of a type its minimum does not stand for.
+    keptDurations: applicationRule?.keptDurations ?? null,
     hasApplications: applicationRule?.hasApplications === true,
     // c3d7050f: the half-day shift rule.
     halfShiftFullDeduction: applicationRule?.halfShiftFullDeduction === true,
     perDateApproval: lt.perDateApproval ?? false,
-    duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
-    // A plain array of plain objects — serialisable, so it may cross the boundary.
-    overrideRules: lt.overrideRules ?? null,
+    // 54667f1a: the Emergency Leave box of Minimum Advance Notice, drawn only where the save takes it.
+    offersEmergencyLeave:
+      emergencyType && !leaveTypeIs(lt, 'emergency') ? offersEmergencyLeave(normalizeLeaveOverrideRules(lt.overrideRules), emergencyType.id) : null,
     allowNegativeBalance: lt.allowNegativeBalance ?? false,
     maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
-    balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
     allowUnpaidLeave: lt.allowUnpaidLeave ?? false,
     // r301 (83511d3b) — the Cancel Approved Leave card.
     employeeCancelApproved: lt.employeeCancelApproved ?? false,
@@ -421,16 +424,6 @@ export default async function LeaveConfigTypesPage({
               otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
               earnedMethods,
             }}
-            /* The candidates THIS type may point at: exclude self, exclude archived, and exclude any
-               type that already borrows — the service refuses chains, so offering one would only
-               produce a rejected save. */
-            balanceSourceOptions={types
-              .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
-              // b3a88b4c — days that come only from credits are not shared (the service refuses it).
-              .filter((x) => !followsReplacementCredit(x, s))
-              // ea12f4c1 — a leave type that is given no days has none to share.
-              .filter((x) => !leaveTypeHasNoBalance(x))
-              .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
             /* The section an older saved address named. */

@@ -16,8 +16,8 @@ export type HalfDayCompany = { id: string; name: string; on: boolean };
 export type SaveHalfDayCompanies = (formData: FormData) => Promise<{ ok: true } | { ok: false; error: string }>;
 
 /**
- * a708233b: Half-day deduction, the company setting, under "Allow Full-Day Deduction for Half-Day Shifts" in the Allowed
- * Durations card. It is not part of the leave type: in the companies ticked here, full-day leave on a half-day shift
+ * a708233b: Half-day deduction, the company setting, under "Allow Full-Day Deduction for Half-Day Shifts" in Leave Duration
+ * Calculation (54667f1a). It is not part of the leave type: in the companies ticked here, full-day leave on a half-day shift
  * deducts 1 day for EVERY leave type, whatever the box above says. This is the only place it is set, so the line is shown
  * when no company has it on as well, and for every leave type.
  *
