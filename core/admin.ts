@@ -5260,7 +5260,7 @@ export async function setLeaveTypeRules(
     // r299 (3de1453a) — WHAT THIS TYPE IS, read apart from the rule row below so the rules event keeps
     // exactly the shape it always had. `role` + `code` are what `isEarnedAccrualType` reads.
     const [identity] = await tx
-      .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role })
+      .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role, entitlementType: leaveType.entitlementType })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
       .limit(1);
@@ -5311,6 +5311,11 @@ export async function setLeaveTypeRules(
       p.isAnnualLeave,
       methodAfter,
     );
+    // ea12f4c1 — this form is on Leave Policy, which a No Balance type does not have, but a page opened before it became one
+    // still posts it. Annual Leave gives days (owner decision D5), so the switch is refused as `updateLeaveType` refuses it.
+    if (leaveTypeHasNoBalance(identity) && annualSwitch.roleSet.role === 'annual') {
+      throw new LeaveTypeNoBalanceError('statutory', `${identity.name} is No Balance, so it cannot be your Annual Leave. Change its Entitlement Type to Balance-Based first.`);
+    }
     // ⚠️ AN UNCHANGED STORED METHOD IS NEVER REFUSED, AND NEVER REWRITTEN. A non-Annual type that already
     // stores an earned method (a SICK type set to Monthly Accrual before this round, say) re-posts that
     // value verbatim on every save of its rounding half. Refusing it would make the rest of the form

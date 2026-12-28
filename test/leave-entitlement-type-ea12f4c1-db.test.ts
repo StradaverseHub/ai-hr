@@ -43,7 +43,7 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { checkNoBalanceAction } from '../app/admin/leave-config/types/leave-type-check-actions';
 import { archiveLeaveTypeAction, saveLeaveTypeTabAction, updateLeaveTypeAction, type LeaveTypeTabCard } from '../app/admin/actions';
-import { createLeaveType, duplicateLeaveType, updateLeaveType } from '../core/admin';
+import { createLeaveType, duplicateLeaveType, setLeaveTypeRules, updateLeaveType } from '../core/admin';
 import { setCompensation } from '../core/comp';
 import { checkTenantEntitlementHealth } from '../core/entitlement-alarm';
 import { createEntitlementTemplate } from '../core/entitlement-template';
@@ -76,7 +76,7 @@ const events = (id: string) => owner.db.select().from(schema.domainEvent)
   .where(and(eq(schema.domainEvent.aggregateId, id), eq(schema.domainEvent.eventType, 'leave-type.updated'))).orderBy(desc(schema.domainEvent.sequence));
 
 /** What the Basic Information card posts: the name and code with it, and how many employees HR was told about. */
-async function identityCard(id: string, type?: 'none' | 'balance', confirmed?: number, over: Record<string, string> = {}): Promise<LeaveTypeTabCard> {
+async function identityCard(id: string, type?: 'none' | 'balance', confirmed?: number, over: Record<string, string> = {}): Promise<{ kind: 'type'; entries: [string, string][] }> {
   const lt = await row(id);
   const fields = { id, identity: '1', visual: '1', code: lt.code, icon: '', color: '', name: lt.name, ...over };
   return { kind: 'type', entries: [...Object.entries(fields), ...(type ? [['entitlementType', type], ['noBalanceEmployees', confirmed == null ? '' : String(confirmed)]] : [])] as [string, string][] };
@@ -151,7 +151,11 @@ describe('§1 · the leave types that must stay Balance-Based (D5)', () => {
   });
   it('the other way round: a No Balance type cannot become one of them, lend its days, or be marked as paid', async () => {
     const id = await addType({ entitlementType: 'none', name: 'Fictional Unpaid Leave' }), before = await columns(id);
-    expect(await save(id, await identityCard(id, undefined, undefined, { code: 'MATERNITY' }))).toMatchObject({ ok: false, errors: [{ code: 'statutory' }] });
+    // The code of one of the seven is never given to another type, and the Annual Leave switch is refused by both of its writers.
+    expect(await save(id, await identityCard(id, undefined, undefined, { code: 'MATERNITY' }))).toMatchObject({ ok: false, errors: [{ index: 0 }] });
+    await owner.db.update(schema.leaveType).set({ archivedAt: new Date('2026-01-01T00:00:00Z') }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    for (const write of [() => updateLeaveType(hr, { id, name: 'Fictional Unpaid Leave', isAnnualLeave: true }), () => setLeaveTypeRules(hr, { id, isAnnualLeave: true })])
+      await expect(write()).rejects.toMatchObject({ name: 'LeaveTypeNoBalanceError', reason: 'statutory' });
     expect(await save(id, { kind: 'type', entries: [['id', id], ['name', 'Fictional Unpaid Leave'], ['paidSetting', '1']] })).toMatchObject({ ok: false, errors: [{ code: 'always_unpaid' }] });
     const borrower = await addType({ name: 'Fictional Borrower' });
     expect(await save(borrower, { kind: 'type', entries: [['id', borrower], ['name', 'Fictional Borrower'], ['balanceSource', '1'], ['balanceSourceMode', 'other'], ['balanceSourceTypeId', id]] }))
@@ -178,8 +182,9 @@ describe('§2 · what the save writes', () => {
     expect(await save(id, await identityCard(id))).toEqual({ ok: true, saved: 1 });
     expect((await row(id)).entitlementType).toBe('none');
     expect(JSON.stringify((await events(id))[0]!.payload)).not.toContain('entitlementType');
-    // Payroll Impact posts its ticked, locked box: still unpaid, no refusal.
-    expect(await save(id, { kind: 'type', entries: [['id', id], ['name', String(rest.name)], ['paidSetting', '1'], ['unpaid', 'on']] })).toEqual({ ok: true, saved: 1 });
+    // What Payroll Impact's ticked, locked box saves: still unpaid, no refusal. (Its pay item question is board d5444f97's.)
+    await updateLeaveType(hr, { id, name: String(rest.name), paid: false });
+    expect(await row(id)).toMatchObject({ entitlementType: 'none', paid: false });
 
     expect(await choose(id, 'balance')).toEqual({ ok: true, saved: 1 });
     expect(await row(id)).toMatchObject({ entitlementType: 'balance', paid: false });

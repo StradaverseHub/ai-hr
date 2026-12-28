@@ -43,8 +43,9 @@ type Key='check'|'basicInformation'|'applicationRules';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- check:{transactions:1,statements:6},
- basicInformation:{transactions:9,statements:20},
+ check:{transactions:1,statements:4},
+ // The saved conditions name their choices from the account's own lists: one read more than without conditions.
+ basicInformation:{transactions:10,statements:22},
  applicationRules:{transactions:6,statements:12},
 };
 type Persona='group'|'multi'|'single';

@@ -114,12 +114,15 @@ export function EntitlementTypeChoice({
                 checked={choice === option}
                 disabled={disabled}
                 aria-busy={(option === 'none' && asking) || undefined}
+                aria-labelledby={`entitlement-type-${option}-label-${id}`}
                 aria-describedby={`entitlement-type-${option}-${id}`}
                 onChange={() => void choose(option)}
                 className="mt-0.5 size-4 shrink-0 accent-primary outline-none"
               />
               <span className="min-w-0">
-                <span className={cn('block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>{t(WORDS[option].label)}</span>
+                <span id={`entitlement-type-${option}-label-${id}`} className={cn('block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
+                  {t(WORDS[option].label)}
+                </span>
                 <span id={`entitlement-type-${option}-${id}`} className="mt-0.5 block text-xs text-muted-foreground">
                   {t(WORDS[option].help)}
                 </span>
