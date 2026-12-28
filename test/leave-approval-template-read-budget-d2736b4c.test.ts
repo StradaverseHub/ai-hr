@@ -50,6 +50,7 @@ import EditLeaveApprovalTemplatePage from '../app/admin/leave-config/approval-ch
 import LeaveApprovalTemplatePage from '../app/admin/leave-config/approval-chains/[id]/page';
 import {previewApprovalTemplateAction} from '../app/admin/leave-approval/actions';
 import {hireEmployee} from '../core/org';
+import {readEmployeePicks} from '../core/employee-selection';
 import {createApprovalTemplate} from '../core/leave-approval-template';
 import {listEmployeePickOptions} from '../core/read';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -134,12 +135,12 @@ function leaves(tree:unknown,type:string):Record<string,unknown>[]{
  };
  walk(tree);return out;
 }
-type FormProps={templateId:string|null;initial:{name:string;levels:unknown[];cc:unknown[]};employees:{value:string}[]};
+type FormProps={templateId:string|null;initial:{name:string;levels:unknown[];cc:unknown[]};people:{id:string;name:string;left?:boolean}[]};
 const formOf=(tree:unknown)=>{const found=leaves(tree,'ApprovalTemplateForm');expect(found).toHaveLength(1);return found[0] as unknown as FormProps;};
 const noWider=(wide:{row:{statements:number}},narrow:{row:{statements:number}})=>expect(wide.row.statements,'statements do not grow with scope').toBeLessThanOrEqual(narrow.row.statements);
 
 describe('d2736b4c: Add, Copy, Edit and View approval template at group scale',()=>{
- it('render within budget, with the stored template and an independently equal employee list',async()=>{
+ it('render within budget, with the stored template and only the people it names',async()=>{
   const edit=(persona:Persona)=>measure('editPage','edit',persona,()=>serverTreeSnapshot(createElement(EditLeaveApprovalTemplatePage,{params:Promise.resolve({id:templateId})})));
   // Warm-up: the first render in a worker also pays module and catalogue costs.
   state.session=personaCtx('group');await serverTreeSnapshot(createElement(EditLeaveApprovalTemplatePage,{params:Promise.resolve({id:templateId})}));
@@ -149,14 +150,21 @@ describe('d2736b4c: Add, Copy, Edit and View approval template at group scale',(
   expect(groupForm.templateId).toBe(templateId);
   expect(groupForm.initial.name).toBe('Fictional Superior then Named');
   expect(groupForm.initial.cc).toEqual([{kind:'direct_manager'},{kind:'specific_employee',employmentId:namedApprover}]);
-  const expectedIds=async(persona:Persona)=>(await listEmployeePickOptions(personaCtx(persona))).map(e=>e.id);
-  expect(groupForm.employees.map(e=>e.value)).toEqual(await expectedIds('group'));
-  expect(groupForm.employees.length,'the group list is non-vacuous').toBeGreaterThan(1000);
-  expect(formOf(single.result).employees.map(e=>e.value)).toEqual(await expectedIds('single'));
+  // bf9cab9e: a group of thousands is searched on the server. The page carries the one named person, where this
+  // administrator may read them, and nobody else.
+  const readable=async(persona:Persona)=>(await listEmployeePickOptions(personaCtx(persona))).map(e=>e.id);
+  const everybody=await readable('group');
+  expect(everybody.length,'the group is non-vacuous').toBeGreaterThan(1000);
+  expect(everybody).toContain(namedApprover);
+  expect(groupForm.people).toEqual([expect.objectContaining({id:namedApprover,name:'Fictional Approver Dahlia'})]);
+  // The snapshot writes every true and false as null, so whether they have left is asked of the read itself.
+  expect(await readEmployeePicks(personaCtx('group'),[namedApprover])).toEqual([expect.objectContaining({id:namedApprover,left:false})]);
+  expect(formOf(single.result).people.map(e=>e.id)).toEqual((await readable('single')).filter(id=>id===namedApprover));
   await databaseMs('editPage group',group.statements);
 
   const create=await measure('newPage','create','group',()=>serverTreeSnapshot(createElement(NewLeaveApprovalTemplatePage,{searchParams:Promise.resolve({})})));
   expect(formOf(create.result).templateId).toBeNull();
+  expect(formOf(create.result).people,'a new template names nobody').toEqual([]);
   expect(formOf(create.result).initial.levels).toEqual([{kind:'direct_manager',employmentId:null,alternates:[]}]);
   const copy=await measure('newPage','copy','group',()=>serverTreeSnapshot(createElement(NewLeaveApprovalTemplatePage,{searchParams:Promise.resolve({copyFrom:templateId})})));
   expect(formOf(copy.result).templateId,'a copy is saved as a new template').toBeNull();

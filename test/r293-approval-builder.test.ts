@@ -167,14 +167,18 @@ const giveSubjectAManager = () =>
   });
 
 describe('r293 — the vocabulary the builder offers is the kernel’s, not a copy', () => {
-  it('carries SEVEN kinds of arbitrary-length chain, correcting the reporter’s two-kind premise', () => {
+  it('carries TWELVE kinds of arbitrary-length chain, correcting the reporter’s two-kind premise', () => {
     // The premise the plan corrects: "approval steps are represented only as predefined options such as
     // Direct Manager and HR". Both arms: the four the reporter did not know about are present, and the
-    // list is exactly these seven (a kind added without wiring the picker, hints and resolver fails here).
+    // list is exactly these (a kind added without wiring the picker, hints and resolver fails here).
     expect([...LEVEL_KINDS]).toEqual([
       'direct_manager',
       // r293 phase 2 — the second hop up the reporting line, which the system genuinely did not have.
       'manager_manager',
+      // bf9cab9e — the same line up to the fifth person. On the screen all five are Direct Superior with a level.
+      'third_level_manager',
+      'fourth_level_manager',
+      'fifth_level_manager',
       'department_head',
       'business_unit_head',
       'hr_admin',
@@ -205,6 +209,9 @@ describe('r293 — the vocabulary the builder offers is the kernel’s, not a co
     const labelKey: Record<string, string> = {
       direct_manager: 'manager',
       manager_manager: 'managerManager',
+      third_level_manager: 'thirdLevelManager',
+      fourth_level_manager: 'fourthLevelManager',
+      fifth_level_manager: 'fifthLevelManager',
       department_head: 'departmentHead',
       business_unit_head: 'businessUnitHead',
       hr_admin: 'hr',
@@ -253,6 +260,9 @@ describe('r293 — the vocabulary the builder offers is the kernel’s, not a co
     const hintKey: Record<string, string> = {
       direct_manager: 'hintDirectManager',
       manager_manager: 'hintManagerManager',
+      third_level_manager: 'hintManagerManager',
+      fourth_level_manager: 'hintManagerManager',
+      fifth_level_manager: 'hintManagerManager',
       department_head: 'hintDepartmentHead',
       business_unit_head: 'hintBusinessUnitHead',
       hr_admin: 'hintHr',
@@ -310,6 +320,7 @@ describe('r293 — the drop rule the builder describes is the drop rule the engi
     const everybody = {
       hasManager: true,
       managerManager: 'm',
+      superiors: ['x', 'm', 'c', 'd', 'e'],
       deptHead: 'x',
       buHead: 'y',
       endedFixedApprovers: [],
@@ -323,6 +334,9 @@ describe('r293 — the drop rule the builder describes is the drop rule the engi
     expect([...DROPPABLE_LEVEL_KINDS]).toEqual([
       'direct_manager',
       'manager_manager',
+      'third_level_manager',
+      'fourth_level_manager',
+      'fifth_level_manager',
       'department_head',
       'business_unit_head',
     ]);

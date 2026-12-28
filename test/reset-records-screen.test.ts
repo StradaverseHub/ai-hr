@@ -252,8 +252,9 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
     expect(hrefs).not.toContain('/admin/leave-config/records/entitlement');
     expect(hrefs).not.toContain('/admin/leave-config/records/balances');
     expect(hrefs, 'the sub-screen is not a menu entry').not.toContain(ROUTE);
-    // Excluded by TYPE, joining the replacementLeave / payrollImpact precedent — pinned in the source.
-    expect(read('components/leave-config-map.tsx')).toContain("'replacementLeave' | 'payrollImpact' | 'entitlementArchive' | 'ledgerArchive'");
+    // Excluded by TYPE — pinned in the source. a708233b: `replacementLeave` and `payrollImpact`, the headings of Company
+    // Rules' sections, stood in the same line and left with that page.
+    expect(read('components/leave-config-map.tsx')).toContain("'entitlementArchive' | 'ledgerArchive' | 'importLeaveData'");
   });
 
   it('the record helpers: two ids, their labels are the old tab strings, their addresses are the sub-tabs', async () => {
@@ -314,11 +315,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // still reached only from a link — so the list is restated exactly rather than turned into a count.
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/approval-chains',
-      '/admin/leave-config/company-rules',
-      // r281 (a73d1e14) — Special Setting, the row Half Day Deduction moved onto, named here for the same
-      // reason every other addition is: a row added under app/admin/leave-config by anything OTHER than
-      // the commit that names it here still fails.
-      '/admin/leave-config/special-setting',
+      // a708233b — Company Rules and Special Setting stood here and are gone, named here as each change is.
       // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
       '/admin/leave-config/reasons',
       // 75bdb706 — Replacement Credit Configuration, moved here from a tab as a Leave > Settings card, named here as each addition is.
@@ -346,7 +343,7 @@ describe('7f69bd71 — one foot link on Leave Adjustments, below the list (864b2
     expect(count(code, 'LEAVE_CONFIG_RECORDS_HREF'), 'one link (one import, one use)').toBe(2);
   });
 
-  it('Import, Entitlements, Entitlement tables, Generate, Approval and Company rules carry no link to the records', () => {
+  it('Import, Entitlements, Entitlement tables, Generate, Earned Accrual and Approval carry no link to the records', () => {
     for (const rel of [
       'app/admin/leave-config/import/page.tsx',
       'app/admin/leave-config/types/page.tsx',
@@ -354,8 +351,6 @@ describe('7f69bd71 — one foot link on Leave Adjustments, below the list (864b2
       'app/admin/leave-config/generate/page.tsx',
       'app/admin/leave-config/earned-accrual/page.tsx',
       'app/admin/leave-config/approval-chains/page.tsx',
-      'app/admin/leave-config/company-rules/page.tsx',
-      'app/admin/leave-config/special-setting/page.tsx',
     ]) {
       const code = withoutComments(read(rel));
       expect(code, rel).not.toContain('LEAVE_CONFIG_RECORDS_HREF');

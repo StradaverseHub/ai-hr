@@ -1,32 +1,23 @@
 import 'server-only';
+import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
-import { listEmployeePickOptions, listEmployees, listLeaveTypes } from '@/core/read';
-import { deriveEmploymentStatus } from '@/core/employment-status';
+import { listLeaveTypes } from '@/core/read';
 import type { ApprovalTemplate } from '@/core/leave-approval-template';
-import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import type { ChoosingLeaveType } from '@/core/leave-type-workflow';
+import { approversOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { levelInWords, type LevelWords } from './level-words';
 
 /**
  * d2736b4c — the reads the Approval Workflow pages share.
  *
- * `listEmployeePickOptions` is the scoped population the named-approver cards, the CC picker and the preview
- * draw from (the same read the old drawer used), so none of them can name somebody this admin cannot reach.
- * The ended set is derived through `deriveEmploymentStatus`, like every status badge.
+ * bf9cab9e — the employees these templates name, as approvers of a level or as CC people: what a page asks names for
+ * (`readEmployeePicks`). Nobody else is loaded; a person is found through searchEmployeePicksAction.
  */
-export async function loadTemplateEmployees(s: SessionContext, companyIds: string[], opts: { ended?: boolean } = {}) {
-  const [pick, statusRows] = await Promise.all([
-    listEmployeePickOptions(s),
-    // Only the form needs who has left (to warn on a named level); the list and View pages show names only.
-    opts.ended ? listEmployees(s, companyIds) : Promise.resolve([]),
-  ]);
-  const endedEmploymentIds = statusRows
-    .filter((e) => {
-      const status = deriveEmploymentStatus(e);
-      return status === 'resigned' || status === 'blacklisted';
-    })
-    .map((e) => e.employmentId);
-  const employees = pick.map((e) => ({ value: e.id, name: e.name, employeeCode: e.employeeCode }));
-  return { employees, endedEmploymentIds };
+export function namedInTemplates(templates: readonly Pick<ApprovalTemplate, 'levels' | 'cc'>[]): string[] {
+  return [...new Set(templates.flatMap((template) => [
+    ...template.levels.flatMap((level) => approversOf(level).flatMap((a) => (a.employmentId ? [a.employmentId] : []))),
+    ...template.cc.flatMap((c) => (c.kind === 'specific_employee' ? [c.employmentId] : [])),
+  ]))];
 }
 
 /** "Direct Superior → HR"; a level with several approvers also says how they decide (level-words.ts). */
@@ -45,4 +36,21 @@ export function levelsSummary(
 export async function leaveTypeNames(s: SessionContext) {
   const types = await listLeaveTypes(s);
   return new Map(types.map((t) => [t.id, t.name]));
+}
+
+/** The most leave types one sentence names; a refusal travels in the page's address. */
+const NAMED_LEAVE_TYPES = 10;
+
+/** ba72bef2 — the leave types that chose a workflow themselves, in words: one of them, and all of them for a sentence. */
+export async function choosingLeaveTypeWords() {
+  const t = await getTranslations('leaveApprovalTemplates.chosen');
+  const nameOf = (type: ChoosingLeaveType) => (type.inactive ? t('inactiveType', { name: type.name }) : type.name);
+  return {
+    nameOf,
+    namesOf: (types: readonly ChoosingLeaveType[]) => {
+      const names = types.slice(0, NAMED_LEAVE_TYPES).map(nameOf).join(', ');
+      const more = types.length - NAMED_LEAVE_TYPES;
+      return more > 0 ? t('andMore', { names, count: more }) : names;
+    },
+  };
 }

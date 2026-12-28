@@ -19,7 +19,8 @@ it('retains disjoint fallback lanes, three non-group reads and the explicit boun
  // AI settings is one page (71/73 routes). Group HR's first-cycle share falls from 23 to 19 routes: 9 and 10, under the bound of 12
  // (createSteadyRouteScheduler refuses more). Five routes of first-cycle headroom remain; the cardinality test below
  // proves they are revised within the bound and the one after refuses, so nothing is dropped.
- expect(scheduler().slots('groupHR')).toBe(7);expect(scheduler().slots('groupHR',0,0)).toBe(9);expect(scheduler().slots('groupHR',1,0)).toBe(10);for(const role of roles.slice(0,3))expect(scheduler().slots(role)).toBe(3);
+ // 40efe4ea: HR's Application Status joined both HR pools (72/74 routes), so the share is 20 (10 and 10) and four routes of headroom remain.
+ expect(scheduler().slots('groupHR')).toBe(7);expect(scheduler().slots('groupHR',0,0)).toBe(10);expect(scheduler().slots('groupHR',1,0)).toBe(10);for(const role of roles.slice(0,3))expect(scheduler().slots(role)).toBe(3);
 });
 it('preserves actual first-cycle Group HR priority routes during ramp without consuming steady obligations',()=>{
  const s=scheduler(),first=firstGroupNavigationRoutes(routePools,counts);
@@ -59,14 +60,14 @@ it.each([1000,5000])('models actual 500 actor offsets and first-cycle priorities
  expect(users.filter(u=>u.role==='groupHR').map(u=>u.index)).toEqual([0,250]);expect([...counts.values()]).toEqual([460,20,18,2]);
  const bounded=planSteadyRouteCoverage({pools:routePools,users,thinkTimeMs,steadyHoldMs:300000});
  expect(bounded.protocol).toBe(navigationProtocol);expect(bounded.groupReadSlots).toBe(7);
- // Seven slots complete the current 73 Group HR obligations even at the slow think time, and up to 75. Independent
+ // Seven slots complete the current 74 Group HR obligations even at the slow think time, and up to 75. Independent
  // counterexample: with three more routes the slow seven-slot model leaves one over, so the plan takes an eighth slot. The bounded plan below
  // completes every route of every role at both think times. No route or native mutation is dropped.
  if(thinkTimeMs===5000){
   const pools={...routePools,groupHR:[...routePools.groupHR,'/future/0','/future/1','/future/2']};
   const lower=modelSteadyRouteCapacity({pools,users,thinkTimeMs,steadyHoldMs:300000,groupReadSlots:7});
   expect(lower.feasible).toBe(false);
-  expect(lower.rows.find(row=>row.role==='groupHR')).toEqual({role:'groupHR',required:76,completed:75,pending:['/admin/claims/reimbursements'],inflight:[]});
+  expect(lower.rows.find(row=>row.role==='groupHR')).toEqual({role:'groupHR',required:77,completed:76,pending:['/admin/claims/reimbursements'],inflight:[]});
   expect(planSteadyRouteCoverage({pools,users,thinkTimeMs,steadyHoldMs:300000}).groupReadSlots).toBe(8);
   expect(lower.rows.filter(row=>row.role!=='groupHR').every(row=>row.completed===row.required)).toBe(true);
  }
@@ -79,7 +80,7 @@ it.each([1000,5000])('models actual 500 actor offsets and first-cycle priorities
  }
 });
 it('handles future route cardinality through a bounded explicit revision or refuses, never drops required routes',()=>{
- // Group HR carries the 19 routes no other role reaches in the first cycle, at most 12 per actor: growth that fits the
+ // Group HR carries the 20 routes no other role reaches in the first cycle, at most 12 per actor: growth that fits the
  // remaining headroom is revised within the bound and the next route must refuse, so neither case can drop an obligation.
  const firstCycle=firstGroupNavigationRoutes(routePools,counts),headroom=12*firstCycle.length-firstCycle.flat().length;
  const grown=(routes:number)=>({...routePools,groupHR:[...routePools.groupHR,...Array.from({length:routes},(_,i)=>'/future/'+i)]});

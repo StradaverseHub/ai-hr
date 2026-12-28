@@ -5,8 +5,8 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, `saveLeaveApprovalRules`, and for Payroll Impact's pay items
- *     core/leave-unpaid-pay-item.ts), with the same validation, locks and audit event —
+ *     `setLeaveTypeDefaultTemplate`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
+ *     validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
  *     savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole
@@ -33,7 +33,6 @@ import { withTenant, type SessionContext } from '../db/client';
 import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
-import { saveLeaveApprovalRules, type LeaveRuleBasis } from './leave-approval-rules';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
 import { assertUnpaidPayItemTx, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -61,8 +60,7 @@ export type LeaveTypeTabCommand =
   /** d5444f97 — Payroll Impact's "Unpaid leave": the Paid setting, and the pay item it needs while it is ticked. */
   | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId: string | null }
   /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
-  | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
-  | { kind: 'approvalRules'; rules: unknown; basis: LeaveRuleBasis };
+  | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -152,9 +150,6 @@ export async function saveLeaveTypeTab(
                 return;
               case 'resignationPayItems':
                 await setLeaveTypeResignationPayItems(ctx, { leaveTypeId, payItemIds: command.payItemIds }, savepoint);
-                return;
-              case 'approvalRules':
-                await saveLeaveApprovalRules(ctx, { leaveTypeId, rules: command.rules, basis: command.basis }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');

@@ -17,9 +17,7 @@
  *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
  *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
  *    or written.
- * NOT COUNTED IN THE BASIC INFORMATION BUDGET, and printed apart (`escalationReads`): before the tenant converts its leave
- * approval rules, "Who approves it" reads each company's escalation setting on its own (approval-readout.tsx, there before
- * this board item, one read per company, at most). Board d8f83691 owns that file and takes the line and its reads away.
+ * No screen reads a company's escalation setting: that read, one per company, left with boards d8f83691 and ba72bef2.
  * Every measurement is printed as one `SCREENS32E894E_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
@@ -63,10 +61,11 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
  * run 52217533108. 565e61c4: the Review & Activate page and its budget (5 / 15) are gone; Application Rules is what was the
  * lower half of Leave Policy, drawn from the same reads, so it has the same budget. e0a606e2: the page no longer reads the leave type's AI name mark
- * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. */
+ * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
+ * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:10,statements:22},
+ typeScreen:{transactions:8,statements:16},
  policyScreen:{transactions:7,statements:14},
  applicationScreen:{transactions:7,statements:14},
  payrollScreen:{transactions:8,statements:16},
@@ -77,9 +76,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
-let b:Base,fixture:ScaleFixture,member:SessionContext,companies=0;
+let b:Base,fixture:ScaleFixture,member:SessionContext;
 const measured:Record<string,{transactions:number;statements:number}>={};
-/** The approval read-out's read of one company's escalation setting: a transaction of its own, so two statements. */
 const escalationRead=(text:string)=>/"escalation_enabled"/.test(text)&&/from "company" where/.test(text);
 const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 
@@ -91,7 +89,6 @@ async function newType(name:string,values:Partial<typeof schema.leaveType.$infer
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:2000,events:200});
- companies=(await owner.db.select({id:schema.company.id}).from(schema.company).where(eq(schema.company.tenantId,b.tenantId))).length;
  member={...adminCtx(b),roles:['employee'],grants:[{role:'employee',companyId:null}]};
  await owner.client.unsafe('analyze public.employment, public.person, public.company, public.leave_type, public.leave_request, public.leave_ledger');
 },600_000);
@@ -102,9 +99,8 @@ async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<
  state.session=personaCtx(persona);
  const observed=await observeStatements(work);
  const sent=observed.statements.filter(s=>!driverSetUp(s.sql));
- const escalationReads=sent.filter(s=>escalationRead(s.sql)).length;
- expect(escalationReads,`${key}: at most one per company`).toBeLessThanOrEqual(key==='typeScreen'?companies:0);
- const row={key,label,persona,transactions:observed.transactions-escalationReads,statements:sent.length-2*escalationReads,escalationReads,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
+ expect(sent.filter(s=>escalationRead(s.sql)),`${key}: no escalation setting is read`).toEqual([]);
+ const row={key,label,persona,transactions:observed.transactions,statements:sent.length,connectionsOpened:observed.statements.length-sent.length,ms:Math.round(observed.ms)};
  console.log('SCREENS32E894E_BUDGET '+JSON.stringify(row));
  measured[`${key}|${label}|${persona}`]={transactions:row.transactions,statements:row.statements};
  expect(row.transactions,`${key} ${label} ${persona} transactions`).toBeGreaterThan(0);

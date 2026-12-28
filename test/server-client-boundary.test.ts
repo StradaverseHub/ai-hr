@@ -141,39 +141,25 @@ describe('b55fdf33 · a server component may not pass functions to a client comp
     expect(offences, `server→client function props:\n${offences.join('\n')}`).toEqual([]);
   });
 
-  it('the half-day card reaches ChipMultiSelect through the client wrapper, not directly', () => {
-    // The specific regression. Kept alongside the general rule because the general scan is heuristic and
-    // this one is exact — if the scan is ever weakened, this still fails.
-    //
-    // a6fe37fc ROUND 5 (cutover) — RE-POINTED. The half-day full-deduction card is a COMPANY rule and
-    // moved to `/admin/leave-config/company-rules` (IA §2.0.3); the Entitlements page is a redirect stub
-    // now and `components/leave-type-panel.tsx`, the client component this file's header names as the
-    // reason the idiom LOOKED safe, was deleted with it. The regression this case pins is unchanged: a
-    // SERVER component may not hand a function across the boundary, and the wrapper is what stops it.
-    // r281 (a73d1e14) — RE-POINTED AGAIN, and the regression this case pins is unchanged: a SERVER
-    // component may not hand a function across the boundary, and the wrapper is what stops it. The card
-    // moved off Company rules to the Special Setting row, where the reporter asked for it under a heading
-    // of its own. Both files are read, so the wrapper cannot be bypassed on either.
-    const page = readFileSync(join(ROOT, 'app/admin/leave-config/special-setting/page.tsx'), 'utf8');
+  it('the half-day companies cross the boundary as plain data, and the page hands over the action and nothing else', () => {
+    // The specific regression, kept alongside the general rule because the general scan is heuristic and this one is exact.
+    // The half-day card first broke here (r123): the Entitlements page, a SERVER component, handed ChipMultiSelect closures
+    // over its own `t`, and every request failed at render. A client wrapper stopped that, on Company rules and then on
+    // Special Setting. a708233b — RE-POINTED: the wrapper and both pages are gone. The setting is a client component inside
+    // the leave type's tabs (half-day-companies.tsx), which resolves its own words; the page gives it plain rows and the
+    // server action itself, which is the one function that may cross.
+    const page = readFileSync(join(ROOT, 'app/admin/leave-config/types/page.tsx'), 'utf8');
     expect(page).not.toContain('<ChipMultiSelect');
-    expect(page).not.toMatch(/from '@\/components\/ui\/chip-multi-select'/);
-    expect(page).toContain('<HalfDayCompanyPicker');
-    const leftBehind = readFileSync(join(ROOT, 'app/admin/leave-config/company-rules/page.tsx'), 'utf8');
-    expect(leftBehind).not.toContain('<ChipMultiSelect');
-    expect(leftBehind, 'the card must not survive on the screen it left').not.toContain('<HalfDayCompanyPicker');
+    expect(page).toContain('companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))');
+    expect(page).toContain('saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}');
+    expect(existsSync(join(ROOT, 'components/leave/half-day-company-picker.tsx')), 'the old wrapper is gone').toBe(false);
 
-    const wrapper = readFileSync(join(ROOT, 'components/leave/half-day-company-picker.tsx'), 'utf8');
-    expect(isClientFile(wrapper), 'the wrapper must be a client component').toBe(true);
-    expect(wrapper).toContain('useTranslations');
-    expect(wrapper).toContain('<ChipMultiSelect');
-  });
-
-  it('the wrapper takes only serialisable props', () => {
-    const wrapper = readFileSync(join(ROOT, 'components/leave/half-day-company-picker.tsx'), 'utf8');
-    const sig = wrapper.slice(wrapper.indexOf('export function HalfDayCompanyPicker'), wrapper.indexOf(') {'));
-    // No function types in the prop signature — that is what makes it safe for a server caller.
-    expect(sig).not.toMatch(/=>\s*(string|void|number|boolean)/);
-    expect(sig).not.toContain('ReturnType<typeof useTranslations>');
+    const line = readFileSync(join(ROOT, 'app/admin/leave-config/types/half-day-companies.tsx'), 'utf8');
+    expect(isClientFile(line), 'it must be a client component').toBe(true);
+    expect(line).toContain("useTranslations('admin.leave')");
+    // Plain rows and the action: no other function in what it is given.
+    expect(line).toContain('export type HalfDayCompany = { id: string; name: string; on: boolean };');
+    expect(line).toContain('export function HalfDayCompanies({ companies, saveAction }: { companies: HalfDayCompany[]; saveAction: SaveHalfDayCompanies })');
   });
 });
 

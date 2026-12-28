@@ -590,7 +590,7 @@ const MAX_SPLIT_HOPS = 64;
  * subject-scoped), so it can only ever name rows the caller could already see — and nothing is returned for a
  * row unless migration 0472 also answers for it (ownLeaveApprovalTrails).
  */
-async function splitRootsTx(tx: Tx, ctx: SessionContext, ids: readonly string[]): Promise<Map<string, string | null>> {
+export async function splitRootsTx(tx: Tx, ctx: SessionContext, ids: readonly string[]): Promise<Map<string, string | null>> {
   /** id → the row it was split from; null ⇒ split with no recorded lineage; absent ⇒ never split. */
   const parent = new Map<string, string | null>();
   const asked = new Set<string>();
@@ -706,6 +706,35 @@ async function currentPerDateOutcomes(
   return out;
 }
 
+/**
+ * The per-date outcome, as it stands now, of the applications (root rows) whose approval rejected a date; the others are
+ * absent. Read under the caller's own row security: the employee's history and HR's Application Status (40efe4ea) both ask
+ * here, so "Partially approved" is one rule.
+ */
+export async function applicationPerDateOutcomesTx(tx: Tx, ctx: SessionContext, applicationIds: readonly string[]): Promise<Map<string, OwnPerDateOutcome>> {
+  const outcomes = new Map<string, OwnPerDateOutcome>();
+  if (applicationIds.length === 0) return outcomes;
+  const events = await tx
+    .select({ id: domainEvent.aggregateId, outcome: sql<unknown>`${domainEvent.payload} -> 'perDateOutcome'` })
+    .from(domainEvent)
+    .where(
+      and(
+        eq(domainEvent.tenantId, ctx.tenantId),
+        eq(domainEvent.aggregateType, 'leave-request'),
+        eq(domainEvent.eventType, 'leave-request.approved'),
+        inArray(domainEvent.aggregateId, [...applicationIds]),
+        sql`${domainEvent.payload} -> 'perDateOutcome' IS NOT NULL`,
+      ),
+    )
+    .orderBy(asc(domainEvent.sequence));
+  for (const e of events) {
+    const parsed = parsePerDateOutcome(e.outcome);
+    if (parsed) outcomes.set(e.id, parsed); // newest wins
+  }
+  for (const [app, o] of await currentPerDateOutcomes(tx, ctx, outcomes)) outcomes.set(app, o);
+  return outcomes;
+}
+
 /** A `perDateOutcome` payload (core/leave.ts finalizePerDateIfComplete), shape-checked; null unless a date was rejected. */
 function parsePerDateOutcome(v: unknown): OwnPerDateOutcome | null {
   const o = typeof v === 'string' ? (() => { try { return JSON.parse(v) as unknown; } catch { return null; } })() : v;
@@ -812,27 +841,7 @@ export function ownLeaveApprovalTrails(
       else if (root != null && answered.has(root)) applicationOf.set(id, root);
     }
     const applicationIds = [...new Set(applicationOf.values())];
-    const outcomes = new Map<string, OwnPerDateOutcome>();
-    if (applicationIds.length > 0) {
-      const events = await tx
-        .select({ id: domainEvent.aggregateId, outcome: sql<unknown>`${domainEvent.payload} -> 'perDateOutcome'` })
-        .from(domainEvent)
-        .where(
-          and(
-            eq(domainEvent.tenantId, ctx.tenantId),
-            eq(domainEvent.aggregateType, 'leave-request'),
-            eq(domainEvent.eventType, 'leave-request.approved'),
-            inArray(domainEvent.aggregateId, applicationIds),
-            sql`${domainEvent.payload} -> 'perDateOutcome' IS NOT NULL`,
-          ),
-        )
-        .orderBy(asc(domainEvent.sequence));
-      for (const e of events) {
-        const parsed = parsePerDateOutcome(e.outcome);
-        if (parsed) outcomes.set(e.id, parsed); // newest wins
-      }
-      for (const [app, o] of await currentPerDateOutcomes(tx, ctx, outcomes)) outcomes.set(app, o);
-    }
+    const outcomes = await applicationPerDateOutcomesTx(tx, ctx, applicationIds);
     const submitted = new Map<string, Date>();
     if (splitRootIds.length > 0) {
       const rootRows = await tx
@@ -923,35 +932,38 @@ export function ownLeaveRejections(
   ctx: SessionContext,
   leaveRequestIds: readonly string[],
 ): Promise<Map<string, OwnRejection>> {
+  return withTenant(ctx, (tx) => leaveRejectionsTx(tx, leaveRequestIds));
+}
+
+/** The same reasons inside the caller's transaction, under the caller's own row security (40efe4ea). */
+export async function leaveRejectionsTx(tx: Tx, leaveRequestIds: readonly string[]): Promise<Map<string, OwnRejection>> {
   const ids = uuidList(leaveRequestIds);
-  return withTenant(ctx, async (tx) => {
-    const out = new Map<string, OwnRejection>();
-    if (ids.length === 0) return out;
-    const rows = await tx
-      .select({
-        aggregateId: domainEvent.aggregateId,
-        reason: sql<string | null>`${domainEvent.payload} ->> 'rejectReason'`,
-        perDate: sql<unknown>`${domainEvent.payload} -> 'perDate'`,
-        sequence: domainEvent.sequence,
-      })
-      .from(domainEvent)
-      .where(
-        and(
-          eq(domainEvent.aggregateType, 'leave-request'),
-          eq(domainEvent.eventType, 'leave-request.rejected'),
-          inArray(domainEvent.aggregateId, ids),
-          isNotNull(domainEvent.payload),
-        ),
-      )
-      .orderBy(domainEvent.sequence);
-    for (const r of rows) {
-      const perDate = typeof r.perDate === 'string' ? (() => { try { return JSON.parse(r.perDate as string) as unknown; } catch { return null; } })() : r.perDate;
-      const dates = parseDateReasons(perDate, 'rejectReason');
-      const reason = dates.length > 0 ? null : r.reason?.trim() || null;
-      if (reason || dates.length > 0) out.set(r.aggregateId, { reason, dates });
-    }
-    return out;
-  });
+  const out = new Map<string, OwnRejection>();
+  if (ids.length === 0) return out;
+  const rows = await tx
+    .select({
+      aggregateId: domainEvent.aggregateId,
+      reason: sql<string | null>`${domainEvent.payload} ->> 'rejectReason'`,
+      perDate: sql<unknown>`${domainEvent.payload} -> 'perDate'`,
+      sequence: domainEvent.sequence,
+    })
+    .from(domainEvent)
+    .where(
+      and(
+        eq(domainEvent.aggregateType, 'leave-request'),
+        eq(domainEvent.eventType, 'leave-request.rejected'),
+        inArray(domainEvent.aggregateId, ids),
+        isNotNull(domainEvent.payload),
+      ),
+    )
+    .orderBy(domainEvent.sequence);
+  for (const r of rows) {
+    const perDate = typeof r.perDate === 'string' ? (() => { try { return JSON.parse(r.perDate as string) as unknown; } catch { return null; } })() : r.perDate;
+    const dates = parseDateReasons(perDate, 'rejectReason');
+    const reason = dates.length > 0 ? null : r.reason?.trim() || null;
+    if (reason || dates.length > 0) out.set(r.aggregateId, { reason, dates });
+  }
+  return out;
 }
 
 /** The whole-request reject reasons only (a per-date rejection has none — see ownLeaveRejections). */

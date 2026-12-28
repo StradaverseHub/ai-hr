@@ -281,7 +281,7 @@ export function reviewProbationLetterPersonnel(ctx:SessionContext,input:{caseId:
  input=z.object({...completionInput.shape,ids:z.array(z.uuid()).min(1).max(200).refine(ids=>new Set(ids).size===ids.length),action:z.enum(['push','keep'])}).strict().parse(input);
  return withScopedLifecycleTenant(ctx,async tx=>{
   const[row]=await tx.execute<{data:{employmentId:string;proposals:{id:string;field:string;before:string;after:string}[]}}>(sql`select app.probation_letter_personnel_review_claim(${input.caseId}::uuid,${input.partId}::uuid,${input.revision},${json(input.ids)}::jsonb,${input.action}) as data`);
-  if(input.action==='push'&&row.data.proposals.some(proposal=>!v9PersonnelWritableKeys.includes(proposal.field)))throw new ProbationError('invalid','This field needs a mapping review in Personnel Management before it can be applied.');
+  if(input.action==='push'&&row.data.proposals.some(proposal=>!v9PersonnelWritableKeys.includes(proposal.field)))throw new ProbationError('invalid','This field needs a mapping review in Employee Management before it can be applied.');
   const decisions:{id:string;status:'pushed'|'conflict'|'rejected'}[]=[];
   for(const proposal of row.data.proposals)decisions.push({id:proposal.id,status:input.action==='keep'?'rejected':await pushV9PersonnelTx(tx,ctx,{employmentId:row.data.employmentId,field:proposal.field,before:proposal.before,after:proposal.after})});
   await tx.execute(sql`select app.probation_letter_personnel_review_finish(${input.caseId}::uuid,${input.partId}::uuid,${input.revision},${json(decisions)}::jsonb)`);

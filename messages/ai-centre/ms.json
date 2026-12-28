@@ -758,9 +758,7 @@
           "pass": "Tiada orang lain yang boleh anda lihat bercuti pada tarikh ini.",
           "fail": "Liputan pasukan di bawah tahap minimum.",
           "unusual": "Ada orang lain yang boleh anda lihat bercuti pada sebahagian tarikh ini.",
-          "missing": "Siapa lagi yang bercuti tidak dapat dibaca.",
-          "passMinimum": "Sekurang-kurangnya {minimum} orang daripada pasukan kekal hadir pada setiap hari permohonan ini.",
-          "failMinimum": "Meluluskan permohonan ini akan menyebabkan kurang daripada {minimum} orang daripada pasukan hadir pada {count} hari: {days}."
+          "missing": "Siapa lagi yang bercuti tidak dapat dibaca."
         },
         "policy_limits": {
           "pass": "Peraturan dokumen dan tarikh bagi jenis cuti ini dipenuhi.",
@@ -781,9 +779,7 @@
         "passing": "Lulus setiap semakan ({count})",
         "help": "Hanya menunjukkan permohonan yang lulus setiap semakan. Pilih permohonan itu, kemudian luluskan atau tolak dengan pengesahan. Tiada apa yang diluluskan secara automatik."
       },
-      "openOne": "Tunjukkan cadangan",
-      "teamDay": "{date} ({present} hadir)",
-      "teamMoreDays": "{count} hari lagi"
+      "openOne": "Tunjukkan cadangan"
     },
     "digest": {
       "title": "Hari anda",
@@ -2685,9 +2681,7 @@
             "balance": "Baki cuti",
             "own_credit_history": "Permohonan Kredit Ganti saya",
             "requests_to_decide": "Cuti untuk diluluskan",
-            "team_away": "Siapa yang bercuti",
-            "team_minimums": "Bilangan minimum orang hadir",
-            "team_presence_for_request": "Kehadiran pasukan bagi satu permohonan cuti"
+            "team_away": "Siapa yang bercuti"
           },
           "lifecycle": {
             "my_work": "Tugas kemasukan dan keluar saya",

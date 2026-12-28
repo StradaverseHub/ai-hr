@@ -3,7 +3,7 @@
  * employee: a Selected Employee, the head of the department or business unit, or a superior in another group company.
  * Migration 10420; docs/adr/2026-12-22-leave-approver-turn-access.md. Since 10430 also a stand-in: they decide a request
  * they already read, and see and decide what waits for the person they stand in for: every cancellation, and the requests
- * at a head's or a manager's manager's level (docs/adr/2026-12-22-leave-stand-in-final-decision.md).
+ * at a head's level or at the level of a superior above the first (docs/adr/2026-12-22-leave-stand-in-final-decision.md).
  *
  * Two things live here and nowhere else:
  *  - the READS of what waits for that approver, with the approved fields only (name, Employee ID, company, dates, days,

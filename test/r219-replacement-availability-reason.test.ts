@@ -252,7 +252,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
       const ns = at(catalogue(loc), 'replacementRequest');
       const keys = [
         // The service's reasons and the credit screen's own (c507f512 revision 5: no Replacement Leave type).
-        ...Object.values(REPLACEMENT_NOTICE_COPY).flatMap((c) => [c.title, c.body, ...(c.bodyAdmin ? [c.bodyAdmin] : [])]),
+        ...Object.values(REPLACEMENT_NOTICE_COPY).flatMap((c) => [c.title, c.body, c.bodyManage, c.titleAdmin, c.bodyAdmin]).filter((k): k is string => !!k),
         REPLACEMENT_CONSENT_NOTICE.title,
         REPLACEMENT_CONSENT_NOTICE.body,
         REPLACEMENT_CONSENT_NOTICE.bodyAdmin,
@@ -262,19 +262,14 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     });
   }
 
-  it('the reasons about a PERSON carry an admin wording; the ones about the account do not', () => {
-    // Not decoration: "you are outside the criteria" and "this employee is outside the criteria" are the
-    // same fact with different subjects, and HR reading about somebody else must not be told the first.
-    // Where the cause is the account or the company, ONE sentence serves both audiences and a second key
-    // would only be a second thing to keep in step.
-    expect(REPLACEMENT_UNAVAILABLE_COPY.not_eligible.bodyAdmin).toBeTruthy();
-    expect(REPLACEMENT_UNAVAILABLE_COPY.first_schedule_protected.bodyAdmin).toBeTruthy();
-    expect(REPLACEMENT_UNAVAILABLE_COPY.hr_check_needed.bodyAdmin).toBeTruthy(); // cc6006e7: only HR is told what is missing
-    expect(REPLACEMENT_UNAVAILABLE_COPY.not_claimable.bodyAdmin).toBeTruthy(); // b0cdd1da: only HR is told which page decides
-    expect(REPLACEMENT_UNAVAILABLE_COPY.module_off.bodyAdmin).toBeUndefined();
-    expect(REPLACEMENT_UNAVAILABLE_COPY.not_enabled.bodyAdmin).toBeUndefined();
-    expect(REPLACEMENT_UNAVAILABLE_COPY.employee_requests_off.bodyAdmin).toBeUndefined();
-    expect(REPLACEMENT_UNAVAILABLE_COPY.no_employment.bodyAdmin).toBeUndefined();
+  it('every reason has HR’s own wording, and only a setting of Replacement Credit Configuration has one for who can change it', () => {
+    // UPDATED BY 2af612d5. The causes about the account or the company used to say one sentence to both, which sent an employee to
+    // a settings page they cannot open. The employee now reads what to do, so each cause carries HR's wording beside it.
+    for (const [reason, copy] of Object.entries(REPLACEMENT_UNAVAILABLE_COPY)) {
+      expect(copy.bodyAdmin, reason).toBeTruthy();
+      expect(copy.bodyAdmin, reason).not.toBe(copy.body);
+    }
+    expect(Object.entries(REPLACEMENT_NOTICE_COPY).filter(([, copy]) => copy.bodyManage).map(([reason]) => reason).sort()).toEqual(['employee_requests_off', 'not_eligible', 'not_enabled']);
   });
 });
 
@@ -285,7 +280,7 @@ describe('r219: the employee and the admin looking that employee up are told the
 
   it('the employee page renders the notice for the SELF audience', () => {
     const src = read(EMPLOYEE_PAGE);
-    expect(src).toContain('<ReplacementAvailabilityNotice availability={notice} audience="self" />');
+    expect(src).toMatch(/<ReplacementAvailabilityNotice\s+availability=\{notice\}\s+audience="self"/);
     expect(read('app/leave/page.tsx')).not.toContain('ReplacementAvailabilityNotice');
     // …and the button gate is untouched: this item ADDED an explanation, it did not change who may submit.
     //
@@ -296,7 +291,9 @@ describe('r219: the employee and the admin looking that employee up are told the
     // Replacement Leave type". That is r219's own model of such a tenant, applied to the button as well as
     // to the notice — see the page comment at the guard.
     // UPDATED BY c507f512 revision 5: an administrator asks for their own work too, so `ess` is gone from the condition.
-    expect(src).toContain('{request?.availability.allowed && replacementType != null && (');
+    // 2af612d5 gave the condition a name, because the empty list's hint asks it too.
+    expect(src).toContain('const mayApply = request?.availability.allowed && replacementType != null;');
+    expect(src).toMatch(/\{mayApply && \(\s+<ReplacementLeaveRequestDialog/);
   });
 
   it("the admin's Employee Balances page renders it for the ADMIN audience, about the selected employee", () => {

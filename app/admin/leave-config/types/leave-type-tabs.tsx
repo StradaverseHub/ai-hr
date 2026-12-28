@@ -31,7 +31,9 @@ import {
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveTypeWorkflow } from './approval-workflow-field';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
+import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { ResignationPayItemsCard, UnpaidLeaveCard } from './payroll-impact-items';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
@@ -50,7 +52,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  *   2 eligibility  who may take it at all        (F13)
  *   3 entitlement  how many days, and who gets which table (F9 F10 F11 F12 F20 F21 F22)
  *   4 application  what an application must satisfy (F14–F19 F23 F24 F25 F29)
- *   5 approvers    who approves it               (F7, moved out of General setting)
+ *   5 approvers    Approval: the workflow it follows (ba72bef2), and per-date approval (F7, moved out of General setting)
  *
  * ⚠️ THE STORAGE-KEY RULE, AND WHY IT HAS A TEST OF ITS OWN.
  * The tab keys must NEVER be named `approval`, `display` or `calculation`. Those are the RETIRED
@@ -84,7 +86,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * one scrolling page: their sections one below the other under plain headings, one Save bar per tab that saves every
  * changed card on the tab in one transaction (all or nothing, the failing card outlined), and the unsaved / failed dots
  * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible,
- * Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
+ * Approval ("Who approves it" until ba72bef2). Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
  * forward and the tables were here too). 565e61c4: the application rules, each folded, stood below them and are a tab of
  * their own now, Application Rules, with its own Save. The Leave Cycle and the rule sections MOVED from Leave Type to
  * Leave Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No
@@ -167,6 +169,8 @@ export type LeaveTypeTabsData = {
   minDaysPerApplication?: number | null;
   /** 0a9934e0 stage 1 — the type has applications, so the counting choice is shown read-only. */
   hasApplications?: boolean;
+  /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off). */
+  halfShiftFullDeduction?: boolean;
   perDateApproval: boolean;
   duplicateApplicationPolicy: string | null;
   overrideRules: { trigger: string; action: string; enabled: boolean }[] | null;
@@ -259,9 +263,12 @@ export function LeaveTypeTabs({
   orgInactiveLabels,
   balanceSourceOptions,
   accrualPointer,
-  approvalReadoutSection,
+  approvalWorkflow,
+  checkWorkflowAction,
   openTab,
   view,
+  halfDayCompanies,
+  saveHalfDayCompaniesAction,
   payItems = NO_PAY_ITEMS,
   isAnnualLeave = false,
   replacement = null,
@@ -291,12 +298,16 @@ export function LeaveTypeTabs({
   openTab?: LeaveWorkspaceSection;
   /**
    * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
-   * the leave type, Who is eligible and Who approves it; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
+   * the leave type, Who is eligible and Approval; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
    * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
    * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
    * own tests mount it that way).
    */
   view?: LeaveWorkspaceView;
+  /** a708233b — Half-day deduction, the company setting under the half-day shift box: every company this administrator
+   *  manages and whether it is on there (the `application` view reads them), and the action that saves the whole choice. */
+  halfDayCompanies?: HalfDayCompany[];
+  saveHalfDayCompaniesAction?: SaveHalfDayCompanies;
   /** d5444f97 — the Payroll Impact tab's pay items: what is saved on this leave type and what may be chosen
    *  (core/leave-unpaid-pay-item.ts). Read only where that tab is drawn. */
   payItems?: LeaveTypePayItems;
@@ -318,15 +329,11 @@ export function LeaveTypeTabs({
    *  r281 (09386e29) — the pointer's target moved again, to the tool's own fly-out row and page; the page
    *  resolves it through the map, so nothing here names an address. */
   accrualPointer?: ReactNode;
-  /**
-   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type and
-   * its ordered steps, per company. Server-composed, because it resolves through `decideApproval` — THE matcher — over a rule set
-   * this page reads ONCE, and a client-side copy of that ranking is the drift IA §2.3 forbids.
-   * READ-ONLY by design (IA §2.2): `e4238594` removed a per-leave-type Approval Workflow EDITOR from
-   * this exact panel as a duplicate of the Approval screen's, and this is the answer that sub-step
-   * never gave, not the sub-step coming back.
-   */
-  approvalReadoutSection?: ReactNode;
+  /** ba72bef2 — the Approval section's one field, decided on the server: the workflows this leave type can choose, the one it
+   *  chose, and whether this administrator may change it. Null on the tabs that do not draw the section. */
+  approvalWorkflow?: ApprovalWorkflowFieldData | null;
+  /** ba72bef2 — what a new choice would change, asked before it is saved (leave-type-check-actions.ts). */
+  checkWorkflowAction?: CheckLeaveTypeWorkflow;
   /**
    * b3a88b4c — Replacement Leave on an account with Replacement Credit: the "Follow RL Credit" box, and which of the type's
    * own settings still have something to show. Its days come from credits, so without an entitlement table the earning
@@ -381,6 +388,7 @@ export function LeaveTypeTabs({
     counting,
     minDaysPerApplication = null,
     hasApplications = false,
+    halfShiftFullDeduction = false,
     perDateApproval,
     duplicateApplicationPolicy,
     overrideRules,
@@ -427,11 +435,17 @@ export function LeaveTypeTabs({
     ...(overridesOn === 0 ? [] : [tTabs('step1Layout.overridesOn', { count: overridesOn })]),
   ].join(' · ');
   const allowedHalves = (['half_day_am', 'half_day_pm'] as const).filter((d) => durations?.includes(d));
+  // c3d7050f: the half-day shift rule is about days a leave type counts by the work schedule. Read from the SAVED choice, as
+  // the service does, not from the one being picked above it. A type that counts calendar days keeps a stored tick, unused.
+  const halfShiftApplies = counting === 'working_days';
   const allowedDurationsSummary = [
-    t('duration_full_day'),
-    ...(allowedHalves.length === 2 ? [tTabs('review.row.halfDay')] : allowedHalves.map((d) => t(`duration_${d}`))),
-    ...(durations?.includes('hourly') ? [t('duration_hourly')] : []),
-  ].join(', ');
+    [
+      t('duration_full_day'),
+      ...(allowedHalves.length === 2 ? [tTabs('review.row.halfDay')] : allowedHalves.map((d) => t(`duration_${d}`))),
+      ...(durations?.includes('hourly') ? [t('duration_hourly')] : []),
+    ].join(', '),
+    ...(halfShiftApplies && halfShiftFullDeduction ? [t('halfShiftSummary')] : []),
+  ].join(' · ');
   const documentSummary = !requiresDocument
     ? tTabs('review.notRequired')
     : mandatoryAfterDays == null
@@ -626,7 +640,7 @@ export function LeaveTypeTabs({
           stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
       <TabSaveScope value={saveScope}>
       <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who is eligible, Who approves it ── */}
+        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who is eligible, Approval ── */}
         {typeTabDrawn && (
         <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">
         <div className="space-y-4">
@@ -791,7 +805,7 @@ export function LeaveTypeTabs({
           </section>
         )}
 
-        {/* ── TAB 5 · Who approves it ────────────────────────────────────────────────────────────── */}
+        {/* ── TAB 5 · Approval ───────────────────────────────────────────────────────────────────── */}
         {drawn('approvers') && (
           <section data-step-section="approvers" id={sectionId('approvers')} className="scroll-mt-2">
           <Card>
@@ -802,20 +816,24 @@ export function LeaveTypeTabs({
               </CardTitle>
             </CardHeader>
             <CardContent id={`tab-approvers-${id}`} className="space-y-4">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
-              {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
-                  its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
-                  which chain reaches this leave type, where it came from, its ordered steps, and
-                  how many other rules can route a particular employee elsewhere.
-                  READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
-                  to. It sits FIRST because it is the question the tab is named after; the per-date
-                  switch below is a property of the leave type, not of the chain. */}
-              {approvalReadoutSection}
+              {/* ba72bef2 — one field that can only choose. It replaces the read-out of every company's steps, the priority rules
+                  editor and the card that moved the assignments to it. Keyed on the stored choice, so a saved one starts clean. */}
+              {approvalWorkflow && checkWorkflowAction ? (
+                <ApprovalWorkflowField
+                  key={approvalWorkflow.chosen?.id ?? ''}
+                  id={id}
+                  name={name}
+                  data={approvalWorkflow}
+                  action={updateTypeAction}
+                  check={checkWorkflowAction}
+                />
+              ) : null}
               {/* F7 — per-date (partial) approval. IT ARRIVES HERE FROM *General setting*, where it sat
                   four steps from anything else about approval, and it is genuinely a property of the
                   leave type. Same form, same `partialApproval=1` marker, same column. The old screen
-                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
-              <div className="space-y-1.5">
+                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places.
+                  ba72bef2 (D4) — below the workflow, and saved on its own as before. */}
+              <div className="space-y-1.5 border-t border-border pt-4">
                 <span className="text-sm font-medium text-foreground">{t('partialApprovalSectionTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
@@ -1294,7 +1312,30 @@ export function LeaveTypeTabs({
                       {t(`duration_${d}`)}
                     </label>
                   ))}
+                  {/* c3d7050f: what a full day on a half-day shift deducts. `halfShift=1`, its own marker inside this card's form:
+                      greyed out, neither the marker nor the box is sent, so saving the card keeps what is stored. */}
+                  <div data-testid="half-shift-deduction" className="space-y-2 border-t border-border pt-3">
+                    {halfShiftApplies && <input type="hidden" name="halfShift" value="1" />}
+                    <label className={cn('flex items-center gap-2 text-xs font-semibold', halfShiftApplies ? 'text-foreground' : 'text-muted-foreground')}>
+                      <input
+                        type="checkbox"
+                        name="halfShiftFullDeduction"
+                        defaultChecked={halfShiftFullDeduction}
+                        disabled={!halfShiftApplies}
+                        aria-describedby={`half-shift-help-${id}`}
+                        className="size-3.5 shrink-0 rounded border-border"
+                      />
+                      {t('halfShiftLabel')}
+                    </label>
+                    <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
+                      {t(halfShiftApplies ? 'halfShiftHelp' : 'halfShiftNotNeeded')}
+                    </p>
+                  </div>
                 </TabCardForm>
+                {/* a708233b: the company setting stands outside the card's form: it saves by itself, for every leave type. */}
+                {halfDayCompanies && saveHalfDayCompaniesAction && (
+                  <HalfDayCompanies companies={halfDayCompanies} saveAction={saveHalfDayCompaniesAction} />
+                )}
               </Step1Fold>
 
               {/* F15 — supporting document. `document=1`. */}

@@ -211,13 +211,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       'generate',
       'earnedAccrual',
       'approval',
-      'companyRules',
-      // r281 (a73d1e14) — `specialSetting` is LAST, because its ROW is last. It sits after the Employee
-      // Leave Inquiry row in the fly-out, which is not a group here (its destination is not a Leave
-      // Config page), so the two orders still agree — the agreement below is over the rows whose
-      // destinations live under the module, and this is the last of those.
-      'specialSetting',
-      // f03e1456 — Leave Reasons, after Special Setting as its row (a Leave > Settings card) is.
+      // a708233b — `companyRules` and `specialSetting` stood here; their two rows are gone, and so are the groups.
+      // f03e1456 — Leave Reasons, after Approval Workflow as its row (a Leave > Settings card) is.
       'leaveReasons',
       // 75bdb706 — Replacement Credit Configuration, because its row (a Leave > Settings card) follows Leave Reasons.
       'replacementCreditConfig',
@@ -247,7 +242,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     // 864b2f2d — one screen, so no tab row is drawn for it: the balance import is a button at its top.
     expect(byGroup.adjustments).toEqual<LeaveConfigScreenId[]>(['adjustments']);
     // 3f15ffdb (r362) — one screen, so no tab row is drawn for it (the Balance Health / earned-accrual
-    // / Special Setting shape). A SECOND TAB of `adjustments` would have been the wrong shape.
+    // shape). A SECOND TAB of `adjustments` would have been the wrong shape.
     expect(byGroup.leaveDataImport).toEqual<LeaveConfigScreenId[]>(['leaveDataImport']);
     // db55d08a (r369) — one screen, so no tab row is drawn for it. A SECOND TAB of `leaveHistoryImport`
     // would have been the wrong shape, for the reason given at that entry above.
@@ -269,11 +264,10 @@ describe('a6fe37fc — the leave configuration map', () => {
     // wrong shape and is the whole point of the item: it would put the two operations back on one screen.
     expect(byGroup.earnedAccrual).toEqual<LeaveConfigScreenId[]>(['earnedAccrual']);
     expect(byGroup.approval).toEqual<LeaveConfigScreenId[]>(['approvalChain']);
-    expect(byGroup.companyRules).toEqual<LeaveConfigScreenId[]>(['companyRules']);
-    // r281 — one screen, so no tab row is drawn. The reporter's sketch nests Half Day Deduction under
-    // Special Setting; the rail is two levels, so the row IS Special Setting and the setting is its page.
-    // A SECOND special setting later becomes a second item here and the strip appears by itself.
-    expect(byGroup.specialSetting).toEqual<LeaveConfigScreenId[]>(['specialSetting']);
+    // a708233b — Company Rules and Special Setting are gone: neither address is a screen of any group.
+    const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).not.toContain('/admin/leave-config/company-rules');
+    expect(hrefs).not.toContain('/admin/leave-config/special-setting');
     // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
     expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
     // f03e1456 — one screen, so no tab row is drawn.

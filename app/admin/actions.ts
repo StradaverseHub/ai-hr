@@ -129,7 +129,6 @@ import {
 import { withQueryParam, workLocationsReturnTo } from '@/lib/return-to';
 import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@/core/read';
 import { requireAdmin } from '@/lib/authz';
-import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import { LeavePayItemError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
@@ -140,8 +139,7 @@ import {
 } from '@/core/benefit-scheme';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, ReplacementLeaveLinkError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { OverlappingEntitlementSelectionError, ReplacementLeaveLinkError } from '@/packs/leave/service';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -163,11 +161,9 @@ import { packFor } from '@/localization/registry';
 // app/admin/leave-approval/actions.ts share ONE okEntitlements (a 'use server' file can only export
 // async functions, so these helpers could never be exported from here).
 import {
-  COMPANY_RULES,
   ENTITLEMENTS,
   GENERATE,
   ORGANIZATION,
-  SPECIAL_SETTING,
   SYSTEM_LABELS,
   fail,
   failCompany,
@@ -185,7 +181,8 @@ import {
 } from './_redirects';
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
-import { followRefusalText, leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
+import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
+import { followRefusalText, leaveTypeRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -1186,24 +1183,22 @@ export async function runEarnedAccrualAction(
  * "applies nowhere", the same thing every box unticked meant before. That is why there is no guard
  * rejecting an empty post — treating empty as "nothing to do" would make it impossible to turn the last
  * company off, which is exactly the state the old per-row UI could reach trivially.
+ *
+ * a708233b — it answers with a value: the Change dialog in Allowed durations (types/half-day-companies.tsx) stays where it
+ * is, shows a refusal in place, and draws the page below the frame again after a save. The companies it may change are
+ * still decided in the core write alone (`app.is_admin_for`): a company the caller does not manage is neither switched on
+ * by naming it nor switched off by leaving it out.
  */
-export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData) {
-  const s = await getSession();
+export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = await requireAdmin();
   try {
     await setLeaveHalfDayFullDeductionCompanies(s, {
       companyIds: formData.getAll('companyIds').map(String).filter(Boolean),
     });
   } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO WHERE THE CARD IS, not to the leave type screen. This is a
-    // COMPANY decision that used to be drawn once per leave type on the Leave types page; returning to
-    // ENTITLEMENTS would drop the administrator on a screen that no longer shows the setting they just
-    // changed — and, on the error path, would show a message about a form they can no longer see.
-    // r281 (a73d1e14) — SPECIAL_SETTING, not COMPANY_RULES. The card moved to a heading of its own (the
-    // reporter's "Special Setting" row) and the return address moves WITH it, for exactly the reason it
-    // moved off ENTITLEMENTS in the first place.
-    fail(SPECIAL_SETTING, e);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
-  ok(SPECIAL_SETTING);
+  return { ok: true };
 }
 
 // b1b81a08 — createJobGradeAction / updateJobGradeAction / archiveJobGradeAction / deleteJobGradeAction and
@@ -1501,8 +1496,12 @@ export async function openLeaveYearAction(formData: FormData) {
     const pickPopulation = targetMode === 'individual' ? await listEmployeePickOptions(s) : [];
     // The run itself happens in the background (core/leave-cohort-worker.ts runs `runLeaveGeneration`'s phases in
     // batches of employees); this request only checks authority and enqueues. The page follows the job.
+    // 790f6fbc — the form posts a month only while a leave type in the run uses Monthly Accrual. Anything that is posted is
+    // checked by the service, whatever the screen offered.
+    const untilMonth = String(formData.get('untilMonth') ?? '').trim();
     const request: LeaveGenerationRequest = {
       year,
+      ...(untilMonth ? { untilMonth: Number(untilMonth) } : {}),
       // Empty ⇒ every type this sweep grants, exactly as the bare button did.
       leaveTypeIds: formData.getAll('leaveTypeIds').map(String).filter(Boolean),
       targetMode,
@@ -2003,6 +2002,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   const durations = touchDurations
     ? (fd.getAll('duration').map(String) as LeaveDurationType[])
     : undefined;
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" shares the Allowed durations card but has a marker of its own,
+  // `halfShift=1`, because the box is greyed out for a leave type that counts calendar days: the marker is then not sent, and
+  // saving the card's other boxes keeps the stored choice. A page opened before the box existed sends neither.
+  const halfShiftFields: { halfShiftFullDeduction?: boolean } =
+    fd.get('halfShift') === '1' ? { halfShiftFullDeduction: fd.get('halfShiftFullDeduction') === 'on' } : {};
+  // ba72bef2: the Approval Workflow card posts `approvalWorkflow=1` and the chosen workflow's id, blank for no choice. Whatever
+  // was posted goes to the service as it came: it takes nothing but the id of an available workflow of this account.
+  const approvalWorkflowFields: { approvalTemplateId?: string | null } =
+    fd.get('approvalWorkflow') === '1' ? { approvalTemplateId: String(fd.get('approvalTemplateId') ?? '').trim() || null } : {};
   // Supporting-document config: the document sub-form posts `document=1` (marker) so a rename / eligibility
   // / durations edit that omits it leaves the doc columns untouched (same tri-state guard).
   const touchDocument = fd.get('document') === '1';
@@ -2340,6 +2348,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       eligibility,
       probationEligibility,
       durations,
+      ...halfShiftFields,
+      ...approvalWorkflowFields,
       ...docFields,
       ...payrollFields,
       ...requestRuleFields,
@@ -2394,6 +2404,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
       const payroll = await getTranslations('payrollLeaveFollowup');
       failEntitlements(new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')), leaveTypeId);
     }
+    if (e instanceof LeaveTypeWorkflowError) failEntitlements(new Error(await workflowRefusalText(e)), leaveTypeId);
     const raw = e instanceof Error ? e.message : String(e);
     if (raw.startsWith('Failed query:')) {
       console.error('updateLeaveTypeAction — database error while saving a leave type:', e);
@@ -2414,9 +2425,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
  *
  * The tab's save bar sends every card the administrator changed, in screen order, exactly as each card's form would
- * have posted it (the approval rules editor sends its list and the versions it loaded). Each card is read by the
- * same translation its own action uses (`leaveTypeUpdateFromForm` / `leaveTypeRulesFromForm`), and
- * core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
+ * have posted it. Each card is read by the same translation its own action uses (`leaveTypeUpdateFromForm` /
+ * `leaveTypeRulesFromForm`), and core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
  * and if any card is refused nothing on the tab is saved. Cards nobody changed are not sent, so nothing of theirs is
  * written.
  *
@@ -2424,10 +2434,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
-export type LeaveTypeTabCard =
-  | { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] }
-  | { kind: 'approvalRules'; rules: unknown; basis: { lineageId: string; version: number }[] };
-export type LeaveTypeTabCardError = { index: number; error: string; code?: string; row?: number | null };
+export type LeaveTypeTabCard = { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] };
+export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
 export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
@@ -2436,10 +2444,6 @@ const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
 /** One card as the service command it asks for; null when the request is not something a card can post. */
 function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): LeaveTypeTabCommand | null {
   if (!card || typeof card !== 'object') return null;
-  if (card.kind === 'approvalRules') {
-    const basis = Array.isArray(card.basis) ? card.basis.map((b) => ({ lineageId: String(b?.lineageId), version: Number(b?.version) })) : [];
-    return { kind: 'approvalRules', rules: card.rules, basis };
-  }
   if (!Array.isArray(card.entries) || card.entries.length > LEAVE_TYPE_TAB_MAX_FIELDS) return null;
   const form = new FormData();
   for (const entry of card.entries) {
@@ -2508,10 +2512,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   }
   if (!outcome.ok) {
     // Each refusal worded as the card's own Save worded it (updateLeaveTypeAction, setLeaveTypeRulesAction,
-    // setLeaveTypeDefaultTemplateAction, saveLeaveTypeApprovalRulesAction), on the card that was refused.
+    // setLeaveTypeDefaultTemplateAction), on the card that was refused.
     const payroll = await getTranslations('payrollLeaveFollowup');
     const leave = await getTranslations('admin.leave');
-    const rules = await getTranslations('leaveApprovalRules.errors');
     const selection = await getTranslations('admin.entitlementSelection');
     const payItems = await getTranslations('admin.leaveConfigTypes.payrollItems');
     const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
@@ -2529,6 +2532,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };
       }
+      // ba72bef2 — the chosen approval workflow, refused with the reason.
+      if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.
       if (e instanceof LeavePayItemError) {
         const words = e.problems.map(({ use, reason, item }) =>
@@ -2539,11 +2544,6 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
         return { index, error: words.join(' '), code: 'payItem' };
       }
       if (e instanceof NotAnnualLeaveError) return { index, error: payItems('annualOnly'), code: 'payItem' };
-      if (commands[index]?.kind === 'approvalRules') {
-        if (e instanceof LeaveRuleError) return { index, error: rules(e.code, { row: e.row ?? 0 }), code: e.code, row: e.row };
-        console.error('saveLeaveTypeTabAction — approval rules card failed:', e);
-        return { index, error: rules('failed'), code: 'failed', row: null };
-      }
       if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
         return { index, error: payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed') };
       }
@@ -2688,42 +2688,6 @@ export async function closeReplacementLeaveYearAction() {
   }
   revalidatePath(TOIL_POLICY);
   redirect(`${TOIL_POLICY}?job=${job!.id}`);
-}
-
-// ADR-0069 — upsert one company's leave encashment policy (Company Leave Settings -> Encashment Policy).
-// Checkboxes ⇒ presence test.
-export async function setLeaveEncashmentPolicyAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setEncashmentPolicy(s, {
-      companyId: String(fd.get('companyId') ?? ''),
-      enabled: fd.get('enabled') === 'on',
-      autoFreeze: fd.get('autoFreeze') === 'on',
-    });
-  } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO COMPANY RULES. The encashment policy was on Payroll impact
-    // and is on Company rules now (IA §2.0.3, F40); returning to the leave TYPE screen would leave the
-    // administrator looking at a list that does not contain what they just saved.
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
-}
-
-/** Owner decision 12 November 2026 — one company's "minimum people present" for the leave recommendation, from Company
- *  rules. The service authorizes (administrator of that company), changes the value and records the audit event in one
- *  transaction; an empty box clears the minimum. A refusal returns to the same screen in the reader's language. */
-export async function setLeaveTeamMinimumAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setLeaveTeamMinimum(s, { companyId: fd.get('companyId'), minimum: fd.get('minimum') ?? '' });
-  } catch (e) {
-    if (e instanceof LeaveTeamMinimumError) {
-      const t = await getTranslations('admin.leaveConfigCompanyRules.teamMinimum.error');
-      fail(COMPANY_RULES, new Error(t(e.code)));
-    }
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
 }
 
 // ADR-0032 C7 — upsert one company's attendance policy (the no-roster default schedule).

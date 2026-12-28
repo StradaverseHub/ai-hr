@@ -31,6 +31,7 @@ import type { SelectionFilterField } from '@/components/employee-selection-drawe
 import { useCreditHours } from '@/components/leave/credit-hours';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDayAndMonth } from '@/lib/hr-date';
+import { REPLACEMENT_REQUEST_SECTION_ID } from '@/lib/replacement-availability';
 import { isRealMonthDay } from '@/lib/replacement-credit-expiry';
 import {
   REPLACEMENT_CREDIT_SECTIONS,
@@ -214,6 +215,11 @@ function Sections({
   const changed = countReplacementCreditChanges(draft, saved.draft);
   // The heading's company list asks before it leaves unsaved changes behind.
   useEffect(() => onUnsaved(changed), [changed, onUnsaved]);
+  // 2af612d5 — a link names the section it opens. The page arrives in pieces, so the browser looks for the section before
+  // it is here and stays at the top.
+  useEffect(() => {
+    if (window.location.hash === `#${REPLACEMENT_REQUEST_SECTION_ID}`) document.getElementById(REPLACEMENT_REQUEST_SECTION_ID)?.scrollIntoView();
+  }, []);
 
   const set = <K extends ReplacementCreditSettingName>(name: K, value: ReplacementCreditDraft[K]) => {
     setDraft((d) => ({

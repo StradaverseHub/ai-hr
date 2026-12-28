@@ -17,7 +17,9 @@
  *  4. None of its tools open: one plain line, and no provider call, allowance or accounting row.
  *  5. Off (either setting, or the contract not approved): one plain line, no provider call.
  *  6. Statements: Run sends no more than the same question asked in the floating chat plus the saved-ask read, and takes
- *     no lock of its own: the read none, Run exactly the Ask turn's own; a ceiling for each write. */
+ *     no lock of its own: the read none, Run exactly the Ask turn's own; a ceiling for each write.
+ *  7. a708233b: an ask stored with a tool the catalogue no longer has still opens and runs with its other tools; one that
+ *     names only removed tools is not shown, fails nothing and stays as stored; neither stops the team's other asks. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -49,7 +51,7 @@ import {conversationRoute} from '../core/teras-wiring/switch';
 import {runConversationTurn} from '../core/teras-wiring/turn';
 import {ASK_PAGE_COMPANIES_VAR} from '../core/teras-wiring/ask-page';
 import {openToolSession} from '../core/tool-catalogue';
-import {createSavedAsk,editSavedAsk,readOwnTeams,readSavedAsk} from '../core/teams/own-teams';
+import {createSavedAsk,editSavedAsk,readMemberSavedAsks,readOwnTeams,readSavedAsk} from '../core/teams/own-teams';
 import {createOwnTeamAction,createSavedAskAction,editSavedAskAction,removeSavedAskAction,runSavedAskAction} from '../app/control-tower/teams/actions';
 import {assistantBrowserConversationScope} from '../app/assistant/conversation-scope';
 import {replyLinksFor} from '../app/assistant/reply-links';
@@ -67,8 +69,10 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,see
 const MAX={create:12,edit:12,remove:12};
 const FIXED=['find','describe','read','preview','run','final_answer'];
 const INSTRUCTION='How much annual leave can I still apply for, and which leave tools can I use?';
-/** In an administrator's menu only (Leave settings), so an employee's catalogue never holds it. */
-const ADMIN_ONLY='leave.team_minimums';
+/** In an administrator's menu only (Personnel), so an employee's catalogue never holds it. */
+const ADMIN_ONLY='employees.compliance_deadlines';
+/** Two tools the catalogue had until a708233b: a team can still hold an ask that names one. */
+const REMOVED=['leave.team_minimums','leave.team_presence_for_request'];
 /** In an employee's own catalogue, but not chosen for the ask. */
 const NOT_CHOSEN='attendance.own_requests';
 let b:Base,other:Base,hr:string,one:string,worker:string,outsider:string,companies:string[];
@@ -321,7 +325,7 @@ describe('Run',()=>{
   const teamId=await newTeam([worker]);
   const askId=await addAsk(teamId,['leave.balance',ADMIN_ONLY]);
   let matches:{name:string}[]=[];
-  script([()=>call('find',{query:'leave'}),args=>{matches=lastTool(args).matches as {name:string}[];return final('Two leave tools.');}]);
+  script([()=>call('find',{query:'leave deadlines'}),args=>{matches=lastTool(args).matches as {name:string}[];return final('Two tools.');}]);
   await as(hr);
   expect(await runSavedAskAction({teamId,askId})).toMatchObject({kind:'answered'});
   expect(matches.map(row=>row.name).sort()).toEqual(['leave.balance',ADMIN_ONLY].sort());
@@ -353,6 +357,52 @@ describe('Run',()=>{
    expect(await runSavedAskAction({teamId,askId})).toEqual({kind:'refused',message:NOT_AVAILABLE});
   }
   expect(adapter).not.toHaveBeenCalled();
+ },120_000);
+});
+
+describe('an ask stored with a tool that was removed (a708233b)',()=>{
+ /** The asks as they were stored while the catalogue still had the tools: the service refuses them now. */
+ const store=(teamId:string,asks:readonly {id:string;instruction:string;tools:readonly string[]}[])=>
+  owner.client`update public.ai_own_team set asks=${JSON.stringify(asks)}::jsonb where id=${teamId}::uuid`;
+ it('still opens and runs with the tool it has left; one that names only removed tools is not shown, and nothing fails',async()=>{
+  const teamId=await newTeam([worker]);
+  const mixed={id:randomUUID(),instruction:INSTRUCTION,tools:['leave.balance',...REMOVED]},only={id:randomUUID(),instruction:'How many people must be present?',tools:REMOVED};
+  await store(teamId,[only,mixed]);
+  const view=await readOwnTeams(await as(hr),companies);
+  if(!view.enabled)throw Error('own teams are off');
+  expect(view.teams.find(row=>row.id===teamId)?.asks).toEqual([{...mixed,tools:['leave.balance']}]);
+
+  // The floating chat's list, for a member of the team.
+  expect((await readMemberSavedAsks(await as(worker),companies)).find(row=>row.teamId===teamId)?.asks).toEqual([{...mixed,tools:['leave.balance']}]);
+  let matches:{name:string}[]=[];
+  script([()=>call('find',{query:'leave'}),args=>{matches=lastTool(args).matches as {name:string}[];return calls(...REMOVED.map(name=>['read',{name}] as const),['read',{name:'fictional.no_such_tool'}]);},
+   ()=>final('You can still apply for some annual leave.')]);
+  expect(await runSavedAskAction({teamId,askId:mixed.id})).toMatchObject({kind:'answered'});
+  expect(matches.map(row=>row.name)).toEqual(['leave.balance']);
+  // Asked for by name inside the run, a removed tool answers exactly as a name that never existed.
+  const answers=toolTexts(sent[2]).slice(-3).map(unfenced);
+  expect(answers).toHaveLength(3);
+  expect(answers[0]).toEqual(answers[2]);expect(answers[1]).toEqual(answers[2]);
+
+  const adapter=script([()=>final('Should not be asked.')]);
+  expect(await runSavedAskAction({teamId,askId:only.id})).toEqual({kind:'refused',message:'This saved ask was removed, or you are not on its team.'});
+  expect(adapter).not.toHaveBeenCalled();
+  // Reading and running change no stored row.
+  expect(await storedAsks(teamId)).toEqual([only,mixed]);
+ },120_000);
+ it('does not stand in the way of the team\'s other asks: they are added, changed and removed, and it stays as stored',async()=>{
+  const teamId=await newTeam([worker]);
+  const only={id:randomUUID(),instruction:'How many people must be present?',tools:REMOVED},mixed={id:randomUUID(),instruction:INSTRUCTION,tools:['leave.balance',...REMOVED]};
+  await store(teamId,[only,mixed]);
+  const added=await addAsk(teamId,['leave.team_away'],'Who is away this week?');
+  await as(hr);
+  // An edit saves the tools the form offers, so the removed ones leave the ask that is edited, and only that one.
+  expect(await editSavedAskAction({teamId,askId:mixed.id,instruction:'How much leave is left?',tools:['leave.balance']})).toEqual({kind:'saved'});
+  expect(await storedAsks(teamId)).toEqual([only,{id:mixed.id,instruction:'How much leave is left?',tools:['leave.balance']},{id:added,instruction:'Who is away this week?',tools:['leave.team_away']}]);
+  expect(await removeSavedAskAction({teamId,askId:added})).toEqual({kind:'saved'});
+  // Nobody can choose a removed tool again.
+  for(const name of REMOVED)expect(await createSavedAskAction({teamId,instruction:'Fictional',tools:['leave.balance',name]}),name).toEqual({kind:'refused',reason:'tools'});
+  expect((await storedAsks(teamId)).map(row=>row.id)).toEqual([only.id,mixed.id]);
  },120_000);
 });
 

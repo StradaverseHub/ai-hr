@@ -154,6 +154,7 @@ export * from '../../core/entitlement-archive';
 // 864b2f2d / ae9af453 — picking employees one by one, a page at a time: the search and the reading of a pasted list. Named,
 // not `export *`: the module's SQL builders stay inside the pack. All are classified in packs/leave/tools.ts.
 export {
+  readEmployeePicks,
   resolvePastedEmployees,
   searchEmployeePicks,
   searchEmployeesByCriteriaTx,
@@ -209,10 +210,6 @@ export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverage
 // is already always-allowed, and the correction SCRIPT deliberately imports none of this — it talks to
 // db/schema and the SQL capture function directly, so an operator one-off never becomes a pack consumer.
 export * from '../../core/leave-ledger-archive';
-// Owner decision 12 November 2026 — the per-company "minimum people present" setting (migration 5161) and the team
-// presence count the approver recommendation reads. In BOTH BOUNDARIES and ALWAYS_ALLOWED in test/leave-pack-drift.test.ts;
-// its outside callers (the recommender and the Company rules action) reach it through this facade, so no allowlist entry.
-export * from '../../core/leave-team-minimum';
 // 93249794 — the Generate Entitlement service. Outside callers reach it HERE, never through core/,
 // which is what keeps it inside the pack boundary declared in test/leave-pack-drift.test.ts.
 export * from '../../core/leave-generation';
@@ -231,6 +228,9 @@ export * from '../../core/leave-reason';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
 // lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
 export * from '../../core/leave-on-behalf';
+// 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
+// drift lists.
+export * from '../../core/leave-application-status';
 // 10420 — a request that waits for an approver outside the reporting line: its reads and the neutral refusal. In BOTH drift
 // lists. The decision turn and the SQL pieces stay inside the pack (core/leave.ts) and the account task statement.
 export { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveCancellationTx, outsideLeaveFromJson,

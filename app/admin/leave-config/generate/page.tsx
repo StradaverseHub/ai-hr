@@ -7,13 +7,14 @@ import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin'
 import { listAllProfileOptions } from '@/core/profile-options';
 import { buildOrgCriteriaSections } from '@/core/org-criteria-form';
 import { listLocationChoices } from '@/core/location';
-import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage } from '@/packs/leave/service';
+import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';
 import { ErrorBanner, PageHeader } from '@/components/ui';
 import { GenerateForm } from '@/components/leave/generate-form';
 import { GenerateRecords } from '@/components/leave/generate-records';
 import { LeaveCohortJobPanel } from '@/components/leave-cohort-job-panel';
 import { activeLeaveCohortJob, readLeaveCohortJob } from '@/core/leave-cohort-job';
 import { LEAVE_GENERATION_JOB_KIND, leaveCohortJobActive } from '@/lib/leave-cohort-job';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import { GENERATE_HREF, GENERATION_RUNS_PARAMS } from '@/lib/leave-generation-results';
 import { pageHref, parseKeysetPageQuery } from '@/lib/pagination';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
@@ -85,7 +86,8 @@ export default async function LeaveConfigGeneratePage({
     { companies, departments, grades, positions, costCenters, businessUnits, locations, profileOptions },
     { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
   );
-  const currentYear = new Date().getUTCFullYear();
+  const today = todayInKualaLumpur();
+  const currentYear = Number(today.slice(0, 4));
 
   // The page number is only what the counter says; the runs themselves are found from the first or last one shown.
   const page = runs.anchorFound && runs.hasPrev ? at.page : 0;
@@ -107,7 +109,8 @@ export default async function LeaveConfigGeneratePage({
         readPasted={readPastedEmployeesAction}
         years={entitlementYearOptions(currentYear)}
         defaultYear={currentYear}
-        leaveTypes={types.map((x) => ({ value: x.id, label: x.name }))}
+        today={today}
+        leaveTypes={types.map((x) => ({ value: x.id, label: x.name, usesMonthlyAccrual: usesMonthlyAccrual(x) }))}
         criteriaSections={criteriaSections}
       />
       {/* r281 — Run Earned Accrual is a page of its own, directly after this one, and is never mounted here. */}

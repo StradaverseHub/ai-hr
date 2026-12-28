@@ -82,10 +82,11 @@ describe('the stage label comes from the step KIND — never "HR review" for a s
     expect(approverKindLabelKey('not_a_kind')).toBeNull();
   });
 
-  it('en: a department head, a manager’s manager and payroll read as themselves', () => {
+  it('en: a department head, a higher superior and payroll read as themselves', () => {
     const d = deps('en', []);
     expect(d.kindLabel('department_head')).toBe('Department Head');
-    expect(d.kindLabel('manager_manager')).toBe("Manager's Manager");
+    expect(d.kindLabel('manager_manager')).toBe('Second-Level Direct Superior');
+    expect(d.kindLabel('fifth_level_manager')).toBe('Fifth-Level Direct Superior');
     expect(d.kindLabel('payroll')).toBe('Payroll');
     for (const kind of LEVEL_KINDS.filter((k) => k !== 'hr_admin')) expect(d.kindLabel(kind)).not.toBe(en.me.stageHr);
   });

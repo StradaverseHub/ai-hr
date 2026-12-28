@@ -48,7 +48,7 @@ it('inserts Offboarding email fields while leaving the default picker module unc
   render(<EmailMergeInput label="Subject" value="" disabled={false} onChange={()=>{}}/>);
   fireEvent.click(screen.getByRole('button',{name:'Insert field into subject'}));
   expect(screen.queryByRole('button',{name:/resignation.caseId/})).not.toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Full name · {employee.name} · Personnel Management'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Full name · {employee.name} · Employee Management'})).toBeInTheDocument();
 });
 it('deduplicates module field keys and exposes current salary only in document additions',()=>{
   const keys=(groups:typeof offboardingEmailFieldGroups)=>groups.flatMap(group=>group.fields.map(field=>field.key));

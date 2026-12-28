@@ -1,4 +1,4 @@
-Open [My private cases](/me/cases) to write to your company's HR case handlers about a grievance, harassment, a safety concern or another sensitive matter. It is also offered on My Profile and, where it is set up, in AI Centre's reply when you raise such a matter in chat. AI Centre never reads, stores or sees what you write in a private case.
+Open [My private cases](/me/cases) to write to your company's HR case handlers about a grievance, harassment, a safety concern or another sensitive matter. The page is not in the menu: open it from this guide, from a link your HR team shares or, once an administrator has named a case handler, from AI Centre's reply when you raise such a matter in chat. AI Centre never reads, stores or sees what you write in a private case.
 
 ## Start a private case
 

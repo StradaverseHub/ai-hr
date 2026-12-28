@@ -19,6 +19,14 @@ const facts:Awaited<ReturnType<typeof readOwnProfileFacts>>={values:{},records:[
 const catalogues={en,ms,zh,ta,th,vi:viMessages};
 function mount(locale:keyof typeof catalogues='en',view=workspace(),onError:(error:unknown)=>void=(error:unknown)=>{throw error;}){return render(<NextIntlClientProvider locale={locale} messages={catalogues[locale]} onError={onError}><ProfileEditor workspace={view} facts={facts} extraPanels={{}} history={[]}/></NextIntlClientProvider>);}
 function panel(tab:keyof typeof en.people.detail.tabs){fireEvent.click(screen.getByRole('tab',{name:en.people.detail.tabs[tab]}));return screen.getByRole('tabpanel',{name:en.people.detail.tabs[tab]});}
+/** Whether the field (or the field of a record, as `kind:record:field`) carries the mark of an unsaved change. */
+function changedDot(key:string){
+ const box=document.querySelector(`[data-profile-field="${key}"]`)!,dot=box.querySelector('[data-changed-dot]')!,on=dot.getAttribute('data-changed-dot')==='true',control=box.querySelector('input,select');
+ // The dot is for the eye. A screen reader hears the same words from the control itself, and never without the dot.
+ expect(dot).toHaveAttribute('aria-hidden','true');const spoken=control?.getAttribute('aria-describedby');
+ if(control)expect(spoken?document.getElementById(spoken)?.textContent:null).toBe(on?en.essProfile.changed:null);
+ return on;
+}
 beforeEach(()=>{cleanup();__resetUnsavedGuards();vi.clearAllMocks();mocks.save.mockResolvedValue({ok:true,value:{saved:[phone],waiting:[familyName],requestId:recordId}});});
 describe('My Profile single cross-tab editor',()=>{
  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('renders all eleven canonical tabs and the single edit course in %s',locale=>{
@@ -42,7 +50,7 @@ describe('My Profile single cross-tab editor',()=>{
   mocks.save.mockResolvedValueOnce({ok:false,code:'stale',fieldIds:[preferred]});fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));await waitFor(()=>expect(screen.getByRole('alert')).toBeTruthy());expect(input).toHaveValue('Retained fixture');expect(mocks.refresh).not.toHaveBeenCalled();
  });
  it('does not submit masked values as replacements and blocks repeat clicks during an unresolved save',async()=>{
-  mount();fireEvent.click(screen.getByRole('button',{name:en.essProfile.requestEdit}));const input=within(panel('bankStatutory')).getByLabelText(en.people.detail.bankAccount);expect(input).toHaveValue('');expect(input).toHaveAttribute('placeholder','•••• 1234');
+  mount();fireEvent.click(screen.getByRole('button',{name:en.essProfile.requestEdit}));const input=within(panel('bankStatutory')).getByLabelText(en.people.detail.bankAccount);expect(input).toHaveValue('•••• 1234');
   fireEvent.change(input,{target:{value:'9876543210'}});let finish:(value:unknown)=>void=()=>{};mocks.save.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const save=screen.getByRole('button',{name:en.essProfile.save});fireEvent.click(save);fireEvent.click(save);expect(mocks.save).toHaveBeenCalledTimes(1);expect(mocks.save.mock.calls[0][0].proposal.fields).toEqual([{fieldId:bankAccount,before:'bank-proof',value:'9876543210'}]);finish({ok:false,code:'stale',fieldIds:[bankAccount]});await waitFor(()=>expect(screen.getByRole('alert')).toBeTruthy());
  });
  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('shows disabled blank custom-holder fields without change warnings in read-only or untouched edit mode in %s',locale=>{
@@ -68,7 +76,9 @@ describe('My Profile single cross-tab editor',()=>{
   mocks.save.mockResolvedValueOnce({ok:false,code:'invalid',fieldIds:[id]});fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));await waitFor(()=>expect(mocks.save).toHaveBeenCalledTimes(1));
   expect(mocks.save.mock.calls[0][0].proposal.fields).toEqual([{fieldId:id,before:'holder-proof',value:'Entered holder'}]);expect(within(tab).getByText('Entered holder')).toBeTruthy();
   fireEvent.change(toggle,{target:{value:'true'}});expect(within(tab).getByLabelText(en.people.detail[field])).toHaveValue('Entered holder');expect(within(tab).queryAllByText(en.essProfile.bankNotApplicable)).toHaveLength(0);
-  fireEvent.change(toggle,{target:{value:'false'}});const retained=within(tab).getByText('Entered holder').parentElement;expect(retained).not.toBeNull();fireEvent.click(within(retained!).getByRole('button',{name:en.essProfile.undo}));expect(within(tab).queryByText('Entered holder')).toBeNull();expect(within(tab).queryAllByText(en.essProfile.bankNotApplicable)).toHaveLength(0);
+  // 07c1e459: the text says how to correct it: turn the option on, empty the box, and nothing is left to send.
+  fireEvent.change(within(tab).getByLabelText(en.people.detail[field]),{target:{value:''}});fireEvent.change(toggle,{target:{value:'false'}});
+  expect(within(tab).queryByText('Entered holder')).toBeNull();expect(within(tab).queryAllByText(en.essProfile.bankNotApplicable)).toHaveLength(0);expect(changedDot(id)).toBe(false);
  });
  it('shows a saved None tax circumstance with an explanation and no numeric category edit',()=>{
   const view=workspace(),id='bank_statutory.income_tax_pcb.taxcategory';view.values[id]=2;view.values['bank_statutory.income_tax_pcb.taxcircumstance']='none';view.editable.push(id);
@@ -106,16 +116,17 @@ describe('Edit from an AI Centre profile card (AI v2 slice 3 follow-up)',()=>{
  const seed:ProfileEditSeed={fields:{[phone]:'0129998888'},registers:[{kind:'dependent' as const,id:recordId,clientId:recordId,values:{[familyName]:'Seeded child'}},
   {kind:'emergency' as const,id:null,clientId:'chat-emergency',values:{[contactName]:'Fictional Aisha'}}],withheld:[bankAccount]};
  const mountSeeded=(value:ProfileEditSeed=seed)=>render(<NextIntlClientProvider locale="en" messages={en}><ProfileEditor workspace={seeded()} facts={facts} extraPanels={{}} history={[]} defaultTab="profile" seed={value}/></NextIntlClientProvider>);
- it('opens editing with the reviewed values filled in, leaves the bank account empty and says why, and saves through the owner as usual',async()=>{
+ it('opens editing with the reviewed values filled in and marked, leaves the bank account as recorded and says why, and saves through the owner as usual',async()=>{
   mountSeeded();
   expect(screen.getByRole('button',{name:en.essProfile.save})).toBeTruthy();expect(screen.queryByRole('button',{name:en.essProfile.requestEdit})).toBeNull();
   const note=document.querySelector('[data-profile-seed-withheld]')!;
   expect(note.textContent).toBe('Not filled in for you: Bank account. Bank account and identity numbers are never carried over from AI Centre, so type them here yourself.');
   expect(within(panel('profile')).getByLabelText(en.people.detail.phone)).toHaveValue('0129998888');
+  for(const key of [phone,`dependent:${recordId}:${familyName}`,`emergency:chat-emergency:${contactName}`])expect(changedDot(key),key).toBe(true);expect(changedDot(preferred)).toBe(false);
   expect(within(panel('profile')).getByLabelText(en.people.detail.emergency.name)).toHaveValue('Fictional Aisha');
   expect(within(panel('family')).getByLabelText(en.people.detail.family.name)).toHaveValue('Seeded child');
   const account=within(panel('bankStatutory')).getByLabelText(en.people.detail.bankAccount);
-  expect(account).toHaveValue('');expect(account).toHaveAttribute('placeholder','•••• 1234');
+  expect(account).toHaveValue('•••• 1234');expect(changedDot(bankAccount)).toBe(false);
   fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));
   await waitFor(()=>expect(mocks.save).toHaveBeenCalledTimes(1));
   expect(mocks.save.mock.calls[0][0]).toEqual({employmentId:workspace().employmentId,proposal:{v:2,fields:[{fieldId:phone,before:'phone-proof',value:'0129998888'}],registers:[
@@ -134,5 +145,87 @@ describe('Edit from an AI Centre profile card (AI v2 slice 3 follow-up)',()=>{
   expect(within(panel('profile')).queryByLabelText(en.people.detail.emergency.name)).toBeNull();
   cleanup();mountSeeded({...seed,withheld:[]});
   expect(document.querySelector('[data-profile-seed-withheld]')).toBeNull();
+ });
+});
+
+// Board 07c1e459 (28 Dec 2026): reading and editing look different, a change carries a blue dot instead of a Clear and an Undo
+// button, and a hidden number is typed over in its own box. That nothing moves is test/my-profile-view-edit-07c1e459.browser.test.tsx.
+describe('viewing, editing and what has changed',()=>{
+ const birthday='profile.personal_details.dateofbirth',gender='profile.personal_details.gender',children='bank_statutory.income_tax_pcb.numchildren',holder='bank_statutory.bank_information.enablecustomholdername',code='profile.personal_details.employeecode';
+ const wide=()=>{const view=workspace();Object.assign(view.values,{[birthday]:'1994-03-14',[gender]:'female',[children]:2,[holder]:true,[code]:'CH-0142'});for(const id of [birthday,gender,children,holder]){view.baselines[id]=id+'-proof';view.editable.push(id);}return view;};
+ const edit=()=>fireEvent.click(screen.getByRole('button',{name:en.essProfile.requestEdit}));
+ const box=(key:string)=>document.querySelector(`[data-profile-field="${key}"]`)!;
+ it('draws the record as names and values without a single box while viewing, and says View only of a locked field in Edit',()=>{
+  const {container}=mount('en',wide());
+  expect(container.querySelectorAll('input,select,textarea')).toHaveLength(0);expect(container.querySelector('[data-profile-mode]')).toHaveAttribute('data-profile-mode','view');
+  for(const key of [phone,code]){expect(box(key).parentElement!.tagName).toBe('DL');expect([...box(key).children].map(part=>part.tagName)).toEqual(['DT','DD']);}
+  expect(box(code).querySelector('dd')).toHaveTextContent('CH-0142');expect(box(code).textContent).not.toContain(en.essProfile.viewOnly);
+  edit();expect(container.querySelector('[data-profile-mode]')).toHaveAttribute('data-profile-mode','edit');
+  expect(box(code).querySelector('dt')).toHaveTextContent(`${en.people.detail.employeeIdLabel} ${en.essProfile.viewOnly}`);expect(box(code).querySelector('input,select,label,[tabindex]')).toBeNull();
+  expect(box(phone).textContent).not.toContain(en.essProfile.viewOnly);expect(box(phone).querySelector('dt label')).toHaveAttribute('for',box(phone).querySelector('input')!.id);
+ });
+ it('moves to Cancel when Edit is pressed, and back to Edit after Cancel',async()=>{
+  mount('en',wide());edit();await waitFor(()=>expect(screen.getByRole('button',{name:en.essProfile.cancel})).toHaveFocus());
+  fireEvent.click(screen.getByRole('button',{name:en.essProfile.cancel}));await waitFor(()=>expect(screen.getByRole('button',{name:en.essProfile.requestEdit})).toHaveFocus());
+ });
+ it.each([[preferred,'Another name','Recorded name'],[birthday,'1994-03-15','1994-03-14'],[gender,'male','female'],[children,'3','2'],[holder,'false','true']])('marks a change of %s, and takes the mark away when what is recorded is put back',(id,next,recorded)=>{
+  mount('en',wide());edit();const control=box(id).querySelector('input,select')!;
+  expect(document.querySelectorAll('[data-changed-dot="true"]')).toHaveLength(0);
+  fireEvent.change(control,{target:{value:next}});expect(changedDot(id)).toBe(true);expect(document.querySelectorAll('[data-changed-dot="true"]')).toHaveLength(1);
+  fireEvent.change(control,{target:{value:''}});expect(changedDot(id)).toBe(true);
+  fireEvent.change(control,{target:{value:recorded}});expect(changedDot(id)).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));expect(mocks.save).not.toHaveBeenCalled();
+ });
+ it('marks each filled box of a new record, and none that is still empty',()=>{
+  const view=wide(),relationship='family.family_and_dependents.relationship';view.editable.push(relationship,'family.family_and_dependents.dateofbirth');view.registers=[];
+  mount('en',view);edit();const tab=panel('family');fireEvent.click(within(tab).getByRole('button',{name:en.essProfile.addRecord}));
+  expect(document.querySelectorAll('[data-changed-dot="true"]')).toHaveLength(0);
+  fireEvent.change(within(tab).getByLabelText(en.people.detail.family.name),{target:{value:'New child'}});
+  const marked=[...document.querySelectorAll('[data-changed-dot="true"]')].map(dot=>dot.closest('[data-profile-field]')!.getAttribute('data-profile-field'));expect(marked).toHaveLength(1);expect(marked[0]).toMatch(new RegExp(`^dependent:.+:${familyName}$`));
+ });
+ it('clears every mark after Cancel and after a save, and keeps them when the save is refused',async()=>{
+  mount('en',wide());edit();const change=()=>fireEvent.change(box(preferred).querySelector('input')!,{target:{value:'Another name'}});
+  change();fireEvent.click(screen.getByRole('button',{name:en.essProfile.cancel}));expect(document.querySelectorAll('[data-changed-dot="true"]')).toHaveLength(0);
+  edit();change();mocks.save.mockResolvedValueOnce({ok:false,code:'stale',fieldIds:[preferred]});fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));await waitFor(()=>expect(screen.getByRole('alert')).toBeTruthy());expect(changedDot(preferred)).toBe(true);
+  fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));await waitFor(()=>expect(screen.getByRole('button',{name:en.essProfile.requestEdit})).toBeTruthy());expect(document.querySelectorAll('[data-changed-dot="true"]')).toHaveLength(0);
+ });
+ it('has no Clear and no Undo button, and an empty box says Not recorded',()=>{
+  const view=wide();view.values[preferred]=null;mount('en',view);edit();
+  expect(screen.queryAllByRole('button',{name:/clear|undo/i,hidden:true})).toHaveLength(0);expect(box(preferred).querySelector('input')).toHaveAttribute('placeholder',en.essProfile.notRecorded);
+ });
+ it('keeps the boxes a relationship may need in their place while it is chosen, and drops them again in View',()=>{
+  const relationship='family.family_and_dependents.relationship',school='family.family_and_dependents.schoolname',view=wide();view.registers[0].values[relationship]='sibling';view.registers[0].values[school]=null;view.registers[0].baselines[relationship]='relationship-proof';view.registers[0].baselines[school]='school-proof';view.editable.push(relationship,school);
+  mount('en',view);const key=(id:string)=>`dependent:${recordId}:${id}`,order=()=>[...document.querySelectorAll('[role="tabpanel"] [data-profile-field^="dependent:"]')].map(field=>field.getAttribute('data-profile-field'));panel('family');
+  expect(document.querySelector(`[data-profile-field="${key(school)}"]`)).toBeNull();
+  edit();const before=order();expect(before).toContain(key(school));expect(box(key(school)).querySelector('input,label')).toBeNull();
+  const choose=(value:string)=>fireEvent.change(box(key(relationship)).querySelector('select')!,{target:{value}});
+  choose('child');expect(order()).toEqual(before);const input=box(key(school)).querySelector('input')!;fireEvent.change(input,{target:{value:'Contoh School'}});
+  // Entered, then made inapplicable: it stays to be seen, still marked, and the text below says how to correct it.
+  choose('sibling');expect(order()).toEqual(before);expect(box(key(school))).toHaveTextContent('Contoh School');expect(changedDot(key(school))).toBe(true);expect(screen.getAllByText(en.essProfile.notApplicable)).toHaveLength(1);
+  choose('child');expect(box(key(school)).querySelector('input')).toHaveValue('Contoh School');expect(screen.queryAllByText(en.essProfile.notApplicable)).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:en.essProfile.cancel}));expect(document.querySelector(`[data-profile-field="${key(school)}"]`)).toBeNull();
+ });
+});
+
+describe('a hidden number',()=>{
+ const start=()=>{mount();fireEvent.click(screen.getByRole('button',{name:en.essProfile.requestEdit}));return within(panel('bankStatutory')).getByLabelText(en.people.detail.bankAccount) as HTMLInputElement;};
+ const save=async()=>{fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));await waitFor(()=>expect(mocks.save).toHaveBeenCalledTimes(1));return mocks.save.mock.calls[0][0].proposal.fields;};
+ const type=(input:HTMLInputElement,value:string,inputType='insertText')=>fireEvent.input(input,{target:{value},inputType});
+ it('is selected as a whole when the box is entered, and stays as recorded when nothing is typed',async()=>{
+  const input=start();input.focus();expect([input.selectionStart,input.selectionEnd]).toEqual([0,'•••• 1234'.length]);
+  input.setSelectionRange(3,3);fireEvent.click(input);expect([input.selectionStart,input.selectionEnd]).toEqual([0,'•••• 1234'.length]);
+  fireEvent.blur(input);expect(changedDot(bankAccount)).toBe(false);fireEvent.click(screen.getByRole('button',{name:en.essProfile.save}));expect(mocks.save).not.toHaveBeenCalled();
+ });
+ it('is replaced by what is typed or pasted, whole, even when the new number ends in the same digits',async()=>{
+  const input=start();type(input,'556677881234','insertFromPaste');expect(input).toHaveValue('556677881234');expect(changedDot(bankAccount)).toBe(true);
+  expect(await save()).toEqual([{fieldId:bankAccount,before:'bank-proof',value:'556677881234'}]);
+ });
+ it('is emptied, not shortened, by a deletion in the middle of it, and goes on as an ordinary box',async()=>{
+  const input=start();type(input,'•••• 123','deleteContentBackward');expect(input).toHaveValue('');expect(changedDot(bankAccount)).toBe(true);
+  type(input,'9');type(input,'98');expect(input).toHaveValue('98');expect(await save()).toEqual([{fieldId:bankAccount,before:'bank-proof',value:'98'}]);
+ });
+ it('sends no bullet when something is typed beside it, and nothing at all when the hidden form comes back',async()=>{
+  const input=start();type(input,'•••• 12349');expect(input).toHaveValue('9');type(input,'•••• 1234','historyUndo');expect(input).toHaveValue('•••• 1234');expect(changedDot(bankAccount)).toBe(false);
+  type(input,'7•••• 1234');expect(await save()).toEqual([{fieldId:bankAccount,before:'bank-proof',value:'7'}]);expect(JSON.stringify(mocks.save.mock.calls)).not.toContain('•');
  });
 });

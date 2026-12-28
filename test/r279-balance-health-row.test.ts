@@ -171,8 +171,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS[0].href).toBe(TYPES_HREF);
     // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
     // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
-    // 60c7dca0 — Request/Approve on Behalf sit after Leave Management and before Settings.
-    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveManagement','leaveRequestOnBehalf','leaveApproveOnBehalf','leaveSettings']);
+    // 40efe4ea — Application Status directly after Leave Management; 60c7dca0 — Request/Approve on Behalf after it.
+    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveManagement','leaveApplicationStatus','leaveRequestOnBehalf','leaveApproveOnBehalf','leaveSettings']);
 
   });
 

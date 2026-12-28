@@ -18,7 +18,6 @@ import {
   Network,
   Receipt,
   Lock,
-  LockKeyhole,
   FolderLock,
   ScrollText,
   Settings2,
@@ -382,10 +381,9 @@ export const GROUPS: Group[] = [
     items: [
       { href: '/', labelKey: 'dashboard', icon: LayoutDashboard },
       { href: '/me', labelKey: 'myWorkspace', icon: UserRound, tour: 'nav-me' },
-      // AI v2 W11 (ADR-0173): a person's own private cases with HR, beside their own workspace; every login sees it
-      // (the page shows only their own cases). The handlers' queue follows, for a designated handler (or a group
-      // administrator with a case to handle) only: canSeeChild reads privateCaseHandler from app/layout.tsx.
-      { href: '/me/cases', labelKey: 'myPrivateCases', icon: LockKeyhole },
+      // AI v2 W11 (ADR-0173): the handlers' queue of private cases, for a designated handler (or a group administrator
+      // with a case to handle) only: canSeeChild reads privateCaseHandler from app/layout.tsx. A person's own cases
+      // (/me/cases) have no row since 28 Dec 2026 (07c1e459); the page still opens by address and from its notices.
       { href: '/cases', labelKey: 'privateCases', icon: FolderLock },
       { href: '/system-testing', labelKey: 'mySystemTesting', icon: FlaskConical },
       { href: '/org', labelKey: 'orgChart', icon: Network },

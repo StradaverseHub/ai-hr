@@ -137,9 +137,6 @@ const BOUNDARIES = [
   // app/admin/leave/, already always-allowed, and the correction script imports db/schema directly rather
   // than this module precisely so an operator one-off never becomes a leave-pack consumer.
   'core/leave-ledger-archive',
-  // Owner decision 12 November 2026 — the "minimum people present" setting and the team presence count. In BOTH lists
-  // for the reason every note above gives; its outside callers use packs/leave/service, so no allowlist entry.
-  'core/leave-team-minimum',
   // 3ac01b97 — one Save per leave type tab: runs the changed cards' existing leave services (entitlement-template,
   // leave-approval-rules, core/admin's leave type writers) in one transaction. In BOTH lists for the reason every note
   // above gives. No allowlist entry: its only outside importer, app/admin/actions.ts, is already audited debt there.
@@ -159,6 +156,10 @@ const BOUNDARIES = [
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
   'core/leave-on-behalf',
+  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
+  // app/api/leave/application-status) reach it through packs/leave/service.
+  'core/leave-application-status',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -167,6 +168,10 @@ const BOUNDARIES = [
   // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-outside-approver',
+  // bf9cab9e — the people above an employee for a Direct Superior level (one read of app.leave_superiors, 10830). In BOTH
+  // lists for the reason every note above gives. No new allowlist entry: its one outside reader, core/notifications.ts, was
+  // on the list already.
+  'core/leave-superiors',
   // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
   // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside
   // callers reach it through packs/leave/service.
@@ -180,6 +185,14 @@ const BOUNDARIES = [
   // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
   // lists, no allowlist entry, for the reason the notes above give.
   'core/leave-type-delete',
+  // c3d7050f: how one Emergency Leave application is shared between Sick Leave, Annual Leave and unpaid days (pure, called
+  // by core/leave.ts). BOTH lists, no allowlist entry, for the reason the notes above give.
+  'core/leave-emergency-split',
+  // ba72bef2: the approval workflow a leave type chooses for itself, whom a workflow covers, and the confirmation's comparison of
+  // who approves before and after. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, app/admin/actions) are already on it.
+  'core/leave-type-workflow',
+  'core/leave-type-workflow-change',
+  'core/leave-workflow-coverage',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -218,19 +231,24 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-template.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/entitlement-archive.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/leave-ledger-archive.ts', // c8052ae3 — see the BOUNDARIES note above
-  'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
+  'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
+  'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above
   'core/leave-resubmission.ts', // c507f512 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above
   'core/leave-type-delete.ts', // a32e894e revision 4 — see the BOUNDARIES note above
+  'core/leave-emergency-split.ts', // c3d7050f: see the BOUNDARIES note above
+  'core/leave-type-workflow.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

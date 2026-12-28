@@ -58,5 +58,5 @@ export function contractStepParamProblems(workflow: AutomationWorkflow, refs: Co
 }
 export function contractWorkflowWarnings(workflow: AutomationWorkflow): string[] {
   if (workflow.module !== 'contract_staff' || !['decisionSubmitted', 'employeeDeclined'].includes(workflow.trigger.event)) return [];
-  return workflow.steps.some(step => ['createPosting', 'startOffboarding'].includes(step.type)) ? [] : ['This decision workflow never reaches Personnel Management or Offboarding.'];
+  return workflow.steps.some(step => ['createPosting', 'startOffboarding'].includes(step.type)) ? [] : ['This decision workflow never reaches Employee Management or Offboarding.'];
 }

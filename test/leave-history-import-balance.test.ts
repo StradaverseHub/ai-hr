@@ -42,9 +42,10 @@
  *
  * ── AND THE END-TO-END MONEY CASE ──────────────────────────────────────────────────────────────────
  *
- * The last describe block walks the whole path the defect reached: Taken, Balance and the frozen
- * unused-leave figure at resignation, each asserted against a CONTROL employee who was not imported for,
- * so the difference between them is the imported days and nothing else.
+ * The last describe block walks the whole path the defect reached: Taken, Balance and the unused-leave
+ * figure on payroll's leaver list after a resignation, each asserted against a CONTROL employee who was not
+ * imported for, so the difference between them is the imported days and nothing else. (a708233b: a resignation
+ * no longer freezes the balance, so the list reads the live one.)
  */
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -56,14 +57,9 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { createLeaveType, updateLeaveType } from '../core/admin';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { requestLeaveCancellation } from '../core/leave';
-import {
-  approvedLeaveDaysAfter,
-  computeEncashableDays,
-  encashmentSnapshotForEmployment,
-  setEncashmentPolicy,
-} from '../core/leave-encashment';
+import { approvedLeaveDaysAfter } from '../core/leave-encashment';
 import { decideResignation, submitResignation } from '../core/offboarding';
-import { unpaidDaysByEmployment } from '../core/payroll';
+import { createBatch, leaverAdvisory, unpaidDaysByEmployment } from '../core/payroll';
 import { commitLeaveHistoryImport, validateLeaveHistoryImport } from '../core/leave-history-import';
 import { leaveBalances, leaveEntitlementBreakdown, listLeaveRequestsPage } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -790,11 +786,13 @@ describe('THE MONEY: what the missing debit was doing to final pay', () => {
    * The whole defect, end to end, measured against a CONTROL employee who has the same opening balance
    * and no import — so the difference between the two figures is the imported days and nothing else.
    *
-   * `core/leave-encashment.ts` freezes unused Annual Leave at resignation off `ledgerBalanceOf`, the same
-   * signed ledger sum every balance screen shows. A missing debit therefore left the frozen figure — the
-   * one that is PAID — high by exactly the days that had been recorded and never deducted.
+   * Payroll's leaver list (`leaverAdvisory`) suggests the final payment from the same signed ledger sum every
+   * balance screen shows. A missing debit therefore left the figure that is PAID high by exactly the days that
+   * had been recorded and never deducted.
    */
-  async function resignAndFreeze(employmentId: string, personId: string) {
+  const BASIC = 2600;
+  async function resignAccepted(employmentId: string, personId: string) {
+    await owner.db.insert(schema.compensation).values({ tenantId: b.tenantId, employmentId, basicSalary: `${BASIC}.00`, validFrom: addDays(TODAY, -800) });
     const u = await createAppUser(b.tenantId, personId, 'employee');
     const asEmployee: SessionContext = {
       tenantId: b.tenantId,
@@ -805,16 +803,18 @@ describe('THE MONEY: what the missing debit was doing to final pay', () => {
     };
     const res = await submitResignation(asEmployee, {
       employmentId,
-      lastWorkingDay: addDays(TODAY, 30),
+      lastWorkingDay: TODAY,
       today: TODAY,
     });
     await decideResignation(adminCtx(b), { requestId: res.requestId, decision: 'accepted' });
-    return encashmentSnapshotForEmployment(adminCtx(b), employmentId);
+  }
+  /** The leaver list of the month they leave, by employment. */
+  async function leaverList() {
+    const batch = await createBatch(adminCtx(b), { companyId: b.companyId, payPeriod: TODAY.slice(0, 7) });
+    return new Map((await leaverAdvisory(adminCtx(b), batch.batchId)).map((row) => [row.employmentId, row]));
   }
 
-  it('Taken, Balance and the frozen encashable figure all move by exactly the imported days', async () => {
-    await setEncashmentPolicy(adminCtx(b), { companyId: b.companyId, enabled: true, autoFreeze: true });
-
+  it('Taken, Balance and the leaver list all move by exactly the imported days', async () => {
     // The control: same opening balance, nothing imported.
     const control = await hire('Encashment Control');
     await openingAccrual(control.employmentId);
@@ -830,31 +830,30 @@ describe('THE MONEY: what the missing debit was doing to final pay', () => {
     expect(Number(subjRow.taken)).toBe(IMPORTED);
     expect(Number(subjRow.balance)).toBe(OPENING - IMPORTED);
 
-    const subjSnap = await resignAndFreeze(subject.employmentId, subject.personId);
-    const ctrlSnap = await resignAndFreeze(control.employmentId, control.personId);
-    expect(subjSnap).not.toBeNull();
-    expect(ctrlSnap).not.toBeNull();
+    await resignAccepted(subject.employmentId, subject.personId);
+    await resignAccepted(control.employmentId, control.personId);
+    const list = await leaverList();
+    const subj = list.get(subject.employmentId)!;
+    const ctrl = list.get(control.employmentId)!;
 
     // The control is paid for its whole balance; the subject for three days fewer. Absolute figures AND
     // the difference, so neither a wrong constant nor a wrong delta can pass.
-    expect(ctrlSnap!.balanceDays).toBe(OPENING);
-    expect(ctrlSnap!.encashableDays).toBe(computeEncashableDays(OPENING));
-    expect(subjSnap!.balanceDays).toBe(OPENING - IMPORTED);
-    expect(subjSnap!.encashableDays).toBe(computeEncashableDays(OPENING - IMPORTED));
+    expect(ctrl).toMatchObject({ annualBalance: OPENING, encashmentSource: 'live_balance' });
+    expect(subj).toMatchObject({ annualBalance: OPENING - IMPORTED, encashmentSource: 'live_balance' });
+    expect(ctrl.suggested).toBeCloseTo((BASIC / 26) * OPENING, 2);
     expect(
-      ctrlSnap!.encashableDays - subjSnap!.encashableDays,
+      ctrl.suggested - subj.suggested,
       'the final payment must be lower by exactly the days that were imported',
-    ).toBe(IMPORTED);
+    ).toBeCloseTo((BASIC / 26) * IMPORTED, 2);
   });
 
   it('…and answering "my balances are already net" pays the control figure, on purpose', async () => {
-    await setEncashmentPolicy(adminCtx(b), { companyId: b.companyId, enabled: true, autoFreeze: true });
     await commitLeaveHistoryImport(adminCtx(b), { records: pastAnnual(), openingBalancesAreNet: true });
-    const snap = await resignAndFreeze(subject.employmentId, subject.personId);
+    await resignAccepted(subject.employmentId, subject.personId);
+    const row = (await leaverList()).get(subject.employmentId)!;
     // Correct for that answer: the opening balance already had those days removed, so the ledger is
     // right as it stands and the payment is right too. This is the case that would have been BROKEN by
     // "always deduct", which is why the option exists rather than a one-way change.
-    expect(snap!.balanceDays).toBe(OPENING);
-    expect(snap!.encashableDays).toBe(computeEncashableDays(OPENING));
+    expect(row).toMatchObject({ annualBalance: OPENING, encashmentSource: 'live_balance' });
   });
 });

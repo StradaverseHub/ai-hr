@@ -2,7 +2,7 @@
  * Board 69d66f90 Stage 1 (owner-approved plan, revision 2) — Leave Type and Leave Policy are each ONE page — RENDERED.
  *
  *   · No step buttons on either tab: no "tabs" list, no aria-current="step"; every section is on the page, in the plan's
- *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Who approves it; Leave Policy since board
+ *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Approval; Leave Policy since board
  *     4a310717: the six boxes Leave Cycle, Earning Method, Entitlement Rounding, Balance Deduction Source, Negative Balance
  *     and UPL Rules).
  *   · 565e61c4: the eight folded application rules are a tab of their own, Application Rules, with its own Save. Every
@@ -24,18 +24,11 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
-}));
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(async () => ({ ok: true, value: { rows: [], more: false } })),
 }));
 
 import en from '../messages/en.json';
@@ -47,12 +40,7 @@ import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
-import {
-  LeaveTypeApprovalRules,
-  type ApprovalRulesEditorData,
-  type LeaveRuleRowData,
-} from '../app/admin/leave-config/types/approval-rules-editor';
-import type { ApprovalPreviewLabels } from '../app/admin/leave-config/approval-chains/labels';
+import { nothingChanges, workflowField } from './helpers/approval-workflow-field';
 import type { LeaveWorkspaceSection } from '../lib/leave-configuration-tabs';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -63,9 +51,6 @@ const BAR = T.saveBar;
 
 const noop = () => {};
 const LEAVE_TYPE = '0aaaaaaa-0000-4000-8000-00000069d66f';
-const COMPANY = '0bbbbbbb-0000-4000-8000-00000069d66f';
-const TPL = '0ddddddd-0000-4000-8000-00000069d66f';
-const LINEAGE = '0eeeeeee-0000-4000-8000-00000069d66f';
 
 let scrolled: Element[] = [];
 beforeEach(() => {
@@ -129,21 +114,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-const rulesData: ApprovalRulesEditorData = {
-  active: true,
-  adminCompanyIds: [COMPANY],
-  companies: [{ id: COMPANY, name: 'Fictional Harbour Sdn Bhd' }],
-  departments: [],
-  businessUnits: [], grades: [], gradeGroups: [], positions: [], divisions: [], profileFields: {},
-  templates: [{ id: TPL, name: 'Fictional HR only', summary: 'HR Admin', active: true, isTenantDefault: true }],
-  employees: [],
-  fallbackSummary: 'HR Admin',
-  previewLabels: {} as ApprovalPreviewLabels,
-};
-const RULES: LeaveRuleRowData[] = [
-  { lineageId: LINEAGE, version: 2, priority: 10, companyIds: [COMPANY], criteria: {}, minDays: 3, maxDays: null, templateId: TPL },
-];
-const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RULES} data={rulesData} />;
 /** Links to places on the page, as any part of it may draw them (`data-leave-section`). */
 const placeLinks = (
   <>
@@ -177,7 +147,8 @@ function mount(
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        approvalReadoutSection={view === 'type' ? (rulesSection as ReactNode) : null}
+        approvalWorkflow={view === 'type' ? workflowField() : null}
+        checkWorkflowAction={nothingChanges}
         openTab={opts.openTab}
         view={view}
         updateTypeAction={noop}
@@ -233,7 +204,7 @@ const APPLICATION_CARDS = [
 ] as const;
 
 describe('69d66f90 · no step buttons; every section on the page, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — Leave Type: Basic Information, Visual Appearance, Who is eligible, Who approves it; no rule sections', (loc) => {
+  it.each(LOCALES)('%s — Leave Type: Basic Information, Visual Appearance, Who is eligible, Approval; no rule sections', (loc) => {
     const { container, errors } = mount('type', { loc });
     expect(container.querySelector('[aria-current="step"]'), 'no step buttons').toBeNull();
     expect(screen.queryByRole('list', { name: CATALOGUES[loc].admin.leaveConfigTypes.tabsLabel })).toBeNull();

@@ -742,9 +742,9 @@ export function saveCase(config: Config, c: Case, patch: CasePatch, a: Actor, en
             c.local.taUserId = value;
             continue;
         }
-        if (config.v9CaseFields && value !== effectiveFacts(c)[key as keyof Facts]) fail('This field comes from Personnel Management. Edit it there.');
+        if (config.v9CaseFields && value !== effectiveFacts(c)[key as keyof Facts]) fail('This field comes from Employee Management. Edit it there.');
         if (c.source[key as keyof Facts] !== undefined && value !== c.source[key as keyof Facts])
-            fail('This field comes from Personnel Management. Edit it there.');
+            fail('This field comes from Employee Management. Edit it there.');
         if (['costCentre', 'ic', 'passport'].includes(key) && !a.hr)
             fail('HR access is required.', 'forbidden');
         c.local[key as keyof Facts] = value;

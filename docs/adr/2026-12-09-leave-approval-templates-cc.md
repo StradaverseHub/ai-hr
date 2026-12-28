@@ -139,3 +139,98 @@ sources one after another.
   this change.
 - Rules, database behaviour and the rendered form: `test/leave-approval-level-modes-fda51b37.test.ts`,
   `test/leave-approval-level-modes-db-fda51b37.test.ts` and `test/leave-approval-level-cards-fda51b37.dom.test.tsx`.
+
+## Addendum: superiors up to the fifth level (28 December 2026)
+
+Board bf9cab9e, stage 1. Leave Approval Workflow follows the attendance one: Direct Superior is one approver source with a
+level, first to fifth. This replaces D3 of the addendum of 22 December ("superiors stop at Manager's Manager"). It also
+replaces its decision 3 ("no any order") as a direction: the owner approved asking everyone at the same time as **stage 2**.
+Until stage 2 is built, decision 3 still describes what the program does, and the screen says so.
+
+### Decisions
+
+1. **One source type, five stored kinds.** Levels 1 and 2 stay stored as `direct_manager` and `manager_manager`, so no saved
+   workflow and no submitted request is rewritten. Levels 3 to 5 are `third_level_manager`, `fourth_level_manager` and
+   `fifth_level_manager`. `SUPERIOR_LEVEL_KINDS` (lib/leave-approval-kinds.ts) is the only list of the order;
+   `app.leave_superior_kinds()` holds the same list for the database, and a test compares the two. A saved Manager's Manager
+   reads as Second-Level Direct Superior everywhere.
+2. **One walk up the reporting line, in the database.** `app.leave_superiors(uuid[])` (migration 10830) answers for a set of
+   employees in one statement: at most five steps, each person once, never the applicant. It follows one current
+   administrative line per person: valid today, not superseded, the newest first. Submission, the on-behalf queue,
+   notification, CC and the decision all read it, and so do the three security functions, so they cannot disagree.
+3. **The step belongs to whoever holds that level today.** A level 2 to 5 step is decided by the person at exactly that
+   level, by HR, or by a stand-in whose one cover reaches the employee and every superior in between. A superior of another
+   level, and a former superior, are refused by the service and see nothing through row security.
+4. **Turn access is unchanged in kind.** A superior who has no other access sees the one request while the step waits for them,
+   as ADR 2026-12-22-leave-approver-turn-access says for the approvers it covers.
+5. **A level can hold several superior levels, each once.** The same level twice would ask one person twice; the form does
+   not offer it and the service refuses it.
+6. **Everyone Needs to Approve (was All Approvers) accepts one Selected Employees source.** Each person is stored as a
+   source of their own, in the order shown. The service accepted that shape already. The consequence recorded on 22 December
+   ("cannot be saved") no longer applies.
+7. **Employees are searched on the server.** The form, the CC list and the previews ask for a page at a time, within the
+   administrator's companies. Only people a template already holds are read with the page, whoever of them has left.
+
+### Consequences
+
+- A level nobody holds is skipped, as before, and Preview names it. A superior who has left keeps their place in the line:
+  the step waits for HR rather than moving to somebody else.
+- An employee with several current administrative lines has one second superior now, from the newest line. Superseded lines
+  no longer give a new request an approver or a CC person; ADR 2026-12-22-leave-stand-in-final-decision (decision 11) said
+  the same for stand-ins only.
+- Going back to a release before this one while a template or a waiting request uses levels 3 to 5 would leave those steps
+  to HR, because that release does not know the kinds. The database functions keep answering that release for levels 1 and 2.
+
+### Verification
+
+- Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, untouched.
+- The walk, the service and the security functions on the same cases: `test/leave-approval-levels-bf9cab9e-db.test.ts`.
+- Time and pages read at scale: `test/leave-approval-levels-10830-timing.test.ts`.
+- The form: `test/leave-approval-level-cards-fda51b37.dom.test.tsx`, `test/leave-approval-levels-bf9cab9e.dom.test.tsx` and
+  `test/leave-approval-levels-bf9cab9e.browser.test.tsx` (1280 and 375 pixels wide, by keyboard).
+
+## Addendum: the approvers on the leave form (28 December 2026)
+
+Board 4ba2e127. Request and Request on Behalf show who will approve an application before it is submitted: each level in order
+with the approver's name, Employee ID and position.
+
+### Decisions
+
+1. **One set of rules.** `leaveSubmissionApprovalFlow` (core/leave.ts) calls what the submission calls: the resolver, the gate
+   that decides whether steps are written, the expansion of a level that runs in order, and the drop rule
+   (`resolveChainStepsTx`). It holds no rule of its own and stores nothing. An application whose workflow writes no step is shown
+   with whoever the decision path accepts: the employee's superior, or HR where no superior is recorded.
+2. **The employee on the form, never the person filling it in.** The read authorises its subject as the submission does. An
+   employee named and refused gives nothing; it does not fall back to the caller. Refused, unknown and failed look the same.
+3. **Names come from one function.** An employee cannot read a superior's record. `app.leave_submission_approvers` (migration
+   10870) names an approver to the employee, or to somebody who sees that employee and may apply on behalf, and only where the
+   approver can really be asked: one of the five superiors of `app.leave_superiors`, a head, or a person named in a workflow in
+   use for the employee's company. It returns the name, the Employee ID and the position, never to an agent, and for at most 500
+   ids. A role counts only while the login still holds it. Board 40efe4ea names the approvers of applications that exist, for HR,
+   in a function of its own (migration 10840): other people call that one, so the two stay apart.
+4. **An approver who cannot act is not explained.** Somebody who left is shown as "not available", without a name or a reason.
+   In a level where any one is enough they are left out while another approver remains.
+5. **Emergency Leave is split in one place.** `planEmergencyLeavePartsTx` works out the applications an Emergency Leave without a
+   balance source is filed as, with the day shares of `planEmergencyPaidParts` (ADR 2026-12-28, half-day shifts). The submission
+   writes them; the form asks who approves each, and shows the list once when they agree. The same holds for an application that
+   too little notice turns into another leave type.
+6. **The section is not a condition.** It stands below the dates, keeps its height while it is refreshed, and never shows an
+   answer for another employee or leave type. When it cannot be read, Submit works as before.
+
+### Consequences
+
+- A preview can differ from the application when a workflow, a rule or the reporting line changes in between. The submission
+  decides.
+- The function's list of approvers is an outer limit and so slightly wider than one application: it also names a person whom
+  another leave type's workflow of the same company names.
+- The on-behalf check of one chosen employee (`leaveOnBehalfPersonTx`) reads that employee's company alone. It used to work out
+  every company the caller may act for, which took about 0.3 seconds for an administrator given 71 companies one by one, and the
+  form now asks it again with each change.
+- Edit, Edit & Resubmit and the mobile app do not show the section.
+
+### Verification
+
+- What the form shows against the steps that submitting writes, refusals through the database as the restricted role, and the
+  statement count: `test/leave-approval-flow-4ba2e127-db.test.ts`.
+- The applications Emergency Leave is split into, before and after the change: `test/leave-emergency-split-baseline-4ba2e127.test.ts`.
+- The form: `test/leave-approval-flow-4ba2e127.dom.test.tsx` and `test/leave-approval-flow-4ba2e127.browser.test.tsx`.

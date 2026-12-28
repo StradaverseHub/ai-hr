@@ -25,7 +25,7 @@ export const SAVED_ASK_TOOLS=Object.freeze([
  'attendance.applications','attendance.month_summary','attendance.own_requests','attendance.team_today',
  'claims.own_limits','claims.own_statuses','claims.requests_to_decide',
  'employees.compliance_deadlines','employees.documents','employees.own_profile_gaps','employees.own_profile_requests','employees.profile_requests_to_decide',
- 'leave.balance','leave.own_credit_history','leave.requests_to_decide','leave.team_away','leave.team_minimums','leave.team_presence_for_request',
+ 'leave.balance','leave.own_credit_history','leave.requests_to_decide','leave.team_away',
  'lifecycle.my_work','lifecycle.open_cases',
  'payroll.draft_checks','payroll.own_next_payday','payroll.readiness','payroll.run_gaps','payroll.runs','payroll.skipped_employees','payroll.tax_holds',
  'payroll.unpaid_transactions',

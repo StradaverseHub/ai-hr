@@ -29,6 +29,10 @@ export type StepListLabels = {
   customRole: string;
   /** r293 phase 2 — the second hop up the reporting line. */
   managerManager: string;
+  /** bf9cab9e — the third to the fifth person above the employee. */
+  thirdLevelManager: string;
+  fourthLevelManager: string;
+  fifthLevelManager: string;
   /** r293 phase 3 — the one FIXED kind: a named person. */
   specificEmployee: string;
   add: string;
@@ -87,6 +91,9 @@ export type StepListLabels = {
 const KIND_LABEL_FIELD: Record<LeaveLevelKind, keyof StepListLabels> = {
   direct_manager: 'manager',
   manager_manager: 'managerManager',
+  third_level_manager: 'thirdLevelManager',
+  fourth_level_manager: 'fourthLevelManager',
+  fifth_level_manager: 'fifthLevelManager',
   department_head: 'departmentHead',
   business_unit_head: 'businessUnitHead',
   hr_admin: 'hr',

@@ -1,14 +1,17 @@
 'use server';
 /**
- * Board 60c7dca0 — the two Leave › HR on-behalf actions. Neither owns a rule: filing goes through the existing
+ * Board 60c7dca0 — the Leave › HR on-behalf actions. None owns a rule: filing goes through the existing
  * requestLeaveAction (requestLeave: the same checks, balance and approval chain, never auto-approved), and deciding
  * goes through decideLeaveOnBehalf (the one decision path). Both answer with an address, never revalidate a path.
+ * Board 4ba2e127 adds the form's read of who would approve, for the chosen employee only.
  */
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { requestLeaveAction } from '@/app/leave/actions';
+import { readLeaveApprovalFlow } from '@/app/leave/approval-flow';
 import { localizeLeaveError } from '@/app/me/actions';
+import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
 import { decideLeaveOnBehalf, leaveOnBehalfPerson, LeaveOnBehalfError, LeaveStaleStepError, MissingRejectReasonError } from '@/packs/leave/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +29,12 @@ export async function requestLeaveOnBehalfAction(formData: FormData, _inlineErro
   if (result && typeof result === 'object' && 'error' in result && result.error) return { error: result.error };
   const toast = t('submittedToast', { name: subject.name });
   return { redirectTo: `/leave/on-behalf/request?employee=${encodeURIComponent(subject.employmentId)}&toast=${encodeURIComponent(toast)}` };
+}
+
+/** 4ba2e127 — Request on Behalf: who would approve this application for the chosen employee, who is checked as the filing
+ *  above checks them. No employee, or one the caller may not apply for: nothing, and never the caller's own approvers. */
+export async function previewLeaveOnBehalfApprovalFlowAction(question: LeaveApprovalFlowQuestion): Promise<LeaveApprovalFlow | null> {
+  return readLeaveApprovalFlow(await getSession(), question, { requestOnBehalf: true });
 }
 
 /** Approve on Behalf: one decision for the current step of one application, for the chosen approver. */

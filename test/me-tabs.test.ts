@@ -135,11 +135,11 @@ describe('/me — tabbed My Workspace (311ad7ba)', () => {
     for(const dead of ["key: 'overview'","key: 'pay'","key: 'performance'"])expect(PAGE).not.toContain(dead);
   });
 
-  it('deep-links reloads back to their tab (native GET forms carry ?tab=)', () => {
-    // Payslip month/cycle selector — a GET <form> that reloads the whole document. r259 renamed the tab
-    // it lands on (`pay` → Personnel's `payroll`); the property is unchanged and the OLD address still
-    // resolves, which the legacy map below is for.
-    expect(PAGE.includes('name="tab" value="payroll"')).toBe(true);
+  it('lands old and new ?tab= addresses on their tab; the payslip month and cycle form is gone (07c1e459)', () => {
+    // The payslip selector was a GET <form> that reloaded /me with ?tab=payroll&month=&cycle=. Payslips are read on
+    // My Payslip now, so the form and both parameters are gone; the addresses themselves still land on the tab.
+    for (const gone of ['name="tab" value="payroll"', 'name="month"', 'name="cycle"', 'spMonth', 'spCycle', '/me/payslip/'])
+      expect(PAGE, `${gone} is still on My Profile`).not.toContain(gone);
     expect(PAGE, 'an old ?tab=pay bookmark must still land somewhere real').toContain(
       "const LEGACY_TAB:Record<string,MeTabKey>={overview:'profile',pay:'payroll'};",
     );
@@ -152,10 +152,12 @@ describe('/me — tabbed My Workspace (311ad7ba)', () => {
     expect(fs.existsSync(path.resolve(__dirname, '../components/section-jump-nav.tsx'))).toBe(false);
   });
 
-  it('keeps the link to the Attendance page after the Overview tab was retired (r259)', () => {
-    // The link remains on the Profile Attendance panel; quick clocking is on its dedicated page.
-    expect(PAGE.includes("href=\"/attendance\"")).toBe(true);
-    expect(PAGE.includes("t('viewAttendanceHistory')")).toBe(true);
+  it('has no attendance link of its own: My Attendance in the menu has the pages (07c1e459)', () => {
+    // /attendance is the HR month summary, not an employee page, so the old link sent people away. Employees open
+    // My Attendance in the menu, whose rows the attendance pack owns.
+    expect(ME_SURFACE).not.toContain('href="/attendance');
+    const attendance = fs.readFileSync(path.resolve(__dirname, '../packs/attendance/index.ts'), 'utf8');
+    for (const href of ['/attendance/clock', '/attendance/my-roster', '/attendance/requests']) expect(attendance).toContain(`href: '${href}'`);
   });
 });
 
@@ -291,7 +293,7 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
     ).toBe(false);
   });
 
-  it('/me no longer binds them, and links across instead', () => {
+  it('/me no longer binds them, and the menu has their page', () => {
     for (const a of [...MOVED_ACTIONS, 'myRequestOvertime']) {
       // Searched over the WHOLE /me surface, so a moved form cannot come back by hiding in the request
       // card rather than in page.tsx.
@@ -299,8 +301,8 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
         false,
       );
     }
-    expect(PAGE.includes('href="/attendance/requests"')).toBe(true);
-    expect(PAGE.includes("t('fileAttendanceRequest')")).toBe(true);
+    // 07c1e459: the link across went too; My Attendance → Exception Request is the way in.
+    expect(PAGE).not.toContain('/attendance/requests');
   });
 
   it('keeps every guided-tour anchor the /me walkthrough targets (r259)', () => {
@@ -312,7 +314,13 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
       me: { steps: { target: string | null; route: string }[] };
     };
     const onThisPage = tours.me.steps.filter((st) => st.route === '/me' && st.target);
-    expect(onThisPage.length, 'the /me walkthrough has steps').toBeGreaterThan(3);
+    // 07c1e459: contact, bank and attendance. The payslips step moved to My Payslip with the payslips themselves.
+    expect(onThisPage.map((st) => st.target)).toEqual(['[data-tour="me-contact"]', '[data-tour="me-bank"]', '[data-tour="me-attendance"]']);
+    const payslips = tours.me.steps.filter((st) => st.route === '/me/payslip');
+    expect(payslips.map((st) => st.target)).toEqual(['[data-tour="me-payslips"]']);
+    const payslipPage = fs.readFileSync(path.resolve(__dirname, '../app/me/payslip/page.tsx'), 'utf8');
+    expect(payslipPage, 'on the choices when there are payslips').toContain('data-tour="me-payslips"');
+    expect(payslipPage, 'on the message when there are none').toContain("data-tour={choices.length>0?undefined:'me-payslips'}");
     for (const st of onThisPage) {
       const attr = st.target!.replace(/^\[|\]$/g, '').replace(/"/g, '"');
       // r260 — one anchor is now written as a CONDITIONAL JSX prop on the shared request card
@@ -333,7 +341,7 @@ describe('/me → /attendance/requests: the request forms moved, they did not di
   it('removes clocking only from My Profile and retains the canonical My Attendance clock course',()=>{
     for(const forbidden of ['action={myCheckIn}','action={myCheckOut}','AttendanceClockButton','<LocationNotice'])expect(ME_SURFACE).not.toContain(forbidden);
     const clock=fs.readFileSync(path.resolve(__dirname,'../app/attendance/clock/page.tsx'),'utf8'),client=fs.readFileSync(path.resolve(__dirname,'../app/attendance/clock/clock-client.tsx'),'utf8');
-    expect(clock).toContain('<ClockPageClient');expect(client).toContain("fetch('/api/attendance/clock',{method:'POST'");expect(PAGE).toContain('href="/attendance"');
+    expect(clock).toContain('<ClockPageClient');expect(client).toContain("fetch('/api/attendance/clock',{method:'POST'");
   });
 
   it('lands the employee back on the page they posted from', () => {

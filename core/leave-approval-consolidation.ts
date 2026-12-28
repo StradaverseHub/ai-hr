@@ -70,7 +70,7 @@ import {
   sanitizeLevels,
   sanitizeApprovalLevels,
   levelKey,
-  type ApprovalDecisionSource,
+  type AssignmentDecisionSource,
   type ApprovalMatchAttrs,
   type ApprovalRuleSet,
   type LeaveLevelKind,
@@ -427,7 +427,7 @@ export type ApprovalRoutingCoverage = {
   /** How many (subject × leave type × day probe) resolutions were performed. */
   decisions: number;
   /** Where those resolutions ended: a rule, the tenant-default template, or the built-in chain. */
-  bySource: Record<ApprovalDecisionSource, number>;
+  bySource: Record<AssignmentDecisionSource, number>;
   /** Every ACTIVE rule in the tenant, most-winning first. Rules with `wins: 0` are the honest limit of the
    *  replay's promise: it proves nothing changed for any real employee, and a rule that reaches no real
    *  employee is proven unchanged only in the sense that it reached nobody before and reaches nobody now. */
@@ -495,7 +495,7 @@ export function approvalRoutingCoverageOf(
   dayProbes: number[],
 ): ApprovalRoutingCoverage {
   const wins = new Map<string, number>();
-  const bySource: Record<ApprovalDecisionSource, number> = { rule: 0, 'tenant-default': 0, fallback: 0 };
+  const bySource: Record<AssignmentDecisionSource, number> = { rule: 0, 'tenant-default': 0, fallback: 0 };
   let decisions = 0;
   for (const s of subjects) {
     for (const leaveTypeId of leaveTypeIds) {

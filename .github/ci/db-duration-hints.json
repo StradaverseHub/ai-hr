@@ -1608,8 +1608,6 @@
     "test/leave-roster-dependency-participation.test.ts": 70853,
     "test/leave-schedule-dependency-participation.test.ts": 11910,
     "test/leave-task-subject-batch-prototype.test.ts": 108726,
-    "test/leave-team-minimum-scale.test.ts": 7504,
-    "test/leave-team-minimum.test.ts": 24226,
     "test/leave-tenant-lifecycle-dependency-participation.test.ts": 5713,
     "test/legacy-review-retirement.test.ts": 76078,
     "test/letter-approver-eligibility.test.ts": 3131,
