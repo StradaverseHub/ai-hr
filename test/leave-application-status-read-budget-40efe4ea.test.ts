@@ -1,0 +1,216 @@
+/** Board 40efe4ea — Leave > HR > Application Status at group scale (ADR 0181 read budgets; docs/SCALE-AND-RELEASE-RULES.md).
+ *
+ * The page is rendered as a server render runs it on the fictional 71-company, 1,000-employment group
+ * (test/helpers/ai-centre-scale-fixture.ts), first with 2,000 leave applications and then with 100,000, for the group
+ * administrator, an administrator granted all 71 companies one by one, and a one-company administrator:
+ *  - the first page, the current approver filter (a person and a type) and the panel stay within BUDGETS;
+ *  - the statements do not grow with the companies, the applications or the levels;
+ *  - the totals equal independent counts, exact below 1,000 and "1,000+" above;
+ *  - nothing the page draws on the server posts or changes anything.
+ * BUDGETS are the CI measurements. All names are invented. */
+import {createElement} from 'react';
+import {eq} from 'drizzle-orm';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+const state=vi.hoisted(()=>({session:undefined as unknown}));
+vi.mock('next/headers',()=>({
+ headers:async()=>new Headers({'x-pathname':'/leave/application-status'}),
+ cookies:async()=>({get:()=>undefined,getAll:()=>[],has:()=>false}),
+}));
+vi.mock('next-intl/server',()=>{
+ const translator=(namespace?:string)=>{
+  const t=(key:string,values?:Record<string,unknown>)=>`${namespace?namespace+'.':''}${key}${values?JSON.stringify(values):''}`;
+  return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});
+ };
+ return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace),
+  getFormatter:async()=>({dateTime:(value:Date)=>new Date(value).toISOString(),number:(value:number)=>String(value),list:(values:string[])=>values.join(', ')})};
+});
+vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
+ redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url}`});}),
+ notFound:vi.fn(()=>{throw Object.assign(new Error('NEXT_NOT_FOUND'),{digest:'NEXT_HTTP_ERROR_FALLBACK;404'});})}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+
+import type {SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import LeaveApplicationStatusPage from '../app/leave/application-status/page';
+import {leaveApplicationApprovers} from '../core/leave-application-status';
+import {allowedCompanies} from '../core/read';
+import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
+import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
+
+const BUDGETS={first:{transactions:2,statements:40},approver:{transactions:2,statements:40},panel:{transactions:2,statements:50},approvers:{transactions:1,statements:10}};
+type Persona='group'|'multi'|'single';
+const PERSONAS=['group','multi','single'] as const;
+let b:Base,fixture:ScaleFixture,manager:string,named:string;
+const measured:Record<string,unknown>={};
+
+/** Applications from number `from` to number `to`. Of forty, one waits: with no level, at the first of two levels, at the second of two
+ *  (HR), or for a named person with a second one who may approve as well. The others are decided, most with two levels. */
+async function grow(from:number,to:number){
+ const people=fixture.activeEmploymentIds;
+ await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,created_at)
+  select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,date '2025-01-06'+(g%700),date '2025-01-07'+(g%700),2,
+   (case when g%40=0 then 'pending' when g%11=0 then 'rejected' when g%17=0 then 'cancelled' else 'approved' end)::leave_request_status,
+   'Fictional '||g,timestamptz '2025-01-01 09:00+08'+g*interval '7 minutes'
+  from generate_series(${from}::int,${to}::int) g
+  join unnest(${'{'+people.join(',')+'}'}::uuid[]) with ordinality e(id,ord) on e.ord=1+abs(hashint4(g)::bigint)%${people.length}::int`;
+ await owner.client`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,approver_employment_id,approver_alternates,status,decided_at)
+  select r.tenant_id,r.id,r.employment_id,l.i,
+   case when r.status='pending' and r.g/40%5=4 then 'specific_employee' when l.i=1 then 'direct_manager' else 'hr_admin' end,
+   case when r.status='pending' and r.g/40%5=4 then ${named}::uuid end,
+   case when r.status='pending' and r.g/40%5=4 then jsonb_build_array(jsonb_build_object('kind','specific_employee','employmentId',${manager}::text)) end,
+   (case when r.status='pending' then case when r.g/40%5=3 and l.i=1 then 'approved' else 'pending' end else 'approved' end)::leave_request_status,
+   case when r.status<>'pending' or (r.g/40%5=3 and l.i=1) then r.created_at+interval '1 day' end
+  from (select q.*,split_part(q.reason,' ',2)::int as g from leave_request q where q.tenant_id=${b.tenantId}::uuid and q.reason like 'Fictional %') r
+  cross join generate_series(1,2) l(i)
+  where r.g between ${from}::int and ${to}::int and case when r.status='pending' then r.g/40%5<>0 and (r.g/40%5<>4 or l.i=1) else r.g%4<>0 end`;
+ await owner.client`with asked as (insert into leave_cancellation_request(tenant_id,leave_request_id,employment_id,cancel_dates,requested_days,reason,status)
+   select r.tenant_id,r.id,r.employment_id,jsonb_build_array(r.start_date::text),1,'Fictional change of plan','pending' from leave_request r
+    where r.tenant_id=${b.tenantId}::uuid and r.status='approved' and r.reason like 'Fictional %' and split_part(r.reason,' ',2)::int between ${from}::int and ${to}::int and split_part(r.reason,' ',2)::int%300=1
+   returning id,tenant_id,employment_id)
+  insert into leave_cancellation_step(tenant_id,cancellation_request_id,subject_employment_id,step_index,approver_kind,status) select a.tenant_id,a.id,a.employment_id,1,'direct_manager','pending' from asked a`;
+ await owner.client.unsafe('analyze public.leave_request, public.leave_approval_step, public.leave_cancellation_request, public.leave_cancellation_step, public.reporting_line');
+}
+
+beforeAll(async()=>{
+ await migrateTestDb();await resetDb();b=await seedBase();
+ fixture=await buildScaleFixture(b,{employments:1000,events:0});
+ const people=fixture.activeEmploymentIds;
+ manager=people[0]!;named=people[25]!;
+ // Everybody answers to the first of their twenty, and those to the first of all.
+ const lines=people.flatMap((id,i)=>i===0?[]:[{tenantId:b.tenantId,subordinateEmploymentId:id,managerEmploymentId:i%20===0?manager:people[i-i%20]!,lineType:'administrative' as const,validFrom:'2024-01-01'}]);
+ for(let i=0;i<lines.length;i+=500)await owner.db.insert(schema.reportingLine).values(lines.slice(i,i+500));
+ await grow(1,2000);
+},600_000);
+afterAll(async()=>{console.log('APPLICATION_STATUS_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
+
+const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveApplicationStatusPage,{searchParams:Promise.resolve(sp)}));
+type Budget=keyof typeof BUDGETS;
+function within(label:string,budget:Budget,observed:{transactions:number;ms:number;statements:readonly Captured[]}){
+ const row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ measured[label]=row;
+ console.log('APPLICATION_STATUS_BUDGET '+JSON.stringify({label,...row}));
+ expect(row.transactions,`${label} transactions`).toBeGreaterThan(0);
+ expect(row.transactions,`${label} transactions`).toBeLessThanOrEqual(BUDGETS[budget].transactions);
+ expect(row.statements,`${label} statements`).toBeLessThanOrEqual(BUDGETS[budget].statements);
+ for(const s of observed.statements)expect(s.sql,`${label}: no OFFSET, no lock`).not.toMatch(/\boffset\b|pg_advisory|for update/i);
+ return row.statements;
+}
+async function page(label:string,persona:Persona,sp:Record<string,string>,budget:Budget){
+ state.session={...fixture.personas[persona]};
+ const observed=await observeStatements(()=>render(sp));
+ return {tree:observed.result,captured:observed.statements,statements:within(`${label}|${persona}`,budget,observed)};
+}
+async function databaseMs(label:string,statements:readonly Captured[]){
+ let total=0;
+ const slow:unknown[]=[];
+ for(const e of await explainStatements(statements)){
+  if(e.error&&e.error!=='not a read')console.log('APPLICATION_STATUS_EXPLAIN_ERROR '+JSON.stringify({label,sql:e.sql.slice(0,120),error:e.error}));
+  if(e.executionMs===null)continue;
+  total+=e.executionMs+(e.planningMs??0);
+  if(e.executionMs>5)slow.push({sql:e.sql.slice(0,140),executionMs:e.executionMs,planningMs:e.planningMs,jitMs:e.jitMs,hotspots:e.hotspots.slice(0,6)});
+ }
+ measured[`db|${label}`]=Math.round(total*100)/100;
+ for(const s of slow)console.log('APPLICATION_STATUS_EXPLAIN '+JSON.stringify({label,...(s as object)}));
+}
+/** Every element of the drawn page, with its props. */
+function nodes(tree:unknown):{type:string;props:Record<string,unknown>}[]{
+ const out:{type:string;props:Record<string,unknown>}[]=[];
+ const walk=(node:unknown)=>{
+  if(node===null||typeof node!=='object')return;
+  if(Array.isArray(node)){node.forEach(walk);return;}
+  const n=node as Record<string,unknown>;
+  if(typeof n.type==='string'&&n.props&&typeof n.props==='object')out.push(n as {type:string;props:Record<string,unknown>});
+  Object.values(n).forEach(walk);
+ };
+ walk(tree);return out;
+}
+const byTestId=(tree:unknown,id:string)=>nodes(tree).filter(n=>n.props['data-testid']===id).map(n=>n.props);
+const totalOf=(tree:unknown,card:string)=>{const [link]=byTestId(tree,`application-status-total-${card}`);expect(link,card).toBeTruthy();
+ const found=/leaveApplicationStatus\.total(\{.*?\})/.exec((JSON.stringify(link)).replace(/\\"/g,'"'));expect(found,card).toBeTruthy();return JSON.parse(found![1]!) as {count:number;capped:'yes'|'no'};};
+/** The applications listed, from their View Details links. */
+const listed=(tree:unknown)=>byTestId(tree,'application-status-view').map(p=>new URL(String(p.href),'http://x').searchParams.get('request')!);
+
+/** Counted by the owner from the same tables, without the reader's rules. */
+async function independent(companyIds:readonly string[]){
+ const [row]=await owner.client<{not_started:number;in_progress:number;cancellation:number}[]>`select
+  count(*) filter (where r.status='pending' and not exists(select 1 from leave_approval_step s where s.leave_request_id=r.id and s.status='approved'))::int as not_started,
+  count(*) filter (where r.status='pending' and exists(select 1 from leave_approval_step s where s.leave_request_id=r.id and s.status='approved'))::int as in_progress,
+  count(*) filter (where r.status='approved' and exists(select 1 from leave_cancellation_request c where c.leave_request_id=r.id and c.status='pending'))::int as cancellation
+  from leave_request r join employment e on e.id=r.employment_id where e.company_id=any(${'{'+companyIds.join(',')+'}'}::uuid[])`;
+ const cap=(n:number)=>({count:Math.min(n,1000),capped:n>1000?'yes':'no'});
+ return {waiting:cap(row!.not_started+row!.in_progress+row!.cancellation),not_started:cap(row!.not_started),in_progress:cap(row!.in_progress),cancellation:cap(row!.cancellation)};
+}
+
+/** The screen's three reads the plan names, and the names of the approver list, for the three administrators. */
+async function everyRead(size:string){
+ const statements:Record<string,number>={};
+ for(const persona of PERSONAS){
+  state.session={...fixture.personas[persona]};await render({}); // per-process caches
+  const first=await page(`${size} first`,persona,{},'first');
+  statements[`first|${persona}`]=first.statements;
+  const companyIds=persona==='single'?[fixture.singleCompanyId]:fixture.companyIds;
+  const want=await independent(companyIds);
+  for(const [card,n] of Object.entries(want))expect(totalOf(first.tree,card),`${size} ${persona} ${card}`).toEqual(n);
+  const links=listed(first.tree);
+  expect(links.length,`${persona}: a full first page`).toBe(Math.min(25,want.waiting.count));
+  expect(links.length,`${persona}: something waits`).toBeGreaterThan(0);
+  const panel=await page(`${size} panel`,persona,{request:links[0]!},'panel');
+  expect(byTestId(panel.tree,'application-status-details').map(p=>p['data-request-id'])).toEqual([links[0]]);
+  statements[`panel|${persona}`]=panel.statements;
+  const person=await page(`${size} approver`,persona,{approver:manager},'approver');
+  statements[`approver|${persona}`]=person.statements;
+  if(persona!=='single')expect(listed(person.tree).length,'the approver has applications waiting').toBeGreaterThan(0);
+  const role=await page(`${size} role`,persona,{approver:'role:hr_admin'},'approver');
+  statements[`role|${persona}`]=role.statements;
+  const all=await page(`${size} all`,persona,{status:'all'},'first');
+  const last=await page(`${size} last`,persona,{status:'all',last:'1'},'first');
+  const search=await page(`${size} search`,persona,{q:'Wong'},'first');
+  const scope=(await allowedCompanies(fixture.personas[persona])).map(c=>c.id);
+  const names=await observeStatements(()=>leaveApplicationApprovers(fixture.personas[persona],scope));
+  statements[`approvers|${persona}`]=within(`${size} approver names|${persona}`,'approvers',names);
+  expect(names.result.people.length).toBeGreaterThan(0);
+  for(const [label,captured] of [['first',first.captured],['panel',panel.captured],['approver',person.captured],['role',role.captured],['all',all.captured],['last',last.captured],['search',search.captured],['approver names',names.statements]] as const)
+   await databaseMs(`${size} ${label} ${persona}`,captured);
+ }
+ return statements;
+}
+
+describe('40efe4ea: Application Status at group scale',()=>{
+ let small:Record<string,number>;
+ it('2,000 applications: the first page, the approver filter and the panel within budget, for every administrator',async()=>{
+  expect(fixture.companyIds.length).toBeGreaterThanOrEqual(70);
+  small=await everyRead('2k');
+  for(const read of ['first','panel','approver','role','approvers'])for(const persona of ['group','multi'])
+   expect(small[`${read}|${persona}`],`${read}: ${persona} sends no more than one company`).toBeLessThanOrEqual(small[`${read}|single`]!);
+ },600_000);
+
+ it('100,000 applications: the same statements, and the totals say 1,000+',async()=>{
+  await grow(2001,100_000);
+  const [n]=await owner.client<{n:number;pending:number}[]>`select count(*)::int as n,count(*) filter (where status='pending')::int as pending from leave_request where tenant_id=${b.tenantId}::uuid`;
+  expect([n!.n,n!.pending]).toEqual([100_000,2500]);
+  expect(await everyRead('100k')).toEqual(small);
+ },900_000);
+
+ it('draws nothing that posts: no form, button or action outside the filter, on the page or in the panel',async()=>{
+  state.session={...fixture.personas.group};
+  const [first]=listed(await render({}));
+  const tree=await render({request:first!});
+  expect(byTestId(tree,'application-status-details')).toHaveLength(1);
+  const drawn=nodes(tree);
+  expect(drawn.length).toBeGreaterThan(100);
+  expect(drawn.filter(n=>['form','button','input','textarea','select'].includes(n.type)).map(n=>n.type)).toEqual([]);
+  expect(drawn.filter(n=>'action' in n.props||'formAction' in n.props||Object.values(n.props).includes('[function]')).map(n=>n.type)).toEqual([]);
+  // What is a control is a link of this page, the filter and the panel.
+  expect([...new Set(drawn.filter(n=>/^(FilterForm|ApplicationStatusDrawer|PageSizeSelect)$/.test(n.type)).map(n=>n.type))].sort()).toEqual(['ApplicationStatusDrawer','FilterForm','PageSizeSelect']);
+ },300_000);
+
+ it('refuses a signed-in employee',async()=>{
+  const [emp]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,manager));
+  state.session={...(await entitledCtx(b,['employee'])),personId:emp!.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
+  await expect(render({})).rejects.toThrow(/NEXT_REDIRECT|Forbidden|forbidden|not authori[sz]ed/i);
+ },120_000);
+});
