@@ -33,7 +33,8 @@ export const ROLE_PERMISSION_MATRIX:readonly RoleMatrixRow[]=[
  // none adds one, and changing it edits it, so the one cell covers View, Add and Edit: a cell's actions are always adjoining
  // columns, because the role editor draws each cell as one checkbox across them.
  {key:'workforceInsights',module:'aiCentre',cells:[{capabilityId:'ai.workforce_insights',actions:['view','add','edit'],requires:[]}]},
- // Board 4972accf (10660): API Builder, per company scope, held by nobody until a System administrator grants it. View
+ // Board 4972accf (10660): API Builder, per company scope; System and HR Administrators hold all three (10800, board
+ // 55958aa0) and grant them to other roles here. View
  // reads connections, actions and runs; one write cell sets them up and runs them; approving is its own row because the
  // approver must be a second person. Both writes need View in the same scope: their records are read through View.
  {key:'apiBuilder',module:'integrations',cells:[

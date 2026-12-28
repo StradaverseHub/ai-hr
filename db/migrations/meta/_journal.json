@@ -9276,6 +9276,13 @@
       "when": 1795495010780,
       "tag": "10780_overtime_claim_condition",
       "breakpoints": true
+    },
+    {
+      "idx": 14200,
+      "version": "7",
+      "when": 1795495010800,
+      "tag": "10800_api_builder_administrator_access",
+      "breakpoints": true
     }
   ]
 }
