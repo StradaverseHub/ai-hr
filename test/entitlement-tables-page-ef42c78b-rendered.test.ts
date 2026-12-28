@@ -25,7 +25,7 @@ import { hireEmployee } from '../core/org';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { entitlementTableHref, leavePolicySectionHref } from '../lib/leave-configuration-tabs';
+import { entitlementTableHref, leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { leaveTypeWith } from './helpers/entitlement-coverage-fixture';
@@ -431,7 +431,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.setViewportSize({ width: 1280, height: 1000 });
 
   // ── Review & Activate says the figure's number; the default table ends it in both places. ──
-  const review = leavePolicySectionHref(type.id, 'review');
+  const review = leaveTypeScreenHref(type.id, 'review');
   await open(review);
   expect(await page.getByTestId('review-check-employeesUncovered').innerText()).toMatch(/\b25\b/);
   await page.getByTestId('review-check-employeesUncovered').getByRole('link').first().click();
