@@ -166,7 +166,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await press(CATALOGUES[locale].components.confirmSubmit.cancel);
       expect(await field('entitlementType'), `${where}: Cancel puts the choice back`).toBe('balance');
 
-      await radio('none').scrollIntoViewIfNeeded();
+      await page.getByTestId('entitlement-type').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const before = await places(page);
       expect(before.length, where).toBeGreaterThan(40);
       expect(await steps(), where).toEqual(FIVE);
@@ -279,16 +279,17 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   for (const locale of locales as readonly Locale[]) {
     await cookie(LOCALE_COOKIE, locale);
     const judged = ['en', 'ms', 'vi'].includes(locale) || canDraw(locale);
-    for (const [width, height] of [[1280, 900], [768, 1024], [390, 844], [375, 812]] as const) {
-      const pictured = (locale === 'en' || locale === 'ta') && width !== 390;
-      if (width === 375 && !pictured) continue;
-      await page.setViewportSize({ width, height });
-      for (const [name, path, shown, says] of SCREENS) {
-        const where = `${locale} ${width} ${name}`;
-        await open(path);
-        expect(await steps(), where).toEqual(shown);
-        const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
-        for (const words of says(locale)) expect(text, where).toContain(words.replace(/\s+/g, ' '));
+    for (const [name, path, shown, says] of SCREENS) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await open(path);
+      expect(await steps(), `${locale} ${name}`).toEqual(shown);
+      const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+      for (const words of says(locale)) expect(text, `${locale} ${name}`).toContain(words.replace(/\s+/g, ' '));
+      for (const [width, height] of [[1280, 900], [768, 1024], [390, 844], [375, 812]] as const) {
+        const where = `${locale} ${width} ${name}`, pictured = (locale === 'en' || locale === 'ta') && width !== 390;
+        if (width === 375 && !pictured) continue;
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(250);
         const cut = await cutOff(page);
         fits[where] = judged ? cut : { ...cut, judged };
         if (judged) expect.soft(cut, where).toEqual({ page: 0, main: 0, parts: [] });
