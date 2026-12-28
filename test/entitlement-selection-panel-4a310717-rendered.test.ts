@@ -161,6 +161,7 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
     expect.stringMatching(/^No table\s+21\s+21\s+10 more, 10 fewer$/),
   ]);
   expect(await page.getByTestId('entitlement-selection-losing').innerText()).toContain('10 employees will have no entitlement table');
+  expect(await dialog.innerText(), 'the kept limit is said again before it is saved').toContain('Also limited by Hired on or after: 01-Jan-1990');
   await shot('03-confirm');
   expect((await stored()).criteria, 'nothing is stored yet').toMatchObject({ gradeIds: [grade('G3'), grade('G4'), grade('G5')] });
   await page.getByTestId('entitlement-selection-confirm').click();
@@ -222,6 +223,20 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   await still('390, a grade another table has', () => toggle(gradeLabel, 'Fictional G7'));
   await shot('07-phone-conflict');
   await block('list').scrollIntoViewIfNeeded();
+  // The name of a table is not cut inside a word: "Management" fits its column.
+  expect(await block('list').evaluate((root) => {
+    const probe = (cell: Element) => {
+      const width = cell.clientWidth - parseFloat(getComputedStyle(cell).paddingLeft) - parseFloat(getComputedStyle(cell).paddingRight);
+      const word = document.createElement('span');
+      word.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+      cell.append(word);
+      const cut = (cell.textContent ?? '').split(/\s+/).filter((w) => ((word.textContent = w), word.getBoundingClientRect().width > width + 0.5));
+      word.remove();
+      return cut;
+    };
+    const tables = [...root.querySelectorAll('td:nth-last-child(-n+2)')];
+    return tables.length > 0 ? tables.flatMap(probe) : ['no row was read'];
+  })).toEqual([]);
   await shot('08-phone-list');
   await context.close();
 

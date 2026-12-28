@@ -52,14 +52,14 @@ export function SelectionConfirm({ check, tableLineageId, onSeeLosing }: { check
       </div>
       {check.someCompaniesOnly ? <p className="text-xs text-muted-foreground">{t('scope')}</p> : null}
       {losing > 0 ? (
-        <div role="alert" className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100" data-testid="entitlement-selection-losing">
-          <p className="font-medium">{t('confirm.losing', { count: losing })}</p>
-          <p>
-            {t('confirm.losingHelp')}{' '}
-            <button type="button" className="font-medium underline underline-offset-2" onClick={onSeeLosing}>
-              {t('confirm.seeNames', { count: losing })}
-            </button>
-          </p>
+        <div role="alert" className="flex flex-col gap-x-6 gap-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100" data-testid="entitlement-selection-losing">
+          <div>
+            <p className="font-semibold">{t('confirm.losing', { count: losing })}</p>
+            <p>{t('confirm.losingHelp')}</p>
+          </div>
+          <button type="button" className="shrink-0 self-start font-medium underline underline-offset-2 sm:self-center" onClick={onSeeLosing}>
+            {t('confirm.seeNames', { count: losing })}
+          </button>
         </div>
       ) : null}
       <p className="text-sm text-muted-foreground">{t('confirm.starts', { date: formatDmy(check.asOf) })}</p>

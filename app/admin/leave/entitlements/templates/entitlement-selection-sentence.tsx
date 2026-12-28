@@ -58,8 +58,9 @@ export function SelectionSentence({
   return <>{t.rich('sentence.group', { limits: () => joined })}</>;
 }
 
-/** "Also limited by …": what a saved or copied group is limited by that is no filter of the panel. Only Remove takes one off. */
-export function KeptLimits({ kept, fields, onRemove }: { kept: GroupLimits; fields: SelectionFilterField[]; onRemove: (axis: string) => void }) {
+/** "Also limited by …": what a saved or copied group is limited by that is no filter of the panel. Only Remove takes one off;
+ *  without `onRemove` they are only said. */
+export function KeptLimits({ kept, fields, onRemove }: { kept: GroupLimits; fields: SelectionFilterField[]; onRemove?: (axis: string) => void }) {
   const t = useTranslations('admin.entitlementSelection.panel');
   const words = useLimitWords(fields, (_, count) => t('noLongerInUse', { count }));
   return (
@@ -70,10 +71,15 @@ export function KeptLimits({ kept, fields, onRemove }: { kept: GroupLimits; fiel
           {i > 0 ? '; ' : ''}
           <span className="font-medium text-foreground">
             {l.label}: {l.values}
-          </span>{' '}
-          <button type="button" className="text-primary underline underline-offset-2" aria-label={t('removeLimit', { field: l.label })} onClick={() => onRemove(l.axis)}>
-            {t('remove')}
-          </button>
+          </span>
+          {onRemove ? (
+            <>
+              {' '}
+              <button type="button" className="text-primary underline underline-offset-2" aria-label={t('removeLimit', { field: l.label })} onClick={() => onRemove(l.axis)}>
+                {t('remove')}
+              </button>
+            </>
+          ) : null}
         </Fragment>
       ))}
     </span>

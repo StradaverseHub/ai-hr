@@ -411,7 +411,9 @@ export function EntitlementSelectionDrawer({
       open
       onOpenChange={(open) => (open ? null : close())}
       title={confirmStep ? t('panel.confirm.title', { table: tableName }) : t('panel.title', { table: tableName })}
-      description={confirmStep ? sentence : leaveTypeName}
+      description={
+        !confirmStep ? leaveTypeName : mode === 'criteria' && narrows(kept) ? <>{sentence} <KeptLimits kept={kept} fields={limitFields} /></> : sentence
+      }
       className="lg:w-[56rem]"
       footer={
         confirmStep ? (
@@ -478,7 +480,7 @@ export function EntitlementSelectionDrawer({
                 <label key={m} className={cn('flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm', mode === m ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50')}>
                   <input type="radio" className="mt-0.5" name={`selection-mode-${templateLineageId}`} checked={mode === m} onChange={() => switchMode(m)} />
                   <span>
-                    <span className="font-medium">{m === 'criteria' ? t('panel.byGroup') : t('panel.byName')}</span>
+                    <span className="font-semibold">{m === 'criteria' ? t('panel.byGroup') : t('panel.byName')}</span>
                     <span className="block text-xs text-muted-foreground">{m === 'criteria' ? t('panel.byGroupHint') : t('panel.byNameHint')}</span>
                   </span>
                 </label>
@@ -607,11 +609,11 @@ export function EntitlementSelectionDrawer({
                 <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-muted-foreground">
                   <tr>
                     {mode === 'named' ? <th className="w-9 p-2" /> : null}
-                    <th className="w-[42%] p-2 font-medium sm:w-[28%]">{t('colEmployee')}</th>
+                    <th className="w-[36%] p-2 font-medium sm:w-[28%]">{t('colEmployee')}</th>
                     <th className="hidden p-2 font-medium sm:table-cell">{t('colCompany')}</th>
                     <th className="hidden w-[15%] p-2 font-medium sm:table-cell">{t('colJobGrade')}</th>
-                    <th className="p-2 font-medium">{check?.startsLater ? t('panel.colOn', { date: formatDmy(check.asOf) }) : t('panel.colToday')}</th>
-                    <th className="p-2 font-medium">{t('panel.colAfter')}</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2">{check?.startsLater ? t('panel.colOn', { date: formatDmy(check.asOf) }) : t('panel.colToday')}</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2">{t('panel.colAfter')}</th>
                   </tr>
                 </thead>
                 <tbody className={cn(waiting && 'opacity-60')}>
@@ -631,13 +633,14 @@ export function EntitlementSelectionDrawer({
                         </td>
                         <td className="hidden p-2 sm:table-cell">{r.company}</td>
                         <td className="hidden p-2 sm:table-cell">{r.jobGrade ?? ''}</td>
-                        <td className="p-2">
+                        {/* On a phone the names of tables are smaller, so an ordinary word is not cut. */}
+                        <td className="px-1.5 py-2 text-xs sm:p-2 sm:text-sm">
                           {r.tableNow?.name ?? <span className="text-muted-foreground">{t('panel.noTable')}</span>}
                           {taken && r.other ? (
                             <> {tableLink(r.other, r.other.lineageId === r.tableNow?.lineageId ? t('panel.open') : t('panel.openTable', { table: r.other.name }))}</>
                           ) : null}
                         </td>
-                        <td className="p-2">
+                        <td className="px-1.5 py-2 text-xs sm:p-2 sm:text-sm">
                           <After row={r} self={templateLineageId} />
                         </td>
                       </tr>
