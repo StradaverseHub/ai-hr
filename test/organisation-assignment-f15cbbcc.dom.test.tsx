@@ -213,6 +213,17 @@ describe('the company correction', () => {
     expect(chosen().departmentId).toBe('dp-9');
   });
 
+  it('draws only the note that applies: the answer came with the page, so no room is kept for another', () => {
+    const notes = () => [G.derived, G.unavailable].filter((words) => document.querySelector('form')!.textContent!.includes(words));
+    for (const [businessGroup, expected] of [
+      [{ kind: 'choose' }, []], [{ kind: 'set', value: 'Fictional Independent Group' }, [G.derived]], [{ kind: 'unavailable' }, [G.unavailable]],
+    ] as const) {
+      const view = render(correction({ ...move, businessGroup }));
+      expect(notes(), businessGroup.kind).toEqual(expected);
+      view.unmount();
+    }
+  });
+
   it('Group structure in use: no list that would be ignored, and none is posted', async () => {
     render(correction({ ...move, businessGroup: { kind: 'set', value: 'Fictional Independent Group' } }));
     expect(field('businessUnitId')).toBeNull();

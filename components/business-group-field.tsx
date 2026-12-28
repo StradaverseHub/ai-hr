@@ -20,14 +20,16 @@ export function useBusinessGroupState(read: { data?: BusinessGroupAnswer | null;
  * Board f15cbbcc — ONE BOX, ONE CAPTION, WHATEVER THE ANSWER. The list (`children`), the value from Group structure and
  * the waiting state are the same height in the same place, and every caption that can appear is laid over the others, so
  * the row keeps its height when the answer arrives. Goes inside the Business Group field, which owns the label.
+ *
+ * `settled`: the answer came with the page and nothing on screen asks again, so no room is kept for another caption.
  */
-export function BusinessGroupBox({ state, children, chooseCaption }: { state: BusinessGroupState; children: ReactNode; chooseCaption?: ReactNode }) {
+export function BusinessGroupBox({ state, children, chooseCaption, settled = false }: { state: BusinessGroupState; children: ReactNode; chooseCaption?: ReactNode; settled?: boolean }) {
   const t = useTranslations('derivedOrganisation');
   const captions: { key: string; on: boolean; content: ReactNode; alert?: boolean }[] = [
     ...(chooseCaption ? [{ key: 'choose', on: state.kind === 'choose', content: chooseCaption }] : []),
     { key: 'derived', on: state.kind === 'set' || state.kind === 'open' || state.kind === 'kept', content: t('derived') },
     { key: 'unavailable', on: state.kind === 'unavailable', content: t('unavailable'), alert: true },
-  ];
+  ].filter((caption) => caption.on || !settled);
   const text = state.kind === 'set' ? state.value
     : state.kind === 'open' ? t(state.reason)
     : state.kind === 'kept' ? t('missingBusinessUnit')
@@ -40,14 +42,16 @@ export function BusinessGroupBox({ state, children, chooseCaption }: { state: Bu
           <span className="line-clamp-2 break-words leading-tight">{text}</span>
         </span>
       )}
-      <span className="grid text-xs text-muted-foreground">
-        {captions.map((caption) => (
-          <span key={caption.key} role={caption.on && caption.alert ? 'alert' : undefined}
-            className={cn('col-start-1 row-start-1', caption.alert && 'text-destructive', !caption.on && 'invisible')}>
-            {caption.content}
-          </span>
-        ))}
-      </span>
+      {captions.length > 0 && (
+        <span className="grid text-xs text-muted-foreground">
+          {captions.map((caption) => (
+            <span key={caption.key} role={caption.on && caption.alert ? 'alert' : undefined}
+              className={cn('col-start-1 row-start-1', caption.alert && 'text-destructive', !caption.on && 'invisible')}>
+              {caption.content}
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
 }

@@ -240,6 +240,13 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
     expect((await correction.innerText()).replace(/\s+/g, ' ')).toContain(`${T.companyCorrectionMovingTo} ${HARBOUR}`);
     expect((await correction.locator('select[name="departmentId"] option').allTextContents()).slice(1).sort(), 'the departments of the new company').toEqual(['Harbour Sales', 'Harbour Warehouse']);
     expect(await correction.getByRole('button', { name: 'Move company and save', exact: true }).isEnabled()).toBe(true);
+    // No empty room under a list: the next row, or the next field on a phone, follows it directly.
+    const room = await correction.locator('form select').evaluateAll((lists) => lists.map((list) => {
+      let cell: Element = list;
+      while (!cell.parentElement!.matches('.grid.gap-4')) cell = cell.parentElement!;
+      return [list.getAttribute('name'), Math.round(cell.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)];
+    }));
+    expect(room, `${viewport.width}: room under each list`).toEqual([['departmentId', 0], ['businessUnitId', 0], ['positionId', 0], ['locationId', 0]]);
     await picture('company-correction-step-2', '#section-company-correction');
   }
   // Two addresses, nothing written.

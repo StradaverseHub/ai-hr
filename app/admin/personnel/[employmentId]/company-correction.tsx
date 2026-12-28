@@ -89,7 +89,7 @@ function MoveCompany({ employmentId, context, state }: Props & { state: Extract<
             value={choice.departmentId} onChange={choose('departmentId')} blank={none} options={state.departments} />
         </PersonnelField>
         <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-          <BusinessGroupBox state={state.businessGroup}>
+          <BusinessGroupBox state={state.businessGroup} settled>
             <ChoiceSelect {...personnelControl('employment.organisation_assignment.businessunitname', 'edit')} className={inputCls}
               value={choice.businessUnitId} onChange={choose('businessUnitId')} blank={none} options={state.businessUnits} />
           </BusinessGroupBox>
