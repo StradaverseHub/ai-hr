@@ -3,7 +3,7 @@
  * locales and for both audiences.
  *
  * WHY A RENDER AND NOT A KEY CHECK. Every sentence this component prints is resolved through a map indexed
- * by the REASON (`REPLACEMENT_UNAVAILABLE_COPY`), and three of its placeholders are pulled from OTHER
+ * by the REASON (`REPLACEMENT_NOTICE_COPY`), and its placeholders are pulled from OTHER
  * namespaces — the settings screen's own switch captions and the sidebar's own menu path, so a sentence
  * telling an administrator to switch something on cannot call that switch a name the screen does not use.
  * A dynamic key and a cross-namespace interpolation are exactly the two shapes every static check in this
@@ -13,11 +13,14 @@
  * ALSO PINNED HERE, and not statically assertable anywhere:
  *   · the ALLOWED path renders NOTHING unless the First Schedule consent is in play — so a page may mount
  *     this on the availability alone and the ordinary employee's screen is unchanged;
- *   · `audience` changes only the SUBJECT of the sentence, never which cause is named. An employee ringing
- *     HR and the HR admin looking that person up must be told the same thing;
+ *   · 2af612d5: an employee reads one plain sentence per cause and whom to ask, with no settings path, no name of a
+ *     setting and nothing about pay; the same person, when they may change the setting, reads which control to use and gets
+ *     a link; HR looking at somebody else reads the cause and where it is put right;
+ *   · the wording that states a legal position is the reviewed one, letter for letter;
  *   · the control captions reach the sentence VERBATIM from the config screen's own catalogue entries, so
  *     a renamed switch renames itself inside every sentence that points at it.
  */
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -30,17 +33,14 @@ import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { ReplacementAvailabilityNotice } from '../components/leave/replacement-availability-notice';
-import {
-  REPLACEMENT_UNAVAILABLE_COPY,
-  type ReplacementUnavailableReason,
-} from '../lib/replacement-availability';
+import { REPLACEMENT_NOTICE_COPY, type ReplacementNoticeReason } from '../lib/replacement-availability';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 
 /** Every reason the union can hold — from the map itself, so a sixth added without copy fails at the RENDER. */
-const ALL_REASONS = Object.keys(REPLACEMENT_UNAVAILABLE_COPY) as ReplacementUnavailableReason[];
+const ALL_REASONS = Object.keys(REPLACEMENT_NOTICE_COPY) as ReplacementNoticeReason[];
 
 /** next-intl paints the key path when a key does not resolve; a bare key leaking into the DOM is the same
  *  defect wearing a different hat, and so is a raw reason enum reaching a customer's screen. */
@@ -53,16 +53,20 @@ const looksUnresolved = (text: string) =>
 
 function renderNotice(
   locale: Locale,
-  availability: { allowed: boolean; reason?: ReplacementUnavailableReason; requiresFirstScheduleConsent?: boolean },
+  availability: { allowed: boolean; reason?: ReplacementNoticeReason; requiresFirstScheduleConsent?: boolean },
   audience: 'self' | 'admin',
+  more: { setting?: { href: string; company: string } | null; refused?: boolean } = {},
 ) {
   return render(
     <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]}>
-      <ReplacementAvailabilityNotice availability={availability} audience={audience} />
+      <ReplacementAvailabilityNotice availability={availability} audience={audience} {...more} />
     </NextIntlClientProvider>,
   );
 }
 
+type Words = { admin: { replacementCreditConfig: Record<string, string> }; replacementRequest: { unavailable: Record<string, string>; consentNotice: Record<string, string> } };
+const configCopy = (locale: Locale) => (CATALOGUES[locale] as unknown as Words).admin.replacementCreditConfig;
+const noticeCopy = (locale: Locale) => (CATALOGUES[locale] as unknown as Words).replacementRequest;
 const policyCopy = (locale: Locale) =>
   (CATALOGUES[locale] as unknown as { admin: { replacementLeave: Record<string, string> } }).admin.replacementLeave;
 const navCopy = (locale: Locale) => (CATALOGUES[locale] as unknown as { nav: Record<string, string> }).nav;
@@ -86,26 +90,25 @@ describe('r219: every reason says something, in every locale, to both audiences'
     }
 
     it(`[${locale}] the switches an administrator is sent to are named from the settings screen's own words`, () => {
-      // The whole value of "Replacement leave is switched off for this company" is the next sentence
-      // telling you which two controls to look at. Minting a second set of names for them under this
-      // namespace is how r127 shipped a screen that rendered entirely through MISSING_MESSAGE.
-      const p = policyCopy(locale);
+      // A sentence that names a control is only worth reading when the screen it sends HR to calls the control that. Since
+      // cc6006e7 the screen is Replacement Credit Configuration, with its own captions (2af612d5 took the last old ones out).
+      const p = policyCopy(locale), config = configCopy(locale);
       const nav = navCopy(locale);
       // 75bdb706 — the settings are on Leave › Settings › Replacement Credit Configuration, named by the rail's and the
       // Settings card's own labels (it was Leave config › Replacement Credit, then its Rules tab).
       const path = `${nav.moduleLeave} › ${nav.leaveSettings} › ${nav.replacementCreditConfig}`;
       const notEnabled = renderNotice(locale, { allowed: false, reason: 'not_enabled' }, 'admin');
       const offText = screen.getByRole('status').textContent ?? '';
-      expect(offText, `${locale} enable switch`).toContain(p.enabledLabel);
+      expect(offText, `${locale} the button that starts it`).toContain(config.start);
       expect(offText, `${locale} menu path and screen name`).toContain(path);
       // …and NOT the other switch. r219 split these two states apart precisely so each sentence points at
       // ONE control; naming both again would restore the "one of these is off" guess it replaced.
-      expect(offText, `${locale} not_enabled names the wrong switch too`).not.toContain(p.employeeRequestLabel);
+      expect(offText, `${locale} not_enabled names the wrong switch too`).not.toContain(config.requestsSwitch);
       notEnabled.unmount();
 
       const requestsOff = renderNotice(locale, { allowed: false, reason: 'employee_requests_off' }, 'admin');
       const requestsOffText = screen.getByRole('status').textContent ?? '';
-      expect(requestsOffText, `${locale} employee-request switch`).toContain(p.employeeRequestLabel);
+      expect(requestsOffText, `${locale} employee-request switch`).toContain(config.requestsSwitch);
       expect(requestsOffText, `${locale} menu path`).toContain(path);
       requestsOff.unmount();
 
@@ -117,7 +120,8 @@ describe('r219: every reason says something, in every locale, to both audiences'
 
       const elig = renderNotice(locale, { allowed: false, reason: 'not_eligible' }, 'admin');
       const eligText = screen.getByRole('status').textContent ?? '';
-      expect(eligText, `${locale} eligibility section`).toContain(p.eligibilityTitle);
+      expect(eligText, `${locale} eligibility section`).toContain(config.requestsTitle);
+      expect(eligText, `${locale} menu path`).toContain(path);
       elig.unmount();
     });
 
@@ -149,7 +153,7 @@ describe('r219: every reason says something, in every locale, to both audiences'
 
   it('cc6006e7: a credit held because no salary is on record says so to HR only', () => {
     const self = renderNotice('en', { allowed: false, reason: 'hr_check_needed' }, 'self');
-    expect(Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent)).toEqual(['Credit not available.', 'Contact HR.']);
+    expect(Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent)).toEqual(['Credit is not available.', 'Please contact HR.']);
     self.unmount();
     const admin = renderNotice('en', { allowed: false, reason: 'hr_check_needed' }, 'admin');
     expect(screen.getByRole('status').textContent).toContain('No current salary on record. Add it, then try again.');
@@ -162,16 +166,10 @@ describe('r219: every reason says something, in every locale, to both audiences'
     }
   });
 
-  it('the account-level reasons say the SAME thing to both, and it is one sentence to keep in step', () => {
-    for (const reason of ['module_off', 'not_enabled', 'employee_requests_off', 'no_employment'] as const) {
-      const self = renderNotice('en', { allowed: false, reason }, 'self');
-      const selfText = screen.getByRole('status').textContent ?? '';
-      self.unmount();
-      const admin = renderNotice('en', { allowed: false, reason }, 'admin');
-      const adminText = screen.getByRole('status').textContent ?? '';
-      admin.unmount();
-      expect(selfText, `${reason}`).toEqual(adminText);
-    }
+  it('module_off does not send the employee anywhere either', () => {
+    const { unmount } = renderNotice('en', { allowed: false, reason: 'module_off' }, 'self');
+    expect(screen.getByRole('status').textContent).toBe('You cannot apply for credit yet.This system does not include Replacement Credit for your company. Please ask HR.');
+    unmount();
   });
 
   it('module_off does not promise a date and does not send anyone to a setting', () => {
@@ -204,4 +202,108 @@ describe('r219: every reason says something, in every locale, to both audiences'
     expect(container.innerHTML).toBe('');
     unmount();
   });
+});
+
+/** What an employee may not read here, in each language: the way to a setting, the name of one, and anything about pay. The
+ *  legal wording is the exception, and it is pinned letter for letter instead. */
+const PAY = {
+  en: /salary|wage|\bpay\b|ceiling/i, ms: /gaji|upah|siling/i, ta: /சம்பள|ஊதிய|கூலி/, th: /เงินเดือน|ค่าจ้าง|ค่าล่วงเวลา/, vi: /lương|tiền công/i, zh: /薪|工资/,
+} as const;
+const LEGAL = ['firstScheduleTitle', 'firstScheduleBody', 'firstScheduleBodyAdmin'] as const;
+const forbiddenNames = (locale: Locale) => {
+  const nav = navCopy(locale), config = configCopy(locale), policy = policyCopy(locale);
+  return ['›', nav.leaveSettings, nav.replacementCreditConfig, config.requestsSwitch, config.requestsTitle, config.selectButton, config.start,
+    policy.enabledLabel, policy.employeeRequestLabel, policy.eligibilityTitle, policy.allowEligibleLabel];
+};
+
+describe('2af612d5: an employee who may not apply reads one plain sentence', () => {
+  it('in English, word for word', () => {
+    const said = Object.fromEntries(ALL_REASONS.filter((r) => r !== 'first_schedule_protected').map((reason) => {
+      const { unmount } = renderNotice('en', { allowed: false, reason }, 'self');
+      const lines = Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent);
+      unmount();
+      return [reason, lines];
+    }));
+    const TITLE = 'You cannot apply for credit yet.';
+    expect(said).toEqual({
+      module_off: [TITLE, 'This system does not include Replacement Credit for your company. Please ask HR.'],
+      no_employment: [TITLE, 'No current employment record was found for you. Please ask HR.'],
+      not_enabled: [TITLE, 'Your company does not use Replacement Credit. Please ask HR.'],
+      employee_requests_off: [TITLE, 'Your company has not switched this on for employees. Please ask HR.'],
+      not_eligible: [TITLE, 'HR has not included you among the employees who may apply. Please ask HR.'],
+      not_claimable: [TITLE, 'Replacement Credit is not open to you today. Please ask HR.'],
+      hr_check_needed: ['Credit is not available.', 'Please contact HR.'],
+      no_leave_type: [TITLE, 'Your company has no Replacement Leave type for the credit to go to. Please ask HR.'],
+    });
+  });
+
+  it.each(LOCALES)('[%s] with no settings path, no name of a setting and nothing about pay, and each cause has its own', (locale) => {
+    const bodies = new Set<string>();
+    for (const reason of ALL_REASONS) {
+      if (reason === 'first_schedule_protected') continue;
+      const { unmount, container } = renderNotice(locale, { allowed: false, reason }, 'self');
+      const html = container.innerHTML;
+      for (const name of forbiddenNames(locale)) expect(html, `${locale}/${reason} names ${name}`).not.toContain(name);
+      expect(html, `${locale}/${reason} speaks of pay`).not.toMatch(PAY[locale]);
+      expect(container.querySelector('a'), `${locale}/${reason} offers a link`).toBeNull();
+      bodies.add(container.querySelectorAll('p')[1]!.textContent!);
+      unmount();
+    }
+    expect(bodies.size).toBe(ALL_REASONS.length - 1);
+  });
+
+  it.each([
+    ['en', '943eaa49ae4b5c6ae98ea0e476dd47ec8a1109e014bbf00f5022ef2ddf3242d8'],
+    ['ms', '83c73ab2ee9b79e92e2a20be46e7d90504501451af4cd72f37b4e2995538e252'],
+    ['ta', 'be13ed0876b38a823814a73e3b3a5c88c9fb04a6b83473f75bb59daa24e3b16f'],
+    ['th', 'd495225aa622b2f3be2c89b718b5840b5558bda965a0b63e49e0cfc110274d7e'],
+    ['vi', '858386f7f17ae54d8fee2afc425d43d9b607fdf3111cb2dd14e20409b7067172'],
+    ['zh', '46957901997f8d87942d16eacd330279d3ae22634c1dbe49c6f4199ab2ad2b42'],
+  ] as const)('[%s] the First Schedule notice and the agreement notice are the reviewed wording, unchanged', (locale, digest) => {
+    // They state a legal position. Whoever changes one has it reviewed, and then changes this line.
+    const { unavailable, consentNotice } = noticeCopy(locale);
+    const words = [...LEGAL.map((k) => unavailable[k]), consentNotice.title, consentNotice.body, consentNotice.bodyAdmin];
+    expect(createHash('sha256').update(JSON.stringify(words)).digest('hex')).toBe(digest);
+  });
+});
+
+describe('2af612d5: somebody who can change the setting reads which one, with a link to it', () => {
+  const setting = { href: '/admin/leave-config/leave-credit/rules?company=c-1#employee-request-permission', company: 'Cendana Retail' };
+
+  it('says what the approved picture says', () => {
+    const { unmount } = renderNotice('en', { allowed: false, reason: 'employee_requests_off' }, 'self', { setting });
+    expect(screen.getByRole('status').textContent).toBe('You cannot apply for credit yet.Employees of Cendana Retail may not ask for a credit. Switch on “Employees may ask for a credit” under Employee Request Permission.Open the setting');
+    unmount();
+  });
+
+  it.each(LOCALES)('[%s] names the company and the control as the settings page writes them', (locale) => {
+    const config = configCopy(locale);
+    for (const [reason, names] of [['employee_requests_off', [config.requestsSwitch, config.requestsTitle]], ['not_eligible', [config.selectButton, config.requestsTitle]], ['not_enabled', [config.start]]] as const) {
+      const { unmount } = renderNotice(locale, { allowed: false, reason }, 'self', { setting });
+      const text = screen.getByRole('status').textContent ?? '';
+      expect(looksUnresolved(text), text).toBe(false);
+      for (const name of [setting.company, ...names]) expect(text, `${locale}/${reason}`).toContain(name);
+      const link = screen.getByRole('link');
+      expect(link.getAttribute('href')).toBe(setting.href);
+      expect(link.textContent).toBe(noticeCopy(locale).unavailable.openSetting);
+      unmount();
+    }
+  });
+
+  it('a cause that page does not decide keeps the employee’s sentence, and offers no link', () => {
+    for (const reason of ALL_REASONS.filter((r) => !REPLACEMENT_NOTICE_COPY[r].bodyManage)) {
+      const plain = renderNotice('en', { allowed: false, reason }, 'self');
+      const text = plain.container.textContent;
+      plain.unmount();
+      const { container, unmount } = renderNotice('en', { allowed: false, reason }, 'self', { setting });
+      expect(container.textContent, reason).toBe(text);
+      expect(container.querySelector('a'), reason).toBeNull();
+      unmount();
+    }
+  });
+});
+
+it('2af612d5: when it is why a request was just refused, a screen reader says it at once', () => {
+  renderNotice('en', { allowed: false, reason: 'employee_requests_off' }, 'self', { refused: true });
+  expect(screen.getByRole('alert').textContent).toContain('Your company has not switched this on for employees. Please ask HR.');
 });

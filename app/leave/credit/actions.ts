@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getTranslations } from 'next-intl/server';
+import { ModuleNotEnabledError } from '@/core/entitlements';
 import { myEmployment } from '@/core/read';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import {
@@ -14,7 +15,10 @@ import {
   cancelOwnReplacementLeaveRequest,
   extendedHoursDayForEmployment,
   isLeaveCreditDayType,
+  ReplacementRequestDisabledError,
+  ReplacementRequestNotEligibleError,
   ReplacementRequestNotPendingError,
+  replacementRequestAvailability,
   submitLeaveCreditRequest,
   type LeaveCreditRowInput,
 } from '@/packs/leave/service';
@@ -111,9 +115,11 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
     })
     .filter((r) => r.workedDate !== '');
 
+  const today = todayInKualaLumpur();
+  let employmentId: string | undefined;
   try {
     if (!String(formData.get('reason') ?? '').trim()) throw new Error((await getTranslations('replacementRequest'))('table.reasonRequired'));
-    const employmentId = (await myEmployment(session))?.employmentId;
+    employmentId = (await myEmployment(session))?.employmentId;
     if (!employmentId) throw new Error('No employment on record for this account.');
     await submitLeaveCreditRequest(session, {
       employmentId,
@@ -121,9 +127,15 @@ export async function submitLeaveCreditRequestAction(formData: FormData) {
       rows,
       reason: String(formData.get('reason') ?? '').trim() || undefined,
       firstScheduleConsent: formData.get('firstScheduleConsent') === 'on',
-      today: todayInKualaLumpur(),
+      today,
     });
   } catch (e) {
+    // 2af612d5 — the permission went while the form was open. The screen already has a sentence for that, in the employee's
+    // language, so it says it instead of the service's own words. When the reason cannot be read, those words are shown.
+    if (e instanceof ReplacementRequestDisabledError || e instanceof ReplacementRequestNotEligibleError || e instanceof ModuleNotEnabledError) {
+      const now = employmentId ? await replacementRequestAvailability(session, employmentId, today).catch(() => null) : null;
+      if (now && !now.allowed) redirect(`${SUBMIT_LANDING}?refused=1`);
+    }
     redirect(`${SUBMIT_LANDING}?error=${encodeURIComponent(publicErrorMessage(e))}`);
   }
   // Both pages read what was just written: My Leave's card shows the pending figure, and Leave Credit

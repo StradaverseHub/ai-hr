@@ -137,7 +137,7 @@ export function ReplacementLeaveRequestDialog({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className={btnPrimary} data-tour="replacement-leave-request">
+        <button type="button" className={`${btnPrimary} w-full sm:w-auto`} data-tour="replacement-leave-request">
           <Plus className="size-4" />
           {t('trigger')}
         </button>
