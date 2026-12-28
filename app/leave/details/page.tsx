@@ -150,7 +150,8 @@ export default async function LeaveDetailsPage({
   // narrow, so that there is a middle to see.
   const line = 'border-b border-border monolith:border-hairline';
   const thBase = cn('sticky top-0 z-20 bg-muted px-2 py-2 align-bottom font-medium', line, MONO_LABEL, 'monolith:border-ink monolith:bg-background monolith:px-1.5 monolith:text-[10px] monolith:text-mid');
-  const tdBase = cn('px-2 py-2 align-top monolith:px-1.5', line);
+  // The first lines of a row stand on one line, whatever their size and with or without the note beside a figure.
+  const tdBase = cn('px-2 py-2 align-baseline monolith:px-1.5', line);
   const tdNum = cn(tdBase, 'whitespace-nowrap text-right', MONO_NUM, 'monolith:text-[13px]');
   const held = 'sticky z-10 bg-card monolith:bg-background';
   const nameWidth = 'block max-w-28 break-words @min-[40rem]:max-w-none';
@@ -166,11 +167,12 @@ export default async function LeaveDetailsPage({
     <div className="w-full min-w-0 space-y-5">
       {header}
 
-      {/* WHO THIS IS — the session's own employment, said once, with the read-only label the plan names. */}
+      {/* WHO THIS IS — the session's own employment, said once, with the read-only label the plan names. Below lg always on
+          two lines: were it left to the room, a list short enough to need no page scroll bar would move everything under it. */}
       <section
         aria-label={t('viewOnly')}
         data-testid="leave-details-identity"
-        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 monolith:rounded-none monolith:border-x-0 monolith:border-b-hairline monolith:border-t-ink monolith:bg-transparent monolith:px-0"
+        className="flex flex-col gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between monolith:rounded-none monolith:border-x-0 monolith:border-b-hairline monolith:border-t-ink monolith:bg-transparent monolith:px-0"
       >
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           <EmployeeCode code={me.employeeCode} className="monolith:text-[13px] monolith:text-mid" />
@@ -229,7 +231,7 @@ export default async function LeaveDetailsPage({
             {q ? t('noMatch') : t('noRows')}
           </p>
         ) : (
-          <LeaveTableBox label={t('scrollHint')} className="report-scroll max-h-[max(16rem,min(65dvh,calc(100dvh-22rem)))] overflow-auto overscroll-x-contain lg:max-h-[max(22rem,min(65dvh,calc(100dvh-28.5rem)))] monolith:lg:max-h-[max(22rem,min(65dvh,calc(100dvh-35rem)))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+          <LeaveTableBox label={t('scrollHint')} className="report-scroll max-h-[max(16rem,min(65dvh,calc(100dvh-22rem)))] overflow-auto overscroll-x-contain lg:max-h-[max(22rem,min(65dvh,calc(100dvh-28.5rem)))] monolith:lg:max-h-[max(21rem,min(65dvh,calc(100dvh-35rem)))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <table className="w-full min-w-[34rem] border-separate border-spacing-0 text-sm @min-[40rem]:min-w-[57rem]" data-testid="leave-details-table">
               <caption className="sr-only">{t('tableLabel')}</caption>
               <thead className="text-left text-xs uppercase text-muted-foreground">
@@ -288,7 +290,7 @@ export default async function LeaveDetailsPage({
                       <td className={cn(tdNum, tint, 'text-base font-bold text-foreground monolith:text-[15px]')} data-testid="leave-details-available" data-cell="available">
                         {formatDays(shown.available)}
                       </td>
-                      <td className={cn(tdBase, 'right-0 border-l monolith:pr-2', held)} data-cell="action">
+                      <td className={cn(tdBase, 'right-0 border-l align-top monolith:pr-2', held)} data-cell="action">
                         <ViewDetailsLink href={openHref(r)} id={leaveDetailsButtonId(r.leaveTypeId)} label={t('viewDetailsOf', { type: r.leaveType })} className={action}>
                           {t('viewDetails')}
                         </ViewDetailsLink>
