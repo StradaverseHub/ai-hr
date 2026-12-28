@@ -28,10 +28,11 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
    the tenth price the same.
 4. **Nobody is charged twice.** Minutes that approved leave covers are left out: a first half moves the time the employee was due, a second
    half moves the time they could leave, hourly leave covers Late In first and then Early Out, and the group's grace applies there too.
-   Late minutes already taken from overtime are left out, counted from what leave did not cover. While a request for that overtime waits,
-   nobody knows whether it will take them, so the run stops; a day nobody asked overtime for took none. Exempted employees count nothing. Somebody
-   paid by the hour gets no line. Somebody paid by the day, or whose Payroll Policy already deducts absence days, gets no Absent line. A date
-   that another month's line has charged is not counted again.
+   Late minutes already taken from overtime are left out, counted from what leave did not cover. Where overtime must be approved, a
+   request that still waits may take them later, so the run stops; a rejected or withdrawn request, and a day nobody asked overtime for,
+   took none. Overtime by Actual Hours needs no request. Exempted employees count nothing. Somebody paid by the hour gets no line.
+   Somebody paid by the day, or whose Payroll Policy already deducts absence days, gets no Absent line. A date that another month's
+   line has charged is not counted again.
 5. **The database says it too.** One counted date per employee and kind (`payroll_attendance_deduction_day_once_uq`) and one line per
    employee, company, month, kind and Pay Item (`payroll_individual_txn_attendance_line_uq`). The second is built after the migration on a
    large table; no version that writes such a line runs before it exists, and the first already stands then.

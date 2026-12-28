@@ -12,6 +12,10 @@ import {closeAll,migrateTestDb,owner} from './harness';
 import {again,approvedLeave,clocked,dayRow,daysItem,deductionBase,exempted,group,lines,may,minutesItem,openRun,present,processed,savedSetting,sen,slip,worker,type Deductions,type Worker} from './helpers/attendance-deduction-fixture';
 import {PLAIN_RULES,assignPattern,clock,insertRevision,moveTo,overtimeEarning,rulesPattern,storedDay,versionTwo,type FixtureOvertime,type FixtureScope} from './helpers/overtime-rules-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
+import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
+import {participantApprover} from './helpers/auto-preplanned-fixture';
+import {approveBy,payEveryoneElse,requestOvertime} from './helpers/auto-preplanned-journey';
+import {overtimeHeldOf} from '../lib/overtime-held';
 
 let f:Deductions,late:string,days:string,plain:string,ruleId:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -153,18 +157,39 @@ describe('9f9e4adb · late minutes already taken from overtime',()=>{
   expect(await dayRow(both,at)).toMatchObject({lateInMinutes:290,leaveMinutes:270,leaveSession:'AM',overtimeOffsetMinutes:5,counted:15});
  },240_000);
 
- it('stop the payroll while a request for that overtime waits: it may still take them. A day without a request, or with a rejected one, is deducted in full',async()=>{
-  const {versionId,at,after}=await offsetGroup(true,{approval:'manual'});
+ /** Requests as they stand in the table after the day was counted; the triggers that ask who sends them are off. */
+ const stored=(work:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<unknown>)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role = replica`);await work(tx);});
+ const ask=(employmentId:string,at:string,status:'pending'|'rejected')=>stored(tx=>tx.insert(s.attendanceCorrection).values({tenantId:f.b.tenantId,employmentId,attendanceDate:at,requestedOtMinutes:40,reason:'Fictional overtime',status}));
+
+ it.each(['intersect','preApproved'] as const)('%s: stop the payroll while a request for that overtime waits: it may still take them. A day without a request, or with a rejected one, is deducted in full',async autoMethod=>{
+  const {versionId,at,after}=await offsetGroup(true,{autoMethod});
   const waits=await clockedDay(versionId,'Fictional waiting request',at,'09:23:00','18:40:00'),rejected=await clockedDay(versionId,'Fictional rejected request',at,'09:23:00','18:40:00'),never=await clockedDay(versionId,'Fictional no request',at,'09:23:00','18:40:00');
-  // The request as it stands in the table; the triggers that ask who sends it are off.
-  const stored=(work:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<unknown>)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role = replica`);await work(tx);});
-  const ask=(employmentId:string,status:'pending'|'rejected')=>stored(tx=>tx.insert(s.attendanceCorrection).values({tenantId:f.b.tenantId,employmentId,attendanceDate:at,requestedOtMinutes:40,reason:'Fictional overtime',status}));
-  await ask(waits,'pending');await ask(rejected,'rejected');await after();const run=await openRun(f,{period:at.slice(0,7)});
+  await ask(waits,at,'pending');await ask(rejected,at,'rejected');await after();const run=await openRun(f,{period:at.slice(0,7)});
   await expect(generatePayslips(f.ctx,{batchId:run})).rejects.toMatchObject({refusal:{reason:'overtimeUnsettled',date:at,employee:expect.stringContaining('Fictional waiting request') as string}});
   for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([]);
   // The employee withdraws the request, so there is no overtime to take late minutes from.
   await stored(tx=>tx.delete(s.attendanceCorrection).where(eq(s.attendanceCorrection.employmentId,waits)));await generatePayslips(f.ctx,{batchId:run});
   for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([['late_early','23.00',[[at,23]]]]);
+ },240_000);
+
+ it('a request that waits stops nothing where no request decides them: overtime by Actual Hours took them, and Manual takes none',async()=>{
+  const byClock=await offsetGroup(true),actual=await clockedDay(byClock.versionId,'Fictional actual hours',byClock.at,'09:23:00','18:40:00');
+  await ask(actual,byClock.at,'pending');await byClock.after();await processed(f,{period:byClock.at.slice(0,7)});expect(await facts(actual)).toEqual([]);
+  // Manual is stored as overtime that is not counted at all (scheduleOvertimeSettingPolicy).
+  hrDay.release();const manual=await offsetGroup(true,{enabled:false,approval:'manual'}),byHand=await clockedDay(manual.versionId,'Fictional manual',manual.at,'09:23:00','18:40:00');
+  await ask(byHand,manual.at,'pending');await manual.after();await processed(f,{period:manual.at.slice(0,7)});expect(await facts(byHand)).toEqual([['late_early','23.00',[[manual.at,23]]]]);
+ },240_000);
+
+ it('filed, approved and counted by the services: nothing is deducted for the late minutes the approved overtime took',async()=>{
+  const {versionId,at,after}=await offsetGroup(true,{autoMethod:'intersect'});await configureAttendanceSubmissionFixtures(f.b);const approver=await participantApprover(f.b);
+  const who=await worker(f,{ruleId,name:'Fictional approved overtime',shift:{weeklyPattern:[1,2,3,4,5,6,7]}});await assignPattern(scope,versionId,[who.employmentId]);
+  const correctionId=await requestOvertime(f.b,who,at);
+  await clock(scope,who.employmentId,at,'in','09:23:00');await clock(scope,who.employmentId,at,'out','18:40:00');await payEveryoneElse(f.b,f.ctx);await after();
+  // The day was counted while the request waited, so the overtime owner holds the payroll before any line is written.
+  const run=await openRun(f,{period:at.slice(0,7)}),held=await generatePayslips(f.ctx,{batchId:run}).then(()=>null,overtimeHeldOf);
+  expect(held?.days.map(row=>[row.employeeName,row.date])).toEqual([['Fictional approved overtime',at]]);expect(await facts(who.employmentId)).toEqual([]);
+  await approveBy(approver,correctionId);expect((await storedDay(scope,who.employmentId,at,day(9))).result.minutes).toBe('17');
+  await generatePayslips(f.ctx,{batchId:run});expect(await facts(who.employmentId)).toEqual([]);
  },240_000);
 
  it('a pattern that offsets nothing took nothing, so all late minutes are deducted',async()=>{

@@ -63,9 +63,10 @@ async function transactions(locale:Locale,width:Width){
  await userEvent.click(await screen.findByRole('button',{name:/Fictional Worker One/}));await screen.findByText('Staff Loan');
 }
 const cards=()=>document.querySelector<HTMLElement>('[data-payroll-deduction]')!,field=<T extends HTMLElement=HTMLInputElement>(name:string)=>cards().querySelector<T>(`[name="${name}"]`)!;
-/** Where every field, label, heading and button stands on the page, however far the browser scrolled to reach one. */
+/** Where every field, label, heading and button stands on the page, however far the browser scrolled to reach one. A label is named
+ * without its required mark, which comes and goes with the box. */
 const places=()=>Object.fromEntries([...screen.getByTestId('page').querySelectorAll('input:not([type="hidden"]),select,button,h2,h3,label,p,[data-payroll-deduction-card]')].map((el,i)=>{const r=el.getBoundingClientRect();
- return [`${i} ${el.tagName} ${el.getAttribute('name')??el.getAttribute('data-payroll-deduction-card')??el.textContent?.slice(0,30)}`,!el.getClientRects().length?'not shown':[r.left+window.scrollX,r.top+window.scrollY,r.width,r.height].map(n=>Math.round(n*2)/2).join(' ')];}));
+ return [`${i} ${el.tagName} ${el.getAttribute('name')??el.getAttribute('data-payroll-deduction-card')??el.textContent?.replaceAll('*','').slice(0,30)}`,!el.getClientRects().length?'not shown':[r.left+window.scrollX,r.top+window.scrollY,r.width,r.height].map(n=>Math.round(n*2)/2).join(' ')];}));
 const fits=(root:HTMLElement,width:number)=>{
  expect(document.documentElement.scrollWidth,'the page does not scroll across').toBeLessThanOrEqual(width);
  for(const el of root.querySelectorAll<HTMLElement>('p,label,h2,h3,li,select,input:not([type="hidden"]),span')){const r=el.getBoundingClientRect();if(!r.width||el.closest('details:not([open])')||el.closest('.overflow-auto,.overflow-x-auto,.sr-only'))continue;

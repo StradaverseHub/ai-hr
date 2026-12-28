@@ -14,6 +14,7 @@ import {listPayrollLeaveExceptions} from '../core/payroll-leave';
 import {decideAttendanceCorrection,requestAttendanceCorrection} from '../packs/attendance/service';
 import {closeBatch} from '../packs/payroll/service';
 import {closeAll,createAppUser,harnessSnapshot,migrateTestDb,owner} from './harness';
+import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
 import {again,clocked,daysItem,deductionBase,group,lines,may,minutesItem,present,processed,savedSetting,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 
 let f:Deductions,late:string,days:string,ruleId:string,id:string,run:string,employee:SessionContext,manager:SessionContext;
@@ -89,7 +90,7 @@ describe('9f9e4adb · leave decided after payroll was processed',()=>{
 
 describe('9f9e4adb · attendance corrected after payroll was processed',()=>{
  it('a record added on the absent day asks for processing again, and the Absent line goes',async()=>{
-  await month();
+  await configureAttendanceSubmissionFixtures(f.b,[f.b.companyId],['irregularity']);await month();
   const {correctionId}=await requestAttendanceCorrection(f.ctx,{employmentId:id,date:may(6),checkIn:'09:00',checkOut:'18:00',reason:'Fictional missed clocking'});
   await decideAttendanceCorrection(manager,{expectedStageIndex:0,correctionId,decision:'approved'});
   expect(await owes()).toEqual([id]);await again(f,run,[id]);expect((await facts()).map(([kind])=>kind)).toEqual(['late_early']);

@@ -68,15 +68,17 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
  const late=people.filter(row=>[...settings.get(row.employmentId)!.values()].some(setting=>setting.minutesComponentId)).map(row=>row.employmentId);
  if(late.length){
   const rows=await tx.select({employmentId:attendance.employmentId,date:attendance.attendanceDate,lateIn:attendance.lateMinutes,earlyOut:attendance.earlyOutMinutes,trace:attendance.calcTrace,
-    // null: the overtime of the day is not settled, so nobody knows yet how many late minutes it will take: its calculation was
-    // refused, or the group takes late minutes from overtime and a request for the day is not calculated (it waits, or was approved
-    // and not worked out). No overtime calculation, one that offsets nothing, and a day nobody asked overtime for took 0 minutes.
+    // null: the overtime of the day is not settled, so nobody knows yet how many late minutes it will take. Either its calculation
+    // was refused, or the group takes late minutes from overtime that somebody must approve (not the Actual Hours method) and a
+    // request for the day still waits: a day counted before the request was filed keeps its calculation without it until then.
+    // No overtime calculation, one that offsets nothing, and a day nobody asked overtime for took 0 minutes.
     overtimeOffset:sql<number|null>`(case when ${attendance.calcTrace}->'overtimePattern' is null then 0 when ${attendance.calcTrace}#>>'{overtimePattern,status}'='recorded' then (
-      select case when e.evidence#>>'{policyExecutionProposal,duration,status}'='calculated' then coalesce((e.evidence#>>'{policyExecutionProposal,duration,lateOffsetMinutes}')::numeric,0)
-        when (e.evidence#>>'{attendanceGroupPolicy,policy,overtime,offsetLateness}'='true' or e.evidence#>>'{attendanceGroupPolicy,pattern,state}'='unavailable')
-         and exists(select 1 from attendance_correction c where c.employment_id=attendance.employment_id and c.attendance_date=attendance.attendance_date
-          and c.requested_ot_minutes is not null and c.cancelled_at is null and c.status<>'rejected') then null
-        else 0 end from attendance_overtime_calculation_evidence e
+      select case when e.evidence#>>'{attendanceGroupPolicy,policy,overtime,enabled}'='true' and e.evidence#>>'{attendanceGroupPolicy,policy,overtime,offsetLateness}'='true' and (
+         e.evidence#>>'{policyExecutionProposal,duration,status}' is distinct from 'calculated'
+         or (e.evidence#>>'{attendanceGroupPolicy,policy,overtime,approval}'='manual' or e.evidence#>>'{attendanceGroupPolicy,policy,overtime,autoMethod}'<>'actual')
+          and exists(select 1 from attendance_correction c where c.employment_id=attendance.employment_id and c.attendance_date=attendance.attendance_date
+           and c.requested_ot_minutes is not null and c.cancelled_at is null and c.status='pending')) then null
+        else coalesce((e.evidence#>>'{policyExecutionProposal,duration,lateOffsetMinutes}')::numeric,0) end from attendance_overtime_calculation_evidence e
       where e.calculation_id=(${attendance.calcTrace}#>>'{overtimePattern,calculationId}')::uuid and e.tenant_id=attendance.tenant_id) end)::float8`})
    .from(attendance).where(and(eq(attendance.tenantId,ctx.tenantId),rosterUuidSet(attendance.employmentId,late),gte(attendance.attendanceDate,from),lte(attendance.attendanceDate,to),
     ne(attendance.status,'absent'),or(gt(attendance.lateMinutes,0),gt(attendance.earlyOutMinutes,0))))
