@@ -66,7 +66,7 @@ function labelsOf(catalogue: Catalogue) {
       no_fifth_level_manager: noSuperior('fifth_level_manager'),
       no_department_head: LA.previewSkippedNoDepartmentHead, no_business_unit_head: LA.previewSkippedNoBusinessUnitHead,
     },
-    orLabel: LA.orLabel, cc: P.preview.cc, noCc: P.preview.noCc, ccNoSuperior: P.preview.ccNoSuperior,
+    orLabel: LA.orLabel, andLabel: LA.andLabel, cc: P.preview.cc, noCc: P.preview.noCc, ccNoSuperior: P.preview.ccNoSuperior,
     oneLevel: P.preview.oneLevel, kindLabels,
   };
   const form: TemplateFormLabels = {

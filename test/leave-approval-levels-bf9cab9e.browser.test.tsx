@@ -121,8 +121,11 @@ describe('the approval levels on a phone and a desktop', () => {
     await press(radio(1)); steps['Everyone Needs to Approve'] = moved(closed, places());
     await press(radio(0)); steps['Any One Approver'] = moved(closed, places());
     await press(sequential()); steps['Sequential Approval'] = moved(closed, places());
-    await press(sequential());
-    expect(steps).toEqual({ 'Everyone Needs to Approve': [], 'Any One Approver': [], 'Sequential Approval': [] });
+    await press(radio(1)); steps['and Everyone Needs to Approve'] = moved(closed, places());
+    await press(sequential()); steps['Sequential Approval off'] = moved(closed, places());
+    expect([radio(1).checked, sequential().checked, sequential().disabled]).toEqual([true, false, false]);
+    await press(radio(0));
+    expect(steps).toEqual({ 'Everyone Needs to Approve': [], 'Any One Approver': [], 'Sequential Approval': [], 'and Everyone Needs to Approve': [], 'Sequential Approval off': [] });
 
     // Edit becomes Done, and the buttons beside it stay under the finger.
     const buttons = (card: HTMLElement) => [edit(card), edit(card).nextElementSibling!].map((button) => {
@@ -159,10 +162,15 @@ describe('the approval levels on a phone and a desktop', () => {
     }
     expect(ticks().filter((tick) => tick.checked)).toHaveLength(6);
     expect(outside(), 'with six chosen').toEqual([]);
-    // Everyone in order: the chips take their arrows, and still fit.
+    // Everyone: the chips take their arrows, and still fit. They stay when the box is ticked, so a tick moves nothing at all.
     await press(radio(1));
     expect(moved(before, places(table()))).toEqual([]);
     expect(outside(), 'with the order').toEqual([]);
+    const everyone = places();
+    await press(sequential());
+    expect(moved(everyone, places()), 'ticked').toEqual([]);
+    await press(sequential());
+    expect(moved(everyone, places()), 'and unticked').toEqual([]);
     expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(SCREENS[size].width);
   }, 60_000);
 });
@@ -215,8 +223,15 @@ describe('with the keyboard alone', () => {
     await tabTo(() => radio(0), true);
     await userEvent.keyboard('{ArrowDown}');
     await waitFor(() => expect(radio(1).checked).toBe(true));
-    const locked = sequential();
-    expect([locked.checked, locked.disabled]).toEqual([true, true]);
+    // The box is HR's own choice (stage 2). On the desktop it is ticked, on the phone it is left alone.
+    expect([sequential().checked, sequential().disabled]).toEqual([false, false]);
+    if (size === 'desktop') {
+      await tabTo(sequential);
+      await userEvent.keyboard(' ');
+      await waitFor(() => expect(sequential().checked).toBe(true));
+      expect(focused(), 'a tick keeps the focus').toBe(sequential());
+      await tabTo(() => radio(1), true);
+    }
 
     // The second employee is asked first.
     const up = () => within(levels()).getByRole('button', { name: /^Move .* 21 .* up$/ });
@@ -227,7 +242,7 @@ describe('with the keyboard alone', () => {
     await tabTo(() => screen.getByRole('button', { name: en.leaveApprovalTemplates.form.saveButton }));
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(postedLevels(save)).toEqual([{ kind: 'manager_manager', employmentId: null, source: 1, mode: 'all_required', sequentialSources: true, alternates: [
+    expect(postedLevels(save)).toEqual([{ kind: 'manager_manager', employmentId: null, source: 1, mode: 'all_required', sequentialSources: true, ...(size === 'phone' ? { askTogether: true } : {}), alternates: [
       // One card, one source; each person in it is asked on their own, in this order (test/leave-approval-level-modes-fda51b37.test.ts).
       { kind: 'specific_employee', employmentId: id(21), source: 2 }, { kind: 'specific_employee', employmentId: id(20), source: 2 }] }]);
   }, 60_000);
@@ -282,7 +297,7 @@ describe('the pictures', () => {
   it.each(SIZES)('Everyone Needs to Approve with three chosen people: %s', async (size) => {
     await mount(size, 'en', EVERYONE, STAFF);
     expect(cards()).toHaveLength(1);
-    expect([radio(1).checked, sequential().checked, sequential().disabled]).toEqual([true, true, true]);
+    expect([radio(1).checked, sequential().checked, sequential().disabled], 'saved before stage 2: ticked, and HR may untick it').toEqual([true, true, false]);
     if (size === 'desktop') await shot('everyone-closed-1280-en');
     await press(edit(cards()[0]!));
     await waitFor(() => expect(ticks().filter((tick) => tick.checked)).toHaveLength(3));
