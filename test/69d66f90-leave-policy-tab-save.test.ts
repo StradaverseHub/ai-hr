@@ -323,7 +323,7 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
     expect(errors.map((e) => e.index), 'only the refused card is named').toEqual([1]);
-    expect(errors[0].error).toContain('Read the warning under Earning Method and confirm it');
+    expect(errors[0].error).toBe('admin.leave.subStep.earningNotConfirmed');
     expect(await columnsOf(id), 'the cycle before it and the backdating after it were rolled back').toEqual(before);
     expect(await eventsOn(id, 'leave-type.updated')).toBe(events);
   });
