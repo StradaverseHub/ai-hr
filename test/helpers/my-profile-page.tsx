@@ -86,10 +86,25 @@ export function clearLook() {
   document.documentElement.classList.remove('dark');
   document.body.style.margin = '';
 }
-/** Prints one picture into the log as text, whole, for whoever reviews the change (Chromium's only: once is enough). */
-export async function printPicture(tag: string, name: string, element: HTMLElement) {
-  await page.viewport(window.innerWidth, Math.ceil(Math.max(element.getBoundingClientRect().height, 200)) + 8);
+/** Prints a picture into the log as text, for whoever reviews the change (Chromium's only: once is enough). The test window is
+ * drawn smaller when it is taller than the real one, so a long page is printed as screens of its own size, one below the other,
+ * `most` at the most. A window over the page is printed as it is. */
+export async function printPicture(tag: string, name: string, element: HTMLElement, most = 2) {
+  const frame = element.closest<HTMLElement>('[data-testid="shell"]'), clip = frame?.parentElement, screen = Math.max(720, Math.round(window.innerWidth * 9 / 16));
+  const print = async (called: string, shown: HTMLElement) => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const picture = await page.screenshot({ element: shown, path: `../.vitest-attachments/07c1e459-${called}.png`, animations: 'disabled', scale: 'css', base64: true });
+    if (server.browser === 'chromium') console.info(`${tag} ` + JSON.stringify({ name: called, png: picture.base64 }));
+  };
+  await page.viewport(window.innerWidth, screen);
   window.scrollTo(0, 0);
-  const picture = await page.screenshot({ element, path: `../.vitest-attachments/07c1e459-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-  if (server.browser === 'chromium') console.info(`${tag} ` + JSON.stringify({ name, png: picture.base64 }));
+  if (!frame || !clip) return print(name, element);
+  const { width, height } = element.getBoundingClientRect(), parts = Math.min(most, Math.ceil(height / screen));
+  Object.assign(clip.style, { width: `${width}px`, height: `${screen}px`, overflow: 'hidden' });
+  for (let part = 0; part < parts; part++) {
+    frame.style.marginTop = `${-part * screen}px`;
+    await print(parts > 1 ? `${name}-${part + 1}-of-${parts}` : name, clip);
+  }
+  frame.style.marginTop = '';
+  Object.assign(clip.style, { width: '', height: '', overflow: '' });
 }

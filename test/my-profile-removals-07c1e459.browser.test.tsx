@@ -103,7 +103,8 @@ describe('nothing of the removed parts can be seen', () => {
     const rows = [...document.querySelectorAll('[role="menuitem"]')].filter(shown);
     expect(rows.map((row) => row.textContent?.trim())).toEqual([words.topbar.viewProfile, words.topbar.homePreferences, words.onboarding.launch, words.auth.logout]);
     const all = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.getAttribute('href')!);
-    expect(all.filter((href) => /^\/(assistant|me\/cases|cases)/.test(href))).toEqual([]);
+    // AI Centre keeps its own row; what is gone is the way into its privacy view.
+    expect(all.filter((href) => /^\/(assistant\?|me\/cases|cases)/.test(href))).toEqual([]);
     expect(all).toContain('/me');
     expect(document.body.textContent).not.toContain(words.nav.myPrivateCases);
   });
@@ -120,6 +121,6 @@ describe('the pictures', () => {
     const menus = name.startsWith('menus');
     const main = await open(tab, { width, locale, dark }, menus);
     if (menus) await act(async () => { fireEvent.click(document.querySelector('[aria-haspopup="menu"]')!); });
-    await printPicture('MY_PROFILE_REMOVALS_PREVIEW', name, menus ? screen.getByTestId('shell') : main);
+    await printPicture('MY_PROFILE_REMOVALS_PREVIEW', name, menus ? screen.getByTestId('shell') : main, menus ? 1 : 2);
   });
 });
