@@ -20151,11 +20151,11 @@
         },
         "contact": {
           "title": "Thông tin liên hệ của bạn",
-          "body": "Dùng Yêu cầu chỉnh sửa để thay đổi các trường được quản trị viên cho phép. Thông tin liên hệ có thể được lưu ngay; các thay đổi khác cần phê duyệt. Địa chỉ mâu thuẫn được giữ lại để HR xem xét."
+          "body": "Dùng Chỉnh sửa để thay đổi các trường được quản trị viên cho phép. Thông tin liên hệ có thể được lưu ngay; các thay đổi khác cần phê duyệt. Địa chỉ mâu thuẫn được giữ lại để HR xem xét."
         },
         "bank": {
           "title": "Ngân hàng và pháp định",
-          "body": "Xem thông tin ngân hàng và pháp định đã ghi nhận. Dùng Yêu cầu chỉnh sửa cho các trường được phép rồi Lưu để gửi theo quy trình phê duyệt hiện có."
+          "body": "Xem thông tin ngân hàng và pháp định đã ghi nhận. Dùng Chỉnh sửa cho các trường được phép rồi Lưu để gửi theo quy trình phê duyệt hiện có."
         },
         "payslips": {
           "title": "Phiếu lương của bạn",
@@ -36803,7 +36803,7 @@
     "tabPermission": "Quyền truy cập thẻ",
     "sectionPermission": "Quyền truy cập phần",
     "groupPermissionHelp": "Giới hạn thẻ và phần được ưu tiên. Có thể sửa tuân theo từng trường; Chỉ xem ngăn thay đổi; Ẩn loại bỏ thông tin khỏi Hồ sơ của tôi.",
-    "requestEdit": "Yêu cầu chỉnh sửa",
+    "requestEdit": "Chỉnh sửa",
     "save": "Lưu thay đổi",
     "cancel": "Hủy",
     "saving": "Đang lưu…",
@@ -36814,8 +36814,7 @@
     "unavailable": "Không khả dụng",
     "notRecorded": "Chưa ghi nhận",
     "recordedValue": "Giá trị đã ghi nhận",
-    "clear": "Xóa giá trị",
-    "undo": "Hoàn tác thay đổi",
+    "changed": "Đã thay đổi, chưa lưu",
     "leaveUnsaved": "Rời trang và bỏ các thay đổi chưa lưu?",
     "seedWithheld": "Chưa được điền sẵn: {fields}. Số tài khoản ngân hàng và số giấy tờ tùy thân không bao giờ được chuyển từ AI Centre, vì vậy hãy tự nhập tại đây.",
     "viewHelp": "Xem hồ sơ nhân sự của bạn. Yêu cầu chờ duyệt không thay thế dữ liệu chính.",
@@ -36864,8 +36863,8 @@
     "waitingFields": "Đang chờ phê duyệt: {fields}",
     "moduleUnavailable": "Mô-đun {module} không khả dụng. Các thông tin việc làm cốt lõi hiện có vẫn được hiển thị.",
     "statutoryUnavailable": "Thông tin ngân hàng và pháp định không khả dụng vì hồ sơ việc làm này không có gói quốc gia được hỗ trợ. Các trường hồ sơ khác được phép vẫn khả dụng.",
-    "notApplicable": "Trường này không áp dụng cho mối quan hệ đã chọn. Hãy hoàn tác hoặc khôi phục mối quan hệ trước khi lưu.",
-    "bankNotApplicable": "Giá trị này chỉ áp dụng khi bật tùy chọn người nhận tùy chỉnh tương ứng. Hãy bật tùy chọn đó hoặc hoàn tác thay đổi này trước khi lưu.",
+    "notApplicable": "Một giá trị đã nhập ở trên không áp dụng cho mối quan hệ đã chọn (ô xám có chấm xanh). Hãy khôi phục mối quan hệ, rồi sửa ô đó trước khi lưu.",
+    "bankNotApplicable": "Một giá trị đã nhập ở trên chỉ áp dụng khi bật tùy chọn người nhận tùy chỉnh tương ứng (ô xám có chấm xanh). Hãy bật lại tùy chọn đó, rồi sửa ô đó trước khi lưu.",
     "taxNotApplicable": "Không thể đổi mã loại số tương thích khi tình trạng thuế đã lưu là Không áp dụng. Hãy dùng quy trình lựa chọn thuế để thay đổi tình trạng đó.",
     "childCountDerived": "Số con đủ điều kiện này được xác định từ hồ sơ Gia đình hoặc bảng giảm trừ cho con đã ghi nhận. Nhân sự quản lý chế độ giảm trừ và hồ sơ nguồn.",
     "hide": "Ẩn",
@@ -36877,8 +36876,11 @@
     "savePhotoPermission": "Lưu quyền ảnh",
     "allowOwnPhoto": "Cho phép nhân viên tải lên hoặc thay ảnh của mình",
     "ownPhoto": "Ảnh hồ sơ",
+    "changePhoto": "Đổi ảnh hồ sơ",
     "uploadPhoto": "Tải ảnh lên",
     "photoFormats": "PNG hoặc JPG, tối đa 2 MB.",
+    "photoWrongType": "Chỉ có thể dùng ảnh PNG hoặc JPG.",
+    "photoTooLarge": "Ảnh lớn hơn 2 MB. Hãy chọn tệp nhỏ hơn.",
     "photoSaveFailed": "Không thể lưu ảnh. Hãy kiểm tra tệp và quyền hiện tại.",
     "namedRouting": "Người phê duyệt HR được chỉ định",
     "routingEnabled": "Dùng quy tắc người phê duyệt HR được chỉ định",

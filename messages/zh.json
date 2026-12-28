@@ -20151,11 +20151,11 @@
         },
         "contact": {
           "title": "你的联系方式",
-          "body": "使用“申请编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
+          "body": "使用“编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
         },
         "bank": {
           "title": "银行与法定信息",
-          "body": "查看已记录的银行及法定资料。使用“申请编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
+          "body": "查看已记录的银行及法定资料。使用“编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
         },
         "payslips": {
           "title": "你的工资单",
@@ -36803,7 +36803,7 @@
     "tabPermission": "页签权限",
     "sectionPermission": "分组权限",
     "groupPermissionHelp": "页签和分组限制优先。可编辑遵循各字段设置；只读禁止修改；隐藏会从“我的资料”移除信息。",
-    "requestEdit": "申请编辑",
+    "requestEdit": "编辑",
     "save": "保存更改",
     "cancel": "取消",
     "saving": "正在保存…",
@@ -36814,8 +36814,7 @@
     "unavailable": "不可用",
     "notRecorded": "未记录",
     "recordedValue": "已记录值",
-    "clear": "清空此值",
-    "undo": "撤销更改",
+    "changed": "已更改，尚未保存",
     "leaveUnsaved": "离开此页面并放弃尚未保存的更改？",
     "seedWithheld": "未为您填写：{fields}。银行账号和身份证件号码绝不会从 AI Centre 带入，请在此自行输入。",
     "viewHelp": "查看本人的人事记录。待审批申请不会替代主记录。",
@@ -36864,8 +36863,8 @@
     "waitingFields": "等待审批：{fields}",
     "moduleUnavailable": "{module}模块不可用。现有的核心雇佣资料仍可查看。",
     "statutoryUnavailable": "此雇佣记录没有受支持的国家包，因此银行及法定资料不可用。其他获准的个人资料字段仍可使用。",
-    "notApplicable": "此字段不适用于所选关系。保存前请撤销此更改或恢复原关系。",
-    "bankNotApplicable": "仅在启用相应自定义收款人选项时，此值才适用。请先启用该选项，或撤销此项更改后再保存。",
+    "notApplicable": "上方有一个已输入的值不适用于所选关系（带蓝点的灰色框）。请恢复原关系，更正该框后再保存。",
+    "bankNotApplicable": "上方有一个已输入的值仅在启用相应自定义收款人选项时适用（带蓝点的灰色框）。请重新启用该选项，更正该框后再保存。",
     "taxNotApplicable": "已保存的税务情形为“无”时，无法更改兼容用的数字类别。请通过税务选择流程更改该情形。",
     "childCountDerived": "此符合资格的子女人数来自家庭记录或已记录的子女减免表。减免模式和来源记录由人力资源部门维护。",
     "hide": "隐藏",
@@ -36877,8 +36876,11 @@
     "savePhotoPermission": "保存照片权限",
     "allowOwnPhoto": "允许员工上传或替换自己的照片",
     "ownPhoto": "个人照片",
+    "changePhoto": "更换个人照片",
     "uploadPhoto": "上传照片",
     "photoFormats": "PNG 或 JPG，最大 2 MB。",
+    "photoWrongType": "只能使用 PNG 或 JPG 照片。",
+    "photoTooLarge": "照片超过 2 MB。请选择较小的文件。",
     "photoSaveFailed": "无法保存照片。请检查文件及当前权限。",
     "namedRouting": "指定人事审批人",
     "routingEnabled": "使用指定人事审批规则",

@@ -18,7 +18,7 @@ not grant employee access. Visible means an authorized own fact, not access to i
 missing/ambiguous historical evidence is Unavailable, not today's value or invented zero. Dedicated
 Payroll/document/Leave/Attendance owners retain their module, release and visibility guards.
 
-One Request to Edit, Save and Cancel spans tabs. Only touched permitted fields are submitted. Saved
+One Edit, Save and Cancel spans tabs. Only touched permitted fields are submitted. Saved
 contacts and waiting proposals remain distinct, masked as appropriate. Exact record IDs are rechecked;
 Primary/Highest/child-relief changes remain canonical owner operations. HR decides without self-approval.
 

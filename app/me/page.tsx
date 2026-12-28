@@ -3,7 +3,7 @@ import {EmployeeResignation} from '@/components/resignation/employee';
 import {profileVisibilityFingerprint} from '@/lib/profile-policy-fingerprint';
 import {profileHiddenTabs,isProfileVisibilityPolicyValue,profileSectionPolicyKey} from '@/lib/profile-edit-policy-value';
 import {ownPhotoSubmissionAllowed} from '@/core/person-photo';
-import {saveOwnPhotoAction} from './own-photo-action';
+import {OwnPhoto} from './own-photo';
 import {getSetting} from '@/core/entitlements';
 import {readProfilePresentationPolicy} from '@/core/profile-edit-policy';
 import Link from 'next/link';
@@ -24,7 +24,7 @@ import {personnelField} from '@/lib/personnel-field-registry';
 import {personnelFieldChoices} from '@/lib/personnel-import-contract';
 import {profileProposalLines} from '@/lib/profile-proposal-display';
 import {ProfileEditor} from './profile-editor';
-import {Avatar,Badge,Button,Card,ErrorBanner,Field,PageHeader,SectionHeader,inputCls} from '@/components/ui';
+import {Badge,Button,Card,ErrorBanner,Field,PageHeader,SectionHeader,inputCls} from '@/components/ui';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {formatDmy} from '@/lib/date-display';
 import {myProfileRecord} from './record';
@@ -125,7 +125,7 @@ export default async function MePage({
     ? (spTab as MeTabKey)
     : (spTab && LEGACY_TAB[spTab]) || 'profile';
 
-  const notSet = tp('optionNotSet');
+  const notSet = tp('optionNotSet'),viewOnly=te('viewOnly');
   const paymentMethodLabel = (m: string | null) =>
     m === 'bank_transfer'
       ? tp('paymentMethod_bank_transfer')
@@ -158,17 +158,17 @@ export default async function MePage({
             resolved from the session; an employee holding two of them (ADR-0009) would otherwise read one
             unlabelled figure and have no way to tell which contract it belongs to. The other positions and
             their pay are on the Employment tab's "My positions" card. */}
-        {canSee('assignment','companyName')&&<ReadField label={tp('employmentInfo.company')} value={canSee('assignment','companyName')?emp.company:null} notSet={notSet} />}
-        {canSee('compensation','basicSalary')&&<ReadField label={tp('basicSalaryMyr')} value={canSee('compensation','basicSalary')&&comp?Number(comp.basicSalary).toFixed(2):null} notSet={notSet} />}
-        {canSee('compensation','currency')&&<ReadField label={tp('salaryCurrency')} value={canSee('compensation','currency')?comp?.currency??null:null} notSet={notSet} />}
-        {canSee('compensation','validFrom')&&<ReadField label={tp('effectiveDate')} value={canSee('compensation','validFrom')&&comp?.validFrom?formatDmy(comp.validFrom):null} notSet={notSet} />}
-        {canSee('compensation','payMode')&&<ReadField label={tp('payMode')} value={canSee('compensation','payMode')?compensationChoice('paymode',comp?.payMode):null} notSet={notSet} />}
-        {canSee('compensation','paymentTerm')&&<ReadField label={tp('paymentTerm')} value={canSee('compensation','paymentTerm')?compensationChoice('paymentterm',comp?.paymentTerm):null} notSet={notSet} />}
+        {canSee('assignment','companyName')&&<ReadField label={tp('employmentInfo.company')} value={canSee('assignment','companyName')?emp.company:null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','basicSalary')&&<ReadField label={tp('basicSalaryMyr')} value={canSee('compensation','basicSalary')&&comp?Number(comp.basicSalary).toFixed(2):null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','currency')&&<ReadField label={tp('salaryCurrency')} value={canSee('compensation','currency')?comp?.currency??null:null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','validFrom')&&<ReadField label={tp('effectiveDate')} value={canSee('compensation','validFrom')&&comp?.validFrom?formatDmy(comp.validFrom):null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','payMode')&&<ReadField label={tp('payMode')} value={canSee('compensation','payMode')?compensationChoice('paymode',comp?.payMode):null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','paymentTerm')&&<ReadField label={tp('paymentTerm')} value={canSee('compensation','paymentTerm')?compensationChoice('paymentterm',comp?.paymentTerm):null} notSet={notSet} viewOnly={viewOnly} />}
         {/* Daily / hourly staff are paid from the rate, not the basic — it was already projected in
             app/me/record.ts and simply never put on screen. Blank for a monthly contract, like any other
             field that is not recorded. */}
-        {canSee('compensation','rateAmount')&&<ReadField label={tp('rateAmount')} value={canSee('compensation','rateAmount')?comp?.rateAmount??null:null} notSet={notSet} />}
-        {canSee('compensation','status')&&<ReadField label={tp('status')} value={canSee('compensation','status')&&comp?tp('salaryStatusActive'):null} notSet={notSet} />}
+        {canSee('compensation','rateAmount')&&<ReadField label={tp('rateAmount')} value={canSee('compensation','rateAmount')?comp?.rateAmount??null:null} notSet={notSet} viewOnly={viewOnly} />}
+        {canSee('compensation','status')&&<ReadField label={tp('status')} value={canSee('compensation','status')&&comp?tp('salaryStatusActive'):null} notSet={notSet} viewOnly={viewOnly} />}
       </ReadCard>}
 
       {/* 07c1e459 — payslips are read on My Payslip (/me/payslip), not here.
@@ -374,6 +374,7 @@ export default async function MePage({
     </>
   );
 
+  const pendingPhotos=profileRequests.filter(request=>request.status==='pending'&&request.proposed&&typeof request.proposed==='object'&&'kind' in request.proposed&&request.proposed.kind==='photo');
   const history=profileRequests.map(request=>({id:request.id,status:request.status,createdAt:request.createdAt.toISOString(),decisionReason:request.decisionReason,lines:profileProposalLines(request.proposed,(key,fallback)=>allLabels.has(key)?allLabels(key):fallback,{mask:true})}));
   const leavePanel=<Card className="p-4"><Link href="/leave" className="text-primary underline">{allLabels('nav.myAbsence')}</Link></Card>;
   // 07c1e459 (28 Dec 2026): a person's own AI data controls are offered in AI Centre only (ADR-0169), and private
@@ -381,9 +382,8 @@ export default async function MePage({
   return <div className="mx-auto max-w-[90rem] space-y-5">
     <PageHeader title={t('title')} description={facts.header.company}/>
       <ErrorBanner message={error}/>
-    <Card className="p-4 sm:p-6"><div className="flex flex-wrap items-start gap-4"><Avatar name={facts.header.name} src={facts.header.photo?`/personnel/photo/${workspace.personId}`:null} className="size-20"/><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{facts.header.employeeCode}</p><h2 className="mt-1 text-xl font-semibold">{facts.header.name}</h2><p className="mt-1 text-sm text-muted-foreground">{facts.header.company}</p><p className="mt-1 text-sm text-muted-foreground">{facts.header.department??'—'} · {facts.header.position??'—'}</p><div className="mt-3 flex flex-wrap items-center gap-3">{facts.header.status&&<Badge>{allLabels(`people.employeeStatus.${facts.header.status}`)}</Badge>}<span className="text-sm">{tp('directSuperiorLabel')}: {facts.header.superior??'—'}</span><span className="text-sm">{tp('employmentInfo.groupService')}: {canSee('employment','hiredOn')?fmtServiceYmd(emp.hiredOn):null}</span></div></div>{own.length>1&&<form method="get"><Field label={te('chooseEmployment')}><select name="employmentId" defaultValue={employmentId} className={inputCls}>{own.map(row=><option key={row.employmentId} value={row.employmentId}>{canSee('employment','employeeCode')?row.employeeCode:''} · {canSee('assignment','companyName')?row.company:''}</option>)}</select></Field><Button type="submit" variant="outline" size="sm" className="mt-2">{te('chooseEmployment')}</Button></form>}</div></Card>
-    {ownPhotoSubmissionAllowed(presentation)&&<Card className="p-4"><form action={saveOwnPhotoAction} className="flex flex-wrap items-end gap-3"><input type="hidden" name="employmentId" value={employmentId}/><Field label={te('ownPhoto')}><input type="file" name="photo" accept="image/png,image/jpeg" required className={inputCls}/></Field><Button type="submit" variant="outline">{te('submitPhoto')}</Button><p className="basis-full text-xs text-muted-foreground">{te('photoFormats')}</p></form></Card>}
-    {visible.has('profile.personal_details.photo')&&profileRequests.filter(request=>request.status==='pending'&&request.proposed&&typeof request.proposed==='object'&&'kind' in request.proposed&&request.proposed.kind==='photo').map(request=><Card key={request.id} className="space-y-3 p-4"><h3 className="font-medium">{te('pendingPhoto')}</h3><p className="text-sm text-muted-foreground">{te('photoApprovalHelp')}</p><img src={`/me/photo-proposal/${request.id}`} alt={te('proposedPhoto')} className="size-24 rounded-md object-cover"/></Card>)}
+    <Card className="p-4 sm:p-6"><div className="flex flex-wrap items-start gap-4"><OwnPhoto employmentId={employmentId} name={facts.header.name} src={facts.header.photo?`/personnel/photo/${workspace.personId}`:null} canChange={ownPhotoSubmissionAllowed(presentation)&&pendingPhotos.length===0}/><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{facts.header.employeeCode}</p><h2 className="mt-1 text-xl font-semibold">{facts.header.name}</h2><p className="mt-1 text-sm text-muted-foreground">{facts.header.company}</p><p className="mt-1 text-sm text-muted-foreground">{facts.header.department??'—'} · {facts.header.position??'—'}</p><div className="mt-3 flex flex-wrap items-center gap-3">{facts.header.status&&<Badge>{allLabels(`people.employeeStatus.${facts.header.status}`)}</Badge>}<span className="text-sm">{tp('directSuperiorLabel')}: {facts.header.superior??'—'}</span><span className="text-sm">{tp('employmentInfo.groupService')}: {canSee('employment','hiredOn')?fmtServiceYmd(emp.hiredOn):null}</span></div></div>{own.length>1&&<form method="get"><Field label={te('chooseEmployment')}><select name="employmentId" defaultValue={employmentId} className={inputCls}>{own.map(row=><option key={row.employmentId} value={row.employmentId}>{canSee('employment','employeeCode')?row.employeeCode:''} · {canSee('assignment','companyName')?row.company:''}</option>)}</select></Field><Button type="submit" variant="outline" size="sm" className="mt-2">{te('chooseEmployment')}</Button></form>}</div></Card>
+    {visible.has('profile.personal_details.photo')&&pendingPhotos.map(request=><Card key={request.id} className="space-y-3 p-4"><h3 className="font-medium">{te('pendingPhoto')}</h3><p className="text-sm text-muted-foreground">{te('photoApprovalHelp')}</p><img src={`/me/photo-proposal/${request.id}`} alt={te('proposedPhoto')} className="size-24 rounded-md object-cover"/></Card>)}
     {!workspace.statutoryAvailable&&<Card className="p-4 text-sm text-muted-foreground">{te('countryUnavailable')}</Card>}
     <ProfileEditor key={employmentId+':'+profileVisibilityFingerprint(visibilityPolicy)+(profileSeed?':'+spProfileSeed:'')} workspace={workspace} seed={profileSeed??undefined} facts={facts} defaultTab={activeTab} history={tabVisible('Others')?history:[]} hiddenTabs={[...hiddenTabs]} extraPanels={{payroll:tabVisible('Payroll')?payrollPanel:null,documents:sectionVisible('Documents','Employee documents')?documentsPanel:null,leave:tabVisible('Leave')&&facts.modules.leave?leavePanel:null,others:tabVisible('Others')?<Card className="p-4"><Link href="/me/performance" className="text-primary underline">{t('myPerformanceLink')}</Link></Card>:null}}/>
   </div>;

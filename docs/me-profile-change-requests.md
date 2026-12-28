@@ -1,13 +1,19 @@
-# My Profile: Request to Edit
+# My Profile: Edit
 
-Approved cf588903 replaces the separate Request A Change forms with one **Request to Edit** course.
+Approved cf588903 replaces the separate Request A Change forms with one editing course; its button reads **Edit**
+since board 07c1e459 (28 Dec 2026), and was **Request to Edit** before.
 The employee's own Personnel summary and eleven applicable tabs share the canonical field names,
 choices and recorded facts. Attendance clocking stays under My Attendance; My Profile has no Today card.
 
-Click Request to Edit, change permitted fields across tabs, then Save once. View Only fields stay
+Click Edit, change permitted fields across tabs, then Save once. View Only fields stay
 visible without an editable control. Save submits touched fields only; omitted fields remain unchanged,
 and clearing is validated explicitly. Cancel and no-op Save perform no mutation. Failed saves retain
 input and return safe messages without internal database details. Leaving with unsaved input asks first.
+
+While viewing, a value is plain text. In Edit a field that may be changed is a box, and one that may not is light grey.
+A changed field carries a blue dot until it is put back, saved or cancelled; there are no Clear and Undo buttons. A
+hidden number shows its hidden form in its box and is replaced as a whole: the hidden form is never sent. Nothing on the
+page moves while somebody types or chooses (`app/me/field-look.ts`, `lib/ess-field-edit.ts`).
 
 Contacts can save immediately; other permitted changes wait for the existing HR approval workflow.
 One transaction composes both outcomes, so a late failure cannot leave only part of the submission saved.

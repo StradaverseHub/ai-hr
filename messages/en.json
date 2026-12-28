@@ -20151,11 +20151,11 @@
         },
         "contact": {
           "title": "Your contact details",
-          "body": "Use Request to Edit to change fields permitted by Admin. Contacts may save immediately; other changes need approval. Conflicting addresses stay available for HR review."
+          "body": "Use Edit to change fields permitted by Admin. Contacts may save immediately; other changes need approval. Conflicting addresses stay available for HR review."
         },
         "bank": {
           "title": "Bank and statutory",
-          "body": "Review recorded bank and statutory details. Use Request to Edit for permitted changes and Save to submit them through the existing approval workflow."
+          "body": "Review recorded bank and statutory details. Use Edit for permitted changes and Save to submit them through the existing approval workflow."
         },
         "payslips": {
           "title": "Your payslips",
@@ -36803,7 +36803,7 @@
     "tabPermission": "Tab access",
     "sectionPermission": "Section access",
     "groupPermissionHelp": "Tab and section limits take priority. Editable follows each field; View only prevents changes; Hide removes the information from My Profile.",
-    "requestEdit": "Request to edit",
+    "requestEdit": "Edit",
     "save": "Save changes",
     "cancel": "Cancel",
     "saving": "Saving…",
@@ -36814,8 +36814,7 @@
     "unavailable": "Unavailable",
     "notRecorded": "Not recorded",
     "recordedValue": "Recorded value",
-    "clear": "Clear value",
-    "undo": "Undo change",
+    "changed": "Changed, not saved yet",
     "leaveUnsaved": "Leave this page and discard your unsaved changes?",
     "seedWithheld": "Not filled in for you: {fields}. Bank account and identity numbers are never carried over from AI Centre, so type them here yourself.",
     "viewHelp": "Review your own Personnel record. Pending requests do not replace the master record.",
@@ -36864,8 +36863,8 @@
     "waitingFields": "Waiting for approval: {fields}",
     "moduleUnavailable": "The {module} module is unavailable. Existing core employment facts remain visible.",
     "statutoryUnavailable": "Bank and statutory information is unavailable because this employment has no supported country pack. Other permitted profile fields remain available.",
-    "notApplicable": "This field does not apply to the selected relationship. Undo it or restore the relationship before saving.",
-    "bankNotApplicable": "This value applies only when its custom holder option is enabled. Enable that option or undo this change before saving.",
+    "notApplicable": "A value entered above does not apply to the selected relationship (grey box with a blue dot). Restore the relationship, then correct the box before saving.",
+    "bankNotApplicable": "A value entered above applies only when its custom holder option is on (grey box with a blue dot). Turn the option on again, then correct the box before saving.",
     "taxNotApplicable": "The numeric compatibility category cannot be changed while the saved tax circumstance is None. Use the tax selection workflow to change that circumstance.",
     "childCountDerived": "This qualifying-child count is derived from Family records or the recorded child-relief table. HR maintains the relief mode and source records.",
     "hide": "Hide",
@@ -36877,8 +36876,11 @@
     "savePhotoPermission": "Save photo permission",
     "allowOwnPhoto": "Allow employees to upload or replace their own photo",
     "ownPhoto": "Profile photo",
+    "changePhoto": "Change profile photo",
     "uploadPhoto": "Upload photo",
     "photoFormats": "PNG or JPG, up to 2 MB.",
+    "photoWrongType": "Only PNG or JPG photos can be used.",
+    "photoTooLarge": "The photo is larger than 2 MB. Choose a smaller file.",
     "photoSaveFailed": "The photo could not be saved. Check the file and your current permission.",
     "namedRouting": "Named HR approvers",
     "routingEnabled": "Use named HR approval routes",

@@ -20151,11 +20151,11 @@
         },
         "contact": {
           "title": "Butiran hubungan anda",
-          "body": "Gunakan Mohon Sunting untuk mengubah medan yang dibenarkan Admin. Maklumat hubungan mungkin disimpan serta-merta; perubahan lain memerlukan kelulusan. Alamat bercanggah kekal untuk semakan HR."
+          "body": "Gunakan Sunting untuk mengubah medan yang dibenarkan Admin. Maklumat hubungan mungkin disimpan serta-merta; perubahan lain memerlukan kelulusan. Alamat bercanggah kekal untuk semakan HR."
         },
         "bank": {
           "title": "Bank dan berkanun",
-          "body": "Semak maklumat bank dan berkanun yang direkodkan. Gunakan Mohon Sunting untuk perubahan yang dibenarkan, kemudian Simpan melalui aliran kelulusan sedia ada."
+          "body": "Semak maklumat bank dan berkanun yang direkodkan. Gunakan Sunting untuk perubahan yang dibenarkan, kemudian Simpan melalui aliran kelulusan sedia ada."
         },
         "payslips": {
           "title": "Slip gaji anda",
@@ -36803,7 +36803,7 @@
     "tabPermission": "Akses tab",
     "sectionPermission": "Akses bahagian",
     "groupPermissionHelp": "Had tab dan bahagian diutamakan. Boleh sunting mengikut tetapan medan; Lihat sahaja menghalang perubahan; Sembunyi membuang maklumat daripada Profil Saya.",
-    "requestEdit": "Mohon untuk mengedit",
+    "requestEdit": "Sunting",
     "save": "Simpan perubahan",
     "cancel": "Batal",
     "saving": "Sedang menyimpan…",
@@ -36814,8 +36814,7 @@
     "unavailable": "Tidak tersedia",
     "notRecorded": "Belum direkodkan",
     "recordedValue": "Nilai yang direkodkan",
-    "clear": "Kosongkan nilai",
-    "undo": "Buat asal perubahan",
+    "changed": "Diubah, belum disimpan",
     "leaveUnsaved": "Tinggalkan halaman ini dan buang perubahan yang belum disimpan?",
     "seedWithheld": "Tidak diisi untuk anda: {fields}. Nombor akaun bank dan nombor pengenalan tidak pernah dibawa dari AI Centre, jadi taip sendiri di sini.",
     "viewHelp": "Semak rekod Personel anda sendiri. Permohonan tertunda tidak menggantikan rekod induk.",
@@ -36864,8 +36863,8 @@
     "waitingFields": "Menunggu kelulusan: {fields}",
     "moduleUnavailable": "Modul {module} tidak tersedia. Maklumat teras pekerjaan sedia ada kekal kelihatan.",
     "statutoryUnavailable": "Maklumat bank dan berkanun tidak tersedia kerana pekerjaan ini tiada pakej negara yang disokong. Medan profil lain yang dibenarkan masih tersedia.",
-    "notApplicable": "Medan ini tidak terpakai kepada hubungan yang dipilih. Buat asal atau pulihkan hubungan sebelum menyimpan.",
-    "bankNotApplicable": "Nilai ini hanya terpakai apabila pilihan pemegang tersuai diaktifkan. Aktifkan pilihan itu atau buat asal perubahan ini sebelum menyimpan.",
+    "notApplicable": "Satu nilai yang dimasukkan di atas tidak terpakai kepada hubungan yang dipilih (kotak kelabu dengan titik biru). Pulihkan hubungan itu, kemudian betulkan kotak tersebut sebelum menyimpan.",
+    "bankNotApplicable": "Satu nilai yang dimasukkan di atas hanya terpakai apabila pilihan pemegang tersuainya diaktifkan (kotak kelabu dengan titik biru). Aktifkan semula pilihan itu, kemudian betulkan kotak tersebut sebelum menyimpan.",
     "taxNotApplicable": "Kategori keserasian angka tidak boleh diubah apabila keadaan cukai yang disimpan ialah Tiada. Gunakan aliran kerja pemilihan cukai untuk mengubah keadaan itu.",
     "childCountDerived": "Bilangan anak yang layak ini diperoleh daripada rekod Keluarga atau jadual pelepasan anak yang direkodkan. HR menyelenggara mod pelepasan dan rekod sumber.",
     "hide": "Sembunyikan",
@@ -36877,8 +36876,11 @@
     "savePhotoPermission": "Simpan kebenaran foto",
     "allowOwnPhoto": "Benarkan pekerja memuat naik atau menggantikan foto sendiri",
     "ownPhoto": "Foto profil",
+    "changePhoto": "Tukar foto profil",
     "uploadPhoto": "Muat naik foto",
     "photoFormats": "PNG atau JPG, maksimum 2 MB.",
+    "photoWrongType": "Hanya foto PNG atau JPG boleh digunakan.",
+    "photoTooLarge": "Foto melebihi 2 MB. Pilih fail yang lebih kecil.",
     "photoSaveFailed": "Foto tidak dapat disimpan. Semak fail dan kebenaran semasa anda.",
     "namedRouting": "Pelulus HR bernama",
     "routingEnabled": "Gunakan laluan kelulusan HR bernama",
