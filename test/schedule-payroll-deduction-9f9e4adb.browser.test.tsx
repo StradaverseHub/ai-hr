@@ -15,6 +15,8 @@ import type {AttendanceDeductionSettings} from '../packs/attendance/service';
 
 const h=vi.hoisted(()=>({deduction:null as unknown,catalog:{locale:'en',messages:null as unknown},panel:vi.fn(),save:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()}),usePathname:()=>'/admin/attendance/schedule/group/edit',useSearchParams:()=>new URLSearchParams()}));
+// A CommonJS module of Next that this browser build cannot take a named export from; no save here redirects.
+vi.mock('next/dist/client/components/redirect-error',()=>({isRedirectError:()=>false}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:string)=>createTranslator({locale:h.catalog.locale,messages:h.catalog.messages as never,namespace:namespace as never})}));
 vi.mock('../core/schedule-group-controls',()=>({scheduleGroupControls:async()=>({label:null,dutyRosterControl:false,revisions:[]})}));
 vi.mock('../core/roster',()=>({listShiftsForTenant:async()=>[]}));
