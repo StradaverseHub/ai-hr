@@ -5273,6 +5273,17 @@
     "submittingRequest": "Submitting…",
     "submitUnconfirmed": "The result could not be confirmed. Check request status before trying again.",
     "zeroDaysHint": "This selection deducts no leave. Choose a working date before submitting.",
+    "approvalFlow": {
+      "title": "Approval Flow",
+      "chooseType": "Choose a leave type to see the approvers.",
+      "enterDates": "Enter the dates to see the approvers.",
+      "failed": "The approvers cannot be shown right now. You can still submit.",
+      "approverUnavailable": "This approver is not available. Contact HR.",
+      "anyOne": "Any one of them can approve",
+      "or": "or",
+      "skipped": "{approver} is skipped. None is recorded for this employee.",
+      "part": "{leaveType}, {days, plural, one {# day} other {# days}}"
+    },
     "applications": {
       "from": "From Date",
       "to": "To Date",
