@@ -85,7 +85,7 @@ const cancelDecision = (who: Person | SessionContext, cancellationRequestId: str
   decideLeaveCancellation('ctx' in who ? who.ctx : who, { cancellationRequestId, decision });
 const balance = () => ledgerBalance(f.nurul.employmentId, f.b.annualLeaveTypeId);
 const events = async (aggregateId: string, eventType: string) =>
-  (await owner.db.select({ payload: schema.domainEvent.payload }).from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId, aggregateId), eq(schema.domainEvent.eventType, eventType)))).map((e) => e.payload as Record<string, unknown>);
+  (await owner.db.select({ payload: schema.domainEvent.payload }).from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId, aggregateId), eq(schema.domainEvent.eventType, eventType))).orderBy(asc(schema.domainEvent.sequence))).map((e) => e.payload as Record<string, unknown>);
 /** Everything about the employee this login reads directly, table by table. */
 const directReads = (who: Person) => withTenant(who.ctx, async (tx) => (await tx.execute<Record<string, number>>(sql`select
     (select count(*)::int from leave_request where employment_id=${f.nurul.employmentId}::uuid) as requests,
