@@ -183,7 +183,11 @@
       sans-serif;
     font-feature-settings: normal;
   }
+  /* Above the pinned page header (z-index 20, app/globals.css): Atelier's header covers 2.5rem upwards, so scrolled rows
+     cannot show above it, and the area leaves only 24px there. The band keeps its own paint; dialogs start at 40. */
   [data-area-theme='performance'] .pt-band {
+    position: relative;
+    z-index: 21;
     display: flex;
     flex: none;
     align-items: center;

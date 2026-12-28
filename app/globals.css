@@ -599,6 +599,12 @@ label[data-edited-field='true'] > span:first-child::after {
        well as the .75rem inset, so scrolled rows cannot peek through above the pinned header. */
     top: .75rem; background: var(--background); box-shadow: 0 -2.5rem 0 var(--background); animation: none;
   }
+  /* That cover is a copy of the header moved up, so it is only as tall as the header. An area theme (<div data-area-theme>)
+     drops Atelier's header padding and line: a one-line title is 1.75rem tall there, and rows showed in the gap between
+     the copy and the title. A second copy, half as far up, closes it. */
+  :root[data-ui-theme='atelier'] main [data-area-theme] [data-page-header] {
+    box-shadow: 0 -1.25rem 0 var(--background), 0 -2.5rem 0 var(--background);
+  }
   /* AI centre pages (components/ai-centre/centre-tabs.tsx) and the Knowledge Base's two (components/knowledge-tabs.tsx):
      the tab bar is the page's top, so the title below it stays
      in flow. Pinned, it painted over the tabs: Atelier's upward cover reached into the tab row before any scroll, and
