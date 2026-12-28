@@ -722,7 +722,7 @@ export async function v9CreateOffboardingTx(tx:Tx|SqlExecutor,ctx:SessionContext
       number=await nextNumber(tx,'OFB9');
     }
     const c: M.Case = { version: 9, id, number, module: 'off', revision: 1, state: 'pending', facts: { confirmationDate: employee.confirmation_date, finalConfirmationDate: employee.final_confirmation_date, probationEndDate: employee.probation_end_date, provisionalEndOn: employee.provisional_end_on, name: employee.name, employeeNo: employee.employee_no, employmentId: employee.id, personId: employee.person_id, joinDate: employee.hired_on, lastDay: input.lastDay, noticeDate: input.noticeDate, employeeUserId: logins.length === 1 ? logins[0].id : null, supervisorUserId: managers.length === 1 ? managers[0].id : null, taUserId: null, company: employee.company_id, businessGroup: assignment?.business_unit_id ?? '', department: assignment?.department_id ?? '', grade: employee.grade_id ?? '', title: assignment?.position_id ?? '', employmentType: assignment?.employment_type ?? '', caseType: input.type }, checklistId: null, checklistName: '', override: 'automatic', tasks: [], items: [], documents: [], runs: [], mails: [], files: [], pmChanges: [], log: [], sourceRevision: '', submittedAt: null, closedAt: null, closedBy: null, closeReason: '', cancelReason: '', revokeDate: input.lastDay, finalFigures: null, review: null };
-    const who = await actor(tx, ctx); c.log.push({ id: randomUUID(), at: new Date().toISOString(), actor: who, action: 'case.created', detail: contractSource?.kind==='shared-contract'?'Created from Contract Management. Personnel termination remains manual until clearance is available.':'Created from Personnel Management.' });
+    const who = await actor(tx, ctx); c.log.push({ id: randomUUID(), at: new Date().toISOString(), actor: who, action: 'case.created', detail: contractSource?.kind==='shared-contract'?'Created from Contract Management. Personnel termination remains manual until clearance is available.':'Created from Employee Management.' });
     if(contractSource)Object.assign(c,contractSource.kind==='shared-contract'?{contractSharedSourceCaseId:contractSource.caseId,contractSharedSourceLetter:{letterId:sharedContractIntent!.letterId,signingDocumentId:sharedContractIntent!.signingDocumentId,hash:sharedContractIntent!.letterHash},contractSharedTerminationReason:sharedContractIntent!.reason,contractSharedClearance:'pending-manual-personnel',contractSharedNoticeReviewRequired:input.noticeDate>input.lastDay}:contractSource.kind==='contract'?{contractSourceCaseId:contractSource.caseId,contractSourceLetter:contractLetter}:contractSource.kind==='resignation'?{resignationSourceCaseId:contractSource.caseId}:{probationSourceCaseId:contractSource.caseId});
     c.sourceRevision = createHash('sha256').update(JSON.stringify({ employee, assignment })).digest('hex');
     await tx.execute(sql`insert into lc_v9_case(id,tenant_id,company_id,employment_id,module,number,data) values(${id}::uuid,${ctx.tenantId}::uuid,${employee.company_id}::uuid,${employee.id}::uuid,'off',${number},${JSON.stringify(c)}::text::jsonb)`);
@@ -847,7 +847,7 @@ export async function v9Command(ctx: SessionContext, id: string, revision: numbe
       const fields = resolveV9CaseFields('off',config.caseForms?.off,true), before = offCaseFormValues(c);
       for (const [key,value] of Object.entries(command.values)) {
         const field = fields.find(field=>field.key===key) ?? resolveV9CaseFields('off').find(field=>field.key===key);
-        if (!field || field.source !== 'case') throw new M.V9Error('Personnel fields are locked. Edit them in Personnel Management.');
+        if (!field || field.source !== 'case') throw new M.V9Error('Personnel fields are locked. Edit them in Employee Management.');
         try { validateV9CaseValue(field,value); } catch (error) { throw new M.V9Error(error instanceof Error ? error.message : 'Review the case fields.'); }
       }
       const values = { ...before, ...command.values };
@@ -909,7 +909,7 @@ export async function v9Command(ctx: SessionContext, id: string, revision: numbe
           const document=c.documents.find(document=>document.id===proposal.documentId);
           if(document?.personnelCompletion&&(!M.currentDocumentCompletionProposal(document,proposal)||proposal.provenance?.kind==='missing-personnel'&&!document.personnelCompletion.submitted))throw new M.V9Error('This employee answer changed or is no longer submitted. Review the current document.','conflict');
           proposal.status = await pushV9PersonnelTx(tx, ctx, { employmentId: c.facts.employmentId, field: proposal.field, before: proposal.before, after: proposal.after });
-          M.appendLog(c, env, proposal.status === 'pushed' ? 'personnel.pushed' : 'personnel.conflict', `${proposal.field}: ${proposal.status === 'pushed' ? 'reviewed change applied' : 'Personnel source changed; review in Personnel Management'}`);
+          M.appendLog(c, env, proposal.status === 'pushed' ? 'personnel.pushed' : 'personnel.conflict', `${proposal.field}: ${proposal.status === 'pushed' ? 'reviewed change applied' : 'Personnel source changed; review in Employee Management'}`);
         }
       }
     }

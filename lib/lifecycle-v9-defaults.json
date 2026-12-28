@@ -641,7 +641,7 @@
             {
               "id": "b3",
               "type": "text",
-              "text": "Please complete this form before your first day. Details we already hold in Personnel Management are filled in for you. Contact the Human Resource Department if anything is wrong.",
+              "text": "Please complete this form before your first day. Details we already hold in Employee Management are filled in for you. Contact the Human Resource Department if anything is wrong.",
               "section": ""
             },
             {
@@ -1332,7 +1332,7 @@
             {
               "id": "b3",
               "type": "text",
-              "text": "Please complete this form before your first day. Details we already hold in Personnel Management are filled in for you. Contact the Human Resource Department if anything is wrong.",
+              "text": "Please complete this form before your first day. Details we already hold in Employee Management are filled in for you. Contact the Human Resource Department if anything is wrong.",
               "section": ""
             },
             {
@@ -2044,7 +2044,7 @@
             {
               "id": "b3",
               "type": "text",
-              "text": "Please complete this form before your first day. Details we already hold in Personnel Management are filled in for you. Salaries are paid into Maybank accounts by default; choose another bank only if HR has agreed it. Contact the Human Resource Department if anything is wrong.",
+              "text": "Please complete this form before your first day. Details we already hold in Employee Management are filled in for you. Salaries are paid into Maybank accounts by default; choose another bank only if HR has agreed it. Contact the Human Resource Department if anything is wrong.",
               "section": ""
             },
             {
