@@ -28,8 +28,17 @@ describe('Request Leave: relocated to a top-right primary "+" button', () => {
     expect(page.includes('<LeaveDurationFields')).toBe(false);
   });
 
-  it('renders <RequestLeaveDialog> in the PageHeader actions with the required props', () => {
-    expect(page.includes('<RequestLeaveDialog')).toBe(true);
+  it('12fbab87: renders <RequestLeaveDialog> once, on the My Leave Balance heading row and no longer in the PageHeader, with the required props', () => {
+    expect(page.split('<RequestLeaveDialog').length - 1).toBe(1);
+    const header = page.slice(page.indexOf('<PageHeader'), page.indexOf('/>', page.indexOf('<PageHeader')));
+    expect(header).not.toContain('actions=');
+    const headingAt = page.indexOf('data-testid="leave-balance-heading"');
+    const dialogAt = page.indexOf('<RequestLeaveDialog');
+    expect(headingAt).toBeGreaterThan(-1);
+    expect(dialogAt).toBeGreaterThan(headingAt);
+    expect(dialogAt).toBeLessThan(page.indexOf('data-tour="leave-balance"'));
+    // D2: the button reads "Apply Leave"; the form's title is unchanged.
+    expect(page).toContain("triggerLabel={t('applyLeaveButton')}");
     for (const prop of ['types=', 'startDefault=', 'employeeOptions=', 'submitAction=', 'previewAction=']) {
       expect(page.includes(prop), prop).toBe(true);
     }

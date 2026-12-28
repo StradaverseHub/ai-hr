@@ -289,7 +289,9 @@ export const SCREENS: readonly ScreenEntry[] = [
     // r404 (42e55e2b) — '/leave/details' (My Leave › Leave Details) rides this column on the same argument:
     // the employee's own leave balances, same audience, same guard (`scopedSession`), self-scoped in the page
     // by `myEmployment(session)`. A second column would repeat the "My Absence" label.
-    routes: ['/leave', '/leave/credit', '/leave/details'],
+    // c7655244 — '/leave/approval-status' (Leave › Approval Status) rides it on the same argument: the person's own leave
+    // applications, moved here from '/leave', same audience, same guard (`scopedSession`), own rows only.
+    routes: ['/leave', '/leave/approval-status', '/leave/credit', '/leave/details'],
     hasScopeNote: true,
   },
   {

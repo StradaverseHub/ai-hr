@@ -65,7 +65,8 @@ export function redrawPageKeepingFrame(router: PageRouter): void {
 }
 
 /** Feedback parameters the destination's toast shows (components/ui/toast-trigger.tsx). */
-export const ACTION_FEEDBACK_PARAMS = ['toast', 'error', 'approvalSeal'] as const;
+// c7655244 — `toastLink` and `toastLinkLabel`: the in-app link a success message may offer (components/ui/toast-trigger.tsx).
+export const ACTION_FEEDBACK_PARAMS = ['toast', 'error', 'approvalSeal', 'toastLink', 'toastLinkLabel'] as const;
 
 /** Splits an in-app address into the address without feedback parameters and the feedback itself. */
 export function splitActionFeedback(href: string): { href: string; feedback: URLSearchParams } {

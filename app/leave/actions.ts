@@ -317,8 +317,13 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   // translated sentence. Two toasts, one submission. The marker is gone: this now carries the already-
   // LOCALISED message, the house convention every other redirect here follows (ToastFromQuery renders the
   // raw query string, so never pass an i18n key), leaving exactly one emitter and the right words in it.
-  const tToast = await getTranslations('leave');
-  const done = encodeURIComponent(tToast('submittedToast'));
+  //
+  // c7655244 — an application for oneself offers a link to Approval Status, where it now waits (components/ui/toast-trigger.tsx
+  // knows the destination by name; its words come along already translated). One filed for somebody else does not: that
+  // list shows the signed-in person's own applications only.
+  const [tToast, tNav] = await Promise.all([getTranslations('leave'), getTranslations('nav')]);
+  const done = encodeURIComponent(tToast('submittedToast'))
+    + (refusedOnBehalf ? '' : `&toastLink=leaveApprovalStatus&toastLinkLabel=${encodeURIComponent(tNav('leaveApprovalStatus'))}`);
   if (inlineErrors) return {redirectTo:withLeaveEmploymentContext(`/leave${warnQuery}${warnQuery ? '&' : '?'}toast=${done}`,selectedOwnReturnId)};
   redirect(withLeaveEmploymentContext(`/leave${warnQuery}${warnQuery ? '&' : '?'}toast=${done}`,selectedOwnReturnId));
 }
