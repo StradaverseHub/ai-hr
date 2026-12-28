@@ -55,7 +55,7 @@ type FormState = { name: string; description: string; drafts: LevelDraft[]; cc: 
 
 function FormSection({ id, number, title, help, children }: { id: string; number: number; title: string; help?: ReactNode; children: ReactNode }) {
   return (
-    <Card id={id} aria-labelledby={`${id}-title`} role="region" className="scroll-mt-4 space-y-4 p-5">
+    <Card id={id} aria-labelledby={`${id}-title`} role="region" className="scroll-mt-4 space-y-4 p-4 sm:p-5">
       <div className="space-y-1">
         <h2 id={`${id}-title`} className="flex items-center gap-3 text-base font-semibold">
           <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">{number}</span>

@@ -87,6 +87,15 @@ const outside = () => {
     return box.width > 1 && box.height > 1 && (box.right > edge.right + 1 || box.left < edge.left - 1);
   }).map(describeControl);
 };
+/** The lists whose box is narrower than their longest words: a closed list would cut them. A copy left to its own width tells. */
+const cutLists = () => [...levels().querySelectorAll('select')].flatMap((select) => {
+  const copy = select.cloneNode(true) as HTMLSelectElement;
+  copy.style.cssText = 'position:absolute;width:max-content;min-width:0;visibility:hidden';
+  select.after(copy);
+  const needs = copy.getBoundingClientRect().width, has = select.getBoundingClientRect().width;
+  copy.remove();
+  return needs <= has + 0.5 ? [] : [`${describeControl(select)} needs ${Math.ceil(needs)} and has ${Math.floor(has)}`];
+});
 const radio = (mode: 0 | 1) => levels().querySelectorAll<HTMLInputElement>('input[type="radio"]')[mode]!;
 /** The first level's own box. */
 const sequential = () => [...levels().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((box) => !box.closest('table'))!;
@@ -118,6 +127,7 @@ describe('the approval levels on a phone and a desktop', () => {
     // A superior level.
     await press(edit(cards()[1]!));
     expect(outside(), 'Direct Superior open').toEqual([]);
+    expect(cutLists(), 'no list cuts its words').toEqual([]);
     const open = places(), chosen: Record<string, string[]> = {};
     for (const kind of ['manager_manager', 'fourth_level_manager', 'fifth_level_manager', 'third_level_manager']) {
       await act(async () => { fireEvent.change(superiorSelect(), { target: { value: kind } }); });
@@ -227,13 +237,25 @@ describe('the pictures', () => {
   const EVERYONE = [{ kind: 'specific_employee', employmentId: id(1), source: 1, sequentialSources: true, mode: 'all_required',
     alternates: [{ kind: 'specific_employee', employmentId: id(4), source: 2 }, { kind: 'specific_employee', employmentId: id(2), source: 3 }] }];
 
-  /** The whole page fits the window first, so its save bar stands under the levels and not on them. */
+  /** The page fits the window first, so its save bar stands under the levels; and the runner's own shrinking of the page is off. */
   const shot = async (name: string, more: Record<string, unknown> = {}) => {
     await page.viewport(window.innerWidth, document.documentElement.scrollHeight + 8);
     window.scrollTo(0, 0);
-    const image = await page.screenshot({ element: levels(), path: `../.vitest-attachments/bf9cab9e-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-    expect(image.base64.length).toBeGreaterThan(1_000);
-    console.info('LEAVE_LEVELS_PREVIEW ' + JSON.stringify({ name: `bf9cab9e-${name}`, ...more, png: image.base64 }));
+    const frame = window.frameElement!.parentElement!, style = frame.getAttribute('style'), scale = frame.getAttribute('data-scale');
+    const put = (attribute: string, value: string | null) => (value === null ? frame.removeAttribute(attribute) : frame.setAttribute(attribute, value));
+    frame.style.setProperty('transform', 'none', 'important');
+    frame.setAttribute('data-scale', '1');
+    try {
+      const image = await page.screenshot({ element: levels(), path: `../.vitest-attachments/bf9cab9e-${name}.png`, animations: 'disabled', scale: 'css', base64: true,
+        style: '#vitest-tester [data-scale], #tester-ui [data-scale] { transform: none !important; }' });
+      const header = new DataView(Uint8Array.from(atob(image.base64), (char) => char.charCodeAt(0)).buffer), box = levels().getBoundingClientRect();
+      expect(Math.abs(header.getUint32(16) - box.width), 'the picture is as wide as the levels').toBeLessThanOrEqual(2);
+      expect(Math.abs(header.getUint32(20) - box.height), 'and as tall').toBeLessThanOrEqual(2);
+      console.info('LEAVE_LEVELS_PREVIEW ' + JSON.stringify({ name: `bf9cab9e-${name}`, ...more, png: image.base64 }));
+    } finally {
+      put('style', style);
+      put('data-scale', scale);
+    }
   };
 
   it.each([['desktop', 'en'], ['phone', 'en'], ['phone', 'ta']] as const)('a Direct Superior open at its Superior level: %s, %s', async (size, locale) => {
