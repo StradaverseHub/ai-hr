@@ -597,6 +597,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Where an old address that names an eligibility rule opens now (board 4a310717): the leave type and the entitlement table of the '
   +'rule, so the page can redirect to it. It answers no question a person asks. Classified by the 4a310717 build (28 December 2026).',
   names:['entitlementTableForRuleLineage']},
+ {reason:'The rows behind the warnings Review & Activate shows about one leave type\'s entitlement tables (board 4a310717): its tables, '
+  +'the employee selections that name them, and the active job grades. It serves a page an HR administrator works in and judges '
+  +'nothing itself; lib/leave-config-health.ts does. Classified by the 4a310717 build (28 December 2026).',
+  names:['leaveTypeHealthRows']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

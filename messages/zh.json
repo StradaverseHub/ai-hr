@@ -17904,6 +17904,26 @@
           "minDaysAboveEventDays": "每个事件给予的天数少于每次申请最少天数，因此除非设置了“允许无薪假（UPL）”或拆分申请的“Override Leave Application”规则，否则所有申请都会被拒绝。",
           "minDaysAboveTables": "所有生效中的额度表每年给予的天数都少于每次申请最少天数，且不允许负余额，因此员工只能凭结转、调整或单独设定的天数申请。"
         },
+        "healthTitle": {
+          "no_rule_in_force": "所有额度表都没有选择员工",
+          "table_without_rule": "有额度表没有选择员工",
+          "rule_expired": "员工选择已结束",
+          "rule_expiring": "员工选择即将结束",
+          "grades_without_table": "没有额度表的职级",
+          "max_balance_zero": "最高余额为 0",
+          "replacement_leave_has_entitlement_table": "仍有额度表在给予天数",
+          "no_company_uses_replacement_credit": "没有任何[[legalEntity.oneLower]]使用替假额度"
+        },
+        "healthText": {
+          "no_rule_in_force": "{count, plural, other {今天没有人获得以下额度表}}：{names}。请选择符合资格的员工，或选择默认额度表。",
+          "table_without_rule": "{count, plural, other {今天没有人获得以下额度表}}：{names}。请选择符合资格的员工；如不需要，请停用该表。",
+          "rule_expired": "{count, plural, other {自所示日期起，以下选择不再涵盖任何人}}：{names}。请检查这些员工是否仍能获得额度表。",
+          "rule_expiring": "{count, plural, other {从所示日期起，以下选择将不再涵盖任何人}}：{names}。请检查这些员工之后是否仍能获得额度表。",
+          "grades_without_table": "{count, plural, other {没有任何员工选择涵盖以下职级}}：{names}。这些职级的员工可能不会获得假期额度。请把它们加入某张额度表的选择，或选择默认额度表。",
+          "max_balance_zero": "{count, plural, other {最高余额为 0 会抵销以下额度表给予的天数}}：{names}。请输入更高的上限，或留空表示不限。",
+          "replacement_leave_has_entitlement_table": "{count, plural, other {替假的天数应只来自替假额度，但以下额度表仍在给予天数}}：{names}。请停用该表。",
+          "no_company_uses_replacement_credit": "替假的天数只来自替假额度，因此在有[[legalEntity.oneLower]]开始使用之前，没有人能获得天数。"
+        },
         "statusLine": "状态：{status}",
         "statusActive": "启用",
         "statusInactive": "停用",

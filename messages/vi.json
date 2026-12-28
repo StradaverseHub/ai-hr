@@ -17904,6 +17904,26 @@
           "minDaysAboveEventDays": "Mỗi sự kiện cấp ít ngày hơn số ngày tối thiểu mỗi đơn, nên mọi đơn sẽ bị từ chối trừ khi bật “Cho phép Nghỉ Không Lương (UPL)” hoặc có quy tắc “Override Leave Application” chia tách đơn.",
           "minDaysAboveTables": "Mọi bảng định mức đang có hiệu lực đều cấp ít ngày mỗi năm hơn số ngày tối thiểu mỗi đơn và không cho phép số dư âm, nên nhân viên chỉ có thể nộp đơn với số ngày được chuyển sang, điều chỉnh hoặc ghi đè."
         },
+        "healthTitle": {
+          "no_rule_in_force": "Chưa bảng nào có nhân viên được chọn",
+          "table_without_rule": "Có bảng chưa chọn nhân viên",
+          "rule_expired": "Lựa chọn nhân viên đã kết thúc",
+          "rule_expiring": "Lựa chọn nhân viên sắp kết thúc",
+          "grades_without_table": "Bậc công việc không có bảng",
+          "max_balance_zero": "Số dư tối đa là 0",
+          "replacement_leave_has_entitlement_table": "Vẫn còn bảng cấp ngày",
+          "no_company_uses_replacement_credit": "Không có [[legalEntity.oneLower]] nào dùng Tín dụng nghỉ bù"
+        },
+        "healthText": {
+          "no_rule_in_force": "{count, plural, other {Hôm nay không ai nhận bảng này}}: {names}. Hãy chọn nhân viên đủ điều kiện, hoặc chọn bảng mặc định.",
+          "table_without_rule": "{count, plural, other {Hôm nay không ai nhận bảng này}}: {names}. Hãy chọn nhân viên đủ điều kiện, hoặc dừng bảng nếu không cần.",
+          "rule_expired": "{count, plural, other {Kể từ ngày hiển thị, lựa chọn này không còn bao gồm ai}}: {names}. Hãy kiểm tra xem những nhân viên đó có còn nhận được bảng nào không.",
+          "rule_expiring": "{count, plural, other {Từ ngày hiển thị, lựa chọn này sẽ không bao gồm ai}}: {names}. Hãy kiểm tra xem những nhân viên đó có tiếp tục nhận được bảng nào không.",
+          "grades_without_table": "{count, plural, other {Không lựa chọn nhân viên nào bao gồm bậc công việc này}}: {names}. Nhân viên thuộc bậc này có thể không nhận được định mức nghỉ phép. Hãy thêm bậc này vào lựa chọn của một bảng, hoặc chọn bảng mặc định.",
+          "max_balance_zero": "{count, plural, other {Số dư tối đa bằng 0 làm mất số ngày mà bảng này cấp}}: {names}. Hãy nhập mức cao hơn, hoặc để trống nếu không giới hạn.",
+          "replacement_leave_has_entitlement_table": "{count, plural, other {Ngày nghỉ bù chỉ nên đến từ Tín dụng nghỉ bù, nhưng bảng này vẫn cấp ngày}}: {names}. Hãy dừng bảng đó.",
+          "no_company_uses_replacement_credit": "Ngày nghỉ bù chỉ đến từ Tín dụng nghỉ bù, nên không ai có thể có ngày cho đến khi một [[legalEntity.oneLower]] bắt đầu dùng."
+        },
         "statusLine": "Trạng thái: {status}",
         "statusActive": "Đang hoạt động",
         "statusInactive": "Không hoạt động",

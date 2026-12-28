@@ -1,14 +1,17 @@
 import { getTranslations } from 'next-intl/server';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
 import { ErrorBanner } from '@/components/ui';
-import { listEntitlementTemplates } from '@/core/entitlement-template';
+import { isModuleEnabledOrFalse } from '@/core/entitlements';
+import { leaveTypeHealthRows } from '@/core/entitlement-template';
 import { listLeaveTypeApplicationRules, listLeaveTypes, type LeaveTypeScreenIdentity } from '@/core/read';
 import { hasAnyEligibilityRestriction, isEarnedMethod, type LeaveEligibility } from '@/core/leave';
+import { healthLeaveType } from '@/core/leave-config-health-input';
 import { leavePolicyFindings } from '@/core/leave-policy-review';
 import type { SessionContext } from '@/db/client';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { leaveTypeConfigHealth } from '@/lib/leave-config-health';
 import { leaveConfigTabHref, leaveTypeScreenHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
-import { entitlementCoverageSummary, leaveTypeIs } from '@/packs/leave/service';
+import { entitlementCoverageSummary, followingWithoutCompany, leaveTypeIs } from '@/packs/leave/service';
 import { archiveLeaveTypeAction } from '../../actions';
 import { leaveTypeOwnTierRules } from '../../leave/entitlements/templates/entitlement-tier-display';
 import { LeaveTypeListScreen } from '../types/leave-type-list-screen';
@@ -16,6 +19,7 @@ import { replacementSetupOf } from '../types/leave-type-identity';
 import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
 import { LeaveTypeStepLinks } from '../types/leave-type-steps';
 import { LeavePolicyReview, type LeavePolicyReviewData } from './policy-review';
+import { reviewHealthWarnings } from './review-health';
 
 /**
  * 4a310717 — REVIEW & ACTIVATE, A PAGE OF ITS OWN (`/admin/leave-config/types?view=review&leaveType=<id>`), opened from the
@@ -23,7 +27,9 @@ import { LeavePolicyReview, type LeavePolicyReviewData } from './policy-review';
  *
  * It reads what the four steps hold and shows a short summary of each with one Edit link; it edits nothing itself. The
  * checks are core/leave-policy-review.ts's, unchanged. The employee figures are Employee Coverage's own summary (ef42c78b),
- * so this page and the Entitlement Table step cannot count differently.
+ * so this page and the Entitlement Table step cannot count differently. What those checks do not say about the tables (an
+ * employee selection that ended or ends soon, a table nobody is selected for, job grades without a table, a maximum balance
+ * of 0) comes from the derivation behind Leave Balance Health (./review-health.ts), for an inactive leave type too.
  *
  * Guard: the leave types page's `requireAdmin()` (../types/page.tsx) runs before this is drawn, on the same leaveConfig
  * permission as the four steps. "Make active" asks both again in its own action.
@@ -41,10 +47,12 @@ export async function LeaveTypeReviewScreen({
   const setup = await replacementSetupOf(type);
   // Days per event, or days from Replacement Credits: there is no table to receive, so nobody is counted.
   const fromTables = !type.eventCycle && (setup == null || setup.tables.length > 0);
-  const [types, applicationRules, tables, coverage] = await Promise.all([
+  const [types, applicationRules, rows, noCompanyUsesReplacementCredit, coverage] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listLeaveTypeApplicationRules(s),
-    listEntitlementTemplates(s, { leaveTypeId: type.id, asOf: today }),
+    leaveTypeHealthRows(s, { leaveTypeId: type.id }),
+    // Reads nothing unless the type follows RL Credit.
+    followingWithoutCompany(s, [{ followReplacementCredit: setup?.follows === true }]),
     // One statement. If it cannot be read the page still works: it says the employees could not be counted.
     fromTables
       ? entitlementCoverageSummary(s, { leaveTypeId: type.id, asOf: today }).catch((e: unknown) => {
@@ -58,6 +66,7 @@ export async function LeaveTypeReviewScreen({
 
   const number = (v: unknown) => (v == null ? null : Number(v));
   const minDaysPerApplication = number(applicationRules.find((r) => r.id === lt.id)?.minDaysPerApplication);
+  const tables = rows.templates.filter((x) => x.validFrom <= today && (x.validTo == null || x.validTo > today));
   const bands = tables.flatMap((x) => x.serviceBands);
   const range = (values: (number | null)[]) => {
     const known = values.filter((v): v is number => v != null && Number.isFinite(v));
@@ -103,6 +112,19 @@ export async function LeaveTypeReviewScreen({
   // Carry forward and the maximum balance, as the engine reads them: the leave type's own while it has rules of its own,
   // else each table's (entitlement-tier-display.ts, from the engine's own functions).
   const own = leaveTypeOwnTierRules(lt);
+  // Days per event come from no table, so nothing is asked of the tables such a leave type still stores.
+  const health = type.eventCycle
+    ? []
+    : reviewHealthWarnings(
+        leaveTypeConfigHealth({
+          leaveType: { ...healthLeaveType(lt, isModuleEnabledOrFalse(s, 'toil')), noCompanyUsesReplacementCredit },
+          templates: rows.templates,
+          rules: rows.rules,
+          grades: rows.grades,
+          today,
+        }),
+        { tableMaximumsUsed: own == null },
+      );
   const data: LeavePolicyReviewData = {
     id: lt.id,
     name: lt.name,
@@ -164,6 +186,7 @@ export async function LeaveTypeReviewScreen({
       <LeavePolicyReview
         data={data}
         findings={findings}
+        health={health}
         steps={{
           basic: { name: t('item.leaveTypes'), href: leaveTypeScreenHref(lt.id) },
           policy: { name: t('item.leavePolicy'), href: leaveTypeScreenHref(lt.id, 'policy') },

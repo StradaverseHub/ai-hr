@@ -3,8 +3,9 @@
  *
  * ONE SHORT SUMMARY PER STEP, in the order of the step bar, each with one Edit link that opens that step. A setting is
  * shown once. Under the summary of the step that fixes it stands each check of core/leave-policy-review.ts that is open:
- * what is wrong, why it matters, and the way there. At the foot of an inactive leave type stands "Make active", the
- * existing status action, which refuses while a blocking check is open.
+ * what is wrong, why it matters, and the way there. Under Entitlement Table stand also the warnings of the leave
+ * configuration health derivation that those checks do not make (./review-health.ts). At the foot of an inactive leave type
+ * stands "Make active", the existing status action, which refuses while a blocking check is open.
  *
  * Every figure is read from the leave type's own columns and its tables (./review-screen.tsx); nothing is copied. Server
  * component: it holds no state and saves nothing.
@@ -17,10 +18,12 @@ import { Button } from '@/components/ui';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import type { CoverageDefaultTable } from '@/lib/entitlement-coverage';
+import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
 import { employeeCoverageHref, leavePolicyPlaceFor, leavePolicySectionHref } from '@/lib/leave-configuration-tabs';
 import { leavePolicyMayActivate, type LeavePolicyFinding } from '@/core/leave-policy-review';
 import type { OwnCarry } from '../../leave/entitlements/templates/entitlement-tier-display';
+import type { ReviewHealthWarning } from './review-health';
 
 type DayRange = { from: number; to: number };
 
@@ -94,12 +97,15 @@ const LINK = 'text-sm font-medium text-primary underline underline-offset-4';
 export async function LeavePolicyReview({
   data,
   findings,
+  health,
   steps,
   replacementCreditHref,
   activateAction,
 }: {
   data: LeavePolicyReviewData;
   findings: LeavePolicyFinding[];
+  /** Warnings about the entitlement tables. Shown and counted with the findings; they never decide "Make active". */
+  health: ReviewHealthWarning[];
   /** The four steps' names, as the bar shows them, and their addresses for this leave type. */
   steps: ReviewSteps;
   /** Where Replacement Leave that follows RL Credit has its employees chosen. */
@@ -239,7 +245,31 @@ export async function LeavePolicyReview({
 
   const blocking = findings.filter((f) => f.severity === 'blocking');
   const warnings = findings.filter((f) => f.severity === 'warning');
+  const toCheck = warnings.length + health.length;
   const counted = !tables || tables.employees != null;
+
+  type Check = { code: string; severity: LeavePolicyFinding['severity']; step: StepId; href: string; title: string; text: string };
+  /** Every open check: what is wrong, why it matters, and the way there. Each is drawn under the step that fixes it. */
+  const checks: Check[] = [
+    ...[...blocking, ...warnings].map((f) => ({
+      code: f.code,
+      severity: f.severity,
+      ...fixOf(f, data.id, steps),
+      title: t(`checkTitle.${f.code}`),
+      text: t(`checkText.${f.code}`, { count: f.count ?? 0 }),
+    })),
+    ...health.map(({ code, about }) => ({
+      code,
+      severity: 'warning' as const,
+      step: 'tables' as const,
+      href: steps.tables.href,
+      title: t(`healthTitle.${code}`),
+      text: t(`healthText.${code}`, {
+        count: about.length,
+        names: about.map((x) => (x.from ? `${x.name} (${formatDmy(x.from)})` : x.name)).join(', '),
+      }),
+    })),
+  ];
 
   return (
     <div className="space-y-4" data-testid="leave-policy-review">
@@ -255,14 +285,14 @@ export async function LeavePolicyReview({
               {t('toFix', { count: blocking.length })}
             </Badge>
           ) : null}
-          {warnings.length > 0 ? (
+          {toCheck > 0 ? (
             <Badge variant="warning" className="gap-1 normal-case" data-testid="review-to-check">
               <CircleAlert className="size-3.5" aria-hidden />
-              {t('toCheck', { count: warnings.length })}
+              {t('toCheck', { count: toCheck })}
             </Badge>
           ) : null}
           {/* Employees who could not be counted are not "no problem found". */}
-          {findings.length === 0 && counted ? (
+          {checks.length === 0 && counted ? (
             <Badge variant="success" className="gap-1 normal-case" data-testid="review-all-clear">
               <CircleCheck className="size-3.5" aria-hidden />
               {t('allClear')}
@@ -293,16 +323,15 @@ export async function LeavePolicyReview({
               </dl>
             ) : null}
             {group.note ? <p className="text-sm text-muted-foreground">{group.note}</p> : null}
-            {[...blocking, ...warnings].map((f) => {
-              const fix = fixOf(f, data.id, steps);
-              if (fix.step !== group.id) return null;
-              return (
+            {checks
+              .filter((c) => c.step === group.id)
+              .map((c) => (
                 <div
-                  key={f.code}
-                  data-testid={`review-check-${f.code}`}
-                  data-severity={f.severity}
+                  key={c.code}
+                  data-testid={`review-check-${c.code}`}
+                  data-severity={c.severity}
                   className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm ${
-                    f.severity === 'blocking'
+                    c.severity === 'blocking'
                       ? 'border-red-300 bg-red-50/60 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
                       : 'border-amber-300 bg-amber-50/60 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
                   }`}
@@ -310,17 +339,16 @@ export async function LeavePolicyReview({
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="flex items-center gap-1.5 font-semibold">
                       <CircleAlert className="size-4 shrink-0" aria-hidden />
-                      {f.severity === 'blocking' ? <span>{t('mustFix')}:</span> : null}
-                      {t(`checkTitle.${f.code}`)}
+                      {c.severity === 'blocking' ? <span>{t('mustFix')}:</span> : null}
+                      {c.title}
                     </p>
-                    <p>{t(`checkText.${f.code}`, { count: f.count ?? 0 })}</p>
+                    <p className="[overflow-wrap:anywhere]">{c.text}</p>
                   </div>
-                  <Link href={fix.href} className={LINK}>
-                    {t('goTo', { step: steps[fix.step].name })}
+                  <Link href={c.href} className={LINK}>
+                    {t('goTo', { step: steps[c.step].name })}
                   </Link>
                 </div>
-              );
-            })}
+              ))}
           </CardContent>
         </Card>
       ))}

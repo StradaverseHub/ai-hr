@@ -17904,6 +17904,26 @@
           "minDaysAboveEventDays": "Setiap peristiwa memberi kurang hari daripada hari minimum bagi setiap permohonan, jadi setiap permohonan akan ditolak melainkan “Benarkan Cuti Tanpa Gaji (UPL)” atau peraturan “Override Leave Application” yang membahagikan permohonan ditetapkan.",
           "minDaysAboveTables": "Setiap jadual kelayakan yang berkuat kuasa memberi kurang hari setahun daripada hari minimum bagi setiap permohonan, dan baki negatif tidak dibenarkan, jadi pekerja hanya boleh memohon dengan hari yang dibawa ke hadapan, dilaraskan atau ditetapkan secara khusus."
         },
+        "healthTitle": {
+          "no_rule_in_force": "Tiada jadual yang mempunyai pekerja dipilih",
+          "table_without_rule": "Ada jadual tanpa pekerja dipilih",
+          "rule_expired": "Pilihan pekerja telah tamat",
+          "rule_expiring": "Pilihan pekerja akan tamat tidak lama lagi",
+          "grades_without_table": "Gred jawatan tanpa jadual",
+          "max_balance_zero": "Baki maksimum ialah 0",
+          "replacement_leave_has_entitlement_table": "Masih ada jadual yang memberi hari cuti",
+          "no_company_uses_replacement_credit": "Tiada [[legalEntity.oneLower]] menggunakan Kredit Ganti"
+        },
+        "healthText": {
+          "no_rule_in_force": "{count, plural, other {Tiada sesiapa menerima jadual ini hari ini}}: {names}. Pilih pekerja yang layak, atau pilih jadual lalai.",
+          "table_without_rule": "{count, plural, other {Tiada sesiapa menerima jadual ini hari ini}}: {names}. Pilih pekerja yang layak, atau hentikan jadual itu jika tidak diperlukan.",
+          "rule_expired": "{count, plural, other {Sejak tarikh yang ditunjukkan, pilihan ini tidak meliputi sesiapa}}: {names}. Semak sama ada pekerja tersebut masih menerima jadual.",
+          "rule_expiring": "{count, plural, other {Mulai tarikh yang ditunjukkan, pilihan ini tidak akan meliputi sesiapa}}: {names}. Semak sama ada pekerja tersebut akan terus menerima jadual.",
+          "grades_without_table": "{count, plural, other {Tiada pilihan pekerja meliputi gred jawatan ini}}: {names}. Pekerja dalam gred ini mungkin tidak menerima kelayakan cuti. Tambahkannya pada pilihan satu jadual, atau pilih jadual lalai.",
+          "max_balance_zero": "{count, plural, other {Baki maksimum 0 membatalkan hari yang diberikan oleh jadual ini}}: {names}. Masukkan had yang lebih tinggi, atau biarkan kosong untuk tiada had.",
+          "replacement_leave_has_entitlement_table": "{count, plural, other {Hari Cuti Ganti sepatutnya datang hanya daripada Kredit Ganti, tetapi jadual ini masih memberi hari}}: {names}. Hentikan jadual itu.",
+          "no_company_uses_replacement_credit": "Hari Cuti Ganti hanya datang daripada Kredit Ganti, jadi tiada sesiapa boleh menerimanya sehingga satu [[legalEntity.oneLower]] mula menggunakannya."
+        },
         "statusLine": "Status: {status}",
         "statusActive": "Aktif",
         "statusInactive": "Tidak aktif",

@@ -17904,6 +17904,26 @@
           "minDaysAboveEventDays": "Each event gives fewer days than the minimum days per application, so every application will be refused unless “Allow Unpaid Leave (UPL)” or an “Override Leave Application” rule that splits the application is set.",
           "minDaysAboveTables": "Every entitlement table in force gives fewer days a year than the minimum days per application, and a negative balance is not allowed, so an employee can apply only with days carried forward, adjusted or overridden."
         },
+        "healthTitle": {
+          "no_rule_in_force": "No table has employees selected",
+          "table_without_rule": "Nobody is selected for a table",
+          "rule_expired": "An employee selection has ended",
+          "rule_expiring": "An employee selection ends soon",
+          "grades_without_table": "Job grades without a table",
+          "max_balance_zero": "Maximum balance is 0",
+          "replacement_leave_has_entitlement_table": "A table still gives days",
+          "no_company_uses_replacement_credit": "No [[legalEntity.oneLower]] uses Replacement Credit"
+        },
+        "healthText": {
+          "no_rule_in_force": "Nobody receives {count, plural, one {this table} other {these tables}} today: {names}. Select eligible employees, or choose a default table.",
+          "table_without_rule": "Nobody receives {count, plural, one {this table} other {these tables}} today: {names}. Select eligible employees, or stop {count, plural, one {the table if it is} other {the tables if they are}} not needed.",
+          "rule_expired": "Since the date shown, {count, plural, one {this selection covers} other {these selections cover}} nobody: {names}. Check that the employees still receive a table.",
+          "rule_expiring": "From the date shown, {count, plural, one {this selection covers} other {these selections cover}} nobody: {names}. Check that the employees will still receive a table.",
+          "grades_without_table": "No employee selection covers {count, plural, one {this job grade} other {these job grades}}: {names}. Employees in {count, plural, one {it} other {them}} may not receive leave entitlement. Add {count, plural, one {it} other {them}} to a table’s selection, or choose a default table.",
+          "max_balance_zero": "A maximum balance of 0 takes away the days {count, plural, one {this table gives} other {these tables give}}: {names}. Enter a higher maximum, or leave it empty for no limit.",
+          "replacement_leave_has_entitlement_table": "Replacement Leave days should come only from Replacement Credits, but {count, plural, one {this table still gives} other {these tables still give}} days: {names}. Stop {count, plural, one {it} other {them}}.",
+          "no_company_uses_replacement_credit": "Replacement Leave days come only from Replacement Credits, so nobody can receive any until a [[legalEntity.oneLower]] starts to use it."
+        },
         "statusLine": "Status: {status}",
         "statusActive": "Active",
         "statusInactive": "Inactive",
