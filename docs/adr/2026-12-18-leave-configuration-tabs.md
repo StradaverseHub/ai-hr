@@ -229,6 +229,14 @@ migration changes.
   bar shows the four steps with none of them current. It draws one summary per step with one Edit link, and each open check
   under the step that fixes it. The checks, their severities and `leavePolicyMayActivate` are unchanged; employees without a
   table are a warning.
+- **The warnings about the tables moved with the checks.** Leave Policy drew the leave type's health above its tables, among it
+  an employee selection that ended, the state that once read 0.00 for a whole organisation. Review & Activate shows them under
+  Entitlement Table, for an inactive leave type too, from the one derivation behind Leave Balance Health
+  (`leaveTypeConfigHealth`): `app/admin/leave-config/policy/review-health.ts` names the findings the page shows and those its
+  own checks say already, and a new finding does not compile until it is placed. They are shown and counted as warnings and
+  never reach `leavePolicyMayActivate` or the guard in `archiveLeaveType`. A table's maximum balance of 0 is shown only while
+  the leave type has no rule of its own, because the engine reads the table's maximum only then. `leaveTypeHealthRows` reads
+  the rows in one transaction and three statements, whatever the number of tables, selections and job grades.
 - **One owner of the employee figures.** The page asks `entitlementCoverageSummary`, which Employee Coverage draws. The summary
   also says how many employees several tables select (`severalTables`) and which table is the default, in the statement it
   already ran.

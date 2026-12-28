@@ -33,7 +33,7 @@ The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly 
 
 ## Review & Activate
 
-Review & Activate shows a short summary of the four steps, each with an Edit link that opens the step. Under a step stands what needs attention there: what is wrong, why it matters, and a link to the place to fix it. A check marked Must fix stops an inactive leave type from being made active. Any other check is a warning, such as employees who are in no entitlement table: the leave type can still be made active. When nothing must be fixed, "Make active" is at the bottom of the page.
+Review & Activate shows a short summary of the four steps, each with an Edit link that opens the step. Under a step stands what needs attention there: what is wrong, why it matters, and a link to the place to fix it. A check marked Must fix stops an inactive leave type from being made active. Any other check is a warning, such as employees who are in no entitlement table: the leave type can still be made active. Under Entitlement Table the page also warns, by name, about an employee selection that has ended or ends within 60 days, a table nobody is selected for, job grades without a table, and a maximum balance of 0. When nothing must be fixed, "Make active" is at the bottom of the page.
 
 ## Entitlement tables
 

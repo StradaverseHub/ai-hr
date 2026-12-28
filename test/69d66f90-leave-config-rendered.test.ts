@@ -10,6 +10,9 @@
  *   · Changing Minimum days per application and pressing the one Save stores it, and the page stays where it was.
  *   · Review & Activate (4a310717): a page of its own, reached from the header and from Next on the last step, in six
  *     languages; its link opens the place that fixes the check; "Make active" makes the leave type active and stays there.
+ *   · The warnings Leave Policy showed above its tables (an ended or ending selection, a table nobody is selected for, a job
+ *     grade without a table, a maximum balance of 0) are on that page, by name, in six languages and on a phone, and the
+ *     leave type can still be made active with all of them.
  */
 import { afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +30,9 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import { formatDmy } from '../lib/date-display';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { addDaysIso } from '../lib/leave-config-health';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -206,6 +212,61 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
     await page.screenshot({ path: join(evidence, `4a310717-leave-policy-${locale}.png`), fullPage: true });
   }
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
+
+  // A leave type with every warning Leave Policy showed above its tables. It has no rule of its own, so its tables' maximum
+  // balance is the one in use.
+  const field = (await owner.db.insert(s.leaveType).values({
+    tenantId: b.tenantId, code: 'FICT_FIELD', name: 'Fictional Field Leave', paid: true, counting: 'calendar_days', yearCycleOverride: 'c2c',
+    archivedAt: new Date('2026-01-01T00:00:00Z'),
+  }).returning({ id: s.leaveType.id }))[0].id;
+  const [grade] = await owner.db.insert(s.jobGrade).values(['Fictional Grade 1', 'Fictional Grade 2'].map((name, n) => ({ tenantId: b.tenantId, code: `FG${n}`, name, rank: 90 + n }))).returning({ id: s.jobGrade.id });
+  const [zeroTable, unselected] = [randomUUID(), randomUUID()];
+  const [ended, ending] = [addDaysIso(todayInKualaLumpur(), -6), addDaysIso(todayInKualaLumpur(), 30)];
+  await owner.db.insert(s.entitlementTemplate).values([
+    { id: zeroTable, lineageId: zeroTable, tenantId: b.tenantId, leaveTypeId: field, name: 'Fictional Field Table A', serviceBands: [{ fromYears: 0, toYears: null, days: 10, maxBalanceDays: 0 }], validFrom: '2026-01-01' },
+    { id: unselected, lineageId: unselected, tenantId: b.tenantId, leaveTypeId: field, name: 'Fictional Field Table B', serviceBands: [{ fromYears: 0, toYears: null, days: 7 }], validFrom: '2026-01-01' },
+  ]);
+  for (const over of [{ name: 'Fictional Contract Staff', criteria: {}, validTo: ended }, { name: 'Fictional Executives', criteria: { gradeIds: [grade.id] }, validTo: ending }]) {
+    const lineageId = randomUUID();
+    await owner.db.insert(s.entitlementEligibilityRule).values({ id: lineageId, lineageId, tenantId: b.tenantId, templateLineageId: zeroTable, validFrom: '2026-01-01', ...over });
+  }
+  const WARNINGS = [
+    ['table_without_rule', 'Fictional Field Table B'],
+    ['rule_expired', `Fictional Contract Staff (${formatDmy(ended)})`],
+    ['rule_expiring', `Fictional Executives (${formatDmy(ending)})`],
+    ['grades_without_table', 'Fictional Grade 2'],
+    ['max_balance_zero', 'Fictional Field Table A'],
+  ] as const;
+  const fieldReview = `/admin/leave-config/types?view=review&leaveType=${field}`;
+  const warningsShown = async (locale: (typeof locales)[number]) => {
+    const words = CATALOGUES[locale].admin.leaveConfigTypes.review;
+    const tablesGroup = page.getByTestId('review-group-tables');
+    for (const [code, names] of WARNINGS) {
+      const text = await tablesGroup.getByTestId(`review-check-${code}`).innerText();
+      expect(text, `${locale} ${code}`).toContain(words.healthTitle[code]);
+      expect(text, `${locale} ${code}`).toContain(names);
+    }
+  };
+  for (const locale of locales) {
+    await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await open(fieldReview);
+    await warningsShown(locale);
+    await page.screenshot({ path: join(evidence, `4a310717-review-warnings-${locale}.png`), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await sideways(), `${locale}: phone, with the warnings`).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: join(evidence, `4a310717-review-warnings-phone-${locale}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
+  await open(fieldReview);
+  await page.getByTestId('review-activate').click();
+  await page.getByTestId('review-activation').waitFor({ state: 'detached' });
+  expect((await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, field)))[0].v, 'the warnings do not stop it').toBeNull();
+  await warningsShown('en');
+  await page.screenshot({ path: join(evidence, '4a310717-review-warnings-active.png'), fullPage: true });
+  await page.getByTestId('review-check-rule_expired').getByRole('link').click();
+  await expect.poll(at, { timeout: 60000 }).toBe(`/admin/leave-config/entitlement-tables?leaveType=${field}`);
 
   // Old addresses of what left Leave Policy.
   const tables = '/admin/leave-config/entitlement-tables';

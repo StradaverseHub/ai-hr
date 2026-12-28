@@ -4,6 +4,8 @@
  *
  *   · 4a310717: the four groups in the order of the step bar; each setting once; Employee Coverage's own figures under
  *     Entitlement Tables; what is wrong, why, and a link to where it is fixed; warnings never stop "Make active".
+ *   · 4a310717: the warnings of the health derivation (an ended selection, a table nobody is selected for, job grades without
+ *     a table, a maximum balance of 0) stand there too, by name, counted, and stop nothing either.
  *   · 9fc1a7ab follow-up: the leave type's Minimum days per application (0a9934e0 stage 1) is shown when one is set,
  *     formatted like its siblings, and the three findings that follow from it keep their words, severity and link (69d66f90:
  *     to Application Limits on the Leave Policy page).
@@ -16,6 +18,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import { LeavePolicyReview, type LeavePolicyReviewData, type ReviewSteps } from '../app/admin/leave-config/policy/policy-review';
+import type { ReviewHealthWarning } from '../app/admin/leave-config/policy/review-health';
 import { leavePolicyFindings, type LeavePolicyFinding } from '../core/leave-policy-review';
 import { formatDays } from '../lib/day-format';
 
@@ -73,10 +76,10 @@ const data = (over: Partial<LeavePolicyReviewData> = {}): LeavePolicyReviewData 
   ...over,
 });
 
-async function show(d: LeavePolicyReviewData, findings: LeavePolicyFinding[] = []) {
+async function show(d: LeavePolicyReviewData, findings: LeavePolicyFinding[] = [], health: ReviewHealthWarning[] = []) {
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
-      {await LeavePolicyReview({ data: d, findings, steps, replacementCreditHref: '/admin/leave-config/fictional-credit', activateAction: vi.fn() })}
+      {await LeavePolicyReview({ data: d, findings, health, steps, replacementCreditHref: '/admin/leave-config/fictional-credit', activateAction: vi.fn() })}
     </NextIntlClientProvider>,
   );
 }
@@ -146,6 +149,63 @@ describe('4a310717 · Review & Activate has one summary per set-up step', () => 
     expect(screen.queryByTestId('review-to-fix')).toBeNull();
     const form = screen.getByTestId('review-activate').closest('form')!;
     expect(Object.fromEntries(new FormData(form))).toEqual({ id: ID, archived: 'false', returnTo: 'review' });
+  });
+
+  /** One leave type with everything Leave Policy's strip warned about: the ended selection is the one that once left a whole
+   *  organisation at 0.00 with nothing on the leave type's own pages to say why. */
+  const HEALTH: ReviewHealthWarning[] = [
+    { code: 'table_without_rule', about: [{ name: 'Fictional Table B' }] },
+    { code: 'rule_expired', about: [{ name: 'Fictional Contract Staff', from: '2026-08-13' }] },
+    { code: 'rule_expiring', about: [{ name: 'Fictional Executives', from: '2026-09-08' }] },
+    { code: 'grades_without_table', about: [{ name: 'Fictional Grade 2' }, { name: 'Fictional Grade 3' }] },
+    { code: 'max_balance_zero', about: [{ name: 'Fictional Table A' }] },
+  ];
+  const HEALTH_TEXT: [ReviewHealthWarning['code'], title: string, text: string][] = [
+    ['table_without_rule', 'Nobody is selected for a table', 'Nobody receives this table today: Fictional Table B. Select eligible employees, or stop the table if it is not needed.'],
+    ['rule_expired', 'An employee selection has ended', 'Since the date shown, this selection covers nobody: Fictional Contract Staff (13-Aug-2026). Check that the employees still receive a table.'],
+    ['rule_expiring', 'An employee selection ends soon', 'From the date shown, this selection covers nobody: Fictional Executives (08-Sep-2026). Check that the employees will still receive a table.'],
+    ['grades_without_table', 'Job grades without a table', 'No employee selection covers these job grades: Fictional Grade 2, Fictional Grade 3. Employees in them may not receive leave entitlement. Add them to a table’s selection, or choose a default table.'],
+    ['max_balance_zero', 'Maximum balance is 0', 'A maximum balance of 0 takes away the days this table gives: Fictional Table A. Enter a higher maximum, or leave it empty for no limit.'],
+  ];
+
+  it.each([['inactive', false], ['active', true]] as const)('an %s leave type: each warning about its tables is said once, by name, with the way to the step', async (_state, active) => {
+    await show(data({ active }), [warn('employeesUncovered', 'assignment', 12)], HEALTH);
+    for (const [code, title, text] of HEALTH_TEXT) {
+      const item = within(group('tables')).getByTestId(`review-check-${code}`);
+      expect(item.querySelectorAll('p')[0].textContent, code).toBe(title);
+      expect(item.querySelectorAll('p')[1].textContent, code).toBe(text);
+      expect(item.getAttribute('data-severity'), code).toBe('warning');
+      expect(within(item).getByRole('link', { name: 'Go to Entitlement Table →' }).getAttribute('href'), code).toBe(TABLES);
+    }
+    expect(screen.getAllByTestId(/^review-check-/), 'under the one step, and nowhere else').toHaveLength(6);
+    expect(within(group('tables')).getAllByTestId(/^review-check-/)).toHaveLength(6);
+    expect(screen.getByTestId('review-to-check').textContent).toBe('6 items to check');
+    expect(screen.queryByTestId('review-to-fix'), 'none of them must be fixed first').toBeNull();
+    if (active) {
+      expect(screen.queryByTestId('review-activation')).toBeNull();
+    } else {
+      // "Make active" posts what it posts without them.
+      const form = screen.getByTestId('review-activate').closest('form')!;
+      expect(Object.fromEntries(new FormData(form))).toEqual({ id: ID, archived: 'false', returnTo: 'review' });
+    }
+  });
+
+  it('one such warning alone is an item to check, not "no problems found"', async () => {
+    await show(data(), [], [HEALTH[1]]);
+    expect(screen.getByTestId('review-to-check').textContent).toBe('1 item to check');
+    expect(screen.queryByTestId('review-all-clear')).toBeNull();
+  });
+
+  it('a warning that names nothing, for Replacement Leave that follows RL Credit, reads as a sentence', async () => {
+    await show(
+      data({ tables: null, daysFrom: 'replacementCredit', followsReplacementCredit: true, eligibility: 'replacementCredit', earning: null, negativeBalance: null, balanceSource: null }),
+      [],
+      [{ code: 'no_company_uses_replacement_credit', about: [] }],
+    );
+    const item = within(group('tables')).getByTestId('review-check-no_company_uses_replacement_credit');
+    expect(item.querySelectorAll('p')[1].textContent).toBe(R.healthText.no_company_uses_replacement_credit);
+    expect(screen.getAllByTestId(/^review-check-/)).toHaveLength(1);
+    expect(screen.getByTestId('review-to-check').textContent).toBe('1 item to check');
   });
 
   it('an active leave type has nothing to activate; one with nothing open says so', async () => {
