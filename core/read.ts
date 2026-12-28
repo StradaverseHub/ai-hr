@@ -158,6 +158,8 @@ import { stagedHomeReads } from './calendar-window-inputs';
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
+import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -1981,6 +1983,8 @@ export function listLeaveTypes(
         allowedMimeTypes: leaveType.allowedMimeTypes,
         maxDocBytes: leaveType.maxDocBytes,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
+        // df384f3d: with the line above, the Reason setting and the reasons ticked for it; handed on as `reasonRule`.
+        ...leaveReasonRuleColumns,
         hrRemarkRequired: leaveType.hrRemarkRequired,
         // Unpaid payroll-impact: gates the on-approval payroll signal — feeds the admin "Payroll impact" sub-form.
         sendToPayroll: leaveType.sendToPayroll,
@@ -2103,7 +2107,11 @@ export function listLeaveTypes(
     // arbitrary and can change as rows are updated. So this is strictly more deterministic for every
     // caller, including listVisibleLeaveTypes, which filters this same projection.
     return rows
-      .map(({ i18n, ...r }) => ({ ...r, name: pickName(r.name, i18n, opts.locale) }))
+      .map(({ i18n, reasonShown, tickedReasonIds, ...r }) => ({
+        ...r,
+        reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, reasonShown, tickedReasonIds }),
+        name: pickName(r.name, i18n, opts.locale),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name, opts.locale));
   };
   return outerTx?run(outerTx):withTenant(ctx,run);
@@ -2250,10 +2258,14 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * deduction) comes with the page's own read of the companies (a708233b).
  *
  * ba72bef2: and the approval workflow each type chose, by id. The page has the workflows and their names already.
+ *
+ * df384f3d: and, for the one leave type named by `reasonsFor`, every leave reason of the account with whether it is ticked:
+ * the Reason setting's list. Null for the others.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null }[]> {
+  opts: { reasonsFor?: string | null } = {},
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null }[]> {
   return withTenant(ctx, async (tx) =>
     tx
       .select({
@@ -2264,6 +2276,7 @@ export function listLeaveTypeApplicationRules(
         hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
         approvalTemplateId: leaveType.approvalTemplateId,
+        reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
       })
       .from(leaveType),
   );
@@ -2430,15 +2443,20 @@ const applyMenuTypesTx=(tx:Tx)=>tx.select(applyMenuTypeColumns).from(leaveType).
  */
 export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: string, locale?: string, existingTx?: Tx) {
   const perform = async (tx: Tx) => {
-    const [types, [emp]] = await Promise.all([
+    const [rows, [emp]] = await Promise.all([
       tx
-        .select(ELIGIBLE_LEAVE_TYPE_FIELDS)
+        .select({ ...ELIGIBLE_LEAVE_TYPE_FIELDS, ...leaveReasonRuleColumns })
         .from(leaveType)
         .where(isNull(leaveType.archivedAt)),
       applyMenuEmploymentTx(tx,employmentId),
     ]);
-    return eligibleLeaveTypesFrom(types, emp, locale, employmentId,
+    // df384f3d — what each type's Reason field asks and offers, read in the statement above; the application forms draw the
+    // field by it. The mobile app and the assistant pick their own fields from this list and do not send it on.
+    const reasonRules = new Map(rows.map((row) => [row.id, leaveReasonRuleOf(row)] as const));
+    const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, ...type }) => type);
+    const offered = eligibleLeaveTypesFrom(types, emp, locale, employmentId,
       await replacementLeaveAudienceForTypesTx(tx, ctx, types, [employmentId], todayInKualaLumpur()));
+    return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)! }));
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
 }

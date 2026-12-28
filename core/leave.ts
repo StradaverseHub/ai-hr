@@ -49,6 +49,7 @@ import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 // ba72bef2 — the approval workflow a leave type chose for itself, asked before the assignments.
 import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-workflow';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
+import { leaveReasonSettingOf } from '../lib/leave-reason-choice';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
 import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
@@ -1533,14 +1534,23 @@ export class MarriageLeaveMaritalStatusWriteError extends Error {
 }
 
 
-// Supporting-document config: the applicant must supply a remark when the type sets employeeRemarkRequired.
+// Supporting-document config, df384f3d: the leave type's Reason is Required, and the application has neither a reason nor a
+// remark. Its name is older than the Reason setting; the leave tools' refusal code (remark_required) keeps it.
 export class LeaveRemarkRequiredError extends Error {
   readonly typeName?: string;
   constructor(typeName?: string) {
-    super(`An employee remark is required for ${typeName ?? 'this leave type'}.`);
+    super(`A reason or an employee remark is required for ${typeName ?? 'this leave type'}.`);
     this.name = 'LeaveRemarkRequiredError';
     this.typeName = typeName;
   }
+}
+
+/** df384f3d — a leave type whose Reason is Required (lib/leave-reason-choice.ts) holds a reason or a remark. The forms that
+ *  offer the list are held to a reason before this (resolveLeaveReasonForApplicationTx); this is the rule of every caller. */
+function assertLeaveReasonOrRemark(
+  type: { name: string; employeeRemarkRequired: boolean; reasonShown: boolean }, reason: string | null | undefined, remark: string | null,
+): void {
+  if (leaveReasonSettingOf(type) === 'required' && !remark && !reason?.trim()) throw new LeaveRemarkRequiredError(type.name);
 }
 
 // Supporting-document config: file type / size validation. Thrown at the /me action boundary BEFORE
@@ -3719,7 +3729,9 @@ const leaveTypeRequestColumns = {
   allowedMimeTypes: leaveType.allowedMimeTypes,
   maxDocBytes: leaveType.maxDocBytes,
   mandatoryAfterDays: leaveType.mandatoryAfterDays,
+  // df384f3d — the pair behind the Reason setting (lib/leave-reason-choice.ts): Required, Optional or Not shown.
   employeeRemarkRequired: leaveType.employeeRemarkRequired,
+  reasonShown: leaveType.reasonShown,
   durations: leaveType.durations,
   perDateApproval: leaveType.perDateApproval,
   backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -3983,14 +3995,14 @@ export async function requestLeave(
     endDate: string;
     reason?: string;
     /** f03e1456 — a reason picked from Leave Settings > Leave Reasons. When given it wins over `reason`: it must be an
-     *  active reason of the tenant at submit, and its current name is recorded (resolveLeaveReasonForApplicationTx). */
+     *  active reason the leave type offers at submit, and its current name is recorded (resolveLeaveReasonForApplicationTx). */
     leaveReasonId?: string;
     /** f03e1456 — the caller's form offers the list, so typed `reason` text is refused while the tenant has an active
      *  reason. The web forms set it; the mobile app, importers and the assistant do not. */
     listedReasonOnly?: boolean;
     document?: { fileName: string; mimeType: string; content: Buffer }; // atomic native attachment
     hasDocument?: boolean; // 2A-2: asserts a supporting document accompanies this request
-    employeeRemark?: string; // doc-config: required when the type sets employeeRemarkRequired
+    employeeRemark?: string; // df384f3d: optional; it meets a Required reason only for callers without the list
     durationType?: LeaveDurationType; // ADR-0048: defaults to 'full_day'
     /** b19e17cd — a half day on the first date ('first', afternoon off), the last date ('last', morning off) or
      *  'both' of a multi-day full-day application. Absent/null ⇒ today's behaviour. */
@@ -4125,16 +4137,6 @@ export async function requestLeave(
       throw new LeaveDependencyUnavailable();
     }
 
-    // f03e1456 — the reason this application records, decided once, above both Emergency-Leave paths so every row
-    // the submission writes carries it. A listed reason is read here (active, this tenant) and recorded by its
-    // current name; typed text is recorded as given. Idempotent, so a retry with exclusive access re-resolves alike.
-    {
-      const decided = await resolveLeaveReasonForApplicationTx(tx, {
-        leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
-      });
-      p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
-    }
-
     // Day count depends on the leave type: working-days (excl weekends + holidays) vs calendar.
     const [lt0] = await tx
       .select(leaveTypeRequestColumns)
@@ -4161,6 +4163,17 @@ export async function requestLeave(
     // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
     // never ask about this one again.
     if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
+    // f03e1456, df384f3d — the reason this application records, decided once, above both Emergency-Leave paths so every
+    // row the submission writes carries it, and by the Reason setting of the leave type the employee CHOSE: an application
+    // rule that converts it below, or the Emergency Leave split, keeps the reason that was given. A listed reason is read
+    // here (active, offered by this type) and recorded by its current name; typed text is recorded as given. Idempotent, so
+    // a retry with exclusive access re-resolves alike.
+    {
+      const decided = await resolveLeaveReasonForApplicationTx(tx, {
+        leaveType: lt, leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
+      });
+      p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
+    }
     let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
     // c507f512 — a kept attachment is judged by today's file rules, as a new one is.
@@ -4655,11 +4668,11 @@ export async function requestLeave(
       }
     }
 
-    // Doc-config: mandatory employee remark.
+    // Doc-config, df384f3d — Reason is Required. A form that has the list was asked for a reason above. The callers that do
+    // not (the mobile app, the assistant, the leave tools) meet it with a typed reason or a remark, as before. So does an
+    // application that a rule above converted to a Required type: its form asked what the chosen type asks.
     const employeeRemark = normalizeLeaveEmployeeRemark(p.employeeRemark);
-    if (lt?.employeeRemarkRequired && !employeeRemark) {
-      throw new LeaveRemarkRequiredError(lt.name);
-    }
+    if (lt) assertLeaveReasonOrRemark(lt, p.reason, employeeRemark);
     // The bounded action promises the exact human text shown at review. Keep the canonical
     // normalization policy; refuse instead of silently saving a different remark from that review.
     if (reviewedOwnLeave && employeeRemark !== (p.employeeRemark ?? null)) {
@@ -9390,8 +9403,8 @@ type LeaveEditInput = {
   reason?: string;
   /** f03e1456 — a reason picked from the list (wins over `reason`; must be active at the edit). */
   leaveReasonId?: string;
-  /** f03e1456 — keep the reason the application already records (typed by hand, or a reason since renamed or
-   *  deactivated), text and id unchanged. Wins over both fields above. */
+  /** f03e1456 — keep the reason the application already records (typed by hand, or a reason since renamed, deactivated or
+   *  no longer ticked), text and id unchanged. Wins over both fields above. df384f3d: only while the leave type stays. */
   keepReason?: boolean;
   /** f03e1456 — the form offers the list: typed text is refused while the tenant has an active reason. */
   listedReasonOnly?: boolean;
@@ -9471,6 +9484,7 @@ async function editLeaveRequestInTransaction(
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
+        reasonShown: leaveType.reasonShown,
         durations: leaveType.durations,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,
@@ -9746,15 +9760,19 @@ async function editLeaveRequestInTransaction(
       if (!attachment) throw new LeaveDocumentRequiredError(lt.name, mandatoryAfter ?? undefined);
     }
     const employeeRemark = p.employeeRemark?.trim() || null;
-    if (lt.employeeRemarkRequired && !employeeRemark) throw new LeaveRemarkRequiredError(lt.name);
 
-    // f03e1456 — the reason the edited application records: kept as it is (text and id), a listed reason read now
-    // (active, this tenant; its current name), or typed text as before.
-    const editedReason = p.keepReason
-      ? { reason: req.reason, leaveReasonId: req.leaveReasonId }
-      : await resolveLeaveReasonForApplicationTx(tx, {
-        leaveReasonId: p.leaveReasonId, reason: p.reason?.trim() || null, listedOnly: p.listedReasonOnly,
-      });
+    // f03e1456, df384f3d — the reason the edited application records, by the Reason setting of the leave type it is on now:
+    // kept as it is (text and id) while the type stays, a listed reason read now (active, offered by this type; its current
+    // name), or typed text as before.
+    const editedReason = await resolveLeaveReasonForApplicationTx(tx, {
+      leaveType: lt,
+      leaveReasonId: p.leaveReasonId,
+      reason: p.reason?.trim() || null,
+      listedOnly: p.listedReasonOnly,
+      keep: p.keepReason,
+      recorded: { leaveTypeId: req.leaveTypeId, reason: req.reason, leaveReasonId: req.leaveReasonId },
+    });
+    assertLeaveReasonOrRemark(lt, editedReason.reason, employeeRemark);
 
     // Resolve the new chain under the existing subject/configuration locks before writing any rows.
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);

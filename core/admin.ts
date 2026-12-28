@@ -39,6 +39,7 @@ import {
 } from './leave-type-delete';
 // ba72bef2 — the approval workflow a leave type chooses: who may choose, and what may be chosen.
 import { assertMayChooseLeaveTypeWorkflow, checkLeaveTypeWorkflowChoiceTx } from './leave-type-workflow';
+import { checkLeaveTypeReasonChoiceTx, copyLeaveTypeReasonsTx, writeLeaveTypeReasonsTx, type LeaveTypeReasonChoice } from './leave-type-reasons';
 import { cascadedReferrers, companyDeleteBlockSqlText } from './company-refs';
 import { isCompanyDeleteBlock, type CompanyDeleteBlock } from '../lib/company-delete';
 import { isLoginBlocked } from './employment-status';
@@ -3803,7 +3804,10 @@ export async function updateLeaveType(
     mandatoryAfterDays?: number | null;
     allowedMimeTypes?: string[];
     maxDocBytes?: number;
-    employeeRemarkRequired?: boolean;
+    // df384f3d: the Reason field as one decision, its OWN tri-state (undefined = the setting and the ticks stay as stored):
+    // Required with the reasons employees can choose, Optional, or Not shown. The only way employee_remark_required and
+    // reason_shown are written, so a leave type cannot be made Required without a reason to choose.
+    leaveReason?: LeaveTypeReasonChoice;
     hrRemarkRequired?: boolean; // stored only this slice; not enforced
     sendToPayroll?: boolean; // unpaid payroll-impact gate (tri-state, like the doc fields); gates the on-approval signal only
     // Configurable backdated-leave restriction (0133): how many days back a leave of this type may be applied.
@@ -4046,7 +4050,6 @@ export async function updateLeaveType(
     p.mandatoryAfterDays !== undefined ||
     p.allowedMimeTypes !== undefined ||
     p.maxDocBytes !== undefined ||
-    p.employeeRemarkRequired !== undefined ||
     p.hrRemarkRequired !== undefined;
   // Unpaid payroll-impact gate — its OWN tri-state, NOT nested in touchDoc: a payroll-only save carries no
   // document marker, so touchDoc is false; nesting would drop the flag from the set + event diff.
@@ -4334,7 +4337,6 @@ export async function updateLeaveType(
     ...(p.mandatoryAfterDays !== undefined ? { mandatoryAfterDays: p.mandatoryAfterDays } : {}),
     ...(p.allowedMimeTypes !== undefined ? { allowedMimeTypes: p.allowedMimeTypes } : {}),
     ...(p.maxDocBytes !== undefined ? { maxDocBytes: p.maxDocBytes } : {}),
-    ...(p.employeeRemarkRequired !== undefined ? { employeeRemarkRequired: p.employeeRemarkRequired } : {}),
     ...(p.hrRemarkRequired !== undefined ? { hrRemarkRequired: p.hrRemarkRequired } : {}),
   };
   // Configurable backdated-leave restriction (0133): its own set fragment, merged alongside docSet.
@@ -4434,7 +4436,9 @@ export async function updateLeaveType(
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         allowedMimeTypes: leaveType.allowedMimeTypes,
         maxDocBytes: leaveType.maxDocBytes,
+        // df384f3d: the Reason setting it had, for its check and the audit diff.
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
+        reasonShown: leaveType.reasonShown,
         hrRemarkRequired: leaveType.hrRemarkRequired,
         sendToPayroll: leaveType.sendToPayroll,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
@@ -4504,6 +4508,10 @@ export async function updateLeaveType(
     // too, so a workflow that has just gone is refused here and one that is chosen here cannot go.
     const approvalWorkflow = touchApprovalWorkflow
       ? await checkLeaveTypeWorkflowChoiceTx(tx, { tenantId: ctx.tenantId, before: before?.approvalTemplateId ?? null, choice: p.approvalTemplateId ?? null })
+      : null;
+    // df384f3d — the Reason field and its ticked reasons, looked at under the same lock: switching a reason off takes it too.
+    const leaveReasonChange = p.leaveReason && before
+      ? await checkLeaveTypeReasonChoiceTx(tx, { tenantId: ctx.tenantId, leaveTypeId: p.id, before, choice: p.leaveReason })
       : null;
     // ea12f4c1 — Entitlement Type as this save leaves it. A leave type becoming No Balance becomes unpaid in the same write;
     // one that already is stays unpaid, whichever card says otherwise.
@@ -4776,6 +4784,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction } : {}));
     mergeLeaveTypeUpdateValues((approvalWorkflow ? { approvalTemplateId: approvalWorkflow.after?.id ?? null } : {}));
     mergeLeaveTypeUpdateValues(docSet);
+    mergeLeaveTypeUpdateValues(leaveReasonChange?.columns ?? {});
     mergeLeaveTypeUpdateValues(requestRuleSet);
     mergeLeaveTypeUpdateValues(minDaysSet);
     if (touchCounting && before && p.counting !== before.counting) mergeLeaveTypeUpdateValues(countingSet);
@@ -4815,6 +4824,7 @@ export async function updateLeaveType(
         }
         throw e;
       });
+    if (leaveReasonChange) await writeLeaveTypeReasonsTx(tx, ctx, p.id, leaveReasonChange);
     await applyLeavePayrollEffectsTx(tx, payrollHits, 'paid_setting');
     // Anniversary to Calendar (f3a64d90) — the BACKFILL. Unlike updateLeavePolicy, this service never
     // recalculated anything; a Leave Year Type save only rewrote a column, so employees already carrying a
@@ -4857,7 +4867,6 @@ export async function updateLeaveType(
                 mandatoryAfterDays: before?.mandatoryAfterDays ?? null,
                 allowedMimeTypes: before?.allowedMimeTypes ?? null,
                 maxDocBytes: before?.maxDocBytes ?? null,
-                employeeRemarkRequired: before?.employeeRemarkRequired ?? null,
                 hrRemarkRequired: before?.hrRemarkRequired ?? null,
               }
             : {}),
@@ -4899,6 +4908,8 @@ export async function updateLeaveType(
           ...(touchCounting ? { counting: before?.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: before?.halfShiftFullDeduction ?? null } : {}),
           ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.before?.name ?? null } : {}),
+          // df384f3d: the setting and the ticked reasons by name, whenever the Reason field was saved.
+          ...(leaveReasonChange?.before ?? {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
@@ -4936,7 +4947,6 @@ export async function updateLeaveType(
                 mandatoryAfterDays: p.mandatoryAfterDays !== undefined ? p.mandatoryAfterDays : (before?.mandatoryAfterDays ?? null),
                 allowedMimeTypes: p.allowedMimeTypes !== undefined ? p.allowedMimeTypes : (before?.allowedMimeTypes ?? null),
                 maxDocBytes: p.maxDocBytes !== undefined ? p.maxDocBytes : (before?.maxDocBytes ?? null),
-                employeeRemarkRequired: p.employeeRemarkRequired ?? before?.employeeRemarkRequired ?? null,
                 hrRemarkRequired: p.hrRemarkRequired ?? before?.hrRemarkRequired ?? null,
               }
             : {}),
@@ -4984,6 +4994,7 @@ export async function updateLeaveType(
           ...(touchCounting ? { counting: p.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction ?? null } : {}),
           ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.after?.name ?? null } : {}),
+          ...(leaveReasonChange?.after ?? {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),
@@ -5495,7 +5506,7 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
  * entitlement tables.
  *
  * WHAT IS COPIED: every setting on the leave type row (its rules, eligibility, application controls, the approval workflow it
- * chose (ba72bef2), display and payroll settings), and its entitlement tables as they stand now (each table's running version, with its tiers and
+ * chose (ba72bef2), display and payroll settings), the reasons ticked for it (df384f3d), and its entitlement tables as they stand now (each table's running version, with its tiers and
  * start date, as a new table of the new type; the default table points at its copy). WHAT IS NEVER COPIED: balances,
  * ledger rows, applications, generation runs or any other history; the row's identity (code, name, translated names);
  * its statutory role (only one Annual Leave may exist, and the role is what the engine's statutory rules key on); the
@@ -5605,6 +5616,7 @@ export async function duplicateLeaveType(
         if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
         throw e;
       });
+    await copyLeaveTypeReasonsTx(tx, ctx, { fromLeaveTypeId: sourceId, toLeaveTypeId: row.id });
     const copied = await copyEntitlementTablesTx(tx, ctx, {
       fromLeaveTypeId: sourceId,
       toLeaveTypeId: row.id,
