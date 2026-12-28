@@ -120,8 +120,8 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
   // Playwright hides scrollbars unless told not to; one that comes or goes would move everything beside it.
   browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
   await server.start();
-  const checks: Record<string, unknown> = {}, pictures: string[] = [];
-  const write = () => writeFileSync(join(evidence, 'new-event-still.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, pictures, checks }, null, 1));
+  const checks: Record<string, unknown> = {}, pictures: string[] = [], presses: string[] = [];
+  const write = () => writeFileSync(join(evidence, 'new-event-still.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, pictures, presses, checks }, null, 1));
 
   /** Opens a form with the answers held back: the rows are drawn and Group structure has been asked. */
   const open = async (screen: Screen, employmentId: string, viewport: Size, gate: Gate) => {
@@ -152,12 +152,18 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
     await page.locator(FORM).waitFor();
     await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { timeout: 90_000 }).toBe(0);
     await expect.poll(() => gate.now.asked.length, { timeout: 90_000, message: 'Group structure is asked' }).toBeGreaterThan(0);
-    if (screen === 'history') {
-      await page.locator(`${FORM} input[name="recordHistory"]`).check();
-      await page.locator(`${FORM} [name="history.locationId"]`).waitFor();
-    }
     await page.waitForLoadState('load');
     await page.waitForTimeout(1_000); // the shell's own entrance
+    if (screen === 'history') {
+      // Pressed again when a press is lost: a page this young can still be taking over from the server's copy.
+      const tick = page.locator(`${FORM} input[name="recordHistory"]`);
+      await expect.poll(async () => {
+        if (!(await tick.isChecked())) { await tick.click(); presses.push(`${viewport.width}`); }
+        await page.waitForTimeout(200);
+        return tick.isChecked();
+      }, { timeout: 15_000, message: 'Record history is ticked while the answer is awaited' }).toBe(true);
+      await page.locator(`${FORM} [name="history.locationId"]`).waitFor();
+    }
     // Chrome keeps its place in a scrolled page by itself when something above it grows; Safari on an iPhone does not.
     await page.locator('main').evaluate((el) => { el.style.overflowAnchor = 'none'; });
     return page;
