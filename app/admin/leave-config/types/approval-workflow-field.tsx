@@ -124,7 +124,7 @@ export function ApprovalWorkflowField({
 
   if (!data.mayChoose) {
     return (
-      <div data-testid="approval-workflow-field" className="space-y-2">
+      <div data-testid="approval-workflow-field" className="space-y-2 break-words">
         {label}
         {/* Text to read, not a control: no name, no form, nothing to post. */}
         <input
@@ -151,7 +151,7 @@ export function ApprovalWorkflowField({
 
   return (
     <div ref={root} data-testid="approval-workflow-field">
-      <TabCardForm kind="type" action={action} ask={ask} className="space-y-2">
+      <TabCardForm kind="type" action={action} ask={ask} className="space-y-2 break-words">
         <input type="hidden" name="id" value={id} />
         {/* preserve the name — this form does not edit it */}
         <input type="hidden" name="name" value={name} />
@@ -180,8 +180,9 @@ export function ApprovalWorkflowField({
             aria-describedby={resultId}
             className={cn(
               inputCls,
-              // The clear button's room is always there, so the name never moves when the button comes or goes.
-              '[&>span]:mr-7',
+              // The clear button's room is always there, as wide as the button is on a touch screen (app/globals.css), so the
+              // name never moves when the button comes or goes and never runs under it.
+              '[&>span]:mr-11',
               unavailable && 'border-red-600 dark:border-red-500',
               nothingToChoose && 'cursor-not-allowed border-dashed bg-muted text-muted-foreground',
             )}

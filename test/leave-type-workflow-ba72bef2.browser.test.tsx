@@ -119,8 +119,9 @@ describe('ba72bef2 · the form holds still', () => {
     expect(trigger().getBoundingClientRect().width, 'the field is really drawn').toBeGreaterThan(200);
     await click(trigger());
     expect(places(main, section), 'the list is open').toEqual(before);
-    const search = screen.getByRole('combobox', { name: words(locale).search });
-    await userEvent.type(search, 'Manager and Fin');
+    // Opening the list puts the keyboard in its search box, so HR types at once.
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: words(locale).search }));
+    await userEvent.keyboard('Manager and Fin');
     await frames();
     expect(within(screen.getByRole('listbox')).getByText(words(locale).noMatch)).toBeTruthy();
     expect(places(main, section), 'nothing matches').toEqual(before);
@@ -231,7 +232,7 @@ describe('ba72bef2 · the confirmation', () => {
 describe('the pictures', () => {
   const THREE = { options: [STANDARD, MANAGEMENT, THREE_STEP] };
   it.each([[1280, 'en'], [375, 'en'], [1280, 'ta'], [375, 'ta']] as const)('at %i px, %s', async (width, locale) => {
-    const search = async (typed: string) => { await click(trigger()); if (typed) await userEvent.type(screen.getByRole('combobox', { name: words(locale).search }), typed); await frames(); };
+    const search = async (typed: string) => { await click(trigger()); if (typed) await userEvent.keyboard(typed); await frames(); };
     const pictures: [string, Partial<ApprovalWorkflowFieldData>, (() => Promise<unknown>) | null][] = [
       ['choosing', THREE, () => search('')],
       ['chosen', { ...THREE, chosen: chosen(THREE_STEP) }, null],
