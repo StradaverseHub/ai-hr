@@ -58134,6 +58134,7 @@
     "viewDetails": "View Details",
     "viewDetailsOf": "View Details: {name}, {type}, {dates}",
     "dateRange": "{from} to {to}",
+    "dateRangeCell": "<d>{from}</d> to <d>{to}</d>",
     "days": "{days, plural, one {# day} other {# days}}",
     "hours": "{hours, plural, one {# hour} other {# hours}}",
     "halfDayAm": "Half day (AM)",

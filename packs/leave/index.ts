@@ -118,6 +118,7 @@ import {
   HeartPulse,
   Layers,
   ListChecks,
+  ListTodo,
   Play,
   Settings2,
   Repeat2,
@@ -543,10 +544,18 @@ export const LEAVE_ON_BEHALF_ROWS = [
   { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
   { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
 ] as const;
+/** 40efe4ea — Leave › HR › Application Status: every leave application in HR's companies, and who it waits for. View only. */
+export const LEAVE_APPLICATION_STATUS_ROW = {
+  href: '/leave/application-status', labelKey: 'leaveApplicationStatus', icon: ListTodo, adminOnly: true, exactHref: true,
+} as const;
 const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
+    // 40efe4ea — Application Status, directly after Leave Management (the last destination above). A rail row only, like the
+    // on-behalf rows below: a screen under /leave, with no Leave Config map group. The page's own guard is `scopedAdmin`.
+    // Not Leave › Mine › Approval Status (LEAVE_SELF_NAV), which is the signed-in person's own applications.
+    LEAVE_APPLICATION_STATUS_ROW,
     // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Employee Leave Inquiry and before Settings.
     // Rail rows only (not Leave Config destinations: they are HR operations under /leave, with no Leave Config map
     // group). adminOnly is the menu courtesy; each screen and action re-checks its own permission key

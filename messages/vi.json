@@ -58134,6 +58134,7 @@
     "viewDetails": "Xem chi tiết",
     "viewDetailsOf": "Xem chi tiết: {name}, {type}, {dates}",
     "dateRange": "{from} đến {to}",
+    "dateRangeCell": "<d>{from}</d> đến <d>{to}</d>",
     "days": "{days, plural, other {# ngày}}",
     "hours": "{hours, plural, other {# giờ}}",
     "halfDayAm": "Nửa ngày (sáng)",

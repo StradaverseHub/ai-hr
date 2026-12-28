@@ -58134,6 +58134,7 @@
     "viewDetails": "Lihat Butiran",
     "viewDetailsOf": "Lihat Butiran: {name}, {type}, {dates}",
     "dateRange": "{from} hingga {to}",
+    "dateRangeCell": "<d>{from}</d> hingga <d>{to}</d>",
     "days": "{days, plural, other {# hari}}",
     "hours": "{hours, plural, other {# jam}}",
     "halfDayAm": "Separuh hari (pagi)",

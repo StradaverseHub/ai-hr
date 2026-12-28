@@ -129,7 +129,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // link in place; a semantic read of it would be a new AI guidance purpose: 373/362/223/4/356.
 // Board c7655244 (the owner's standing "List like siblings"): +1 entry, page:/leave/approval-status (semantic, corpus; its guide
 // gap is closed by employee-leave), beside Replacement Credit Request and Leave Details: 374/363/223/4/357.
-const CEILING={entries:374,semantic:363,guide:223,readiness:4,corpus:357} as const;
+// Board 40efe4ea (the owner's standing "List like siblings"): +1 entry, page:/leave/application-status (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance), beside Employee Leave Inquiry: 375/364/223/4/358.
+const CEILING={entries:375,semantic:364,guide:223,readiness:4,corpus:358} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

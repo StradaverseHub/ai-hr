@@ -510,7 +510,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
-  names:['currentLeaveApproversSql']},
+  names:['currentLeaveApproversSql','leaveStepApproversSql']},
+ {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
+  +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
+  +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
+  names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
+  +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
+  names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
  {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '

@@ -58134,6 +58134,7 @@
     "viewDetails": "ดูรายละเอียด",
     "viewDetailsOf": "ดูรายละเอียด: {name}, {type}, {dates}",
     "dateRange": "{from} ถึง {to}",
+    "dateRangeCell": "<d>{from}</d> ถึง <d>{to}</d>",
     "days": "{days, plural, other {# วัน}}",
     "hours": "{hours, plural, other {# ชั่วโมง}}",
     "halfDayAm": "ครึ่งวัน (เช้า)",

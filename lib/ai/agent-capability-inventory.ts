@@ -299,6 +299,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/api/employee-choices/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/api/home/greetings/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/api/home/interactions/route.ts#route":{"POST":"internal:session_and_presentation"},
+ "app/api/leave/application-status/approvers/route.ts#route":{"GET":"internal:session_and_presentation"},
  "app/api/leave/inquiry/employees/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/api/mobile/v1/clock-attempts/route.ts#route":{"POST":"internal:other_client_same_service"},
  "app/api/mobile/v1/clock-device/route.ts#route":{"POST":"internal:other_client_same_service"},

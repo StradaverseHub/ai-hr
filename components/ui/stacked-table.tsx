@@ -23,17 +23,20 @@ export function StackedTable({
   children,
   className,
   tableClassName,
+  wrapHeadings,
 }: {
   /** The table's accessible name. */
   label?: string;
   children: React.ReactNode;
   className?: string;
   tableClassName?: string;
+  /** 40efe4ea — a table of many columns whose headings may run onto a second line (app/atelier.css keeps them on one). */
+  wrapHeadings?: boolean;
 }) {
   return (
     <div className={cn('@container min-w-0', className)} data-stacked-table>
       <div className="overflow-x-auto @max-3xl:overflow-visible">
-        <table role="table" aria-label={label} className={cn('w-full text-sm @max-3xl:block', tableClassName)}>
+        <table role="table" aria-label={label} data-wrap-headings={wrapHeadings || undefined} className={cn('w-full text-sm @max-3xl:block', tableClassName)}>
           {children}
         </table>
       </div>

@@ -24,6 +24,8 @@ const expectedSettings = [
   '/admin/leave-config/data-import',
   '/admin/leave-config/bf-import',
 ];
+// 40efe4ea — Application Status, directly after Leave Management: a rail row under /leave like the two on-behalf rows.
+const applicationStatusRow = '/leave/application-status';
 const onBehalfRows = ['/leave/on-behalf/request', '/leave/on-behalf/approve'];
 const expectedOperations = [
   '/admin/leave-config/adjustments',
@@ -36,7 +38,7 @@ describe('Leave Settings retains every destination with exactly one menu owner',
     expect(LEAVE_SETTINGS_DESTINATIONS.map(row => row.href)).toEqual(expectedSettings);
     // 60c7dca0 — the two Leave › HR on-behalf rows sit between the operations and Settings. They are not Leave Config
     // destinations (HR operations under /leave), so they stay out of LEAVE_ADMIN_DESTINATIONS below.
-    expect(sidebar.children.map(row => row.href)).toEqual([...expectedOperations, ...onBehalfRows, LEAVE_SETTINGS_HREF]);
+    expect(sidebar.children.map(row => row.href)).toEqual([...expectedOperations, applicationStatusRow, ...onBehalfRows, LEAVE_SETTINGS_HREF]);
     expect([...LEAVE_SETTINGS_DESTINATIONS.map(row => row.href), ...expectedOperations].sort())
       .toEqual(LEAVE_ADMIN_DESTINATIONS.children.map(row => row.href).sort());
     for (const row of LEAVE_SETTINGS_DESTINATIONS) {
@@ -63,6 +65,27 @@ describe('Leave Settings retains every destination with exactly one menu owner',
       for (const href of [row.href, ...(row.ownedSubpaths ?? [])]) expect(lit(href)).toEqual([LEAVE_SETTINGS_HREF]);
     }
     for (const href of expectedOperations) expect(lit(href)).toEqual([href]);
+  });
+  it('40efe4ea — Application Status is a Leave > HR entry directly after Leave Management, apart from the employee\'s own Approval Status', () => {
+    const keys = sidebar.children.map(row => row.labelKey);
+    expect(keys.indexOf('leaveApplicationStatus')).toBe(keys.indexOf('leaveManagement') + 1);
+    // A rail row, never a Settings card or a Leave Configuration map entry.
+    expect(LEAVE_ADMIN_DESTINATIONS.children.map(row => row.href)).not.toContain(applicationStatusRow);
+    const lit = (pathname: string) => sidebar.children.filter(row => isNavRowActive(pathname, '', row)).map(row => row.href);
+    expect(lit(applicationStatusRow)).toEqual([applicationStatusRow]);
+    expect(lit('/leave/approval-status')).toEqual([]);
+    for (const address of [applicationStatusRow, `${applicationStatusRow}?status=approved&request=00000000-0000-0000-0000-000000000001`])
+      expect(navigationPlacement(address), address).toEqual({ area: 'ops', module: 'leave', section: 'hr' });
+    expect(navigationPlacement('/leave/approval-status')).toEqual({ area: 'ops', module: 'leave', section: 'mine' });
+    const screen = SCREENS.find(s => s.routes.includes(applicationStatusRow))!;
+    expect(screen).toMatchObject({ screenKey: 'leaveApplicationStatus', guard: 'scopedAdmin', href: applicationStatusRow });
+    expect(canReach('hr_admin', screen)).toBe(true); expect(canReach('super_admin', screen)).toBe(true);
+    for (const role of ['employee', 'manager', 'payroll_partner'] as const) expect(canReach(role, screen), role).toBe(false);
+    for (const locale of ['en','ms','ta','th','vi','zh']) {
+      const { nav, admin } = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
+      expect(nav.leaveApplicationStatus, locale).toBeTruthy(); expect(nav.leaveApplicationStatus, locale).not.toBe(nav.leaveApprovalStatus);
+      expect(admin.users.screen.leaveApplicationStatus, locale).toBeTruthy();
+    }
   });
   it('has translated navigation, actions and return links in every supported language', () => {
     for (const locale of ['en','ms','ta','th','vi','zh']) {

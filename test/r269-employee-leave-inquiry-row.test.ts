@@ -163,8 +163,9 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     expect(NODE.children.map((c) => c.labelKey)).toEqual([
       // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
       // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
-      // 60c7dca0 — Request/Approve on Behalf sit after Leave Management and before Settings.
-      'leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings',
+      // 40efe4ea — Application Status directly after Leave Management.
+      // 60c7dca0 — Request/Approve on Behalf sit after it and before Settings.
+      'leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveApplicationStatus', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings',
     ]);
 
   });

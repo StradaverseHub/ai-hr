@@ -371,6 +371,17 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
+  // 40efe4ea — Leave > HR > Application Status: every leave application in the companies an HR administrator may see, and who
+  // it waits for. View only. The same people as Employee Leave Inquiry and Leave Management, so the same guard; its own row
+  // so Function Access names it.
+  {
+    screenKey: 'leaveApplicationStatus',
+    href: '/leave/application-status',
+    labelKey: 'admin.users.screen.leaveApplicationStatus',
+    guard: 'scopedAdmin',
+    routes: ['/leave/application-status'],
+    hasScopeNote: false,
+  },
   // 60c7dca0 — Leave › HR › Request on Behalf / Approve on Behalf. Guarded like Attendance's two (96a54ed2): a session
   // reaches the screen, which then shows only what the caller's permission key covers (leave.apply_on_behalf /
   // leave.approve_on_behalf, company-scoped); every action re-checks it for the employee's or application's company.

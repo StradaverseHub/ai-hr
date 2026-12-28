@@ -58134,6 +58134,7 @@
     "viewDetails": "查看详情",
     "viewDetailsOf": "查看详情：{name}，{type}，{dates}",
     "dateRange": "{from} 至 {to}",
+    "dateRangeCell": "<d>{from}</d> 至 <d>{to}</d>",
     "days": "{days, plural, other {# 天}}",
     "hours": "{hours, plural, other {# 小时}}",
     "halfDayAm": "半天（上午）",

@@ -1,0 +1,135 @@
+import { Check, X } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
+import type { ReactNode } from 'react';
+import { Badge } from '@/components/ui';
+import { formatDmy, formatDmyTime } from '@/lib/date-display';
+import { durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
+import { actingDeciderName } from '@/lib/my-leave-history';
+import { cn } from '@/lib/utils';
+import type { ApplicationStatusDetails, ApplicationStatusRow } from '@/packs/leave/service';
+
+const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'default' } as const;
+
+/** The status in the words the employee sees, and beside it how far the approval has got (board 40efe4ea, D1 and D2). */
+export async function ApplicationStatusWord({ row, inline = false }: { row: ApplicationStatusRow; inline?: boolean }) {
+  const t = await getTranslations('leaveApplicationStatus');
+  const tStatus = await getTranslations('leave.status');
+  const note = row.status === 'pending' ? t('approvedOf', { done: row.approvedLevels, total: row.levels }) : row.cancelling ? t('choice.cancellation') : null;
+  return (
+    <span className={inline ? 'flex flex-wrap items-center gap-2' : 'block'}>
+      <Badge variant={row.partial ? 'warning' : TONE[row.status]} className="normal-case">{row.partial ? t('partiallyApproved') : tStatus(row.status)}</Badge>
+      {note && <span className={cn('text-xs text-muted-foreground', inline ? '' : 'mt-1 block')}>{note}</span>}
+    </span>
+  );
+}
+
+const DOT: Record<ProgressLine['state'], string> = {
+  done: 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-600',
+  rejected: 'border-destructive bg-destructive text-white',
+  current: 'border-primary bg-card text-primary',
+  upcoming: 'border-border bg-card text-muted-foreground',
+};
+
+function Progress({ lines }: { lines: ProgressLine[] }) {
+  return (
+    <ol data-testid="application-status-progress">
+      {lines.map((line, i) => (
+        <li key={i} data-state={line.state} aria-current={line.state === 'current' ? 'step' : undefined} className="relative flex gap-3 pb-4 last:pb-0">
+          {i < lines.length - 1 && <span aria-hidden className="absolute bottom-0 left-[0.8125rem] top-7 w-0.5 bg-border" />}
+          <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold tabular-nums', DOT[line.state])}>
+            {line.state === 'done' ? <Check className="size-4" /> : line.state === 'rejected' ? <X className="size-4" /> : line.level}
+          </span>
+          <span className="min-w-0 pt-0.5">
+            <span className="block break-words text-sm font-medium">{line.label}</span>
+            {line.detail && <span className={cn('block text-xs', line.state === 'current' ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>{line.detail}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="m-0 whitespace-pre-line break-words font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Board 40efe4ea — VIEW DETAILS: one application, whole, and every level of its approval: done, waiting now, still to come.
+ * Rendered on the server from the page's own snapshot. Nothing in it can be pressed but the document's link.
+ */
+export async function ApplicationDetails({ details, text }: { details: ApplicationStatusDetails; text: StatusTextDeps }) {
+  const t = await getTranslations('leaveApplicationStatus');
+  const { row, rejection, perDateOutcome: outcome, cancellation, cancelled, decision } = details;
+  const now = new Date();
+  const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
+  const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
+  const facts: [string, ReactNode][] = [
+    [t('col.leaveType'), row.leaveType],
+    [t('col.leaveDate'), leaveDatesText(text.t, row.startDate, row.endDate)],
+    [t('col.duration'), durationText(text.t, row)],
+    [t('panel.applied'), formatDmyTime(details.submittedAt ?? row.appliedAt)],
+    [t('panel.reason'), details.reason ?? '—'],
+  ];
+  if (details.remark) facts.push([t('panel.remark'), details.remark]);
+  facts.push([t('panel.document'), details.documentName
+    ? <a key="document" href={`/me/leave/attachment/${row.id}?inline=1`} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{details.documentName}</a>
+    : '—']);
+  if (rejection?.reason) facts.push([t('panel.rejectionReason'), rejection.reason]);
+  if (rejection && rejection.dates.length > 0) facts.push([t('panel.rejectedDates'), datesAndReasons(rejection.dates)]);
+  if (outcome) {
+    if (outcome.approved.length > 0) facts.push([t('panel.approvedDates'), dates(outcome.approved)]);
+    if (outcome.rejected.length > 0) facts.push([t('panel.rejectedDates'), datesAndReasons(outcome.rejected)]);
+    if (outcome.cancelled?.length) facts.push([t('panel.cancelledDates'), dates(outcome.cancelled)]);
+  }
+
+  // ── The approval, from Submitted to the last level, then a cancellation that has already happened ─────────────────────
+  const lines: ProgressLine[] = [];
+  if (details.originKnown) {
+    lines.push({ state: 'done', level: null, label: details.submittedByName ? t('submittedOnBehalf', { name: details.submittedByName }) : t('submitted'), detail: details.submittedAt ? formatDmyTime(details.submittedAt) : null });
+    lines.push(...levelLines(details.approval, details.submittedAt, row.status === 'pending', now, text));
+  }
+  if (decision) {
+    const rejected = row.status === 'rejected', who = decision.decidedByName ? actingDeciderName(text.tLeave, decision.decidedByName, decision.actingMode, decision.onBehalfOfName) : null;
+    lines.push({ state: rejected ? 'rejected' : 'done', level: null, label: who ?? t('kind.other'), detail: decision.decidedAt ? t(rejected ? 'rejectedAt' : 'approvedAt', { time: formatDmyTime(decision.decidedAt) }) : null });
+  }
+  if (cancelled) {
+    lines.push({
+      state: 'done', level: null, detail: cancelled.at ? formatDmyTime(cancelled.at) : null,
+      label: cancelled.automatic ? t('panel.cancelledAutomatically') : cancelled.byName ? t('panel.cancelledBy', { name: cancelled.byName }) : t('panel.cancelled'),
+    });
+  } else if (row.status === 'cancelled') lines.push({ state: 'done', level: null, label: t('panel.cancelled'), detail: null });
+
+  const heading = 'text-sm font-semibold';
+  return (
+    <div className="space-y-5" data-testid="application-status-details" data-request-id={row.id}>
+      <ApplicationStatusWord row={row} inline />
+      <Facts rows={facts} />
+      <section className="space-y-3">
+        <h3 className={heading}>{t('panel.progress')}</h3>
+        {!details.originKnown && <p className="text-sm text-muted-foreground">{t('panel.originUnknown')}</p>}
+        <Progress lines={lines} />
+      </section>
+      {(cancellation || cancelled?.requestedAt) && (
+        <section className="space-y-3" data-testid="application-status-cancellation">
+          <h3 className={heading}>{t('panel.cancellation')}</h3>
+          <Facts rows={[
+            [t('panel.cancelRequested'), formatDmyTime(cancellation?.requestedAt ?? cancelled?.requestedAt)],
+            ...(cancellation?.dates.length ? [[t('panel.cancelDates'), dates(cancellation.dates)] as [string, ReactNode]] : []),
+            [t('panel.cancelReason'), cancellation?.reason ?? cancelled?.reason ?? '—'],
+          ]} />
+          {cancellation && <Progress lines={levelLines(cancellation.levels, cancellation.requestedAt, true, now, text)} />}
+        </section>
+      )}
+      <p className="border-t border-border pt-4 text-xs text-muted-foreground">{t('panel.viewOnly')}</p>
+    </div>
+  );
+}

@@ -58134,6 +58134,7 @@
     "viewDetails": "விவரங்களைக் காண்க",
     "viewDetailsOf": "விவரங்களைக் காண்க: {name}, {type}, {dates}",
     "dateRange": "{from} முதல் {to} வரை",
+    "dateRangeCell": "<d>{from}</d> முதல் <d>{to}</d> வரை",
     "days": "{days, plural, one {# நாள்} other {# நாட்கள்}}",
     "hours": "{hours, plural, one {# மணி நேரம்} other {# மணி நேரம்}}",
     "halfDayAm": "அரை நாள் (முற்பகல்)",
