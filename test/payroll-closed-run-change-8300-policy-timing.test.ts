@@ -19,6 +19,7 @@
  * payroll_batch loops more often than there are stored rows, and execution, planning and shared buffers stay within
  * PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8300 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
+import postgres from 'postgres';
 import {eq,inArray} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {client,withTenant,type SessionContext} from '../db/client';
@@ -201,6 +202,32 @@ describe('8300 payroll_closed_run_change rules at group scale (71 companies, 1,0
    expect((await unlockClosedBatchPreview(ctx,own))?.reprocessRequired,label).toBe(ownStaff);
    expectBounded('read',`read | ${label}`,await explainWarm(counted.identity,counted.statement),staff.length);
    const explained=await explainWarm(update.identity,update.statement);
+   const all=async(tx:Session)=>new Map((await tx.unsafe("select c.oid::regclass::text as rel,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0") as {rel:string;blocks:number}[]).map(r=>[r.rel,r.blocks]));
+   const old=async(arm:string,between?:()=>Promise<unknown>)=>{
+    for(const phase of ['warm','measured']){
+     if(phase==='measured'&&between)await between();
+     await client.begin(async tx=>{
+      await tx.unsafe(update.identity.sql,update.identity.params as never[]);
+      const profile=await profileOf(tx),before=await all(tx),e=await explainOn(tx,update.statement,profile),after=await all(tx);
+      const read=[...after].map(([rel,n])=>[rel,n-(before.get(rel)??0)] as const).filter(([,n])=>n>0).sort((x,y)=>y[1]-x[1]);
+      console.log('DIAG2 '+JSON.stringify({label,arm,phase,buffers:buffersOf(e),ms:e.executionMs,top:read.slice(0,9)}));
+      throw ROLLBACK;
+     }).catch(error=>{if(error!==ROLLBACK)throw error;});
+    }
+   };
+   const TABLES='app.payroll_closed_run_change,public.payroll_batch,public.employment,public.company,public.app_user,public.pay_period';
+   for(let round=0;round<3;round++){
+    await seedChanges();await old('plain '+round);
+    const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+    try{await holder.begin('isolation level repeatable read',async tx=>{await tx`select count(*) from company`;await seedChanges();await old('snapshot held during cleanup '+round);});}
+    finally{await holder.end();}
+    await seedChanges();await old('one table analysed before measuring '+round,()=>owner.client.unsafe('analyze app.payroll_closed_run_change'));
+    await old('all tables analysed before measuring '+round,()=>owner.client.unsafe('analyze '+TABLES));
+    await old('catalogue change before measuring '+round,()=>owner.client.unsafe("alter table app.payroll_closed_run_change set (fillfactor=100)"));
+    await old('function changed before measuring '+round,()=>owner.client.unsafe('alter function app.current_tenant_id() cost 100'));
+    await old('caches dropped before measuring '+round,()=>client.unsafe('discard plans'));
+   }
+   await seedChanges();
    expect(explained.plan['Actual Rows'],label).toBe(ownStaff);
    expectBounded('consume',`consume | ${label}`,explained,staff.length);
   }
