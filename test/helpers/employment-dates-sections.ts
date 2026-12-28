@@ -9,7 +9,7 @@ export const EMPLOYEE: EmploymentDatesValues = {
   confirmationDate: '2026-12-01', extendedConfirmationDate: null,
   noticeBeforeConfirmationValue: 1, noticeBeforeConfirmationUnit: 'month', resignationNoticeMonths: null,
   noticeAfterConfirmationValue: 2, noticeAfterConfirmationUnit: 'month', shortNoticeMonths: null,
-  contractNumber: 'FX-CONTRACT-1', contractStartDate: null, contractEndDate: '2027-08-31', contractRemark: 'Fictional remark',
+  contractNumber: 2, contractStartDate: null, contractEndDate: '2027-08-31', contractRemark: 'Fictional remark',
   internshipEndDate: null, provisionalEndOn: '2027-02-28',
 };
 

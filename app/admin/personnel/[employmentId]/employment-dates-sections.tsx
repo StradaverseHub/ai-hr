@@ -1,6 +1,6 @@
 // Board 14ea8ebd — what the Employment tab's one Save covers, in the order HR reads it: Employment Dates (view only),
 // Probation & Notice Period (editable), Contract or Internship details for those employees (editable), and Resignation
-// (a summary). The <form>, its hidden employee id and the Save stay in page.tsx; this file only draws what is inside.
+// (a summary). The form element, its hidden employee id and the Save stay in page.tsx; this file only draws what is inside.
 //
 // The Extended Probation Period is not here on purpose. Typing it never extended a probation: Movement's Probation
 // Extension does, and it writes the extended confirmation DATE, which shows as one line under Confirmation Date. The
@@ -31,7 +31,7 @@ export type EmploymentDatesValues = {
   confirmationDate: Text; extendedConfirmationDate: Text;
   noticeBeforeConfirmationValue: Period; noticeBeforeConfirmationUnit: Text; resignationNoticeMonths: Period;
   noticeAfterConfirmationValue: Period; noticeAfterConfirmationUnit: Text; shortNoticeMonths: Period;
-  contractNumber: Text; contractStartDate: Text; contractEndDate: Text; contractRemark: Text;
+  contractNumber: number | null; contractStartDate: Text; contractEndDate: Text; contractRemark: Text;
   internshipEndDate: Text; provisionalEndOn: Text;
 };
 
