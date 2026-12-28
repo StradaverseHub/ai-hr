@@ -17966,7 +17966,7 @@
           "roundingInvalid": "The custom table that rounds the days earned to date is not valid. This leave type cannot be made active until it is corrected.",
           "entitlementRoundingInvalid": "The custom table that rounds the entitlement is not valid. This leave type cannot be made active until it is corrected.",
           "earnedMethodNotAnnual": "The Earning Method of this leave type is not in use, so nobody gets days. Choose an earning method on Leave Policy.",
-          "minDaysAboveMaxConsecutive": "“Maximum Consecutive Leave” is less than “Minimum days per application”, so no application can meet both."
+          "minDaysAboveMaxConsecutive": "“Maximum consecutive leave” is less than “Minimum days per application”, so no application can meet both."
         }
       },
       "payrollItems": {

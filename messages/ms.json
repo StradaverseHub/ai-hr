@@ -17966,7 +17966,7 @@
           "roundingInvalid": "Jadual tersuai yang membundarkan hari yang diperoleh setakat ini tidak sah. Jenis cuti ini tidak boleh diaktifkan sehingga jadual itu dibetulkan.",
           "entitlementRoundingInvalid": "Jadual tersuai yang membundarkan kelayakan tidak sah. Jenis cuti ini tidak boleh diaktifkan sehingga jadual itu dibetulkan.",
           "earnedMethodNotAnnual": "Kaedah Perolehan jenis cuti ini tidak digunakan, jadi tiada sesiapa mendapat hari cuti. Pilih kaedah perolehan di Polisi Cuti.",
-          "minDaysAboveMaxConsecutive": "“Cuti Berturut-turut Maksimum” kurang daripada “Hari minimum bagi setiap permohonan”, jadi tiada permohonan boleh memenuhi kedua-duanya."
+          "minDaysAboveMaxConsecutive": "“Cuti berturut-turut maksimum” kurang daripada “Hari minimum bagi setiap permohonan”, jadi tiada permohonan boleh memenuhi kedua-duanya."
         }
       },
       "payrollItems": {
