@@ -174,6 +174,9 @@ const MARKERS = [
   // the switch is its own tri-state (the role column), posted only while the switch is editable.
   'annualLeaveRendered',
   'earningRendered',
+  // 54667f1a — HR chose, on this card, that the leave type earns over the year. A NEW marker, not a merge: posted only then, so a
+  // save that merely shows a method nobody chose does not put it in use (test/leave-earning-method-card-54667f1a.dom.test.tsx).
+  'earningChosen',
   // a76bbe93 — `roundingMethodRendered` is GONE, deliberately: the Rounding method and its table left the
   // earning form, which now shows the stored Earned to Date rule read-only. With no form posting the marker,
   // the action leaves `rounding_*` exactly as stored on every save — the tri-state's PRESERVE branch, which
@@ -210,7 +213,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
