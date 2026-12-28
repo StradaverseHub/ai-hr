@@ -1,7 +1,7 @@
 /**
  * Board fda51b37 — THE LEVEL CARDS, THE CC CARDS AND THE PREVIEW, rendered and used.
  *
- * What a server render cannot show: when the Sequential Approval tick box appears and when it is locked, what each
+ * What a server render cannot show: when the Sequential Approval tick box can be used and when it is locked, what each
  * combination posts, moving levels, sources and CC recipients with the keyboard, where the focus goes and what the live
  * region says after each change, and the warnings Preview puts beside a level. Text comes from the shipping catalogue;
  * the sentences the approved plan fixed word for word are written out here. All names are invented.
@@ -18,47 +18,53 @@ vi.mock('next/navigation', () => ({
 import type { ApprovalPreviewApprover, ApprovalTemplatePreview } from '../core/leave';
 import { sanitizeApprovalLevels } from '../lib/leave-approval-kinds';
 import {
-  ALICE, BALA, LA, P, fill, kindLabels, mountTemplateForm, pickEmployee, postedLevels, section,
+  ALICE, BALA, LA, P, fill, kindLabels, mountTemplateForm, pickEmployee, postedLevels, section, superiorLevels, tickEmployee,
 } from './helpers/leave-approval-template-form';
 
 afterEach(() => cleanup());
 
 const L = P.level;
-const SUPERIOR = kindLabels.direct_manager, HR = kindLabels.hr_admin, PEOPLE = kindLabels.specific_employee;
+// A Direct Superior card is named by its level; the Preview, one line for each source, says Direct Superior.
+const FIRST = superiorLevels.direct_manager, SUPERIOR = kindLabels.direct_manager, HR = kindLabels.hr_admin, PEOPLE = kindLabels.specific_employee;
 const person = (employmentId: string, source?: number) => ({ kind: 'specific_employee', employmentId, ...(source ? { source } : {}) });
 const mountLevels = (stored: unknown[], more: Parameters<typeof mountTemplateForm>[0] = {}) =>
   mountTemplateForm({ ...more, initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored), ...more.initial } });
-const level = (n: number) => within(screen.getByRole('region', { name: `Level ${n}` }));
+const level = (n: number) => within(screen.getByRole('region', { name: `Approval Level ${n}` }));
 const button = (name: string) => screen.getByRole('button', { name });
 const sourcesOf = (n: number) => within(screen.getByRole('list', { name: fill(L.sourcesOf, { level: n }) })).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'));
 const sourceNames = (...kinds: string[]) => kinds.map((source, i) => fill(L.sourceName, { position: i + 1, total: kinds.length, source }));
+/** The level says it needs attention. The words keep their place when it does not, unseen and unread. */
+const flagged = (n: number) => level(n).getByText(L.needsAttention).closest('[aria-hidden]') === null;
 const said = () => document.querySelector('[data-announcement="approval-levels"]')!;
 const save = () => userEvent.click(button(P.form.saveButton));
 const saveButton = () => button(P.form.saveButton) as HTMLButtonElement;
 const press = async (name: string, key = '{Enter}') => { button(name).focus(); await userEvent.keyboard(key); };
 
 describe('fda51b37 — approval mode and Sequential Approval', () => {
-  it('the tick box is absent with one source, offered with two, and gone again without changing the mode', async () => {
+  it('the tick box is greyed with one source and says why, offered with two, and greyed again without changing the mode', async () => {
     const { errors } = mountLevels(['direct_manager']);
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    await userEvent.click(button(fill(L.addSourceTo, { level: 1 })));
     const box = level(1).getByRole('checkbox', { name: 'Sequential Approval' }) as HTMLInputElement;
+    expect([box.checked, box.disabled]).toEqual([false, true]);
+    expect(box).toHaveAccessibleDescription('Process approver sources one by one, in the order shown. Add a second approver source to set an order.');
+    await userEvent.click(button(fill(L.addSourceTo, { level: 1 })));
     expect([box.checked, box.disabled]).toEqual([false, false]);
-    expect(box).toHaveAccessibleDescription('Process approver sources in the order listed below.');
+    expect(box).toHaveAccessibleDescription('Process approver sources one by one, in the order shown.');
     await userEvent.click(box);
     expect(box.checked).toBe(true);
     await userEvent.click(button(fill(L.removeSource, { position: 2, source: HR })));
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(box.isConnected, 'the box keeps its place').toBe(true);
+    expect([box.checked, box.disabled]).toEqual([false, true]);
     expect((level(1).getByRole('radio', { name: 'Any One Approver' }) as HTMLInputElement).checked).toBe(true);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('All Approvers over two sources ticks and locks the box and says why; going back frees it', async () => {
+  it('Everyone Needs to Approve ticks and locks the box and says leave asks one after another; going back frees it', async () => {
     const { save: action } = mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
     const box = () => level(1).getByRole('checkbox', { name: 'Sequential Approval' }) as HTMLInputElement;
-    await userEvent.click(level(1).getByRole('radio', { name: 'All Approvers' }));
+    await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
     expect([box().checked, box().disabled]).toEqual([true, true]);
-    expect(box()).toHaveAccessibleDescription(/For leave, All Approvers runs source by source\./);
+    expect(box()).toHaveAccessibleDescription(/Always on with Everyone Needs to Approve\. Leave asks people one after another, not all at once\./);
+    expect(level(1).getByText('Everyone Needs to Approve · in order · 2 sources')).toBeTruthy();
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(postedLevels(action)).toEqual([{
@@ -66,7 +72,7 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
     }]);
     cleanup();
     mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
-    await userEvent.click(level(1).getByRole('radio', { name: 'All Approvers' }));
+    await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
     await userEvent.click(level(1).getByRole('radio', { name: 'Any One Approver' }));
     expect([box().checked, box().disabled]).toEqual([false, false]);
   });
@@ -85,9 +91,9 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
 
   it('the mode is a labelled group of radios with a described choice each, and the old template-wide choice is gone', () => {
     mountLevels(['direct_manager']);
-    const group = within(level(1).getByRole('group', { name: 'Approval mode' }));
-    expect(group.getByRole('radio', { name: 'Any One Approver' })).toHaveAccessibleDescription('The first authorised approver to act completes this level.');
-    expect(group.getByRole('radio', { name: 'All Approvers' })).toHaveAccessibleDescription('Every approver must approve.');
+    const group = within(level(1).getByRole('group', { name: 'Approval Mode' }));
+    expect(group.getByRole('radio', { name: 'Any One Approver' })).toHaveAccessibleDescription('Any one configured approver can approve.');
+    expect(group.getByRole('radio', { name: 'Everyone Needs to Approve' })).toHaveAccessibleDescription('Every listed person must approve.');
     expect(screen.queryByText(LA.modeSequential)).toBeNull();
     expect(screen.getAllByRole('radio')).toHaveLength(2);
   });
@@ -97,10 +103,10 @@ describe('fda51b37 — sources, by keyboard', () => {
   it('Add opens a new numbered card and focuses it; Remove focuses the next card, then the Add button', async () => {
     mountLevels(['direct_manager']);
     await press(fill(L.addSourceTo, { level: 1 }));
-    expect(sourcesOf(1)).toEqual(sourceNames(SUPERIOR, HR));
-    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(SUPERIOR, HR)[1] }));
+    expect(sourcesOf(1)).toEqual(sourceNames(FIRST, HR));
+    expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(FIRST, HR)[1] }));
     expect(said()).toHaveTextContent('Source 2 added');
-    await press(fill(L.removeSource, { position: 1, source: SUPERIOR }));
+    await press(fill(L.removeSource, { position: 1, source: FIRST }));
     expect(document.activeElement).toBe(screen.getByRole('listitem', { name: sourceNames(HR)[0] }));
     expect(said()).toHaveTextContent('Source 1 removed');
     await press(fill(L.removeSource, { position: 1, source: HR }));
@@ -116,7 +122,7 @@ describe('fda51b37 — sources, by keyboard', () => {
     expect(said()).toHaveTextContent('Source 2 moved to position 1');
     // First now, so Move up is off: the focus is on this source's other button, not lost.
     expect(document.activeElement).toBe(button(fill(L.moveSourceDown, { position: 1, source: kindLabels.payroll })));
-    expect(sourcesOf(1)).toEqual(sourceNames(kindLabels.payroll, SUPERIOR, HR));
+    expect(sourcesOf(1)).toEqual(sourceNames(kindLabels.payroll, FIRST, HR));
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect((postedLevels(action) as { kind: string; alternates: { kind: string }[] }[]).map((l) => [l.kind, ...l.alternates.map((a) => a.kind)])).toEqual([['payroll', 'direct_manager', 'hr_admin']]);
@@ -132,13 +138,14 @@ describe('fda51b37 — sources, by keyboard', () => {
   it('Selected Employees counts and names its people, and Review opens them to edit', async () => {
     const { save: action } = mountLevels([{ ...person(ALICE), alternates: [person(BALA)] }]);
     const card = within(screen.getByRole('listitem', { name: sourceNames(PEOPLE)[0] }));
-    expect(card.getByText(/2 employees: Alice Fictional \(E-001\), Bala Invented \(E-002\)/)).toBeTruthy();
+    expect(card.getByText('2 employees selected: Alice Fictional, Bala Invented')).toBeTruthy();
     await press(fill(L.reviewEmployees, { position: 1, source: PEOPLE }));
     expect(document.activeElement).toBe(card.getByRole('combobox', { name: L.sourceType }));
-    await userEvent.click(button(fill(L.removeEmployee, { name: 'Alice Fictional (E-001)' })));
-    expect(card.getByText(/1 employee: Bala Invented/)).toBeTruthy();
-    expect(document.activeElement).toBe(button(fill(L.removeEmployee, { name: 'Bala Invented (E-002)' })));
-    await pickEmployee(card, 'Ali', 'Alice Fictional');
+    await userEvent.click(button(fill(P.people.remove, { name: 'Alice Fictional (E-001)' })));
+    expect(card.getByText('1 employee selected')).toBeTruthy();
+    expect(document.activeElement).toBe(button(fill(P.people.remove, { name: 'Bala Invented (E-002)' })));
+    await tickEmployee(card, 'Ali', 'Alice Fictional');
+    expect(card.getByText('2 employees selected')).toBeTruthy();
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(postedLevels(action)).toEqual([{ ...person(BALA), alternates: [person(ALICE)] }]);
@@ -146,23 +153,38 @@ describe('fda51b37 — sources, by keyboard', () => {
 
   it('a source without an employee holds the save, with the message tied to the field', async () => {
     mountLevels(['direct_manager']);
-    await userEvent.click(button(fill(L.editSource, { position: 1, source: SUPERIOR })));
+    await userEvent.click(button(fill(L.editSource, { position: 1, source: FIRST })));
     await userEvent.selectOptions(level(1).getByRole('combobox', { name: L.sourceType }), PEOPLE);
     expect(saveButton().disabled).toBe(true);
-    expect(level(1).getByText(L.needsAttention)).toBeTruthy();
-    expect(level(1).getByRole('group', { name: L.employees })).toHaveAccessibleDescription(L.issueIncomplete);
-    await pickEmployee(level(1), 'Bal', 'Bala Invented');
+    expect(flagged(1)).toBe(true);
+    expect(level(1).getByRole('group', { name: 'Choose employees' })).toHaveAccessibleDescription(L.issueIncomplete);
+    await tickEmployee(level(1), 'Bal', 'Bala Invented');
     expect(level(1).queryByText(L.issueIncomplete)).toBeNull();
+    expect(flagged(1)).toBe(false);
     expect(saveButton().disabled).toBe(false);
   });
 
-  it('All Approvers over one source of several people holds the save, because any one of them could approve alone', async () => {
-    mountLevels([{ ...person(ALICE), alternates: [person(BALA)] }]);
+  it('Everyone Needs to Approve over one Selected Employees source stores each person as a source of their own, in the order shown', async () => {
+    const { save: action } = mountLevels([{ ...person(ALICE), alternates: [person(BALA)] }]);
+    await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
+    expect(level(1).getByText('Everyone Needs to Approve · in order · 1 source')).toBeTruthy();
+    await press(fill(L.reviewEmployees, { position: 1, source: PEOPLE }));
+    // The order says who is asked first, so it can be changed here, by keyboard.
+    await press(fill(P.people.moveUp, { name: 'Bala Invented (E-002)' }));
+    expect(document.activeElement).toBe(button(fill(P.people.moveDown, { name: 'Bala Invented (E-002)' })));
     expect(saveButton().disabled).toBe(false);
-    await userEvent.click(level(1).getByRole('radio', { name: 'All Approvers' }));
-    expect(level(1).getByText(L.issueAllNeedsSources)).toBeTruthy();
-    expect(button(fill(L.editSource, { position: 1, source: PEOPLE }))).toHaveAccessibleDescription(L.issueAllNeedsSources);
-    expect(saveButton().disabled).toBe(true);
+    await save();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const stored = [{ ...person(BALA, 1), alternates: [person(ALICE, 2)], sequentialSources: true, mode: 'all_required' }];
+    expect(JSON.stringify(postedLevels(action))).toBe(JSON.stringify(sanitizeApprovalLevels(stored)));
+    cleanup();
+    // It opens again as the one card it was made from, and saves the same bytes.
+    const again = mountLevels(stored);
+    expect(sourcesOf(1)).toEqual(sourceNames(PEOPLE));
+    expect(screen.queryByText(P.form.unsaved)).toBeNull();
+    await save();
+    await waitFor(() => expect(again.save).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(postedLevels(again.save))).toBe(JSON.stringify(sanitizeApprovalLevels(stored)));
   });
 
   it('somebody who has left is named in words on the card', () => {
@@ -175,9 +197,9 @@ describe('fda51b37 — levels', () => {
   it('Add Approval Level follows the cards, focuses the new one, and the levels move by keyboard', async () => {
     const { save: action } = mountLevels(['direct_manager']);
     await press(L.addLevel);
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Level 2' }));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Approval Level 2' }));
     expect(said()).toHaveTextContent('Level 2 added');
-    const last = screen.getByRole('region', { name: 'Level 2' });
+    const last = screen.getByRole('region', { name: 'Approval Level 2' });
     expect(last.compareDocumentPosition(button(L.addLevel)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await press(fill(L.moveLevelUp, { level: 2 }));
     expect(said()).toHaveTextContent('Level 2 moved to position 1');
@@ -190,7 +212,7 @@ describe('fda51b37 — levels', () => {
   it('removing a level focuses the next one, then the Add button, and a template with no level cannot be saved', async () => {
     mountLevels(['direct_manager', 'hr_admin']);
     await press(fill(L.removeLevel, { level: 1 }));
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Level 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Approval Level 1' }));
     expect(sourcesOf(1)).toEqual(sourceNames(HR));
     await press(fill(L.removeLevel, { level: 1 }));
     expect(document.activeElement).toBe(button(L.addLevel));
@@ -202,7 +224,7 @@ describe('fda51b37 — levels', () => {
     mountLevels(['direct_manager', 'hr_admin']);
     await userEvent.click(button(fill(L.removeSource, { position: 1, source: HR })));
     expect(level(2).getByText('This level has no approver source. Add a source or remove the level before saving.')).toBeTruthy();
-    expect(level(2).getByText(L.needsAttention)).toBeTruthy();
+    expect([flagged(1), flagged(2)]).toEqual([false, true]);
     expect(button(fill(L.addSourceTo, { level: 2 }))).toHaveAccessibleDescription(L.issueNoSource);
     expect(saveButton().disabled).toBe(true);
   });
@@ -256,7 +278,7 @@ describe('fda51b37 — CC recipients', () => {
 
 describe('fda51b37 — Preview', () => {
   const to = (kind: ApprovalPreviewApprover['kind'], employmentId: string | null, name = '', over: Partial<ApprovalPreviewApprover> = {}): ApprovalPreviewApprover =>
-    ({ kind, person: employmentId ? { employmentId, name, ended: false } : null, droppedBecause: null, ...over });
+    ({ kind, person: employmentId ? { employmentId, name, employeeCode: employmentId === ALICE ? 'E-001' : 'E-002', ended: false } : null, droppedBecause: null, ...over });
   type Level = ApprovalTemplatePreview['levels'][number];
   const previewed = (sources: ApprovalPreviewApprover[][], over: Partial<Level> = {}): Level => ({
     kind: sources[0][0].kind, employmentId: null, alternates: [], fixedApproverEnded: false, kept: true, droppedBecause: null,
@@ -278,7 +300,7 @@ describe('fda51b37 — Preview', () => {
       { mode: 'all_required', sequential: true, steps: 3 },
     )]);
     const region = section(P.form.preview);
-    expect(region.getByText('All Approvers')).toBeTruthy();
+    expect(region.getByText('Everyone Needs to Approve')).toBeTruthy();
     expect(region.getByText(P.preview.sequentialOn)).toBeTruthy();
     expect(cells()).toEqual([
       ['1', SUPERIOR, 'Bala Invented (E-002)'],
@@ -314,12 +336,12 @@ describe('fda51b37 — Preview', () => {
     const { preview } = mountLevels(['direct_manager', 'hr_admin'], {
       preview: async () => ({ ok: true, preview: { levels: [previewed([[to('hr_admin', null)]])], cc: [], ccWithoutSuperior: false, multiStep: true } }),
     });
-    await userEvent.click(button(fill(L.removeSource, { position: 1, source: SUPERIOR })));
+    await userEvent.click(button(fill(L.removeSource, { position: 1, source: FIRST })));
     await pickEmployee(section(P.form.preview), 'Ali', 'Alice Fictional');
     await userEvent.click(button(P.preview.run));
     await waitFor(() => expect(section(P.form.preview).getByText(P.preview.noCc)).toBeTruthy());
     expect(preview.mock.calls[0][0].levels).toEqual(sanitizeApprovalLevels(['hr_admin']));
-    const [first, second] = section(P.form.preview).getAllByText(/^Level \d$/).map((title) => within(title.closest('li')!));
+    const [first, second] = section(P.form.preview).getAllByText(/^Approval Level \d$/).map((title) => within(title.closest('li')!));
     expect(first.getByText('This level has no approver source. Add a source or remove the level before saving.')).toBeTruthy();
     expect(second.queryByText(L.needsAttention)).toBeNull();
     expect(cells()).toEqual([['1', HR, `${HR} ${P.preview.role}`]]);
