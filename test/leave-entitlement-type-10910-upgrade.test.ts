@@ -65,7 +65,7 @@ const FIXTURES: Fixture[] = [
   { key: 'WITH_CONDITIONS', expected: 'none', columns: { eligibility: { gender: ['female'] }, probation_eligibility: 'confirmed_only' } },
   // What the type is: by its role whatever its code, and by the seeded code only without a role.
   ...SEVEN.map((role): Fixture => ({ key: `X_${role.toUpperCase()}`, expected: 'balance', columns: { role } })),
-  ...SEVEN.map((role): Fixture => ({ key: role === 'sick' ? 'sick' : role.toUpperCase(), expected: 'balance' })),
+  ...SEVEN.map((role): Fixture => ({ key: role.toUpperCase(), expected: 'balance' })),
   { key: 'X_MARRIAGE', expected: 'none', columns: { role: 'marriage' } },
 ];
 /** Another kind of leave under a seeded code: the role decides, so it may be marked. In the second group only (one code each). */
