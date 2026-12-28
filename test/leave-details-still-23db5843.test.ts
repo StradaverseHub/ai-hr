@@ -119,8 +119,8 @@ it('keeps the page still behind View Details, at three widths and in every theme
   /** A mouse press in the middle of what can be seen of it. Playwright's own click would first scroll it into view. */
   const press = async (page: Page, button: Locator) => {
     const at = await button.evaluate((el) => {
-      const r = el.getBoundingClientRect(), box = document.querySelector('main')!.getBoundingClientRect();
-      const top = Math.max(r.top, box.top, 0), bottom = Math.min(r.bottom, box.bottom, window.innerHeight), x = r.left + r.width / 2, y = (top + bottom) / 2;
+      const r = el.getBoundingClientRect(), box = document.querySelector('main')!, edge = box.getBoundingClientRect().top + box.clientTop;
+      const top = Math.max(r.top, edge, 0), bottom = Math.min(r.bottom, edge + box.clientHeight, window.innerHeight), x = r.left + r.width / 2, y = (top + bottom) / 2;
       return { x, y, seen: Math.round(bottom - top), of: Math.round(r.height), hit: el.contains(document.elementFromPoint(x, y)) };
     });
     expect(at, 'the button can be pressed where it stands').toMatchObject({ hit: true });
@@ -164,7 +164,8 @@ it('keeps the page still behind View Details, at three widths and in every theme
   /** Scrolls until one of these buttons is cut in half by the bottom edge, and names it. */
   const halfHidden = async (page: Page, ids: string[]) => {
     const id = await main(page).evaluate((el, wanted) => {
-      const bottom = Math.min(el.getBoundingClientRect().bottom, window.innerHeight);
+      // Without the sideways scroll bar, which covers the last pixels of a narrow page.
+      const bottom = Math.min(el.getBoundingClientRect().top + el.clientTop + el.clientHeight, window.innerHeight);
       for (const one of wanted) {
         const r = document.getElementById(one)!.getBoundingClientRect(), to = Math.round(el.scrollTop + r.top + r.height / 2 - bottom);
         if (to > 0 && to < el.scrollHeight - el.clientHeight) { el.scrollTop = to; return one; }

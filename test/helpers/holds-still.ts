@@ -85,7 +85,9 @@ export const watchStill = (page: Page, parts: string, scrollers: string) => page
         scrolls.set(el, lines);
         seen.places[`scroll of ${el.tagName.toLowerCase()} ${el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? ''} #${scrolls.size}`] = lines;
       }
-      const now = `${Math.round(el.scrollTop)} ${Math.round(el.scrollLeft)} of ${el.scrollHeight} ${el.scrollWidth}`;
+      const at = `${Math.round(el.scrollTop)} ${Math.round(el.scrollLeft)}`, { overflowX, overflowY } = getComputedStyle(el);
+      // Nobody can scroll a box with hidden overflow, so how far it would go is nothing a reader can see. Where it stands is.
+      const now = overflowX === 'hidden' && overflowY === 'hidden' ? `${at}, hidden` : `${at} of ${el.scrollHeight} ${el.scrollWidth}`;
       if (lines.at(-1) !== now) lines.push(now);
     }
     seen.frames++;
