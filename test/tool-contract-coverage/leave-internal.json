@@ -170,6 +170,7 @@
  "outsideLeaveWaitingJsonSql",
  "ownBenefitSchemeViewTx",
  "ownReplacementChecklistBundleSql",
+ "pairsWithNextCycleStarted",
  "pendingLeaveCancellationCandidatesExistSql",
  "pendingLeaveDecisionCandidatesSql",
  "pendingLeaveDecisionChoiceMetadataTx",
@@ -233,10 +234,12 @@
  "sharedReplacementLeaveAudience",
  "splitEntitlement",
  "staleToilPolicies",
+ "startGenerationAccrual",
  "submitReviewedReplacementLeaveRequestTx",
  "summariseLeaveTaken",
  "todayInKualaLumpur",
  "updateEntitlementTemplateTx",
+ "usesMonthlyAccrual",
  "verifiedInquirySelectionTx",
  "writeToilPoliciesTx"
 ]

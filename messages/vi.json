@@ -18263,7 +18263,7 @@
         "notEarned": "{month} (Chưa tích lũy)",
         "none": "Không có tháng",
         "usedFor": "Dùng cho: {types} (Tích lũy theo tháng).",
-        "notStarted": "{count, plural, =1 {{from} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} =2 {{from} và {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} other {Từ {from} đến {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.}}",
+        "notStarted": "{left, plural, =1 {{from} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} =2 {{from} và {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} other {Từ {from} đến {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.}}",
         "yearOver": "Nhân viên đã có phép của năm nghỉ phép tiếp theo sẽ không nhận thêm ngày cho năm {year}.",
         "yearNotStarted": "Năm {year} chưa bắt đầu, nên chưa có ngày nào được tích lũy và không thể chọn tháng.",
         "until": "đến {month}"

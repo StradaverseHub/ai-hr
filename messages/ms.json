@@ -18263,7 +18263,7 @@
         "notEarned": "{month} (Belum terakru)",
         "none": "Tiada bulan",
         "usedFor": "Digunakan untuk: {types} (Akruan Bulanan).",
-        "notStarted": "{count, plural, =1 {{from} belum bermula, jadi tiada hari terakru untuknya lagi.} =2 {{from} dan {to} belum bermula, jadi tiada hari terakru untuknya lagi.} other {{from} hingga {to} belum bermula, jadi tiada hari terakru untuknya lagi.}}",
+        "notStarted": "{left, plural, =1 {{from} belum bermula, jadi tiada hari terakru untuknya lagi.} =2 {{from} dan {to} belum bermula, jadi tiada hari terakru untuknya lagi.} other {{from} hingga {to} belum bermula, jadi tiada hari terakru untuknya lagi.}}",
         "yearOver": "Pekerja yang sudah mempunyai cuti untuk tahun cuti berikutnya tidak mendapat hari tambahan untuk {year}.",
         "yearNotStarted": "{year} belum bermula, jadi tiada hari terakru untuknya lagi dan tiada bulan boleh dipilih.",
         "until": "sehingga {month}"

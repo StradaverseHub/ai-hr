@@ -58,7 +58,7 @@ describe('the words', () => {
     'admin.leave': ['generateReason_joined_after_month', 'generateAccrualFailedMonth', 'generateAccrualHeldBackMonth', 'generateAccrualAsAtMonth', 'generateToastMonth', 'generateToastAccrualFailedMonth', 'generateToastAccrualHeldBackMonth'],
   };
   const VALUES = {
-    month: 'M-NAME', types: 'T-NAMES', type: 'T-NAME', from: 'FROM', to: 'TO', count: 3, year: 2026, name: 'P-NAME', annual: '16.00', months: 9, result: '12.00', date: 'D-DATE', monthDate: 'M-DATE', reason: 'R-WHY',
+    month: 'M-NAME', types: 'T-NAMES', type: 'T-NAME', from: 'FROM', to: 'TO', count: 3, left: 3, year: 2026, name: 'P-NAME', annual: '16.00', months: 9, result: '12.00', date: 'D-DATE', monthDate: 'M-DATE', reason: 'R-WHY',
   };
   it.each(locales)('%s: every sentence is there, takes its values, and is not English left in place', (locale) => {
     const errors: unknown[] = [];

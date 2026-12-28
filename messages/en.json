@@ -18263,7 +18263,7 @@
         "notEarned": "{month} (Not earned yet)",
         "none": "No month",
         "usedFor": "Used for: {types} (Monthly Accrual).",
-        "notStarted": "{count, plural, =1 {{from} has not started, so nothing is earned for it yet.} =2 {{from} and {to} have not started, so nothing is earned for them yet.} other {{from} to {to} have not started, so nothing is earned for them yet.}}",
+        "notStarted": "{left, plural, =1 {{from} has not started, so nothing is earned for it yet.} =2 {{from} and {to} have not started, so nothing is earned for them yet.} other {{from} to {to} have not started, so nothing is earned for them yet.}}",
         "yearOver": "An employee who already has leave for the next leave year gets nothing more for {year}.",
         "yearNotStarted": "{year} has not started, so nothing is earned for it yet and no month can be chosen.",
         "until": "until {month}"

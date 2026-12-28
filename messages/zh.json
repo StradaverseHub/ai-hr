@@ -18263,7 +18263,7 @@
         "notEarned": "{month}（尚未累积）",
         "none": "无月份",
         "usedFor": "适用于：{types}（按月累积）。",
-        "notStarted": "{count, plural, =1 {{from}尚未开始，因此还没有累积天数。} =2 {{from}和{to}尚未开始，因此还没有累积天数。} other {{from}至{to}尚未开始，因此还没有累积天数。}}",
+        "notStarted": "{left, plural, =1 {{from}尚未开始，因此还没有累积天数。} =2 {{from}和{to}尚未开始，因此还没有累积天数。} other {{from}至{to}尚未开始，因此还没有累积天数。}}",
         "yearOver": "已有下一休假年度额度的员工，不会再获得 {year} 年的天数。",
         "yearNotStarted": "{year} 年尚未开始，因此还没有累积天数，也不能选择月份。",
         "until": "至{month}"
