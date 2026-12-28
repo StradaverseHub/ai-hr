@@ -21,18 +21,19 @@ const nativeRenderedRows=()=>nativePreflightRoutePlan().map(row=>({...row,status
  elapsedMs:100,failureCount:0,readiness:nativePreflightReadiness(row.witness)}));
 
 it('requires the complete current native role union on exactly the four primary actors',()=>{
- const plan=nativePreflightRoutePlan(),byRole=[['employee',4,29],['manager',2,16],['companyHR',1,72],['groupHR',0,74]]as const;
+ const plan=nativePreflightRoutePlan(),byRole=[['employee',4,30],['manager',2,16],['companyHR',1,72],['groupHR',0,74]]as const;
  // AI-native P1-4: Operations › Teams joins both HR pools. Owner, 27 December 2026: Loops and Payroll cycle are part of it, so
  // both leave both pools. AI settings is one page, measured by part: What is on, History and the technical list for both HR
  // roles, Spending for a group administrator only.
  // Board c7655244: Leave › Approval Status joins the employee pool (one row, one new requested route).
  // Board 40efe4ea: Leave > HR > Application Status joins both HR pools (two rows, one new requested route).
- expect(plan).toHaveLength(191);expect(new Set(plan.map(row=>row.requested)).size).toBe(92);
+ // Board ff39792c: Leave › Leave Calendar joins the employee pool (one row, one new requested route).
+ expect(plan).toHaveLength(192);expect(new Set(plan.map(row=>row.requested)).size).toBe(93);
  for(const [role,actor,count]of byRole){
   const rows=plan.filter(row=>row.role===role);expect(rows).toHaveLength(count);
   expect(rows.map(row=>row.requested)).toEqual(routePools[role]);expect(rows.every(row=>row.actorIndex===actor)).toBe(true);
  }
- const observed=nativeRenderedRows();expect(requireNativeRenderedUnion(observed)).toEqual({total:191,usable:17,scopedDenials:1,renderedOnly:173});
+ const observed=nativeRenderedRows();expect(requireNativeRenderedUnion(observed)).toEqual({total:192,usable:17,scopedDenials:1,renderedOnly:174});
  expect(observed.filter(row=>row.view!==null)).toHaveLength(14);
  // Board ab2ec873: /rewards/reviews joins the compatibility redirects (companyHR and groupHR).
  expect(observed.filter(row=>row.redirectStatus!==null)).toHaveLength(12);

@@ -33,6 +33,17 @@ import {
   type LeaveCreditGrantAnswer,
   type LeaveCreditGrantDayView,
 } from '@/lib/leave-credit-grant';
+import { isUuid } from '@/lib/audit-fields';
+import { isCalendarDate } from '@/lib/calendar-date';
+import {
+  isLeaveCreditMovement,
+  type CreditEmployee,
+  type CreditHistoryQuestion,
+  type LeaveCreditHistoryLine,
+  type NumberedPage,
+  type ScreenAnswer,
+} from '@/lib/leave-credit-movements';
+import { datesReversed } from '@/lib/replacement-credit-list';
 import {
   grantLeaveCreditRows,
   leaveCreditDayFactsUnavailable,
@@ -43,6 +54,8 @@ import {
   leaveCreditGrantDay,
   leaveCreditGrantDayFacts,
   leaveCreditGrantClaimReview,
+  listLeaveCreditMovements,
+  searchCreditEmployees,
   LeaveCreditShownDaysChangedError,
   reverseLeaveCredit,
   type GrantLeaveCreditRowInput,
@@ -50,6 +63,7 @@ import {
   type ReplacementCreditDetails,
 } from '@/packs/leave/service';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { replacementCreditCompanies } from './scope';
 
 const str = (v: FormDataEntryValue | null) => String(v ?? '').trim();
 
@@ -217,6 +231,71 @@ export async function readReplacementCreditDetailsAction(input: {
     if (value) return { ok: true, value };
     const t = await getTranslations('admin.leaveCredit.details');
     return { ok: false, error: t('notFound') };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
+}
+
+/** 939767d3 — the Employee filter of the list and of Audit History: a few employees of the administrator's companies, by name or ID. */
+export async function searchReplacementCreditEmployeesAction(search: string): Promise<ScreenAnswer<{ rows: CreditEmployee[]; more: boolean }>> {
+  const s = await requireAdmin();
+  const text = typeof search === 'string' ? search.trim() : '';
+  if (text === '') return { ok: true, value: { rows: [], more: false } };
+  try {
+    const { rows, more } = await searchCreditEmployees(s, { companyIds: await replacementCreditCompanies(s), search: text });
+    return { ok: true, value: { rows: rows.map((e) => ({ id: e.id, name: e.name, employeeCode: e.employeeCode })), more } };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
+}
+
+/**
+ * 939767d3 — one page of Audit History. READ ONLY. Everything posted is checked again here: a filter that is no employee id, no
+ * movement or no date is refused, never widened to "no filter", and an employee of another company is answered as one who does
+ * not exist. Listed field by field: this is the server→client boundary.
+ */
+export async function readReplacementCreditHistoryAction(asked: CreditHistoryQuestion): Promise<ScreenAnswer<NumberedPage<LeaveCreditHistoryLine>>> {
+  const s = await requireAdmin();
+  const { employee, movement, from, to, page } = asked ?? {};
+  const date = (value: unknown) => value === '' || (typeof value === 'string' && isCalendarDate(value));
+  if (!((employee === '' || isUuid(employee)) && (movement === '' || isLeaveCreditMovement(movement)) && date(from) && date(to) && Number.isSafeInteger(page) && page > 0))
+    return { ok: false, error: '' };
+  if (datesReversed(from, to)) return { ok: false, error: (await getTranslations('admin.leaveCredit'))('audit.datesReversed') };
+  try {
+    const read = await listLeaveCreditMovements(s, {
+      companyIds: await replacementCreditCompanies(s),
+      employmentId: employee || undefined,
+      movement: movement || undefined,
+      from: from || undefined,
+      to: to || undefined,
+      page,
+      today: todayInKualaLumpur(),
+    });
+    return {
+      ok: true,
+      value: {
+        matched: read.matched,
+        page: read.page,
+        rows: read.rows.map((r) => ({
+          ledgerEntryId: r.ledgerEntryId,
+          employeeName: r.employeeName,
+          employeeCode: r.employeeCode,
+          effectiveOn: r.effectiveOn,
+          recordedAt: r.recordedAt,
+          movement: r.movement,
+          workedDate: r.workedDate,
+          workedDayKind: r.workedDayKind,
+          balanceBefore: r.balanceBefore,
+          days: r.days,
+          balanceAfter: r.balanceAfter,
+          expiresOn: r.expiresOn,
+          reason: r.reason,
+          actorName: r.actorName,
+          actorIsSystem: r.actorIsSystem,
+          status: r.status,
+        })),
+      },
+    };
   } catch (e) {
     return { ok: false, error: publicErrorMessage(e) };
   }

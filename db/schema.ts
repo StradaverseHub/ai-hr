@@ -8455,6 +8455,11 @@ export const payrollIndividualTxn = pgTable(
     uniqueIndex('payroll_individual_txn_source_ref_uq')
       .on(t.tenantId, t.employmentId, t.txnDate, t.componentId, t.source, t.sourceRef)
       .where(sql`source_ref is not null`),
+    // 10890 (9f9e4adb) — one line that payroll writes from attendance per employee, month, kind and Pay Item. The kinds are
+    // ATTENDANCE_LINE_REF in lib/attendance-deduction.ts. On a large table the post-migration step builds it.
+    uniqueIndex('payroll_individual_txn_attendance_line_uq')
+      .on(t.tenantId, t.companyId, t.employmentId, t.payPeriod, t.sourceRef, t.componentId)
+      .where(sql`source = 'attendance' and source_ref in ('deduction:late_early', 'deduction:absent')`),
     // 0db616f3 (0437) — PARTIAL, so it is empty the day it lands and only ever holds lines that have
     // actually been paid. Both readers want exactly this key: the fold ("consumed by nobody or by me")
     // and the reset/teardown clear ("everything this run consumed").
@@ -12578,6 +12583,42 @@ export const attendanceExceptionRevision = pgTable('attendance_exception_revisio
  id:id(),tenantId:tenantId(),ruleId:uuid('rule_id').notNull().references(()=>attendanceRule.id),
  effectiveFrom:date('effective_from').notNull(),enabled:boolean('enabled').notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
 },t=>[uniqueIndex('attendance_exception_revision_rule_date_uq').on(t.ruleId,t.effectiveFrom)]);
+
+/** 10890 (9f9e4adb) — what a Schedule Group deducts from pay for Late In, Early Out and Absent; one row per save, append
+ * only. packs/attendance/deduction-settings.ts writes it and says which row decides a date. */
+export const attendanceDeductionRevision = pgTable('attendance_deduction_revision',{
+ id:id(),tenantId:tenantId(),ruleId:uuid('rule_id').notNull(),ordinal:integer('ordinal').notNull(),
+ effectiveFrom:date('effective_from').notNull(),savedOn:date('saved_on').notNull(),
+ minutesComponentId:uuid('minutes_component_id'),minutesMethod:text('minutes_method').$type<'late_in'|'early_out'|'late_in_early_out'>(),
+ absentComponentId:uuid('absent_component_id'),createdBy:uuid('created_by').notNull(),createdAt:createdAt(),
+},t=>[
+ unique('attendance_deduction_revision_identity_uq').on(t.id,t.tenantId),
+ unique('attendance_deduction_revision_ordinal_uq').on(t.tenantId,t.ruleId,t.ordinal),
+ foreignKey({name:'attendance_deduction_revision_rule_fk',columns:[t.ruleId,t.tenantId],foreignColumns:[attendanceRule.id,attendanceRule.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_minutes_fk',columns:[t.minutesComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_absent_fk',columns:[t.absentComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_created_by_fk',columns:[t.createdBy,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ index('attendance_deduction_revision_minutes_idx').on(t.minutesComponentId).where(sql`minutes_component_id is not null`),
+ index('attendance_deduction_revision_absent_idx').on(t.absentComponentId).where(sql`absent_component_id is not null`),
+]);
+/** 10890 (9f9e4adb) — the dates and minutes behind one attendance line of Payroll Transaction Entry; no amount. The rows go
+ * with their line and are replaced when payroll is processed again. packs/payroll/attendance-deduction.ts writes them. */
+export const payrollAttendanceDeductionDay = pgTable('payroll_attendance_deduction_day',{
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),employmentId:uuid('employment_id').notNull(),
+ txnId:uuid('txn_id').notNull().references(()=>payrollIndividualTxn.id,{onDelete:'cascade'}),
+ kind:text('kind').$type<'late_early'|'absent'>().notNull(),attendanceDate:date('attendance_date').notNull(),
+ lateInMinutes:integer('late_in_minutes'),earlyOutMinutes:integer('early_out_minutes'),
+ leaveMinutes:integer('leave_minutes').notNull().default(0),leaveSession:text('leave_session').$type<'AM'|'PM'|'hourly'|'full_day'|'several'>(),
+ overtimeOffsetMinutes:integer('overtime_offset_minutes').notNull().default(0),exempted:boolean('exempted').notNull().default(false),
+ counted:integer('counted').notNull(),settingRevisionId:uuid('setting_revision_id').notNull(),createdAt:createdAt(),
+},t=>[
+ unique('payroll_attendance_deduction_day_line_uq').on(t.txnId,t.attendanceDate),
+ foreignKey({name:'payroll_attendance_deduction_day_company_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'payroll_attendance_deduction_day_employment_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}),
+ foreignKey({name:'payroll_attendance_deduction_day_setting_fk',columns:[t.settingRevisionId,t.tenantId],foreignColumns:[attendanceDeductionRevision.id,attendanceDeductionRevision.tenantId]}).onDelete('restrict'),
+ uniqueIndex('payroll_attendance_deduction_day_once_uq').on(t.tenantId,t.employmentId,t.kind,t.attendanceDate).where(sql`counted > 0`),
+ index('payroll_attendance_deduction_day_setting_idx').on(t.settingRevisionId),
+]);
 
 /** Company execution policies do not split the tenant-wide Schedule Group/shift catalogue.
  * Append-only starts partition the timeline; before the first version the group remains legacy. */

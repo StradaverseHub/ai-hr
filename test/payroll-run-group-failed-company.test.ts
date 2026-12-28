@@ -21,6 +21,8 @@ import { readRunGroup, recordRunGroup, settleRunGroupsForJob } from '../core/pay
 import { runBulkJobTick } from '../core/bulk-job-worker';
 import { lockAccessConfigurationWriteTx } from '../core/access-configuration-lock';
 import { payrollProcessJobHandler } from '../core/payroll-processing-job';
+import { OvertimePayrollError } from '../core/payroll-overtime-pattern';
+import { overtimeLimitRefusalMessage } from '../lib/overtime-monthly-limit';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, workerOwner, type Base } from './harness';
 import { drainRunGroup } from './payroll-run-group-helpers';
 import { repairPayrollRunGroupSettlement } from '../scripts/repair-payroll-run-group-settlement';
@@ -403,6 +405,53 @@ describe('a company job that fails inside a wizard run group renders as its reas
     const older = await renderAs(a);
     expect(rowOf(older, 'Beta Sdn Bhd')).toContain('reason.OVERTIME_HELD');
     expect(older).not.toContain('Held 0');
+  }, 180_000);
+
+  it('9f9e4adb: a run stopped by the monthly overtime limit names its pay item to the payroll administrators of that company only, while the run still processes and after it settles', async () => {
+    const a = groupAdmin();
+    await paid(a, base.companyId, base.deptA, 'Alice');
+    await paid(a, companyB, deptB, 'Bob');
+    const [adminA, adminB, noPayroll] = [await reviewer(base.companyId), await reviewer(companyB), await reviewer(base.companyId, 'employee')];
+    const { groupId } = await startMultiCompanyPayroll(a, { companyIds: [base.companyId, companyB], payPeriod: '2026-05', payrollCycleId: await regularCycleId(base.companyId), employmentIds: [] });
+    const [jobA, jobB] = [(await jobOf(base.companyId)).job!, (await jobOf(companyB)).job!];
+    const stateOf = async (id: string) => (await owner.client<{ state: string }[]>`select state from bulk_job where id=${id}::uuid`)[0].state;
+    const renderAs = async (reader: SessionContext) => { scope.s = reader; try { return await renderResult(groupId); } finally { scope.s = a; } };
+    /** What the database function itself answers: the result page can show no field that is not in it. */
+    const rawAs = (reader: SessionContext) => withTenant(reader, (tx) => tx.execute<{ outcome: Record<string, unknown>; job: { plan: Record<string, unknown> } | null }>(sql`select outcome,job from app.payroll_run_review(${groupId}::uuid)`));
+    const floor = { reason: 'floor' as const, item: 'OTX · Fictional OT Excess Allowance', date: '2026-05-12', employee: 'Alice' };
+    const archived = { reason: 'item' as const, item: 'OTY · Fictional Other Allowance' };
+    const spy = vi.spyOn(payrollProcessJobHandler, 'applyStepTx');
+    try {
+      // Way 1: company A's job has ended, company B's still waits, so nothing is saved on the run and A's outcome comes from its job's plan.
+      await owner.client`update bulk_job set not_before=now()+interval '1 hour' where id=${jobB}::uuid`;
+      spy.mockRejectedValueOnce(new OvertimePayrollError('statutoryFloor', overtimeLimitRefusalMessage(floor), undefined, floor));
+      for (let i = 0; i < 4000 && (await stateOf(jobA)) !== 'failed'; i++) if (!(await tick())) await new Promise((r) => setTimeout(r, 20));
+      expect([await stateOf(jobA), await stateOf(jobB)]).toEqual(['failed', 'queued']);
+      const processing = await rawAs(adminA);
+      expect(processing).toHaveLength(1);
+      expect(processing[0].outcome).not.toHaveProperty('overtimeLimit');
+      expect(processing[0].job!.plan).toEqual({ failureReason: 'OVERTIME_LIMIT', overtimeLimit: floor });
+      expect((await readRunGroup(adminA, groupId))!.result!.perCompany).toMatchObject([{ companyId: base.companyId, status: 'failed', reason: 'OVERTIME_LIMIT', overtimeLimit: floor }]);
+      const earlyPage = await renderAs(adminA);
+      for (const text of [floor.item, 'Alice', '12-May-2026']) expect(earlyPage).toContain(text);
+      expect(earlyPage).not.toContain('reason.OVERTIME_LIMIT');
+      expect(JSON.stringify(await rawAs(adminB))).not.toContain(floor.item);
+
+      // Way 2: both have ended and the run's result is saved.
+      spy.mockRejectedValueOnce(new OvertimePayrollError('mapping', overtimeLimitRefusalMessage(archived), undefined, archived));
+      await owner.client`update bulk_job set not_before=null where id=${jobB}::uuid`;
+      expect((await drainRunGroup(groupId)).perCompany.map((c) => c.overtimeLimit)).toEqual([floor, archived]);
+      const settled = await rawAs(adminA);
+      expect(settled).toHaveLength(1);
+      expect(settled[0].outcome).toMatchObject({ companyId: base.companyId, status: 'failed', reason: 'OVERTIME_LIMIT', overtimeLimit: floor });
+      const [pageA, pageB] = [await renderAs(adminA), await renderAs(adminB)];
+      for (const text of [floor.item, 'Alice', '12-May-2026']) { expect(pageA).toContain(text); expect(pageB).not.toContain(text); }
+      expect(pageB).toContain(archived.item);
+      expect(pageA).not.toContain(archived.item);
+      for (const page of [pageA, pageB]) expect(page).not.toContain('reason.OVERTIME_LIMIT');
+      // Someone of company A without payroll authority reads nothing.
+      expect(await rawAs(noPayroll)).toHaveLength(0);
+    } finally { spy.mockRestore(); }
   }, 180_000);
 
   it('recomputes visible totals and order across 70 companies and 1,000 employments', async () => {

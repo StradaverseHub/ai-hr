@@ -15082,17 +15082,19 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
    .orderBy(asc(leaveRequest.startDate),...(p.purpose==='allowance'?[asc(leaveRequest.id)]:[]));
   const ids=requests.map(r=>r.request.id);
   const dates=ids.length ? await tx.select().from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId,ids)).orderBy(...(p.purpose==='allowance'?[asc(leaveRequestDate.leaveDate),asc(leaveRequestDate.id)]:[])) : [];
+  const storedOf=new Map<string,typeof dates>(),requestsOf=new Map<string,typeof requests>();
+  for(const date of dates){const stored=storedOf.get(date.leaveRequestId);if(stored)stored.push(date);else storedOf.set(date.leaveRequestId,[date]);}
+  for(const row of requests){const own=requestsOf.get(row.request.employmentId);if(own)own.push(row);else requestsOf.set(row.request.employmentId,[row]);}
   const result=[];
-  for(const employmentId of [...new Set(requests.map(r=>r.request.employmentId))]){
-   const own=requests.filter(r=>r.request.employmentId===employmentId);
+  for(const [employmentId,own] of requestsOf){
    const from=p.purpose==='allowance'?p.from:own.reduce((a,r)=>r.request.startDate<a?r.request.startDate:a,own[0].request.startDate);
    const to=p.purpose==='allowance'?p.to:own.reduce((a,r)=>r.request.endDate>a?r.request.endDate:a,own[0].request.endDate);
-   const sched=await resolveSchedule(tx,employmentId),hols=await resolveHolidaySet(tx,employmentId,from,to);
+   // Only the team view places an old request on today's calendar. A recorded measurement never does (legacyDates below), so it
+   // reads neither, whatever the number of employees (9f9e4adb).
+   const calendar=p.purpose==='allowance'?null:{sched:await resolveSchedule(tx,employmentId),hols:await resolveHolidaySet(tx,employmentId,from,to)};
    for(const {request:req,type} of own){
-    const stored=dates.filter(d=>d.leaveRequestId===req.id);
+    const stored=storedOf.get(req.id)??[];
     const inclusion=normalizeDayTypeInclusion(type.dayTypeInclusion);
-    // c3d7050f — `sched` is shared by every request of this employee; each request weighs under its own stamped rule.
-    const ownSched=scheduleForRequest(sched,req);
     const session=req.durationType==='half_day_am' ? 'AM' as const : req.durationType==='half_day_pm' ? 'PM' as const : req.durationType==='hourly' ? 'hourly' as const : 'full_day' as const;
     // b19e17cd — a half day on the first or last date: that date weighs 0.5 (edgeAwareDayWeight) and carries its
     // own session (first → PM, the afternoon off; last → AM, the morning off). Every other date is the request's.
@@ -15101,7 +15103,8 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const atEdge=(date:string):{session?:'AM'|'PM'}=>{const half=halfOn(date);return half?{session:half.edge==='first'?'PM':'AM'}:{};};
     type ProjectedDate={date:string;days:number;status:'approved'|'pending';session?:'AM'|'PM';measurementUnknown?:true};
     const legacyDates=():ProjectedDate[]=>{
-      if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,ownSched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,ownSched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
+      // c3d7050f — `sched` is shared by every request of this employee; each request weighs under its own stamped rule.
+      if(calendar){const {sched,hols}=calendar,ownSched=scheduleForRequest(sched,req);return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,ownSched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,ownSched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));}
       // A financial reader cannot redistribute an old approval using today's company/calendar.
       // One known date or a full one-day-per-calendar-date amount has a recoverable allocation.
       // Otherwise keep each affected date explicitly Unknown rather than inventing charge dates.

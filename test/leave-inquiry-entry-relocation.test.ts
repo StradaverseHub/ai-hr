@@ -283,6 +283,8 @@ describe('388e53c2 → 5ca446db · the sidebar lights exactly one row, and it is
     // c7655244 — Leave › Approval Status, the person's own applications: a My Leave row.
     ['/leave/approval-status', true, false, false],
     ['/leave/credit', true, false, false],
+    // ff39792c — Leave › Leave Calendar: a My Leave row, and not Team Leave Tracker.
+    ['/leave/calendar', true, false, false],
     ['/leave/tracker', false, true, false],
     ['/leave/employee-balances', false, false, true],
     ['/leave/employee-records', false, false, true],

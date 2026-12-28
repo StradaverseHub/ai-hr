@@ -104,6 +104,9 @@ const BOUNDARIES = [
   'core/employee-selection',
   'core/replacement-credit-settings',
   'core/replacement-credit-details',
+  // 939767d3 — HR's Replacement Credit screen: whose credits it may show, and its Audit History. In BOTH lists, same reasoning.
+  'core/replacement-credit-scope',
+  'core/leave-credit-movements',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -163,6 +166,9 @@ const BOUNDARIES = [
   // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
   // app/api/leave/application-status) reach it through packs/leave/service.
   'core/leave-application-status',
+  // ff39792c — Leave > Leave Calendar (approved leave by day and who sees whom, read only). In BOTH lists for the reason every
+  // note above gives. No allowlist entry: its one outside caller, app/leave/calendar, reaches it through packs/leave/service.
+  'core/leave-calendar',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -226,6 +232,8 @@ const ALWAYS_ALLOWED = [
   'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-settings.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
+  'core/replacement-credit-scope.ts', // 939767d3 — see the BOUNDARIES note above
+  'core/leave-credit-movements.ts', // 939767d3 — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
@@ -244,6 +252,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
+  'core/leave-calendar.ts', // ff39792c — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above

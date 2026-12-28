@@ -64,6 +64,9 @@ export * from './day-adjustment';
 
 export * from './history-decisions';
 export * from '../../core/schedule-group-controls';
+// Board 9f9e4adb — Late In, Early Out and Absent payroll deductions: the settings of a Schedule Group and the days behind a line.
+export * from './deduction-settings';
+export * from './deduction-days';
 export * from '../../core/attendance-shortfall';
 
 // ADR0123 — canonical recorded inputs, consumed through this facade by Attendance writers.
