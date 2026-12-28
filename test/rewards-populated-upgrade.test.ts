@@ -10,6 +10,7 @@ import postgres from 'postgres';
 import {migrate} from 'drizzle-orm/postgres-js/migrator';
 import {expect,it} from 'vitest';
 import {createDb} from '../db/client';
+import {apiBuilderAdministratorRoles,withoutApiBuilderAdministratorEvent} from './helpers/api-builder-administrator-event';
 import {defaultPolicy} from '../packs/rewards/model';
 import {expectedMigrationLedger,validateMigrationLedgerRows} from '../.github/ci/staging-migration-ledger.mjs';
 
@@ -133,13 +134,10 @@ it('preserves populated Rewards history, seats, shared policies and both notific
   // 10800 (55958aa0) records one system event for this customer when its active System or HR Administrators role received
   // the API Builder permissions. In the owner-shaped course it runs in the whole-source migrate above, after the witness
   // was taken, so the event is validated here and then set aside; nothing else in the audit may change.
-  const [{holders}]=await storage.client`select count(*)::int as holders from access_group where tenant_id=${ids.tenant} and legacy_key in ('system_administrator','hr_admin') and retired_at is null`;
+  const apiBuilderRoles=await apiBuilderAdministratorRoles(storage.client,ids.tenant);
   const retainedNow=async()=>{
    const rows=await unchangedRows();
-   const granted=rows.audit.filter(row=>row.event_type==='access-configuration.api-builder-administrators-granted');
-   expect(granted).toHaveLength(holders>0?1:0);
-   for(const row of granted)expect(row).toMatchObject({aggregate_type:'access-configuration',aggregate_id:ids.tenant,actor_type:'system',actor_id:null,payload:expect.objectContaining({migration:'10800_api_builder_administrator_access'})});
-   return retainedUpgradeSnapshot({...rows,audit:rows.audit.filter(row=>!granted.includes(row))},approvedUpgrade);
+   return retainedUpgradeSnapshot({...rows,audit:withoutApiBuilderAdministratorEvent(rows.audit,row=>row as Record<string,unknown>,ids.tenant,apiBuilderRoles)},approvedUpgrade);
   };
   expect(await retainedNow()).toEqual(retainedUpgradeSnapshot(before!));
   const seats=await storage.client`select id,valid_from::text,valid_to,covers_user_id,restored_reason,restored_fingerprint from reward_member where unit_id=${ids.unit} order by id`;
