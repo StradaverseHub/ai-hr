@@ -211,14 +211,15 @@ it('keeps the page still behind View Details, at three widths and in every theme
       const buttons = await page.locator('[data-testid="view-details"]').evaluateAll((all) => all.map((el) => ({ id: el.id, type: (el as HTMLElement).dataset.leaveTypeId! })));
       expect(buttons.map((x) => x.type), 'the three kinds of leave type are here').toEqual(expect.arrayContaining([AL, EL, ML]));
 
-      // ── 639fc85c: a search over the leave types, letter by letter, then each filter, then everything back.
+      // ── 639fc85c: a search over the leave types, letter by letter, then each filter, then everything back. The row it leaves
+      // is a narrow one, so the columns would follow it.
       const find = page.getByTestId('leave-entitlement-search'), rowsLeft = () => page.locator('tr[data-filter-row]:visible').count();
       const every = await rowsLeft();
       // Scrolled a little: a page that gets shorter would be scrolled back, and would lose its scroll bar.
       await scrollTo(page, 120);
       await find.evaluate((el) => el.focus({ preventScroll: true }));
       await watchPlaces(page, HEADS);
-      await page.keyboard.type('fxe', { delay: 80 });
+      await page.keyboard.type('fxm', { delay: 80 });
       await expect.poll(rowsLeft).toBe(1);
       await page.waitForTimeout(150);
       await page.screenshot({ path: join(evidence, `639fc85c-${theme}-${size}-search.png`) });
@@ -235,7 +236,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
       expect.soft(slid.slice(0, 6), `${at('searching')}: the headings, the search and the filters stay`).toEqual([]);
       if (theme === 'classic' && size === 'desktop') {
         // Without the widths the page gives them, the same search does slide the headings: the recording can see it.
-        await find.fill('fxe');
+        await find.fill('fxm');
         await expect.poll(rowsLeft).toBe(1);
         await watchPlaces(page, HEADS);
         await page.waitForTimeout(100);
