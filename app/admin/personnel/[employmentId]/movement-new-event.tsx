@@ -1,9 +1,13 @@
 'use client';
-import {EMPLOYMENT_INFORMATION_ROW,EMPLOYMENT_INFORMATION_HEADER} from '@/lib/employment-information-layout';
+import {EMPLOYMENT_INFORMATION_ROW,EMPLOYMENT_INFORMATION_HEADER,EMPLOYMENT_INFORMATION_BESIDE_A_BOX} from '@/lib/employment-information-layout';
 import {formatDmy} from '@/lib/date-display';
 import { MOVEMENT_EMPLOYMENT_PERIODS, type MovementEmploymentPeriods, type MovementEmploymentPeriodField } from '@/lib/movement-employment-periods';
 import { ActionButton } from '@/components/ui/action-button';
 import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/derived-organisation-fields';
+import {BusinessGroupBox} from '@/components/business-group-field';
+import {businessGroupState} from '@/lib/business-group-state';
+import {ORGANISATION_TEXT_BOX} from '@/lib/organisation-assignment-layout';
+import {cn} from '@/lib/utils';
 
 // Movement tab redesign (78853b97), comparison redesign (08913328) — client half of "New Event".
 //
@@ -153,6 +157,10 @@ const DATE_VALUE_KINDS: readonly string[] = [
   'entityTransfer',
 ];
 
+/** What Group structure says: while another date or company is read, the last answer stays on screen. Nothing before the
+ *  first one. */
+const shownAnswer = (read: ReturnType<typeof useDerivedOrganisation>) => (read.loading ? read.last ?? { data: undefined, failed: false } : read);
+
 /** 66a63bd6 — the movement being corrected. Absent = the New Event form, unchanged. */
 export type MovementEditTarget = {
   movementId: string;
@@ -289,6 +297,7 @@ export function MovementNewEvent({
   const t = useTranslations('people.detail.movement');
   const tPay = useTranslations('people.detail');
   const tRoot = useTranslations();
+  const tOrganisation = useTranslations('derivedOrganisation');
   const label=(id:string)=>personnelFormLabel(id,(key,fallback)=>tRoot.has(key)?tRoot(key):fallback);
   // 476f23ed — the catalogue, with the built-in list as the fallback for a render that was given none.
   const catalog: NonNullable<typeof types> =
@@ -386,6 +395,8 @@ export function MovementNewEvent({
     businessUnits,
     locations,
   };
+  /** What HR has picked in the searchable lists, by slot: see select() below. */
+  const [picks, setPicks] = useState<Record<string, string>>({});
   // The Direct Superior must belong to the company the employee lands in — the service refuses anything
   // else, so the picker must not offer it.
   const scopedManagers = managers.filter((m) => !scopeChanged || m.companyId === scopeCompanyId);
@@ -455,6 +466,29 @@ export function MovementNewEvent({
   const historyOrganisation = useDerivedOrganisation({ companyId: historyCompany || current.companyId, asOf: correctionDate });
 
   /**
+   * FORMS HOLD STILL — the Business Group row is there from the first paint and keeps its place whatever Group structure
+   * answers. HR chooses only while nothing is published (`choose`), and only then is anything posted, as before.
+   * A choice made by HR stays on screen while another date or company is read. Whether it is saved depends on that answer,
+   * so Save waits for it; a list nobody touched posts nothing until then.
+   */
+  const groupRead = shownAnswer(derivedOrganisation);
+  const businessGroup = businessGroupState(groupRead);
+  const groupRule = ruleFor('businessUnitId');
+  const groupChoosable = isComparison && !posting && !historyMode && groupRule.included && groupRule.editable;
+  const groupPick = picks[`businessUnitId-${scopeCompanyId}`];
+  const groupPicked = groupPick !== undefined && groupPick !== (scoped.businessUnits.some((o) => o.id === after.businessUnitId) ? after.businessUnitId : '');
+  const groupPosted = groupChoosable && businessGroup.kind === 'choose' && (!derivedOrganisation.loading || groupPicked);
+  const historyRead = shownAnswer(historyOrganisation);
+  const historyGroup = businessGroupState(historyRead);
+  // Also when nothing is on screen for this company yet: HR chose there before, went to another company and came back.
+  const groupUnknown = ({ kind }: ReturnType<typeof businessGroupState>) => kind === 'choose' || kind === 'waiting';
+  const groupPending = historyMode
+    ? historyOrganisation.loading && groupUnknown(historyGroup) && !!picks[`history.businessUnitId-${historyCompany}`]
+    : derivedOrganisation.loading && groupUnknown(businessGroup) && groupChoosable && groupPicked;
+  /** The form changes the Business Group: false again once Group structure has taken the choice over. */
+  const groupChanged = groupPicked && groupPosted;
+
+  /**
    * Board ba3d0460 — RECORD ONLY. When the After column still matches the employee's record, the event would change
    * nothing; it may then be saved only as a record-only event, with an explicit tick (Save waits for it). The form
    * re-reads its own values after every change (a searchable pick updates a hidden input without a change event,
@@ -476,7 +510,7 @@ export function MovementNewEvent({
       const value = data.get(name);
       return typeof value === 'string' ? value : null;
     }, current as MovementRecordOnlyCurrent, behaviour, correctionDate));
-  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId]);
+  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId, groupChanged]);
   const recordOnlyShown = recordOnlyOffered && changesNothing;
 
   /** One comparison row: the field label, the read-only current value, and the editable new value. */
@@ -486,35 +520,43 @@ export function MovementNewEvent({
     const rule = ruleOf ? { ...ruleFor(ruleOf), mustChange: false, document: 'none' as const } : ruleFor(field as MovementRuleField);
     if (!rule.included) return null;
     const readOnly = !rule.editable||!isComparison;
+    // The Business Group has a caption under its box, so the two texts beside it line up with the box and not with the
+    // middle of the row. While nobody can choose one, what belongs to choosing keeps its room and is off.
+    const isGroup = field === 'businessUnitId';
+    const off = isGroup && businessGroup.kind !== 'choose';
+    // Not editable for this type: the current value, read-only, and nothing posted.
+    const value = readOnly ? (
+      <span data-testid={`readonly-${field}`} className={cn('text-sm text-muted-foreground', isGroup && `${ORGANISATION_TEXT_BOX} h-9`)}>
+        {isGroup ? <span className="line-clamp-2 break-words leading-tight">{dash(currentDisplay)}</span> : dash(currentDisplay)}
+      </span>
+    ) : control;
     return (
       <div
         key={key}
         data-field={field}
-        data-must-change={rule.mustChange ? 'true' : undefined}
-        className={EMPLOYMENT_INFORMATION_ROW}
+        data-must-change={rule.mustChange && !off ? 'true' : undefined}
+        className={cn(EMPLOYMENT_INFORMATION_ROW, isGroup && 'sm:items-start')}
       >
-        <div className="text-xs font-medium text-muted-foreground">
+        <div className={cn('text-xs font-medium text-muted-foreground', isGroup && `${EMPLOYMENT_INFORMATION_BESIDE_A_BOX} sm:flex-col sm:items-start sm:justify-center`)}>
           {label}
           {rule.mustChange && (
-            <span className="mt-0.5 block font-normal text-primary">{t('form.mustChange')}</span>
+            <span className={cn('mt-0.5 block font-normal text-primary', off && 'invisible')}>{t('form.mustChange')}</span>
           )}
         </div>
-        <div className="text-sm text-foreground">{dash(currentDisplay)}</div>
-        <div className="space-y-1.5">
-          {readOnly ? (
-            // Not editable for this type: the current value, read-only, and nothing posted.
-            <span data-testid={`readonly-${field}`} className="text-sm text-muted-foreground">
-              {dash(currentDisplay)}
-            </span>
-          ) : (
-            control
-          )}
+        <div className={cn('text-sm text-foreground', isGroup && EMPLOYMENT_INFORMATION_BESIDE_A_BOX)}>{dash(currentDisplay)}</div>
+        <div className={isGroup ? 'flex min-w-0 flex-col gap-1.5' : 'space-y-1.5'}>
+          {isGroup ? (
+            // An Entity Transfer to another company keeps nothing of the group the employee had.
+            <BusinessGroupBox state={businessGroup} stored={scopeChanged || !current.businessUnitId ? null : dash(currentDisplay)}
+              chooseCaption={tOrganisation('preparation')}>{value}</BusinessGroupBox>
+          ) : value}
           {!readOnly && rule.document !== 'none' && (
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            <label className={cn('flex flex-col gap-1 text-xs text-muted-foreground', off && 'invisible')}>
               {rule.document === 'required' ? t('form.documentRequired') : t('form.documentOptional')}
               <input
                 type="file"
                 name={`document.${field}`}
+                disabled={isGroup && !groupPosted}
                 accept={MOVEMENT_DOCUMENT_MIME_TYPES.join(',')}
                 aria-label={`${label}: ${rule.document === 'required' ? t('form.documentRequired') : t('form.documentOptional')}`}
                 className="text-xs"
@@ -551,8 +593,9 @@ export function MovementNewEvent({
    *
    * TOUCHED: a searchable pick changes its hidden input through React state, so no bubbling change event
    * reaches onChangeCapture below. The pick handler records the field instead, exactly as a native select did.
+   *
+   * `posted` false: the list is on screen and posts nothing (the Business Group, while its answer is read).
    */
-  const [picks, setPicks] = useState<Record<string, string>>({});
   const pick = (slot: string, field: keyof typeof MOVEMENT_FORM_IDS | null) => (next: string) => {
     setPicks((previous) => ({ ...previous, [slot]: next }));
     formChanged();
@@ -570,13 +613,14 @@ export function MovementNewEvent({
     value: string | null,
     options: MovementOption[],
     emptyLabel: string | null,
+    posted = true,
   ) => {
     const preselect = options.some((o) => o.id === value) ? (value ?? '') : '';
     const slot = `${name}-${scopeCompanyId}`;
     return (
       <ChoiceSelect
         key={slot}
-        name={personnelWorkflowControl(movementField(name),'movement').name}
+        name={posted ? personnelWorkflowControl(movementField(name),'movement').name : undefined}
         value={picks[slot] ?? preselect}
         options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
         blank={emptyLabel ?? t('form.selectPlaceholder')}
@@ -610,33 +654,42 @@ export function MovementNewEvent({
   };
 
   // The requested field order, top to bottom (feedback 08913328).
+  /** The caption of a Before choice above its list. The Business Group's box and line are there whatever Group structure
+   *  answers; without a value it says that nothing is recorded. */
+  const historyField = (field: keyof typeof MOVEMENT_FORM_IDS, list: React.ReactNode) => {
+    const caption = <span className="text-xs font-medium text-muted-foreground">{label(movementField(field))}</span>;
+    return field === 'businessUnitId' ? (
+      <div key={field} data-field={`history.${field}`} className="min-w-0 space-y-1 text-sm">
+        {caption}
+        <BusinessGroupBox state={historyGroup} stored={t('form.historyUnchanged')} chooseCaption={tOrganisation('preparation')}>{list}</BusinessGroupBox>
+      </div>
+    ) : <label key={field} className="block space-y-1 text-sm">{caption}{list}</label>;
+  };
   /** Board 154511c4 — one Before choice of "Record history" (blank = not recorded). 9d152a92 — every list,
    *  Company and Employment Type included, follows the 5-choice rule (this replaces de4294b2's native-only
    *  Company and Employment Type): fewer than 5 choices is a plain select, 5 or more opens with a search box. */
-  const historySelect = (field: 'companyId' | 'departmentId' | 'positionId' | 'businessUnitId' | 'locationId' | 'employmentType', options: MovementOption[]) => (
-    <label key={field} className="block space-y-1 text-sm">
-      <span className="text-xs font-medium text-muted-foreground">{label(movementField(field))}</span>
-      {field === 'companyId' || field === 'employmentType' ? (
-        // Company (it re-scopes the pickers below) and Employment Type (a short curated order) keep their order.
-        <ChoiceSelect key={field}
-          name={`history.${field}`} defaultValue={field === 'companyId' ? historyCompany : ''} className={inputCls}
-          onChange={field === 'companyId' ? setHistoryCompany : undefined}
-          blank={t('form.historyUnchanged')}
-          options={options.map((o) => ({ value: o.id, label: o.name }))}
-          searchPlaceholder={t('form.searchPlaceholder')}
-          noResultsLabel={t('form.noResults')} />
-      ) : (
-        // de4294b2 — the placement lists are A to Z; still remounted (blank) on a company change.
-        <ChoiceSelect key={historyCompany}
-          name={`history.${field}`} value={picks[`history.${field}-${historyCompany}`] ?? ''}
-          onChange={pick(`history.${field}-${historyCompany}`, null)}
-          options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
-          blank={t('form.historyUnchanged')}
-          searchPlaceholder={t('form.searchPlaceholder')}
-          noResultsLabel={t('form.noResults')}
-          className={inputCls} />
-      )}
-    </label>
+  const historySelect = (field: 'companyId' | 'departmentId' | 'positionId' | 'businessUnitId' | 'locationId' | 'employmentType', options: MovementOption[]) => historyField(field,
+    field === 'companyId' || field === 'employmentType' ? (
+      // Company (it re-scopes the pickers below) and Employment Type (a short curated order) keep their order.
+      <ChoiceSelect key={field}
+        name={`history.${field}`} defaultValue={field === 'companyId' ? historyCompany : ''} className={inputCls}
+        onChange={field === 'companyId' ? setHistoryCompany : undefined}
+        blank={t('form.historyUnchanged')}
+        options={options.map((o) => ({ value: o.id, label: o.name }))}
+        searchPlaceholder={t('form.searchPlaceholder')}
+        noResultsLabel={t('form.noResults')} />
+    ) : (
+      // de4294b2 — the placement lists are A to Z; still remounted (blank) on a company change.
+      <ChoiceSelect key={historyCompany}
+        name={`history.${field}`} value={picks[`history.${field}-${historyCompany}`] ?? ''}
+        onChange={pick(`history.${field}-${historyCompany}`, null)}
+        options={sortChoicesByLabel(options.map((o) => ({ value: o.id, label: o.name })))}
+        aria-label={field === 'businessUnitId' ? label(movementField(field)) : undefined}
+        blank={t('form.historyUnchanged')}
+        searchPlaceholder={t('form.searchPlaceholder')}
+        noResultsLabel={t('form.noResults')}
+        className={inputCls} />
+    ),
   );
   const dateContext=(field:string,title:string,before:string|null|undefined,afterValue=before)=>
     <div key={field} data-employment-information={field} className={EMPLOYMENT_INFORMATION_ROW}>
@@ -683,8 +736,8 @@ export function MovementNewEvent({
         <span className="text-sm text-muted-foreground">{t('form.companyReadOnly')}</span>
       ),
     ),
-    derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed?row('businessUnitId', 'businessUnit', label(movementField('businessUnitId')), nameOf(businessUnits, current.businessUnitId),
-      select('businessUnitId', after.businessUnitId, scoped.businessUnits, t('form.none'))):null,
+    row('businessUnitId', 'businessUnit', label(movementField('businessUnitId')), nameOf(businessUnits, current.businessUnitId),
+      select('businessUnitId', after.businessUnitId, scoped.businessUnits, t('form.none'), groupPosted)),
     row('orgDivision', 'orgDivision', label(movementField('orgDivision')), current.orgDivision, text('orgDivision', after.orgDivision)),
     row('departmentId', 'department', label(movementField('departmentId')), nameOf(departments, current.departmentId),
       select('departmentId', after.departmentId, scoped.departments, null)),
@@ -819,7 +872,7 @@ export function MovementNewEvent({
       onClickCapture={formChanged}
       onKeyUpCapture={formChanged}
       onSubmit={event=>{
-        if(pagePending||postingPending){event.preventDefault();return;}
+        if(pagePending||postingPending||groupPending){event.preventDefault();return;}
         // Every path that ends without preventDefault must go through here: with no `action` on a page form,
         // returning early would let the browser post the form natively instead.
         const submitPage=()=>{
@@ -875,7 +928,6 @@ export function MovementNewEvent({
         </div>
       </>}
       <input type="hidden" name="employmentId" value={employmentId} />
-      <DerivedOrganisationFields state={derivedOrganisation}/>
       {edit && <input type="hidden" name="movementId" value={edit.movementId} />}
       {ruleError && (
         <p role="alert" className="border-b border-border bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -1068,8 +1120,7 @@ export function MovementNewEvent({
             {historySelect('companyId', companies?.length ? companies : [{ id: current.companyId, name: current.companyName ?? '' }])}
             {historySelect('departmentId', historyScope.departments)}
             {historySelect('positionId', historyScope.positions)}
-            {historyOrganisation.data?.status === 'legacy' && !historyOrganisation.data.managed
-              ? historySelect('businessUnitId', historyScope.businessUnits) : null}
+            {historySelect('businessUnitId', historyScope.businessUnits)}
             {historySelect('locationId', historyScope.locations)}
           </div>
           <h3 className="text-sm font-medium">{tRoot('people.detail.employmentInfo.title')}</h3>
@@ -1134,9 +1185,19 @@ export function MovementNewEvent({
             {t('form.save')}
           </ConfirmSubmit>
         ) : (
-          <ActionButton actionKind="saving" className={btnPrimary} disabled={recordOnlyShown && !recordOnlyTicked}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
+          <ActionButton actionKind="saving" className={btnPrimary} disabled={groupPending || (recordOnlyShown && !recordOnlyTicked)}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
         )}
       </div>
+      {/* The parent company, the reference date and the version. Folded, and there before the answer: its height is not
+          known until then, and another card stands below this one. */}
+      <details className="border-t border-border px-4 py-3 text-sm">
+        <summary className="cursor-pointer">{tOrganisation('title')}</summary>
+        <div className="mt-2">
+          <DerivedOrganisationFields state={historyMode
+            ? { data: historyRead.data, failed: historyRead.failed, loading: historyGroup.kind === 'waiting' }
+            : { data: groupRead.data, failed: groupRead.failed, loading: businessGroup.kind === 'waiting' }} />
+        </div>
+      </details>
     </form>
   );
 }

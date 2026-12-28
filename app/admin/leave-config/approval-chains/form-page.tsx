@@ -8,7 +8,7 @@ import { readEmployeePicks } from '@/packs/leave/service';
 import { previewApprovalTemplateAction, saveApprovalTemplateAction } from '../../leave-approval/actions';
 import { searchEmployeePicksAction } from '../employee-picker-actions';
 import { approvalTemplateLabels } from './labels';
-import { leaveTypeNames, namedInTemplates } from './page-data';
+import { choosingLeaveTypeWords, leaveTypeNames, namedInTemplates } from './page-data';
 import { ApprovalTemplateForm, type TemplateFormLabels } from './template-form';
 import { approvalTemplatesRoot, templateHref } from './navigation';
 
@@ -47,6 +47,11 @@ export async function TemplateFormPage({
   if (editing && editing.assignedCount > 0) {
     const names = editing.allLeaveTypes ? p('list.usedByAll') : editing.leaveTypeIds.map((id) => typeNames.get(id) ?? p('list.unknownType')).join(', ');
     affected = p('form.affected', { names, count: editing.assignedCount });
+  }
+  // ba72bef2 — and the leave types that chose this workflow themselves.
+  if (editing && editing.chosenBy.length > 0) {
+    const chosen = p('chosen.affected', { names: (await choosingLeaveTypeWords()).namesOf(editing.chosenBy) });
+    affected = affected ? `${affected} ${chosen}` : chosen;
   }
   const labels: TemplateFormLabels = {
     sections: p('form.sections'),

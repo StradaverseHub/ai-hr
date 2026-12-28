@@ -12,15 +12,15 @@
  *   · a card nobody changed is not sent, so nothing of it is written;
  *   · if any card has a problem nothing on the tab is saved, and that card is outlined with its message;
  *   · Save stays greyed out until something on the tab changes; changing the Name, Code or Paid setting still asks
- *     "Save changes?" first, and no other confirmation is added;
+ *     "Save changes?" first. ba72bef2: a card can also ask the server what its change does before the tab is saved
+ *     (`ask`): the approval workflow shows who would approve, company by company, and HR confirms that instead;
  *   · after saving the administrator stays on the same tab and sees "Saved".
  *
  * HOW A CARD TAKES PART. A card that is a <form> renders <TabCardForm kind=…> in place of <form>. It snapshots what
  * the form would post when it appears, and compares again after each edit inside it, so a card is "changed" exactly
  * when what it would post differs from what it posted when it was drawn — the same test the details card's own Save
  * used. Changes a component makes to itself before anybody touches the card (a picker settling its hidden input)
- * refresh the snapshot instead. The approval rules editor, which is not a form, takes part through
- * `useTabSaveCard`.
+ * refresh the snapshot instead.
  *
  * 5bd47b9c stage 1 — "Discard changes" asks before throwing the edits away, and each tab reports a failed Save to the
  * scope.
@@ -30,8 +30,8 @@
  * sit on the SECTION headings (<SectionMarker />): the panel works out which section (`data-step-section`) holds each
  * changed card, and each card its last Save refused.
  *
- * Non-save actions are untouched and stay immediate: Archive / Delete, the benefit scheme rows (create, stop,
- * delete), and the approval rule editor's Add / Remove of a row, which edit the list the bar then saves.
+ * Non-save actions are untouched and stay immediate: Archive / Delete, and the benefit scheme rows (create, stop,
+ * delete).
  */
 import {
   createContext,
@@ -45,7 +45,6 @@ import {
   type FormEvent,
   type FormHTMLAttributes,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -64,16 +63,23 @@ import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actio
 export type SaveLeaveTypeTab = (input: { leaveTypeId: string; cards: LeaveTypeTabCard[]; tab?: string }) => Promise<SaveLeaveTypeTabResult>;
 
 /** A card's problem, shown on the card: the server's words, or "a field here is missing or out of range". */
-export type TabCardProblem = { message?: string; invalid?: boolean; code?: string; row?: number | null };
+export type TabCardProblem = { message?: string; invalid?: boolean; code?: string };
 
 /** What a card hands the bar when Save is pressed: what to send, or that its own check refused. */
 export type TabCardCollected = { card: LeaveTypeTabCard } | { refused: true };
+
+/** ba72bef2 — what a card's `ask` answers: the question HR confirms before the tab is saved, a problem that stops the save (shown
+ *  on the card), or null when there is nothing to ask. */
+export type TabCardQuestion = { title: string; description?: string; confirmLabel: string; body?: ReactNode };
+export type TabCardAnswer = TabCardQuestion | { problem: string } | null;
 
 type CardHandle = {
   element: () => HTMLElement | null;
   collect: () => TabCardCollected;
   /** Whether this card's change needs the "Save changes?" confirmation (Name, Code or Paid). */
   needsConfirm: () => boolean;
+  /** ba72bef2 — the card's own question about its change, asked of the server; absent on a card that has none. */
+  ask?: () => Promise<TabCardAnswer>;
   /** The save committed: what the card shows now is what is stored. */
   saved: () => void;
   showProblem: (problem: TabCardProblem | null) => void;
@@ -193,6 +199,8 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   const [phase, setPhase] = useState<Phase>('idle');
   const [general, setGeneral] = useState<GeneralProblem | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // ba72bef2 — a card's own question, with the control that had the focus when Save was pressed.
+  const [question, setQuestion] = useState<(TabCardQuestion & { back: HTMLElement | null }) | null>(null);
   // 69d66f90 — the cards the last Save refused (their own check, or the server), for their sections' failed dots.
   const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(EMPTY);
   const [unsavedSections, setUnsavedSections] = useState<ReadonlySet<string>>(EMPTY);
@@ -309,23 +317,56 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
         setGeneral({ message: e.error, code: e.code });
         continue;
       }
-      card.showProblem({ message: e.error, code: e.code, row: e.row ?? null });
+      card.showProblem({ message: e.error, code: e.code });
       failedNow.add(entries[e.index][0]);
       first ??= card;
     }
     setFailedIds(failedNow);
     first?.reveal();
   };
-  const saveRef = useRef(save);
+  /** "Save changes?" for the Name, Code or Paid, or straight to the save. */
+  const confirmOrSave = () => {
+    if (changedInScreenOrder(cards.current, dirtyRef.current).some((card) => card.needsConfirm())) setConfirming(true);
+    else void save();
+  };
+  /** ba72bef2 — the card's question first (one card of a tab asks at most). The bar reads "Saving…" while the server answers, and
+   *  nothing has been sent: Cancel leaves the tab as it was. Confirming it is the confirmation of the whole Save. */
+  const askFirst = async (cardId: string, card: CardHandle) => {
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    busy.current = true;
+    setGeneral(null);
+    setFailedIds(EMPTY);
+    card.showProblem(null);
+    setPhase('saving');
+    let answer: TabCardAnswer;
+    try {
+      answer = (await card.ask?.()) ?? null;
+    } catch {
+      answer = { problem: tBar('unexpected') };
+    }
+    busy.current = false;
+    if (answer && 'problem' in answer) {
+      setFailedIds(new Set([cardId]));
+      setPhase('failed');
+      card.showProblem({ message: answer.problem });
+      card.reveal();
+      return;
+    }
+    setPhase('idle');
+    if (dirtyRef.current.size === 0) return;
+    if (answer) setQuestion({ ...answer, back });
+    else confirmOrSave();
+  };
+  const latest = useRef({ save, confirmOrSave, askFirst });
   useEffect(() => {
-    saveRef.current = save;
+    latest.current = { save, confirmOrSave, askFirst };
   });
 
   const requestSave = useCallback(() => {
     if (busy.current || dirtyRef.current.size === 0) return;
-    const list = changedInScreenOrder(cards.current, dirtyRef.current);
-    if (list.some((card) => card.needsConfirm())) setConfirming(true);
-    else void saveRef.current();
+    const asking = changedEntriesInScreenOrder(cards.current, dirtyRef.current).find(([, card]) => card.ask);
+    if (asking) void latest.current.askFirst(asking[0], asking[1]);
+    else latest.current.confirmOrSave();
   }, []);
 
   const api = useMemo<PanelApi>(() => ({ register, setDirty, requestSave }), [register, setDirty, requestSave]);
@@ -350,10 +391,29 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
             confirmLabel={tLeave('saveConfirmConfirm')}
             onConfirm={() => {
               setConfirming(false);
-              void saveRef.current();
+              void latest.current.save();
             }}
             onCancel={() => setConfirming(false)}
           />
+        ) : null}
+        {question ? (
+          <ConfirmDialog
+            variant="default"
+            title={question.title}
+            description={question.description}
+            confirmLabel={question.confirmLabel}
+            onConfirm={() => {
+              setQuestion(null);
+              void latest.current.save();
+            }}
+            onCancel={() => setQuestion(null)}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              question.back?.focus();
+            }}
+          >
+            {question.body}
+          </ConfirmDialog>
         ) : null}
       </PanelStateContext.Provider>
     </PanelContext.Provider>
@@ -492,7 +552,7 @@ export function TabSaveBar() {
  * one Save. Pressing Enter in a field asks the bar to save, as the bar's Save button does.
  *
  * `confirmFields`: the fields whose change asks "Save changes?" before saving (the details card's Name, Code and
- * Paid).
+ * Paid). `ask` (ba72bef2): what the card asks the server about its change before the tab is saved.
  *
  * `check` (d5444f97): the card's own check when the tab is saved, which draws its messages at its fields. It answers the id
  * of the first field to correct, or null; that field is brought into view and focused. `changed` is false when only another
@@ -501,13 +561,15 @@ export function TabSaveBar() {
 export function TabCardForm({
   kind,
   confirmFields,
+  ask,
   check,
   className,
   children,
   ...rest
 }: {
-  kind: Exclude<LeaveTypeTabCard['kind'], 'approvalRules'>;
+  kind: LeaveTypeTabCard['kind'];
   confirmFields?: string[];
+  ask?: () => Promise<TabCardAnswer>;
   check?: (changed: boolean) => string | null;
   children?: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
@@ -517,6 +579,11 @@ export function TabCardForm({
   const id = useId();
   const [problem, setProblem] = useState<TabCardProblem | null>(null);
   const confirmKey = (confirmFields ?? []).join('\u0001');
+  const latestAsk = useRef(ask);
+  useEffect(() => {
+    latestAsk.current = ask;
+  });
+  const asks = ask !== undefined;
   const checkRef = useRef(check);
   useEffect(() => {
     checkRef.current = check;
@@ -582,6 +649,7 @@ export function TabCardForm({
         const now = entriesOf(form);
         return fields.some((name) => valuesOf(snapshot, name) !== valuesOf(now, name));
       },
+      ...(asks ? { ask: async () => (await latestAsk.current?.()) ?? null } : {}),
       saved: () => {
         snapshot = entriesOf(form);
         snapshotKey = JSON.stringify(snapshot);
@@ -606,7 +674,7 @@ export function TabCardForm({
       if (timer !== undefined) clearTimeout(timer);
       unregister();
     };
-  }, [panel, id, kind, confirmKey]);
+  }, [panel, id, kind, confirmKey, asks]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!panel) return;
@@ -633,43 +701,4 @@ export function TabCardForm({
       ) : null}
     </form>
   );
-}
-
-/**
- * A card that is not a form (the approval rules editor). It tells the bar whether it holds a change, hands over
- * what to send when Save is pressed, and shows its own problem. Returns whether a tab bar owns Save — outside a tab
- * the component keeps its own Save.
- */
-export function useTabSaveCard(card: {
-  dirty: boolean;
-  element: RefObject<HTMLElement | null>;
-  collect: () => TabCardCollected;
-  saved: () => void;
-  showProblem: (problem: TabCardProblem | null) => void;
-}): boolean {
-  const panel = useContext(PanelContext);
-  const id = useId();
-  const latest = useRef(card);
-  useEffect(() => {
-    latest.current = card;
-  });
-  useEffect(() => {
-    if (!panel) return;
-    return panel.register(id, {
-      element: () => latest.current.element.current,
-      collect: () => latest.current.collect(),
-      needsConfirm: () => false,
-      saved: () => latest.current.saved(),
-      showProblem: (problem) => latest.current.showProblem(problem),
-      reveal: () => {
-        const el = latest.current.element.current;
-        if (el) scrollToCard(el);
-      },
-    });
-  }, [panel, id]);
-  const isDirty = card.dirty;
-  useEffect(() => {
-    panel?.setDirty(id, isDirty);
-  }, [panel, id, isDirty]);
-  return panel !== null;
 }

@@ -2,7 +2,7 @@ import { approvalSourcesOf, approversOf, type ApprovalApprover, type ApprovalLev
 
 /**
  * fda51b37 — one level in words, for every place that prints a template's levels on one line: the template list, the
- * View page, and each leave type's "Who approves it". The same words as the level cards, so they read as one thing.
+ * View page, and each leave type's Approval section. The same words as the level cards, so they read as one thing.
  *
  *   "Direct Superior"
  *   "Direct Superior or HR (Any One Approver)"

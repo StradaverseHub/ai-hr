@@ -107,7 +107,7 @@ export function ContractPostingReceipt({
         <div className="v9-stack">
           <p>
             {copy(
-              'Update the agreed pay manually in Personnel Management › Payroll before confirming. This confirmation records your attestation; it does not write Payroll.',
+              'Update the agreed pay manually in Employee Management › Payroll before confirming. This confirmation records your attestation; it does not write Payroll.',
             )}
           </p>
           <label className="v9-actions">

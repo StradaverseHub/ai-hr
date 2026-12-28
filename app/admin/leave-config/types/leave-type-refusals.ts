@@ -19,6 +19,7 @@ import {
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
+import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';
 
@@ -42,6 +43,11 @@ export async function followRefusalText(e: ReplacementLeaveLinkError): Promise<s
     : t(e.reason);
 }
 
+/** ba72bef2 — why the approval workflow chosen for a leave type was refused. */
+export async function workflowRefusalText(e: LeaveTypeWorkflowError): Promise<string> {
+  return (await getTranslations('admin.leaveTypeWorkflow.refused'))(e.reason);
+}
+
 /** ea12f4c1 — why a leave type cannot be No Balance, or what a No Balance type refuses. */
 export async function noBalanceRefusalText(e: LeaveTypeNoBalanceError): Promise<string> {
   const t = await getTranslations('admin.leaveConfigTypes.entitlementType.refused');
@@ -50,6 +56,7 @@ export async function noBalanceRefusalText(e: LeaveTypeNoBalanceError): Promise<
 
 export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   const t = await getTranslations('admin.leaveTypeList.reason');
+  if (e instanceof LeaveTypeWorkflowError) return workflowRefusalText(e);
   if (e instanceof ReplacementLeaveLinkError) return followRefusalText(e);
   if (e instanceof LeaveTypeNoBalanceError) return noBalanceRefusalText(e);
   if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');

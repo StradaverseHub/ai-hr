@@ -2,7 +2,7 @@
  * Board 69d66f90 Stage 1 — RENDERED in a real browser against the real pages (Turbopack preview, test database,
  * fictional HR administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
- *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Who is eligible → Who approves it, one Save.
+ *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Approval (ea12f4c1 removed Who is eligible), one Save.
  *   · Leave Policy (4a310717): six boxes and one Save; no table, count, default, carry forward or application rule.
  *   · Application Rules (565e61c4): a tab of its own with eight folded sections and one Save. An
  *     `openStep=applicationLimits` address unfolds Application Limits. Both tabs fit a phone, in six languages.

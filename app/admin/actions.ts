@@ -129,7 +129,6 @@ import {
 import { withQueryParam, workLocationsReturnTo } from '@/lib/return-to';
 import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@/core/read';
 import { requireAdmin } from '@/lib/authz';
-import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import { LeavePayItemError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
@@ -182,7 +181,8 @@ import {
 } from './_redirects';
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
-import { followRefusalText, leaveTypeRefusalText, noBalanceRefusalText } from './leave-config/types/leave-type-refusals';
+import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
+import { followRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -1972,6 +1972,10 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // saving the card's other boxes keeps the stored choice. A page opened before the box existed sends neither.
   const halfShiftFields: { halfShiftFullDeduction?: boolean } =
     fd.get('halfShift') === '1' ? { halfShiftFullDeduction: fd.get('halfShiftFullDeduction') === 'on' } : {};
+  // ba72bef2: the Approval Workflow card posts `approvalWorkflow=1` and the chosen workflow's id, blank for no choice. Whatever
+  // was posted goes to the service as it came: it takes nothing but the id of an available workflow of this account.
+  const approvalWorkflowFields: { approvalTemplateId?: string | null } =
+    fd.get('approvalWorkflow') === '1' ? { approvalTemplateId: String(fd.get('approvalTemplateId') ?? '').trim() || null } : {};
   // Supporting-document config: the document sub-form posts `document=1` (marker) so a rename / eligibility
   // / durations edit that omits it leaves the doc columns untouched (same tri-state guard).
   const touchDocument = fd.get('document') === '1';
@@ -2320,6 +2324,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...entitlementTypeFields,
       durations,
       ...halfShiftFields,
+      ...approvalWorkflowFields,
       ...docFields,
       ...payrollFields,
       ...requestRuleFields,
@@ -2383,6 +2388,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
       const payroll = await getTranslations('payrollLeaveFollowup');
       failEntitlements(new Error(payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed')), leaveTypeId);
     }
+    if (e instanceof LeaveTypeWorkflowError) failEntitlements(new Error(await workflowRefusalText(e)), leaveTypeId);
     const raw = e instanceof Error ? e.message : String(e);
     if (raw.startsWith('Failed query:')) {
       console.error('updateLeaveTypeAction — database error while saving a leave type:', e);
@@ -2403,9 +2409,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * 3ac01b97 (owner-approved plan) — THE ONE SAVE OF A LEAVE TYPE TAB.
  *
  * The tab's save bar sends every card the administrator changed, in screen order, exactly as each card's form would
- * have posted it (the approval rules editor sends its list and the versions it loaded). Each card is read by the
- * same translation its own action uses (`leaveTypeUpdateFromForm` / `leaveTypeRulesFromForm`), and
- * core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
+ * have posted it. Each card is read by the same translation its own action uses (`leaveTypeUpdateFromForm` /
+ * `leaveTypeRulesFromForm`), and core/leave-type-tab-save.ts applies them through the same services in ONE transaction: one audit event per card,
  * and if any card is refused nothing on the tab is saved. Cards nobody changed are not sent, so nothing of theirs is
  * written.
  *
@@ -2413,10 +2418,8 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
-export type LeaveTypeTabCard =
-  | { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] }
-  | { kind: 'approvalRules'; rules: unknown; basis: { lineageId: string; version: number }[] };
-export type LeaveTypeTabCardError = { index: number; error: string; code?: string; row?: number | null };
+export type LeaveTypeTabCard = { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] };
+export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
 export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
@@ -2429,10 +2432,6 @@ const cardPostsRemovedEligibility = (card: LeaveTypeTabCard) =>
 /** One card as the service command it asks for; null when the request is not something a card can post. */
 function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): LeaveTypeTabCommand | null {
   if (!card || typeof card !== 'object') return null;
-  if (card.kind === 'approvalRules') {
-    const basis = Array.isArray(card.basis) ? card.basis.map((b) => ({ lineageId: String(b?.lineageId), version: Number(b?.version) })) : [];
-    return { kind: 'approvalRules', rules: card.rules, basis };
-  }
   if (!Array.isArray(card.entries) || card.entries.length > LEAVE_TYPE_TAB_MAX_FIELDS) return null;
   const form = new FormData();
   for (const entry of card.entries) {
@@ -2503,10 +2502,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   }
   if (!outcome.ok) {
     // Each refusal worded as the card's own Save worded it (updateLeaveTypeAction, setLeaveTypeRulesAction,
-    // setLeaveTypeDefaultTemplateAction, saveLeaveTypeApprovalRulesAction), on the card that was refused.
+    // setLeaveTypeDefaultTemplateAction), on the card that was refused.
     const payroll = await getTranslations('payrollLeaveFollowup');
     const leave = await getTranslations('admin.leave');
-    const rules = await getTranslations('leaveApprovalRules.errors');
     const selection = await getTranslations('admin.entitlementSelection');
     const payItems = await getTranslations('admin.leaveConfigTypes.payrollItems');
     const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
@@ -2526,6 +2524,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };
       }
+      // ba72bef2 — the chosen approval workflow, refused with the reason.
+      if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.
       if (e instanceof LeavePayItemError) {
         const words = e.problems.map(({ use, reason, item }) =>
@@ -2536,11 +2536,6 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
         return { index, error: words.join(' '), code: 'payItem' };
       }
       if (e instanceof NotAnnualLeaveError) return { index, error: payItems('annualOnly'), code: 'payItem' };
-      if (commands[index]?.kind === 'approvalRules') {
-        if (e instanceof LeaveRuleError) return { index, error: rules(e.code, { row: e.row ?? 0 }), code: e.code, row: e.row };
-        console.error('saveLeaveTypeTabAction — approval rules card failed:', e);
-        return { index, error: rules('failed'), code: 'failed', row: null };
-      }
       if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
         return { index, error: payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed') };
       }

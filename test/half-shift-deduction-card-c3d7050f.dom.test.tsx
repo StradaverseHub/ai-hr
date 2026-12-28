@@ -17,12 +17,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
 }));
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(),
-}));
 
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';

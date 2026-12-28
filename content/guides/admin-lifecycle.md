@@ -20,7 +20,7 @@ Open [Onboarding & offboarding settings](/lifecycle/v9?view=settings). Under Per
 
 If no decision can be assigned, the submission remains recorded and shows a configuration repair flag. Correct the workflow or assignment group, then use **Run workflows again** when offered. Do not ask the employee to submit a duplicate. A failed existing workflow may instead offer **Retry failed workflows**.
 
-Acceptance follows the configured letter and linked offboarding workflow. For managed resignations, employment termination is recorded only after clearance is completed and its Termination posting is approved in [Offboarding Personnel postings](/lifecycle/offboarding/postings). Accepting the resignation or releasing its letter alone does not terminate employment. Accepted retention terms also require their configured posting approvals before Personnel Management records the effective-dated changes.
+Acceptance follows the configured letter and linked offboarding workflow. For managed resignations, employment termination is recorded only after clearance is completed and its Termination posting is approved in [Offboarding Personnel postings](/lifecycle/offboarding/postings). Accepting the resignation or releasing its letter alone does not terminate employment. Accepted retention terms also require their configured posting approvals before Employee Management records the effective-dated changes.
 
 Choosing that a replacement is needed creates an assigned recruitment follow-up. Its owner records the recruitment request URL; the choice does not automatically create a vacancy.
 

@@ -328,7 +328,7 @@ describe('08bc6841 · Half-Day Deduction relocation — single home, same write'
     expect(halfDaySrc).toContain('useState<ReadonlySet<string>>(() => new Set(companies.filter((c) => c.on).map((c) => c.id)))');
     // The list is scoped to companies the caller can actually WRITE, so the screen and the set-write agree. Offering the
     // page's tenant-wide list here would let a company-scoped admin untick a company whose row the write can never reach.
-    expect(pageSrc).toContain("listCompanies(s, { adminOnly: view === 'application' })");
+    expect(pageSrc).toContain("view === 'application' ? listCompanies(s, { adminOnly: true }) : []");
     expect(halfDaySrc).toContain("t('halfDayDeductionTitle')");
     expect(halfDaySrc).toContain("t('halfDayDeductionDialogHelp')");
     expect(halfDaySrc).toContain("t('halfDayDeductionFrozenNote')");

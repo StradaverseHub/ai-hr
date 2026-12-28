@@ -22,19 +22,11 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
-}));
-// Tab 5's rules editor imports its server actions; inside the tab it never calls them (the bar saves).
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(async () => ({ ok: true, value: { rows: [], more: false } })),
 }));
 
 import en from '../messages/en.json';
@@ -46,12 +38,7 @@ import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
-import {
-  LeaveTypeApprovalRules,
-  type ApprovalRulesEditorData,
-  type LeaveRuleRowData,
-} from '../app/admin/leave-config/types/approval-rules-editor';
-import type { ApprovalPreviewLabels } from '../app/admin/leave-config/approval-chains/labels';
+import { nothingChanges, THREE_STEP, workflowField } from './helpers/approval-workflow-field';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -62,7 +49,6 @@ type Messages = {
     leave: Record<string, string>;
     leaveConfigTypes: { tab: Record<string, string>; tabsLabel: string; tabHint: Record<string, string>; saveBar: Record<string, string> };
   };
-  leaveApprovalRules: Record<string, string>;
 };
 const M = (loc: Locale) => CATALOGUES[loc] as unknown as Messages;
 const BAR = en.admin.leaveConfigTypes.saveBar;
@@ -75,9 +61,6 @@ afterEach(() => {
 
 const noop = () => {};
 const LEAVE_TYPE = '0aaaaaaa-0000-4000-8000-0000000003ac';
-const COMPANY = '0bbbbbbb-0000-4000-8000-0000000003ac';
-const TPL = '0ddddddd-0000-4000-8000-0000000003ac';
-const LINEAGE = '0eeeeeee-0000-4000-8000-0000000003ac';
 
 function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   return {
@@ -125,22 +108,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-const rulesData: ApprovalRulesEditorData = {
-  active: true,
-  adminCompanyIds: [COMPANY],
-  companies: [{ id: COMPANY, name: 'Fictional Harbour Sdn Bhd' }],
-  departments: [],
-  businessUnits: [], grades: [], gradeGroups: [], positions: [], divisions: [], profileFields: {},
-  templates: [{ id: TPL, name: 'Fictional HR only', summary: 'HR Admin', active: true, isTenantDefault: true }],
-  employees: [],
-  fallbackSummary: 'HR Admin',
-  previewLabels: {} as ApprovalPreviewLabels,
-};
-const RULES: LeaveRuleRowData[] = [
-  { lineageId: LINEAGE, version: 2, priority: 10, companyIds: [COMPANY], criteria: {}, minDays: 3, maxDays: null, templateId: TPL },
-];
-const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RULES} data={rulesData} />;
-
 type SaveSpy = Mock<SaveLeaveTypeTab>;
 const saveSpy = (): SaveSpy => vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
 
@@ -160,7 +127,8 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
-        approvalReadoutSection={rulesSection as ReactNode}
+        approvalWorkflow={workflowField()}
+        checkWorkflowAction={nothingChanges}
         openTab={openTab}
         updateTypeAction={noop}
         setTypeRulesAction={noop}
@@ -230,8 +198,8 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'identity', saveTab);
-    // 69d66f90 — the backdating rule left the Leave Type tab for Leave Policy; the second card is Who approves it's
-    // per-date approval, a section of the same page.
+    // 69d66f90 — the backdating rule left the Leave Type tab for Leave Policy; the second card is the
+    // per-date approval of Approval, a section of the same page.
     await user.click(within(cardWith(view.container, 'partialApproval')).getByRole('checkbox', { name: en.admin.leave.perDateApprovalLabel }));
     // e0a606e2 — the AI box under Name is gone; the first card is the identity card, changed through its icon (an icon
     // change does not ask "Save changes?", only Name and Code do).
@@ -244,7 +212,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
-    // Screen order: the identity card comes before Who approves it, and no hidden AI card is sent.
+    // Screen order: the identity card comes before Approval, and no hidden AI card is sent.
     expect(fieldsOf(cards[0])).toMatchObject({ identity: '1', visual: '1', icon: 'plane' });
     expect(fieldsOf(cards[0])).not.toHaveProperty('aiSensitivity');
     expect(cards.some((c) => 'aiSensitivity' in fieldsOf(c))).toBe(false);
@@ -316,22 +284,20 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
   });
 
-  it('tab 5 — the priority rules and the per-date approval card go in one call; the editor has no Save of its own', async () => {
+  // ba72bef2 — the section holds the Approval Workflow field in place of the priority rules editor.
+  it('Approval — the chosen workflow and the per-date approval card go in one call, each as its form posts it', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'approvers', saveTab);
-    const R = en.leaveApprovalRules;
-    expect(screen.queryByRole('button', { name: R.save })).toBeNull();
-    await user.click(screen.getByRole('button', { name: R.addRule }));
+    await user.click(screen.getByRole('button', { name: en.admin.leaveTypeWorkflow.label }));
+    await user.click(await screen.findByRole('option', { name: THREE_STEP.name }));
     await user.click(within(cardWith(view.container, 'partialApproval')).getByRole('checkbox', { name: en.admin.leave.perDateApprovalLabel }));
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
-    expect(cards.map((c) => c.kind)).toEqual(['approvalRules', 'type']);
-    const rules = cards[0];
-    expect(rules.kind === 'approvalRules' && rules.basis).toEqual([{ lineageId: LINEAGE, version: 2 }]);
-    expect(rules.kind === 'approvalRules' && (rules.rules as { priority: number }[]).map((r) => r.priority)).toEqual([10, 11]);
+    expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
+    expect(fieldsOf(cards[0])).toEqual({ id: LEAVE_TYPE, name: 'Compassionate Leave', approvalWorkflow: '1', approvalTemplateId: THREE_STEP.id });
     expect(fieldsOf(cards[1])).toMatchObject({ partialApproval: '1', perDateApproval: 'on' });
   });
 });

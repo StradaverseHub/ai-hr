@@ -892,7 +892,6 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.identity',
     'tabHint.entitlement',
     'tabHint.application',
-    'tabHint.approvers',
     // ea12f4c1 — Entitlement Type, and the line of help for each kind of leave type.
     'entitlementType.title', 'entitlementType.balance', 'entitlementType.balanceHelp', 'entitlementType.none', 'entitlementType.noneHelp', 'entitlementType.checkFailed',
     'entitlementType.refusedTitle', 'entitlementType.close', 'entitlementType.confirmTitle', 'entitlementType.confirmBody', 'entitlementType.confirmButton', 'entitlementType.alwaysUnpaid',
@@ -922,7 +921,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
     const keys = [...tabKeysFromSource(), 'payroll'];
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
-    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
+    // ba72bef2 — Approval has no hint line: its field says what it does.
+    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual(keys.filter((key) => key !== 'approvers').sort());
   });
 });
 

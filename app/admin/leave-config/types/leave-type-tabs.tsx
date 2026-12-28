@@ -26,6 +26,7 @@ import {
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveTypeWorkflow } from './approval-workflow-field';
 import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
@@ -46,7 +47,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  *   1 identity     what the leave type is        (F6 F8 F32 + F39 arriving from Payroll impact; bcf3c0ce removed F27 F28 F30)
  *   2 entitlement  how many days, and who gets which table (F9 F10 F11 F12 F20 F21 F22)
  *   3 application  what an application must satisfy (F14–F19 F23 F24 F25 F29)
- *   4 approvers    who approves it               (F7, moved out of General setting)
+ *   4 approvers    Approval: the workflow it follows (ba72bef2), and per-date approval (F7, moved out of General setting)
  * ea12f4c1 (owner-approved plan) removed a fifth, "Who is eligible" (F13): saved conditions stay in force and are read, not
  * edited (eligibility-conditions.tsx). Basic Information gained Entitlement Type (entitlement-type.tsx).
  *
@@ -82,7 +83,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * one scrolling page: their sections one below the other under plain headings, one Save bar per tab that saves every
  * changed card on the tab in one transaction (all or nothing, the failing card outlined), and the unsaved / failed dots
  * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible (gone
- * since ea12f4c1), Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
+ * since ea12f4c1), Approval ("Who approves it" until ba72bef2). Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
  * forward and the tables were here too). 565e61c4: the application rules, each folded, stood below them and are a tab of
  * their own now, Application Rules, with its own Save. The Leave Cycle and the rule sections MOVED from Leave Type to
  * Leave Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No
@@ -252,7 +253,8 @@ export function LeaveTypeTabs({
   sweep,
   balanceSourceOptions,
   accrualPointer,
-  approvalReadoutSection,
+  approvalWorkflow,
+  checkWorkflowAction,
   openTab,
   view,
   halfDayCompanies,
@@ -288,7 +290,7 @@ export function LeaveTypeTabs({
   openTab?: LeaveWorkspaceSection;
   /**
    * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
-   * the leave type and Who approves it; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
+   * the leave type and Approval; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
    * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
    * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
    * own tests mount it that way).
@@ -318,15 +320,11 @@ export function LeaveTypeTabs({
    *  r281 (09386e29) — the pointer's target moved again, to the tool's own fly-out row and page; the page
    *  resolves it through the map, so nothing here names an address. */
   accrualPointer?: ReactNode;
-  /**
-   * a6fe37fc ROUND 4 — tab 5's READ-ONLY chain read-out: which chain reaches THIS leave type and
-   * its ordered steps, per company. Server-composed, because it resolves through `decideApproval` — THE matcher — over a rule set
-   * this page reads ONCE, and a client-side copy of that ranking is the drift IA §2.3 forbids.
-   * READ-ONLY by design (IA §2.2): `e4238594` removed a per-leave-type Approval Workflow EDITOR from
-   * this exact panel as a duplicate of the Approval screen's, and this is the answer that sub-step
-   * never gave, not the sub-step coming back.
-   */
-  approvalReadoutSection?: ReactNode;
+  /** ba72bef2 — the Approval section's one field, decided on the server: the workflows this leave type can choose, the one it
+   *  chose, and whether this administrator may change it. Null on the tabs that do not draw the section. */
+  approvalWorkflow?: ApprovalWorkflowFieldData | null;
+  /** ba72bef2 — what a new choice would change, asked before it is saved (leave-type-check-actions.ts). */
+  checkWorkflowAction?: CheckLeaveTypeWorkflow;
   /**
    * b3a88b4c — Replacement Leave on an account with Replacement Credit: the "Follow RL Credit" box, and which of the type's
    * own settings still have something to show. Its days come from credits, so without an entitlement table the earning
@@ -595,7 +593,7 @@ export function LeaveTypeTabs({
           stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
       <TabSaveScope value={saveScope}>
       <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who approves it ── */}
+        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Approval ── */}
         {typeTabDrawn && (
         <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">
         <div className="space-y-4">
@@ -646,7 +644,7 @@ export function LeaveTypeTabs({
           </section>
         )}
 
-        {/* ── TAB 5 · Who approves it ────────────────────────────────────────────────────────────── */}
+        {/* ── TAB 5 · Approval ───────────────────────────────────────────────────────────────────── */}
         {drawn('approvers') && (
           <section data-step-section="approvers" id={sectionId('approvers')} className="scroll-mt-2">
           <Card>
@@ -657,20 +655,24 @@ export function LeaveTypeTabs({
               </CardTitle>
             </CardHeader>
             <CardContent id={`tab-approvers-${id}`} className="space-y-4">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.approvers')}</p>
-              {/* a6fe37fc ROUND 4 — THE READ-OUT ROUND 2 DEFERRED, and the reason this tab can answer
-                  its own title. Server-composed above (app/admin/leave-config/approval-readout.tsx):
-                  which chain reaches this leave type, where it came from, its ordered steps, and
-                  how many other rules can route a particular employee elsewhere.
-                  READ-ONLY — every control that CHANGES a chain is on Approval chains, which it links
-                  to. It sits FIRST because it is the question the tab is named after; the per-date
-                  switch below is a property of the leave type, not of the chain. */}
-              {approvalReadoutSection}
+              {/* ba72bef2 — one field that can only choose. It replaces the read-out of every company's steps, the priority rules
+                  editor and the card that moved the assignments to it. Keyed on the stored choice, so a saved one starts clean. */}
+              {approvalWorkflow && checkWorkflowAction ? (
+                <ApprovalWorkflowField
+                  key={approvalWorkflow.chosen?.id ?? ''}
+                  id={id}
+                  name={name}
+                  data={approvalWorkflow}
+                  action={updateTypeAction}
+                  check={checkWorkflowAction}
+                />
+              ) : null}
               {/* F7 — per-date (partial) approval. IT ARRIVES HERE FROM *General setting*, where it sat
                   four steps from anything else about approval, and it is genuinely a property of the
                   leave type. Same form, same `partialApproval=1` marker, same column. The old screen
-                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
-              <div className="space-y-1.5">
+                  KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places.
+                  ba72bef2 (D4) — below the workflow, and saved on its own as before. */}
+              <div className="space-y-1.5 border-t border-border pt-4">
                 <span className="text-sm font-medium text-foreground">{t('partialApprovalSectionTitle')}</span>
                 <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />

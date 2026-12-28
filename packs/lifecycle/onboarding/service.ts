@@ -779,7 +779,7 @@ export async function onboardingSyncDraftTx(ctx: SessionContext, tx: Tx, draftId
         c.personId = active.personId;
         c.personnelStatus = 'Active';
     }
-    const a: M.Actor = ctx.userId ? await actorTx(tx, ctx, config, draft.companyId) : { id: 'system', name: 'Personnel Management', module: true, hr: true, master: true };
+    const a: M.Actor = ctx.userId ? await actorTx(tx, ctx, config, draft.companyId) : { id: 'system', name: 'Employee Management', module: true, hr: true, master: true };
     M.log(c, a, env, active ? 'personnel.activated' : row ? 'personnel.updated' : 'personnel.synced');
     if (active && c.state !== 'cancelled')
         await assignRoleTasksTx(tx, c);
@@ -1417,7 +1417,7 @@ export async function refreshOnboardingPersonnel(ctx: SessionContext, runTenant:
             c.sourceVersion = c.syncedAt;
             if (c.state === 'submitted')
                 c.reconcileNeeded = true;
-            const a: M.Actor = { id: ctx.userId ?? 'system', name: 'Personnel Management', module: true, hr: true, master: true };
+            const a: M.Actor = { id: ctx.userId ?? 'system', name: 'Employee Management', module: true, hr: true, master: true };
             M.log(c, a, { ...clock(), id: randomUUID, nextNumber: () => '', leave: {}, taskLoads: {}, lastTaskAssignment: {}, pendingApprovals: {}, lifetimeApprovals: {}, users: [] }, 'personnel.updated');
             await assignRoleTasksTx(tx, c);
             await storeTx(tx, ctx, { ...row, companyId: c.source.company || snapshot.company_id }, c, true);
@@ -1457,7 +1457,7 @@ async function assignRoleTasksTx(tx: Tx, c: M.Case): Promise<boolean> {
 async function refreshRoleLinksTx(tx: Tx, ctx: SessionContext, row: Row, c: M.Case) {
     if (c.state !== 'submitted' || !await assignRoleTasksTx(tx, c))
         return;
-    const actor: M.Actor = { id: ctx.userId ?? 'system', name: 'Personnel Management', module: true, hr: true, master: true };
+    const actor: M.Actor = { id: ctx.userId ?? 'system', name: 'Employee Management', module: true, hr: true, master: true };
     const env: M.Environment = { ...clock(), id: randomUUID, nextNumber: () => '', leave: {}, taskLoads: {}, lastTaskAssignment: {}, pendingApprovals: {}, lifetimeApprovals: {}, users: [] };
     M.log(c, actor, env, 'task.account_link_updated');
     await storeTx(tx, ctx, row, c, false);

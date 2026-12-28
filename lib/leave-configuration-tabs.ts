@@ -26,8 +26,8 @@ export type LeaveWorkspaceView = 'type' | 'policy' | 'application' | 'payroll';
 
 /**
  * The sections of each workspace tab, in page order.
- *  · Leave Type — what the leave is: Basic Information with its Entitlement Type and Visual Appearance (identity), and Who
- *    approves it. ea12f4c1 removed Who is eligible; conditions already saved stay in force and are read on Entitlement Table.
+ *  · Leave Type — what the leave is: Basic Information with its Entitlement Type and Visual Appearance (identity), and
+ *    Approval. ea12f4c1 removed Who is eligible; conditions already saved stay in force and are read on Entitlement Table.
  *  · Leave Policy — how it works: the Leave Cycle, earning, rounding and the balance rules (the `entitlement` section).
  *    4a310717: how much leave employees receive (the tables, the default table, carry forward) is the Entitlement Table
  *    step's alone.

@@ -415,28 +415,24 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(panelSrc).not.toContain("generalSubStep === 'workflow'");
   });
 
-  it('what tab 5 DOES carry is a READ-OUT, not the editor e4238594 removed', () => {
-    // ⚠️ THE DISTINCTION THIS CASE EXISTS FOR. Round 4 gave tab 5 a read-only view of which chain reaches
-    // this type, its ordered steps and its escalation — columns that route live requests and were shown
-    // NOWHERE after 706d34e8 (IA §4.1). That is a read-out over rows the assignment section maintains,
-    // not a second editor over them, and saying so here is what stops the next reader deleting it as a
-    // regression against e4238594.
+  it('what tab 5 DOES carry is a CHOICE of workflow, not the editor e4238594 removed', () => {
+    // ⚠️ THE DISTINCTION THIS CASE EXISTS FOR. Round 4 gave tab 5 a read-out of the chain that reaches this type, and
+    // ba72bef2 (approved plan) replaced it with one field that chooses a workflow by its id. Workflows are still made,
+    // edited and assigned in one place, Settings > Approval Workflow, so nothing here is a second editor over them.
     const approvers = tabSegment('approvers');
-    // The read-out is server-composed and handed in as a slot (the page loads it; this file renders it),
-    // which is the same shape every other server-composed section on this screen uses.
-    expect(approvers).toContain('{approvalReadoutSection}');
-    expect(pageSrc).toContain('LeaveTypeApprovalReadout');
+    expect(approvers).toContain('<ApprovalWorkflowField');
+    expect(pageSrc).toContain('approvalWorkflow={');
     expect(approvers).not.toContain('WorkflowMatrix');
-    // A read-out has no write path: no form bound to an approval-rule action anywhere on the screen.
-    expect(panelSrc).not.toContain('saveLeaveApprovalRuleAction');
-    expect(panelSrc).not.toContain('archiveLeaveApprovalRuleAction');
+    // No write path to an approval rule or a workflow: no form bound to one of their actions anywhere on the screen.
+    for (const action of ['saveLeaveApprovalRuleAction', 'archiveLeaveApprovalRuleAction', 'saveApprovalTemplateAction', 'assignApprovalTemplateAction'])
+      expect(panelSrc, action).not.toContain(action);
   });
 
   it('NO LINK OR PLACEHOLDER stands in its place — the reporter rejected that explicitly', () => {
     // rev 1 offered to leave a pointer to the Approval tab; the reporter said no. A stub step would keep
-    // the duplication complaint alive while adding a step that does nothing. (Tab 5's read-out DOES link
-    // to Approval chains to change anything — that is a different thing: a read-out saying where the
-    // editor is, not a placeholder standing in for a deleted step.)
+    // the duplication complaint alive while adding a step that does nothing. (The Approval Workflow field DOES
+    // link to Settings > Approval Workflow, which decides when nothing is chosen — it says where workflows
+    // are managed, beside a control that does something.)
     expect(panelSrc).not.toContain("t('subStep.workflowUnavailable')");
     // And never a LITERAL address: r259's one-direction rule — every cross-screen link resolves through
     // the map, so a link and the menu entry beside it cannot give two answers.
@@ -454,12 +450,12 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(pageSrc).not.toContain('<WorkflowMatrix');
     expect(pageSrc).not.toMatch(/^import .*workflow-matrix'/m);
     expect(pageSrc).not.toMatch(/^import .*matrix-labels'/m);
-    // d2736b4c part 2 (approved plan): tab 5 "Who approves it" is an editor again, of priority rules this time. Its
-    // template options are read ONCE per page (listApprovalTemplates), not per type or company; the four tab 5
-    // actions are budgeted in test/leave-approval-rules-read-budget-d2736b4c.test.ts. So the template import is back,
-    // deliberately; the old assignment editor and policy reads stay gone.
-    expect(pageSrc).toMatch(/^import \{ listApprovalTemplates \} from '@\/core\/leave-approval-template';$/m);
-    expect((pageSrc.match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
+    // ba72bef2 (approved plan): the section is one field that chooses a workflow. Its data are prepared in
+    // approval-workflow-data.ts from ONE read of the workflows (listApprovalTemplates), not per type or company, and
+    // the page itself reads neither workflows nor rules.
+    expect(pageSrc).not.toMatch(/^import .*leave-approval-(template|rules)'/m);
+    expect((pageSrc.match(/approvalWorkflowOf\(/g) ?? []).length).toBe(1);
+    expect((readFileSync(resolve(here, '../app/admin/leave-config/types/approval-workflow-data.ts'), 'utf8').match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
     expect(pageSrc).not.toMatch(/^import .*leave-approval-policy'/m);
     expect(pageSrc).not.toMatch(/^import \{[^}]*FromEntitlementsAction/m);
     // The derived data is gone too, not merely unrendered.

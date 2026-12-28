@@ -2248,10 +2248,12 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  *
  * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts". The company setting beside it (Half-day
  * deduction) comes with the page's own read of the companies (a708233b).
+ *
+ * ba72bef2: and the approval workflow each type chose, by id. The page has the workflows and their names already.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean }[]> {
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null }[]> {
   return withTenant(ctx, async (tx) =>
     tx
       .select({
@@ -2261,6 +2263,7 @@ export function listLeaveTypeApplicationRules(
         // subquery would resolve to lr.id and so never match.
         hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+        approvalTemplateId: leaveType.approvalTemplateId,
       })
       .from(leaveType),
   );

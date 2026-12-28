@@ -28,12 +28,6 @@ vi.mock('next-intl/server', () => ({
   getLocale: async () => server.locale,
   getTranslations: async (namespace?: string) => createTranslator({ locale: server.locale, messages: server.messages, namespace } as never),
 }));
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(),
-}));
 // Leave Settings: who may open each card is decided by the real lists in test/leave-settings-hub.test.ts. Here the page is
 // drawn for an administrator who may open them all.
 vi.mock('../lib/authz', () => ({ requireAdmin: async () => ({ tenantId: 'fixture', userId: 'fixture', roles: ['hr_admin'] }) }));

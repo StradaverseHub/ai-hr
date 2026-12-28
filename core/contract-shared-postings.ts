@@ -49,9 +49,16 @@ export function readContractSharedPostingSummary(ctx:SessionContext,caseId:strin
   const[row]=await tx.execute<{summary:ContractSharedPostingSummary|null}>(sql`select app.contract_shared_posting_case_summary(${caseId}::uuid) as summary`);return row?.summary??null;
  }));
 }
+/** Board 84b2355f: app.contract_shared_create_posting (applied migration 6322) returns this sentence as the reason an ending
+ * creates no posting, and the run log shows it on the Contract case. The function keeps its words; the page it names is now
+ * called Employee Management, so the reason is reworded here. Any other reason passes through as returned. */
+const ENDING_REASON='Ending is handed to Offboarding; People Ops records termination manually in Personnel Management.';
+export const contractPostingReason=(reason:string|undefined)=>reason===ENDING_REASON
+ ?'Ending is handed to Offboarding; People Ops records termination manually in Employee Management.':reason;
 /** Protected execution only: the native owner reads the frozen step and accepted decision; no terms are accepted. */
 export async function activateContractSharedPosting(tx:SqlExecutor,input:{caseId:string;runId:string;stepId:string}):Promise<{id?:string;number?:number;existing?:boolean;skipped?:boolean;reason?:string}>{
- const[row]=await tx.execute<{result:{id?:string;number?:number;existing?:boolean;skipped?:boolean;reason?:string}}>(sql`select app.contract_shared_create_posting(${input.caseId}::uuid,${input.runId}::uuid,${input.stepId}) as result`);return row.result;
+ const[row]=await tx.execute<{result:{id?:string;number?:number;existing?:boolean;skipped?:boolean;reason?:string}}>(sql`select app.contract_shared_create_posting(${input.caseId}::uuid,${input.runId}::uuid,${input.stepId}) as result`);
+ return row.result.reason===undefined?row.result:{...row.result,reason:contractPostingReason(row.result.reason)};
 }
 export async function approveContractSharedPostingTx(tx:Tx,ctx:SessionContext,input:{id:string;revision:number;values?:Record<string,unknown>}){
  const[row]=await tx.execute<{result:{duplicate:boolean;id:string;number:number;employmentId:string;eventType:'contractRenewal'|'contractConversion';values:PersonnelPostingValues;movementId?:string}}>(sql`select app.contract_shared_posting_approve(${input.id}::uuid,${input.revision},${input.values?JSON.stringify(input.values):null}::jsonb) as result`);

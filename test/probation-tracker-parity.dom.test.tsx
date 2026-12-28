@@ -38,7 +38,7 @@ describe('Probation tracker in the prototype layout',()=>{
   expect(screen.getByRole('link',{name:en.probation.export})).toHaveAttribute('href',expect.stringContaining('flag=overdue'));
   expect(screen.queryByRole('link',{name:tr.links.settings})).toBeNull();
   const banner=screen.getByTestId('probation-sync-banner');
-  expect(banner).toHaveTextContent('Synced from Personnel Management. Every employee whose status is Probation gets a case here automatically');
+  expect(banner).toHaveTextContent('Synced from Employee Management. Every employee whose status is Probation gets a case here automatically');
   expect(within(banner).getByText('Probation').tagName).toBe('B');
   const tiles=[...document.querySelectorAll<HTMLAnchorElement>('.pct-tiles a.pct-tile')];
   expect(tiles.map(tile=>tile.dataset.flag)).toEqual(['overdue','end_passed','ending14','low_result','kpi_submit','kpi_ack','overridden']);
@@ -131,7 +131,7 @@ describe('Personnel postings in the prototype layout',()=>{
   expect(within(approved).getByText('Approved')).toHaveAttribute('data-tone','ok');
   const actions=within(pending).getAllByRole('button').concat(within(pending).getAllByRole('link'));
   expect(actions.map(a=>a.textContent)).toEqual(['Approve','Edit']);
-  expect(within(pending).getByRole('button',{name:'Approve'}).compareDocumentPosition(within(pending).getByRole('link',{name:'Edit PP-1041 in Personnel Management'}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(pending).getByRole('button',{name:'Approve'}).compareDocumentPosition(within(pending).getByRole('link',{name:'Edit PP-1041 in Employee Management'}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  });
  it('keeps the empty state inside the table',()=>{
   wrap(<PostingsTable approveAction={vi.fn()} rows={[]}/>);

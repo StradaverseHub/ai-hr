@@ -37,6 +37,8 @@ import { configReferrers } from './leave-type-refs';
 import {
   evaluateLeaveTypeDeleteTx, leaveTypeReceivesReplacementCreditTx, LeaveTypeDeleteBlockedError, LeaveTypeGoneError, LeaveTypeJustUsedError, LeaveTypeReplacementInUseError,
 } from './leave-type-delete';
+// ba72bef2 — the approval workflow a leave type chooses: who may choose, and what may be chosen.
+import { assertMayChooseLeaveTypeWorkflow, checkLeaveTypeWorkflowChoiceTx } from './leave-type-workflow';
 import { cascadedReferrers, companyDeleteBlockSqlText } from './company-refs';
 import { isCompanyDeleteBlock, type CompanyDeleteBlock } from '../lib/company-delete';
 import { isLoginBlocked } from './employment-status';
@@ -3979,6 +3981,10 @@ export async function updateLeaveType(
      *  untouched); its card posts `followRlCredit=1`. Every refusal is in `assertFollowReplacementCreditTx`; recorded in
      *  this service's `leave-type.updated` event. */
     followReplacementCredit?: boolean;
+    /** ba72bef2 (migration 10880) — the approval workflow this leave type's applications follow; null clears it. OWN tri-state
+     *  (undefined ⇒ column untouched); its card posts `approvalWorkflow=1`. Who may choose, and what may be chosen, is
+     *  core/leave-type-workflow.ts. */
+    approvalTemplateId?: string | null;
     /** ea12f4c1 (migration 10910) — Entitlement Type. OWN tri-state (undefined ⇒ column untouched); Basic Information posts
      *  it with the name and code. Saving No Balance also sets `paid` to false, in this same transaction and
      *  through the same payroll lock; going back to Balance-Based leaves `paid` as it is. What is refused:
@@ -4066,6 +4072,10 @@ export async function updateLeaveType(
   const touchCounting = p.counting !== undefined;
   // c3d7050f: the half-day shift rule, its own tri-state: only the card that shows it names it.
   const touchHalfShift = p.halfShiftFullDeduction !== undefined;
+  // ba72bef2: the leave type's own approval workflow, its own tri-state. Who may choose is asked before the transaction, so
+  // nobody else waits for or holds the configuration lock.
+  const touchApprovalWorkflow = p.approvalTemplateId !== undefined;
+  if (touchApprovalWorkflow) assertMayChooseLeaveTypeWorkflow(ctx, p.approvalTemplateId ?? null);
   // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
@@ -4482,12 +4492,19 @@ export async function updateLeaveType(
         cancelNotify: leaveType.cancelNotify,
         // b3a88b4c: "Follow RL Credit", for its checks and the audit diff.
         followReplacementCredit: leaveType.followReplacementCredit,
+        // ba72bef2: the approval workflow it had, for the audit diff.
+        approvalTemplateId: leaveType.approvalTemplateId,
         // ea12f4c1: Entitlement Type, for its checks and the audit diff.
         entitlementType: leaveType.entitlementType,
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
       .limit(1);
+    // ba72bef2 — the chosen workflow is looked at under the lock above, which making a workflow inactive and deleting one take
+    // too, so a workflow that has just gone is refused here and one that is chosen here cannot go.
+    const approvalWorkflow = touchApprovalWorkflow
+      ? await checkLeaveTypeWorkflowChoiceTx(tx, { tenantId: ctx.tenantId, before: before?.approvalTemplateId ?? null, choice: p.approvalTemplateId ?? null })
+      : null;
     // ea12f4c1 — Entitlement Type as this save leaves it. A leave type becoming No Balance becomes unpaid in the same write;
     // one that already is stays unpaid, whichever card says otherwise.
     const noBalanceBefore = leaveTypeHasNoBalance(before);
@@ -4757,6 +4774,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(probationSet);
     mergeLeaveTypeUpdateValues((touchDurations ? { durations: nextDurations } : {}));
     mergeLeaveTypeUpdateValues((touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction } : {}));
+    mergeLeaveTypeUpdateValues((approvalWorkflow ? { approvalTemplateId: approvalWorkflow.after?.id ?? null } : {}));
     mergeLeaveTypeUpdateValues(docSet);
     mergeLeaveTypeUpdateValues(requestRuleSet);
     mergeLeaveTypeUpdateValues(minDaysSet);
@@ -4880,6 +4898,7 @@ export async function updateLeaveType(
           ...(touchMinDays ? { minDaysPerApplication: before?.minDaysPerApplication ?? null } : {}),
           ...(touchCounting ? { counting: before?.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: before?.halfShiftFullDeduction ?? null } : {}),
+          ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.before?.name ?? null } : {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
@@ -4964,6 +4983,7 @@ export async function updateLeaveType(
           ...(touchMinDays ? { minDaysPerApplication: nextMinDays ?? null } : {}),
           ...(touchCounting ? { counting: p.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction ?? null } : {}),
+          ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.after?.name ?? null } : {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),
@@ -4985,6 +5005,9 @@ export async function updateLeaveType(
           ...(p.followReplacementCredit !== undefined ? { followReplacementCredit: p.followReplacementCredit } : {}),
           ...(entitlementTypeChanged ? { entitlementType: p.entitlementType } : {}),
         },
+        // ba72bef2 — the names above are what HR read; the ids stay for exact tracing (Technical details on the Audit Trail).
+        ...(approvalWorkflow?.before ? { previousApprovalTemplateId: approvalWorkflow.before.id } : {}),
+        ...(approvalWorkflow?.after ? { approvalTemplateId: approvalWorkflow.after.id } : {}),
         ...(reason ? { reason } : {}),
       },
     });
@@ -5471,13 +5494,13 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
  * 9fc1a7ab (Stage 1) — "DUPLICATE AS NEW LEAVE TYPE": a new leave type that starts from an existing one's settings and
  * entitlement tables.
  *
- * WHAT IS COPIED: every setting on the leave type row (its rules, eligibility, application controls, display and
- * payroll settings), and its entitlement tables as they stand now (each table's running version, with its tiers and
+ * WHAT IS COPIED: every setting on the leave type row (its rules, eligibility, application controls, the approval workflow it
+ * chose (ba72bef2), display and payroll settings), and its entitlement tables as they stand now (each table's running version, with its tiers and
  * start date, as a new table of the new type; the default table points at its copy). WHAT IS NEVER COPIED: balances,
  * ledger rows, applications, generation runs or any other history; the row's identity (code, name, translated names);
  * its statutory role (only one Annual Leave may exist, and the role is what the engine's statutory rules key on); the
- * approval rules and the "who gets which table" assignments, which the new type sets on Who approves it and Employee
- * Assignment.
+ * assignments that name the source under Settings > Approval Workflow; and the "who gets which table" assignments, which
+ * the new type sets on Employee Assignment.
  *
  * The new type starts INACTIVE (not offered to employees, not processed) until an administrator makes it active — the
  * same state "+ Add New Leave" can create. One transaction: the type, its tables and both

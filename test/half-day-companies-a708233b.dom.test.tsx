@@ -26,12 +26,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('sonner', () => ({ toast: { success: nav.success, error: nav.error } }));
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(),
-}));
 
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';

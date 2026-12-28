@@ -64,37 +64,62 @@ export type ReplacementUnavailableReason =
   | 'hr_check_needed';
 
 /**
- * Reason → the copy that says it, as key paths under the `replacementRequest` i18n namespace.
+ * What a reason says, as key paths under the `replacementRequest` i18n namespace. Three readers:
  *
- * `bodyAdmin` is present only where the sentence has a SUBJECT: "you are outside the criteria" is the same
- * fact as "this employee is outside the criteria" and a screen HR is reading about somebody else must not
- * say the first. Where the cause is the account or the company, one sentence serves both audiences and
- * there is deliberately no second key to keep in step.
- *
+ *  · `title` / `body` — the employee, on their own screen (2af612d5): what they cannot do, why in one plain sentence, and
+ *    whom to ask. No settings path, no name of a setting and nothing about pay, because the employee can do nothing with the
+ *    first two and may learn the third only from HR. `first_schedule_protected` is the exception: it states a legal position
+ *    and keeps the wording that was reviewed for it.
+ *  · `bodyManage` — the same person when they also administer that setting for their own company: which control to use, beside
+ *    a link that opens it. Only for the reasons a setting on Replacement Credit Configuration changes.
+ *  · `titleAdmin` / `bodyAdmin` — HR looking at somebody else (Employee Balances).
+ */
+export type ReplacementNoticeCopy = { title: string; body: string; bodyManage?: string; titleAdmin?: string; bodyAdmin?: string };
+
+/**
  * EXHAUSTIVE BY CONSTRUCTION (`Record<ReplacementUnavailableReason, …>`), and
  * test/r219-replacement-availability-reason.test.ts renders every entry in all six locales — a key that
  * exists in the map and not in a catalogue paints `MISSING_MESSAGE` in the browser behind a green tsc,
  * a green suite and a green `next build` (AGENTS rule 6).
  */
-export const REPLACEMENT_UNAVAILABLE_COPY: Record<
-  ReplacementUnavailableReason,
-  { title: string; body: string; bodyAdmin?: string }
-> = {
-  module_off: { title: 'unavailable.moduleOffTitle', body: 'unavailable.moduleOffBody' },
-  no_employment: { title: 'unavailable.noEmploymentTitle', body: 'unavailable.noEmploymentBody' },
-  not_enabled: { title: 'unavailable.notEnabledTitle', body: 'unavailable.notEnabledBody' },
+export const REPLACEMENT_UNAVAILABLE_COPY: Record<ReplacementUnavailableReason, ReplacementNoticeCopy> = {
+  module_off: {
+    title: 'unavailable.cannotApplyTitle',
+    body: 'unavailable.moduleOffBody',
+    titleAdmin: 'unavailable.moduleOffTitle',
+    bodyAdmin: 'unavailable.moduleOffBodyAdmin',
+  },
+  no_employment: {
+    title: 'unavailable.cannotApplyTitle',
+    body: 'unavailable.noEmploymentBody',
+    titleAdmin: 'unavailable.noEmploymentTitle',
+    bodyAdmin: 'unavailable.noEmploymentBodyAdmin',
+  },
+  not_enabled: {
+    title: 'unavailable.cannotApplyTitle',
+    body: 'unavailable.notEnabledBody',
+    bodyManage: 'unavailable.notEnabledBodyManage',
+    titleAdmin: 'unavailable.notEnabledTitle',
+    bodyAdmin: 'unavailable.notEnabledBodyAdmin',
+  },
   employee_requests_off: {
-    title: 'unavailable.employeeRequestsOffTitle',
+    title: 'unavailable.cannotApplyTitle',
     body: 'unavailable.employeeRequestsOffBody',
+    bodyManage: 'unavailable.employeeRequestsOffBodyManage',
+    titleAdmin: 'unavailable.employeeRequestsOffTitle',
+    bodyAdmin: 'unavailable.employeeRequestsOffBodyAdmin',
   },
   not_eligible: {
-    title: 'unavailable.notEligibleTitle',
+    title: 'unavailable.cannotApplyTitle',
     body: 'unavailable.notEligibleBody',
+    bodyManage: 'unavailable.notEligibleBodyManage',
+    titleAdmin: 'unavailable.notEligibleTitle',
     bodyAdmin: 'unavailable.notEligibleBodyAdmin',
   },
   not_claimable: {
-    title: 'unavailable.notClaimableTitle',
+    title: 'unavailable.cannotApplyTitle',
     body: 'unavailable.notClaimableBody',
+    titleAdmin: 'unavailable.notClaimableTitle',
     bodyAdmin: 'unavailable.notClaimableBodyAdmin',
   },
   first_schedule_protected: {
@@ -119,9 +144,9 @@ export const REPLACEMENT_NO_LEAVE_TYPE = { allowed: false, reason: 'no_leave_typ
 /** Every reason the notice can say: the service's, and the screen's own. */
 export type ReplacementNoticeReason = ReplacementUnavailableReason | (typeof REPLACEMENT_NO_LEAVE_TYPE)['reason'];
 
-export const REPLACEMENT_NOTICE_COPY: Record<ReplacementNoticeReason, { title: string; body: string; bodyAdmin?: string }> = {
+export const REPLACEMENT_NOTICE_COPY: Record<ReplacementNoticeReason, ReplacementNoticeCopy> = {
   ...REPLACEMENT_UNAVAILABLE_COPY,
-  no_leave_type: { title: 'unavailable.noLeaveTypeTitle', body: 'unavailable.noLeaveTypeBody' },
+  no_leave_type: { title: 'unavailable.cannotApplyTitle', body: 'unavailable.noLeaveTypeBody' },
 };
 
 /**
@@ -140,3 +165,7 @@ export const REPLACEMENT_CONSENT_NOTICE = {
 /** The answer when the add-on is not on the account, for a screen that knows it without asking the service: the add-on is
  *  what the service checks first, before it reads anything. */
 export const REPLACEMENT_ADD_ON_OFF = { allowed: false, reason: 'module_off' } as const satisfies { allowed: boolean; reason: ReplacementUnavailableReason };
+
+/** The section of Replacement Credit Configuration that holds "Employees may ask for a credit" and "Select Eligible
+ *  Employees", by the name in the address that opens it there. The page draws it open. */
+export const REPLACEMENT_REQUEST_SECTION_ID = 'employee-request-permission';

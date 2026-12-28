@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * c507f512 — the filter row and the sort choice of the employee's two own lists: Leave Request (/leave) and
- * Replacement Credit Request (/leave/credit).
+ * c507f512 — the filter row and the sort choice of the employee's two own lists: Approval Status
+ * (/leave/approval-status) and Replacement Credit Request (/leave/credit).
  *
  * The address is the filter. Applying puts every field that has a value into it and opens that view; the server
  * reads the address, narrows, counts and pages. Nothing is filtered here. Fields keep a fixed width, so a longer
@@ -11,7 +11,7 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { btnGhost, btnPrimary, inputCls } from '@/components/ui';
+import { btnGhost, inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
 
 export type OwnListFilterField =
@@ -74,10 +74,11 @@ export function OwnListFilter({
           )}
         </label>
       ))}
-      <div className="flex items-center gap-2">
+      {/* Both are outlined (2af612d5): the one filled button of the screen is the thing the employee came to do. */}
+      <div className="flex flex-wrap items-center gap-2">
         {/* The reset clears what was typed but never applied, when the address already shows the opening view. */}
         <Link href={clearHref} scroll={false} onClick={() => form.current?.reset()} className={btnGhost}>{clearLabel}</Link>
-        <button type="submit" className={btnPrimary}>{applyLabel}</button>
+        <button type="submit" className={btnGhost}>{applyLabel}</button>
       </div>
     </form>
   );
