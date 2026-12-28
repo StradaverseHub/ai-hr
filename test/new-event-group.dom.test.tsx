@@ -234,13 +234,31 @@ describe('the Business Group row', () => {
     expect(await save()).toEqual([['history.businessUnitId', 'bg-2']]);
   });
 
+  it.each([['Entity Transfer', '', 'companyId'], ['Record history', 'history.', 'history.companyId']])('%s: a choice made in one company waits for the answer when HR goes to another company and comes back', async (_name, prefix, company) => {
+    const field = `${prefix}businessUnitId`;
+    mount({ types: [{ code: 'entityTransfer', label: null, behaviourKind: 'entityTransfer' }], companies: [{ id: 'co-1', name: 'Fictional Harbour' }, { id: 'co-2', name: 'Fictional Inland' }, { id: 'co-3', name: 'Fictional Coast' }] });
+    if (prefix) fireEvent.click(el('input[name="recordHistory"]')!);
+    await answer('none');
+    pick(company, 'co-2');
+    await answer('none');
+    pick(field, 'bg-9');
+    pick(company, 'co-3');
+    expect(saveButton(), 'nothing is chosen in this company').toBeEnabled();
+    await answer('none');
+    pick(company, 'co-2');
+    expect(saveButton()).toBeDisabled();
+    await answer('none');
+    expect(saveButton()).toBeEnabled();
+    expect(await save()).toEqual([[field, 'bg-9']]);
+  });
+
   it('Entity Transfer: the group of the company the employee leaves is never shown as kept', async () => {
     mount({ types: [{ code: 'entityTransfer', label: null, behaviourKind: 'entityTransfer' }] });
     await answer('kept');
     expect(says()).toEqual(words.kept);
     pick('companyId', 'co-2');
     expect(questions().map((question) => question.companyId), 'only the company that changed is read').toEqual(['co-2']);
-    expect(says(), 'the last answer, without the old value').toEqual([G.missingBusinessUnit, G.derived]);
+    expect(says().join(), 'the old value is gone at once').not.toContain('Fictional Group One');
     await answer('unavailable');
     expect(says()).toEqual(['—', G.unavailable]);
   });

@@ -474,17 +474,19 @@ export function MovementNewEvent({
   const groupRead = shownAnswer(derivedOrganisation);
   const businessGroup = businessGroupState(groupRead);
   const groupRule = ruleFor('businessUnitId');
-  const groupOffered = isComparison && !posting && !historyMode && groupRule.included && groupRule.editable && businessGroup.kind === 'choose';
+  const groupChoosable = isComparison && !posting && !historyMode && groupRule.included && groupRule.editable;
   const groupPick = picks[`businessUnitId-${scopeCompanyId}`];
   const groupPicked = groupPick !== undefined && groupPick !== (scoped.businessUnits.some((o) => o.id === after.businessUnitId) ? after.businessUnitId : '');
-  const groupPosted = groupOffered && (!derivedOrganisation.loading || groupPicked);
+  const groupPosted = groupChoosable && businessGroup.kind === 'choose' && (!derivedOrganisation.loading || groupPicked);
   const historyRead = shownAnswer(historyOrganisation);
   const historyGroup = businessGroupState(historyRead);
+  // Also when nothing is on screen for this company yet: HR chose there before, went to another company and came back.
+  const groupUnknown = ({ kind }: ReturnType<typeof businessGroupState>) => kind === 'choose' || kind === 'waiting';
   const groupPending = historyMode
-    ? historyOrganisation.loading && historyGroup.kind === 'choose' && !!picks[`history.businessUnitId-${historyCompany}`]
-    : derivedOrganisation.loading && groupOffered && groupPicked;
-  /** A choice that Group structure has since taken over: the form no longer changes the Business Group. */
-  const groupDropped = groupPicked && businessGroup.kind !== 'choose';
+    ? historyOrganisation.loading && groupUnknown(historyGroup) && !!picks[`history.businessUnitId-${historyCompany}`]
+    : derivedOrganisation.loading && groupUnknown(businessGroup) && groupChoosable && groupPicked;
+  /** The form changes the Business Group: false again once Group structure has taken the choice over. */
+  const groupChanged = groupPicked && groupPosted;
 
   /**
    * Board ba3d0460 — RECORD ONLY. When the After column still matches the employee's record, the event would change
@@ -508,7 +510,7 @@ export function MovementNewEvent({
       const value = data.get(name);
       return typeof value === 'string' ? value : null;
     }, current as MovementRecordOnlyCurrent, behaviour, correctionDate));
-  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId, groupDropped]);
+  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId, groupChanged]);
   const recordOnlyShown = recordOnlyOffered && changesNothing;
 
   /** One comparison row: the field label, the read-only current value, and the editable new value. */
