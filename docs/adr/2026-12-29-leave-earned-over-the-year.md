@@ -72,5 +72,19 @@ These follow Annual Leave unless a line says otherwise.
   employee.
 - The previous build ignores the column. While it runs, a type other than Annual Leave with an earned method is reported and not
   credited, as before; no day is given twice when the new build returns.
-- Before release, count (without names) the leave types that are not Annual Leave, hold an earned method and are not refused by D1.
-  Each stays "not in use" and HR is told.
+- Before release, on staging and on production, count without names the leave types that hold a method nobody chose, active and
+  archived apart. The statement only reads, and works before and after the migrations of this release:
+
+  ```sql
+  select count(*) filter (where t.archived_at is null)::int as active, count(*) filter (where t.archived_at is not null)::int as archived
+  from public.leave_type t
+  where t.accrual_method::text like 'earned%'
+    and case when coalesce(t.role, '') <> '' then t.role <> 'annual' else upper(coalesce(t.code, '')) <> 'ANNUAL' end
+    and coalesce(t.year_cycle_override, '') <> 'event'
+    and coalesce(to_jsonb(t) ->> 'entitlement_type', '') <> 'none'
+    and coalesce(to_jsonb(t) ->> 'follow_replacement_credit', 'false') <> 'true'
+    and t.balance_source_type_id is null
+  ```
+
+  Zero asks for nothing more. Otherwise HR is told that these leave types stay "not in use" until HR chooses a method on the Earning
+  Method card. Run it as a role that sees every account: under row security it counts one account only.
