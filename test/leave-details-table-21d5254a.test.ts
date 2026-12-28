@@ -269,9 +269,10 @@ describe('2 · nothing is lost', () => {
 
   it('the panel says the leave cycle, the table the days come from and who shares the balance, then the rest in the plan’s order', async () => {
     const w = await world(), page = await show(w, { type: w.AL });
-    expect([page.fact('cycle'), page.fact('year'), page.fact('table'), page.fact('shared')]).toEqual([
-      `01 Jan ${Y} – 31 Dec ${Y}`, String(Y), 'Fictional Office Staff', 'Shares one balance with Fictional FXCL, Fictional FXEL (pool: Fictional FXAL)',
-    ]);
+    // The balance names its leave types in the order of their ids, which differs from run to run.
+    const sharedWith = (at: Shown) => { const [, types, pool] = /^Shares one balance with (.+) \(pool: (.+)\)$/.exec(at.fact('shared'))!; return { types: types.split(', ').sort(), pool }; };
+    expect([page.fact('cycle'), page.fact('year'), page.fact('table')]).toEqual([`01 Jan ${Y} – 31 Dec ${Y}`, String(Y), 'Fictional Office Staff']);
+    expect(sharedWith(page)).toEqual({ types: ['Fictional FXCL', 'Fictional FXEL'], pool: 'Fictional FXAL' });
     expect(page.other('share'), 'which leave types, and how many days of each').toEqual({ label: 'Share (Fictional FXCL 0.75, Fictional FXEL 1.00)', value: '1.75' });
     expect(page.other('pendingShare')).toEqual({ label: 'Pending Share (Fictional FXEL)', value: '0.50' });
     expect(page.other('balance')!.label).toBe('Balance before pending leave');
@@ -290,7 +291,8 @@ describe('2 · nothing is lost', () => {
     expect(page.panel!.querySelectorAll('input, form')).toHaveLength(0);
     // A borrower has no table of its own, and its days are said to be the other balance's.
     const uses = await show(w, { type: w.EL });
-    expect([uses.fact('table'), uses.fact('shared')]).toEqual(['', 'Shares one balance with Fictional FXAL, Fictional FXCL (pool: Fictional FXAL)']);
+    expect(uses.fact('table')).toBe('');
+    expect(sharedWith(uses)).toEqual({ types: ['Fictional FXAL', 'Fictional FXCL'], pool: 'Fictional FXAL' });
     // Per event: the note, and no working that would say 0.00 where the table has a dash.
     const event = await show(w, { type: w.ML });
     expect(event.fact('cycle')).toBe('Per event · Up to 3.00 days each');
