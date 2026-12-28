@@ -65,7 +65,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
             earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
           }}
-          orgAssignmentOptions={{}}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           balanceSourceOptions={[{ id: '0bbbbbbb-0000-4000-8000-00004a310717', name: 'Fictional Shared Leave' }]}
           view={tab}
           updateTypeAction={noop}

@@ -94,7 +94,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'identity'), 'no step buttons inside Leave Type').toEqual({ inside: 0, bar: ['leaveTypes'] });
-  expect(await sectionsOf(page)).toEqual(['identity', 'eligibility', 'approvers']);
+  expect(await sectionsOf(page)).toEqual(['identity', 'approvers']);
   expect(await inOrder(page, ['step1-basic-info', 'step1-visual'])).toBe('ok');
   // e0a606e2 — "Keep this type's name from the AI" is no longer on the screen.
   expect(await page.locator('[data-testid="ai-sensitive-line"], input[name="aiSensitive"]').count(), 'no AI box').toBe(0);

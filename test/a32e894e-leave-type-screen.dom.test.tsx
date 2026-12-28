@@ -62,7 +62,7 @@ const LIST = en.admin.leaveTypeList;
 const TABS = en.admin.leaveConfigMap;
 const ID = '00000000-0000-4000-8000-000000000003';
 const HREF = `/admin/leave-config/types?leaveType=${ID}`;
-const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const CURRENT = [
   ['leaveTypes', 'leaveTypes'],
   ['leavePolicy', 'leavePolicy'],
@@ -145,7 +145,7 @@ describe('§A one header on all five steps', () => {
       'Basic Information: Completed', 'Leave Policy: Completed', 'Application Rules: Not completed', 'Entitlement Table: Current', 'Payroll Impact: Completed',
     ]);
     for (const [i, words] of [
-      'Leave details and eligibility', 'Policy rules and settings', 'Application requirements and restrictions',
+      'Leave details and entitlement type', 'Policy rules and settings', 'Application requirements and restrictions',
       'Entitlement and eligibility configurations', 'Payroll treatment',
     ].entries()) expect(items[i], words).toHaveTextContent(words);
   });
@@ -177,6 +177,30 @@ describe('§A one header on all five steps', () => {
     wrap(await LeaveTypeScreenHeader({ type: { ...TYPE, completedSteps: { basic: false, policy: false, application: false, tables: false, payroll: false } } as unknown as typeof TYPE, current: 'leaveTypes' }));
     const numbers = within(screen.getByRole('navigation', { name: TABS.stepsLabel })).getAllByRole('listitem').map((li) => li.querySelector('.tabular-nums')!.textContent);
     expect(numbers).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('ea12f4c1 · a No Balance leave type has three steps, numbered 1 to 3, and Back and Next follow them', async () => {
+    const none = { ...TYPE, noBalance: true, completedSteps: { basic: false, policy: false, application: false, tables: false, payroll: false } } as unknown as typeof TYPE;
+    const shown = ['leaveTypes', 'leaveApplicationRules', 'leavePayrollImpact'] as const;
+    for (const current of shown) {
+      const drawn = wrap(await LeaveTypeScreenHeader({ type: none, current }));
+      const items = within(screen.getByRole('navigation', { name: TABS.stepsLabel })).getAllByRole('listitem');
+      expect(items.map((li) => li.getAttribute('data-step'))).toEqual([...shown]);
+      expect(items.map((li) => li.querySelector('.tabular-nums')?.textContent ?? '')).toEqual(['1', '2', '3']);
+      expect(items[shown.indexOf(current)]!.querySelector('[aria-current="step"]')).not.toBeNull();
+      drawn.unmount();
+    }
+    const foot = async (current: (typeof shown)[number]) => {
+      const drawn = wrap(await LeaveTypeStepLinks({ type: none, current }));
+      const links = within(screen.getByTestId('leave-type-step-links')).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+      drawn.unmount();
+      return links;
+    };
+    const application = `/admin/leave-config/types?view=application&leaveType=${ID}`;
+    const payroll = `/admin/leave-config/types?view=payroll&leaveType=${ID}`;
+    expect(await foot('leaveTypes')).toEqual([['Next: Application Rules →', application]]);
+    expect(await foot('leaveApplicationRules')).toEqual([['← Back: Basic Information', HREF], ['Next: Payroll Impact →', payroll]]);
+    expect(await foot('leavePayrollImpact')).toEqual([['← Back: Application Rules', application]]);
   });
 
   it.each(LOCALES)('%s draws it without a missing message', async (loc) => {

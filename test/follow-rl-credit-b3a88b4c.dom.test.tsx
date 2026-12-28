@@ -72,7 +72,7 @@ const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) 
   <LeaveTypeTabs
     type={replacementLeaveType()}
     sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-    orgAssignmentOptions={{}}
+    checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
     balanceSourceOptions={[]}
     approvalReadoutSection={null}
     view={view}
@@ -231,14 +231,8 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
     expect(seen[1]).toEqual(seen[0]);
     expect(seen[2]).toEqual(seen[0]);
   });
-
-  it('"Who is eligible" says its conditions rest while the box is ticked, and says nothing otherwise', () => {
-    const { unmount } = draw(tab({ view: 'type', replacement: setup({ follows: true }) }));
-    expect(screen.getByTestId('eligibility-not-used').textContent).toContain(W.conditionsNotUsed);
-    unmount();
-    draw(tab({ view: 'type' }));
-    expect(screen.queryByTestId('eligibility-not-used')).toBeNull();
-  });
+  // ea12f4c1: "Who is eligible" is gone. Its saved conditions are read on the Entitlement Table step, which says that they rest
+  // while the box is ticked: test/leave-entitlement-type-ea12f4c1.dom.test.tsx.
 });
 
 describe('Employee Assignment', () => {

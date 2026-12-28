@@ -12,7 +12,7 @@
  * statements and transactions are counted with observeStatements. The driver's own array-type lookup on a newly opened
  * connection is counted apart (`connectionsOpened`), as the 16282297 budgets do. It proves:
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down;
- *  - the list costs the same with twenty more leave types, so no read is made per row, and fewer statements than one
+ *  - the list costs the same with twenty more leave types, so no read is made per row, and no more statements than one
  *    leave type's screen, which is what this address drew before (with every leave type's panel);
  *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
  *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
@@ -63,13 +63,15 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
  * run 52217533108. 565e61c4: the Review & Activate page and its budget (5 / 15) are gone; Application Rules is what was the
  * lower half of Leave Policy, drawn from the same reads, so it has the same budget. e0a606e2: the page no longer reads the leave type's AI name mark
- * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. */
+ * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. ea12f4c1: "Who is
+ * eligible" left Basic Information, so no tab reads the organisation choices any more (one tenant transaction of two
+ * statements): the four of them drop by 1 / 2. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:10,statements:22},
- policyScreen:{transactions:7,statements:14},
- applicationScreen:{transactions:7,statements:14},
- payrollScreen:{transactions:8,statements:16},
+ typeScreen:{transactions:9,statements:20},
+ policyScreen:{transactions:6,statements:12},
+ applicationScreen:{transactions:6,statements:12},
+ payrollScreen:{transactions:7,statements:14},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -166,7 +168,8 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- it('one leave type\'s screen, on the four tabs this page draws; the list makes fewer reads than any of them',async()=>{
+ // ea12f4c1 — Leave Policy and Application Rules read as little as the list now, so "fewer" became "no more".
+ it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than any of them',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
@@ -185,7 +188,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
     expect(text,key).toContain(`leaveType=${b.annualLeaveTypeId}`);
    }
    expect(cost.group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost.single);
-   expect(list.row.statements,`the list against ${key}`).toBeLessThan(cost.group);
+   expect(list.row.statements,`the list against ${key}`).toBeLessThanOrEqual(cost.group);
   }
  },600_000);
 
@@ -207,7 +210,9 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   state.session=personaCtx('group');
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
-  expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',[LEAVE_POLICY_VIEW]:true}))).toBe(`/admin/leave-config/types?leaveType=${id}&openStep=eligibility`);
+  // ea12f4c1: "Who is eligible" is gone, and a saved address of it opens Basic Information.
+  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'},{view:'payroll'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  expect(JSON.stringify(await draw({leaveType:id,openStep:'eligibility'}))).toContain('"leave-type-header"');
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
   await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional scheme',templateLineageId:lineageId,criteria:{},validFrom:'2026-01-01'});

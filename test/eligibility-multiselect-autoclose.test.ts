@@ -81,14 +81,12 @@ describe('b9c30be0 · ChipMultiSelect standardized auto-close', () => {
     );
   });
 
-  it('(d) the two eligibility pickers use the component-owned label prop, NOT a <Field> wrapper', () => {
-    // Negative checks scoped to exactly these two captions — the same form legitimately uses <Field>
-    // for its other inputs (min service, probation, …).
-    expect(panel).not.toContain("<Field label={t('eligibilityGenderLabel')}");
-    expect(panel).not.toContain("<Field label={t('eligibilityMaritalLabel')}");
-    // Positive checks so the negatives cannot pass vacuously (e.g. by renaming the i18n keys).
-    expect(panel).toContain("label={t('eligibilityGenderLabel')}");
-    expect(panel).toContain("label={t('eligibilityMaritalLabel')}");
+  it('(d) the leave type screen draws no picker of who is eligible, inside a <Field> or not (ea12f4c1 removed the section)', () => {
+    expect(panel).not.toContain("t('eligibilityGenderLabel')");
+    expect(panel).not.toContain("t('eligibilityMaritalLabel')");
+    // The screen's own picker of companies (who approves it) keeps the component-owned caption this file is about.
+    const rules = stripComments(read('app/admin/leave-config/types/approval-rules-editor.tsx'));
+    expect(rules).toMatch(/<ChipMultiSelect key=\{`companies-\$\{edited\.key\}`\} name=\{`companies-\$\{edited\.key\}`\} label=\{t\('companies'\)\}/);
   });
 
   it("(e) the trigger's aria-labelledby is conditional on the label prop — no empty accessible name at /performance", () => {
