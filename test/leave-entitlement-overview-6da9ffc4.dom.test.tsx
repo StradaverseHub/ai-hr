@@ -32,8 +32,9 @@ const row = (over: Partial<OverviewRowFacts> = {}): OverviewRowFacts => ({
 
 describe('6da9ffc4 why a figure reads zero', () => {
   const cases: [EntitlementStatus, string, 'warn' | 'muted'][] = [
-    ['no_entitlement_table', 'statusNoEntitlementTable', 'warn'],
-    ['no_eligibility_match', 'statusNoEligibilityMatch', 'warn'],
+    // 639fc85c: such a leave type is listed only for the days recorded on it, so there is nothing to put right.
+    ['no_entitlement_table', 'statusNoEntitlementTable', 'muted'],
+    ['no_eligibility_match', 'statusNoEligibilityMatch', 'muted'],
     ['zero_entitlement', 'statusZeroEntitlement', 'muted'],
     ['not_generated', 'statusNotGenerated', 'warn'],
     ['earning_method_missing', 'statusEarningMethodMissing', 'warn'],

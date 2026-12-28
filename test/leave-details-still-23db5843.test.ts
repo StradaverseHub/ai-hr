@@ -14,6 +14,9 @@
  *
  * At the end the rule that hands the body its padding back is taken out, and the same measurement must show the 16 pixels: a
  * recording that sees nothing would prove nothing.
+ *
+ * 639fc85c: the same page while HR types a search over the leave types and presses the filters. Rows go and come back; the
+ * search box, the filters, the count and every heading stay where they are and as wide as they are.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -29,7 +32,7 @@ import { detailsButtonId } from '../lib/leave-entitlement-overview';
 import { UI_THEME_COOKIE, UI_THEMES } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase } from './harness';
-import { moved, stillSeen, watchStill } from './helpers/holds-still';
+import { moved, placesSeen, stillSeen, watchPlaces, watchStill } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -48,6 +51,8 @@ const PARTS = 'aside, header, main, main :is(h1, h2, h3, p, label, input, select
 /** Whatever can scroll: the page, the names, the table's own box. */
 const SCROLLERS = 'html, body, main, main [tabindex="0"], main [class*="28rem"], main [class*="overflow-"]';
 const LIST = '[class*="28rem"]';
+/** 639fc85c: what stays while a search hides rows. */
+const HEADS = 'main :is(h1, h2, h3), main [role="tab"], main select, [data-testid="leave-entitlement-filters"] :is(input, button, p), [data-testid="leave-entitlement-overview-table"] thead th';
 
 it('keeps the page still behind View Details, at three widths and in every theme', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -205,6 +210,41 @@ it('keeps the page still behind View Details, at three widths and in every theme
       const page = await open(b.adminUserId, theme, viewport, hrAddress(first));
       const buttons = await page.locator('[data-testid="view-details"]').evaluateAll((all) => all.map((el) => ({ id: el.id, type: (el as HTMLElement).dataset.leaveTypeId! })));
       expect(buttons.map((x) => x.type), 'the three kinds of leave type are here').toEqual(expect.arrayContaining([AL, EL, ML]));
+
+      // ── 639fc85c: a search over the leave types, letter by letter, then each filter, then everything back.
+      const find = page.getByTestId('leave-entitlement-search'), rowsLeft = () => page.locator('tr[data-filter-row]:visible').count();
+      const every = await rowsLeft();
+      // Nothing is scrolled: a page that gets shorter cannot stay scrolled as far as it was.
+      await scrollTo(page, 0);
+      await find.evaluate((el) => el.focus({ preventScroll: true }));
+      await watchPlaces(page, HEADS);
+      await page.keyboard.type('fxe', { delay: 80 });
+      await expect.poll(rowsLeft).toBe(1);
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: join(evidence, `639fc85c-${theme}-${size}-search.png`) });
+      await page.keyboard.type(' nothing', { delay: 40 });
+      await expect.poll(rowsLeft).toBe(0);
+      await find.fill('');
+      for (const filter of ['with_balance', 'zero_balance', 'shared', 'all']) { await page.locator(`[data-filter="${filter}"]`).evaluate((el: HTMLElement) => el.click()); await page.waitForTimeout(150); }
+      await expect.poll(rowsLeft).toBe(every);
+      const typed = await placesSeen(page), slid = moved(typed);
+      checks[at('searching the leave types')] = { parts: Object.keys(typed).length, changes: Object.fromEntries(slid) };
+      (slid.length ? notStill : still).push(at('searching the leave types'));
+      save();
+      expect.soft(Object.keys(typed).length, `${at('searching')}: there was something to record`).toBeGreaterThan(20);
+      expect.soft(slid.slice(0, 6), `${at('searching')}: the headings, the search and the filters stay`).toEqual([]);
+      if (theme === 'classic' && size === 'desktop') {
+        // Without the widths the page gives them, the same search does slide the headings: the recording can see it.
+        await find.fill('fxe');
+        await expect.poll(rowsLeft).toBe(1);
+        await watchPlaces(page, HEADS);
+        await page.waitForTimeout(100);
+        await page.getByTestId('leave-entitlement-overview-table').evaluate((table: HTMLElement) => { table.style.width = table.style.tableLayout = ''; table.querySelectorAll<HTMLElement>('thead th').forEach((th) => { th.style.width = ''; }); });
+        await page.waitForTimeout(100);
+        expect(moved(await placesSeen(page)).length, 'the headings slide without the widths').toBeGreaterThan(3);
+        await find.fill('');
+        await expect.poll(rowsLeft).toBe(every);
+      }
 
       // ── The list folded, as it is after choosing someone.
       await show(page, detailsButtonId(AL));

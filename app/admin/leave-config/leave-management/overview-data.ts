@@ -2,7 +2,7 @@ import type { SessionContext, Tx } from '@/db/client';
 import { leaveBalancesTx } from '@/core/read';
 import { leaveYearCycleBack, offeredLeaveYears, resolveSelectedLeaveYear } from '@/core/my-leave';
 import type { InquiryQuery } from '@/lib/leave-inquiry-query';
-import { balanceStoryTypeId } from '@/lib/shared-leave-balance';
+import { balanceStoryTypeId, isPoolBorrower } from '@/lib/shared-leave-balance';
 import {
   leaveManagementDetailRecordsTx,
   leaveManagementYearInputsTx,
@@ -10,10 +10,22 @@ import {
   type LeaveInquiryContext,
   type LeaveManagementDetailRecords,
 } from '@/packs/leave/service';
-import { employeeBalanceRows, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
+import { employeeBalanceRows, hasAnyFigure, type EmployeeBalanceRow } from '@/app/leave/employee-balances/rows';
 
-/** One overview row: Employee Balances' own row, plus the date its figures stand at. */
-export type LeaveEntitlementOverviewRow = EmployeeBalanceRow & { asOf: string };
+/** One overview row: Employee Balances' own row, plus the date its figures stand at and (639fc85c) the two facts that decide,
+ *  with its status, whether the leave type is this employee's own (`applicableOverview`, lib/leave-entitlement-overview.ts). */
+export type LeaveEntitlementOverviewRow = EmployeeBalanceRow & {
+  asOf: string;
+  /** The leave year of the type, or of the one whose balance it uses, is "per event": no entitlement table gives its days. */
+  perEvent: boolean;
+  /** Anything but 0.00 is recorded under this leave type (`hasAnyFigure`, the rule of the employee's own Leave Details). */
+  recorded: boolean;
+};
+
+/** A leave type that uses another one's balance prints that balance's brought forward, adjustment and availability; the days
+ *  recorded under its own name are only those it used or asked for. */
+const recordedFor = (r: EmployeeBalanceRow) =>
+  hasAnyFigure(isPoolBorrower(r) ? { ...r, broughtForward: 0, adjustment: 0, overutilized: 0, forfeitedBf: 0, balance: 0, available: 0 } : r);
 
 export type LeaveEntitlementOverview = {
   employmentId: string;
@@ -52,6 +64,9 @@ type TypeRow = Parameters<typeof balanceStoryTypeId>[0];
  *
  * Inside the Leave Inquiry snapshot only (`tx`), after `verifiedInquirySelectionTx`: the same employee, companies
  * and refusal as the header and as Employee Balances.
+ *
+ * ⚠️ 639fc85c — EVERY ROW COMES BACK, also those of leave types no entitlement table gives this employee. The page lists only
+ * the employee's own (`applicableOverview`); the Leave Taken tab (./tab-data.ts) compares its total with all of them.
  */
 export async function leaveEntitlementOverviewTx(
   tx: Tx,
@@ -81,10 +96,12 @@ export async function leaveEntitlementOverviewTx(
 
   let rows: LeaveEntitlementOverviewRow[];
   let asOf: string;
+  const dated = (r: EmployeeBalanceRow, at: string): LeaveEntitlementOverviewRow =>
+    ({ ...r, asOf: at, perEvent: cycleByType.get(balanceStoryTypeId(r)) === 'event', recorded: recordedFor(r) });
   if (selectedYear === currentYear) {
     todayRows ??= await hrRows(today);
     asOf = today;
-    rows = todayRows.map((r) => ({ ...r, asOf: today }));
+    rows = todayRows.map((r) => dated(r, today));
   } else {
     asOf = `${selectedYear}-12-31`;
     // Each type's own leave year for this choice; a leave year that ended before the employee joined is not theirs.
@@ -100,8 +117,8 @@ export async function leaveEntitlementOverviewTx(
     const anniversaryRows = anniversaryEnd ? await hrRows(anniversaryEnd, anniversary.map((p) => p.leaveTypeId)) : [];
     // Merged in Employee Balances' own default order (A→Z by leave code, else name), as the current year arrives.
     rows = [
-      ...calendarRows.map((r) => ({ ...r, asOf })),
-      ...anniversaryRows.map((r) => ({ ...r, asOf: anniversaryEnd! })),
+      ...calendarRows.map((r) => dated(r, asOf)),
+      ...anniversaryRows.map((r) => dated(r, anniversaryEnd!)),
     ].sort((a, b) => (a.code || a.leaveType).localeCompare(b.code || b.leaveType, locale, { sensitivity: 'base' }));
   }
 

@@ -9,7 +9,7 @@
  */
 import { ENTITLEMENT_STATUS_LABEL_KEY, ENTITLEMENT_STATUS_TIP_KEY, entitlementStatusNeedsNotice, type EntitlementStatus } from './entitlement-status';
 import { requestRefOf } from './leave-credit-history';
-import type { SharedLeaveBalanceInfo } from './shared-leave-balance';
+import { isPoolBorrower, type SharedLeaveBalanceInfo } from './shared-leave-balance';
 import type { LeaveSummaryDerivation } from './leave-summary-explain';
 
 /** The row facts these decisions read: a structural subset of the overview row. */
@@ -22,10 +22,46 @@ export type OverviewRowFacts = {
   sharedBalance: SharedLeaveBalanceInfo | null;
   available: number;
   taken: number | null;
+  /** 639fc85c — the leave is given per event (Marriage Leave): its days never come from an entitlement table. */
+  perEvent?: boolean;
+  /** 639fc85c — days are recorded for this employee under this leave type: a balance, an adjustment, leave taken or pending. */
+  recorded?: boolean;
 };
 
 /** The id of a row's Details button: where focus returns when the Details drawer closes. */
 export const detailsButtonId = (leaveTypeId: string) => `leave-entitlement-details-button-${leaveTypeId}`;
+
+// ── Which leave types are the employee's own (639fc85c) ────────────────────────────────────────────────────────
+
+/** Tables exist and none covers this employee, or there is no table for anybody. */
+const NO_TABLE: ReadonlySet<EntitlementStatus> = new Set<EntitlementStatus>(['no_eligibility_match', 'no_entitlement_table']);
+const covered = (row: OverviewRowFacts) => !NO_TABLE.has(row.entitlementStatus) && row.entitlementStatus !== 'not_configured';
+
+/**
+ * THE EMPLOYEE'S OWN LEAVE TYPES, out of every active one. A row stays when an entitlement table covers the employee (one
+ * that gives 0 days still counts) or its days come from Replacement Credits, when the leave is given per event, or when days
+ * are recorded for it: hiding those would hide real days. Whether a table covers the employee is the status the system
+ * already works out; nothing is resolved a second time here.
+ *
+ * A leave type that uses another one's balance prints that balance's status, so it is asked something else: is the leave
+ * type it uses listed, or does it hold days of its own? So a shared balance is never cut in half.
+ *
+ * `notCovered` counts the types left out although they have tables: none of them reaches this employee. That is either as it
+ * should be or a table set up wrongly, and nothing on this screen can tell the two apart, so a line under the table says how
+ * many. A type without a table for anybody says nothing about this employee and is not counted; nor is a type that uses
+ * another one's balance, whose table is counted once already.
+ *
+ * ⚠️ FOR THE SCREEN ONLY. The Leave Taken tab compares its own total with every row of the same reader, and a leave type
+ * missing there would hide the very difference it exists to show.
+ */
+export function applicableOverview<R extends OverviewRowFacts>(rows: readonly R[]): { rows: R[]; notCovered: number } {
+  const own = new Set(rows.filter((r) => !isPoolBorrower(r) && (covered(r) || r.perEvent || r.recorded)).map((r) => r.leaveTypeId));
+  const listed = (r: R) => (isPoolBorrower(r) ? own.has(r.sharedBalance!.sourceLeaveTypeId) || r.recorded === true : own.has(r.leaveTypeId));
+  return {
+    rows: rows.filter(listed),
+    notCovered: rows.filter((r) => !listed(r) && !isPoolBorrower(r) && r.entitlementStatus === 'no_eligibility_match').length,
+  };
+}
 
 // ── Why a balance reads zero ───────────────────────────────────────────────────────────────────────────
 
@@ -33,11 +69,11 @@ export const detailsButtonId = (leaveTypeId: string) => `leave-entitlement-detai
  * The statuses that need HR to change a setting (or run the generation) before any day can arrive: amber, with a
  * warning sign. Every other announced status is a normal state of an ordinary configuration (days that arrive with
  * each Earned Accrual run, a table that deliberately grants 0 days at this length of service) and reads grey.
+ * 639fc85c: a missing table is not among them. A leave type no table gives this employee is on the screen only because days
+ * are recorded for it or because it is given per event, and there is nothing to put right in either.
  */
 const NEEDS_HR: ReadonlySet<EntitlementStatus> = new Set<EntitlementStatus>([
   'not_generated',
-  'no_entitlement_table',
-  'no_eligibility_match',
   'earning_method_missing',
   'earned_method_not_annual_leave',
   'capped_by_max_balance',
@@ -48,6 +84,10 @@ export type ZeroReason =
   | { kind: 'status'; labelKey: string; tipKey: string | null; tone: 'warn' | 'muted' }
   /** A pooled borrower: it has no balance of its own, by design (lib/shared-leave-balance.ts). Muted. */
   | { kind: 'pooled'; labelKey: 'statusPooledEntitlement'; pool: string; tone: 'muted' }
+  /** 639fc85c — given per event, so no entitlement table is missing. */
+  | { kind: 'per_event'; tone: 'muted' }
+  /** 639fc85c — no table covers the employee; the leave type is listed because days are recorded for it. */
+  | { kind: 'recorded_only'; tone: 'muted' }
   /** Days were credited and all of them are taken. Muted: nothing is wrong. */
   | { kind: 'fully_used'; tone: 'muted' };
 
@@ -55,14 +95,18 @@ export type ZeroReason =
  * THE SHORT REASON UNDER A LEAVE TYPE'S NAME, or null for none — in Employee Balances' own precedence:
  *   1. a pooled borrower's caption OUTRANKS the status (that status was resolved for the pool; r209's amber
  *      diagnostic must never fire for a borrower — `pooledEntitlementCaption`);
- *   2. an announced status (`entitlementStatusNeedsNotice`), amber when HR must act, grey otherwise;
- *   3. "Fully used" when the entitlement was generated, nothing is left and days were taken.
+ *   2. no table covers the employee: "Per event" where the leave is given that way, otherwise that it is listed for the days
+ *      recorded on it (639fc85c). Grey: neither is anything HR has to act on;
+ *   3. any other announced status (`entitlementStatusNeedsNotice`), amber when HR must act, grey otherwise;
+ *   4. "Fully used" when the entitlement was generated, nothing is left and days were taken.
  * A generated row with a balance gets no label: a zero is not automatically an error.
  */
 export function zeroBalanceReason(row: OverviewRowFacts): ZeroReason | null {
   if (row.entitlementFromPool != null) {
     return { kind: 'pooled', labelKey: 'statusPooledEntitlement', pool: row.entitlementFromPool, tone: 'muted' };
   }
+  if (row.perEvent && !covered(row)) return { kind: 'per_event', tone: 'muted' };
+  if (row.recorded && NO_TABLE.has(row.entitlementStatus)) return { kind: 'recorded_only', tone: 'muted' };
   if (entitlementStatusNeedsNotice(row.entitlementStatus)) {
     return {
       kind: 'status',
