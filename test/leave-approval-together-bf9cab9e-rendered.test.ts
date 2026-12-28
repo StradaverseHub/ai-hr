@@ -165,7 +165,8 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
 
   // ── 2. A request that waits for three people, beside the one submitted while the workflow asked in order ──────────────
   const id = await f.apply(f.nurul, 1);
-  await decideLeave(f.daniel.ctx, { leaveRequestId: id, decision: 'approved' });
+  // With the employment the person decides from, as every screen sends it: the employee reads the name of the one who decided.
+  await decideLeave(f.daniel.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: f.daniel.employmentId });
   await preview.stop();
   await preview.start();
   const progress = (locale: Locale, approved: number) => fill(WORDS[locale].approvals.askedTogether, { approved, total: 3 });
@@ -201,7 +202,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     const said = (await page.getByTestId('approval-progress').filter({ visible: true }).first().innerText()).replace(/\s+/g, ' ');
     checks[`own request ${locale} ${size}`] = said;
     save();
-    for (const name of ['Marcus Manager', 'Daniel Lim', 'Grace Contoh', 'Evan Contoh']) expect(said, `${locale} ${size}`).toContain(name);
+    for (const name of ['Marcus Manager', 'Daniel Lim', 'Grace Contoh', 'Evan Contoh']) expect.soft(said, `own request ${locale} ${size}`).toContain(name);
     judged(locale, `${size} ${locale} own request sideways`, await sideways(page) <= 1, true);
     await shot(page, `own-request-${size}-${locale}`);
     await page.context().close();
@@ -215,7 +216,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     const both = new Intl.ListFormat(locale, { type: 'conjunction' }).format(['Marcus Manager', 'Grace Contoh']);
     checks[`application status ${locale} ${size}`] = await mainText(page);
     save();
-    expect(checks[`application status ${locale} ${size}`]).toContain(both);
+    expect.soft(checks[`application status ${locale} ${size}`], `application status ${locale} ${size}`).toContain(both);
     judged(locale, `${size} ${locale} application status sideways`, await sideways(page) <= 1, true);
     await whole(page, `application-status-${size}-${locale}`, size === 375 ? 2200 : 1400);
     await open(page, `/leave/application-status?request=${id}`, '[data-testid="application-status-details"]');
