@@ -174,8 +174,11 @@ describe('what is pressed before the last one has arrived', () => {
   </>);
   const press = async (...moves: string[]) => { for (const move of moves) await act(async () => void fireEvent.click(screen.getByTestId(move))); };
   /** The server has not answered yet: the page on the screen is still the first one. */
-  const onItsWay = () => push.mockImplementation(() => new Promise<void>(() => {}));
-  afterEach(() => push.mockReset());
+  const waiting: (() => void)[] = [];
+  const onItsWay = () => push.mockImplementation(() => new Promise<void>((done) => { waiting.push(done); }));
+  const arrive = async () => { await act(async () => { for (const done of waiting.splice(0)) done(); }); };
+  // One that never arrives would hold back the presses of the next test as well.
+  afterEach(async () => { await arrive(); push.mockReset(); });
 
   it('is added to it: three presses of Next are three months, and a leave type and the dates stay together', async () => {
     onItsWay();
@@ -195,9 +198,12 @@ describe('what is pressed before the last one has arrived', () => {
     expect(push).toHaveBeenLastCalledWith(`${PATH}?view=list&type=${ANNUAL}`, { scroll: false });
   });
   it('once it has arrived, the next press starts from the page on the screen', async () => {
+    onItsWay();
     render(controls());
-    await press('next', 'week');
-    expect(push.mock.calls.map(([href]) => href)).toEqual([`${PATH}?date=2027-02-01`, `${PATH}?view=week`]);
+    await press('next', 'next');
+    await arrive();
+    await press('week');
+    expect(push.mock.calls.map(([href]) => href)).toEqual([`${PATH}?date=2027-02-01`, `${PATH}?date=2027-03-01`, `${PATH}?view=week`]);
   });
 });
 
