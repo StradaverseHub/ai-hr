@@ -161,8 +161,9 @@ export function WorkEmailRow({ workEmail, use = 'ready', hint, className = '', c
             ...(note?.kind === 'taken' ? { 'aria-invalid': true, className: `${inputCls} border-red-500 dark:border-red-400` } : { className: inputCls }),
           })}
         </div>
+        {/* The spinner has its room before the word from the start, so the box beside the button keeps its width while it asks. */}
         <Button type="button" variant="outline" aria-busy={workEmail.asking} disabled={use !== 'ready' || workEmail.asking} onClick={workEmail.generate}
-          className={`shrink-0 whitespace-nowrap ${use === 'none' ? 'invisible' : ''}`}>
+          className={`relative shrink-0 whitespace-nowrap px-8 monolith:px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0! ${use === 'none' ? 'invisible' : ''}`}>
           {t('generate')}
         </Button>
       </div>
