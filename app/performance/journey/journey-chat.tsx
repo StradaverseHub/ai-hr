@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Send, Sparkles } from 'lucide-react';
 import type { AgentLine } from '@/packs/performance/onehr/competency-journey-model';
+import { Send } from 'lucide-react';
+import { ChatBubble } from './chat-bubble';
 import { FRAME_TEXT } from './journey-text';
 
 export type ChatLine = { id: string; who: 'agent' | 'user'; say: string; chips: readonly string[]; /** Said once the part was sent: it stands under the card, which stays where it was. */ after?: boolean };
@@ -49,17 +50,8 @@ export function useJourneyChat(opening: AgentLine | readonly AgentLine[], earlie
 }
 
 export function Bubble({ line }: { line: ChatLine }) {
-  if (line.who === 'user') {
-    return <p className="max-w-[80%] self-end whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-primary px-3.5 py-2.5 text-[0.97rem] leading-normal text-primary-foreground"><span className="sr-only">{FRAME_TEXT.you}: </span>{line.say}</p>;
-  }
-  return (
-    <div className="flex max-w-[80%] items-start gap-2 self-start">
-      <span aria-hidden className="grid size-[26px] flex-none place-items-center rounded-lg bg-destructive"><Sparkles className="size-[15px] text-white!" fill="currentColor" /></span>
-      <div className="min-w-0">
-        <p className="whitespace-pre-wrap rounded-[14px] rounded-bl-[4px] bg-muted px-3.5 py-2.5 text-[0.97rem] leading-normal"><span className="sr-only">{FRAME_TEXT.agent}: </span>{line.say}</p>
-      </div>
-    </div>
-  );
+  const user = line.who === 'user';
+  return <ChatBubble who={user ? 'user' : 'agent'} label={user ? FRAME_TEXT.you : FRAME_TEXT.agent}>{line.say}</ChatBubble>;
 }
 
 /** The white chat panel: the conversation, then the part's card after the latest line, then the reply box. */
