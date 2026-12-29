@@ -178,8 +178,10 @@ describe('a new order', () => {
     await drop(BRANCH, RETAIL);
     await user.click(button(W.saveOrder));
     await waitFor(() => expect(within(bar()).getByRole('alert').textContent).toBe(W.refused.stale));
+    // The message can show a moment before the bar stops saying that it saves.
+    const reload = await within(bar()).findByRole('button', { name: W.reload });
     expect(within(bar()).queryByRole('button', { name: W.saveOrder }), 'the refused order cannot be sent again').toBeNull();
-    await user.click(button(W.reload));
+    await user.click(reload);
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(actions.saveOrder).toHaveBeenCalledTimes(1);
     reread([ROWS[2], ROWS[0], ROWS[1], ROWS[3], ROWS[4]], 9);
