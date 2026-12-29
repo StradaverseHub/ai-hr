@@ -204,7 +204,9 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
 
   it('the employees a run added leave for, and the runs asked for again, cost the same for one company and for 71', async () => {
     const added = await count(sql`select count(distinct l.employment_id)::int as n from leave_ledger l where l.generation_run_id = ${automaticRun}::uuid`);
-    expect(added).toBe(EMPLOYMENTS);
+    // Everybody of the customer: the fixture's employees, and its administrators, who are employees too.
+    expect(added).toBe(await people('group'));
+    expect(added).toBeGreaterThanOrEqual(EMPLOYMENTS);
     const costs: number[] = [];
     for (const persona of PERSONAS) {
       const visible = await people(persona);
