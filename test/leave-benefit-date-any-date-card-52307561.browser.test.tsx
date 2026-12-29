@@ -5,7 +5,7 @@
  *     half a pixel;
  *   · every part that has more to show has a bar in sight, dark enough to see, and no part that does not;
  *   · Tab reaches each of those parts, with an outline, and the arrow keys scroll it; so in View history;
- *   · the approved pictures are read whole on a desktop.
+ *   · the approved pictures are read whole on a desktop, and the date is as grey as the Job Grade while it cannot be entered.
  * What the card says and sends is test/leave-benefit-date-any-date-card-52307561.dom.test.tsx.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +83,9 @@ const change = async (value: string) => {
 /** What HR does for a new date: tick the box, then enter it. */
 const tickAndEnter = async (value = '2026-10-01') => { await tick(); await change(value); };
 const card = () => screen.getByTestId('benefit-effective-card');
+/** What is behind the text of the Job Grade, which nobody enters here, and of the date. */
+const grounds = () => [card().querySelector('input[readonly]')!, card().querySelector('[data-date-field]')!].map((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).opacity].join(' '));
+const expectDateGrey = (grey: boolean) => waitFor(() => { const [grade, entered] = grounds(); expect(entered === grade).toBe(grey); });
 const scrolled = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('.report-scroll')];
 const wayOf = (which: 'not-ticked' | 'ticked') => screen.getByTestId(`benefit-effective-${which}`).querySelector<HTMLElement>('.report-scroll')!;
 
@@ -154,12 +157,14 @@ describe('the card holds still', () => {
       await mount(locale, width, (benefitOn) => (benefitOn === '2015-01-01' ? beforeJoining() : noChange('earlierGradeNotRecorded', { benefitOn })), { dark: mode === 'dark' });
       const [closed, top] = [cardPlaces(), fixedPlaces()];
       expect(date()).toBeDisabled();
+      await expectDateGrey(true);
       await tick();
       expect([date().disabled, date().value]).toEqual([false, '']);
       const open = cardPlaces();
       expect(Object.keys(open).length).toBeGreaterThan(12);
       const still = (when: string) => expect([fixedPlaces(), cardPlaces()], when).toEqual([top, open]);
       still('ticked');
+      await expectDateGrey(false);
       await change('2015-01-01');
       still('a date before the employee joined');
       const boxes = boxPlaces();
@@ -174,6 +179,7 @@ describe('the card holds still', () => {
       await tick();
       expect([date().disabled, date().value]).toEqual([true, '']);
       expect([fixedPlaces(), cardPlaces()], 'unticked, and nothing is left below').toEqual([top, closed]);
+      await expectDateGrey(true);
     });
 });
 

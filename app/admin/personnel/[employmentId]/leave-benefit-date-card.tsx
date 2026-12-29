@@ -151,6 +151,7 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, gradeStartedOn, 
   const planned: LeaveBenefitDateSave | null = figures ? (ticked ? figures.set : figures.clear) : null;
   const blocked = unavailable ?? figures?.unavailable ?? null;
   const usable = canEdit && !saving && !blocked;
+  const dateOff = !usable || !ticked;
   /** Not ticked and no date in use: there is nothing to compare, to give a reason for or to save. A refusal stays until it is read. */
   const open = canEdit && !unavailable && (ticked || live !== null || problem !== null);
   const savable = !!planned && stage === 'answered' && problem?.tone !== 'uncertain';
@@ -257,8 +258,10 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, gradeStartedOn, 
           </div>
           <div>
             <PersonnelField fieldId="leave.grade_and_benefit_scheme.benefiteffectivedate" mode="record">
-              <DateField {...personnelInput('leave.grade_and_benefit_scheme.benefiteffectivedate', 'record')} label={tb('dateLabel')} className={inputCls}
-                value={date} emptyText="DD-MMM-YYYY" disabled={!usable || !ticked} aria-describedby={hinted ? `${ids}-date-hint` : undefined} onChange={(event) => changeDate(event.target.value)} />
+              <DateField {...personnelInput('leave.grade_and_benefit_scheme.benefiteffectivedate', 'record')} label={tb('dateLabel')}
+                // Grey as the Job Grade beside it, in place of the field's own fading, which leaves an empty box white.
+                className={dateOff ? `${inputCls} bg-muted text-muted-foreground opacity-100!` : inputCls}
+                value={date} emptyText="DD-MMM-YYYY" disabled={dateOff} aria-describedby={hinted ? `${ids}-date-hint` : undefined} onChange={(event) => changeDate(event.target.value)} />
             </PersonnelField>
             <p id={`${ids}-date-hint`} aria-hidden={!hinted || undefined} className={`mt-1 text-xs text-muted-foreground ${hinted ? '' : 'invisible'}`} data-testid="benefit-effective-date-hint">
               {tb(unavailable ? `refusal.${unavailable}` : 'dateHint.tick')}
