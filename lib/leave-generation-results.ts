@@ -36,6 +36,12 @@ export function generationLinePasses(l: Pick<LeaveGenerationLine, 'outcome' | 'e
   return l.outcome === 'granted' || l.outcome === 'already_open' || l.earnedAccrual != null;
 }
 
+/** a90db304 — why no entitlement is due on a line that did not pass, as a run's summary counts it: the engine's outcome, or the
+ *  detail it gave with it. */
+export function notGrantedCode(l: { outcome: string; noEntitlementDetail?: string; earnedMethodNotAnnualLeave: boolean }): string {
+  return l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome);
+}
+
 /** Where a reason can be fixed. Fixed admin addresses; the screen renders them as links. */
 export const GENERATION_FIX_LINKS = {
   entitlementTables: '/admin/leave-config/entitlement-tables',

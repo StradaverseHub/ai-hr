@@ -23686,7 +23686,10 @@
       "swept": "已处理记录",
       "forfeited": "作废天数",
       "alarms": "触发的警报",
-      "tenantsAlarming": "存在警报的[[legalEntity.other]]"
+      "tenantsAlarming": "存在警报的[[legalEntity.other]]",
+      "scheduledRuns": "执行次数",
+      "employeesAdded": "获发假期的员工",
+      "employeesErrored": "出错的员工"
     },
     "jobs": {
       "notifications-project": {
@@ -23728,6 +23731,10 @@
       "ai-alerts": {
         "name": "AI 警报检查",
         "description": "每小时检查失败的 AI 调用、定时代理被拒绝的请求、接近月度上限的 AI 支出以及被覆盖的 AI 开关，并向运维人员发出警报。"
+      },
+      "leave-schedule": {
+        "name": "自动假期额度",
+        "description": "按每个假期类型自己的时间表，在 HR 选定的时间发放应给的假期。只有运维人员开启此任务后才会运行。"
       }
     }
   },

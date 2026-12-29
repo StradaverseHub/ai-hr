@@ -46,6 +46,9 @@ export const JOB_KEYS = [
   // WP12 (review R20) — the AI alert check (scripts/ai-alerts.ts). A DETECTOR like entitlement.alarm: it changes
   // nothing, and its standing alert pins its own exit code non-zero, so its row here is its liveness record.
   'ai.alerts',
+  // dea9ee30 — the Automatic Entitlement Scheduler. One row for a look that ran something, so a quiet day has one or two; each
+  // customer's own runs are on Generate Entitlement. A missed night is made up by the next look.
+  'leave.schedule',
 ] as const;
 export type JobKey = (typeof JOB_KEYS)[number];
 
@@ -75,6 +78,7 @@ export const JOBS: readonly JobDescriptor[] = [
   { key: 'entitlement.alarm', i18nKey: 'entitlement-alarm', schedule: 'Daily — 03:30' },
   { key: 'reports.employee-master.deliver', i18nKey: 'reports-employee-master-deliver', schedule: 'Every minute — due report schedules' },
   { key: 'ai.alerts', i18nKey: 'ai-alerts', schedule: 'Hourly — at 15 minutes past' },
+  { key: 'leave.schedule', i18nKey: 'leave-schedule', schedule: 'Every minute — leave types due at the hour HR chose' },
 ];
 
 /**

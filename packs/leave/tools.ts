@@ -590,6 +590,8 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'later leave cycle, read for a run that is being planned, and what the accrual calls of that run start from. The generation, its '
   +'preview and the worker compose them; neither answers a question by itself. Classified by the 790f6fbc build (28 December 2026).',
   names:['pairsWithNextCycleStarted','startGenerationAccrual']},
+ {reason:'Which earned leave types the monthly run still covers (board dea9ee30): scripts/accrue-earned.ts asks it, as the system, so a '
+  +'leave type with its own schedule is left to that schedule. No screen or conversation asks it.',names:['monthlyRunScope']},
  {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
   +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
  {reason:'Pure rules of the "Offer Emergency Leave" box of Application Rules (board 54667f1a) over the leave types and the stored '

@@ -23686,7 +23686,10 @@
       "swept": "Rekod disapu",
       "forfeited": "Hari dilucutkan",
       "alarms": "Amaran dibangkitkan",
-      "tenantsAlarming": "[[legalEntity.other]] dengan amaran"
+      "tenantsAlarming": "[[legalEntity.other]] dengan amaran",
+      "scheduledRuns": "Pelaksanaan dibuat",
+      "employeesAdded": "Pekerja diberi cuti",
+      "employeesErrored": "Pekerja dengan ralat"
     },
     "jobs": {
       "notifications-project": {
@@ -23728,6 +23731,10 @@
       "ai-alerts": {
         "name": "Semakan amaran AI",
         "description": "Menyemak setiap jam panggilan AI yang gagal, penolakan di bawah ejen berjadual, perbelanjaan AI yang hampir mencapai had bulanan dan suis AI yang diatasi, lalu menghantar amaran kepada operator."
+      },
+      "leave-schedule": {
+        "name": "Kelayakan cuti automatik",
+        "description": "Menambah cuti yang perlu diberikan mengikut jadual setiap jenis cuti, pada jam yang dipilih HR. Kerja ini hanya bermula selepas operator menghidupkannya."
       }
     }
   },

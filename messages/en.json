@@ -23686,7 +23686,10 @@
       "swept": "Records swept",
       "forfeited": "Days forfeited",
       "alarms": "Alarms raised",
-      "tenantsAlarming": "[[legalEntity.other]] with an alarm"
+      "tenantsAlarming": "[[legalEntity.other]] with an alarm",
+      "scheduledRuns": "Runs made",
+      "employeesAdded": "Employees given leave",
+      "employeesErrored": "Employees with an error"
     },
     "jobs": {
       "notifications-project": {
@@ -23728,6 +23731,10 @@
       "ai-alerts": {
         "name": "AI alert check",
         "description": "Checks every hour for failing AI calls, refusals under the scheduled agent, AI spending near its monthly cap and AI switches that are overridden, and raises an alert for operators."
+      },
+      "leave-schedule": {
+        "name": "Automatic leave entitlement",
+        "description": "Adds the leave each leave type's own schedule is due, at the hour HR chose. It starts looking only when an operator has switched the job on."
       }
     }
   },

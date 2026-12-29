@@ -128,7 +128,7 @@ import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmyTime } from '../lib/date-display';
 import { csvSafeCell } from '../lib/csv';
 import { assertGenerationMonth, generationMonthKey, untilMonthAsOf } from '../lib/leave-generation-month';
-import { generationLinePasses, notIncludedReason } from '../lib/leave-generation-results';
+import { generationLinePasses, notGrantedCode, notIncludedReason } from '../lib/leave-generation-results';
 import {
   GENERATION_NOT_GRANTED_REASONS,
   countGenerationPairs,
@@ -722,7 +722,7 @@ function generationPairResults(
     const pair = { employmentId: l.employmentId, leaveTypeId: l.leaveTypeId };
     if (failureOf.has(key)) return { ...pair, result: 'failed' };
     if (!generationLinePasses(l)) {
-      return { ...pair, result: 'not_granted', reason: l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome) };
+      return { ...pair, result: 'not_granted', reason: notGrantedCode(l) };
     }
     const days = l.outcome === 'granted' ? l.days : l.earnedAccrual === 'topped_up' ? (accruedBy.get(key) ?? 0) : 0;
     return days > 0 ? { ...pair, result: 'added', days } : { ...pair, result: 'up_to_date' };

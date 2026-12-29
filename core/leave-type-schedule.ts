@@ -15,11 +15,12 @@
  * WHO. An administrator, asked here and again by the table's row security; the tab's action asks first. The leave type is read
  * with the tenant, so another tenant's is not found.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { leaveType, leaveTypeSchedule } from '../db/schema';
 import { isAdmin, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
+import { creditRunCovers } from '../lib/leave-earning';
 import { generationRunStatus, readGenerationTotals, type GenerationRunStatus } from '../lib/leave-generation-status';
 import {
   DEFAULT_SCHEDULE_HOUR,
@@ -135,6 +136,25 @@ export async function stopLeaveTypeScheduleTx(tx: Tx, ctx: SessionContext, leave
     eventType: 'leave-type.schedule-stopped',
     actor: actorOf(ctx),
     payload: { before, after: { ...before, enabled: false }, reason },
+  });
+}
+
+/**
+ * D4 — what is left for the monthly run (scripts/accrue-earned.ts): `{}` where no leave type has a schedule row, so that run is
+ * exactly what it was; otherwise the leave types it covers that have none. Null when none is left: the run must then be stepped
+ * over, because an empty list of leave types reads as all of them.
+ */
+export async function monthlyRunScope(ctx: SessionContext): Promise<{ leaveTypeIds?: string[] } | null> {
+  return withTenant(ctx, async (tx) => {
+    const saved = await tx.select({ id: leaveTypeSchedule.leaveTypeId }).from(leaveTypeSchedule);
+    if (saved.length === 0) return {};
+    const own = new Set(saved.map((r) => r.id));
+    const types = await tx
+      .select({ id: leaveType.id, ...leaveEarningColumns, accrualMethod: leaveType.accrualMethod })
+      .from(leaveType)
+      .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt)));
+    const leaveTypeIds = types.filter((t) => creditRunCovers(t) && !own.has(t.id)).map((t) => t.id);
+    return leaveTypeIds.length > 0 ? { leaveTypeIds } : null;
   });
 }
 
