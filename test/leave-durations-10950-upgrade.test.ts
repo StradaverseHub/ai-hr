@@ -9,6 +9,7 @@
  *  - what the BUILD BEFORE THIS ONE answers on the converted rows, during the installation and after a code rollback: the same,
  *    but for one application on a type that got a minimum of 1 (a full day charged 0.5 day); what it creates in the meantime;
  *  - the count statement to read before a release, as it is written in scripts/count-leave-durations-54667f1a.sql;
+ *  - in one transaction with migrations that add a column in between, no converted row loses what that column holds;
  *  - a second run changes nothing, and the conversion stops when row security would hide rows from it.
  * The same leave types through the real submission are in test/leave-minimum-applications-54667f1a.test.ts.
  * Fictional rows only; hosted only. */
@@ -59,9 +60,9 @@ const FIRST_GROUP: Fixture[] = [
   { key: 'HALVES_MIN_1', outcome: 'keeps_minimum', columns: { durations: HALVES, min_days_per_application: '1.00' } },
   { key: 'EVERY_MIN_HALF', outcome: 'keeps_minimum', columns: { durations: EVERY, min_days_per_application: '0.50' } },
   // A maximum below the minimum the type would get.
-  { key: 'MAX_HALF', outcome: 'keeps_maximum', columns: { max_consecutive_days: '0.50' } },
-  { key: 'HALVES_MAX_HALF', outcome: 'half', columns: { durations: HALVES, max_consecutive_days: '0.50' } },
-  { key: 'MAX_1', outcome: 'one', columns: { max_consecutive_days: '1.00' } },
+  { key: 'MAX_HALF', outcome: 'keeps_maximum', columns: { max_consecutive_days: '0.50', max_consecutive_unit: 'working_days' } },
+  { key: 'HALVES_MAX_HALF', outcome: 'half', columns: { durations: HALVES, max_consecutive_days: '0.50', max_consecutive_unit: 'working_days' } },
+  { key: 'MAX_1', outcome: 'one', columns: { max_consecutive_days: '1.00', max_consecutive_unit: 'working_days' } },
   // The override rules.
   { key: 'BLOCK', outcome: 'one', columns: { override_rules: [BLOCK] }, dropped: true },
   { key: 'OFFER_AND_BLOCK', outcome: 'half', columns: { durations: HALVES, override_rules: [offer('EMERGENCY'), BLOCK] }, dropped: true },
@@ -165,10 +166,10 @@ it('gives every leave type the minimum that stands for its durations, and change
       for (const f of fixtures) {
         const id = ids.get(f.key)!;
         await db.client`insert into leave_type ${db.client({ id, tenant_id: tenant, code: f.key, name: `Fictional ${f.key} Leave`, paid: true })}`;
-        for (const [column, value] of Object.entries(f.columns ?? {})) {
-          const stored = Array.isArray(value) ? JSON.stringify(value.map((v) => (v?.targetLeaveTypeId ? { ...v, targetLeaveTypeId: ids.get(v.targetLeaveTypeId) } : v))) : value;
-          await db.client.unsafe(`update leave_type set ${column} = ${Array.isArray(value) ? '$1::text::jsonb' : '$1'} where id = $2`, [stored as string, id]);
-        }
+        // In one statement: the database keeps a maximum and its unit together.
+        const columns = Object.entries(f.columns ?? {});
+        const stored = columns.map(([, value]) => (Array.isArray(value) ? JSON.stringify(value.map((v) => (v?.targetLeaveTypeId ? { ...v, targetLeaveTypeId: ids.get(v.targetLeaveTypeId) } : v))) : value) as string);
+        if (columns.length > 0) await db.client.unsafe(`update leave_type set ${columns.map(([column, value], i) => `${column} = $${i + 1}${Array.isArray(value) ? '::text::jsonb' : ''}`).join(', ')} where id = $${columns.length + 1}`, [...stored, id]);
         await db.client`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on) values (${tenant}::uuid, ${employment}::uuid, ${id}::uuid, 'adjustment', 5, '2026-01-01')`;
         await db.client`insert into entitlement_template (tenant_id, lineage_id, leave_type_id, name, service_bands, valid_from) values (${tenant}::uuid, ${randomUUID()}::uuid, ${id}::uuid, ${`Fictional ${f.key}`}, '[{"minYears":0,"days":5}]'::jsonb, '2025-01-01')`;
       }
@@ -227,6 +228,26 @@ it('gives every leave type the minimum that stands for its durations, and change
       stopped = await tx.savepoint((inner) => inner.unsafe(chunks[0]!)).then(() => 'ran', (e: { code?: string }) => e.code);
     });
     expect(stopped, 'row security forced on leave_type').toBe('55000');
+    // Several migrations in one transaction: an earlier one changes a leave type, the next adds a column and fills it. The version
+    // trigger would give each converted row the columns it saw first; with the migration's DISCARD PLANS the new one stays.
+    const emptied = async (statements: string[]) => {
+      const rows: number[] = [];
+      await undone(async (tx) => {
+        await tx.unsafe("update public.leave_type set name = name || ' 2'");
+        await tx.unsafe('alter table public.leave_type add column added_between text');
+        await tx.unsafe('alter table public.leave_type disable trigger leave_type_rule_version');
+        await tx.unsafe("update public.leave_type set added_between = 'filled'");
+        await tx.unsafe('alter table public.leave_type enable trigger leave_type_rule_version');
+        for (const statement of statements) await tx.unsafe(statement);
+        rows.push(Number((await tx.unsafe('select count(*) as n from public.leave_type where added_between is null'))[0]!.n));
+      });
+      return rows;
+    };
+    const discard = chunks.filter((chunk) => chunk === 'DISCARD PLANS;');
+    expect(discard).toHaveLength(1);
+    expect(await emptied(chunks)).toEqual([0]);
+    expect(await emptied(chunks.filter((chunk) => !discard.includes(chunk))), 'without DISCARD PLANS').toEqual([all.filter((f) => f.outcome === 'one' || f.outcome === 'half' || f.dropped).length]);
+    notices.splice(0);
     expect(await types(), 'undone').toEqual(oldTypes);
 
     await migrate(db.db, { migrationsFolder: 'db/migrations' });

@@ -588,6 +588,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['pairsWithNextCycleStarted','startGenerationAccrual']},
  {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
   +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
+ {reason:'Pure rules of the "Offer Emergency Leave" box of Application Rules (board 54667f1a) over the leave types and the stored '
+  +'rules their caller already holds: which type is the Emergency Leave type, whether the box is ticked, and the rules after it is '
+  +'saved. They read nothing by themselves. Classified by the 54667f1a build (29 December 2026).',
+  names:['activeEmergencyTypeOf','offersEmergencyLeave','withEmergencyLeaveOffer']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

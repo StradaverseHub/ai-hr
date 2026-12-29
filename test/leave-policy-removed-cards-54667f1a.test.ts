@@ -223,7 +223,7 @@ describe('54667f1a · D3: the two settings no screen shows any more', () => {
       [['minAdvance', '1'], ['minAdvanceDays', '2'], ['minAdvanceDayType', 'working_days'], BOX, TICKED],
       [['minDays', '1'], ['minDaysDurations', '1'], ['minDaysPerApplication', '0.50'], ['maxConsecutive', '1'], ['maxConsecutiveDays', ''], ['applicationLimits', '1'], ['maxDaysPerLeaveYear', '10']],
       [['applicationFields', '1'], ['requiresDocumentValue', 'optional']],
-      [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes']],
+      [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '5']],
       [['allowUpl', '1'], ['allowUnpaidLeaveValue', 'no']],
       [['counting', '1'], ['countingValue', 'working_days']],
     ];
@@ -297,7 +297,7 @@ describe('54667f1a · D4 and D8: a new leave type', () => {
 
   it('takes full days only, and two applications on the same dates', async () => {
     const id = (await createLeaveType(f.hr, { category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
-    await updateLeaveType(f.hr, { id, name: 'Fictional New Leave', allowNegativeBalance: true });
+    await updateLeaveType(f.hr, { id, name: 'Fictional New Leave', allowNegativeBalance: true, maxNegativeBalance: 5 });
     const applications = () => owner.db.select({ days: schema.leaveRequest.days, duration: schema.leaveRequest.durationType }).from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, id));
     for (const part of [{ durationType: 'half_day_am' }, { durationType: 'half_day_pm' }, { durationType: 'hourly', fromTime: '09:00', toTime: '11:00' }] as const) {
       await expect(f.apply(f.nurul, 0, { leaveTypeId: id, endDate: MON, ...part }), part.durationType).rejects.toBeInstanceOf(LeaveDurationNotAllowedError);

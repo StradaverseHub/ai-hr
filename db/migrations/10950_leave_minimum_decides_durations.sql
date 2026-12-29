@@ -17,7 +17,12 @@
 --    a pair the services refuse. Such a leave type keeps the answer it has today: its own durations, and its minimum compared
 --    with the days charged. Each is named by its id in a WARNING. Count them before a release, on any installation, with
 --    scripts/count-leave-durations-54667f1a.sql (read only, counts only); above 0 the release waits for the owner.
--- 3. The Override Leave Application section leaves the screen. An enabled rule "refuse when the balance is not enough" is dropped
+-- 3. DISCARD PLANS, before the first row is written. The rule-version trigger rewrites each row with jsonb_populate_record, and
+--    PostgreSQL keeps the columns that call saw first until the transaction ends. An installation takes all its waiting
+--    migrations in one transaction. If an earlier one changed a leave type (10020, 10910) and a later one added a column, every
+--    row written here would lose what that column holds: refused where it may not be empty (category, 10030), lost without a
+--    word where it may. DISCARD PLANS makes the trigger look at the table again. It touches this session only.
+-- 4. The Override Leave Application section leaves the screen. An enabled rule "refuse when the balance is not enough" is dropped
 --    where negative balance and unpaid leave are both off and no other balance rule is on: such an application is refused all the
 --    same, and kept, the rule would beat the settings HR can still see if one of them is switched on later. Every other rule
 --    stays as it is. Rules that are off do nothing and stay. An enabled "refuse" for too little notice is the same as no rule.
@@ -42,6 +47,8 @@ BEGIN
 END $preflight$;
 --> statement-breakpoint
 SET LOCAL lock_timeout='5s';
+--> statement-breakpoint
+DISCARD PLANS;
 --> statement-breakpoint
 DO $convert$
 DECLARE full_days bigint;half_days bigint;rules_dropped bigint;kept bigint;kept_ids text;

@@ -1,7 +1,7 @@
 # The minimum days per application decides a leave type's durations (board 54667f1a, revision 1), 29 December 2026
 
 Reserve `10950_leave_minimum_decides_durations`, journal index `14350`, timestamp `1795495010950`, SQL SHA-256
-`69685ba9638cfb7ec3aa0d1f93e33be5d67b394c99297504a5040e6ab7cb4716`. PROVISIONAL: allocated by the release
+`e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04`. PROVISIONAL: allocated by the release
 coordinator on 29 December 2026. Built on `10940_leave_earning_changed_at` (index `14340`), the first part of the same board item. A
 lower number arriving after a higher one is applied would be silently skipped, so nothing below 10950 may be installed after it. It
 needs none of its neighbours; it needs `10170_leave_type_min_days_per_application`, whose column it fills. Admission must recheck both
@@ -11,7 +11,8 @@ A value conversion of `leave_type`, no schema change. Where no minimum is set, `
 with full days only and 0.5 for one with both half days; one with half days and hours stays without a minimum. A leave type whose
 durations no minimum stands for is left as it is and named by its id in a WARNING. An enabled override rule that refuses a short
 balance is dropped where negative balance and unpaid leave are both off, because the application is refused all the same.
-`leave_type.durations` is not written. The rule version of a changed row moves once. No column default, grant, policy, function,
+`leave_type.durations` is not written. The rule version of a changed row moves once. `DISCARD PLANS` runs before the first row is
+written, so that the version trigger sees columns added earlier in the same transaction. No column default, grant, policy, function,
 trigger or index changes; the preflight stops when row security is forced on `leave_type`. BEFORE A RELEASE, on each installation:
 `scripts/count-leave-durations-54667f1a.sql` (read only, counts only); the release waits for the owner when one of the four counts
 named in its header is above 0. The previous build offers the same durations on a converted row; what it answers differently is in

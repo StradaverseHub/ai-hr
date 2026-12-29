@@ -1094,7 +1094,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '10930_leave_type_reason':'d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f',
  '10940_leave_earning_changed_at':'760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b',
- '10950_leave_minimum_decides_durations':'69685ba9638cfb7ec3aa0d1f93e33be5d67b394c99297504a5040e6ab7cb4716',
+ '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

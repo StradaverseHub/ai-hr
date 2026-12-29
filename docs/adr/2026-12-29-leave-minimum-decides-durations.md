@@ -34,6 +34,10 @@ real use: offering Emergency Leave when an application comes too late.
    too. No durations becomes 1, both halves become 0.5, both halves and hours stay without a minimum. A maximum consecutive
    leave below the minimum a type would get also leaves the type alone, because the services refuse that pair.
    `scripts/count-leave-durations-54667f1a.sql` reads the same facts beforehand and returns counts only.
+   It runs `DISCARD PLANS` first. The version trigger of `leave_type` rewrites a row through `jsonb_populate_record`, which keeps
+   the table's columns as it first saw them until the transaction ends, and an installation applies all its waiting migrations in
+   one transaction. Without it, a migration that changed leave types before another added a column would make this one empty that
+   column. A later migration that updates a table with `app.teras_bump_version` needs the same line.
 7. **A new leave type starts with a minimum of 1 day (D8), stated by the code that creates it.** The column has no default. The
    previous build reads the two columns as two settings, and with a default it would create leave types during an installation or
    after a rollback whose half days it then refuses. A duplicate copies both columns.

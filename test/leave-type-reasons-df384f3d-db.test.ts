@@ -225,7 +225,7 @@ describe('what leaves the ticks alone', () => {
     await renameLeaveReason(hr, { id: r.Wedding, name: 'Wedding of a child' });
     expect(await offered()).toEqual({ setting: 'required', reasons: ['Funeral', 'Wedding of a child'] });
     await updateLeaveType(hr, { id: annual(), name: 'Annual Leave (renamed)' });
-    await updateLeaveType(hr, { id: annual(), name: 'Annual Leave (renamed)', requiresDocument: true, minAdvanceDays: 3, minAdvanceDayType: 'calendar_days', durations: ['full_day'], counting: 'working_days' });
+    await updateLeaveType(hr, { id: annual(), name: 'Annual Leave (renamed)', requiresDocument: true, minAdvanceDays: 3, minAdvanceDayType: 'calendar_days', minDaysPerApplication: 1, counting: 'working_days' });
     expect(await stored()).toEqual({ required: true, shown: true, ticked: ['Funeral', 'Wedding of a child'] });
     expect(await columns(), 'non-vacuous: they were saved').toMatchObject({ requires_document: true, min_advance_days: 3 });
     // And their history does not mention the Reason field.

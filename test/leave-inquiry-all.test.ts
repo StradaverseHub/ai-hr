@@ -91,7 +91,7 @@ describe('23e87eef: authorized All/single inquiry', () => {
     const year = Number(asOf.slice(0, 4)), previousStart = `${year - 1}-01-01`, currentStart = `${year}-01-01`;
     await updateLeaveType(admin, {
       id: base.annualLeaveTypeId, name: 'Annual Leave', yearCycleOverride: 'c2c',
-      durations: ['half_day_am', 'half_day_pm'], backdatingLimitDays: null, minAdvanceDays: null,
+      minDaysPerApplication: 0.5, backdatingLimitDays: null, minAdvanceDays: null,
     });
     await setLeaveTypeRules(admin, {
       id: base.annualLeaveTypeId, accrualMethod: 'grant_on_hire_prorated',
