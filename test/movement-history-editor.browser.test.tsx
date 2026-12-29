@@ -183,8 +183,8 @@ const newMovement = () => mount(<MovementNewEvent {...northLists} employmentId="
   terminationReasons={[]} cancelHref="/history" types={[{ code: 'transfer', label: 'Transfer', behaviourKind: 'transfer' }]} />);
 const tickOf = (form: HTMLFormElement, name: string) => form.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${name}"]`)!;
 const saveOf = (form: HTMLFormElement) => within(form).getByRole('button', { name: F.save });
-/** The record-only choice can be used: the form has read its own values and found no change. */
-const offered = (form: HTMLFormElement) => expect.poll(() => tickOf(form, 'recordOnly')?.matches(':enabled')).toBe(true);
+/** The form reads its own values a moment after a choice. Offered: it found no change, so the record-only choice can be used. */
+const offered = (form: HTMLFormElement, can = true) => expect.poll(() => tickOf(form, 'recordOnly')?.matches(':enabled')).toBe(can);
 const choose = async (form: HTMLFormElement, field: string, find: string) => {
   await userEvent.click(form.querySelector<HTMLButtonElement>(`[data-field="${field}"] button[aria-haspopup="listbox"]`)!);
   await searchFor(find);
@@ -212,6 +212,7 @@ for (const width of [1200, 390]) {
     expect(lost, 'presses that changed nothing').toEqual([]);
 
     // What the ticks are for: Save waits for the first, the second opens the fields of Record history.
+    await offered(form);
     expect(saveOf(form)).toHaveProperty('disabled', true);
     await userEvent.click(tickOf(form, 'recordOnly'));
     expect(saveOf(form)).toHaveProperty('disabled', false);
@@ -242,7 +243,9 @@ for (const width of [1200, 390]) {
     expect(new FormData(form).get('departmentId')).toBe('north-dept-042');
     expect(movedSince(before), 'a value differs').toEqual([]);
     // In its place, but nothing to tick: an ordinary change is saved.
-    expect(tickOf(form, 'recordOnly')).toMatchObject({ disabled: true, checked: false });
+    await offered(form, false);
+    expect(tickOf(form, 'recordOnly').checked).toBe(false);
+    expect(movedSince(before), 'and once the form has read it').toEqual([]);
     expect(new FormData(form).has('recordOnly')).toBe(false);
     expect(saveOf(form)).toHaveProperty('disabled', false);
     await capture(form, `record-only-not-offered-${size}`, width);
