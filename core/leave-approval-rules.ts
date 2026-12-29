@@ -98,8 +98,8 @@ export async function readCurrentLeaveRulesTx(tx: Tx, p: { leaveTypeId?: string;
   return rows.map((r) => ({ ...r, companyIds: [...r.companyIds].sort(), criteria: (r.criteria ?? {}) as LeaveRuleCriteria }));
 }
 
-type TemplateFacts = { levels: Map<string, ApprovalLevel[]>; ccKey: Map<string, string>; tenantDefaultId: string | null };
-async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
+export type TemplateFacts = { levels: Map<string, ApprovalLevel[]>; ccKey: Map<string, string>; tenantDefaultId: string | null };
+export async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
   const rows = await tx.select({ id: leaveApprovalTemplate.id, levels: leaveApprovalTemplate.levels, cc: leaveApprovalTemplate.cc,
     isTenantDefault: leaveApprovalTemplate.isTenantDefault }).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.active, true));
   const levels = new Map<string, ApprovalLevel[]>(), ccKey = new Map<string, string>();
@@ -115,7 +115,7 @@ async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
 // ──────────────────────────── matching ────────────────────────────
 
 /** Grade group → its member grades, for the groups the rules name (one read). */
-async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'criteria'>[]): Promise<Map<string, string[]>> {
+export async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'criteria'>[]): Promise<Map<string, string[]>> {
   const ids = [...new Set(rules.flatMap((r) => leaveRuleGroups(r.criteria).flatMap((g) => g.gradeGroupIds ?? [])))];
   const out = new Map<string, string[]>(ids.map((id) => [id, []]));
   if (!ids.length) return out;
@@ -203,7 +203,7 @@ export async function resolveLeaveRuleDecisionTx(tx: Tx, p: { employmentId: stri
   return decisionFor(rule, templates);
 }
 
-function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' | 'templateId'> | null, templates: TemplateFacts): LeaveRuleDecision {
+export function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' | 'templateId'> | null, templates: TemplateFacts): LeaveRuleDecision {
   if (rule) {
     const levels = templates.levels.get(rule.templateId) ?? [];
     if (levels.length) return { ...approvalDecisionOf(levels, rule.lineageId, 'rule', rule.templateId), rule: { lineageId: rule.lineageId, priority: rule.priority } };
@@ -371,8 +371,8 @@ export type LeaveRuleConversionReport = {
   sample: LeaveRuleConversionDifference[];
 };
 
-type OldRule = Awaited<ReturnType<typeof readOldRulesTx>>[number];
-async function readOldRulesTx(tx: Tx) {
+export type OldRule = Awaited<ReturnType<typeof readOldRulesTx>>[number];
+export async function readOldRulesTx(tx: Tx) {
   return tx.select({
     id: leaveApprovalPolicy.id, companyId: leaveApprovalPolicy.companyId, leaveTypeId: leaveApprovalPolicy.leaveTypeId,
     businessUnitId: leaveApprovalPolicy.businessUnitId, departmentId: leaveApprovalPolicy.departmentId, positionId: leaveApprovalPolicy.positionId,
@@ -388,7 +388,7 @@ function oldSpecificity(r: OldRule): number {
   return [r.leaveTypeId, r.businessUnitId, r.departmentId, r.positionId, r.gradeId, r.gradeGroupId, r.employmentType].filter((v) => v !== null).length
     + (r.minDays !== null || r.maxDays !== null ? 1 : 0);
 }
-function compareOld(a: OldRule, b: OldRule): number {
+export function compareOld(a: OldRule, b: OldRule): number {
   const s = oldSpecificity(b) - oldSpecificity(a);
   if (s) return s;
   const width = (r: OldRule) => (r.maxDays ?? Number.POSITIVE_INFINITY) - (r.minDays ?? Number.NEGATIVE_INFINITY);
@@ -398,7 +398,7 @@ function compareOld(a: OldRule, b: OldRule): number {
   if (t) return t;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
-function oldCriteria(r: OldRule): LeaveRuleCriteria {
+export function oldCriteria(r: OldRule): LeaveRuleCriteria {
   const g: LeaveRuleCriteriaGroup = {};
   if (r.businessUnitId) g.businessUnitIds = [r.businessUnitId];
   if (r.departmentId) g.departmentIds = [r.departmentId];
