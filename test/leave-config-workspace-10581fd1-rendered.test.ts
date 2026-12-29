@@ -12,7 +12,7 @@
  *   · The left menu is icons on these pages and open on the others; each remembers its own choice.
  *   · An address that asked for a copy of the leave type opens the list with that question.
  *
- * The frame with every theme and the card brought into view: test/leave-config-workspace-10581fd1.browser.test.tsx. The round AI
+ * The frame in the three themes and a refused card brought into view: test/leave-config-workspace-10581fd1.browser.test.tsx. The round AI
  * button: test/assistant-launcher.dom.test.tsx (this test organisation has no AI provider, so no page draws it here). The focused
  * workflow installs the pinned Noto fonts only beside test/security-center-sidebar.dom.test.tsx: select this file together with
  * it, or the widths of Tamil are recorded but not judged (test/helpers/script-fonts.ts).

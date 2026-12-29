@@ -3,7 +3,7 @@
  * application's own shell, with the pieces the pages draw (the header, the bar with the four buttons, the steps, the cards):
  *
  *   · Previous Step, Next Step, Discard Changes, Save, the steps and the first card stand at the same place on all five steps,
- *     whatever is completed, in Atelier and Classic, at 1440, 1280, 768 and 375 pixels, in English and Tamil; and with the four
+ *     whatever is completed, in the three themes, at 1440, 1280, 768 and 375 pixels, in English and Tamil; and with the four
  *     steps of Replacement Leave and the three of a No Balance leave type;
  *   · on each step that saves, they and the first field stay to half a pixel while HR changes something, is refused, saves, and
  *     discards; what HR typed is still there after a refusal;
@@ -66,8 +66,8 @@ type Identity = Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const identity = (over: Partial<Identity> = {}) =>
   ({ id: ID, name: 'Annual Leave', code: 'ANNUAL_FIC', icon: null, color: null, archivedAt: null, balanceSourceName: null, earningNotInUse: false, noBalance: false, completedSteps: ALL, ...over }) as unknown as Identity;
 
-type Look = { locale?: Locale; theme?: 'atelier' | 'classic'; type?: Identity; saveTab?: SaveLeaveTypeTab };
-/** One step in the application's frame: the side menu as icons, the top row, and the page. */
+type Look = { locale?: Locale; theme?: 'atelier' | 'classic' | 'monolith'; type?: Identity; saveTab?: SaveLeaveTypeTab };
+/** One step in the application's frame: the side menu, the top row, and the page. */
 async function mount(step: Step, [width, height]: Size | readonly [number, number], { locale = 'en', theme = 'atelier', type = identity(), saveTab = async () => ({ ok: true, saved: 1 }) }: Look = {}) {
   await page.viewport(width, height);
   edge.locale = locale;
@@ -111,11 +111,12 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
   );
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={words(locale) as never}>
-      {/* app/layout.tsx: the body, the shell, the menu (as icons, here an empty box), the top row and <main>. */}
-      <div className={theme === 'atelier' ? 'h-dvh overflow-hidden' : 'h-dvh overflow-hidden bg-canvas p-3 lg:p-4'}>
-        <div data-app-shell className="flex h-full gap-3 max-sm:flex-col lg:gap-4">
-          <div className="shrink-0" style={width < 640 ? { height: 44 } : { width: 64 }} />
-          <div data-app-content className="flex min-w-0 flex-1 flex-col gap-3 max-sm:min-h-0 lg:gap-4">
+      {/* app/layout.tsx: the body, the shell, the menu (an empty box here; as icons, but Monolith's is always open), the top row
+          and <main>. */}
+      <div className={theme === 'atelier' ? 'h-dvh overflow-hidden' : 'h-dvh overflow-hidden bg-canvas p-3 lg:p-4 monolith:bg-background! monolith:p-0!'}>
+        <div data-app-shell className="flex h-full gap-3 lg:gap-4 monolith:gap-0! max-sm:flex-col">
+          <div className="shrink-0" style={width < 640 ? { height: 44 } : { width: theme === 'monolith' ? 232 : 64 }} />
+          <div data-app-content className="flex min-w-0 max-sm:min-h-0 flex-1 flex-col gap-3 lg:gap-4 monolith:gap-5! monolith:px-4 monolith:pt-4 min-[900px]:monolith:pr-12 min-[900px]:monolith:pl-11 min-[900px]:monolith:pt-[22px]">
             <header data-app-header className="h-16 shrink-0"><div /><div /></header>
             <main data-testid="main" className="relative min-w-0 flex-1 overflow-y-auto pb-1">
               <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
@@ -189,7 +190,7 @@ const runsOver = () => {
 };
 
 describe('10581fd1 · the same place on every step', () => {
-  const cases = SIZES.flatMap((size) => (['en', 'ta'] as const).flatMap((locale) => (['atelier', 'classic'] as const).map((theme) => [size[0], locale, theme, size] as const)));
+  const cases = SIZES.flatMap((size) => (['en', 'ta'] as const).flatMap((locale) => (['atelier', 'classic', 'monolith'] as const).map((theme) => [size[0], locale, theme, size] as const)));
   it.each(cases)('at %i pixels, %s, %s: the four buttons, the steps and the first card', async (width, locale, theme, size) => {
     let first: unknown = null;
     for (const step of STEPS) {
