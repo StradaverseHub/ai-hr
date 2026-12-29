@@ -67,8 +67,8 @@ async function rows(step: 'month' | 'day'): Promise<number> {
     await tx`set local session_replication_role = replica`;
     await tx`delete from leave_ledger where tenant_id = ${b.tenantId}::uuid and leave_type_id = ${daily}::uuid and entry_type = 'accrual'`;
     await tx.unsafe(`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, created_at)
-      select e.tenant_id, e.id, '${daily}'::uuid, 'accrual', ${step === 'day' ? '0.1' : '3.04'}, d::date, d from generate_series('${FROM}'::timestamptz, '${TODAY}'::timestamptz, interval '1 ${step}') d
-        cross join employment e where e.tenant_id = '${b.tenantId}'::uuid order by d, e.id`);
+      select e.tenant_id, e.id, '${daily}'::uuid, 'accrual', ${step === 'day' ? '0.1' : '3.04'}, made.at::date, made.at from generate_series('${FROM}'::timestamptz, '${TODAY}'::timestamptz, interval '1 ${step}') made(at)
+        cross join employment e where e.tenant_id = '${b.tenantId}'::uuid order by made.at, e.id`);
   });
   await owner.client.unsafe('vacuum (analyze) public.leave_ledger');
   return (await owner.client<{ n: number }[]>`select count(*)::int as n from leave_ledger where tenant_id = ${b.tenantId}::uuid`)[0].n;
