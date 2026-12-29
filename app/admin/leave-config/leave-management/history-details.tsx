@@ -21,9 +21,8 @@ const TONE: Record<LeaveHistoryStatus, 'warning' | 'success' | 'danger' | 'defau
 };
 
 /** An application's status in a pill: the same word and colour in the table and in the panel. */
-export async function LeaveHistoryStatusPill({ status }: { status: LeaveHistoryStatus }) {
-  const t = await getTranslations('admin.leaveManagement.history');
-  return <Badge variant={TONE[status]} className="normal-case" data-status={status}>{t(`status_${status}`)}</Badge>;
+export function LeaveHistoryStatusPill({ status, label }: { status: LeaveHistoryStatus; label: string }) {
+  return <Badge variant={TONE[status]} className="normal-case" data-status={status}>{label}</Badge>;
 }
 
 function Section({ title, caption, testId, children }: { title: string; caption?: string; testId: string; children: ReactNode }) {
@@ -82,7 +81,7 @@ export async function HistoryDetails({ details, words, retryHref }: {
           { key: 'appliedOn', label: t('colAppliedOn'), value: spacedDate(line.appliedOn) },
           { key: 'period', label: t('colPeriod'), value: words.range(line.startDate, line.endDate) },
           { key: 'duration', label: t('colDuration'), value: portion ? `${words.amounts(line.applied)} · ${portion}` : words.amounts(line.applied) },
-          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusPill status={line.status} /> },
+          { key: 'status', label: t('colStatus'), value: <LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /> },
         ]} />
       </Section>
 

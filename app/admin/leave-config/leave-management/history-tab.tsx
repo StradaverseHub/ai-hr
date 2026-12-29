@@ -99,7 +99,7 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
                       </StackedTd>
                       <StackedTd label={t('colAppliedOn')}><span className={tableDateCls}>{spacedDate(line.appliedOn)}</span></StackedTd>
                       <StackedTd label={t('colReference')}><span className="font-mono text-xs [overflow-wrap:anywhere]" data-testid="leave-history-reference">{line.reference}</span></StackedTd>
-                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusPill status={line.status} /></StackedTd>
+                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /></StackedTd>
                       <StackedTd label={t('colRemarks')}>
                         {line.hasRemark
                           ? <LeaveHistoryLink requestId={line.requestId} href={hrefOf(line.requestId)} label={t('viewRemarkOf', about)} testId="leave-history-remark-link">{t('viewRemark')}</LeaveHistoryLink>
