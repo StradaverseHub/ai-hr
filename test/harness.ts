@@ -97,6 +97,8 @@ const ALL_TABLES = [
   // ever cleared by accident.
   // 85115f2d (10630) — Hiring Default Templates, and which one a draft was filled in from.
   'employee_draft_hiring_template', 'employee_draft', 'hiring_default_template',
+  // 59c30760 (11050) — the Auto Email Address Generator: a surviving switch would refuse a shared address in a later test file.
+  'work_email_template_company', 'work_email_template', 'work_email_setting',
   // 476f23ed — the movement event-type catalogue (migration 0340). Explicit for the same reason as the
   // line above: a surviving overlay row would rename or switch off an event type for a later test file,
   // and the symptom would be a movement that "disappeared" from Employment History with no obvious cause.

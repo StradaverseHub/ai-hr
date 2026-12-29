@@ -15,6 +15,7 @@ import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 import type {OvertimeClaimEntitlement} from '../lib/overtime-claim';
+import type { WorkEmailUsernameRule, WorkEmailWhenTaken } from '../lib/work-email-rule';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -894,7 +895,11 @@ export const person = pgTable(
     importPendingAttemptId: uuid('import_pending_attempt_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('person_tenant_idx').on(t.tenantId)],
+  (t) => [
+    index('person_tenant_idx').on(t.tenantId),
+    // Board 59c30760 (11050): who has this work email. NOT unique: people who share an address keep it.
+    index('person_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(primary_email))`).where(sql`voided_at is null`),
+  ],
 );
 
 export const position = pgTable(
@@ -11066,6 +11071,8 @@ export const employeeDraft = pgTable(
       // Raw column name in the predicate, matching every other partial index in this file: the builder
       // qualifies a `${t.col}` reference, which is not what a CREATE INDEX ... WHERE clause accepts.
       .where(sql`reserved_employee_code is not null`),
+    // Board 59c30760 (11050): which draft holds this work email. Not unique either.
+    index('employee_draft_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(data -> 'profile' ->> 'primaryEmail'))`),
   ],
 );
 
@@ -11132,6 +11139,86 @@ export const employeeDraftHiringTemplate = pgTable(
       foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
     }).onDelete('set null'),
     index('employee_draft_hiring_template_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
+  ],
+);
+
+/**
+ * work_email_template = how the work emails of a company's new employees are formed (board 59c30760, migration 11050).
+ * `allCompanies`, or the companies in work_email_template_company. The rule itself is lib/work-email-rule.ts; rows are read and
+ * written through core/work-email-generator.ts only. Row security: an administrator reads the templates that name one of their
+ * companies and every all-companies template, and changes one only when they administer every company it names; an
+ * all-companies template belongs to group administrators; never an agent. Deleting a template changes no address.
+ */
+export const workEmailTemplate = pgTable(
+  'work_email_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    allCompanies: boolean('all_companies').notNull(),
+    usernameRule: text('username_rule').$type<WorkEmailUsernameRule>().notNull(),
+    whenTaken: text('when_taken').$type<WorkEmailWhenTaken>().notNull(),
+    domain: text('domain').notNull(),
+    active: boolean('active').notNull().default(true),
+    /** Goes up by one on every save; a save that names an older one is refused. */
+    version: integer('version').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id'),
+    createdAt: createdAt(),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('work_email_template_id_tenant_active_uq').on(t.id, t.tenantId, t.active),
+    // One active all-companies template in a tenant.
+    uniqueIndex('work_email_template_active_all_uq').on(t.tenantId).where(sql`all_companies and active`),
+    index('work_email_template_tenant_name_idx').on(t.tenantId, sql`lower(${t.name})`, t.id),
+    foreignKey({ name: 'work_email_template_created_by_fk', columns: [t.createdByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    foreignKey({ name: 'work_email_template_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
+    check('work_email_template_username_rule_check', sql`${t.usernameRule} in ('first', 'last', 'first_initial', 'last_initial', 'first_last', 'first_initial_last', 'first_last_initial', 'initials')`),
+    check('work_email_template_when_taken_check', sql`${t.whenTaken} in ('number', 'random_number', 'random_username')`),
+    check('work_email_template_domain_check', sql.raw(`char_length(domain) <= 189 and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$'`)),
+    check('work_email_template_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+/** The companies of a template that is not for all companies (11050). `active` is the template's own: the foreign key keeps the
+ *  two equal, so the partial unique index can hold "one active template for each company". The application never updates a row. */
+export const workEmailTemplateCompany = pgTable(
+  'work_email_template_company',
+  {
+    templateId: uuid('template_id').notNull(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull(),
+    active: boolean('active').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'work_email_template_company_pk', columns: [t.templateId, t.companyId] }),
+    foreignKey({
+      name: 'work_email_template_company_template_fk',
+      columns: [t.templateId, t.tenantId, t.active],
+      foreignColumns: [workEmailTemplate.id, workEmailTemplate.tenantId, workEmailTemplate.active],
+    }).onUpdate('cascade').onDelete('cascade'),
+    foreignKey({ name: 'work_email_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    uniqueIndex('work_email_template_company_active_uq').on(t.tenantId, t.companyId).where(sql`active`),
+    index('work_email_template_company_company_idx').on(t.companyId, t.tenantId),
+  ],
+);
+
+/** The switch of the Auto Email Address Generator (11050): one row for each tenant, and no row means off. */
+export const workEmailSetting = pgTable(
+  'work_email_setting',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+    enabled: boolean('enabled').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'work_email_setting_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_setting_version_check', sql`${t.version} >= 1`),
   ],
 );
 
