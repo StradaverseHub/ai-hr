@@ -208,8 +208,6 @@ export type HistorySource = 'year_opening' | 'entitlement' | 'leave_adjustments'
 
 export type HistoryEntry = {
   date: string;
-  /** dea9ee30 D5 — the first day of a line that stands for a month of Daily Accrual (`date` is the last). */
-  from?: string;
   kind: HistoryKind;
   /** The finer kind the breakdown names (credit kind, forfeit kind, system kind, deduction kind), when it has one. */
   detail: string | null;
@@ -269,7 +267,7 @@ export function entitlementTransactionHistory(
       entries.push({ date: f.effectiveOn, kind: 'forfeit', detail: f.kind, reference: null, description: null, days: -f.days, source: f.kind === 'carry_cap' ? 'year_opening' : 'automatic' });
     }
     for (const c of dv?.earned.credits ?? []) {
-      entries.push({ date: c.effectiveOn, ...(c.from ? { from: c.from } : {}), kind: 'credit', detail: c.kind, reference: null, description: null, days: c.days, source: c.kind === 'leave_credit' ? 'leave_credit' : 'entitlement' });
+      entries.push({ date: c.effectiveOn, kind: 'credit', detail: c.kind, reference: null, description: null, days: c.days, source: c.kind === 'leave_credit' ? 'leave_credit' : 'entitlement' });
     }
     const byKey = new Map<string, HistoryRecords['adjustments']>();
     for (const r of records?.adjustments ?? []) byKey.set(recordKey(r), [...(byKey.get(recordKey(r)) ?? []), r]);
