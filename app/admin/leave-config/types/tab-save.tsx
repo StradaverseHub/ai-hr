@@ -465,7 +465,8 @@ export function SectionMarker({ section }: { section: string }) {
  * its own below them, which is kept while there is nothing to say.
  *
  * On a phone the page scrolls under it (leave-type-workspace.ts), so it stays at the top and carries the mark an open list
- * reads to end beside it and not under it (components/ui/fit-to-view.ts).
+ * reads to end beside it and not under it (components/ui/fit-to-view.ts). In Atelier it also covers the page's room of 1rem
+ * above it; the name of the leave type stands that far away, so nothing of it is covered before the page scrolls.
  */
 function TopBar({
   stepButtons,
@@ -492,7 +493,7 @@ function TopBar({
       aria-label={tBar('label')}
       data-testid="tab-save-bar"
       {...{ [FLOATING_BAR_ATTR]: '' }}
-      className="@container shrink-0 bg-canvas max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
+      className="@container shrink-0 bg-canvas max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:mt-2 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {stepButtons}

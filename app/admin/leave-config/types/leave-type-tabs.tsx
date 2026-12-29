@@ -752,6 +752,7 @@ export function LeaveTypeTabs({
                     required
                     showChosenDescription={false}
                     testId="leave-cycle-field"
+                    className="lg:max-w-none"
                     options={[
                       { value: 'c2c', label: t('subStep.yearTypeC2c'), description: t('subStep.yearTypeC2cHelp') },
                       { value: 'a2a', label: t('subStep.yearTypeA2a'), description: t('subStep.yearTypeA2aHelp') },

@@ -217,6 +217,10 @@ describe('10581fd1 · the same place on every step', () => {
         expect(next.getBoundingClientRect().left, said).toBeGreaterThan(previous.getBoundingClientRect().right);
         expect(save.getBoundingClientRect().left, said).toBeGreaterThan(discard.getBoundingClientRect().right);
         expect(steps.top, said).toBeGreaterThanOrEqual(bar().getBoundingClientRect().bottom);
+        // On a phone Atelier's bar paints over the room above it, where the page scrolls away: nothing of the name is under that.
+        const above = Number(/ -(\d+)px /.exec(getComputedStyle(bar()).boxShadow)?.[1] ?? 0);
+        expect(above, said).toBe(width < 640 && theme === 'atelier' ? 16 : 0);
+        expect(bar().getBoundingClientRect().top - above, `${said}: the name can be read`).toBeGreaterThanOrEqual(screen.getByRole('heading', { level: 1 }).getBoundingClientRect().bottom);
         expect(body()!.getBoundingClientRect().top, said).toBeGreaterThanOrEqual(steps.bottom);
         expect(new Set([previous, next, discard, save].map((el) => half(el.getBoundingClientRect().height))).size, `${said}: as high as each other`).toBe(1);
         // The first and the last step keep the button that leads nowhere, greyed out; nothing is changed, so nothing can be saved.

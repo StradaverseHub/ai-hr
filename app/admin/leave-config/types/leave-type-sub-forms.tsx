@@ -554,6 +554,7 @@ export function EarningMethodForm({
               placeholder={t('subStep.earningNotConfigured')}
               showChosenDescription={false}
               testId="earning-method-field"
+              className="lg:max-w-none"
               options={[
                 // The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled: someone who
                 // opens the dropdown and thinks better of it must be able to leave the type unconfigured.
@@ -638,6 +639,7 @@ export function EarningMethodForm({
                 onValueChange={(v) => setMonthCredit(v as CreditOn)}
                 showChosenDescription={false}
                 testId="credit-on-month"
+                className="lg:max-w-none"
                 options={[
                   { value: 'start', label: t('subStep.monthStart'), description: t('subStep.monthStartHelp') },
                   { value: 'end', label: t('subStep.monthEnd'), description: t('subStep.monthEndHelp') },
@@ -659,6 +661,7 @@ export function EarningMethodForm({
                 onValueChange={(v) => setYearCredit(v as CreditOn)}
                 showChosenDescription={false}
                 testId={creditsOn ? 'credit-on-year' : undefined}
+                className="lg:max-w-none"
                 options={[
                   { value: 'start', label: t('subStep.yearStart'), description: t('subStep.yearStartHelp') },
                   { value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: refusal !== null },

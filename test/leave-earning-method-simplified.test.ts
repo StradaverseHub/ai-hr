@@ -810,7 +810,7 @@ describe('bc36c768 · setLeaveTypeRules is the ONLY path that can write an earni
     // Displayed as a SPAN rather than a read-only input: a disabled control still reads as a control, and
     // it would be a second element carrying the earning-method label — the "exactly one visible method
     // picker" invariant eee43966 pinned and this item must not quietly break.
-    expect(form).toContain('<span className={cn(inputCls, \'max-w-md bg-muted text-muted-foreground\')}>{storedMethod}</span>');
+    expect(form).toContain('<span className={cn(inputCls, \'max-w-md bg-muted text-muted-foreground lg:max-w-none\')}>{storedMethod}</span>');
     // 2e1666ba rev 4 — the picker is the shared DescribedSelect, which names its combobox from `label`; the read-only
     // branch's span sits under a Field with the same caption. Exactly one picker, and no second aria-label.
     expect((panelSrc.match(/<DescribedSelect\s+label=\{t\('subStep\.earningMethodLabel'\)\}/g) ?? []).length).toBe(1);

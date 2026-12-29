@@ -40,9 +40,9 @@ afterAll(async () => {
 
 const sectionsOf = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section')));
-/** The step marks inside the page's own panel, and the step the bar above it is on. */
+/** The step marks among the cards of the page's own panel, and the step the bar above them is on (it stands in the panel since 10581fd1). */
 const stepsOf = async (page: Page, panel: string) => ({
-  inside: await page.locator(`[data-tab-save-panel="${panel}"] [aria-current="step"]`).count(),
+  inside: await page.locator(`[data-tab-save-panel="${panel}"] [data-testid="leave-type-scroll-body"] [aria-current="step"]`).count(),
   bar: await page.locator('[data-testid="step-progress"] li:has([aria-current="step"])').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))),
 });
 const inOrder = (page: Page, ids: string[]) =>
@@ -95,6 +95,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'identity'), 'no step buttons inside Leave Type').toEqual({ inside: 0, bar: ['leaveTypes'] });
+  expect(await page.locator('[data-tab-save-panel="identity"] [data-testid="leave-type-scroll-body"]').count(), 'the cards were looked at').toBe(1);
   expect(await sectionsOf(page)).toEqual(['identity', 'approvers']);
   expect(await inOrder(page, ['step1-basic-info', 'step1-visual'])).toBe('ok');
   // e0a606e2 — "Keep this type's name from the AI" is no longer on the screen.

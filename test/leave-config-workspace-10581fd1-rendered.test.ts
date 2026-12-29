@@ -123,14 +123,21 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   await preview.start();
   const page = await context.newPage();
   page.setDefaultTimeout(90_000);
-  const checks: Record<string, unknown> = {}, errors: string[] = [];
+  const checks: Record<string, unknown> = {}, errors: string[] = [], endless = new Set<string>();
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 400)));
 
   const address = () => { const url = new URL(page.url()); return url.pathname + url.search; };
   const settled = async () => {
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    // What ends by itself has ended. What never ends, or follows the scroll and not the clock, is written down instead.
+    const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
+      const effect = a.effect as KeyframeEffect | null, target = effect?.target ?? null;
+      const ends = a.timeline instanceof DocumentTimeline && effect?.getComputedTiming().iterations !== Infinity;
+      return { ends, what: [(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty, target?.tagName.toLowerCase(), target?.getAttribute('data-testid') ?? target?.className?.toString().slice(0, 80), effect?.pseudoElement].filter(Boolean).join(' ') };
+    }));
+    await expect.poll(async () => (await running()).filter((a) => a.ends).map((a) => a.what), soon).toEqual([]);
+    for (const { what } of await running()) endless.add(`${new URL(page.url()).pathname}: ${what}`);
   };
   const arrived = async (part: string, what: string) => {
     await page.getByTestId(part).filter({ visible: true }).first().waitFor();
@@ -156,7 +163,16 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   const saveBar = page.getByTestId('tab-save-bar');
   const save = saveBar.getByRole('button', { name: en.admin.leave.save, exact: true });
   const discard = saveBar.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
-  const picture = (name: string) => page.screenshot({ path: join(evidence, `10581fd1-${name}.png`) });
+  /** The product opens dark; the pictures are light, as the approved ones, but for those that say so. */
+  const shade = (dark: boolean) => page.evaluate((on) => {
+    document.documentElement.classList.toggle('dark', on);
+    document.documentElement.style.colorScheme = on ? 'dark' : 'light';
+  }, dark);
+  const picture = async (name: string, dark = false) => {
+    await shade(dark);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: join(evidence, `10581fd1-${name}.png`) });
+  };
 
   // ── The same place on every step ─────────────────────────────────────────────────────────────────────────────────
   const cards: Record<string, number> = {};
@@ -185,11 +201,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         if (locale === 'en' && step === 'leaveTypes') cards[width] = await page.locator('[data-testid="leave-type-scroll-body"] [data-ui-card]').first().evaluate((el) => el.getBoundingClientRect().width);
         if (width === 1280 || (width === 375 && locale === 'en') || step === 'leaveTypes') await picture(`${step}-${width}-${locale}`);
         if (width === 1280 && locale === 'en') {
-          await page.evaluate(() => document.documentElement.classList.add('dark'));
-          await page.waitForTimeout(200);
+          await picture(`${step}-${width}-${locale}-dark`, true);
           expect((await frame(page)).buttons, `${where}, dark`).toEqual(places.buttons);
-          await picture(`${step}-${width}-${locale}-dark`);
-          await page.evaluate(() => document.documentElement.classList.remove('dark'));
         }
       }
     }
@@ -387,7 +400,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   expect(await page.getByTestId('leave-type-scroll-body').count()).toBe(0);
   await picture('duplicate');
 
-  writeFileSync(join(evidence, '10581fd1-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, errors }, null, 2));
+  console.info('LEAVE_CONFIG_WORKSPACE_ENDLESS ' + JSON.stringify([...endless]));
+  writeFileSync(join(evidence, '10581fd1-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, errors, endless: [...endless] }, null, 2));
   expect(errors, 'no error in the browser').toEqual([]);
   await page.close();
   await context.close();
