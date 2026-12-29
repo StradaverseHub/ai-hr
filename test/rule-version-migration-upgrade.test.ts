@@ -110,11 +110,14 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    return {value:original};
   })});
   // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained
-  // template, and only then compared without it.
+  // template, and only then compared without it. 11060 (86f2a191) appends the place in the ordered list of workflows: this account
+  // has an active assignment, so it is not converted by the migration, and its template has no code, place, company or condition.
   const withoutTemplateCc=(out:Record<string,unknown>)=>({...out,leave_approval_template:(out.leave_approval_template as {value:Record<string,unknown>}[]).map(({value})=>{
    expect(Object.hasOwn(value,'cc'),'leave_approval_template.cc added by the tail').toBe(true);
    expect(value.cc,'leave_approval_template.cc').toEqual([]);
-   const original={...value};delete original.cc;return {value:original};
+   expect({code:value.code,priority:value.priority,all_companies:value.all_companies,eligibility:value.eligibility},'leave_approval_template columns of 11060')
+    .toEqual({code:null,priority:null,all_companies:false,eligibility:{}});
+   const original={...value};for(const column of ['cc','code','priority','all_companies','eligibility'])delete original[column];return {value:original};
   })});
   // 10020 (2e1666ba rev 4) gives a leave type with no cycle of its own (year_cycle_override NULL) the one cycle every
   // company of its tenant uses: c2c for calendar, a2a for anniversary; a tenant with mixed cycles or no company keeps NULL.

@@ -8,10 +8,10 @@ import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { previewApprovalChain } from '@/core/leave';
 import { readEmployeePicks } from '@/packs/leave/service';
 import {
-  listApprovalTemplates,
   listEligibilityRuleScopes,
   listTemplateAssignments,
 } from '@/core/leave-approval-template';
+import { readLeaveWorkflowPage } from '@/core/leave-workflow-list';
 import { loadLeaveRuleTemplateUsage } from '@/core/leave-approval-rules';
 import { Badge, Button, Card, ErrorBanner, PageHeader, tableWrapCls, tbodyCls, thCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
@@ -30,6 +30,7 @@ import { ApprovalChainPreview, type ChainPreviewLabels } from '../../leave-appro
 import { approvalTemplateLabels } from './labels';
 import { choosingLeaveTypeWords, levelsSummary, namedInTemplates } from './page-data';
 import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, approvalTemplatesRoot } from './navigation';
+import { LeaveWorkflowListPage } from './workflow-list-page';
 
 /**
  * a6fe37fc — APPROVAL CHAINS (`/admin/leave-config/approval-chains`).
@@ -113,6 +114,12 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * itself by `../preview-note.tsx`; that component came off at the cutover and was deleted with it,
  * because a real screen telling the administrator it is a preview is worse than no note.)
  *
+ * ═══ 86f2a191 — IN AN ACCOUNT WHOSE ORDERED LIST DECIDES, NOTHING OF THE ABOVE IS DRAWN ═══
+ *
+ * There the page is ./workflow-list-page.tsx: one list of workflows in priority order, each saying who it applies to. Assignment
+ * Template, the read-only rules, the chain preview and Make organisation default are not there, because none of them decides any more.
+ * Which page it is depends on one row per account (leave_approval_workflow_order), never on a setting a person can flip.
+ *
  * SERVER COMPONENT, like the page it mirrors: the client islands receive only serialisable props
  * and server actions, and the read-out is server-rendered markup (test/server-client-boundary.test.ts).
  */
@@ -122,11 +129,16 @@ export default async function LeaveConfigApprovalChainsPage({
   searchParams: Promise<{ error?: string; previewEmployment?: string; previewLeaveType?: string }>;
 }) {
   const { s, scopeIds } = await scopedAdmin();
+  const { error, previewEmployment, previewLeaveType } = await searchParams;
+  /* 86f2a191 — an account whose ordered list decides gets the list. Everything below is the page of an account that has not been
+     converted yet: its assignments and its organisation default still send every application, so they stay visible until then. */
+  const workflows = await readLeaveWorkflowPage(s);
+  if (workflows.inUse) return <LeaveWorkflowListPage list={workflows} error={error} />;
+  const { templates } = workflows;
   const p = await getTranslations('leaveApprovalTemplates');
   const t = await getTranslations('leaveApproval');
   const tr = await getTranslations('admin.leaveConfigApprovalChains');
   const tc = await getTranslations('common');
-  const { error, previewEmployment, previewLeaveType } = await searchParams;
 
   const all = await listCompanies(s);
   const companies = all.filter((c) => scopeIds.includes(c.id));
@@ -142,8 +154,7 @@ export default async function LeaveConfigApprovalChainsPage({
     listEligibilityRuleScopes(s),
   ]);
 
-  const [templates, allAssignments, shared] = await Promise.all([
-    listApprovalTemplates(s),
+  const [allAssignments, shared] = await Promise.all([
     listTemplateAssignments(s),
     approvalTemplateLabels(),
   ]);

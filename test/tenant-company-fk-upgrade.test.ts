@@ -630,6 +630,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14350,version:'7',when:1795495010950,tag:'10950_leave_minimum_decides_durations',breakpoints:true},
  // 29 Dec 2026 (board 59c30760, 11050, PROVISIONAL) — Auto Email Address Generator: work_email_template and work_email_template_company (a template for all companies or for named ones, one active for each), work_email_setting (the switch, absent = off), app.work_email_shared_templates(uuid[]) for their rules, app.work_emails_taken(text[],uuid,uuid), which answers with taken addresses only, and two plain indexes on person and employee_draft (deferred on a large table). Nothing is switched on. Additive.
  {idx:14450,version:'7',when:1795495011050,tag:'11050_work_email_generator',breakpoints:true},
+ // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
+ {idx:14460,version:'7',when:1795495011060,tag:'11060_leave_workflow_order',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3877,6 +3879,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10540 (board a32e894e) adds DELETE: a rule version goes with its leave type, and only then (the deferred guard).
    'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 11060 (board 86f2a191): the order of the leave approval workflows, the companies of each, and which were ever used.
+   'leave_approval_workflow_order':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'leave_approval_template_company':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   'leave_workflow_use':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -4038,6 +4044,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['ended_at','ended_by','ended_kind'].map(col=>({rel:'employment_leave_benefit_date',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 11060 (board 86f2a191): of the order row only its version, and who moved it when, ever change.
+   ...['changed_at','changed_by','version'].map(col=>({rel:'leave_approval_workflow_order',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10710 (PR 718): what a super admin's correction may change.
    ...['csf_label','description','kpi_name','method','mid_year_target','position','unit','updated_at','weight','year_end_target'].map(col=>({rel:'onehr_kpi_line',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['education_10','experience_70','exposure_20','updated_at'].map(col=>({rel:'onehr_kpi_plan',col,acl:'{ai_hr_app=w/OWNER}'})),
@@ -4649,6 +4657,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
    {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
    {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   // 11060 (board 86f2a191): every session of the account reads the order; an administrator writes only a workflow whose companies are all theirs.
+   {table:"leave_approval_workflow_order",name:"leave_approval_workflow_order_read",cmd:"SELECT",role:"public",using:"tenant_id = app.current_tenant_id()",check:null},
+   {table:"leave_approval_workflow_order",name:"leave_approval_workflow_order_start",cmd:"INSERT",role:"public",using:null,check:"tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND (NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) OR (NOT EXISTS (SELECT 1 FROM public.leave_approval_template t WHERE t.tenant_id = app.current_tenant_id() AND t.active) AND NOT EXISTS (SELECT 1 FROM public.leave_approval_policy p WHERE p.tenant_id = app.current_tenant_id() AND p.active) AND NOT EXISTS (SELECT 1 FROM public.leave_approval_rule r WHERE r.tenant_id = app.current_tenant_id() AND r.superseded_at IS NULL)))"},
+   {table:"leave_approval_workflow_order",name:"leave_approval_workflow_order_change",cmd:"UPDATE",role:"public",using:"tenant_id = app.current_tenant_id() AND (SELECT app.is_admin())",check:"tenant_id = app.current_tenant_id() AND (SELECT app.is_admin())"},
+   {table:"leave_approval_template_company",name:"leave_approval_template_company_read",cmd:"SELECT",role:"public",using:"tenant_id = app.current_tenant_id()",check:null},
+   {table:"leave_approval_template_company",name:"leave_approval_template_company_add",cmd:"INSERT",role:"public",using:null,check:"tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND NOT EXISTS (SELECT 1 FROM public.leave_approval_template t WHERE t.id = leave_approval_template_company.template_id AND t.all_companies) AND NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company other WHERE other.template_id = leave_approval_template_company.template_id AND NOT (other.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
+   {table:"leave_approval_template_company",name:"leave_approval_template_company_remove",cmd:"DELETE",role:"public",using:"tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company other WHERE other.template_id = leave_approval_template_company.template_id AND NOT (other.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:null},
+   {table:"leave_workflow_use",name:"leave_workflow_use_read",cmd:"SELECT",role:"public",using:"tenant_id = app.current_tenant_id()",check:null},
+   {table:"leave_workflow_use",name:"leave_workflow_use_add",cmd:"INSERT",role:"public",using:null,check:"tenant_id = app.current_tenant_id()"},
+   {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_insert",cmd:"INSERT",role:"ai_hr_app",using:null,check:"NOT all_companies OR NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
+   {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_update",cmd:"UPDATE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END"},
+   {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_scope_delete",cmd:"DELETE",role:"ai_hr_app",using:"NOT EXISTS (SELECT 1 FROM public.leave_approval_workflow_order o WHERE o.tenant_id = app.current_tenant_id()) OR CASE WHEN all_companies THEN NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[]))) ELSE NOT EXISTS (SELECT 1 FROM public.leave_approval_template_company l WHERE l.template_id = leave_approval_template.id AND NOT (l.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))) END",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -5211,6 +5231,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'hiring_default_template', conname: 'hiring_default_template_company_tenant_fk', convalidated: true, action: 'a' },
    // 11050 (board 59c30760): the company a work email template names, its validated NO ACTION company/tenant key.
    { rel: 'work_email_template_company', conname: 'work_email_template_company_company_tenant_fk', convalidated: true, action: 'a' },
+   // 11060 (board 86f2a191): the companies of a leave approval workflow, the same validated NO ACTION company/tenant key.
+   { rel: 'leave_approval_template_company', conname: 'leave_approval_template_company_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

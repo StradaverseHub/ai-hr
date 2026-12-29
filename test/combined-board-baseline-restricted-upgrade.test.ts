@@ -420,6 +420,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14350,version:'7',when:1795495010950,tag:'10950_leave_minimum_decides_durations',breakpoints:true},
  // 29 Dec 2026 (board 59c30760, 11050, PROVISIONAL) — Auto Email Address Generator: work_email_template and work_email_template_company (a template for all companies or for named ones, one active for each), work_email_setting (the switch, absent = off), app.work_email_shared_templates(uuid[]) for their rules, app.work_emails_taken(text[],uuid,uuid), which answers with taken addresses only, and two plain indexes on person and employee_draft (deferred on a large table). Nothing is switched on. Additive.
  {idx:14450,version:'7',when:1795495011050,tag:'11050_work_email_generator',breakpoints:true},
+ // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
+ {idx:14460,version:'7',when:1795495011060,tag:'11060_leave_workflow_order',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -930,6 +932,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.domain_event':row=>row.event_type==='access-configuration.api-builder-administrators-granted'?['id','occurred_at','hash']:[],
     'public.notification_event_processing':row=>apiBuilderEvents.has(String(row.event_id))?['event_id']:[],
     'public.access_configuration':()=>['revision','updated_at'],
+    // 11060 (86f2a191) starts the order of an account that has nothing to convert, stamped with the time it ran.
+    'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

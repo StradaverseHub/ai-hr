@@ -79,6 +79,10 @@ export default defineConfig({
       'class-variance-authority',
       'clsx',
       'tailwind-merge',
+      // The dragging of the leave workflow list (board 86f2a191): one copy of the drag context for its three packages.
+      '@dnd-kit/core',
+      '@dnd-kit/sortable',
+      '@dnd-kit/utilities',
       'jszip',
       'pdf-lib',
       'pdfjs-dist',

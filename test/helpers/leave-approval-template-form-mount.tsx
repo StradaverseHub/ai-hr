@@ -10,7 +10,7 @@ import { render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '../../messages/en.json';
 import type { SaveTemplateResult } from '../../app/admin/leave-approval/template-manager';
-import { ApprovalTemplateForm, type TemplateFormLabels } from '../../app/admin/leave-config/approval-chains/template-form';
+import { ApprovalTemplateForm, type OrderedWorkflowForm, type TemplateFormLabels } from '../../app/admin/leave-config/approval-chains/template-form';
 import type { ApprovalCcLabels, ApprovalLevelLabels, ApprovalPreviewLabels } from '../../app/admin/leave-config/approval-chains/labels';
 import type { PreviewAction } from '../../app/admin/leave-config/approval-chains/template-preview';
 import type { SearchPeople } from '../../app/admin/leave-config/approval-chains/people';
@@ -102,6 +102,8 @@ export function mountTemplateForm(opts: {
   employees?: EmployeePick[];
   /** Another language than English. */
   language?: { locale: string; messages: Catalogue };
+  /** 86f2a191 — the form of a workflow of the ordered list. */
+  ordered?: OrderedWorkflowForm;
   /** What stands around the form, for a test that measures it. */
   frame?: (form: React.ReactNode) => React.ReactNode;
 } = {}) {
@@ -118,7 +120,7 @@ export function mountTemplateForm(opts: {
   const labels = opts.language ? labelsOf(opts.language.messages) : english, frame = opts.frame ?? ((form: React.ReactNode) => form);
   const names = JSON.stringify([opts.initial?.levels ?? [], opts.initial?.cc ?? []]);
   render(
-    <NextIntlClientProvider locale={opts.language?.locale ?? 'en'} messages={(opts.language?.messages ?? en) as never} onError={(e) => errors.push(String(e))}>
+    <NextIntlClientProvider locale={opts.language?.locale ?? 'en'} timeZone="Asia/Kuala_Lumpur" messages={(opts.language?.messages ?? en) as never} onError={(e) => errors.push(String(e))}>
       {frame(<ApprovalTemplateForm
         templateId={opts.templateId ?? null}
         initial={{ name: '', description: '', levels: ONE_LEVEL, cc: [], ...opts.initial }}
@@ -132,6 +134,7 @@ export function mountTemplateForm(opts: {
         saveAction={save}
         previewAction={preview}
         searchAction={search}
+        ordered={opts.ordered}
       />)}
     </NextIntlClientProvider>,
   );

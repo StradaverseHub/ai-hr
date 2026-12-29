@@ -613,6 +613,10 @@ export const leavePack: ModulePack = {
     { table: 'leave_cancellation_step', note: 'the approval chain a cancellation of approved leave walks, copied from the original request' },
     { table: 'leave_approval_policy', note: 'per-type/grade approval-chain policy (levels, escalation)' },
     { table: 'leave_approval_template', note: 'reusable approval-workflow templates + assignments' },
+    // 86f2a191 (migration 11060) — the workflows as one ordered list.
+    { table: 'leave_approval_template_company', note: 'the companies a workflow of the ordered list is for' },
+    { table: 'leave_approval_workflow_order', note: 'one row per account whose ordered list of workflows decides, with the version of its order' },
+    { table: 'leave_workflow_use', note: 'the workflows an application has followed, which are archived and never deleted' },
     { table: 'toil_policy', note: 'time-off-in-lieu policy: accrual basis, expiry action, eligibility' },
     { table: 'toil_request_member', note: 'cc6006e7: the employees HR ticked as the only ones who may ask for a replacement credit, per company policy' },
     { table: 'toil_accrual', note: 'per-employment TOIL accruals (active / taken / converted / lapsed)' },

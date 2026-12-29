@@ -1,5 +1,8 @@
 # Leave approval templates: one level enforced as written, CC, and full-page templates (board d2736b4c, part 1)
 
+> Amended 29 December 2026 by [the ordered list of workflows](2026-12-29-leave-approval-workflow-order.md) (board
+> 86f2a191): in an account that uses the list there is no organisation default and no assignment, and inactive is called archived.
+
 Date: 9 December 2026. Status: built on branch `claude/leave-approval-templates-d2736b4c`, migration
 `8970_leave_approval_cc`, not installed. The approved plan on item d2736b4c is the requirement; this is its part 1
 (part 2 moves template assignment to the leave type). This record grants no deployment authority.

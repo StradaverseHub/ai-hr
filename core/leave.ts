@@ -47,7 +47,9 @@ import {
 import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, isAskedTogether, placeApprovalSteps, superiorDepthOf, type ApprovalStepPlace } from '../lib/leave-approval-kinds';
 // bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
 import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
-import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
+import { LEAVE_WORKFLOW_ORDER_IN_USE } from './leave-approval-cutover';
+import { resolveLeaveRuleDecisionTx, subjectAsOf } from './leave-approval-rules';
+import { recordLeaveWorkflowUseTx, resolveLeaveWorkflowDecisionTx } from './leave-workflow-order';
 // ba72bef2 — the approval workflow a leave type chose for itself, asked before the assignments.
 import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-workflow';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
@@ -5607,8 +5609,8 @@ async function requestEmergencyLeave(
  * flag and the assigned template could disagree and the flag always won. The flag is gone (the column
  * survives, unread — no migration); the resolved chain decides, exactly as the assignment screen implies.
  *
- * Returns the chain as resolved (the workflow the leave type chose, ba72bef2; else `resolveApprovalChain` — most-specific
- * matching active rule, else the tenant-default template, else the built-in direct_manager → hr_admin fallback) TOGETHER with the
+ * Returns the chain as resolved (the workflow the leave type chose, ba72bef2; else the first workflow of the ordered list that covers
+ * the requester, 86f2a191; else the built-in direct_manager → hr_admin fallback) TOGETHER with the
  * requester's scoping attributes, so the one resolution serves both callers (the per-date-approval gate in
  * requestLeave and generateApprovalSteps below) and the two can never disagree about a request's shape.
  * Null only when the employment row is not visible.
@@ -5616,7 +5618,14 @@ async function requestEmergencyLeave(
 async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTypeId: string, days: number) {
   const subject = await readApprovalSubjectTx(tx, employmentId, leaveTypeId);
   if (!subject) return null;
-  const { companyId, gradeGroupId, ownWorkflow, ...attr } = subject;
+  const { companyId, gradeGroupId, ownWorkflow, orderInUse, hiredOn, terminatedOn, ...attr } = subject;
+  const employee = { companyId, gradeGroupId, ...attr, days };
+
+  // 86f2a191 — THE WORKFLOWS AS ONE LIST. The first one, from the top, that covers the employee, after the leave type's own choice
+  // (core/leave-workflow-order.ts). In an account that is not converted to the list yet, the lookups below decide as they did.
+  const listed = orderInUse
+    ? await resolveLeaveWorkflowDecisionTx(tx, { employmentId, employee, own: ownWorkflow, asOf: subjectAsOf(todayInKualaLumpur(), hiredOn, terminatedOn) })
+    : null;
 
   // ba72bef2 — THE LEAVE TYPE'S OWN WORKFLOW COMES FIRST, for an employee it covers. It was read with the requester above, so a
   // leave type without a choice costs no statement and falls through to exactly the lookup below. Everything that needs a
@@ -5633,18 +5642,20 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   // priority rules decide (tab 5): first rule that fits, then the organisation default, then the built-in chain.
   // Before that, `resolveLeaveRuleDecisionTx` answers null and leave_approval_policy routes exactly as before.
   const decision =
-    leaveTypeWorkflowDecision(ownWorkflow, { companyId, gradeGroupId, ...attr, days }) ??
+    listed?.decision ??
+    leaveTypeWorkflowDecision(ownWorkflow, employee) ??
     (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
     (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
   // fda51b37 — `chain` is the steps the request runs: a sequential level counts once per step it compiles to, so the
   // per-date gate never treats a one-level template that needs two decisions as a single-approver request.
-  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr };
+  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr, firstUseOf: listed?.firstUseOf ?? null };
 }
 
 /** The requester's company and current assignment, read together (d2736b4c: shared with the template
  *  preview, which resolves a draft chain for an employee without matching any rule). The optional grade
  *  group is unique per tenant and grade, so it does not multiply the requester's assignment rows.
- *  ba72bef2 — with the workflow the leave type chose, in the same statement; the preview of a draft has no leave type. */
+ *  ba72bef2 — with the workflow the leave type chose, in the same statement; the preview of a draft has no leave type.
+ *  86f2a191 — and with whether the workflows are one ordered list in this account. */
 async function readApprovalSubjectTx(tx: Tx, employmentId: string, leaveTypeId: string | null = null) {
   const [subject] = await tx
     .select({
@@ -5656,6 +5667,9 @@ async function readApprovalSubjectTx(tx: Tx, employmentId: string, leaveTypeId: 
       employmentType: assignment.employmentType,
       businessUnitId: department.businessUnitId,
       ownWorkflow: leaveTypeWorkflowSql(leaveTypeId),
+      orderInUse: LEAVE_WORKFLOW_ORDER_IN_USE,
+      hiredOn: employment.hiredOn,
+      terminatedOn: employment.terminatedOn,
     })
     .from(employment)
     .innerJoin(company, eq(company.id, employment.companyId))
@@ -5968,8 +5982,8 @@ async function resolveChainStepsTx(
 export type ApprovalChainPreview = {
   /** Every level of the RESOLVED template chain, in order, kept or dropped. */
   levels: ResolvedChainLevel[];
-  /** Where the chain came from: the leave type's own workflow, a scoped rule, the org-wide default template, or the built-in
-   *  fallback. */
+  /** Where the chain came from: the leave type's own workflow, a workflow of the ordered list, a scoped rule, the org-wide default
+   *  template, or the built-in fallback. */
   source: ApprovalDecisionSource;
   /** The winning rule's id when `source === 'rule'`. */
   ruleId: string | null;
@@ -6327,6 +6341,8 @@ async function prepareApprovalSteps(
     ? await resolveRequestApprovalChain(tx, employmentId, leaveTypeId, days)
     : preResolved;
   if (!resolved) return { steps: [], cc: [] };
+  // 86f2a191 — a workflow that has decided an application is archived when HR no longer wants it, never deleted.
+  if (resolved.firstUseOf) await recordLeaveWorkflowUseTx(tx, { tenantId, workflowId: resolved.firstUseOf });
   // d2736b4c — the CC people come from the SAME resolution as the steps, so they cannot disagree.
   const cc = await resolveRequestCcTx(tx, employmentId, resolved.decision);
   // The gate. Branching on the chain BEFORE the drop rules below is deliberate: a two-step template whose

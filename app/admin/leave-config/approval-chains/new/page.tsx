@@ -1,7 +1,7 @@
 import { scopedAdmin } from '@/lib/scope';
-import { getApprovalTemplate } from '@/core/leave-approval-template';
+import { readLeaveWorkflowDetail } from '@/core/leave-workflow-list';
 import { pageWideCls } from '@/components/ui';
-import { TemplateFormPage } from '../form-page';
+import { TemplateFormPage, WorkflowFormPage } from '../form-page';
 import { isTemplateId } from '../navigation';
 
 /** d2736b4c — Add approval template; `?copyFrom=<id>` opens it prefilled from that template (Copy). */
@@ -9,10 +9,12 @@ export default async function NewLeaveApprovalTemplatePage({ searchParams }: { s
   const { s } = await scopedAdmin();
   const { copyFrom } = await searchParams;
   // An unknown or unreadable source opens a blank form rather than an error: nothing has been saved yet.
-  const source = isTemplateId(copyFrom) ? await getApprovalTemplate(s, copyFrom) : null;
+  const detail = await readLeaveWorkflowDetail(s, isTemplateId(copyFrom) ? copyFrom : null);
   return (
     <div className={pageWideCls}>
-      <TemplateFormPage s={s} editing={null} source={source} />
+      {detail.inUse
+        ? <WorkflowFormPage s={s} detail={detail} editing={null} source={detail.workflow} />
+        : <TemplateFormPage s={s} editing={null} source={detail.template} />}
     </div>
   );
 }

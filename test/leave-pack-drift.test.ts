@@ -205,6 +205,14 @@ const BOUNDARIES = [
   // df384f3d: the leave reasons ticked for a leave type (migration 10930): what a save may store and what Leave Reasons may
   // switch off. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, core/read) are already on it.
   'core/leave-type-reasons',
+  // 86f2a191: the approval workflows as one ordered list: the resolver, the service of its pages, the values "Who it applies to" may
+  // hold, the conversion, and the fields both writers of a workflow share. BOTH lists, no allowlist entry: their importers outside
+  // the pack are its own routes and the operator form of the conversion.
+  'core/leave-workflow-order',
+  'core/leave-workflow-list',
+  'core/leave-workflow-values',
+  'core/leave-workflow-conversion',
+  'core/leave-approval-template-fields',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -266,6 +274,13 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-reasons.ts', // df384f3d: see the BOUNDARIES note above
+  'core/leave-workflow-order.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-list.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-values.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-conversion.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-approval-template-fields.ts', // 86f2a191: see the BOUNDARIES note above
+  // 86f2a191: the operator form of the conversion (per account, dry run unless told to apply), as the plan asks. Part of the feature.
+  'scripts/convert-leave-workflow-order.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',
