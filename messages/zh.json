@@ -2507,8 +2507,7 @@
         "gradeChanges": "通过个人资料 › 变动更改。",
         "dateLabel": "福利生效日期",
         "dateHint": {
-          "tick": "勾选方框后即可输入日期。",
-          "any": "可输入任何日期，包括集团入职日期之前的日期。"
+          "tick": "勾选方框后即可输入日期。"
         },
         "follow": "休假按此福利生效日期计算",
         "viewOnly": "只有可维护此员工的管理员才能更改。",
@@ -2528,7 +2527,6 @@
         "toCome": "今天适用 {kept} 额度表。自 {date} 起适用 {grade} 额度表。",
         "inUseNow": "目前使用",
         "afterSave": "保存后",
-        "ifYouTick": "如果勾选",
         "ifYouUntick": "如果取消勾选",
         "days": "<n>{days}</n> 天",
         "daysThen": "<n>{days}</n>，之后 <n>{then}</n> 天",
@@ -2555,9 +2553,9 @@
           "beforeJoining": "没有差别：该日期不晚于集团入职日期 {joined}，因此从第一天起已适用 {grade} 额度表。服务年数仍从集团入职日期起计算。",
           "earlierGradeNotRecorded": "此日期之前的职级未记录，因此不知道其额度表，不会有任何变化。"
         },
+        "enterDate": "输入日期即可查看差别。",
         "noComparison": "无法比较：请看下方信息。",
         "working": "正在计算休假天数…",
-        "notUsed": "方框未勾选，因此使用默认算法。",
         "inUse": "休假目前按此日期计算。没有需要保存的内容。",
         "inUseToCome": "已保存。{until} 及之前适用 {kept} 额度表，自 {date} 起自动适用 {grade} 额度表。",
         "leaveTypeYear": "{leaveType}（{year}）",
@@ -2568,6 +2566,13 @@
         "takenStays": "已休的假不会改变。",
         "noBalanceChange": "保存后今天的余额不变。",
         "notGivenYet": "今年有些假期尚未给予，届时将按此算法给予。",
+        "clearing": {
+          "start": "保存后，休假恢复按一般规则计算。",
+          "year": "{year} 年的{leaveType}从 <n>{before}</n> 天变为 <n>{after}</n> 天。",
+          "period": "{from} 至 {to} 休假年度的{leaveType}从 <n>{before}</n> 天变为 <n>{after}</n> 天。",
+          "balance": "剩余余额从 <n>{before}</n> 变为 <n>{after}</n>。",
+          "balanceOf": "{leaveType}：剩余余额从 <n>{before}</n> 变为 <n>{after}</n>。"
+        },
         "minimumUsed": "{list}按法定最低天数计算。",
         "notSplit": "原职级没有{list}的额度表，因此保持现状。",
         "frozen": "因休假折现已冻结，不作更改：{list}。",

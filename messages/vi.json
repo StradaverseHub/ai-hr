@@ -2507,8 +2507,7 @@
         "gradeChanges": "Thay đổi qua Hồ sơ › Biến động.",
         "dateLabel": "Ngày hiệu lực phúc lợi",
         "dateHint": {
-          "tick": "Đánh dấu vào ô để nhập ngày.",
-          "any": "Có thể nhập bất kỳ ngày nào, kể cả trước Ngày gia nhập tập đoàn."
+          "tick": "Đánh dấu vào ô để nhập ngày."
         },
         "follow": "Nghỉ phép theo ngày hiệu lực phúc lợi này",
         "viewOnly": "Chỉ quản trị viên được phép quản lý nhân viên này mới có thể thay đổi.",
@@ -2528,7 +2527,6 @@
         "toCome": "Hôm nay áp dụng bảng {kept}. Từ {date} áp dụng bảng {grade}.",
         "inUseNow": "Đang áp dụng",
         "afterSave": "Sau khi Lưu",
-        "ifYouTick": "Nếu đánh dấu",
         "ifYouUntick": "Nếu bỏ đánh dấu",
         "days": "<n>{days}</n> ngày",
         "daysThen": "<n>{days}</n>, sau đó <n>{then}</n> ngày",
@@ -2555,9 +2553,9 @@
           "beforeJoining": "Không khác biệt: ngày này trùng hoặc trước Ngày gia nhập tập đoàn, {joined}, nên bảng {grade} đã áp dụng từ ngày đầu tiên. Số năm công tác vẫn tính từ Ngày gia nhập tập đoàn.",
           "earlierGradeNotRecorded": "Cấp bậc trước ngày này chưa được ghi nhận nên không biết bảng của nó và không có gì thay đổi."
         },
+        "enterDate": "Nhập ngày để xem sự khác biệt.",
         "noComparison": "Không có so sánh: xem thông báo bên dưới.",
         "working": "Đang tính số ngày nghỉ phép…",
-        "notUsed": "Ô không được đánh dấu nên dùng cách mặc định.",
         "inUse": "Nghỉ phép hiện theo ngày này. Không có gì cần lưu.",
         "inUseToCome": "Đã lưu. Bảng {kept} áp dụng đến hết {until}. Từ {date}, bảng {grade} tự động áp dụng.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2568,6 +2566,13 @@
         "takenStays": "Ngày nghỉ đã dùng không thay đổi.",
         "noBalanceChange": "Khi lưu, hôm nay không có số dư nào thay đổi.",
         "notGivenYet": "Một số ngày nghỉ của năm nay chưa được cấp. Chúng sẽ được cấp theo cách này.",
+        "clearing": {
+          "start": "Khi lưu, nghỉ phép trở về quy tắc thông thường.",
+          "year": "{leaveType} năm {year} thay đổi từ <n>{before}</n> thành <n>{after}</n> ngày.",
+          "period": "{leaveType} của năm nghỉ phép {from} đến {to} thay đổi từ <n>{before}</n> thành <n>{after}</n> ngày.",
+          "balance": "Số dư còn lại thay đổi từ <n>{before}</n> thành <n>{after}</n>.",
+          "balanceOf": "{leaveType}: số dư còn lại thay đổi từ <n>{before}</n> thành <n>{after}</n>."
+        },
         "minimumUsed": "Mức tối thiểu theo luật được dùng cho {list}.",
         "notSplit": "Cấp bậc trước không có bảng cho {list} nên giữ nguyên như hôm nay.",
         "frozen": "Đã khóa để quy đổi ngày nghỉ thành tiền nên không thay đổi: {list}.",
