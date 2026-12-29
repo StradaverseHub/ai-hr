@@ -8379,7 +8379,7 @@
       "leaversHint": "Số tiền đề xuất chi trả số ngày phép năm chưa dùng. Đây chỉ là thông tin tư vấn. Nếu bạn chọn chi trả, hãy thêm số tiền bằng khoản lương được hiển thị.",
       "colEmployee": "Nhân viên",
       "colLastDay": "Ngày cuối",
-      "colUnusedAnnual": "Phép năm chưa dùng",
+      "colAnnualBalance": "Số dư phép năm",
       "colOrpPerDay": "Mỗi ngày",
       "colSuggestedInLieu": "Số tiền đề xuất",
       "colPayItemToUse": "Khoản lương cần dùng",
@@ -14506,8 +14506,6 @@
       "payrollImpactSectionTitle": "Ảnh hưởng lương",
       "affectsPayrollDeductionLabel": "Ảnh hưởng đến khấu trừ lương",
       "affectsPayrollDeductionHelp": "Được đặt tự động: nghỉ không lương làm giảm lương, các loại nghỉ có lương thì không. Mục này phản ánh loại nghỉ có được trả lương hay không và không thể chỉnh sửa tại đây.",
-      "sendToPayrollLabel": "Gửi đến mô-đun bảng lương",
-      "sendToPayrollHelp": "Gửi thông báo cho bảng lương khi nghỉ phép loại này được duyệt. Không bao giờ đặt số tiền.",
       "unpaidLeaveTitle": "Nghỉ không lương",
       "unpaidLeaveLabel": "Nghỉ không lương: bảng lương trừ số ngày nghỉ vào lương",
       "unpaidLeaveHelp": "Đánh dấu: bảng lương tính số ngày nghỉ là không lương và trừ vào lương trước khi tính EPF, SOCSO, EIS và PCB. Không đánh dấu: lương vẫn trả như bình thường. Đây là thiết lập Có lương của loại nghỉ phép này, trước đây nằm ở Thông tin cơ bản; áp dụng cho nghỉ phép từ nay về sau.",
@@ -14632,7 +14630,6 @@
       "bandColCarryExpiry": "Hết hạn chuyển tiếp (Th/Ng)",
       "bandColMaxBalance": "Số ngày số dư tối đa",
       "bandAddPlus": "+",
-      "payrollPerTypeTitle": "Ảnh hưởng lương theo loại nghỉ phép",
       "typeMasterConfigHint": "Chỉnh sửa toàn bộ cấu hình của loại nghỉ phép trong tab Quyền lợi.",
       "essView": {
         "sectionTitle": "Cấu hình hiển thị nghỉ phép cho nhân viên",
@@ -18010,9 +18007,9 @@
           "negative": "Phép âm"
         },
         "hint": {
-          "encashment": "Cho số ngày chưa dùng. Chỉ các khoản thu nhập.",
-          "overtaken": "Phép đã nghỉ vượt quá số đã tích lũy. Bảng lương chưa sử dụng.",
-          "negative": "Cho số dư dưới 0. Chỉ các khoản khấu trừ."
+          "encashment": "Cho số ngày đã tích lũy nhưng chưa nghỉ. Chỉ các khoản thu nhập.",
+          "overtaken": "Cho số ngày nghỉ vượt quá số nhân viên đã tích lũy. Chỉ các khoản khấu trừ.",
+          "negative": "Cho số dư xuống dưới 0, ví dụ -2.0 ngày. Chỉ các khoản khấu trừ. Bảng lương không tự khấu trừ."
         },
         "choose": "Chọn khoản lương",
         "search": "Tìm khoản lương",
@@ -18021,6 +18018,11 @@
         "inactive": "{item} không còn hoạt động trong Bảng lương. Chọn khoản lương khác cho {use}.",
         "notUsable": "Không thể dùng khoản lương đó cho {use}. Hãy chọn một khoản trong danh sách.",
         "annualOnly": "Các khoản lương này chỉ được đặt ở Nghỉ phép năm.",
+        "negativeTitle": "Số dư âm",
+        "negativeNotAllowed": "Loại nghỉ phép này không cho phép số dư âm.",
+        "negativeNoBalance": "Loại nghỉ phép này không có số dư nào có thể xuống dưới 0.",
+        "notNeeded": "Không cần",
+        "openLeavePolicy": "Mở Chính sách nghỉ phép",
         "noEarnings": "Chưa có khoản thu nhập nào. Hãy thêm một khoản trong Bảng lương trước.",
         "noDeductions": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Bảng lương trước."
       }

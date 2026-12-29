@@ -1,19 +1,22 @@
 'use client';
 /**
- * d5444f97 — THE PAY ITEMS ON THE PAYROLL IMPACT TAB, two cards of the tab's one Save:
+ * d5444f97 — THE PAY ITEMS ON THE PAYROLL IMPACT TAB, three cards of the tab's one Save:
  *
- *   · Unpaid Leave: the "Unpaid leave" box with the deduction pay item its deduction is shown under. Ticked, it needs one
- *     (D2). Not ticked, the pay item is greyed out in its place, and stays as saved.
- *   · When an employee resigns, on Annual Leave only (D1): Leave Encashment, Overtaken Leave and Negative Leave. Once one of
- *     them is changed all three are needed (D3); a section never filled in holds nothing else on the tab back.
+ *   · Unpaid Leave: the "Unpaid leave" box with the deduction pay item its deduction is shown under. Ticked, it needs
+ *     one. Not ticked, the pay item is greyed out in its place, and stays as saved.
+ *   · When an employee resigns, on Annual Leave only: Leave Encashment and Overtaken Leave. Once one of them is changed both
+ *     are needed; a section never filled in holds nothing else on the tab back.
+ *   · Negative balance: Negative Leave, optional, on a leave type that allows a negative balance. On any other it is greyed out
+ *     in its place with the reason, and one saved before stays as it is.
  *
  * Every list is searched by name and code and offers only what the server accepts for that use
  * (core/leave-unpaid-pay-item.ts, which checks again). A saved pay item that was switched off since is named and marked, and
- * has to be replaced when its card is next saved. Nothing is filled in for HR, and nothing here changes an amount.
+ * has to be replaced (or, where it is optional, cleared) when its card is next saved. Nothing is filled in for HR, and nothing here changes an amount.
  *
  * The page holds still: a message is drawn under its field, and its line stays until the tab is saved or discarded.
  */
 import { useId, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { inputCls } from '@/components/ui';
@@ -42,6 +45,8 @@ function PayItemField({
   onChange,
   asked,
   disabled = false,
+  optional = false,
+  notNeeded = null,
 }: {
   id: string;
   use: LeavePayItemUse;
@@ -57,6 +62,10 @@ function PayItemField({
   /** Save asked for this field since it was last saved: its message shows while it holds, and its line stays. */
   asked: boolean;
   disabled?: boolean;
+  /** It may be left empty: no asterisk, and an empty choice is no problem. */
+  optional?: boolean;
+  /** Why this leave type needs none. The field is greyed out and says so in place of the hint. */
+  notNeeded?: ReactNode;
 }) {
   const t = useTranslations('admin.leaveConfigTypes.payrollItems');
   const tChoice = useTranslations('common.choiceSelect');
@@ -64,16 +73,17 @@ function PayItemField({
   if (saved && !choices.some((item) => item.id === saved.id)) {
     options.unshift({ value: saved.id, label: saved.active ? labelOf(saved) : t('inactiveOption', { item: labelOf(saved) }), disabled: true });
   }
-  const problem = disabled ? null : problemOf(value, saved);
-  const switchedOff = saved !== null && !saved.active;
+  const greyed = disabled || notNeeded !== null;
+  const problem = greyed || (optional && value === '') ? null : problemOf(value, saved);
+  const switchedOff = notNeeded === null && saved !== null && !saved.active;
   const said = problem === 'inactive' || (asked && problem === 'required') ? problem : null;
   const message = said === 'inactive' && saved ? t('inactive', { item: labelOf(saved), use: t(`use.${use}`) }) : t('chooseFor', { use: t(`use.${use}`) });
   const refused = asked && said !== null;
   return (
     <div className="max-w-md" data-testid={`pay-item-${use}`}>
-      <label htmlFor={id} className={cn('mb-1 block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
+      <label htmlFor={id} className={cn('mb-1 block text-sm font-medium', greyed ? 'text-muted-foreground' : 'text-foreground')}>
         {label}
-        <RequiredMark />
+        {optional ? null : <RequiredMark />}
       </label>
       <Combobox
         id={id}
@@ -81,13 +91,13 @@ function PayItemField({
         controlled
         value={value}
         options={options}
-        placeholder={t('choose')}
+        placeholder={notNeeded === null ? t('choose') : t('notNeeded')}
         searchPlaceholder={t('search')}
         noResultsLabel={tChoice('noResults')}
         legacySuffix=""
-        disabled={disabled}
+        disabled={greyed}
         // The scroll margin: reached with the Tab key, the field stops above the save bar that is drawn over the tab's end.
-        className={cn(inputCls, 'w-full scroll-mb-36', disabled && 'opacity-60', refused && 'border-destructive')}
+        className={cn(inputCls, 'w-full scroll-mb-36', greyed && 'opacity-60', refused && 'border-destructive')}
         onValueChange={onChange}
         aria-invalid={refused || undefined}
         aria-describedby={said ? `${id}-problem ${id}-hint` : `${id}-hint`}
@@ -103,7 +113,7 @@ function PayItemField({
         </p>
       ) : null}
       <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
-        {choices.length === 0 ? noChoices : hint}
+        {notNeeded ?? (choices.length === 0 ? noChoices : hint)}
       </p>
     </div>
   );
@@ -136,7 +146,7 @@ export function UnpaidLeaveCard({
       action={action}
       check={(changed) => {
         const problem = unpaid ? problemOf(chosen, saved) : null;
-        // D2: a leave type marked as unpaid without a pay item holds the tab. One switched off since waits for this card's
+        // A leave type marked as unpaid without a pay item holds the tab. One switched off since waits for this card's
         // own next save.
         if (problem === null || (!changed && problem === 'inactive')) return null;
         setAsked(true);
@@ -176,12 +186,10 @@ export function ResignationPayItemsCard({
   const fields: { use: ResignationPayItem; name: string; choices: LeavePayItemChoice[]; noChoices: string }[] = [
     { use: 'encashment', name: 'encashmentPayItemId', choices: payItems.earnings, noChoices: t('noEarnings') },
     { use: 'overtaken', name: 'overtakenPayItemId', choices: payItems.deductions, noChoices: t('noDeductions') },
-    { use: 'negative', name: 'negativePayItemId', choices: payItems.deductions, noChoices: t('noDeductions') },
   ];
   const [chosen, setChosen] = useState<Record<ResignationPayItem, string>>({
     encashment: payItems.saved.encashment?.id ?? '',
     overtaken: payItems.saved.overtaken?.id ?? '',
-    negative: payItems.saved.negative?.id ?? '',
   });
   const [asked, setAsked] = useState<ReadonlySet<ResignationPayItem>>(new Set());
   return (
@@ -216,6 +224,62 @@ export function ResignationPayItemsCard({
             asked={asked.has(use)}
           />
         ))}
+      </TabCardForm>
+    </div>
+  );
+}
+
+/** Why a leave type needs no pay item for a negative balance. `policyHref`: where HR allows one, when Leave Policy has that
+ *  setting for this leave type. */
+export type NegativeBalanceNotNeeded = { because: 'notAllowed' | 'noBalance'; policyHref: string | null };
+
+/** "Negative balance": on every leave type, and greyed out with the reason where the balance cannot drop below zero. */
+export function NegativeBalancePayItemCard({
+  payItems,
+  notNeeded,
+  action,
+}: {
+  payItems: LeaveTypePayItems;
+  notNeeded: NegativeBalanceNotNeeded | null;
+  action: (formData: FormData) => void | Promise<void>;
+}) {
+  const t = useTranslations('admin.leaveConfigTypes.payrollItems');
+  const id = `${useId()}-negative`;
+  const saved = payItems.saved.negative;
+  const [chosen, setChosen] = useState(saved?.id ?? '');
+  return (
+    <div data-testid="payroll-negative-section" className="space-y-1.5">
+      <h3 className="text-sm font-medium text-foreground">{t('negativeTitle')}</h3>
+      <TabCardForm kind="negativePayItem" action={action} className="rounded-lg bg-background p-3">
+        <PayItemField
+          id={id}
+          use="negative"
+          name="negativePayItemId"
+          label={t('use.negative')}
+          hint={t('hint.negative')}
+          choices={payItems.deductions}
+          noChoices={t('noDeductions')}
+          saved={saved}
+          value={chosen}
+          onChange={setChosen}
+          asked={false}
+          optional
+          notNeeded={
+            notNeeded && (
+              <>
+                {t(notNeeded.because === 'noBalance' ? 'negativeNoBalance' : 'negativeNotAllowed')}
+                {notNeeded.policyHref ? (
+                  <>
+                    {' '}
+                    <Link href={notNeeded.policyHref} className="font-medium text-primary underline-offset-4 hover:underline">
+                      {t('openLeavePolicy')}
+                    </Link>
+                  </>
+                ) : null}
+              </>
+            )
+          }
+        />
       </TabCardForm>
     </div>
   );

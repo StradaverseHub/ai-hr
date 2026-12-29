@@ -145,8 +145,6 @@ export function outsideDateRange(dates: readonly string[]): { startDate: string;
   return { startDate: sorted[0]!, endDate: sorted[sorted.length - 1]! };
 }
 
-/** Whether this transaction is deciding for somebody who cannot see the employee, in their own right or as a stand-in. */
-export const decidesUnseenEmployee = (tx: Tx): boolean => turns.has(tx);
 /** Whether it is deciding for a stand-in, whose decision is recorded as one whatever other role they hold. */
 export const inStandInTurn = (tx: Tx): boolean => turns.get(tx) === 'stand_in';
 

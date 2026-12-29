@@ -7598,7 +7598,7 @@
       "leaversHint": "The suggested amount pays out unused annual leave. It is advisory only. Add it with the pay item shown if you choose to pay it.",
       "colEmployee": "Employee",
       "colLastDay": "Last day",
-      "colUnusedAnnual": "Unused annual leave",
+      "colAnnualBalance": "Annual leave balance",
       "colOrpPerDay": "Per day",
       "colSuggestedInLieu": "Suggested amount",
       "colPayItemToUse": "Pay item to use",
@@ -14506,8 +14506,6 @@
       "payrollImpactSectionTitle": "Payroll impact",
       "affectsPayrollDeductionLabel": "Affects payroll deduction",
       "affectsPayrollDeductionHelp": "Set automatically: unpaid leave types reduce pay, paid types do not. This reflects whether the type is paid and cannot be edited here.",
-      "sendToPayrollLabel": "Send to payroll module",
-      "sendToPayrollHelp": "Sends payroll a notice when leave of this type is approved. It never sets an amount.",
       "unpaidLeaveTitle": "Unpaid leave",
       "unpaidLeaveLabel": "Unpaid leave: payroll deducts the days taken from pay",
       "unpaidLeaveHelp": "Ticked: payroll counts the days taken as unpaid and deducts them from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. This is the leave type's Paid setting, which used to be on Basic Information; it applies to leave from now on.",
@@ -14632,7 +14630,6 @@
       "bandColCarryExpiry": "Carry-forward expiry (M/D)",
       "bandColMaxBalance": "Maximum balance days",
       "bandAddPlus": "+",
-      "payrollPerTypeTitle": "Payroll impact by leave type",
       "typeMasterConfigHint": "Edit a leave type's full configuration on the Entitlements tab.",
       "essView": {
         "sectionTitle": "Employee Leave View Configuration",
@@ -18010,9 +18007,9 @@
           "negative": "Negative Leave"
         },
         "hint": {
-          "encashment": "For unused days. Earning pay items only.",
-          "overtaken": "Leave taken beyond what was earned. Not used by payroll yet.",
-          "negative": "For a balance below zero. Deduction pay items only."
+          "encashment": "For days earned but not taken. Earning pay items only.",
+          "overtaken": "For days taken beyond what the employee has earned. Deduction pay items only.",
+          "negative": "For a balance that drops below zero, for example -2.0 days. Deduction pay items only. Payroll does not deduct it by itself."
         },
         "choose": "Choose a pay item",
         "search": "Search pay items",
@@ -18021,6 +18018,11 @@
         "inactive": "{item} is inactive in Payroll. Choose another pay item for {use}.",
         "notUsable": "That pay item cannot be used for {use}. Choose one from the list.",
         "annualOnly": "These pay items are set on Annual Leave only.",
+        "negativeTitle": "Negative balance",
+        "negativeNotAllowed": "This leave type does not allow a negative balance.",
+        "negativeNoBalance": "This leave type has no balance that could drop below zero.",
+        "notNeeded": "Not needed",
+        "openLeavePolicy": "Open Leave Policy",
         "noEarnings": "There are no earning pay items yet. Add one in Payroll first.",
         "noDeductions": "There are no deduction pay items yet. Add one in Payroll first."
       }

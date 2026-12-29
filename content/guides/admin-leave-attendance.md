@@ -183,9 +183,12 @@ Check schedules and attendance records when leave deductions look surprising. Ap
 Open a leave type from the list of [leave types](/admin/leave-config/types) and go to its last step, Payroll Impact. The lists offer only active pay items of the right kind, and you can search them by name or code.
 
 - **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change. A leave type whose Entitlement Type is No Balance is always marked as unpaid here.
-- **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for unused days), Overtaken Leave (a deduction pay item, for leave taken beyond what was earned) and Negative Leave (a deduction pay item, for a balance below zero). Once you change one of them, all three are needed before you can save. You may choose the same pay item twice.
+- **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for days earned but not taken) and Overtaken Leave (a deduction pay item, for days taken beyond what the employee has earned). Once you change one of them, both are needed before you can save.
+- **Negative balance** is for a leave type that allows a negative balance. Choose Negative Leave (a deduction pay item, for a balance that drops below zero, for example -2.0 days), or leave it empty. On any other leave type the box is greyed out; you allow a negative balance on the Leave Policy step. The choice is saved and shown, but payroll does not use it yet.
 
-On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Negative Leave when the balance is below zero. Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself. Overtaken Leave is saved but payroll does not use it yet.
+On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Overtaken Leave when more days were taken than earned (the balance is below zero). Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself.
+
+If a company gives the whole year's days on the first day of the year, the list does not reduce them to the last working day. Days taken too early do not show there, so check them yourself.
 
 If a pay item is switched off in Payroll later, both pages say so. Choose another one on Payroll Impact.
 

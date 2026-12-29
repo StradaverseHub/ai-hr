@@ -112,7 +112,8 @@ Owner-approved plan, screens only (no figure changes, no migration):
   Every sub-form keeps its own marker; only changed cards are sent.
 - Description and Paid left the details card. `identity=1` no longer forwards `paid`, and forwards `description` only
   when the form carries it (saved descriptions are kept). Paid is the Payroll Impact tab's "Unpaid leave" on its own
-  card with a new `paidSetting=1` marker (`paid = unpaid !== 'on'`), beside the unchanged `payrollImpact=1` card. Paid
+  card with a new `paidSetting=1` marker (`paid = unpaid !== 'on'`), beside the unchanged `payrollImpact=1` card (removed
+  on 29 December 2026, board d5444f97: 2026-12-21-entitlement-table-carry-forward.md). Paid
   still drives unpaid-day counting in payroll (core/payroll.ts `unpaidDaysByEmployment`).
 - Application Timing lost the two custom message boxes (backdating, advance notice). The submit and edit guards pass no
   custom text to `LeaveBackdatingNotAllowedError` / `LeaveAdvanceNoticeRequiredError`, so employees see the standard

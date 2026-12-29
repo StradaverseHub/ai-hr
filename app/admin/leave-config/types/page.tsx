@@ -73,11 +73,9 @@ import {
  *
  * WHAT IS DIFFERENT, and it is the whole item: the four steps and six sub-steps of the old panel are
  * FIVE TABS in the order the decisions are made — what the leave type is · who is eligible · what they
- * are entitled to · how it is applied for · who approves it (IA §2). Two settings move onto the type
- * because that is what they are: *Send to payroll module* from Payroll impact (tab 1) and *Per-date
- * approval* from General setting (tab 5). Both were editable in two places through Rounds 2–4, which was
- * the deliberate price of "something works at every point"; the cutover closes that window — *Per-date
- * approval* with this commit, *Send to payroll module* with Payroll impact's own.
+ * are entitled to · how it is applied for · who approves it (IA §2). *Per-date approval* moved onto the type
+ * from General setting, because that is what it is. (*Send to payroll module* moved with it, and is gone since
+ * d5444f97: nothing read the notice it sent.)
  *
  * a32e894e revision 4 — TWO SCREENS, ONE ADDRESS. Without a leave type in the address this page is the LIST
  * (leave-type-list-screen.tsx), and nothing of the tabs is read. `?leaveType=<id>` is that leave type's own screen, on
@@ -363,7 +361,6 @@ export default async function LeaveConfigTypesPage({
     cancelNoticeDays: lt.cancelNoticeDays ?? 0,
     cancelAutoApprove: lt.cancelAutoApprove ?? false,
     cancelNotify: lt.cancelNotify ?? false,
-    sendToPayroll: lt.sendToPayroll ?? false,
     rules: {
       accrualMethod: lt.accrualMethod ?? null,
       accrualDay: lt.accrualDay ?? null,
