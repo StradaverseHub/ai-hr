@@ -135,7 +135,7 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
                   <option value="many">{t('manyCompanies')}</option>
                 </select>
               </Field>
-              <div className="mt-2 min-h-15" data-work-email-companies={assignment}>
+              <div className="mt-2 min-h-17 sm:min-h-15" data-work-email-companies={assignment}>
                 {assignment === 'all' ? (
                   <p className="text-xs leading-5 text-muted-foreground">{t('allCompaniesHint')}</p>
                 ) : assignment === 'one' ? (
