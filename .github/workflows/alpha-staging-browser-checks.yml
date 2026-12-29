@@ -171,7 +171,9 @@ jobs:
         env: {HOME: /root}
       - name: Complete original browser unit in pinned image
         if: ${{ (inputs.probe_scope == 'browser-image-suite' || inputs.probe_scope == 'browser-image-suite-firefox') }}
-        run: node ../automation/.github/ci/run-unit.mjs "browser-$ENGINE" "$RUNNER_TEMP/aihr-ci"
+        run: |
+          (while true; do echo "MEMSAMPLE $(date -u +%T) $(awk '/MemTotal|MemAvailable|SwapFree/{printf "%s%d ",$1,$2/1024}' /proc/meminfo) $(ps -eo rss,comm --sort=-rss | sed -n 2,5p | awk '{printf "%s:%d ",$2,$1/1024}')"; sleep 10; done) &
+          node ../automation/.github/ci/run-unit.mjs "browser-$ENGINE" "$RUNNER_TEMP/aihr-ci"
         env: {HOME: /root}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ always() && (inputs.probe_scope == 'browser-image-suite' || inputs.probe_scope == 'browser-image-suite-firefox') }}
