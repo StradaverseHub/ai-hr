@@ -9,7 +9,7 @@ const postgres = fileURLToPath(new URL('./postgres.sh', import.meta.url));
 import {capturePostgresEvidence,validatePostgresEvidence,postgresProfileFromEnv} from './postgres-evidence.mjs';
 import {hostHealth} from './host-health.mjs';
 import {createPlan,hash} from './plan.mjs';
-import {DB_BATCH_FILES} from './manifest.mjs';
+import {BROWSER_BATCH_FILES,DB_BATCH_FILES} from './manifest.mjs';
 import {validatePdfSetupProof} from './pdf-tools.mjs';
 
 // Frozen full-CI handshake v1. Diagnostic setup receipt only; never installation/release authority.
@@ -152,7 +152,7 @@ try {
   writeFileSync(join(dir, `health-before-${id}.json`), JSON.stringify(report.healthBefore,null,2)+'\n', {flag:'wx'});
   if (!report.healthBefore.ok) throw Error('Runner disk headroom too low: '+JSON.stringify(report.healthBefore));
   if(unit.kind==='db')assert.deepEqual(postgresProfileFromEnv(process.env),plan.execution.postgres,'Full CI requires the exact versioned PostgreSQL execution profile');
-  const batchSize = unit.kind === 'db' ? DB_BATCH_FILES : Math.max(1, unit.files.length);
+  const batchSize = unit.kind === 'db' ? DB_BATCH_FILES : unit.kind === 'browser' ? BROWSER_BATCH_FILES : Math.max(1, unit.files.length);
   for (let offset = 0; offset < unit.files.length; offset += batchSize) {
     const files = unit.files.slice(offset, offset + batchSize), path = join(dir, `${id}-batch-${offset}.json`);
     let rolePrerequisites=null;
