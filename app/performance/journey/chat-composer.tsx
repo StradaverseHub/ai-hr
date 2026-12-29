@@ -23,7 +23,7 @@ export function ChatComposer({ value, onChange, onSend, label, sendLabel, id, pl
     if (value && field.scrollHeight) field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
   }, [value]);
   return (
-    <form data-composer onSubmit={(e) => { e.preventDefault(); onSend(); }} className={`relative mx-3.5 mb-3.5 mt-2 flex shrink-0 items-end gap-2 rounded-xl border border-border bg-card py-1.5 pl-2 pr-1.5 shadow-md ${className}`}>
+    <form data-composer onSubmit={(e) => { e.preventDefault(); onSend(); }} className={`relative mx-3.5 mb-3.5 mt-2 flex shrink-0 max-lg:ml-12 max-sm:mb-1.5 max-sm:mr-2 items-end gap-2 rounded-xl border border-border bg-card py-1.5 pl-2 pr-1.5 shadow-md ${className}`}>
       {before}
       <textarea ref={box} id={id} rows={1} value={value} disabled={disabled} aria-label={label} placeholder={placeholder} maxLength={2500}
         onChange={(e) => onChange(e.target.value)}

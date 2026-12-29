@@ -58,7 +58,7 @@ export function JourneyTabs({ tabs, module, stage, department, names, href, step
       {right}
     </div>;
     return <div key={tab.module} className={`${box} ${active} gap-x-3`}>
-      <Link href={href(tab.module, tab.stage)} title={tip} aria-current="page" className="flex min-h-10 items-center gap-2 text-[1rem] font-bold text-primary"><Icon size={16} aria-hidden />{full}</Link>
+      <Link href={href(tab.module, tab.stage)} title={tip} aria-current="page" aria-label={full} className="flex min-h-10 items-center gap-2 text-[1rem] font-bold text-primary"><Icon size={16} aria-hidden /><span className="sm:hidden">{code}</span><span className="max-sm:hidden">{full}</span></Link>
       {right}
     </div>;
   })}</nav>;

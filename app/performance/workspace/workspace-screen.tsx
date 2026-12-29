@@ -102,7 +102,7 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
   review:review&&selected.module==='pm'?{buOnly:review.kpis.length>0&&review.kpis.every(k=>!!k.hrOwned),answered:stepProgress.answered,total:stepProgress.total,remark:stepProgress.remark,submitted:review.resultsSubmitted,nextKpi:navigation.find(n=>n.id.startsWith('kpi-')&&!n.done)?.title}:null,
   hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own?'':'#review-assistant-message'}):null;
  const greeted=greeting?.lines.length&&!own?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
- return <JourneyProgressProvider key={own?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3">
+ return <JourneyProgressProvider key={own?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3 max-sm:-mx-2">
   <h1 className="sr-only">{t('workspace.title')}</h1>
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
@@ -119,6 +119,6 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
    </div>}
   </>}
   {personalRecord&&<RecordDrawer title={t('workspace.record')} closeLabel={t('personalRecord.close')} returnTo={href({stage:module},selected)}><PersonalRecord v={personalRecord} tab={query.recordTab} baseHref={href({stage:'record'},selected)}/></RecordDrawer>}
-  <Link href="/" title={t('workspace.dashboard')} aria-label={t('workspace.dashboard')} className="fixed bottom-2.5 left-2.5 z-20 inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-sm"><span aria-hidden="true">←</span></Link>
+  <Link href="/" title={t('workspace.dashboard')} aria-label={t('workspace.dashboard')} className="fixed bottom-2.5 left-2.5 z-20 max-sm:bottom-4 inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-sm"><span aria-hidden="true">←</span></Link>
  </div></JourneyProgressProvider>;
 }

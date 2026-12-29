@@ -143,7 +143,7 @@ function Bezel({ side, disabled, onClick }: { side: 'Previous' | 'Next'; disable
   const Icon = side === 'Previous' ? ChevronLeft : ChevronRight;
   return (
     <button type="button" aria-label={side} disabled={disabled} onClick={onClick}
-      className={`flex w-[22px] flex-none items-center justify-center bg-muted text-muted-foreground enabled:hover:text-primary disabled:opacity-40 ${side === 'Previous' ? 'border-r' : 'border-l'} border-border`}>
+      className={`flex w-[22px] flex-none items-center justify-center bg-muted text-muted-foreground enabled:hover:text-primary disabled:opacity-40 max-sm:order-last max-sm:flex-1 max-sm:border-x-0 max-sm:border-t ${side === 'Previous' ? 'border-r' : 'border-l'} border-border`}>
       <Icon className="size-4" aria-hidden />
     </button>
   );
@@ -193,14 +193,14 @@ export function CompetencyCard(props: CompetencyCardProps) {
   // Red marks only once Save was pressed or something is saved (tcTodoOn, 2916).
   const todo = data.editable && (card.asked || data.answered > 0);
   return (
-    <section aria-label={headLine(counts.answered, data.total)} className="flex w-full items-stretch overflow-hidden rounded-xl border border-border bg-card">
+    <section aria-label={headLine(counts.answered, data.total)} className="flex w-full items-stretch overflow-hidden rounded-xl border border-border bg-card max-sm:flex-wrap">
       {pages.length > 1 && <Bezel side="Previous" disabled={at === 0} onClick={() => card.go(at - 1)} />}
-      <div className="flex min-w-0 flex-auto flex-col gap-2.5 px-3.5 py-2.5">
+      <div className="flex min-w-0 flex-auto flex-col gap-2.5 px-3.5 py-2.5 max-sm:basis-full max-sm:px-2">
         <h2 className="border-b border-border pb-2 text-[0.9rem] font-semibold">{headLine(counts.answered, data.total)}</h2>
         {card.turned !== null && <TurnNote from={pages[card.turned].title} to={page.title} onBack={() => card.go(at - 1)} />}
         <PageHead page={page} at={at} count={pages.length} />
         {todo && counts.missing > 0 && <p role="status" className="text-[0.82rem] text-destructive">{todoLine(counts.missing, counts.missingHere)}</p>}
-        <div className={`grid gap-2 rounded-xl bg-muted p-2 ${page.items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+        <div className={`grid gap-2 rounded-xl bg-muted p-2 max-sm:p-1 ${page.items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
           {page.items.map((item) => (
             <CompetencyLevel key={item.assignmentId} item={item} answer={answerOf(item, pending)} todo={todo}
               disabled={!data.editable || card.busy} onAnswer={(answer) => card.tick(item.assignmentId, answer)} />

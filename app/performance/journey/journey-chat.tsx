@@ -84,7 +84,7 @@ export function JourneyChatPanel({ chat, onChip, locked, foot, children }: {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div ref={view} className="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <div role="log" aria-live="polite" className="flex flex-col gap-3 px-4 pb-3 pt-4">
+        <div role="log" aria-live="polite" className="flex flex-col gap-3 px-4 pb-3 pt-4 max-sm:px-2">
           {said(false)}
           {!closed && waiting}
           <div aria-live="off" className="min-w-0">{children}</div>
