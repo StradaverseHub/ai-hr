@@ -274,6 +274,18 @@ it('Duplicate does not copy it, and a leave type nobody uses can still be delete
 });
 
 describe('what the section shows', () => {
+  it('before the first save, that the monthly run goes on, for a leave type it adds leave for; never after a save, on or off (D4)', async () => {
+    const chosen = { accrualDay: 1, earningChangedAt: new Date('2026-01-05T00:00:00Z') };
+    const builds = await addType({ accrualMethod: 'earned_monthly', ...chosen }), annual = await addType({ accrualMethod: 'earned_daily', role: 'annual' });
+    // Annual Leave given up front is visited by that run, which has nothing to add for it.
+    const others = [await addType(), await addType({ role: 'annual' }), await addType({ accrualMethod: 'earned_monthly' }), await addType({ accrualMethod: 'earned_monthly', ...chosen, archivedAt: new Date('2026-01-06T00:00:00Z') })];
+    for (const id of [builds, annual]) expect(await shown(id)).toMatchObject({ enabled: false, monthlyRun: true });
+    for (const id of others) expect((await shown(id)).monthlyRun).toBe(false);
+    await save(builds, card(builds, { enabled: '0' }));
+    await save(annual, card(annual));
+    expect([await shown(builds), await shown(annual)].map((s) => [s.enabled, s.monthlyRun])).toEqual([[false, false], [true, false]]);
+  });
+
   const kl = (at: string) => new Date(`${at}:00+08:00`);
   const heard = (id: string, saved: string, checked: string | null) => owner.client`update leave_type_schedule set saved_at = ${kl(saved).toISOString()}::timestamptz, existing_since = ${kl(saved).toISOString()}::timestamptz,
     checked_at = ${checked ? kl(checked).toISOString() : null}::timestamptz where leave_type_id = ${id}::uuid`;

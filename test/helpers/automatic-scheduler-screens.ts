@@ -4,9 +4,9 @@ import type { LeaveTypeScheduleView } from '../../core/leave-type-schedule';
 
 export const SCHEDULED_TYPE = '0aaaaaaa-0000-4000-8000-0000dea9ee30';
 
-/** Never saved, unless said otherwise. */
+/** Off, unless said otherwise. `monthlyRun`: never saved, for a leave type the monthly run adds leave for. */
 export const scheduleView = (over: Partial<LeaveTypeScheduleView> = {}): LeaveTypeScheduleView => ({
-  enabled: false, hour: 0, existing: false, newJoiners: false, block: null, stopped: null, newJoinersFrom: '2026-01-01', last: null, next: null, ...over,
+  enabled: false, hour: 0, existing: false, newJoiners: false, block: null, stopped: null, monthlyRun: false, newJoinersFrom: '2026-01-01', last: null, next: null, ...over,
 });
 /** On at 12:00 AM for both groups, as it stands on the evening of 28-Dec-2026: it ran at 12:00 AM and one employee of 1,007 failed. */
 export const scheduleOn = (over: Partial<LeaveTypeScheduleView> = {}): LeaveTypeScheduleView => scheduleView({

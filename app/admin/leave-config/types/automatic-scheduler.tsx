@@ -65,6 +65,7 @@ export function AutomaticSchedulerCard({ id, method, schedule }: { id: string; m
         {schedule.enabled || blocked ? null : (
           <p data-testid="automatic-scheduler-first-run" className="rounded-md bg-muted px-3 py-2 text-xs text-foreground">
             {t.rich('firstRun', { link: (chunks) => <Link href={GENERATE_HREF} className="font-medium text-primary underline underline-offset-4">{chunks}</Link> })}
+            {schedule.monthlyRun ? ` ${t('monthlyRun')}` : null}
           </p>
         )}
         {schedule.enabled || schedule.last ? <ScheduleState id={id} schedule={schedule} /> : null}

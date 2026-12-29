@@ -106,6 +106,18 @@ describe('§1 a leave type nobody has set', () => {
     expect(within(card()).queryByText(S.next)).toBeNull();
   });
 
+  it('never saved, while the monthly run still adds this leave: the note says so, and only then', () => {
+    const words = 'Until this section is saved for the first time, this leave type stays with the monthly run, as today.';
+    const first = 'open Generate Entitlement and use Preview.';
+    mount(scheduleView({ monthlyRun: true }));
+    expect(screen.getByTestId('automatic-scheduler-state')).toHaveTextContent('Disabled');
+    expect(screen.getByTestId('automatic-scheduler-first-run')).toHaveTextContent(`${first} ${words}`);
+    cleanup();
+    mount();
+    expect(screen.getByTestId('automatic-scheduler-first-run').textContent).toMatch(/use Preview\.$/);
+    expect(screen.queryByText(words, { exact: false })).toBeNull();
+  });
+
   it('stands on Basic Information, and nowhere for a type whose page has no such section', () => {
     mount();
     expect(screen.getByTestId('automatic-scheduler').closest('[data-step-section]')).toHaveAttribute('data-step-section', 'identity');
@@ -258,13 +270,14 @@ describe('§5 leave types it cannot be on', () => {
 describe('§6 six languages', () => {
   it.each(LOCALES)('%s: every word of every state is there, in its own language', (locale, messages) => {
     const words = messages.admin.leaveTypeSchedule;
-    for (const schedule of [scheduleView(), scheduleOn(), scheduleOn({ last: null, next: null }), scheduleView({ block: 'no_method' }), scheduleView({ stopped: { reason: 'event', at: '2026-12-28T06:35:00.000Z' } })]) {
+    for (const schedule of [scheduleView(), scheduleView({ monthlyRun: true }), scheduleOn(), scheduleOn({ last: null, next: null }), scheduleView({ block: 'no_method' }), scheduleView({ stopped: { reason: 'event', at: '2026-12-28T06:35:00.000Z' } })]) {
       const { errors, card, toggle } = mount(schedule, locale, messages);
       expect(errors).toEqual([]);
       expect(within(card()).getByRole('heading', { name: words.title })).toBeVisible();
       expect(toggle()).toBeInTheDocument();
       expect(card().textContent).not.toMatch(/[{}<>]|admin\./);
-      if (locale !== 'en') expect(words.title).not.toBe(S.title);
+      if (schedule.monthlyRun) expect(card()).toHaveTextContent(words.monthlyRun);
+      if (locale !== 'en') for (const key of ['title', 'monthlyRun'] as const) expect(words[key]).not.toBe(S[key]);
       cleanup();
     }
   });

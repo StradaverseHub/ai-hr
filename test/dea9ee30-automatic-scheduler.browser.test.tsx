@@ -42,7 +42,7 @@ const WIDTHS = [1280, 768, 390] as const;
 type Width = (typeof WIDTHS)[number];
 const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 const STATES: Record<string, LeaveTypeScheduleView> = {
-  'never saved': scheduleView(),
+  'never saved': scheduleView({ monthlyRun: true }),
   on: scheduleOn(),
   'on, not heard from': scheduleOn({ last: null, next: null }),
   'turned off by the system': scheduleView({ existing: true, stopped: { reason: 'replacement_credit', at: '2026-12-28T06:35:00.000Z' }, last: { at: '2026-12-27T16:00:00.000Z', status: 'failed', added: null, failed: null } }),

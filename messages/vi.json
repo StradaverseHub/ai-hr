@@ -20012,6 +20012,7 @@
       "newJoiners": "Nhân viên mới",
       "newJoinersWho": "Vào làm từ {date} trở đi",
       "firstRun": "Lần chạy đầu tiên cộng tất cả số ngày của loại nghỉ này còn phải cấp cho năm nay. Để xem trước ai nhận được bao nhiêu, hãy mở <link>Tạo quyền lợi</link> và dùng Xem trước.",
+      "monthlyRun": "Cho đến khi phần này được lưu lần đầu, loại nghỉ phép này vẫn theo lần chạy hằng tháng như hiện nay.",
       "status": "Trạng thái",
       "last": "Lần thực hiện gần nhất",
       "next": "Lần thực hiện tiếp theo",

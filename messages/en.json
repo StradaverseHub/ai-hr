@@ -20012,6 +20012,7 @@
       "newJoiners": "New Joiners",
       "newJoinersWho": "Joined on or after {date}",
       "firstRun": "The first run adds everything this leave type still owes for this year. To see who gets what first, open <link>Generate Entitlement</link> and use Preview.",
+      "monthlyRun": "Until this section is saved for the first time, this leave type stays with the monthly run, as today.",
       "status": "Status",
       "last": "Last execution",
       "next": "Next scheduled execution",

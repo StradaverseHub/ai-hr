@@ -20,7 +20,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { leaveType, leaveTypeSchedule } from '../db/schema';
 import { isAdmin, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
-import { creditRunCovers } from '../lib/leave-earning';
+import { creditRunCovers, isEarnedMethod } from '../lib/leave-earning';
 import { generationRunStatus, readGenerationTotals, type GenerationRunStatus } from '../lib/leave-generation-status';
 import {
   DEFAULT_SCHEDULE_HOUR,
@@ -165,6 +165,8 @@ export type LeaveTypeScheduleView = LeaveTypeScheduleSettings & {
   block: ScheduleBlock | null;
   /** Why the system turned it off, and when; null when HR did, or while it is on. */
   stopped: { reason: ScheduleBlock; at: string } | null;
+  /** Never saved, and the monthly run adds this leave type's leave: "Disabled" alone would not be the whole truth (D4). */
+  monthlyRun: boolean;
   /** 1 January of this year: who is a New Joiner today. */
   newJoinersFrom: string;
   /** The newest automatic run that holds this leave type, as it went for this type. The employee groups of that hour together. */
@@ -215,6 +217,7 @@ export function leaveTypeScheduleView(
 ): LeaveTypeScheduleView {
   if (!isAdmin(ctx)) throw new Error('Only an HR administrator can see the Automatic Entitlement Scheduler.');
   const s = stored?.schedule ?? null;
+  const block = scheduleBlockOf(type, followsReplacementCredit(type, ctx));
   const savedAt = s ? new Date(s.saved_at) : now;
   const reporting = s !== null && schedulerReporting({ checkedAt: s.checked_at ? new Date(s.checked_at) : null, savedAt, now });
   return {
@@ -222,8 +225,10 @@ export function leaveTypeScheduleView(
     hour: s?.run_hour ?? DEFAULT_SCHEDULE_HOUR,
     existing: s?.include_existing ?? false,
     newJoiners: s?.include_new_joiners ?? false,
-    block: scheduleBlockOf(type, followsReplacementCredit(type, ctx)),
+    block,
     stopped: s?.stopped_reason ? { reason: s.stopped_reason, at: savedAt.toISOString() } : null,
+    // The run visits every Annual Leave, and adds days only for a method that builds up.
+    monthlyRun: s === null && block === null && creditRunCovers(type) && isEarnedMethod(type.accrualMethod),
     newJoinersFrom: newJoinersFrom(todayInKualaLumpur(now)),
     last: lastExecution(stored?.runs ?? [], type.id, isGroupAdmin(withEffectiveGrants(ctx))),
     next: s?.enabled && reporting ? nextSlot(s.run_hour, now).at.toISOString() : null,
