@@ -2,7 +2,8 @@
  * Board dea9ee30: WHO IS IN A RUN, AND WHEN IT RUNS, on a real database.
  *
  *  - Groups: joined before 1 January of the year is an Existing Employee, on it or after a New Joiner; one ticked, both ticked, and
- *    the change of group on the next 1 January.
+ *    the change of group on the next 1 January. A last day of the year is asked of the group somebody was in on that day, so a missed
+ *    night decides nothing about who is covered.
  *  - Clock: 12:00 AM on 31 December and on 1 January, a missed night, an hour changed after and before today's run, two workers,
  *    and a crash in the middle, which is taken over and finished, not repeated.
  *  - Owner decision D4: nothing is switched on by itself. A leave type never saved keeps the monthly run; one saved as Disabled gets
@@ -68,6 +69,33 @@ describe('the two groups of employees', () => {
     expect((await accruals(january, id)).at(-1)).toBe('0.1 on 2027-01-01 accrual');
     expect((await accruals(today, id)).at(-1)).toBe('0.1 on 2027-01-01 accrual');
   }, 120_000);
+
+  describe.each([
+    ['the night of 31 December ran', ['2026-12-31T00:01', '2027-01-01T07:30']],
+    ['the night of 31 December was missed', ['2027-01-01T07:30']],
+  ])('who gets the last day of the year: %s', (_, looks) => {
+    it('Existing Employees alone: the joiners of the year get nothing of it, and start with the new year', async () => {
+      const id = await dailyLeave();
+      const { december, january, today } = await people();
+      await w.schedule(id, '2026-12-30T09:00', { existing: true, newJoiners: false });
+      for (const at of looks) await w.look(at);
+      expect(await accruals(december, id)).toEqual(['36.5 on 2026-12-31 accrual', '0.1 on 2027-01-01 accrual']);
+      for (const joiner of [january, today]) expect(await accruals(joiner, id)).toEqual(['0.1 on 2027-01-01 accrual']);
+      await w.look('2027-01-02T00:01');
+      expect((await accruals(december, id)).slice(2)).toEqual(['0.1 on 2027-01-02 accrual']);
+      expect((await accruals(today, id)).slice(1)).toEqual(['0.1 on 2027-01-02 accrual']);
+    }, 120_000);
+
+    it('New Joiners alone: only the joiners of the year get it, and nothing of the new year', async () => {
+      const id = await dailyLeave();
+      const { december, january, today } = await people();
+      await w.schedule(id, '2026-12-30T09:00', { existing: false, newJoiners: true });
+      for (const at of [...looks, '2027-01-02T00:01']) await w.look(at);
+      expect([await accruals(december, id), await accruals(january, id), await accruals(today, id)]).toEqual([[], ['36.5 on 2026-12-31 accrual'], ['4.6 on 2026-12-31 accrual']]);
+      const runs = await w.runs();
+      expect(runs.map((r) => [r.employeeGroup, r.status, r.employeesSelected, r.employeesPassed])).toEqual([['new_joiner', 'completed', 2, 2], ...looks.map(() => ['new_joiner', 'completed', 0, 0])]);
+    }, 120_000);
+  });
 });
 
 describe('the clock', () => {

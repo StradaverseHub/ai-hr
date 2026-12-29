@@ -31,12 +31,15 @@ Generation Records listed only runs that finished, and called an employee who is
    `isEarnedAccrualType`; that now only means "is this Annual Leave".
 7. **No row means never saved (D4).** `leave_type_schedule` is a table of its own, because a running generation compares the row of
    `leave_type`. Every leave type starts without a row and keeps the monthly run. After the first save, on or off, the monthly run
-   leaves it alone. Duplicating a leave type does not copy the row.
+   leaves it alone. Duplicating a leave type does not copy the row. Until then the section says that the monthly run goes on.
 8. **The scheduler looks every minute, not every hour.** The hour is still what HR chooses; a look with nothing to do is three small
    reads for all accounts together. It starts a run within a minute of the hour and after a restart.
 9. **After downtime one run is made up: the latest hour, for its own date.** When a leave year ended meanwhile, its last day is added
    first, for leave types that earn over the year. A year end is looked for since the last complete run, at most 35 days before the last
-   finished one. An hour that had passed when HR saved the settings is not made up.
+   finished one. An hour that had passed when HR saved the settings is not made up. Whose last day is made up is judged **as of that
+   day** (D3): who had joined that year by the New Joiners setting, its start and its runs, the others by the Existing Employees ones. So
+   a missed night gives nobody more, or less, than the night itself would have. Last year's joiners are looked at in the Existing
+   Employees run, before it opens the new year for them, or in the New Joiners run where Existing Employees is off.
 10. **One employee never stops the others.** A refused batch is tried employee by employee, then leave type by leave type. When 25
     employees in a row are refused and nobody has been written, the fault is not theirs, and the rest are recorded without being tried.
 11. **The system turns a schedule off, and says why,** when the leave type becomes Event / Lifetime Quota or No Balance, starts to

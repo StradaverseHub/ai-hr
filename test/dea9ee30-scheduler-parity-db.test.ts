@@ -175,10 +175,17 @@ it('a joining-anniversary year that ended in a missed night is finished first', 
   const id = await w.addType('SHARE', 'Fictional Share Leave', { role: 'annual', accrualMethod: 'earned_daily', yearCycleOverride: 'a2a', carryForwardMax: '50' });
   await seedEntitlement(w.ctx, { leaveTypeId: id, annualDays: 36.5, validFrom: '2020-01-01' });
   const june = await w.hire('Fictional June Hand', '2024-06-10');
+  // Joined last year, and an Existing Employee on 31 May: the group does not change inside a year.
+  const lastYear = await w.hire('Fictional Last Year', '2025-06-20');
+  const joinersOnly = await w.addType('JOINERS', 'Fictional Joiners Leave', { role: 'annual', accrualMethod: 'earned_daily', yearCycleOverride: 'a2a', carryForwardMax: '50' });
+  await seedEntitlement(w.ctx, { leaveTypeId: joinersOnly, annualDays: 36.5, validFrom: '2020-01-01' });
   await w.schedule(id, '2026-05-27T09:00');
+  await w.schedule(joinersOnly, '2026-05-27T09:00', { existing: false });
   await w.look('2026-05-28T00:01');
   await w.look('2026-06-03T00:01');
   expect((await w.rows(june, id)).filter((r) => r.endsWith('accrual'))).toEqual(['36.2 on 2026-05-28 accrual', '0.3 on 2026-05-31 accrual', '0.3 on 2026-06-03 accrual']);
+  expect((await w.rows(lastYear, id)).slice(-2)).toEqual(['0.3 on 2026-05-31 accrual', '0.3 on 2026-06-03 accrual']);
+  expect([await w.rows(june, joinersOnly), await w.rows(lastYear, joinersOnly)]).toEqual([[], []]);
 }, 120_000);
 
 it('names in the records stay out of the event of a run', async () => {

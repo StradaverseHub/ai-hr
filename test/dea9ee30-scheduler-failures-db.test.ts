@@ -3,6 +3,7 @@
  *
  *  - One of a batch of five is refused: the other four get their days, the record names the one with a reason code, and the next
  *    run gives what was missing.
+ *  - A joiner whose last day of the year failed gets it in January, as an Existing Employee, and nobody gets a day twice.
  *  - Whoever waits for HR's review of a correction is left out before the write, and recorded only while something is due to them.
  *  - A run that stops before the first employee is Failed, and the next one is an ordinary run.
  *  - A leave type that fails for an employee does not take their other leave types with it.
@@ -88,6 +89,31 @@ describe('one employee fails', () => {
     expect(await w.rows(people[2], id)).toEqual(['32.1 on 2026-11-17 accrual']);
     expect((await results(1))).toMatchObject({ status: 'completed', employeesPassed: 5, employeesErrored: 0, failures: [] });
   }, 120_000);
+
+  it('a joiner, until after the year ended: the last day is made up in January, before the new year, and nobody gets a day twice', async () => {
+    const id = await dailyLeave();
+    const aina = await w.hire('Fictional Aina');
+    const badrul = await w.hire('Fictional Badrul', '2026-02-02');
+    const chitra = await w.hire('Fictional Chitra', '2026-11-16');
+    await w.schedule(id, '2026-11-15T09:00');
+    await refuse(`new.employment_id = '${chitra}'`);
+    for (const at of ['2026-11-16T00:01', '2026-12-31T00:01', '2027-01-01T00:01']) await w.look(at);
+    // On 1 January all three are Existing Employees. Nobody has joined in 2027, and that completed run says nothing about Chitra.
+    expect(await w.records()).toEqual([
+      '2026-11-15T16:00:00.000Z existing completed 1/0/0', '2026-11-15T16:00:00.000Z new_joiner partial 1/0/1',
+      '2026-12-30T16:00:00.000Z existing completed 1/0/0', '2026-12-30T16:00:00.000Z new_joiner partial 1/0/1',
+      '2026-12-31T16:00:00.000Z existing partial 2/0/1', '2026-12-31T16:00:00.000Z new_joiner completed 0/0/0']);
+    expect(await w.rows(chitra, id), 'the new year is not opened before the old one is finished').toEqual([]);
+
+    await allow();
+    await w.look('2027-01-02T00:01');
+    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual', '0.2 on 2027-01-02 accrual']);
+    await w.look('2027-01-03T00:01');
+    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual', '0.2 on 2027-01-02 accrual', '0.1 on 2027-01-03 accrual']);
+    const newYear = ['4.5 on 2026-12-31 accrual', '0.1 on 2027-01-01 accrual', '0.1 on 2027-01-02 accrual', '0.1 on 2027-01-03 accrual'];
+    expect([await w.rows(aina, id), await w.rows(badrul, id)]).toEqual([['32 on 2026-11-16 accrual', ...newYear], ['28.8 on 2026-11-16 accrual', ...newYear]]);
+    expect((await w.records()).slice(6).filter((r) => r.includes('existing'))).toEqual(['2027-01-01T16:00:00.000Z existing completed 3/0/0', '2027-01-02T16:00:00.000Z existing completed 3/0/0']);
+  }, 180_000);
 
   it('for one leave type of three: the other two are given to the same employee', async () => {
     const daily = await dailyLeave();
