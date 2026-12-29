@@ -46,7 +46,7 @@ import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_BODY_CLS, WORKSPACE_CLS } from '../app/admin/leave-config/types/leave-type-workspace';
 import { NoSaveBar, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui';
+import { Card } from '../components/ui';
 import type { LeaveWorkspaceView } from '../lib/leave-configuration-tabs';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { ENCASH, NEGATIVE, OVERTAKEN, UNPAID, payItems } from './helpers/leave-pay-item-screens';
@@ -56,6 +56,7 @@ const RAW = { en, ms, zh, ta, th, vi: vi_ } as const;
 type Locale = keyof typeof RAW;
 const words = (locale: Locale) => fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]);
 const noop = () => {};
+const saved = <T extends object>(item: T) => ({ ...item, active: true });
 
 const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
 type Step = (typeof STEPS)[number];
@@ -63,8 +64,10 @@ const VIEW: Partial<Record<Step, LeaveWorkspaceView>> = { leaveTypes: 'type', le
 const SAVING = STEPS.filter((step) => VIEW[step]);
 const SIZES = [[1440, 900], [1280, 900], [768, 1024], [375, 812]] as const;
 type Size = (typeof SIZES)[number];
-const ALL = { basic: true, policy: true, application: true, tables: true, payroll: true };
-const NONE = { basic: false, policy: false, application: false, tables: false, payroll: false };
+type Completed = Parameters<typeof LeaveTypeStepBar>[0]['type']['completedSteps'];
+const ALL: Completed = { basic: true, policy: true, application: true, tables: true, payroll: true };
+/** Basic Information and Payroll Impact count as completed from the start. */
+const LEAST: Completed = { ...ALL, policy: false, application: false, tables: false };
 const ID = '0aaaaaaa-0000-4000-8000-000010581fd1';
 type Identity = Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const identity = (over: Partial<Identity> = {}) =>
@@ -94,7 +97,7 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
         refusal: null, needsConfirming: false, notInUse: false,
       }}
       checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-      payItems={payItems({ unpaid: UNPAID, encashment: ENCASH, overtaken: OVERTAKEN, negative: NEGATIVE })}
+      payItems={payItems({ unpaid: saved(UNPAID), encashment: saved(ENCASH), overtaken: saved(OVERTAKEN), negative: saved(NEGATIVE) })}
       isAnnualLeave
       view={view}
       updateTypeAction={noop}
@@ -107,8 +110,7 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
       {stepBar}
       <div data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>
         <Card>
-          <CardHeader><CardTitle>Fictional entitlement tables</CardTitle></CardHeader>
-          <CardContent><input aria-label="Fictional table" /></CardContent>
+          <div className="p-4"><input aria-label="Fictional table" /></div>
         </Card>
       </div>
     </>
@@ -198,9 +200,9 @@ describe('10581fd1 · the same place on every step', () => {
   it.each(cases)('at %i pixels, %s, %s: the four buttons, the steps and the first card', async (width, locale, theme, size) => {
     let first: unknown = null;
     for (const step of STEPS) {
-      for (const completedSteps of [ALL, NONE]) {
+      for (const completedSteps of [ALL, LEAST]) {
         await mount(step, size, { locale, theme, type: identity({ completedSteps }) });
-        const said = `${step}, ${completedSteps === ALL ? 'all' : 'nothing'} completed`;
+        const said = `${step}, ${completedSteps === ALL ? 'all' : 'the least'} completed`;
         expect(runsOver(), said).toEqual([]);
         const places = { ...frame(locale), cards: cards(width) };
         first ??= places;
@@ -426,7 +428,7 @@ describe('10581fd1 · pictures', () => {
   ];
   it.each(pictures)('%s at %i pixels, %s, dark %s, %s', async (step, width, locale, dark, theme) => {
     if (dark) document.documentElement.classList.add('dark');
-    await mount(step, SIZES.find(([w]) => w === width)!, { locale, theme, type: identity({ completedSteps: { ...NONE, basic: true, policy: true } }) });
+    await mount(step, SIZES.find(([w]) => w === width)!, { locale, theme, type: identity({ completedSteps: { ...LEAST, policy: true } }) });
     expect(runsOver()).toEqual([]);
     // One browser prints them.
     if (server.browser !== 'chromium') return;
