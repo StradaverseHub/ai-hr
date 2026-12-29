@@ -28,11 +28,13 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
 import {explainSteady} from './helpers/steady-explain';
 
 /** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement).
- * `history`: the section's read of a leave type no run ever held, which looks through three years of runs. */
+ * `history`: the section's read of a leave type no run ever held, which looks through three years of runs. Measured in CI run
+ * 52532298069: a read at most 0.3 ms and 13 buffers, a write 0.5 ms and 10, the look through three years 2.3 ms and 338; planning
+ * at most 0.6 ms. The room above that is for a busy runner. */
 const PLAN_LIMITS:Record<'read'|'history'|'write',{executionMs:number;planningMs:number;buffers:number}>={
- read:{executionMs:50,planningMs:50,buffers:500},
- history:{executionMs:50,planningMs:50,buffers:5000},
- write:{executionMs:50,planningMs:50,buffers:500},
+ read:{executionMs:20,planningMs:20,buffers:50},
+ history:{executionMs:20,planningMs:20,buffers:500},
+ write:{executionMs:20,planningMs:20,buffers:50},
 };
 const TABLE='leave_type_schedule';
 const TYPES=40,SAVED=30,RUNS=2190;
