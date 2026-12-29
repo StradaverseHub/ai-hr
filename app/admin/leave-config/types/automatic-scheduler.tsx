@@ -121,6 +121,8 @@ function ScheduleFields({ id, schedule }: { id: string; schedule: LeaveTypeSched
       />
       <div className={cn('max-w-xs', !enabled && 'opacity-60')}>
         <label htmlFor={`${own}-hour`} className="mb-1 block text-sm font-medium text-foreground">{t('time')}</label>
+        {/* Twenty-four hours: the list with a search box, which opens inside the page. LIST_ROOM_CLS (leave-type-workspace.ts) is for a
+            plain <select>; around this one it would cut the open list off. Its button cuts a long choice short by itself. */}
         <ChoiceSelect
           id={`${own}-hour`}
           options={HOURS}
