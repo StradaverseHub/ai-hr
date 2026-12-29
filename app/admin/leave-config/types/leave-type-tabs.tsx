@@ -454,7 +454,7 @@ export function LeaveTypeTabs({
   /** Bumped by a tab's "Discard Changes": every section of the tab is drawn again from what is stored. */
   const [discards, setDiscards] = useState<Record<string, number>>({});
   /** 10581fd1 — how far the tab is scrolled when it is drawn again: it opens where it stood. */
-  const scrolledTo = useRef(0);
+  const scrolledTo = useRef<ScrolledTo | null>(null);
   // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
   // the Event / Lifetime Quota numbers are asked for. A type with no cycle of its own (NULL, "Company default" before
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
@@ -531,7 +531,8 @@ export function LeaveTypeTabs({
     setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
   }, []);
   const discardTab = (tab: string) => {
-    scrolledTo.current = document.querySelector(`#type-${id} [data-testid="leave-type-scroll-body"]`)?.scrollTop ?? 0;
+    const body = document.querySelector(`#type-${id} [data-testid="leave-type-scroll-body"]`);
+    scrolledTo.current = body && { cards: body.scrollTop, page: body.closest('main')?.scrollTop ?? 0 };
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
     // The choices whose state lives up here rather than in a card go back to what is stored too.
     if (tab === 'policy') setCycleChoice(storedCycle);
@@ -1370,6 +1371,9 @@ export function LeaveTypeTabs({
   );
 }
 
+/** How far the part with the cards and the page around it were scrolled when Discard Changes was confirmed. */
+type ScrolledTo = { cards: number; page: number };
+
 /**
  * 10581fd1 — what stands around a tab's cards: the bar with the four buttons, the steps and a message, which stay, and the part
  * that scrolls, which holds the cards.
@@ -1384,11 +1388,17 @@ function TabWorkspace({
   stepButtons: ReactNode;
   stepBar: ReactNode;
   notice: ReactNode;
-  scrolledTo: { readonly current: number };
+  scrolledTo: { readonly current: ScrolledTo | null };
   children: ReactNode;
 }) {
-  // Discard Changes draws the whole tab again, this part with it: it is put back before the page is painted.
-  const putBack = useCallback((body: HTMLDivElement | null) => { if (body) body.scrollTop = scrolledTo.current; }, [scrolledTo]);
+  // Discard Changes draws the whole tab again, this part with it: it is put back before the page is painted. On a phone the page
+  // itself scrolls, and Safari moved it when the tab was drawn again.
+  const putBack = useCallback((body: HTMLDivElement | null) => {
+    if (!body || !scrolledTo.current) return;
+    body.scrollTop = scrolledTo.current.cards;
+    const page = body.closest('main');
+    if (page) page.scrollTop = scrolledTo.current.page;
+  }, [scrolledTo]);
   return (
     <>
       <TabSaveBar stepButtons={stepButtons} />

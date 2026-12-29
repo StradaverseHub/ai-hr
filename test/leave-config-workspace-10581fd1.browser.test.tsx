@@ -226,7 +226,8 @@ describe('10581fd1 · the same place on every step', () => {
         expect(above, said).toBe(width < 640 && theme === 'atelier' ? 16 : 0);
         expect(bar().getBoundingClientRect().top - above, `${said}: the name can be read`).toBeGreaterThanOrEqual(screen.getByRole('heading', { level: 1 }).getBoundingClientRect().bottom);
         expect(body()!.getBoundingClientRect().top, said).toBeGreaterThanOrEqual(steps.bottom);
-        expect(new Set([previous, next, discard, save].map((el) => half(el.getBoundingClientRect().height))).size, `${said}: as high as each other`).toBe(1);
+        // Monolith draws its Save as a pill and the other three as underlined words, each at its own height.
+        if (theme !== 'monolith') expect(new Set([previous, next, discard, save].map((el) => half(el.getBoundingClientRect().height))).size, `${said}: as high as each other`).toBe(1);
         // The first and the last step keep the button that leads nowhere, greyed out; nothing is changed, so nothing can be saved.
         expect([previous.hasAttribute('href'), next.hasAttribute('href')], said).toEqual([step !== STEPS[0], step !== STEPS.at(-1)]);
         expect([discard, save].map((el) => (el as HTMLButtonElement).disabled), said).toEqual([true, true]);
@@ -252,11 +253,11 @@ describe('10581fd1 · the same place on every step', () => {
       let first: unknown = null;
       for (const step of steps) {
         await mount(step, [width, height], { type });
-        const places = { ...frame(), cards: cards(width) };
-        expect(places.step, step).toHaveLength(steps.length);
+        const now = frame(), places = { ...now, cards: cards(width) };
+        expect(now.step, step).toHaveLength(steps.length);
         first ??= places;
         expect(places, `${steps.length} steps, ${step}`).toEqual(first);
-        expect(upToTheSteps(places), `${steps.length} steps, ${step}`).toEqual(upToTheSteps(five));
+        expect(upToTheSteps(now), `${steps.length} steps, ${step}`).toEqual(upToTheSteps(five));
         cleanup();
       }
       edge.replacement = null;

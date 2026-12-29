@@ -37,6 +37,7 @@ import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel'
 import { DescribedSelect } from '@/components/ui/described-select';
 import { OneOf, PolicyBox, TitleWithNote } from './policy-box';
 // 3ac01b97 — every card here takes part in its tab's one Save (tab-save.tsx).
+import { LIST_ROOM_CLS } from './leave-type-workspace';
 import { TabCardForm } from './tab-save';
 
 /**
@@ -706,8 +707,7 @@ export function EarningMethodForm({
       >
         <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
         <Field label={t('subStep.entitlementRoundingMethodLabel')}>
-          {/* Safari lets a choice longer than the field widen a phone's page: kept inside, with room for the focus ring. */}
-          <span className="-m-1 block overflow-hidden p-1">
+          <span className={LIST_ROOM_CLS}>
             <select
               name="entitlementRoundingMethod"
               value={entRounding}

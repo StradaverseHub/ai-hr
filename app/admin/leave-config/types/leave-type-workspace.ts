@@ -23,3 +23,7 @@ export const WORKSPACE_BODY_CLS =
 
 /** A notice below the part that scrolls (a recalculation that is running): it comes and goes without moving what is above it. */
 export const WORKSPACE_FOOT_CLS = 'empty:hidden sm:max-h-[40%] sm:shrink-0 sm:overflow-y-auto sm:pb-2';
+
+/** Around a list on a leave type's screen. Safari counts the words of a choice that is longer than its field as part of the page, which
+ *  then slides sideways: they are kept inside, with room for the field's focus ring. */
+export const LIST_ROOM_CLS = '-m-1 flex overflow-hidden p-1';
