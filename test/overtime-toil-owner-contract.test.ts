@@ -20,7 +20,7 @@ describe('canonical TOIL source lifecycle',()=>{
   expect(bank).toContain('overtimePattern:{...formula.audit,qualificationBasis:');expect(bank).toContain('consumedMinutes:otMinutes');expect(bank).toContain('p.otMinutes>formula.afterShiftMinutes');expect(bank).toContain('p.workedDayKind!==formula.recordedWorkedDayKind');
  });
  it('releases only the exact active claim after successful canonical reversal, preserving payroll closure',()=>{
-  const reverse=section('export async function reverseLeaveCredit(', 'const LEAVE_CREDIT');
+  const reverse=section('export async function reverseLeaveCredit(', 'export const EXPIRING_SOON_DAYS');
   expect(reverse.indexOf('pg_advisory_xact_lock')).toBeLessThan(reverse.indexOf(".for('update')"));
   expect(reverse).toContain('payrollStartedForDatesTx(tx, protectedDates)');
   expect(reverse).toContain("coverageKind==='policyPhysical'");expect(reverse).toContain('readOvertimeToilSettlementDatesTx(tx,ctx,{employmentId:acc.employmentId,date:acc.workedDate,toilAccrualId:acc.id})');
