@@ -15312,20 +15312,21 @@ function oneLeaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subj
       then case when folded.definite='allow' then 'allow' else 'defer' end
      when folded.definite='unsupported' then 'defer'
      else coalesce(folded.definite,'refuse') end
-    from (select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
-      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
-      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
-     from (select approver.ord,case when approver.unsupported then 'unsupported'
+    from (with outcome as materialized (select approver.ord,case when approver.unsupported then 'unsupported'
        else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,caller)} end as decision
       from (select 0::bigint as ord,${step.kind}::text as kind,${step.approver}::uuid as employment_id,false as unsupported
-       union all ${leaveStepAlternatesSql(step.alternates)}) approver offset 0) outcome) folded)`;
+       union all ${leaveStepAlternatesSql(step.alternates)}) approver)
+     select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
+      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
+      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
+     from outcome) folded)`;
 }
 /** waitsForCallerTx for a request's OPEN steps as SQL. `open` is the from-item that yields them (app.leave_open_steps or
  * its twin for cancellations, migration 10920): 'allow' when one of them is the caller's to decide, 'refuse' when none
  * is, 'skip' when no step is open. When any of them is 'defer' or 'error' the whole answer is, and the owner decides. */
 export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,open:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
   // PostgreSQL plans a sub-select's column again for every place that names it. So the answers are collected once here, and
-  // OFFSET 0 keeps the approver's decision above and `decided` below one plan each. It changes no row and no answer.
+  // `outcome` above and `request_decision` below are materialized: one plan and one evaluation for each row.
   return sql`(select case when turns.decisions is null then 'skip' when 'error'=any(turns.decisions) then 'error' when 'defer'=any(turns.decisions) then 'defer'
      when 'allow'=any(turns.decisions) then 'allow' else 'refuse' end
     from (select array_agg(${oneLeaveStepDecisionSql(ctx,facts,subject,{kind:sql`open_step.approver_kind`,approver:sql`open_step.approver_employment_id`,
@@ -15365,7 +15366,7 @@ export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,compa
      cross join lateral (select exists(select 1 from public.leave_cancellation_step chain where chain.cancellation_request_id=cancel_header.id) as present) cancel_chain
    ) ${candidate}
    cross join lateral ${lateral}
-   cross join lateral (select ${decision} as decision offset 0) decided`;
+   cross join lateral (with request_decision as materialized (select ${decision} as decision) select request_decision.decision from request_decision) decided`;
 }
 export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`;
