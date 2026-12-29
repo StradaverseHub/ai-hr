@@ -40,8 +40,9 @@ export function teamWords(s: { kind: 'done' | 'turn' | 'wait' | 'none'; n: numbe
 export const LIST_TEXT = {
   turn: { feedback: 'Pending to assess', idp: 'Pending to fill in', team: 'To review', mine: 'To do' },
   waitingKey: 'waiting', laterKey: 'later',
-  matrixReport: 'Matrix report', waiting: 'Waiting on them', later: 'Later', done: 'Done',
+  keys: { team: { turn: 'yours', done: 'done' }, feedback: { turn: 'to assess', done: 'submitted' } },
+  matrixReport: 'Matrix report', waiting: 'Waiting', later: 'Later', done: 'Done',
   line: { submitted: 'Submitted', done: 'Done', waiting: 'Waiting on them', locked: 'Not open yet', review: 'To review', fill: 'To fill in' },
 } as const;
-export const listProgress = (done: number, total: number, mine: boolean) => mine ? `${done} of ${total} done` : `${done} of ${total} reviewed`;
+export const listProgress = (done: number, total: number) => `${done} of ${total} done`;
 export const countLine = (kind: 'answered' | 'filled', answered: number, total: number) => `${answered} of ${total} ${kind === 'filled' ? 'filled in' : 'answered'}`;

@@ -1,5 +1,6 @@
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Clock } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { initials, isPersonRow, listGroups, listLine, type ListItem, type ListLine } from '@/packs/performance/onehr/journey-list-model';
 import { countLine, FRAME_TEXT, LIST_TEXT, listProgress } from './journey-text';
 
@@ -8,7 +9,7 @@ const MARKS = 24;
 /** Green is done, amber is the reader's to do, grey is with somebody else or not open yet. */
 const TONE = { done: 'bg-emerald-600', open: 'bg-amber-500', waiting: 'bg-muted-foreground/40', later: 'bg-muted-foreground/40' } as const;
 
-/** The left list of a part, as OneHR draws it: what is left first with its status, what is done folded below. */
+/** The left list of a part, as OneHR draws it: what is the reader's first, what waits and what is done folded below. */
 export function JourneyList<T extends ListItem>({ title, items, current, href, relationships }: {
   title: string; items: T[]; current?: string; href: (item: T) => string; relationships: Record<string, string>;
 }) {
@@ -28,11 +29,16 @@ export function JourneyList<T extends ListItem>({ title, items, current, href, r
       </span></Link></li>;
   };
   const group = (label: string, rows: T[]) => rows.length > 0 && <section><p className="mb-1.5 text-[max(10px,0.71875rem)] text-muted-foreground">{label}</p><ul className="space-y-0.5">{rows.map(row)}</ul></section>;
-  const progress = listProgress(g.done, g.total, mine), left = g.total - g.done;
+  const fold = (label: string, rows: T[], icon: ReactNode, open: boolean) => rows.length > 0 && <details open={open} className="group border-t border-border">
+    <summary className="flex min-h-[38px] cursor-pointer list-none items-center gap-2 px-1 text-[0.78125rem]">{icon}<span className="flex-1">{label} <span className="tabular-nums">{rows.length}</span></span><ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180"/></summary>
+    <ul className="space-y-0.5 pb-1">{rows.map(row)}</ul>
+  </details>;
+  const progress = listProgress(g.done, g.total), left = g.total - g.done;
+  const own = !mine ? LIST_TEXT.keys.team : first?.stage === 'feedback' ? LIST_TEXT.keys.feedback : { turn: FRAME_TEXT.toDoKey, done: FRAME_TEXT.doneKey };
   const mark = (tone: string, key: number, grow = 1) => <i key={key} style={{ flexGrow: grow }} className={`h-1.5 min-w-0.5 basis-0 rounded-sm ${tone}`}/>;
   const keys = [
-    { n: g.done, tone: TONE.done, label: FRAME_TEXT.doneKey },
-    { n: g.turn.length, tone: TONE.open, label: FRAME_TEXT.toDoKey },
+    { n: g.done, tone: TONE.done, label: own.done },
+    { n: g.turn.length, tone: TONE.open, label: own.turn },
     { n: g.waiting.length, tone: TONE.waiting, label: LIST_TEXT.waitingKey },
     { n: g.later.length, tone: TONE.later, label: LIST_TEXT.laterKey },
   ].filter((k) => k.n > 0);
@@ -47,10 +53,10 @@ export function JourneyList<T extends ListItem>({ title, items, current, href, r
         {keys.map((k) => <span key={k.label} className="inline-flex items-center gap-1"><i className={`size-2 rounded-full ${k.tone}`}/>{k.n} {k.label}</span>)}
       </p>}
     </div>
-    {group(turn, g.turn)}{group(LIST_TEXT.waiting, g.waiting)}{group(LIST_TEXT.later, g.later)}
-    {g.done > 0 && <details open={left === 0} className="group mt-auto border-t border-border">
-      <summary className="flex min-h-[38px] cursor-pointer list-none items-center gap-2 px-1 text-[0.78125rem]"><Check aria-hidden="true" className="size-3.5 text-emerald-600"/><span className="flex-1">{LIST_TEXT.done} <span className="tabular-nums">{g.done}</span></span><ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180"/></summary>
-      <ul className="space-y-0.5 pb-1">{g.finished.map(row)}</ul>
-    </details>}
+    {group(turn, g.turn)}{group(LIST_TEXT.later, g.later)}
+    {(g.waiting.length > 0 || g.done > 0) && <div className="mt-auto">
+      {fold(LIST_TEXT.waiting, g.waiting, <Clock aria-hidden="true" className="size-3.5 text-muted-foreground"/>, false)}
+      {fold(LIST_TEXT.done, g.finished, <Check aria-hidden="true" className="size-3.5 text-emerald-600"/>, left === 0)}
+    </div>}
   </div>;
 }
