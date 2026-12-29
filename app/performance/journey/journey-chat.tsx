@@ -95,7 +95,7 @@ export function JourneyChatPanel({ chat, onChip, locked, foot, children }: {
         <div role="log" aria-live="polite" className="flex flex-col gap-3 px-4 pb-3 pt-4">
           {said(false)}
           {!closed && waiting}
-          <div aria-live="off" className="md:w-4/5">{children}</div>
+          <div aria-live="off" className="min-w-0">{children}</div>
           {said(true)}
           {closed && waiting}
           {foot}
