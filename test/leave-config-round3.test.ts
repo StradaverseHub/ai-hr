@@ -455,19 +455,24 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
     // 93249794's request: "Allow HR to download the processing log". F41 named only the wizard, so a
     // table-keyed guard could not have seen this whole Card go. Now it can.
     // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: every run, ten at a time, in a table of its own component.
-    expect(src.generate).toContain('listLeaveGenerationRunsPage(s, at)');
+    expect(src.generate).toContain('listLeaveGenerationRunsPage(s, at, narrowed)');
     expect(src.generate).toContain('<GenerateRecords');
     const records = read('components/leave/generate-records.tsx');
     expect(records).toContain("t('generateRunsTitle')");
-    // The six stored counts, not recomputed: recomputing would answer a question about last March with
+    // The stored counts, not recomputed: recomputing would answer a question about last March with
     // this morning's configuration.
-    for (const field of ['employeesSelected', 'employeesPassed', 'employeesFailed', 'employeesNotIncluded', 'granted', 'forfeits']) {
-      expect(records).toContain(`{run.${field}}`);
+    // a90db304 (owner-approved plan) — UPDATED ON PURPOSE: four counts of employees in the table; the records granted, the
+    // forfeits and who was not included are in View Results and in the log.
+    for (const field of ['employeesProcessed', 'employeesPassed', 'employeesFailed', 'employeesErrored']) {
+      expect(records).toContain(`<RunCount value={run.${field}} />`);
     }
+    const results = read('components/leave/generate-run-results.tsx');
+    for (const field of ['granted', 'forfeits', 'employeesNotIncluded']) expect(results).toContain(`value={run.${field}} />`);
     // A plain link, not a POST a refresh can repeat — and still pointed at the OLD /export handler,
     // which moves with the screen in Round 5 (IA §3.2). Pointing at one that does not exist yet would
     // ship a download button that 404s.
-    expect(records).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
+    expect(records).toContain('<RunLog run={run} />');
+    expect(results).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
   });
 
   it('F49 the eligibility explain panel keeps its four addressable GET parameters', () => {

@@ -2,7 +2,7 @@
  * ae9af453: THE READS BEHIND RECENT GENERATION RECORDS AND VIEW RESULTS, and the position on the rehearsal, on a real database.
  *
  *  - Every run is reached, newest first and ten at a time, forwards and backwards, also when many were made in one instant.
- *  - A row says what was stored: who ran it, the leave types by name (an archived one too), the six figures.
+ *  - A row says what was stored: who ran it, the leave types by name (an archived one too), the figures.
  *  - WHO MAY READ: an HR administrator, of their own tenant. The runs and their counts are the tenant's; the employees named are
  *    the ones this administrator may see. An employee and a manager are refused by the reads and by the page's action.
  *  - A rehearsal by an administrator of one company covers that company's employees only.
@@ -22,7 +22,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getSession: async () => state.session,
 }));
 
-import { previewLeaveGenerationAction, readGenerationRunAction } from '../app/admin/leave/generate/actions';
+import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../app/admin/leave/generate/actions';
 import {
   GENERATION_RUNS_PAGE, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, type LeaveGenerationRunsPage,
 } from '../core/leave-generation';
@@ -160,11 +160,14 @@ describe('what a run says', () => {
     }, async (runId) => {
       const row = await only(runId);
       expect(row).toEqual({
-        id: runId, createdAt: '2026-07-01T06:05:04.321Z', runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null,
-        leaveTypes: ['Annual Leave', 'Fictional Old Leave'], targetMode: 'individual',
-        employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
+        // a90db304: a run from before the execution records is a manual one, Completed, and nobody failed in it.
+        id: runId, createdAt: '2026-07-01T06:05:04.321Z', executionType: 'manual', employeeGroup: null, status: 'completed', failureReason: null, stopped: false,
+        runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null, leaveTypes: ['Annual Leave', 'Fictional Old Leave'], targetMode: 'individual',
+        employeesSelected: 128, employeesProcessed: 125, employeesPassed: 120, employeesFailed: 5, employeesErrored: 0, employeesNotIncluded: 3, granted: 240, forfeits: 7,
       });
-      expect(await leaveGenerationRunResults(adminCtx(b), { runId })).toEqual({ ...row, employees: [], truncated: false });
+      expect(await leaveGenerationRunResults(adminCtx(b), { runId })).toEqual({
+        ...row, startedAt: null, finishedAt: null, reference: null, failures: [], totals: null, employees: [], truncated: false,
+      });
     });
   });
 
@@ -185,6 +188,8 @@ describe('who may read them', () => {
       await expect(leaveGenerationRunResults(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
       state.session = ctx;
       await expect(readGenerationRunAction({ runId: runs[0] }), role).rejects.toThrow('NEXT_REDIRECT /');
+      await expect(readGenerationRunAddedAction({ runId: runs[0], search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
+      await expect(readGenerationRunsAction({ runIds: [runs[0]] }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(previewLeaveGenerationAction({ year: YEAR, leaveTypeIds: [], targetMode: 'criteria', criteria: {}, employmentIds: [] }), role)
         .rejects.toThrow('NEXT_REDIRECT /');
     }
@@ -197,6 +202,8 @@ describe('who may read them', () => {
     expect(await leaveGenerationRunResults(other, { runId: runs[0] })).toBeNull();
     state.session = other;
     expect(await readGenerationRunAction({ runId: runs[0] })).toEqual({ ok: true, value: null });
+    expect(await readGenerationRunAddedAction({ runId: runs[0], search: '', after: null })).toEqual({ ok: true, value: { rows: [], next: null, total: { count: 0, capped: false } } });
+    expect(await readGenerationRunsAction({ runIds: runs.slice(0, 3) })).toEqual({ ok: true, value: [] });
   });
 
   it('an id that is no id names no run', async () => {
@@ -207,6 +214,9 @@ describe('who may read them', () => {
     }
     // The browser can send anything at all.
     expect(await readGenerationRunAction(undefined as never)).toEqual({ ok: true, value: null });
+    expect(await readGenerationRunAddedAction(undefined as never)).toMatchObject({ ok: true, value: { rows: [] } });
+    expect(await readGenerationRunsAction({ runIds: ['not-a-run'] })).toEqual({ ok: true, value: [] });
+    expect(await readGenerationRunsAction(undefined as never)).toEqual({ ok: true, value: [] });
   });
 
   it('an administrator of one company is shown the employees of that company only', async () => {

@@ -290,7 +290,7 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(0);
-    expect(page.indexOf('listLeaveGenerationRunsPage(s, at)')).toBeGreaterThan(guard);
+    expect(page.indexOf('listLeaveGenerationRunsPage(s, at, narrowed)')).toBeGreaterThan(guard);
     expect(page).not.toContain("'use client'");
     const actions = read('app/admin/leave/generate/actions.ts');
     const action = actions.slice(actions.indexOf('export async function readGenerationRunAction'));
@@ -300,7 +300,7 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
 
   it('the history read is one bounded statement per run view, tenant-filtered, with no loop of queries', () => {
     const core = read('core/leave-generation.ts');
-    const fn = core.slice(core.indexOf('export async function leaveGenerationRunResults'), core.indexOf('/** RFC 4180'));
+    const fn = core.slice(core.indexOf('export async function leaveGenerationRunResults'), core.indexOf('function notGrantedInOrder('));
     expect(fn.length).toBeGreaterThan(200);
     expect(fn.match(/await tx/g)).toHaveLength(2); // the run row, then the items
     expect(fn).toContain('eq(leaveGenerationRunItem.tenantId, ctx.tenantId)');

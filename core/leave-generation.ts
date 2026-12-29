@@ -144,9 +144,8 @@ import {
   type GenerationPairResult,
   type GenerationRunStatus,
 } from '../lib/leave-generation-status';
-import { IN_WORKFORCE_SCOPE } from './employee-selection';
 import { generationFailureReasonOf, generationRunReference, logGenerationFailure } from './leave-generation-failure';
-import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
+import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
 export type LeaveGenerationRequest = {
@@ -1204,6 +1203,8 @@ export type LeaveGenerationRunRecord = {
   status: GenerationRunStatus;
   /** Why the run stopped, or why a part of it failed. */
   failureReason: GenerationFailureReason | null;
+  /** It ended before any employee was processed. */
+  stopped: boolean;
   /** Null when the login names nobody any more, and for an automatic run. */
   runBy: string | null;
   leaveYear: number;
@@ -1243,10 +1244,9 @@ function readRunsAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Pro
   return withTenant(ctx, read, { readOnlySnapshot: true });
 }
 
-/** An administrator of every company. The others see the lines of their own companies' employees. */
+/** An administrator of every company. The others see the lines of their own companies' employees: row security on `employment`
+ *  and on the ledger, which every read of a line joins, keeps it so. */
 const seesEveryCompany = (ctx: SessionContext): boolean => isGroupAdmin(withEffectiveGrants(ctx));
-/** Over the unaliased `employment`. */
-const ownEmployees = (ctx: SessionContext): SQL => (seesEveryCompany(ctx) ? sql`true` : IN_WORKFORCE_SCOPE);
 
 type RunRow = {
   id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string;
@@ -1267,7 +1267,8 @@ const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunReco
   const executionType: GenerationExecutionType = r.execution_type === 'scheduler' ? 'scheduler' : 'manual';
   const status = r.status as GenerationRunStatus;
   const reached = employeesProcessed({ successful: r.passed, notGranted: r.failed, failed: r.errored });
-  const shown = status !== 'running' && !(status === 'failed' && reached === 0) && (executionType === 'manual' || seesEveryCompany(ctx));
+  const stopped = status === 'failed' && reached === 0;
+  const shown = status !== 'running' && !stopped && (executionType === 'manual' || seesEveryCompany(ctx));
   return {
     id: r.id,
     createdAt: r.made_at,
@@ -1275,6 +1276,7 @@ const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunReco
     employeeGroup: r.employee_group === 'existing' || r.employee_group === 'new_joiner' ? r.employee_group : null,
     status,
     failureReason: generationFailureReason(r.failure_reason),
+    stopped,
     runBy: r.run_by,
     leaveYear: r.leave_year,
     untilMonth: r.until_month,
@@ -1295,8 +1297,8 @@ const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunReco
 /**
  * ae9af453 — RECENT GENERATION RECORDS: every run this tenant has made, newest first, ten at a time. Two statements, the page
  * and the count (to 1,000), however many runs there are. Runs made in the same instant keep one order, by id.
- * a90db304 — manual and automatic runs in one list, narrowed by how a run was started, how it ended, and a leave type (a third
- * statement names it). A run of every leave type is a run of that one too.
+ * a90db304 — manual and automatic runs in one list, narrowed by how a run was started, how it ended, and a leave type, which the
+ * count names. A run of every leave type is a run of that one too.
  */
 export async function listLeaveGenerationRunsPage(
   ctx: SessionContext,
@@ -1332,10 +1334,10 @@ export async function listLeaveGenerationRunsPage(
     }
     // `place` last: an address query carries a page size of its own, and this list has one size.
     const { rows, hasPrev, hasNext } = keysetSlice(found, { ...used, ...place }, anchorFound);
-    const [count] = await tx.execute<{ seen: number }>(sql`select count(*)::int as seen
+    const [count] = await tx.execute<{ seen: number; type_name: string | null }>(sql`select count(*)::int as seen,
+        ${typeId ? sql`(select lt.name from leave_type lt where lt.id = ${typeId}::uuid)` : sql`null::text`} as type_name
       from (select 1 from leave_generation_run g where ${own} limit ${LIST_COUNT_CAP + 1}) counted`);
-    const [named] = typeId ? await tx.select({ id: leaveType.id, name: leaveType.name }).from(leaveType).where(eq(leaveType.id, typeId)) : [];
-    return { rows: rows.map(runRecordOf(ctx)), total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP), hasPrev, hasNext, anchorFound, leaveType: named ?? null };
+    return { rows: rows.map(runRecordOf(ctx)), total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP), hasPrev, hasNext, anchorFound, leaveType: typeId && count?.type_name ? { id: typeId, name: count.type_name } : null };
   });
 }
 
@@ -1405,45 +1407,31 @@ export async function leaveGenerationRunResults(
   if (!UUID_RE.test(p.runId)) return null;
   const limit = Math.min(Math.max(p.limit ?? 2000, 1), 5000);
   return readRunsAsHr(ctx, async (tx) => {
-    const [run] = await tx.execute<RunRow & { started: string | null; finished: string | null; summary: unknown }>(
+    const [run] = await tx.execute<RunRow & { started: string | null; finished: string | null; summary: unknown; type_names: Record<string, string> | null }>(
       runRows(
         sql`select * from leave_generation_run g where g.id = ${p.runId}::uuid and g.tenant_id = ${ctx.tenantId}::uuid`,
         sql`r.id`,
-        sql`, ${instant(sql`r.started_at`)} as started, ${instant(sql`r.finished_at`)} as finished, r.summary`,
+        sql`, ${instant(sql`r.started_at`)} as started, ${instant(sql`r.finished_at`)} as finished, r.summary,
+          (select json_object_agg(lt.id, lt.name) from leave_type lt
+            where lt.id::text in (select x ->> 'leaveTypeId' from jsonb_array_elements(r.summary -> 'types') x)) as type_names`,
       ),
     );
     if (!run) return null;
     const record = runRecordOf(ctx)(run);
-    const own = and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id), ownEmployees(ctx));
-    const failed = await tx
-      .select({
-        employmentId: leaveGenerationRunItem.employmentId,
-        name: person.fullName,
-        employeeCode: employment.employeeCode,
-        leaveTypeId: leaveGenerationRunItem.leaveTypeId,
-        leaveTypeName: leaveType.name,
-        reason: leaveGenerationRunItem.failureReason,
-      })
-      .from(leaveGenerationRunItem)
-      .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
-      .innerJoin(person, eq(person.id, employment.personId))
-      .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-      .where(and(own, sql`${leaveGenerationRunItem.failureReason} is not null`))
-      .orderBy(asc(person.fullName), asc(leaveGenerationRunItem.employmentId), asc(leaveType.name))
-      .limit(limit + 1);
+    const ofRun = and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id));
     const passing = tx
       .select({ employmentId: leaveGenerationRunItem.employmentId })
       .from(leaveGenerationRunItem)
       .where(
         and(
-          eq(leaveGenerationRunItem.tenantId, ctx.tenantId),
-          eq(leaveGenerationRunItem.runId, run.id),
-          // With an earned amount, the accrual reached the pair (790f6fbc stores it); with a failure, it is listed above.
+          ofRun,
+          // With an earned amount, the accrual reached the pair (790f6fbc stores it); with a failure, it is listed for that.
           sql`(${inArray(leaveGenerationRunItem.outcome, ['granted', 'already_open'])} or ${leaveGenerationRunItem.earnedDays} is not null
             or ${leaveGenerationRunItem.failureReason} is not null)`,
         ),
       );
-    const items = record.executionType === 'scheduler' ? [] : await tx
+    // The failures first, then who was not granted, by name within each.
+    const found = await tx
       .select({
         employmentId: leaveGenerationRunItem.employmentId,
         name: person.fullName,
@@ -1452,16 +1440,20 @@ export async function leaveGenerationRunResults(
         leaveTypeName: leaveType.name,
         type: { ...leaveEarningColumns, accrualMethod: leaveType.accrualMethod },
         outcome: leaveGenerationRunItem.outcome,
+        failure: leaveGenerationRunItem.failureReason,
       })
       .from(leaveGenerationRunItem)
       .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-      .where(and(own, notInArray(leaveGenerationRunItem.employmentId, passing)))
-      .orderBy(asc(person.fullName), asc(leaveGenerationRunItem.employmentId), asc(leaveType.name))
+      .where(and(ofRun, sql`(${leaveGenerationRunItem.failureReason} is not null or ${notInArray(leaveGenerationRunItem.employmentId, passing)})`))
+      .orderBy(sql`${leaveGenerationRunItem.failureReason} is null`, asc(person.fullName), asc(leaveGenerationRunItem.employmentId), asc(leaveType.name))
       .limit(limit + 1);
+    const shown = found.slice(0, limit);
+    const failed = shown.filter((i) => i.failure !== null);
     const byEmployee = new Map<string, LeaveGenerationRunResults['employees'][number]>();
-    for (const i of items.slice(0, limit)) {
+    for (const i of shown) {
+      if (i.failure !== null) continue;
       let row = byEmployee.get(i.employmentId);
       if (!row) {
         row = { employmentId: i.employmentId, name: i.name, employeeCode: i.employeeCode, lines: [] };
@@ -1477,27 +1469,31 @@ export async function leaveGenerationRunResults(
     }
     // No totals where the counts are not shown either.
     const stored = record.employeesProcessed === null ? null : readGenerationTotals(run.summary);
-    const names = stored?.types.length
-      ? await tx.select({ id: leaveType.id, name: leaveType.name }).from(leaveType).where(inArray(leaveType.id, stored.types.map((x) => x.leaveTypeId)))
-      : [];
     return {
       ...record,
       startedAt: run.started,
       finishedAt: run.finished,
-      reference: record.failureReason === 'engine_error' || failed.some((f) => f.reason === 'engine_error') ? generationRunReference(run.id) : null,
-      failures: failed.slice(0, limit).map((f) => ({ ...f, reason: generationFailureReason(f.reason) ?? 'engine_error' })),
+      reference: record.failureReason === 'engine_error' || failed.some((f) => generationFailureReason(f.failure) === 'engine_error') ? generationRunReference(run.id) : null,
+      failures: failed.map((f) => ({
+        employmentId: f.employmentId,
+        name: f.name,
+        employeeCode: f.employeeCode,
+        leaveTypeId: f.leaveTypeId,
+        leaveTypeName: f.leaveTypeName,
+        reason: generationFailureReason(f.failure) ?? 'engine_error',
+      })),
       totals: stored && {
         types: stored.types
           .map(({ notGranted, ...x }) => ({
             ...x,
-            leaveTypeName: names.find((n) => n.id === x.leaveTypeId)?.name ?? '—',
+            leaveTypeName: run.type_names?.[x.leaveTypeId] ?? '—',
             notGranted: Object.values(notGranted).reduce((n, count) => n + count, 0),
           }))
           .sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName)),
         notGranted: notGrantedInOrder(stored.notGranted),
       },
       employees: [...byEmployee.values()],
-      truncated: items.length > limit || failed.length > limit,
+      truncated: found.length > limit,
     };
   });
 }
@@ -1526,46 +1522,54 @@ const addedByRun = (run: { id: string; tenantId: string; executionType: string }
 export const GENERATION_ADDED_PAGE = 50;
 export type LeaveGenerationAddedPage = {
   rows: { employmentId: string; name: string; employeeCode: string | null; days: number; leaveTypes: { name: string; days: number }[] }[];
-  /** The first employee of the next page follows this one. Null on the last page. */
+  /** The next page starts after this employee. Null on the last page. */
   next: string | null;
+  total: ListTotal;
 };
 
 /** a90db304 — the employees who got leave in one run, by name, fifty at a time, or those a name or an Employee ID finds. */
 export async function leaveGenerationRunAdded(
   ctx: SessionContext,
-  p: { runId: string; search?: string; after?: string },
+  p: { runId: string; search?: string; after?: string | null },
 ): Promise<LeaveGenerationAddedPage> {
-  if (!UUID_RE.test(p.runId)) return { rows: [], next: null };
+  const none: LeaveGenerationAddedPage = { rows: [], next: null, total: { count: 0, capped: false } };
+  if (!UUID_RE.test(p.runId)) return none;
   const typed = (p.search ?? '').trim().slice(0, 100);
   const like = `%${typed.replace(/[\\%_]/g, '\\$&')}%`;
-  const after = p.after && UUID_RE.test(p.after) ? p.after : undefined;
+  const after = p.after && UUID_RE.test(p.after) ? p.after : null;
   return readRunsAsHr(ctx, async (tx) => {
     const [run] = await tx
       .select({ id: leaveGenerationRun.id, tenantId: leaveGenerationRun.tenantId, executionType: leaveGenerationRun.executionType })
       .from(leaveGenerationRun)
       .where(and(eq(leaveGenerationRun.id, p.runId), eq(leaveGenerationRun.tenantId, ctx.tenantId)));
-    if (!run) return { rows: [], next: null };
-    const found = await tx.execute<{ id: string; name: string; code: string | null; days: string; types: { name: string; days: number }[] }>(sql`
+    if (!run) return none;
+    const read = await tx.execute<{ id: string; name: string; code: string | null; days: string; types: { name: string; days: number }[]; total: number }>(sql`
       with given as materialized (${addedByRun(run)}),
-      page as (
+      matching as materialized (
         select employment.id, person.full_name as name, employment.employee_code as code
         from employment join person on person.id = employment.person_id
-        where employment.id in (select g.employment_id from given g) and ${ownEmployees(ctx)}
-          ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}
-          ${after ? sql`and (person.full_name, employment.id) > (select ap.full_name, ae.id from employment ae join person ap on ap.id = ae.person_id where ae.id = ${after}::uuid)` : sql``}
-        order by person.full_name, employment.id limit ${GENERATION_ADDED_PAGE + 1})
-      select page.id, page.name, page.code, sum(g.days)::text as days,
+        where employment.id in (select g.employment_id from given g)
+          ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
+      page as (
+        select m.* from matching m
+        ${after ? sql`where (m.name, m.id) > (select a.name, a.id from matching a where a.id = ${after}::uuid)` : sql``}
+        order by m.name, m.id limit ${GENERATION_ADDED_PAGE + 1})
+      select page.id, page.name, page.code, sum(g.days)::text as days, (select count(*)::int from matching) as total,
         json_agg(json_build_object('name', t.name, 'days', g.days) order by t.name) as types
       from page join given g on g.employment_id = page.id join leave_type t on t.id = g.leave_type_id
       group by page.id, page.name, page.code order by page.name, page.id`);
-    const rows = [...found].map((r) => ({
+    const rows = [...read].map((r) => ({
       employmentId: r.id,
       name: r.name,
       employeeCode: r.code,
       days: Number(r.days),
       leaveTypes: r.types.map((x) => ({ name: x.name, days: Number(x.days) })),
     }));
-    return { rows: rows.slice(0, GENERATION_ADDED_PAGE), next: rows.length > GENERATION_ADDED_PAGE ? rows[GENERATION_ADDED_PAGE - 1].employmentId : null };
+    return {
+      rows: rows.slice(0, GENERATION_ADDED_PAGE),
+      next: rows.length > GENERATION_ADDED_PAGE ? rows[GENERATION_ADDED_PAGE - 1].employmentId : null,
+      total: { count: [...read][0]?.total ?? 0, capped: false },
+    };
   });
 }
 
@@ -1602,7 +1606,7 @@ type LogLine = {
 };
 
 /** An automatic run's lines: the failures it stored, and the leave it added, which its ledger rows hold (`addedByRun`). */
-async function automaticLogLines(tx: Tx, ctx: SessionContext, run: { id: string; tenantId: string }): Promise<LogLine[]> {
+async function automaticLogLines(tx: Tx, run: { id: string; tenantId: string }): Promise<LogLine[]> {
   const rows = await tx.execute<{
     id: string; name: string; type: string; role: string | null; code: string | null; method: string | null; unconfigured: string | null;
     days: string | null; forfeit: string | null; reason: string | null;
@@ -1619,7 +1623,7 @@ async function automaticLogLines(tx: Tx, ctx: SessionContext, run: { id: string;
       lines.days::numeric(8,2)::text as days, lines.forfeit::numeric(8,2)::text as forfeit, lines.reason
     from lines join employment on employment.id = lines.employment_id join person on person.id = employment.person_id
       join leave_type t on t.id = lines.leave_type_id
-    where (lines.reason is not null or lines.days > 0 or lines.forfeit > 0) and ${ownEmployees(ctx)}
+    where lines.reason is not null or lines.days > 0 or lines.forfeit > 0
     order by (lines.reason is null), person.full_name, employment.id, t.name`);
   return [...rows].map((r) => {
     const earns = isEarnedMethod(r.method);
@@ -1687,10 +1691,10 @@ export async function leaveGenerationRunCsv(
       .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-      .where(and(eq(leaveGenerationRunItem.runId, p.runId), ownEmployees(ctx)))
+      .where(eq(leaveGenerationRunItem.runId, p.runId))
       .orderBy(person.fullName, leaveType.name);
     const items: LogLine[] = automatic
-      ? await automaticLogLines(tx, ctx, run)
+      ? await automaticLogLines(tx, run)
       : stored.map((i) => ({
           ...i,
           // The month applies to Monthly Accrual only, so only those lines name it: Annual Leave, and any other type the run

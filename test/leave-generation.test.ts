@@ -552,8 +552,6 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       generateMatched: ['count'],
       generateReviewTypeCount: ['count'],
       generateDecidedByLine: ['rule', 'template', 'also'],
-      // ae9af453 — the run line is a table row now, a number to a column, so it has no sentence to fill in.
-      generateRunsHeading: ['year'],
       // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
       generateReviewCriterion: ['label', 'values'],
       generateReviewMore: ['count'],
