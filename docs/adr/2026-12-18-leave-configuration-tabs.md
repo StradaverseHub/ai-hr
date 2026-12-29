@@ -311,3 +311,26 @@ the bottom of a tab.
 - **Room for the form.** On these pages the left menu opens as icons and remembers its own choice (cookie
   `rail_collapsed_leave_config`; `rail_collapsed`, every other page's, is neither read nor written there), and the round
   AI Centre button is not shown. A question typed in the search bar still opens AI Centre.
+
+## Amendment 2026-12-30 — a setting is shown when a choice needs it (board acf8325b)
+
+Owner-approved plan. Screen only: no rule, stored row, posted field name, action, permission or migration changes. It replaces what
+54667f1a says about the blank "No limit" fields and the Supporting Document section. Leave Duration Calculation, Minimum Advance
+Notice and Backdated leave are drawn as before, greyed-out settings included.
+
+- **One drawing** (`types/dependent-settings.tsx`): the choice, and its settings under it along one line at the left. Off, they stay in
+  the page, `hidden` and `disabled`: what was typed is there again when the choice is switched back, and it can neither be saved nor
+  stop a save. After a save, settings that are hidden are the stored ones.
+- **What a hidden setting posts did not change, and differs by card.** The two maximums post a blank maximum, which clears them with
+  their unit or period. The apply message posts its marker alone, which removes the text. Cancel Approved Leave posts the switch alone,
+  which keeps the three settings. The message for a short application is not posted, which keeps it.
+- **The document rules are a card that can be out of use** (`TabCardForm` `outOfUse`). While Attachment is Optional the card holds no
+  change and is not sent, whatever was typed in it. The size and the file types apply to every file, also then, so one line says what is
+  stored; to change them HR chooses Required, saves, and chooses Optional again.
+- **Application Rules sends up to 11 cards.** Attachment and Reason are two, because the document rules stand between them and a form
+  cannot stand in a form; changing both in one Save writes two `leave-type.updated` events. A page from before posts them as one card
+  and is saved whole.
+- **An empty maximum under Limited is refused on the page**, at the field, so nobody saves "no limit" by mistake. The action still
+  reads a blank maximum as no limit.
+- **The choice stays where it is.** Only what is below it moves, and only when its settings open or close. When they close at the end of
+  the page, the room that is missing is kept below the cards until it is off the screen (`HoldStill`).
