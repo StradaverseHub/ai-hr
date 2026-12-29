@@ -15,6 +15,10 @@ export type CompetencyJourney = {
   closesOn?: string | null;
   /** The other parts still open to them, by name. */
   partsLeft: readonly string[];
+  /** The same list once this part is submitted, and, for someone who reviews others, the offer and the answer to "Not now". */
+  partsAfterSubmit?: readonly string[];
+  teamOffer?: string;
+  teamLater?: string;
   /** Nobody reviews this person's own answers: they are final as submitted. */
   nobodyReviews: boolean;
 };
@@ -187,12 +191,15 @@ export function signOffCheck({ card, nobodyReviews }: CompetencyJourney): SignOf
 }
 
 /** _journey_after_signoff_reply (94941): the agent's line once Confirm went through, with the parts still to do. */
-export function afterSubmitLine({ partsLeft, nobodyReviews }: Pick<CompetencyJourney, 'partsLeft' | 'nobodyReviews'>): AgentLine {
+export function afterSubmitLine({ partsLeft, partsAfterSubmit, teamOffer, nobodyReviews }: Pick<CompetencyJourney, 'partsLeft' | 'partsAfterSubmit' | 'teamOffer' | 'nobodyReviews'>): AgentLine {
   const done = nobodyReviews
     ? 'Done -- your competency self-assessment is submitted. Nobody reviews it, so your own answers count.'
     : 'Done -- your competency self-assessment is submitted to your manager.';
-  const chips = [...partsLeft];
-  if (!chips.length) return { say: `${done} That's everything in your review done -- thank you!`, chips };
+  const chips = [...(partsAfterSubmit ?? partsLeft)];
+  if (!chips.length) {
+    const end = `${done} That's everything in your review done -- thank you!`;
+    return teamOffer ? { say: `${end} ${teamOffer}`, chips: [TEAM_YES, TEAM_NOT_NOW] } : { say: end, chips };
+  }
   if (chips.length === 1) return { say: `${done} Next up is your ${chips[0]} -- shall we start?`, chips };
   return { say: `${done} What would you like to do next -- your ${chips.slice(0, -1).join(', ')} or ${chips.at(-1)}?`, chips };
 }
@@ -238,4 +245,42 @@ export function savedLine(card: CompetencyCardData): AgentLine {
   if (open.length) return { say: stillOpenLine(open, written), chips: [] };
   if (!written && !card.addedOnly) return { say: remarkQuestion(card), chips: [] };
   return { say: "Your remark is in and every competency is answered -- when you're ready, tap Save & submit on the card's last page and confirm in the pop-up.", chips: [] };
+}
+
+/** OneHR's order after the competency part; Career Plan last. */
+const NEXT_PARTS = [
+  { name: 'KPI check-in', is: (i: OwnItem) => i.module === 'pm' },
+  { name: '360 Feedback', is: (i: OwnItem) => i.stage === 'feedback' },
+  { name: 'Career Plan', is: (i: OwnItem) => i.module === 'idp' },
+];
+export const TEAM_YES = 'Yes, start my team review';
+export const TEAM_NOT_NOW = 'Not now';
+export type OwnItem = { view: string; module: string; stage: string; state: string; locked: boolean };
+const pending = (i: OwnItem) => i.state === 'open' || i.state === 'waiting';
+
+/** The parts to offer: `now` as the page stands; `after` once the competency part is submitted, when a Career Plan
+ * held only by that part has opened (an open KPI check-in still holds it). */
+export function ownPartsLeft<T extends OwnItem>(mine: readonly T[]) {
+  const kpiHolds = mine.some((i) => i.module === 'pm' && pending(i));
+  const list = (opens: (i: T) => boolean) => NEXT_PARTS.flatMap(({ name, is }) => {
+    const item = mine.find((i) => is(i) && pending(i) && opens(i));
+    return item ? [{ name, item }] : [];
+  });
+  return { now: list((i) => !i.locked), after: list((i) => !i.locked || (i.module === 'idp' && !kpiHolds)) };
+}
+
+/** OneHR's offer to someone who also reviews others: their direct reports first, then a calibration. `others` are the
+ * items the person holds outside their own review. */
+export function teamReviewOffer<T extends OwnItem>(others: readonly T[]) {
+  if (!others.length) return null;
+  const direct = others.filter((i) => i.view === 'team');
+  const first = direct.find(pending) ?? others.find(pending);
+  const offer = direct.some(pending) ? 'You also have direct reports waiting for your evaluation -- shall we start your team review now?'
+    : first ? 'You also have a team calibration waiting -- shall we start your team review now?'
+      : 'Your team review is open too -- shall we go there now?';
+  return { offer, item: first ?? others[0]! };
+}
+
+export function teamLaterLine(tab: string): AgentLine {
+  return { say: `No problem -- your team review will be there whenever you're ready. Tap ${tab} at the top, or just tell me when you'd like to start.`, chips: [] };
 }

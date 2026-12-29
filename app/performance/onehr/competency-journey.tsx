@@ -3,7 +3,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CompetencyCardData, PendingAnswers } from '@/packs/performance/onehr/competency-card-model';
 import {
-  afterSubmitLine, competencyQueue, competencySteps, openingLine, REMARK_ROW, savedLine, signOffCheck, SUBMIT_ROW, switchLine,
+  TEAM_NOT_NOW, afterSubmitLine, competencyQueue, competencySteps, openingLine, REMARK_ROW, savedLine, signOffCheck, SUBMIT_ROW, switchLine,
   type CompetencyJourney, type SignOffCheck, type SignOffGap,
 } from '@/packs/performance/onehr/competency-journey-model';
 import { cardMark } from '@/packs/performance/onehr/journey-reminder-model';
@@ -98,6 +98,11 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     onStep: (key) => move(key === 'rate' ? competencyQueue(card)?.on.id ?? '' : REMARK_ROW),
     opening: talk?.earlier.length ? switchLine(given) : openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
     links: partLinks,
+    onChip: (words) => {
+      if (words !== TEAM_NOT_NOW || !given.teamLater) return false;
+      chat.tell({ say: given.teamLater, chips: [] }, words);
+      return true;
+    },
     leave: !ready ? null : { id: `competency-${reviewId}`, mark: cardMark([onCard.groups.map((g) => g.items.map((i) => [i.assignmentId, picks[i.assignmentId] ?? i.answer])), onCard.overallRemark]),
       kind: 'submit', part: PART.full, closesOn: given.closesOn, onSubmit: () => setSignOffAsk((n) => n + 1) },
     locked: given.window?.note ?? (talk ? null : OFF),
