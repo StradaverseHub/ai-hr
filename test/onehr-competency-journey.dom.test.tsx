@@ -53,8 +53,8 @@ it('puts earlier messages first and does not greet twice', () => {
 });
 
 it('checks what is saved before asking to confirm, and shows what is missing', async () => {
-  open(card('yes', 'no'));
-  saved = card('yes', null);
+  open(card('yes', 'no', { overallRemark: WORDS }));
+  saved = card('yes', null, { overallRemark: WORDS });
   await press('Next');
   await press('Save & submit');
   const box = await screen.findByRole('dialog');
