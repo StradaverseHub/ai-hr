@@ -1,10 +1,13 @@
 'use client';
-import { createContext,useContext,useState,type Dispatch,type SetStateAction,type ReactNode } from 'react';
+import { createContext,useContext,useEffect,useRef,useState,type Dispatch,type SetStateAction,type ReactNode } from 'react';
+import type { JourneyStep } from '@/packs/performance/onehr/competency-journey-model';
 type Progress={answered:number;total:number;remark:boolean;submitted:boolean};
+/** The steps of a part that works them out itself (its card is not a draft form), and where each one goes. */
+type PartSteps={steps:JourneyStep[];go:(key:JourneyStep['key'])=>void};
 type Labels=[string,string,string];
-const JourneyContext=createContext<{progress:Progress;setProgress:Dispatch<SetStateAction<Progress>>;labels:Labels}|null>(null);
+const JourneyContext=createContext<{progress:Progress;setProgress:Dispatch<SetStateAction<Progress>>;labels:Labels;part:PartSteps|null;setPart:(part:PartSteps|null)=>void}|null>(null);
 export function JourneyProgressProvider({children,initial,labels}:{children:ReactNode;initial:Progress;labels:Labels}){
- const [progress,setProgress]=useState(initial);return <JourneyContext.Provider value={{progress,setProgress,labels}}>{children}</JourneyContext.Provider>;
+ const [progress,setProgress]=useState(initial),[part,setPart]=useState<PartSteps|null>(null);return <JourneyContext.Provider value={{progress,setProgress,labels,part,setPart}}>{children}</JourneyContext.Provider>;
 }
 function jump(index:number){
  const form=document.querySelector<HTMLFormElement>('form[data-assessment-draft]');if(!form)return;
@@ -15,7 +18,17 @@ function Steps({progress,labels}:{progress:Progress;labels:Labels}){
  const completed=[progress.total>0&&progress.answered===progress.total,progress.remark,progress.submitted],current=completed.findIndex(done=>!done);
  return <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label={labels.join(' · ')}>{labels.map((label,index)=><li key={label}><button type="button" onClick={()=>jump(index)} aria-current={current===index?'step':undefined} className={`flex min-h-11 items-center gap-1.5 rounded-md px-1.5 ${completed[index]?'text-primary':current===index?'font-semibold':'text-muted-foreground'}`}><span className="flex size-5 items-center justify-center rounded-full border border-current tabular-nums" aria-hidden="true">{completed[index]?'✓':index+1}</span><span>{label}{' '}{index===0&&progress.total>0&&<span className="ml-1.5 tabular-nums">{progress.answered}/{progress.total}</span>}</span></button></li>)}</ol>;
 }
-export function JourneySteps(){const context=useContext(JourneyContext);return context?<Steps progress={context.progress} labels={context.labels}/>:null;}
+/** Puts a part's own steps in the module bar while its screen is open. */
+export function usePartSteps(steps:JourneyStep[],go:PartSteps['go']){
+ const setPart=useContext(JourneyContext)?.setPart,latest=useRef(go),shown=JSON.stringify(steps);
+ useEffect(()=>{latest.current=go;});
+ useEffect(()=>{setPart?.({steps:JSON.parse(shown) as JourneyStep[],go:key=>latest.current(key)});return()=>setPart?.(null);},[setPart,shown]);
+}
+function OwnSteps({steps,go}:PartSteps){
+ if(steps.length&&steps.every(s=>s.done))return <span className="flex min-h-11 items-center gap-1.5 px-1.5 text-xs text-primary"><span aria-hidden="true">✓</span>Submitted</span>;
+ return <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">{steps.map((s,index)=><li key={s.key}><button type="button" title={`${s.label} — ${s.tip.replaceAll(' -- ',' — ')}`} onClick={()=>go(s.key)} aria-current={s.current?'step':undefined} className={`flex min-h-11 items-center gap-1.5 rounded-md px-1.5 ${s.done?'text-primary':s.current?'font-semibold':'text-muted-foreground'}`}><span className="flex size-5 items-center justify-center rounded-full border border-current tabular-nums" aria-hidden="true">{s.done?'✓':index+1}</span>{s.label}</button></li>)}</ol>;
+}
+export function JourneySteps(){const context=useContext(JourneyContext);return context?.part?<OwnSteps {...context.part}/>:context?<Steps progress={context.progress} labels={context.labels}/>:null;}
 /** The source module bar and widget share one derived progress state. */
 export function JourneyPanel({children,initial,labels}:{children:ReactNode;initial:Progress;labels:Labels}) {
  const shared=useContext(JourneyContext),[local,setLocal]=useState(initial),progress=shared?.progress??local,setProgress=shared?.setProgress??setLocal;
