@@ -83,9 +83,13 @@ const change = async (value: string) => {
 /** What HR does for a new date: tick the box, then enter it. */
 const tickAndEnter = async (value = '2026-10-01') => { await tick(); await change(value); };
 const card = () => screen.getByTestId('benefit-effective-card');
-/** What is behind the text of the Job Grade, which nobody enters here, and of the date. */
-const grounds = () => [card().querySelector('input[readonly]')!, card().querySelector('[data-date-field]')!].map((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).opacity].join(' '));
-const expectDateGrey = (grey: boolean) => waitFor(() => { const [grade, entered] = grounds(); expect(entered === grade).toBe(grey); });
+/** Whether the ground of the date is that of the Job Grade, which nobody enters here. Read at rest: a colour that has not begun to
+ *  change, or is on its way, says neither. */
+const expectDateGrey = (grey: boolean) => waitFor(() => {
+  const [grade, entered] = [card().querySelector('input[readonly]')!, card().querySelector('[data-date-field]')!];
+  const ground = (el: Element) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).opacity].join(' ');
+  expect([entered.getAnimations().length, ground(entered) === ground(grade)]).toEqual([0, grey]);
+});
 const scrolled = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('.report-scroll')];
 const wayOf = (which: 'not-ticked' | 'ticked') => screen.getByTestId(`benefit-effective-${which}`).querySelector<HTMLElement>('.report-scroll')!;
 
