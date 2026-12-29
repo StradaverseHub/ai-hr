@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import type { SignOffCheck, SignOffGap } from '@/packs/performance/onehr/competency-journey-model';
@@ -34,6 +34,8 @@ export function JourneySignOff({ check, summary, onClose, onGo, onConfirm }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The main button has the focus, but a tall pop-up still opens at its top.
+  const first = useRef<HTMLButtonElement>(null);
   const ready = !!check?.ready;
   let title: string = POPUP_TEXT.failed;
   if (check?.already) title = POPUP_TEXT.already;
@@ -50,8 +52,9 @@ export function JourneySignOff({ check, summary, onClose, onGo, onConfirm }: {
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <Dialog.Portal>
+        <div data-area-theme="performance">
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-40px)] w-[calc(100vw-32px)] max-w-[680px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl outline-none">
+        <Dialog.Content aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); first.current?.focus({ preventScroll: true }); }} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-40px)] w-[calc(100vw-32px)] max-w-[680px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl outline-none">
           <div className="mb-3 flex items-center gap-3">
             <Icon aria-hidden className={`size-6 flex-none ${ready || check?.already ? 'text-primary' : 'text-destructive'}`} />
             <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
@@ -70,11 +73,12 @@ export function JourneySignOff({ check, summary, onClose, onGo, onConfirm }: {
             {ready && check ? (
               <>
                 <button type="button" disabled={busy} onClick={onClose} className={plain}>{POPUP_TEXT.cancel}</button>
-                <button type="button" autoFocus disabled={busy} onClick={() => void confirm()} className={main}>{busy ? POPUP_TEXT.submitting : check.confirm}</button>
+                <button type="button" ref={first} disabled={busy} onClick={() => void confirm()} className={main}>{busy ? POPUP_TEXT.submitting : check.confirm}</button>
               </>
-            ) : <button type="button" onClick={onClose} className={main}>{check && !check.already ? POPUP_TEXT.back : POPUP_TEXT.ok}</button>}
+            ) : <button type="button" ref={first} onClick={onClose} className={main}>{check && !check.already ? POPUP_TEXT.back : POPUP_TEXT.ok}</button>}
           </div>
         </Dialog.Content>
+        </div>
       </Dialog.Portal>
     </Dialog.Root>
   );

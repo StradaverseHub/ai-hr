@@ -25,7 +25,7 @@ export function CompetencySummary({ card }: { card: CompetencyCardData }) {
       <div className="flex items-stretch overflow-hidden rounded-xl border border-border bg-muted">
         {groups.length > 1 && turn(-1, 'Previous', ChevronLeft)}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-2.5 pb-2.5 pt-2">
-          <p className="flex justify-between gap-3 text-[0.8rem] font-semibold"><span>{group.category || 'Other'}</span>{groups.length > 1 && <span className="flex-none font-normal text-muted-foreground">{at + 1} of {groups.length}</span>}</p>
+          <p className="flex items-baseline gap-2 text-[0.8rem] font-semibold"><span>{group.category || 'Other'}</span>{groups.length > 1 && <span className="flex-none font-normal text-muted-foreground">({at + 1} of {groups.length})</span>}</p>
           {group.items.map((i) => (
             <div key={i.assignmentId} className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card px-3 py-2">
               <div className="min-w-0 flex-1"><p className="font-semibold text-primary">{i.title}</p>{i.detail && <p className="mt-0.5 text-[0.82rem] leading-[1.35] text-muted-foreground">{i.detail}</p>}</div>

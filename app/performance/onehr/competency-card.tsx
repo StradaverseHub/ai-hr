@@ -27,9 +27,16 @@ export type CompetencyCardProps = {
   onSignOff: () => void;
   /** They are leaving with work not saved: send it as a draft, by a request that outlives the page. */
   onLeave: (left: LeftBehind) => void;
+  /** The answers picked and not saved yet, so the left panel counts them as they are made. */
+  onPicks?: (picks: PendingAnswers) => void;
+  /** The page to open on, when it isn't the first one still open. */
+  startOn?: string;
 };
 
-const startPage = (data: CompetencyCardData) => Math.max(0, focusPage(competencyPages(data.groups), data.focusId));
+const startPage = (data: CompetencyCardData, on?: string) => {
+  const pages = competencyPages(data.groups), named = pages.findIndex((p) => p.key === on);
+  return named >= 0 ? named : Math.max(0, focusPage(pages, data.focusId));
+};
 
 /** leaveSaves (journey_chat.js 1912): leaving by any way out saves the ticks and the remark. Nothing is submitted. */
 function useLeaveSave(editable: boolean, left: () => LeftBehind, onLeave: CompetencyCardProps['onLeave']) {
@@ -50,9 +57,9 @@ function useLeaveSave(editable: boolean, left: () => LeftBehind, onLeave: Compet
 /** The card's ticks, paging and saving (tcWidget and saveCompetencyAnswers, journey_chat.js 3295, 3468). */
 function useCompetencyCard(props: CompetencyCardProps) {
   const [data, setData] = useState(props.data);
-  const [at, setAt] = useState(() => startPage(props.data));
+  const [at, setAt] = useState(() => startPage(props.data, props.startOn));
   const [pending, setPending] = useState<PendingAnswers>({});
-  const [arrivedBlank, setArrivedBlank] = useState(() => pageBlank(competencyPages(props.data.groups)[startPage(props.data)] ?? { key: '', category: '', title: '', items: [] }, {}));
+  const [arrivedBlank, setArrivedBlank] = useState(() => pageBlank(competencyPages(props.data.groups)[startPage(props.data, props.startOn)] ?? { key: '', category: '', title: '', items: [] }, {}));
   const [turned, setTurned] = useState<number | null>(null);
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,6 +117,8 @@ function useCompetencyCard(props: CompetencyCardProps) {
   }, [asking]);
   const key = pages[at]?.key, { onPage } = props;
   useEffect(() => { if (key) onPage?.(key); }, [key, onPage]);
+  const { onPicks } = props;
+  useEffect(() => { onPicks?.(pending); }, [pending, onPicks]);
   const save = async () => {
     const nothing = !Object.keys(pending).length && (data.addedOnly || !remark.text.trim());
     if (nothing) { setAsked(true); return; }

@@ -25,7 +25,7 @@ const journey = (data: CompetencyCardData, over = {}) => ({ firstName: 'Employee
 let saved: CompetencyCardData;
 function open(data = card(null, null), over: Partial<CompetencyJourneyProps> = {}) {
   saved = data;
-  return render(<CompetencyJourneyView reviewId="r1" journey={journey(data)} partLinks={{ 'Career Plan': '/plan' }} talk={{ revision: null, earlier: [] }} switcher={null} header={null} {...over} />);
+  return render(<CompetencyJourneyView reviewId="r1" journey={journey(data)} partLinks={{ 'Career Plan': '/plan' }} talk={{ revision: null, earlier: [] }} switcher={null} {...over} />);
 }
 const log = () => screen.getByRole('log').textContent ?? '';
 const press = async (name: string | RegExp, within_: ReturnType<typeof within> | typeof screen = screen) => { await act(async () => { fireEvent.click(within_.getByRole('button', { name })); }); };
@@ -79,6 +79,26 @@ it('submits on Confirm alone, then locks the card and offers the next part', asy
   expect(screen.queryByRole('button', { name: 'Save & submit' })).toBeNull();
   await press('Career Plan');
   expect(router.push).toHaveBeenCalledWith('/plan');
+});
+
+it('stays on the page they submitted from, with the last word under the card', async () => {
+  open(card('yes', 'no', { overallRemark: WORDS }));
+  await press('Next');
+  await press('Save & submit');
+  await press(/^Confirm/, within(await screen.findByRole('dialog')));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('heading', { level: 3 }).textContent).toContain('Skill B');
+  const said = log();
+  expect(said.indexOf('Done --')).toBeGreaterThan(said.indexOf('locked in.'));
+});
+
+it('counts an answer in the left panel as soon as it is picked, before it is saved', async () => {
+  open();
+  const panel = screen.getByRole('complementary');
+  expect(panel.textContent).toContain('0 of 2 answered');
+  fireEvent.click(screen.getByRole('button', { name: /^Demonstrate/ }));
+  await waitFor(() => expect(panel.textContent).toContain('1 of 2 answered'));
+  expect(server.saveCompetencyAnswersAction).not.toHaveBeenCalled();
 });
 
 it('keeps the pop-up open and says why when the server refuses', async () => {

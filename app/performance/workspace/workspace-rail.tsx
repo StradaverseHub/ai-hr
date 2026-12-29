@@ -5,7 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 
 /** The journey's narrow rail becomes a modal left drawer on phones. */
-export function WorkspaceRail({children,label}:{children:ReactNode;label:string}) {
+export function WorkspaceRail({children,label,fill}:{children:ReactNode;label:string;/** As tall as the panel beside it. */fill?:boolean}) {
  const [open,setOpen]=useState(false);
  const t=useTranslations('components.drawer');
  useEffect(()=>{
@@ -15,7 +15,7 @@ export function WorkspaceRail({children,label}:{children:ReactNode;label:string}
   return ()=>desktop.removeEventListener('change',closeOnDesktop);
  },[]);
  return <>
-  <aside className="sticky top-4 hidden max-h-[75vh] min-w-0 overflow-y-auto rounded-lg border border-border bg-card lg:block">{children}</aside>
+  <aside className={`${fill?'h-full min-h-0':'sticky top-4 max-h-[75vh]'} hidden min-w-0 overflow-y-auto rounded-lg border border-border bg-card lg:block`}>{children}</aside>
   <Dialog.Root open={open} onOpenChange={setOpen}>
    <Dialog.Trigger className="flex min-h-11 items-center justify-between rounded-lg border border-border bg-card px-4 text-sm font-medium lg:hidden">{label}<span aria-hidden="true">☰</span></Dialog.Trigger>
    <Dialog.Portal>

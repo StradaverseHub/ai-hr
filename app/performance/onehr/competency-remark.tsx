@@ -73,12 +73,12 @@ export function CompetencyRemark({ draft, tone }: { draft: RemarkDraft; tone: Re
       <h4 className="text-[0.72rem] font-extrabold uppercase tracking-wider text-muted-foreground">{CARD_TEXT.remarks}</h4>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={REMARK_FIELD} className="text-[0.8rem] font-bold">{CARD_TEXT.remarkLabel}</label>
-        <div className={`flex flex-col rounded-lg border bg-card ${edge}`} data-words={remarkBand(words)}>
+        <div className={`flex flex-col rounded-lg border bg-card focus-within:border-primary ${edge}`} data-words={remarkBand(words)}>
           <textarea
             id={REMARK_FIELD} rows={4} value={draft.text} placeholder={remarkPlaceholder(tone)}
             aria-describedby="competency-remark-note" aria-invalid={draft.error !== null}
             onChange={(e) => draft.change(e.target.value)} onBlur={() => { if (!clean) void draft.flush(); }}
-            className="min-h-[88px] w-full resize-y appearance-none border-0 bg-transparent px-3 pb-1 pt-2 text-[0.84rem] leading-normal shadow-none outline-none"
+            className="max-h-80 min-h-[88px] w-full resize-y appearance-none border-0 bg-transparent px-3 pb-1 pt-2 text-[0.84rem] leading-normal shadow-none outline-none! [field-sizing:content]"
           />
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 px-3 pb-2 text-[0.72rem] text-muted-foreground">
             <span id="competency-remark-note" role="status" className={`font-semibold ${draft.error ? 'text-destructive' : missing ? 'text-amber-700 dark:text-amber-300' : ''}`}>{note}</span>

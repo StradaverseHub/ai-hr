@@ -118,7 +118,7 @@ describe("the employee's own competency self-assessment, with real row security"
       talk.sendReviewMessage.mockImplementationOnce(async () => { await draft({ 'a-now': 'yes', 'a-next': null }); return { ...reply, draftUpdated: true }; });
       const said = await askCompetencyAgent(self, reviewId, null, 'Demonstrate for the first one');
       expect(said).toMatchObject({ ok: true, revision: 1, card: { answered: 1, status: 'pending' }, say: expect.stringContaining('Skill A') });
-      expect([(await stored()).competencies.map((c) => c.self), await drafts()]).toEqual([['yes', null], 0]);
+      expect([((await stored()).competencies as { self: unknown }[]).map((c) => c.self), await drafts()]).toEqual([['yes', null], 0]);
     });
     it('never brings back an older private draft over the saved answers', async () => {
       await draft({ 'a-now': 'no', 'a-next': 'no' }, 'Old words');
