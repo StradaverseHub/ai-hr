@@ -5,9 +5,10 @@
  *   1. Today's lookup is read: the assignments (leave_approval_policy) or, in an account that moved to them, the priority rules
  *      (leave_approval_rule). lib/leave-workflow-conversion.ts works out the list, or why the rules cannot be said in one.
  *   2. The list is written in this transaction: codes, places, companies, eligibility. Workflows that are inactive become archived.
- *   3. EVERY EMPLOYEE ACTIVE TODAY is asked again, for every active leave type and on both sides of every number of days a rule names,
- *      half days included: before, through today's lookup; after, through the resolver a submission uses, reading what was just
- *      written. The approval levels and the CC people have to be the same.
+ *   3. EVERY EMPLOYEE WHO HAS NOT LEFT is asked again, for every active leave type and on both sides of every number of days a rule
+ *      names, half days included: before, through today's lookup; after, through the resolver a submission uses, reading what was just
+ *      written. The approval levels and the CC people have to be the same. Somebody hired who has not started is read on their own first
+ *      day, as their application would be.
  *   4. One difference, or one thing the list cannot say, and everything is rolled back; the report says what, and whose leave it is.
  *      Without `apply` everything is rolled back as well.
  *
@@ -35,7 +36,7 @@ import { LEAVE_APPROVAL_FALLBACK_CHAIN, decideApproval, loadApprovalRuleSet, typ
 import { routingTupleKey } from './leave-approval-consolidation';
 import {
   compareOld, decisionFor, firstFittingLeaveRule, gradesOfGroupsTx, leaveRuleTargetsTx, oldCriteria, readActiveTemplatesTx, readCurrentLeaveRulesTx, readOldRulesTx,
-  type LeaveApprovalRuleRow, type OldRule, type TemplateFacts,
+  subjectsAsOf, type LeaveApprovalRuleRow, type OldRule, type TemplateFacts,
 } from './leave-approval-rules';
 import { leaveTypeWorkflowDecision, type StoredLeaveTypeWorkflow } from './leave-type-workflow';
 import type { LeaveWorkflowEmployee } from './leave-workflow-coverage';
@@ -63,7 +64,10 @@ export type LeaveWorkflowConversionReport = {
     gradeGroupsWrittenAsGrades: number;
     leaveTypes: number;
     leaveTypesWithTheirOwnWorkflow: number;
+    /** Everybody whose employment has not ended. */
     employees: number;
+    /** Of those, the ones whose first day is still ahead. */
+    employeesStartingLater: number;
     cases: number;
     differences: number;
   };
@@ -110,7 +114,7 @@ export async function convertLeaveWorkflowOrder(ctx: SessionContext, p: { apply:
 const nothing = (outcome: LeaveWorkflowConversionReport['outcome']): LeaveWorkflowConversionReport => ({
   outcome, source: 'assignments',
   counts: { companies: 0, activeWorkflows: 0, inactiveWorkflows: 0, rules: 0, rulesNamingALeaveType: 0, rulesNamingDays: 0, rulesWithConditions: 0, unreachableRules: 0,
-    gradeGroupsWrittenAsGrades: 0, leaveTypes: 0, leaveTypesWithTheirOwnWorkflow: 0, employees: 0, cases: 0, differences: 0 },
+    gradeGroupsWrittenAsGrades: 0, leaveTypes: 0, leaveTypesWithTheirOwnWorkflow: 0, employees: 0, employeesStartingLater: 0, cases: 0, differences: 0 },
   days: [], problems: [], workflows: [], created: [], employmentIds: [], examples: [],
 });
 
@@ -132,18 +136,20 @@ async function assertMayStartTx(tx: Tx, ctx: SessionContext): Promise<void> {
 // ──────────────────────────── today's lookup ────────────────────────────
 
 type OldLookup = { source: 'assignments'; rules: OldRule[] } | { source: 'rules'; rules: LeaveApprovalRuleRow[] };
-type Subject = LeaveWorkflowEmployee & { employmentId: string };
+type Subject = LeaveWorkflowEmployee & { employmentId: string; startsLater: boolean };
 
-/** The employees active today, each with what core/leave.ts readApprovalSubjectTx reads for a submission. */
+/** Everybody whose employment has not ended, each with what core/leave.ts readApprovalSubjectTx reads for a submission. Row security
+ *  hides a voided employment; it is left out here as well, whoever runs this. */
 async function readSubjectsTx(tx: Tx, today: string): Promise<Subject[]> {
   const rows = await tx.select({
     employmentId: employment.id, companyId: employment.companyId, gradeId: employment.gradeId, departmentId: assignment.departmentId, positionId: assignment.positionId,
     employmentType: assignment.employmentType, businessUnitId: department.businessUnitId, gradeGroupId: gradeGroupMember.gradeGroupId,
+    startsLater: sql<boolean>`${employment.hiredOn} > ${today}::date`,
   }).from(employment)
     .leftJoin(assignment, and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo), isNull(assignment.supersededAt)))
     .leftJoin(department, eq(department.id, assignment.departmentId))
     .leftJoin(gradeGroupMember, and(eq(gradeGroupMember.tenantId, employment.tenantId), eq(gradeGroupMember.gradeId, employment.gradeId)))
-    .where(sql`${employment.hiredOn} <= ${today} and (${employment.terminatedOn} is null or ${employment.terminatedOn} >= ${today})`);
+    .where(sql`${employment.voidedAt} is null and (${employment.terminatedOn} is null or ${employment.terminatedOn} >= ${today}::date)`);
   return rows;
 }
 
@@ -240,6 +246,7 @@ async function convertAndProveTx(tx: Tx, ctx: SessionContext): Promise<LeaveWork
   });
 
   const subjects = await readSubjectsTx(tx, today);
+  const startingLater = subjects.filter((subject) => subject.startsLater);
   const days = leaveWorkflowDayProbes(everyRule.flatMap((rule) => [rule.minDays, rule.maxDays]));
   const before = await todaysAnswersTx(tx, old, templates, ownWorkflow, today, subjects);
   const report: LeaveWorkflowConversionReport = {
@@ -252,7 +259,7 @@ async function convertAndProveTx(tx: Tx, ctx: SessionContext): Promise<LeaveWork
       rulesWithConditions: everyRule.filter((rule) => leaveRuleGroups(criteriaOf(rule)).some((group) => Object.values(group).some((values) => Array.isArray(values) && values.length > 0))).length,
       unreachableRules: plan.unreachable + rules.filter((rule) => rule.groups.length === 0).length, gradeGroupsWrittenAsGrades: gradeGroups,
       leaveTypes: types.length, leaveTypesWithTheirOwnWorkflow: types.filter((type) => ownWorkflow.get(type.id) !== null).length,
-      employees: subjects.length, cases: 0, differences: 0,
+      employees: subjects.length, employeesStartingLater: startingLater.length, cases: 0, differences: 0,
     },
     days, problems: plan.problems, created,
   };
@@ -296,7 +303,9 @@ async function convertAndProveTx(tx: Tx, ctx: SessionContext): Promise<LeaveWork
 
   // ── The proof: the resolver of a submission over what was just written.
   const list = await readOrderedLeaveWorkflowsTx(tx);
-  const covering = await leaveWorkflowsCoveringTx(tx, list, { subjects, asOf: today, everyone: true });
+  const covering = await leaveWorkflowsCoveringTx(tx, list, { subjects: subjects.filter((subject) => !subject.startsLater), asOf: today, everyone: 'on the day' });
+  // One statement more when somebody starts later, and none when nobody does.
+  for (const [id, workflows] of await leaveWorkflowsCoveringTx(tx, list, { subjects: startingLater, asOf: today, everyone: 'starting later' })) covering.set(id, workflows);
   const alike = new Map<string, Subject[]>();
   for (const subject of subjects) {
     const key = `${before.keyOf(subject)}#${[...covering.get(subject.employmentId)!].sort().join(',')}`;
@@ -344,7 +353,7 @@ async function todaysAnswersTx(tx: Tx, old: OldLookup, templates: TemplateFacts,
   const tuple = (subject: Subject) => routingTupleKey(subject.companyId, subject);
   const own = (subject: Subject, leaveTypeId: string, days: number) => leaveTypeWorkflowDecision(ownWorkflow.get(leaveTypeId), { ...subject, days });
   if (old.source === 'rules') {
-    const reached = old.rules.length && subjects.length ? await leaveRuleTargetsTx(tx, old.rules, { asOf: today }) : new Map<string, Set<string>>();
+    const reached = old.rules.length && subjects.length ? await leaveRuleTargetsTx(tx, old.rules, { asOf: subjectsAsOf(today) }) : new Map<string, Set<string>>();
     const byType = new Map<string, LeaveApprovalRuleRow[]>();
     for (const rule of old.rules) byType.set(rule.leaveTypeId, [...(byType.get(rule.leaveTypeId) ?? []), rule]);
     return {

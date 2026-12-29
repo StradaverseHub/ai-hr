@@ -5,11 +5,13 @@
  *  1. THE SAME APPROVERS AND CC PEOPLE for every employee, leave type and number of days, asked through the path a submission uses before
  *     and after: the usual shape, and shapes made by hand.
  *  2. WHAT THE LIST CANNOT SAY IS REFUSED, and so is one single difference the plan did not foresee. The report says whose leave it is.
+ *     Somebody hired who has not started counts like everybody else, on their own first day; a leaver and a voided hire do not.
  *  3. A dry run, a refusal and a second run write nothing.
  *  4. What was submitted keeps its approvers; the old tables stay as they were.
  *
  * All names are invented.
  */
+import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
@@ -24,6 +26,7 @@ import { readLeaveWorkflowPage } from '../core/leave-workflow-list';
 import { conversionLines } from '../scripts/convert-leave-workflow-order';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 import { addDays, outsideApproverFixture, TODAY, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
+import { observeStatements } from './helpers/statement-observer';
 
 let f: OutsideApproverFixture, people: Person[], medical: string;
 /** The session of the operator's script. */
@@ -49,6 +52,22 @@ const workflow = async (name: string, levels: unknown[], cc: unknown[] = []) => 
 const rule = (over: Partial<LeaveApprovalRuleInput>) => createLeaveApprovalRule(f.hr, { companyId: f.b.companyId, leaveTypeId: null, levels: [], ...over });
 /** The same assignment for every active leave type, as the old screen wrote it. */
 const forEveryType = async (over: Partial<LeaveApprovalRuleInput>) => { for (const leaveTypeId of [annual(), medical]) await rule({ ...over, leaveTypeId }); };
+/** Hired into department A of the first company, with the first day still ahead; one of the people asked about from here on. */
+const joins = async (name: string, inDays: number) => {
+  const who = await f.hire(name), first = addDays(TODAY, inDays);
+  await owner.db.update(schema.employment).set({ hiredOn: first }).where(eq(schema.employment.id, who.employmentId));
+  await owner.db.update(schema.assignment).set({ validFrom: first }).where(eq(schema.assignment.employmentId, who.employmentId));
+  people.push(who);
+  return who;
+};
+const ownUnit = (who: Person, businessUnitId: string | null) => owner.db.update(schema.assignment).set({ businessUnitId }).where(eq(schema.assignment.employmentId, who.employmentId));
+/** Department A belongs to a business unit. An assignment goes by that; a workflow goes by the unit on the employee's own record, which Nurul and Marcus have. */
+const unitOfDepartmentA = async () => {
+  const [unit] = await owner.db.insert(schema.businessUnit).values({ tenantId: f.b.tenantId, companyId: f.b.companyId, code: 'RT', name: 'Fictional Retail Unit' }).returning({ id: schema.businessUnit.id });
+  await owner.db.update(schema.department).set({ businessUnitId: unit!.id }).where(eq(schema.department.id, f.b.deptA));
+  for (const who of [f.nurul, f.manager]) await ownUnit(who, unit!.id);
+  return unit!.id;
+};
 const convert = (apply = true, ctx: SessionContext = operator) => convertLeaveWorkflowOrder(ctx, { apply });
 
 /** Who approves and who is copied, for everybody, both leave types and days on both sides of the bounds used here, by the path a request takes. */
@@ -170,7 +189,8 @@ describe('an account whose approvers stay the same', () => {
     expect(await list()).toEqual(['1 WF-001 Standard: all {}', '2 WF-002 Medical Approval: all {} behind Standard']);
   });
 
-  it('an account that moved to priority rules is converted from them', async () => {
+  it('an account that moved to priority rules is converted from them, with somebody who has not started', async () => {
+    await joins('Siti Starter', 20);
     await setTenantDefaultTemplate(f.hr, await workflow('Standard', ['direct_manager', 'hr_admin']));
     expect((await convertLeaveApprovalRules(f.hr, { apply: true })).applied).toBe(true);
     const nurulOnly = await workflow('Only Nurul', ['hr_manager', 'hr_admin']), retail = await workflow('Retail', ['department_head', 'payroll'], [{ kind: 'direct_manager' }]);
@@ -178,9 +198,41 @@ describe('an account whose approvers stay the same', () => {
       { lineageId: null, priority: 1, companyIds: [f.b.companyId], criteria: { employeeIds: [f.nurul.employmentId] }, minDays: null, maxDays: null, templateId: nurulOnly },
       { lineageId: null, priority: 2, companyIds: [f.b.companyId], criteria: {}, minDays: null, maxDays: null, templateId: retail },
     ] });
-    const { report } = await convertsUnchanged();
-    expect(report).toMatchObject({ source: 'rules', counts: { rules: 4 } });
+    const { before, report } = await convertsUnchanged();
+    expect(before['Siti Starter | annual | 2'], 'non-vacuous: a rule reaches them on their first day').toBe('department_head > payroll | ');
+    expect(report).toMatchObject({ source: 'rules', counts: { rules: 4, employees: 5, employeesStartingLater: 1 } });
     expect(await list()).toEqual([`1 WF-001 Only Nurul: Retail ${JSON.stringify({ employeeIds: [f.nurul.employmentId] })}`, '2 WF-002 Retail: Retail {}', '3 WF-003 Standard: all {}']);
+  });
+
+  it('a leaver and a voided hire are not asked, though each would have been a difference', async () => {
+    await setTenantDefaultTemplate(f.hr, await workflow('Standard', ['direct_manager', 'hr_admin']));
+    await forEveryType({ businessUnitId: await unitOfDepartmentA(), templateId: await workflow('Retail Unit', ['department_head', 'payroll']) });
+    const left = await f.hire('Lina Leaver'), voided = await joins('Victor Void', 20);
+    people.splice(people.indexOf(voided), 1);
+    await owner.db.update(schema.employment).set({ terminatedOn: addDays(TODAY, -1) }).where(eq(schema.employment.id, left.employmentId));
+    await owner.db.update(schema.employment).set({ voidedAt: new Date(), voidedBy: f.b.adminUserId, voidReason: 'Fictional import error', voidedImportAttemptId: randomUUID(),
+      voidedEmployeeCode: 'FICTIONAL-VOID', employeeCode: null }).where(eq(schema.employment.id, voided.employmentId));
+    const { before, report } = await convertsUnchanged();
+    expect(before['Nurul Aina | annual | 2'], 'non-vacuous').toBe('department_head > payroll | ');
+    expect(report.counts).toMatchObject({ employees: 4, employeesStartingLater: 0 });
+  });
+
+  it('people who have not started cost one statement more, however many they are', async () => {
+    await setTenantDefaultTemplate(f.hr, await workflow('Standard', ['direct_manager', 'hr_admin']));
+    await forEveryType({ departmentId: f.b.deptA, templateId: await workflow('Finance', ['department_head', 'payroll']) });
+    // The driver asks for its own array types once on each connection it opens: connection set-up, not work.
+    const cost = async () => {
+      const { result, statements } = await observeStatements(() => convert(false));
+      expect(result.outcome).toBe('ready');
+      return { later: result.counts.employeesStartingLater, statements: statements.filter((s) => !/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(s.sql)).length };
+    };
+    await cost();
+    const none = await cost();
+    expect(none.later).toBe(0);
+    await joins('Siti Starter', 20);
+    expect(await cost()).toEqual({ later: 1, statements: none.statements + 1 });
+    for (let i = 1; i <= 3; i += 1) await joins(`Starter ${i}`, 20 + 7 * i);
+    expect(await cost()).toEqual({ later: 4, statements: none.statements + 1 });
   });
 
   it('an account without a workflow gets an empty list', async () => {
@@ -232,6 +284,36 @@ describe('an account that is refused', () => {
     await owner.db.update(schema.assignment).set({ validTo: addDays(TODAY, -1) }).where(and(eq(schema.assignment.employmentId, f.nurul.employmentId), eq(schema.assignment.departmentId, f.b.deptA)));
     await owner.db.update(schema.assignment).set({ validFrom: TODAY }).where(and(eq(schema.assignment.employmentId, f.nurul.employmentId), eq(schema.assignment.departmentId, f.b.deptB)));
     expect((await convert()).outcome).toBe('converted');
+  });
+});
+
+describe('people who are hired and have not started', () => {
+  beforeEach(async () => { await setTenantDefaultTemplate(f.hr, await workflow('Standard', ['direct_manager', 'hr_admin'])); });
+
+  it('a business unit that only their department has refuses the conversion and names them', async () => {
+    const unit = await unitOfDepartmentA(), starter = await joins('Siti Starter', 20);
+    await forEveryType({ businessUnitId: unit, templateId: await workflow('Retail Unit', ['department_head', 'payroll']) });
+    await refused(null, [starter]);
+    const report = await convert(false);
+    expect(report.counts).toMatchObject({ employees: 5, employeesStartingLater: 1, differences: 2 * report.days.length });
+    expect(report.examples[0]).toMatchObject({ employmentId: starter.employmentId, companyId: f.b.companyId });
+    // Somebody who works there already and has no unit of their own is a difference as well.
+    await ownUnit(f.nurul, null);
+    await refused(null, [f.nurul, starter]);
+    // With the unit on their own records nobody's approvers change.
+    for (const who of [f.nurul, starter]) await ownUnit(who, unit);
+    const { before } = await convertsUnchanged();
+    expect([before['Siti Starter | annual | 2'], before['Daniel Lim | annual | 2']], 'non-vacuous').toEqual(['department_head > payroll | ', 'direct_manager > hr_admin | ']);
+  });
+
+  it('each is read on their own first day, not all on one', async () => {
+    // Elena starts in department A and moves to B before Lena starts. On Lena's first day both lookups say B; on Elena's own, the list says A.
+    const early = await joins('Elena Early', 10);
+    await joins('Lena Late', 40);
+    await owner.db.update(schema.assignment).set({ validTo: addDays(TODAY, 19) }).where(eq(schema.assignment.employmentId, early.employmentId));
+    await owner.db.insert(schema.assignment).values({ tenantId: f.b.tenantId, employmentId: early.employmentId, departmentId: f.b.deptB, employmentType: 'full_time', validFrom: addDays(TODAY, 20) });
+    await forEveryType({ departmentId: f.b.deptB, templateId: await workflow('Operations', ['department_head', 'payroll']) });
+    await refused(null, [early]);
   });
 });
 

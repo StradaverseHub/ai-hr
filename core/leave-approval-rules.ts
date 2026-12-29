@@ -20,7 +20,7 @@
  * predicate Attendance's workflowTargets uses), plus grade groups (translated to their member grades). All rules of a
  * request are resolved in ONE statement (`resolveOrgCriteriaTargetsBatch`), never one query per rule.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
@@ -128,7 +128,7 @@ export async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDra
 /** One group as an org-criteria resolution, or null when the group can match nobody (an empty grade intersection, or
  *  named employees outside the restriction). Employee ids are an intersected restriction, exactly as in Attendance. */
 export function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly string[], grades: Map<string, string[]>,
-  asOf: string, employmentIds?: readonly string[]): OrgCriteriaResolution | null {
+  asOf: string | SQL, employmentIds?: readonly string[]): OrgCriteriaResolution | null {
   const { employeeIds = [], gradeGroupIds = [], groups: _groups, ...rest } = group as LeaveRuleCriteriaGroup & { groups?: unknown };
   const criteria = { ...rest, companyIds: [...companyIds] } as OrgCriteria;
   if (gradeGroupIds.length) {
@@ -149,7 +149,7 @@ export function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: reado
  * question is narrowed to those employments (submission passes the one requester).
  */
 export async function leaveRuleTargetsTx(tx: Tx, rules: readonly Pick<LeaveApprovalRuleRow, 'lineageId' | 'companyIds' | 'criteria'>[],
-  p: { asOf: string; employmentIds?: readonly string[] }): Promise<Map<string, Set<string>>> {
+  p: { asOf: string | SQL; employmentIds?: readonly string[] }): Promise<Map<string, Set<string>>> {
   const grades = await gradesOfGroupsTx(tx, rules);
   const asked: { lineageId: string; resolution: OrgCriteriaResolution }[] = [];
   for (const rule of rules)
@@ -183,6 +183,9 @@ export function subjectAsOf(today: string, hiredOn: string | null, terminatedOn:
   if (terminatedOn && terminatedOn < today) return terminatedOn;
   return today;
 }
+/** The same day for each row of `employment`, in a statement about people whose employment has not ended: today, or the first day of
+ *  whoever starts later (86f2a191). */
+export const subjectsAsOf = (today: string): SQL<string> => sql<string>`greatest(${employment.hiredOn}, ${today}::date)`;
 
 export type LeaveRuleDecision = ApprovalDecision & { rule: { lineageId: string; priority: number } | null };
 

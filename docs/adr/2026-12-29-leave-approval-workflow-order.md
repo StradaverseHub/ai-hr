@@ -30,10 +30,11 @@ workflow an employee follows without knowing both. Attendance already has one li
    Adding, archiving, restoring, deleting and reordering move the version; editing does not. Save Order with an old version is
    refused.
 6. **An account changes over by an operator's script, not by the migration.** `scripts/convert-leave-workflow-order.ts` plans the
-   list from the assignments or rules, writes it, sends every active employee, leave type and day count through the real
-   resolver, compares with the old lookups, and rolls everything back on one difference or without `--apply`. A rule for a
-   leave type or a number of days that the list cannot express is refused. The migration itself starts the list only where there
-   is no assignment and no rule.
+   list from the assignments or rules, writes it, sends every employee whose employment has not ended, leave type and day count
+   through the real resolver, compares with the old lookups, and rolls everything back on one difference or without `--apply`.
+   Somebody hired who has not started is judged on their own first day, as their application would be. A rule for a leave type
+   or a number of days that the list cannot express is refused. The migration itself starts the list only where there is no
+   assignment and no rule.
 7. **Permission.** The service checks that every company of a workflow is the administrator's own; restrictive row policies on the
    workflow and its companies refuse the same writes that go round the service. `All companies` needs an administrator of every
    company.
@@ -42,6 +43,15 @@ workflow an employee follows without knowing both. Attendance already has one li
    (`leave_workflow_use`), or that an assignment or a rule names, cannot be deleted.
 10. **Dragging, by pointer, touch or keyboard, is the only way to change the order** (owner, plan revision 3). WCAG 2.2 success
     criterion 2.5.7 asks for a way without dragging for people who use a pointer; there is none. This is recorded as an open risk.
+
+## What means something else after the change-over
+
+**A business unit is the one on the employee's own record.** An assignment for a business unit reached an employee through the unit
+of their department. A workflow for a business unit asks for the unit on the employee's own placement, as Attendance workflows and
+the priority rules do. The two can differ, and the employee's own unit can be empty. The conversion refuses while anybody who is
+employed, or hired and not started, would get other approvers because of it, and names them; their unit has to be entered first.
+It cannot see who comes later: after the change-over, somebody hired, or moved, without a business unit on their own record is not
+covered by a workflow for a business unit, although their department belongs to it, and the next workflow that covers them decides.
 
 ## What stays
 
@@ -55,9 +65,11 @@ workflow an employee follows without knowing both. Attendance already has one li
 - `test/leave-workflow-order-86f2a191.test.ts`: the order, unreachable workflows, eligibility, codes and search, without a database.
 - `test/leave-workflow-order-86f2a191-db.test.ts` and `test/leave-workflow-list-86f2a191-db.test.ts`: the resolver on every path,
   and the service with its permissions, stale orders and simultaneous administrators.
-- `test/leave-workflow-conversion-86f2a191.test.ts` and `-db.test.ts`: the plan, the replay, the refusals and a second run.
+- `test/leave-workflow-conversion-86f2a191.test.ts` and `-db.test.ts`: the plan, the replay with people who have not started, the
+  refusals and a second run.
 - `test/leave-workflow-order-11060-upgrade.test.ts` and `-policy-timing.test.ts`: the migration on a populated account and its
   cost at scale.
 - `test/leave-workflow-order-read-budget-86f2a191.test.ts`: the reads of the pages and actions at group scale.
 - `test/leave-workflow-list-86f2a191.dom.test.tsx`, `test/leave-workflow-form-86f2a191.dom.test.tsx` and
   `test/leave-workflow-list-86f2a191.browser.test.tsx`: the screens, keyboard, touch, widths and languages.
+- `test/leave-workflow-reach-86f2a191.dom.test.tsx`: the list and the View page say the same of a workflow that is not reached.

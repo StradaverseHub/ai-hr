@@ -135,7 +135,7 @@ describe('the operator’s script', () => {
   const report: LeaveWorkflowConversionReport = {
     outcome: 'refused', source: 'assignments',
     counts: { companies: 2, activeWorkflows: 3, inactiveWorkflows: 1, rules: 9, rulesNamingALeaveType: 8, rulesNamingDays: 1, rulesWithConditions: 2, unreachableRules: 4,
-      gradeGroupsWrittenAsGrades: 1, leaveTypes: 12, leaveTypesWithTheirOwnWorkflow: 1, employees: 40, cases: 1920, differences: 6 },
+      gradeGroupsWrittenAsGrades: 1, leaveTypes: 12, leaveTypesWithTheirOwnWorkflow: 1, employees: 40, employeesStartingLater: 3, cases: 1920, differences: 6 },
     days: [0, 0.5, 1, 2], problems: [{ kind: 'days', workflows: ['workflow id'], companyIds: ['company id'], leaveTypeIds: [], ruleIds: ['rule id'] }],
     workflows: [{ id: 'workflow id', code: 'WF-001', name: 'Fictional Managers', reason: 'rules', allCompanies: false, companies: 2, groups: 1 },
       { id: 'old id', code: 'WF-002', name: 'Fictional Old', reason: 'archived', allCompanies: false, companies: 0, groups: 0 }],
@@ -144,7 +144,7 @@ describe('the operator’s script', () => {
   };
   it('prints the counts the plan asks for and whose leave it is about, and a name only when asked', () => {
     const text = conversionLines(report).join('\n');
-    for (const part of ['9 assignment(s); 8 name a leave type, 1 a number of days, 2 a condition', '4 decide for nobody', '40 active employee(s), 1920 case(s) at 0, 0.5, 1, 2 day(s); 6 difference(s)',
+    for (const part of ['9 assignment(s); 8 name a leave type, 1 a number of days, 2 a condition', '4 decide for nobody', '40 employee(s) who have not left, 3 of them not started yet; 1920 case(s) at 0, 0.5, 1, 2 day(s); 6 difference(s)',
       'WF-001: rules; 2 company(ies), 1 eligibility group(s)', 'WF-002: archived; no place', 'IN THE WAY: the workflow depends on the number of days', '  employment id', 'direct_manager  →  hr_admin', 'REFUSED. Nothing was written.']) {
       expect(text).toContain(part);
     }

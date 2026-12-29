@@ -50,7 +50,7 @@ export function conversionLines(report: LeaveWorkflowConversionReport, names = f
     `Until now: ${report.source === 'rules' ? `${c.rules} priority rule(s)` : `${c.rules} assignment(s)`}; ${c.rulesNamingALeaveType} name a leave type, ${c.rulesNamingDays} a number of days, `
       + `${c.rulesWithConditions} a condition on the employee; ${c.unreachableRules} decide for nobody today.`,
     `Workflows: ${c.activeWorkflows} active, ${c.inactiveWorkflows} inactive. Companies: ${c.companies}. Leave types: ${c.leaveTypes}, ${c.leaveTypesWithTheirOwnWorkflow} with their own workflow.`,
-    `Compared: ${c.employees} active employee(s), ${c.cases} case(s) at ${report.days.join(', ')} day(s); ${c.differences} difference(s).`,
+    `Compared: ${c.employees} employee(s) who have not left, ${c.employeesStartingLater} of them not started yet; ${c.cases} case(s) at ${report.days.join(', ')} day(s); ${c.differences} difference(s).`,
   ];
   if (c.gradeGroupsWrittenAsGrades) out.push(`${c.gradeGroupsWrittenAsGrades} condition(s) on a grade group become the grades the group has today.`);
   if (report.created.length) out.push(`${report.created.length} workflow(s) made for steps that no workflow had.`);
