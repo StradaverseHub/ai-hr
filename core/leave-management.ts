@@ -704,7 +704,10 @@ export function deriveLeaveHistoryStatus(members: readonly Pick<LeaveHistoryMemb
 
 export type LeaveHistoryPage = {
   lines: LeaveHistoryLine[];
+  /** The rows the reader counted: an application in several parts is several of them. The pager's own count. */
   total: { count: number; capped: boolean };
+  /** acb42d8f — the applications the list holds over all of its pages, each counted once. */
+  applications: number;
   hasPrev: boolean;
   hasNext: boolean;
   anchorFound: boolean;
@@ -802,7 +805,8 @@ export async function leaveManagementLeaveYearsTx(
  * what really happened.
  *
  * Parts of one application share their application time, so they sit together in this order; a part whose earlier
- * sibling (matching the same filters) already ended the previous page is not shown again.
+ * sibling (matching the same filters) already ended the previous page is not shown again. The count of applications comes
+ * with the statement that names the employee's leave types.
  */
 export async function leaveManagementHistoryTx(
   tx: Tx,
@@ -829,8 +833,14 @@ export async function leaveManagementHistoryTx(
       and (${anyUuid(sql`r.id`, ids)} or ${groups.length ? anyUuid(sql`r.parent_group_id`, groups) : sql`false`})
     order by r.start_date, r.id
   `);
-  const types = await tx.execute<{ leaveTypeId: string; leaveType: string }>(sql`
-    select lt.id as "leaveTypeId", lt.name as "leaveType" from ${leaveType} lt
+  const typeFilter = p.records.typeIds.length ? anyUuid(sql`c.leave_type_id`, p.records.typeIds) : sql`true`;
+  const types = await tx.execute<{ leaveTypeId: string; leaveType: string; applications: number }>(sql`
+    select lt.id as "leaveTypeId", lt.name as "leaveType",
+      (select count(distinct coalesce(c.parent_group_id, c.id))::int from ${leaveRequest} c inner join ${employment} e on e.id = c.employment_id
+        where c.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)} and ${typeFilter}
+          and (${p.records.to ?? null}::date is null or c.start_date <= ${p.records.to ?? null}::date)
+          and (${p.records.from ?? null}::date is null or c.end_date >= ${p.records.from ?? null}::date)) as applications
+    from ${leaveType} lt
     where exists (select 1 from ${leaveRequest} r inner join ${employment} e on e.id = r.employment_id
       where r.leave_type_id = lt.id and r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)})
     order by lt.name, lt.id
@@ -861,7 +871,10 @@ export async function leaveManagementHistoryTx(
     shown.add(key);
     lines.push(historyLine(group));
   });
-  return { lines, total: read.total, hasPrev: read.hasPrev, hasNext: read.hasNext, anchorFound: read.anchorFound, rowIds: ids, types: [...types] };
+  return {
+    lines, total: read.total, applications: types[0]?.applications ?? 0, hasPrev: read.hasPrev, hasNext: read.hasNext, anchorFound: read.anchorFound, rowIds: ids,
+    types: types.map(({ leaveTypeId, leaveType: name }) => ({ leaveTypeId, leaveType: name })),
+  };
 }
 
 /** An instant as ISO text in UTC: it sorts as text and every reader can parse it. */

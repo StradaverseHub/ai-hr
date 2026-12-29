@@ -11,6 +11,7 @@ import type {
   LeaveHistoryCancellation, LeaveHistoryDetails, LeaveHistoryEvent, LeaveHistoryMember, LeaveHistoryPart, LeaveHistoryStep, LeaveTakenRecord,
 } from '@/packs/leave/service';
 import { formatDmyTime } from './date-display';
+import { todayInKualaLumpur } from './hr-date';
 import { spacedDate } from './leave-details';
 import { parseReportingPeriod } from './reporting-period';
 
@@ -174,6 +175,7 @@ export type HistoryEntryKind =
   | 'other';
 export type HistoryEntry = {
   kind: HistoryEntryKind;
+  /** An instant, or a day alone where the hour is not known. Null: not recorded. */
   at: string | null;
   outcome: HistoryOutcome | null;
   /** 1 for the first level. */
@@ -299,7 +301,8 @@ function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submitt
       placed.push({
         at: pending ? LAST : at, rank: 2,
         entry: entry('decision', {
-          at: when, outcome, who: pending ? null : who, automatic: !pending && who === null && event?.automatic === true, actingMode: decision.actingMode, onBehalfOf: decision.onBehalfOf,
+          // The previous system passed on the day it was decided, not the hour.
+          at: root.importedHistory && when !== null ? todayInKualaLumpur(new Date(when)) : when, outcome, who: pending ? null : who, automatic: !pending && who === null && event?.automatic === true, actingMode: decision.actingMode, onBehalfOf: decision.onBehalfOf,
           remark: dates.length ? null : event?.remark ?? null, rejectedDates: dates,
         }),
       });

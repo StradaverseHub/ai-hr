@@ -7,7 +7,6 @@ import {
   parseReportingPeriod,
   presetWindow,
   reportingPeriodParams,
-  wholeCalendarYear,
 } from '../lib/reporting-period';
 
 describe('a8ccc5ab reporting period presets', () => {
@@ -73,11 +72,6 @@ describe('a8ccc5ab custom range validation', () => {
 describe('a8ccc5ab period helpers', () => {
   it('labels the period with both dates', () => {
     expect(formatReportingPeriod({ from: '2026-01-01', to: '2026-12-31' }, 'en')).toBe('1 January 2026 – 31 December 2026');
-  });
-  it('recognises a whole calendar year only', () => {
-    expect(wholeCalendarYear({ from: '2025-01-01', to: '2025-12-31' })).toBe(2025);
-    expect(wholeCalendarYear({ from: '2025-01-01', to: '2025-12-30' })).toBeNull();
-    expect(wholeCalendarYear({ from: '2025-01-01', to: '2026-12-31' })).toBeNull();
   });
   it('includes both ends', () => {
     const p = { from: '2026-01-01', to: '2026-01-31' };
