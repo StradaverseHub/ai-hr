@@ -152,12 +152,17 @@ describe('the engine, asked under the rights of', () => {
     }],
     ['a department head outside the reporting line', async () => { await head(f.daniel); return { who: f.daniel, levels: ['department_head'] }; }],
     ['a Selected Employee in another company', async () => ({ who: f.daniel, levels: [f.named(f.daniel)] })],
-    ['a stand-in of the Direct Superior', async () => { await f.coverFor(f.manager, f.daniel); return { who: f.daniel, levels: ['direct_manager'] }; }],
+    // A stand-in decides only for a colleague of their own company (10430).
+    ['a stand-in of the Direct Superior', async () => {
+      const sara = await f.hire('Sara Standin');
+      await f.coverFor(f.manager, sara);
+      return { who: sara, levels: ['direct_manager'] };
+    }],
     ['a stand-in of the department head', async () => {
-      const hana = await f.hire('Hana Head', 'manager');
+      const hana = await f.hire('Hana Head', 'manager'), sara = await f.hire('Sara Standin');
       await head(hana);
-      await f.coverFor(hana, f.daniel);
-      return { who: f.daniel, levels: ['department_head'] };
+      await f.coverFor(hana, sara);
+      return { who: sara, levels: ['department_head'] };
     }],
   ])('%s, during their turn', async (_who, arrange) => {
     const { who, levels } = await arrange();
