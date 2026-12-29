@@ -137,7 +137,7 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
               </Field>
               <div className="mt-2 min-h-17 sm:min-h-15" data-work-email-companies={assignment}>
                 {assignment === 'all' ? (
-                  <p className="text-xs leading-5 text-muted-foreground">{t('allCompaniesHint')}</p>
+                  <p className="max-h-15 overflow-y-auto text-xs leading-5 text-muted-foreground">{t('allCompaniesHint')}</p>
                 ) : assignment === 'one' ? (
                   <Field label={t('company')}>
                     <ChoiceSelect name="companyId" className={box(COMPANY_PROBLEMS)} {...bad(COMPANY_PROBLEMS)} value={one} onChange={changed(setOne)} disabled={busy}
@@ -171,10 +171,12 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
             </Field>
           </div>
         </fieldset>
-        <p id="work-email-refusal" role="alert" className="mt-2 min-h-10 text-sm leading-5 text-destructive [overflow-wrap:anywhere]">{refusal?.message}</p>
+        {/* The refusal and the example always have the same height, so Save stays where it is while HR chooses, types and is refused.
+            A longer text (a long template name, a long domain) scrolls in place. */}
+        <p id="work-email-refusal" role="alert" className="mt-2 h-20 overflow-y-auto text-xs leading-5 text-destructive [overflow-wrap:anywhere] sm:h-10">{refusal?.message}</p>
         <div className="flex flex-wrap items-center justify-end gap-3">
-          <p data-work-email-example className="min-h-16 min-w-0 grow basis-full rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm leading-5 text-blue-900 [overflow-wrap:anywhere] sm:min-h-0 sm:basis-80 dark:text-blue-200">
-            {whenTaken === 'number' ? t.rich('example.number', words) : t.rich('example.random', words)}
+          <p data-work-email-example className="flex h-30 min-w-0 grow basis-full overflow-y-auto rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm leading-5 text-blue-900 sm:h-15 sm:basis-80 dark:text-blue-200">
+            <span className="my-auto min-w-0 [overflow-wrap:anywhere]">{whenTaken === 'number' ? t.rich('example.number', words) : t.rich('example.random', words)}</span>
           </p>
           <Link href={listHref} scroll={false} className={buttonVariants({ variant: 'outline' })}>{t('cancel')}</Link>
           <Button type="submit" className="min-w-24" aria-busy={pending} disabled={busy}>{busy ? t('saving') : t('save')}</Button>

@@ -80,7 +80,7 @@ function expectStill(before: Places, after: Places, where: string, atLeast: numb
   const shared = Object.keys(before).filter((key) => key in after);
   expect(shared.length, `${where}: parts compared`).toBeGreaterThanOrEqual(atLeast);
   const moved = shared.filter((key) => before[key].some((n, i) => Math.abs(n - after[key][i]) > 1)).map((key) => `${key}: ${before[key]} -> ${after[key]}`);
-  expect(moved, `${where}: moved`).toEqual([]);
+  expect(moved, `${where}: moved: ${moved.join(' | ')}`).toEqual([]);
 }
 
 it('the switch, the templates, a new employee, the draft and the record: the journey works and nothing moves', async ({ signal }) => {
@@ -242,6 +242,15 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
     await page.getByText(M.problem.companies_required).waitFor();
     await still('no company chosen');
     for (const taken of ['random_number', 'random_username', 'number']) { await page.locator('select[name="whenTaken"]').selectOption(taken); await still(taken); }
+    // The longest example: a rule with both names and a long domain.
+    await page.locator('label', { hasText: M.usernameCondition }).locator('button[aria-haspopup="listbox"]').click();
+    await page.getByRole('option', { name: M.rule.first_last, exact: true }).click();
+    await still('another rule');
+    await domain.fill('a-long-fictional-name-for-a-group.example.org');
+    await expect.poll(() => page.locator('[data-work-email-example] strong').first().innerText(), soon).toBe('lawwei@a-long-fictional-name-for-a-group.example.org');
+    await still('a long domain');
+    await shot(`form-long-${viewport.width}`);
+    await domain.fill('lantern.example.com');
     await page.locator('select[name="companyId"]').selectOption({ label: HARBOUR });
     await save.click();
     await page.getByText(text(M.conflictCompany, { company: HARBOUR, template: 'Fictional Harbour rule' })).waitFor();
