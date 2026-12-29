@@ -1,3 +1,16 @@
+# Performance Year-End: the AI agent guard on KPI approvals, 29 December 2026
+
+Reserve `11045_onehr_yearend_kpi_approval_guard`, index `14445`, timestamp `1795495011045`, SQL SHA-256
+`4549a0b7bb968f3eeb379b214b7d4e9b44ec7877fdc86f1a548713b01b43592d`. PROVISIONAL: for the release coordinator to confirm. Built on `11040_onehr_yearend_released_talent`
+(index `14440`) and needs `11020_onehr_yearend_inputs`, which makes the table. 11050 and up are claimed by other OneHR branches.
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11045 may be installed after it, and it
+must be in before any higher number is. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. It applies as the restricted owner.
+
+One trigger, `a_ai_agent_no_decision` on `onehr_ye_kpi_approval`: the guard 9520 put on every decision table. No existing row or other
+object changes, no backfill. This entry carries no deployment authority.
+
 # Performance Year-End: release, inputs, re-pin queue, released talent status, 29 December 2026
 
 Reserve four migrations. PROVISIONAL: numbered on 29 December 2026 while preparing the Performance Year-End pull request, for the release
