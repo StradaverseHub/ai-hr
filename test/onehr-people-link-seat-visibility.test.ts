@@ -1,6 +1,6 @@
 /**
  * A seat holder reads exactly the people the seat covers, and nobody else does (app.onehr_seat_people, migration
- * 10990; CORE-DEF.md, "Leader seats and row-level security"). Invented people, read as the application role.
+ * 11050; CORE-DEF.md, "Leader seats and row-level security"). Invented people, read as the application role.
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

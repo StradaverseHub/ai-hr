@@ -92,7 +92,7 @@ export function createPeopleLink(
   };
 }
 
-/** One person a seat of the viewer covers (`app.onehr_seat_people`, migration 10990). */
+/** One person a seat of the viewer covers (`app.onehr_seat_people`, migration 11050). */
 export interface SeatPersonRow extends Record<string, unknown> {
   employment_id: string; person_id: string; employee_code: string | null; full_name: string; company_id: string;
   department_id: string | null; department_name: string | null; grade_name: string | null;

@@ -1,11 +1,11 @@
 # OneHR people link: seat holders read their own people, 29 December 2026
 
 Reserve one migration. PROVISIONAL: numbered on the local branch `claude/onehr-people-link`, cut from the Year-End branch, for
-the release coordinator to confirm. It follows `10980_onehr_yearend_released_talent`.
+the release coordinator to confirm. It follows `11040_onehr_yearend_released_talent`.
 
 | Tag | Index | Timestamp |
 |---|---|---|
-| `10990_onehr_seat_people` | `14390` | `1795495010990` |
+| `11050_onehr_seat_people` | `14450` | `1795495011050` |
 
 One new function, `app.onehr_seat_people()`, executable by the application role. No table, policy or existing object
 changes and no backfill. Not applied to any installation. Needs an access review before use.
