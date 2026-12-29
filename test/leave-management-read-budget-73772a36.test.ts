@@ -11,7 +11,9 @@
  *    job grade and detailed status (independent expected values);
  *  - an employee outside a one-company administrator's companies cannot be selected by URL (non-vacuous: the group
  *    administrator sees that same employee);
- *  - the active tab is kept in every tab link and in the panel's selection links.
+ *  - the active tab is kept in every tab link and in the panel's selection links;
+ *  - acb42d8f: Leave History reads its years, the list and the days taken, and with an application open its record and one
+ *    balance, in the same snapshot; closed, it reads no balance.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {and,asc,desc,eq} from 'drizzle-orm';
@@ -55,17 +57,17 @@ const BUDGETS={page:{transactions:2,statements:34},
  // e69ea031: an open Details section adds one savepoint and up to three bounded record reads to that same snapshot
  // (63 + savepoint + 3 reads + release = 68). First-measurement ceiling, confirmed on CI.
  details:{transactions:2,statements:68},
- // a8ccc5ab: the report tabs read in the same snapshot. Leave History adds Employee Leave Record's keyset page and the
- // application members and type list (measured on CI, runs 50284644799 and 50288221615: 43 for every persona); Leave Taken adds one
- // approved-leave read, the leave owner's day weights (schedule and holidays once) and, for a whole calendar year,
- // Leave Entitlement's figures for the reconciliation; Adjustment History adds one ledger read. Measured on CI
- // (run 50288221615): taken 67 and adjustments 38 for every persona.
- history:{transactions:2,statements:43},
- taken:{transactions:2,statements:67},
+ // acb42d8f: one tab does what Leave History (43) and Leave Taken (67) did. It reads the years with leave, Employee Leave
+ // Record's keyset page with the parts and the type list, and the approved leave of the year with the leave owner's day
+ // weights (schedule and holidays once). An open application adds four bounded reads of its record and, in one savepoint, the
+ // balance of its leave type. First-measurement ceilings, to be set to the CI measurement.
+ history:{transactions:2,statements:60},
+ historyOpen:{transactions:2,statements:95},
+ // a8ccc5ab: Adjustment History adds one ledger read. Measured on CI (run 50288221615): 38 for every persona.
  adjustments:{transactions:2,statements:38}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
-let s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
+let leave:string,s1:string,s2:string,s3:string,outsider:string,p1:string,p2:string,g1:string,g2:string;
 const measured:Record<string,unknown>={};
 
 beforeAll(async()=>{
@@ -96,6 +98,14 @@ beforeAll(async()=>{
  // 639fc85c: the tab lists a leave type that a table gives the employee or that holds days. The fixture has no tables, so
  // the days are recorded.
  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:s1,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'12',effectiveOn:`${todayInKualaLumpur().slice(0,4)}-01-01`});
+ // acb42d8f: leave of this year and the year before: over several dates (so its days are weighed), rejected, and approved by a level.
+ const thisYear=Number(todayInKualaLumpur().slice(0,4)),request=(startDate:string,endDate:string,status:'approved'|'rejected')=>
+  ({tenantId:b.tenantId,employmentId:s1,leaveTypeId:b.annualLeaveTypeId,startDate,endDate,days:'3',status,decidedAt:new Date(`${thisYear-1}-11-20T02:00:00Z`),createdAt:new Date(`${thisYear-1}-11-10T02:00:00Z`)});
+ const requests=await owner.db.insert(schema.leaveRequest).values([request(`${thisYear}-01-01`,`${thisYear}-01-03`,'approved'),request(`${thisYear}-02-01`,`${thisYear}-02-03`,'rejected'),
+  request(`${thisYear-1}-12-01`,`${thisYear-1}-12-03`,'approved')]).returning({id:schema.leaveRequest.id,startDate:schema.leaveRequest.startDate});
+ leave=requests.find(r=>r.startDate===`${thisYear}-01-01`)!.id;
+ await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:s1,leaveTypeId:b.annualLeaveTypeId,entryType:'debit',days:'-3',effectiveOn:`${thisYear}-01-01`,sourceRequestId:leave});
+ await owner.db.insert(schema.leaveApprovalStep).values({tenantId:b.tenantId,leaveRequestId:leave,subjectEmploymentId:s1,stepIndex:0,approverKind:'hr',status:'approved',decidedAt:new Date(`${thisYear-1}-11-20T02:00:00Z`)});
 },600_000);
 afterAll(async()=>{console.log('LEAVE_MANAGEMENT_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
@@ -146,6 +156,8 @@ describe('73772a36: Leave Management at group scale',()=>{
   const single=await measure('selected','single',{emp:s1,tab:'history'},'history');
   noWider(group,single);noWider(multi,single);
   await databaseMs('selected group',group.statements);
+  // Leave of this year only: the approved and the rejected one.
+  expect(byTestId(group.result,'leave-history-count')[0]['data-count']).toBe('2');
   const none=await measure('nobody','group',{});
   expect(byTestId(none.result,'leave-management-empty')).toHaveLength(1);
   expect(byTestId(none.result,'leave-management-header')).toHaveLength(0);
@@ -164,20 +176,39 @@ describe('73772a36: Leave Management at group scale',()=>{
   // The snapshot drops boolean props (aria-selected), so the selected tab is read from its data-state.
   const links=leaves(group.result,n=>(n.props as Record<string,unknown>|undefined)?.role==='tab') as {id:string;href:string;'data-state':string}[];
   const keys=links.map(l=>l.id.replace('leave-management-tab-',''));
-  expect(keys).toEqual(['entitlement','taken','history','adjustments']);
+  expect(keys).toEqual(['entitlement','history','adjustments']);
   expect(links.filter(l=>l['data-state']==='active').map(l=>l.id)).toEqual(['leave-management-tab-history']);
   links.forEach((l,i)=>{const url=new URL(l.href,'http://x');expect(url.pathname).toBe('/admin/leave-config/leave-management');expect(url.searchParams.get('emp')).toBe(s1);expect(url.searchParams.get('tab')).toBe(keys[i]);});
   expect(pickerOf(group.result).preserve).toEqual({tab:'history'});
   expect(byTestId(group.result,'leave-management-tabpanel')[0]['data-tab']).toBe('history');
  },600_000);
 
- it('a8ccc5ab: Leave Taken and Adjustment History read in the same snapshot, within budget, for every persona',async()=>{
-  for(const tab of ['taken','adjustments'] as const){
-   const runs=[] as Awaited<ReturnType<typeof measure>>[];
-   for(const persona of ['group','multi','single'] as const)runs.push(await measure(tab,persona,{emp:s1,tab},tab));
-   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
-   for(const run of runs)expect(byTestId(run.result,'leave-management-tabpanel')[0]['data-tab']).toBe(tab);
-   await databaseMs(`${tab} group`,runs[0].statements);
+ it('a8ccc5ab: Adjustment History reads in the same snapshot, within budget, for every persona',async()=>{
+  const runs=[] as Awaited<ReturnType<typeof measure>>[];
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('adjustments',persona,{emp:s1,tab:'adjustments'},'adjustments'));
+  noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
+  for(const run of runs)expect(byTestId(run.result,'leave-management-tabpanel')[0]['data-tab']).toBe('adjustments');
+  await databaseMs('adjustments group',runs[0].statements);
+ },600_000);
+
+ it('acb42d8f: an open application on Leave History reads its record and one balance, within budget, for every persona',async()=>{
+  const runs=[] as Awaited<ReturnType<typeof measure>>[];
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('history open',persona,{emp:s1,tab:'history',open:leave},'historyOpen'));
+  noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
+  for(const run of runs){
+   expect(byTestId(run.result,'leave-history-details')[0]?.['data-request-id']).toBe(leave);
+   expect(leaves(run.result,n=>(n.props as Record<string,unknown>)['data-kind']==='row'),'the balance was read').toHaveLength(1);
+  }
+  await databaseMs('history open group',runs[0].statements);
+ },600_000);
+
+ it('acb42d8f: a link to the former Leave Taken tab opens Leave History for the year of its period',async()=>{
+  state.session=personaCtx('single');
+  const year=Number(todayInKualaLumpur().slice(0,4));
+  for(const [sp,want] of [[{},year],[{period:'lastYear'},year-1],[{period:'custom',from:`${year-1}-03-01`,to:`${year}-02-28`},year-1],[{period:'custom',from:'nonsense'},year]] as const){
+   const tree=await render({emp:s1,tab:'taken',...sp});
+   expect(byTestId(tree,'leave-management-tabpanel')[0]['data-tab'],JSON.stringify(sp)).toBe('history');
+   expect(byTestId(tree,'leave-history-tab')[0]['data-year'],JSON.stringify(sp)).toBe(String(want));
   }
  },600_000);
 

@@ -347,6 +347,12 @@ payroll truth stays in its source tables.
   alpha-focused-checks run 45778899374: Add 13 -> 14, Edit 15 -> 16). Budgets `saveCp38DialogAction` 15 -> 16,
   `deleteCp38DialogAction` 14 -> 15, `deleteCp38Action` 12 -> 13. Same number of transactions; the CP38 page reads
   did not move.
+- Raised budget, board acb42d8f (29 December 2026): Leave Management's Leave History tab, 43 -> 60 statements, and 95 with
+  an application open (test/leave-management-read-budget-73772a36.test.ts; ceilings until the first CI measurement). The tab
+  does what two tabs did: Leave Taken (67) is gone with its budget, and its one read of the approved leave of a year now
+  gives each line of Leave History its figure, next to one read of the years with leave. An open application adds four
+  bounded reads of its record and one balance row in a savepoint; nothing of it is read while the panel is closed. The
+  statements do not grow with the applications, the pages or the administrator's companies; same two transactions.
 - Raised budget, board 34beedcd (16 December 2026): `app/payroll/exclusion/page.tsx` 19 -> 20 statements
   (test/payroll-exclusion-8210-policy-timing.test.ts). The extra statement is one read of the payroll-administration
   company set (`app.payroll_admin_company_ids()`, asked once) in `payrollExclusionActionsAllowed`, so "+ Add Employee"
