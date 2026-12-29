@@ -174,7 +174,7 @@ const ALL_TABLES = [
   'onehr_kpi_correction', 'onehr_kpi_line', 'onehr_kpi_plan', 'onehr_result_history',
   // b0cdd1da (10780) — OT Claimable Condition: the decision of each request, the templates, their versions and salary ranges.
   'overtime_claim_decision', 'overtime_claim_version_salary', 'overtime_claim_template_version', 'overtime_claim_template',
-  // 10950 to 10970 — Performance Year-End: the release, the calculation's inputs and the re-pin queue.
+  // 11010 to 11030 — Performance Year-End: the release, the calculation's inputs and the re-pin queue.
   'onehr_ye_person', 'onehr_ye_cycle', 'onehr_ye_user_role', 'onehr_ye_user_role_module', 'onehr_ye_cycle_exclusion', 'onehr_ye_cycle_participant',
   'onehr_ye_offline_result', 'onehr_ye_app_setting', 'onehr_ye_assignment', 'onehr_ye_buceo_seat', 'onehr_ye_chair_lock', 'onehr_ye_report_release',
   'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_leader_release', 'onehr_ye_result_pin', 'onehr_ye_rating_record',
