@@ -17967,7 +17967,7 @@
       "duplicate": {
         "button": "Duplicate",
         "title": "Duplicate {name}",
-        "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you switch it to Active at the top of its page.",
+        "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you switch it to Active in the list of leave types.",
         "code": "Code",
         "name": "Name",
         "defaultName": "{name} (copy)",

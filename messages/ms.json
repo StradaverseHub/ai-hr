@@ -17967,7 +17967,7 @@
       "duplicate": {
         "button": "Buat salinan",
         "title": "Buat salinan {name}",
-        "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda menukarnya kepada Aktif di bahagian atas halamannya.",
+        "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda menukarnya kepada Aktif dalam senarai jenis cuti.",
         "code": "Kod",
         "name": "Nama",
         "defaultName": "{name} (salinan)",

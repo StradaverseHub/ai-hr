@@ -17967,7 +17967,7 @@
       "duplicate": {
         "button": "Nhân bản",
         "title": "Nhân bản {name}",
-        "intro": "Đặt mã và tên riêng cho loại nghỉ phép mới. Loại này bắt đầu ở trạng thái không hoạt động, nên không được cung cấp cho nhân viên hay được xử lý cho đến khi bạn chuyển nó sang Đang hoạt động ở đầu trang của nó.",
+        "intro": "Đặt mã và tên riêng cho loại nghỉ phép mới. Loại này bắt đầu ở trạng thái không hoạt động, nên không được cung cấp cho nhân viên hay được xử lý cho đến khi bạn chuyển nó sang Đang hoạt động trong danh sách loại nghỉ phép.",
         "code": "Mã",
         "name": "Tên",
         "defaultName": "{name} (bản sao)",
