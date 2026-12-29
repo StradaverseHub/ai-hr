@@ -253,6 +253,7 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
     await domain.fill('lantern.example.com');
     await page.locator('select[name="companyId"]').selectOption({ label: HARBOUR });
     await save.click();
+    await still('while it saves');
     await page.getByText(text(M.conflictCompany, { company: HARBOUR, template: 'Fictional Harbour rule' })).waitFor();
     await still('refused by the server');
     await shot(`form-refused-${viewport.width}`);
