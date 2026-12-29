@@ -37,14 +37,15 @@ export type GenerationEmployeeCounts = { successful: number; notGranted: number;
 export const employeesProcessed = (n: GenerationEmployeeCounts): number => n.successful + n.notGranted + n.failed;
 
 /**
- * THE STATUS RULE (plan change 4). `stopped`: an error ended the run, or a part of it, beyond the employees counted as failed.
- *   failed     something went wrong and no employee came through: the run stopped before the first one, or every one failed.
- *   partial    something went wrong, and other employees came through.
- *   completed  nothing went wrong. An employee who is not granted is not a failure (D1).
+ * THE STATUS RULE (plan change 4). `processed`: at least one employee came through for one leave type. `error`: something went
+ * wrong for an employee, or an error ended the run or a part of it.
+ *   failed     an error, and nothing was processed: the run stopped before the first employee, or everybody failed for everything.
+ *   partial    an error, and the rest was processed: the other employees, or the year was opened and the earned part failed.
+ *   completed  no error. An employee who is not granted is not a failure (D1).
  */
-export function generationRunStatus(n: GenerationEmployeeCounts, stopped = false): Exclude<GenerationRunStatus, 'running'> {
-  if (n.failed === 0 && !stopped) return 'completed';
-  return n.successful + n.notGranted > 0 ? 'partial' : 'failed';
+export function generationRunStatus({ processed, error }: { processed: boolean; error: boolean }): Exclude<GenerationRunStatus, 'running'> {
+  if (!error) return 'completed';
+  return processed ? 'partial' : 'failed';
 }
 
 /** What one leave type came to in one run. Each employee the run reached for the type is in exactly one of the four counts. */
@@ -62,11 +63,12 @@ export type GenerationTypeTotals = {
 export type LeaveGenerationRunTotals = { v: 1; types: GenerationTypeTotals[]; notGranted: Record<string, number> };
 
 /**
- * Why no entitlement is due. The generation engine's own verdicts, plus the two details it gives a `no_entitlement`. In the order
- * the one reason of an employee with several is chosen: what HR can act on first.
+ * Why no entitlement is due. The generation engine's own verdicts, plus the zero it names under a `no_entitlement`: too late a
+ * joiner ('prorated_to_zero'). Its other detail, 'no_band', is no table or no row of one for the employee, which is what
+ * 'no_entitlement' says. In the order the one reason of an employee with several is chosen: what HR can act on first.
  */
 export const GENERATION_NOT_GRANTED_REASONS = [
-  'no_band', 'no_entitlement', 'prorated_to_zero', 'unconfigured_method', 'earned_method', 'frozen', 'pack_blocked', 'not_eligible',
+  'no_entitlement', 'prorated_to_zero', 'unconfigured_method', 'earned_method', 'frozen', 'pack_blocked', 'not_eligible',
   'follows_replacement_credit', 'no_balance',
 ] as const;
 export type GenerationNotGrantedReason = (typeof GENERATION_NOT_GRANTED_REASONS)[number];
@@ -93,14 +95,16 @@ const rank = (reason: string): number => (GENERATION_NOT_GRANTED_REASONS as read
  * A run counted from its pairs, once: the employees (failed if any pair failed, else successful if any has its leave, else not
  * granted) and the leave types. Manual and automatic runs both come through here, so the list, View Results and the log agree.
  */
-export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { counts: GenerationEmployeeCounts; totals: LeaveGenerationRunTotals } {
+export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { counts: GenerationEmployeeCounts; totals: LeaveGenerationRunTotals; processed: boolean } {
   const employees = new Map<string, { failed: boolean; has: boolean; reason: string | null }>();
   const types = new Map<string, GenerationTypeTotals>();
+  let processed = false;
   for (const p of pairs) {
     const e = employees.get(p.employmentId) ?? { failed: false, has: false, reason: null };
     const t = types.get(p.leaveTypeId) ?? { leaveTypeId: p.leaveTypeId, added: 0, days: 0, upToDate: 0, notGranted: {}, failed: 0 };
     employees.set(p.employmentId, e);
     types.set(p.leaveTypeId, t);
+    if (p.result !== 'failed') processed = true;
     if (p.result === 'failed') {
       e.failed = true;
       t.failed += 1;
@@ -127,7 +131,7 @@ export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { c
       notGranted[reason] = (notGranted[reason] ?? 0) + 1;
     }
   }
-  return { counts, totals: { v: 1, types: [...types.values()].sort((a, b) => a.leaveTypeId.localeCompare(b.leaveTypeId)), notGranted } };
+  return { counts, processed, totals: { v: 1, types: [...types.values()].sort((a, b) => a.leaveTypeId.localeCompare(b.leaveTypeId)), notGranted } };
 }
 
 /** The stored summary, or null: a run made before 11070, one that failed before any employee, or a shape this version cannot read. */

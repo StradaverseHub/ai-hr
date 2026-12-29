@@ -710,9 +710,11 @@ function generationPairResults(
 ): { pairs: GenerationPairResult[]; failureOf: ReadonlyMap<string, GenerationFailureReason> } {
   const failureOf = new Map<string, GenerationFailureReason>();
   if (failed.length) {
+    // Somebody who joined after the chosen month had nothing to lose.
+    const nothingDue = new Set(lines.filter((l) => l.joinedAfterMonth !== undefined).map((l) => `${l.employmentId}|${l.leaveTypeId}`));
     for (const row of leaveGenerationHandover(plan, engineRows).handedLines) {
       const call = failed.find((c) => c.leaveTypeIds.includes(row.leaveTypeId));
-      if (call) failureOf.set(`${row.employmentId}|${row.leaveTypeId}`, call.reason ?? 'engine_error');
+      if (call && !nothingDue.has(`${row.employmentId}|${row.leaveTypeId}`)) failureOf.set(`${row.employmentId}|${row.leaveTypeId}`, call.reason ?? 'engine_error');
     }
   }
   const pairs = lines.map((l): GenerationPairResult => {
@@ -856,7 +858,7 @@ export async function completeLeaveGeneration(
         employeesPassed: ended.counts.successful,
         employeesFailed: ended.counts.notGranted,
         employeesErrored: ended.counts.failed,
-        status: generationRunStatus(ended.counts, failed.length > 0),
+        status: generationRunStatus({ processed: ended.processed, error: ended.counts.failed > 0 || failed.length > 0 }),
         failureReason: failed[0]?.reason ?? (failed.length ? 'engine_error' : null),
         startedAt: record.startedAt,
         finishedAt: new Date(),

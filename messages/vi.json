@@ -18388,7 +18388,6 @@
         "employeesHeading": "Nhân viên",
         "notGrantedByReason": "Không được cấp, theo lý do",
         "noDays_no_entitlement": "Không có bảng quyền lợi phù hợp với nhân viên",
-        "noDays_no_band": "Không có dòng nào trong bảng quyền lợi bao gồm số năm làm việc của nhân viên",
         "noDays_prorated_to_zero": "Nhân viên vào làm quá muộn trong năm nên không tích lũy được ngày nào",
         "noDays_unconfigured_method": "Chưa chọn phương thức tích lũy cho loại nghỉ",
         "noDays_earned_method": "Tích lũy trong năm, và chưa có ngày nào đến hạn",

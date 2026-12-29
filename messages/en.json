@@ -18388,7 +18388,6 @@
         "employeesHeading": "Employees",
         "notGrantedByReason": "Not granted, by reason",
         "noDays_no_entitlement": "No entitlement table fits the employee",
-        "noDays_no_band": "No row of the entitlement table covers the employee’s years of service",
         "noDays_prorated_to_zero": "The employee joined too late in the year to earn any days",
         "noDays_unconfigured_method": "No earning method is chosen for the leave type",
         "noDays_earned_method": "Earned over the year, and nothing was due yet",
