@@ -53,7 +53,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
-import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
+import { FLOATING_BAR_ATTR, visibleBand } from '@/components/ui/fit-to-view';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
@@ -181,7 +181,16 @@ function sectionOf(handle: CardHandle | undefined): string | null {
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 const EMPTY: ReadonlySet<string> = new Set();
 
+/** 10581fd1 — whether all of it, and a message under it, is on the screen now: below the bar and above the end of the part that
+ *  scrolls. Then a refused save scrolls nothing, so the fields HR is looking at stay where they are. */
+function inFullView(el: Element): boolean {
+  const { top, bottom, height } = el.getBoundingClientRect();
+  const band = visibleBand(el);
+  const bar = el.closest('[data-tab-save-panel]')?.querySelector(`[${FLOATING_BAR_ATTR}]`)?.getBoundingClientRect().bottom ?? 0;
+  return height > 0 && top >= Math.max(band.top, bar) && bottom + 32 <= band.bottom;
+}
 function scrollToCard(el: Element) {
+  if (inFullView(el)) return;
   if (typeof (el as HTMLElement).scrollIntoView === 'function') {
     (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
   }

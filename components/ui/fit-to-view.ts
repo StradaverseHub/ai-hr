@@ -58,7 +58,7 @@ function clipsOverflow(el: Element): boolean {
 }
 
 /** The vertical band of the window in which `el` can be seen. */
-function visibleBand(el: Element): { top: number; bottom: number } {
+export function visibleBand(el: Element): { top: number; bottom: number } {
   let top = 0;
   let bottom = window.innerHeight;
   for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
