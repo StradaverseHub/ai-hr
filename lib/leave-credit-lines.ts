@@ -1,8 +1,8 @@
 /**
  * dea9ee30 D5 — DAILY ACCRUAL, ONE LINE FOR EACH MONTH. Daily Accrual adds a little leave every day, and each day is its own
- * ledger row. Wherever those rows are listed (Leave Management, Employee Balances, Leave Details and My Leave all read
- * the credits of core/read.ts's breakdown) a calendar month is one line with the month's total. The ledger, and every figure
- * worked out from it, still reads the rows themselves.
+ * ledger row. Wherever those rows are listed (Leave Management, Employee Balances and Leave Details all read the credits of
+ * core/read.ts's breakdown; My Leave lists totals only) a calendar month is one line with the month's total. The ledger, and every
+ * figure worked out from it, still reads the rows themselves.
  */
 export type CreditLine = {
   /** The day the leave was added; for a month's line, the last of its days. */

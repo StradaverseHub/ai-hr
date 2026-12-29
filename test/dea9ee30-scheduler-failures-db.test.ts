@@ -89,7 +89,7 @@ describe('one employee fails', () => {
     expect((await results(1))).toMatchObject({ status: 'completed', employeesPassed: 5, employeesErrored: 0, failures: [] });
   }, 120_000);
 
-  it('for one leave type of two: the other is given to the same employee', async () => {
+  it('for one leave type of three: the other two are given to the same employee', async () => {
     const daily = await dailyLeave();
     const upFront = await w.upFrontType('UPFRONT', 14);
     const aina = await w.hire('Fictional Aina');
@@ -108,7 +108,8 @@ describe('one employee fails', () => {
     const id = await dailyLeave();
     for (let i = 0; i < 40; i += 1) await w.hire(`Fictional ${String(i).padStart(2, '0')}`);
     await w.schedule(id, '2026-11-15T09:00', { newJoiners: false });
-    await owner.client.unsafe('create sequence if not exists test_refused');
+    // The trigger runs as the application's own role.
+    await owner.client.unsafe('create sequence if not exists test_refused; grant usage on sequence test_refused to public');
     try {
       await refuse(`nextval('test_refused') > 0`);
       await w.look('2026-11-16T00:01');
