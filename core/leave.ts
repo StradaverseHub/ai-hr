@@ -15324,10 +15324,11 @@ function oneLeaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subj
  * its twin for cancellations, migration 10920): 'allow' when one of them is the caller's to decide, 'refuse' when none
  * is, 'skip' when no step is open. When any of them is 'defer' or 'error' the whole answer is, and the owner decides. */
 export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,open:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
-  return sql`(select case when count(*)=0 then 'skip' when bool_or(turn.decision='error') then 'error' when bool_or(turn.decision='defer') then 'defer'
-     when bool_or(turn.decision='allow') then 'allow' else 'refuse' end
-    from (select ${oneLeaveStepDecisionSql(ctx,facts,subject,{kind:sql`open_step.approver_kind`,approver:sql`open_step.approver_employment_id`,
-      alternates:sql`open_step.approver_alternates`},taskType,caller)} as decision from ${open} open_step) turn)`;
+  // The decision is written once and its answers are collected: PostgreSQL plans it again for every place that names it.
+  return sql`(select case when turns.decisions is null then 'skip' when 'error'=any(turns.decisions) then 'error' when 'defer'=any(turns.decisions) then 'defer'
+     when 'allow'=any(turns.decisions) then 'allow' else 'refuse' end
+    from (select array_agg(${oneLeaveStepDecisionSql(ctx,facts,subject,{kind:sql`open_step.approver_kind`,approver:sql`open_step.approver_employment_id`,
+      alternates:sql`open_step.approver_alternates`},taskType,caller)}) as decisions from ${open} open_step) turns)`;
 }
 
 /** pendingLeaveTaskMetadata(ctx, companyIds) and pendingLeaveCancellationTaskMetadata(ctx, companyIds) in one sub-select
