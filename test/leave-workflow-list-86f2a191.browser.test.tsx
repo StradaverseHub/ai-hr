@@ -236,6 +236,8 @@ describe('2. dragging', () => {
     await settled();
     await userEvent.dragAndDrop(handleOf(STANDARD), handleOf(BRANCH), { steps: 20 });
     await waitFor(() => expect(orderShown()).toEqual([RETAIL, MANAGEMENT, BRANCH, STANDARD]));
+    // dnd-kit drops every click in the 50 ms after a drag, so that letting go of a row presses nothing. Nobody is that fast.
+    await new Promise((done) => setTimeout(done, 100));
     await userEvent.click(within(bar()).getByRole('button', { name: W.saveOrder }));
     await waitFor(() => expect(actions.saveOrder.mock.calls).toEqual([[{ version: 7, ids: [RETAIL, MANAGEMENT, BRANCH, STANDARD] }]]));
   }, 60_000);

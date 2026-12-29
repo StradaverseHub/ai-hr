@@ -201,6 +201,8 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
   };
   const answered = (page: Page) => page.locator('[data-testid="audit-history"] [aria-busy="false"]').first().waitFor();
   const openPanel = async (page: Page) => {
+    // Drawn by the server, the button does nothing until React has taken it over.
+    await page.waitForFunction((button) => Object.keys(document.querySelector(button) ?? {}).some((key) => key.startsWith('__reactFiber')), BUTTON);
     await page.locator(BUTTON).click();
     await page.locator(`${PANEL} [data-testid="numbered-pager"]`).waitFor();
     await settled(page);
