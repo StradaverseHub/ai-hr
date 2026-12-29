@@ -13,17 +13,18 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
-import { anyUuid } from '../db/sql-arrays';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { actorDisplayNameSql } from './actor-display-names';
 import { assignment, company, department, employment, entitlementTemplate, jobGrade, leaveAdjustmentBatch, leaveApprovalStep, leaveBfImportRun, leaveCancellationRequest, leaveLedger, leaveRequest, leaveType, person, position } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
 import {
   A2C_RECALC_REASON_PREFIX, AGED_FORFEIT_REASON, CARRY_FORFEIT_REASON_CAP, CARRY_FORFEIT_REASON_EXPIRY, EVENT_QUOTA_REASON,
-  INELIGIBLE_GRANT_REVERSAL_REASON, POLICY_RECALC_REASON_PREFIX, PROFILE_RECALC_REASON_PREFIX, countedDateWeightsForSpans, resolveLeaveYearCycle,
+  INELIGIBLE_GRANT_REVERSAL_REASON, POLICY_RECALC_REASON_PREFIX, PROFILE_RECALC_REASON_PREFIX, countedDateWeightsForSpans, resolveBalanceSourceTypeId, resolveLeaveYearCycle,
 } from './leave';
 import { EVENT_CYCLE_OVERRIDE } from './leave-compute';
 import { leaveInquiryRecordsKeysetPageTx, verifiedInquirySelectionTx, type LeaveInquiryContext } from './leave-inquiry';
 import { classifyLedgerAdjustment, leaveBalancesTx } from './read';
+import { addLeaveQuantities, type LeaveQuantity } from '../lib/leave-history-view';
 import type { KeysetPageQuery } from '../lib/pagination';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
 
@@ -117,6 +118,8 @@ export async function leaveManagementHeaderTx(
  *
  * 639fc85c — `perEventTypeIds`: the leave types given per event. The resolver above answers only which YEAR such a type runs
  * on (the company's), so this is read from the type's own setting.
+ *
+ * acb42d8f — `noBalanceTypeIds`: the leave types that keep no balance (Leave History's details say so in words).
  */
 export async function leaveManagementYearInputsTx(
   tx: Tx,
@@ -124,8 +127,17 @@ export async function leaveManagementYearInputsTx(
   scope: LeaveInquiryContext,
   query: InquiryQuery,
   leaveTypeIds: readonly string[],
-): Promise<{ hiredOn: string | null; cycleByType: Map<string, string | null | undefined>; perEventTypeIds: ReadonlySet<string> }> {
-  const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+): Promise<LeaveYearInputs> {
+  return yearInputs(tx, await verifiedInquirySelectionTx(tx, ctx, scope, query), leaveTypeIds);
+}
+
+type LeaveYearInputs = {
+  hiredOn: string | null; cycleByType: Map<string, string | null | undefined>;
+  perEventTypeIds: ReadonlySet<string>; noBalanceTypeIds: ReadonlySet<string>;
+};
+
+/** The statement of leaveManagementYearInputsTx, for a selection its caller has just verified. */
+async function yearInputs(tx: Tx, selection: { employmentId: string; companyIds: string[] }, leaveTypeIds: readonly string[]): Promise<LeaveYearInputs> {
   const ids = [...new Set(leaveTypeIds)];
   const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null; noBalance: string[] | null }>(sql`
     select ${employment.hiredOn}::text as "hiredOn", ${company.leaveCycle} as "companyCycle",
@@ -144,6 +156,7 @@ export async function leaveManagementYearInputsTx(
     hiredOn: row.hiredOn,
     cycleByType: new Map(ids.map((id) => [id, resolveLeaveYearCycle(overrides[id], row.companyCycle)])),
     perEventTypeIds: new Set(ids.filter((id) => overrides[id] === EVENT_CYCLE_OVERRIDE && !noBalance.has(id))),
+    noBalanceTypeIds: noBalance,
   };
 }
 
@@ -284,7 +297,9 @@ async function detailRecords(
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// a8ccc5ab — LEAVE TAKEN, LEAVE HISTORY AND ADJUSTMENT HISTORY (the three tabs after Leave Entitlement).
+// a8ccc5ab — LEAVE HISTORY AND ADJUSTMENT HISTORY (the tabs after Leave Entitlement), and the days really taken.
+// acb42d8f — Leave Taken is no longer a tab of its own: its read and its counting rules below are unchanged, and give
+// each application on Leave History the days taken of the chosen year.
 //
 // Read-only, like everything above: every read starts from `verifiedInquirySelectionTx` (the one employee the Leave
 // Inquiry snapshot admitted for this administrator's companies), runs inside that snapshot, and is a bounded,
@@ -647,6 +662,10 @@ export type LeaveHistoryStatus = 'pending' | 'approved' | 'rejected' | 'withdraw
 export type LeaveHistoryMember = {
   requestId: string; leaveTypeId: string; leaveType: string; leaveCode: string; startDate: string; endDate: string; days: number;
   status: string; unpaidDays: number; charged: boolean; decidedAt: string | null; hasDocument: boolean;
+  /** acb42d8f — what `days` counts for this leave type, and the hours of an application for part of a day. */
+  unit: 'day' | 'hour'; durationType: string; hours: number | null;
+  /** acb42d8f — a decision on this part has a reason or a remark. */
+  hasRemark: boolean;
 };
 export type LeaveHistoryLine = {
   /** The application's own id: its first segment for a split application (that row keeps the original id). */
@@ -657,14 +676,15 @@ export type LeaveHistoryLine = {
   leaveCode: string;
   startDate: string;
   endDate: string;
-  /** Days applied for: every part's days added up (remaining + cancelled, or Annual + Unpaid). */
-  days: number;
+  /** Applied for: every part added up (remaining + cancelled, or Annual + Unpaid), one amount for each unit. */
+  applied: LeaveQuantity[];
   appliedOn: string;
-  decidedAt: string | null;
   status: LeaveHistoryStatus;
   /** True when this line stands for several rows: a partial cancellation or an Emergency Leave application. */
   grouped: boolean;
   emergency: boolean;
+  /** At least one decision on it has a reason or a remark. */
+  hasRemark: boolean;
   members: LeaveHistoryMember[];
 };
 
@@ -697,16 +717,89 @@ export type LeaveHistoryPage = {
 type MemberRow = {
   requestId: string; leaveTypeId: string; leaveType: string; leaveCode: string; startDate: string; endDate: string; days: string;
   status: string; unpaidDays: string | null; charged: boolean; decidedAt: string | null; hasDocument: boolean; parentGroupId: string | null;
-  emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string; personName: string; employeeCode: string | null;
+  unit: string; durationType: string; hours: string | null; hasRemark: boolean;
+  emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string;
 };
+
+/** What a decision's event may say besides the decision: the reason of a rejection. (No screen writes a remark on an approval.) */
+const decisionRemarkSql = (payload: SQL) =>
+  sql`coalesce(nullif(btrim(${payload} ->> 'rejectReason'), ''), nullif(btrim(${payload} ->> 'comment'), ''), nullif(btrim(${payload} ->> 'remark'), ''))`;
+
+/** One part of an application (`r` leave_request, `lt` its leave type), as the list and the open application read it. Every
+ *  check is by the part's own id on an index, inside the one statement: never a read for each line. */
+const memberColumns = sql`
+      r.id as "requestId", r.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode", lt.leave_unit as unit,
+      r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days, r.status::text as status,
+      r.duration_type as "durationType", r.hours::text as hours,
+      r.unpaid_days::text as "unpaidDays", r.decided_at::text as "decidedAt", r.parent_group_id as "parentGroupId",
+      exists (select 1 from ${leaveLedger} l where l.source_request_id = r.id and l.entry_type = 'debit') as charged,
+      exists (select 1 from leave_request_attachment a where a.leave_request_id = r.id) as "hasDocument",
+      (exists (select 1 from leave_request_date rd where rd.leave_request_id = r.id and nullif(btrim(rd.reject_reason), '') is not null)
+        or exists (select 1 from domain_event er where er.tenant_id = r.tenant_id and er.aggregate_type = 'leave-request' and er.aggregate_id = r.id
+          and er.event_type in ('leave-request.rejected', 'leave-request.date.decided', 'leave-request.step.approved', 'leave-request.approved')
+          and ${decisionRemarkSql(sql`er.payload`)} is not null)) as "hasRemark",
+      (r.parent_group_id is not null and exists (select 1 from domain_event eo where eo.tenant_id = r.tenant_id
+        and eo.subject_employment_id = r.employment_id and eo.aggregate_type = 'leave-request' and eo.aggregate_id = r.parent_group_id
+        and eo.event_type = 'leave-request.emergency.submitted')) as emergency,
+      r.created_at::text as "createdAt", r.external_reference as "externalReference",
+      -- The Application date (the Malaysian date of created_at, as Employee Leave Record), never submitted_on.
+      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn"`;
+
+const toMember = (m: MemberRow): LeaveHistoryMember => ({
+  requestId: m.requestId, leaveTypeId: m.leaveTypeId, leaveType: m.leaveType, leaveCode: m.leaveCode, startDate: m.startDate, endDate: m.endDate,
+  days: Number(m.days), status: m.status, unpaidDays: Number(m.unpaidDays ?? 0), charged: m.charged, decidedAt: m.decidedAt, hasDocument: m.hasDocument,
+  unit: m.unit === 'hour' ? 'hour' : 'day', durationType: m.durationType, hours: m.hours == null ? null : Number(m.hours), hasRemark: m.hasRemark,
+});
+
+/** Every part of one application → its ONE line, in the list and in the open application alike. `group` is in date order. */
+function historyLine(group: readonly MemberRow[]): LeaveHistoryLine {
+  const lead = group[0], members = group.map(toMember);
+  return {
+    requestId: lead.requestId,
+    reference: leaveApplicationReference(lead.requestId, lead.externalReference),
+    leaveTypeId: lead.leaveTypeId, leaveType: lead.leaveType, leaveCode: lead.leaveCode,
+    startDate: group.reduce((d, m) => (m.startDate < d ? m.startDate : d), lead.startDate),
+    endDate: group.reduce((d, m) => (m.endDate > d ? m.endDate : d), lead.endDate),
+    applied: addLeaveQuantities(members.map((m) => ({ unit: m.unit, amount: m.days }))),
+    appliedOn: lead.appliedOn,
+    status: deriveLeaveHistoryStatus(members),
+    grouped: group.length > 1,
+    emergency: group.some((m) => m.emergency),
+    hasRemark: members.some((m) => m.hasRemark),
+    members,
+  };
+}
+
+/**
+ * acb42d8f — THE YEARS LEAVE HISTORY OFFERS: every calendar year in which this employee has at least one day of an application,
+ * whatever became of it, oldest first. ONE statement for ONE employment, under the same verified selection as the list.
+ * The page adds the current year and the years between (lib/leave-history-view.ts); nothing here decides a year.
+ */
+export async function leaveManagementLeaveYearsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  scope: LeaveInquiryContext,
+  query: InquiryQuery,
+): Promise<number[]> {
+  const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+  const rows = await tx.execute<{ year: number }>(sql`
+    select distinct y.year from ${leaveRequest} r
+    inner join ${employment} e on e.id = r.employment_id
+    cross join lateral generate_series(extract(year from r.start_date)::int, extract(year from r.end_date)::int) as y(year)
+    where r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
+    order by y.year
+  `);
+  return rows.map((r) => Number(r.year));
+}
 
 /**
  * a8ccc5ab — LEAVE HISTORY'S PAGE: the very reader Employee Leave Record pages with (`leaveInquiryRecordsKeysetPageTx`,
  * same filters, same order — newest application first), for the selected employee, so the two screens always agree.
- * `basis` picks ONE date meaning: 'applied' = submitted in the period (the date in Malaysia), 'leave' = any requested
- * date in the period. Then ONE statement reads every part of the applications on the page that has parts (a partial
- * cancellation's segments, an Emergency Leave application's children — they share `parent_group_id`) and whether a
- * balance was ever charged, so each application is ONE line with a status that says what really happened.
+ * acb42d8f — always by the date of the leave (`dateMode: 'leave'`): an application is in every period any of its dates is in.
+ * Then ONE statement reads every part of the applications on the page that has parts (a partial
+ * cancellation's segments, an Emergency Leave application's children — they share `parent_group_id`), whether a
+ * balance was ever charged and whether a decision has a remark, so each application is ONE line with a status that says
+ * what really happened.
  *
  * Parts of one application share their application time, so they sit together in this order; a part whose earlier
  * sibling (matching the same filters) already ended the previous page is not shown again.
@@ -723,26 +816,15 @@ export async function leaveManagementHistoryTx(
 ): Promise<LeaveHistoryPage> {
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   if (p.records.emp !== selection.employmentId) throw new InquiryQueryError('Forbidden');
+  if (p.records.dateMode !== 'leave' || p.records.statuses.length || p.records.q) throw new InquiryQueryError('Leave History is read by leave date and leave type');
   const read = await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, p.records, p.page);
   const ids = read.rows.map((r) => r.id);
   const groups = [...new Set(read.rows.map((r) => r.parentGroupId).filter((g): g is string => g != null))];
   const members = ids.length === 0 ? [] : await tx.execute<MemberRow>(sql`
-    select r.id as "requestId", r.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode",
-      r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days, r.status::text as status,
-      r.unpaid_days::text as "unpaidDays", r.decided_at::text as "decidedAt", r.parent_group_id as "parentGroupId",
-      exists (select 1 from ${leaveLedger} l where l.source_request_id = r.id and l.entry_type = 'debit') as charged,
-      exists (select 1 from leave_request_attachment a where a.leave_request_id = r.id) as "hasDocument",
-      (r.parent_group_id is not null and exists (select 1 from domain_event eo where eo.tenant_id = r.tenant_id
-        and eo.subject_employment_id = r.employment_id and eo.aggregate_type = 'leave-request' and eo.aggregate_id = r.parent_group_id
-        and eo.event_type = 'leave-request.emergency.submitted')) as emergency,
-      r.created_at::text as "createdAt", r.external_reference as "externalReference",
-      -- The Application date the filter reads (the Malaysian date of created_at, as Employee Leave Record), never submitted_on.
-      (r.created_at at time zone 'Asia/Kuala_Lumpur')::date::text as "appliedOn",
-      pp.full_name as "personName", e.employee_code as "employeeCode"
+    select ${memberColumns}
     from ${leaveRequest} r
     inner join ${leaveType} lt on lt.id = r.leave_type_id
     inner join ${employment} e on e.id = r.employment_id
-    inner join ${person} pp on pp.id = e.person_id
     where r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
       and (${anyUuid(sql`r.id`, ids)} or ${groups.length ? anyUuid(sql`r.parent_group_id`, groups) : sql`false`})
     order by r.start_date, r.id
@@ -757,23 +839,10 @@ export async function leaveManagementHistoryTx(
   const byId = new Map(members.map((m) => [m.requestId, m]));
   const byGroup = new Map<string, MemberRow[]>();
   for (const m of members) if (m.parentGroupId) byGroup.set(m.parentGroupId, [...(byGroup.get(m.parentGroupId) ?? []), m]);
-  // The records reader's search, applied to a part (core/read.ts: name, employee code or leave code contains it; a
-  // reference-shaped term also matches the id's start), so the previous-page check asks the same question.
-  const q = p.records.q?.trim().toLowerCase();
-  const ref = q?.replace(/^#/, '');
-  const isRef = !!ref && /^[0-9a-f-]{6,}$/i.test(ref);
-  const matchesQ = (m: MemberRow) => !q
-    || [m.personName, m.employeeCode ?? '', m.leaveCode].some((v) => v.toLowerCase().includes(q))
-    || (isRef && m.requestId.toLowerCase().startsWith(ref!));
+  // The filters of the list, applied to a part, so the previous-page check asks the question the records reader asked.
   const matches = (m: MemberRow) =>
-    matchesQ(m)
-    && (!p.records.statuses.length || p.records.statuses.includes(m.status))
-    && (!p.records.typeIds.length || p.records.typeIds.includes(m.leaveTypeId))
-    && (p.records.dateMode === 'applied' || ((!p.records.to || m.startDate <= p.records.to) && (!p.records.from || m.endDate >= p.records.from)));
-  const toMember = (m: MemberRow): LeaveHistoryMember => ({
-    requestId: m.requestId, leaveTypeId: m.leaveTypeId, leaveType: m.leaveType, leaveCode: m.leaveCode, startDate: m.startDate, endDate: m.endDate,
-    days: Number(m.days), status: m.status, unpaidDays: Number(m.unpaidDays ?? 0), charged: m.charged, decidedAt: m.decidedAt, hasDocument: m.hasDocument,
-  });
+    (!p.records.typeIds.length || p.records.typeIds.includes(m.leaveTypeId))
+    && (!p.records.to || m.startDate <= p.records.to) && (!p.records.from || m.endDate >= p.records.from);
   const shown = new Set<string>();
   const lines: LeaveHistoryLine[] = [];
   read.rows.forEach((row, index) => {
@@ -790,43 +859,82 @@ export async function leaveManagementHistoryTx(
       return;
     }
     shown.add(key);
-    const lead = group[0];
-    const ordered = group.map(toMember);
-    lines.push({
-      requestId: lead.requestId,
-      reference: leaveApplicationReference(lead.requestId, lead.externalReference),
-      leaveTypeId: lead.leaveTypeId, leaveType: lead.leaveType, leaveCode: lead.leaveCode,
-      startDate: group.reduce((d, m) => (m.startDate < d ? m.startDate : d), lead.startDate),
-      endDate: group.reduce((d, m) => (m.endDate > d ? m.endDate : d), lead.endDate),
-      days: round2(group.reduce((n, m) => n + Number(m.days), 0)),
-      appliedOn: lead.appliedOn,
-      decidedAt: group.map((m) => m.decidedAt).filter((d): d is string => d != null).sort()[0] ?? null,
-      status: deriveLeaveHistoryStatus(ordered),
-      grouped: group.length > 1,
-      emergency: group.some((m) => m.emergency),
-      members: ordered,
-    });
+    lines.push(historyLine(group));
   });
   return { lines, total: read.total, hasPrev: read.hasPrev, hasNext: read.hasNext, anchorFound: read.anchorFound, rowIds: ids, types: [...types] };
 }
 
+/** An instant as ISO text in UTC: it sorts as text and every reader can parse it. */
+const instantSql = (at: SQL) => sql`to_char(${at} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/** One approval level as recorded. `decidedBy` is null when neither the step's approver nor its login can be named. */
+export type LeaveHistoryStep = {
+  stepIndex: number; approverKind: string; status: string; decidedBy: string | null; decidedAt: string | null;
+  actingMode: string | null; onBehalfOf: string | null;
+};
+/** One part of the open application, with its own decision, its levels and its date-by-date decisions. */
+export type LeaveHistoryPart = LeaveHistoryMember & {
+  importedHistory: boolean;
+  submittedAt: string; submittedBy: string | null;
+  decision: { by: string | null; at: string | null; actingMode: string | null; onBehalfOf: string | null };
+  steps: LeaveHistoryStep[];
+  dates: { date: string; status: string; reason: string | null }[];
+};
+/** A recorded event of the application, one of its parts, or a request to cancel it, in the order they happened. */
+export type LeaveHistoryEvent = {
+  /** The part, the group of parts, or the cancellation request it is about. */
+  subjectId: string;
+  type: string;
+  at: string;
+  /** The login that did it, by name; null when it cannot be named. `automatic`: the system did it, nobody. */
+  actor: string | null;
+  automatic: boolean;
+  /** The level a decision says it is for. An approval of the whole application says none. */
+  stepIndex: number | null;
+  approverKind: string | null;
+  remark: string | null;
+  reason: string | null;
+  /** Reasons given date by date when every date was rejected. */
+  dateReasons: { date: string; reason: string | null }[];
+  cancelDate: string | null;
+  /** The parts a cancellation removed. */
+  cancelledIds: string[];
+  /** The part a new part was split from by a cancellation. */
+  splitFromId: string | null;
+  /** A request to cancel that was closed because HR cancelled the leave itself. */
+  superseded: boolean;
+};
+export type LeaveHistoryCancellation = {
+  id: string; requestId: string; dates: string[]; status: string; reason: string | null; requestedAt: string;
+  decidedAt: string | null; decidedBy: string | null;
+};
 export type LeaveHistoryDetails = {
-  requestIds: string[];
+  /** The application as its line in the list. */
+  line: LeaveHistoryLine;
   reason: string | null;
   remark: string | null;
-  steps: { requestId: string; stepIndex: number; approverKind: string; status: string; decidedBy: string | null; decidedAt: string | null }[];
-  events: { requestId: string; eventType: string; occurredAt: string; rejectReason: string | null; comment: string | null }[];
+  parts: LeaveHistoryPart[];
+  events: LeaveHistoryEvent[];
+  cancellations: LeaveHistoryCancellation[];
   documents: { requestId: string; fileName: string }[];
-  ledger: { requestId: string; id: string; leaveType: string; days: number; effectiveOn: string }[];
-  cancellations: { requestId: string; cancelDates: string[]; requestedDays: number; status: string; reason: string | null; createdAt: string; decidedAt: string | null }[];
+};
+
+type PartRow = MemberRow & {
+  reason: string | null; remark: string | null; importedHistory: boolean; submittedAt: string; submittedBy: string | null;
+  partDecidedBy: string | null; partDecidedAt: string | null; partActingMode: string | null; partOnBehalfOf: string | null;
+  steps: LeaveHistoryStep[] | null; dates: LeaveHistoryPart['dates'] | null;
 };
 
 /**
- * a8ccc5ab — ONE application's Details on Leave History, read on demand (`?open=`): its approval steps, its
- * recorded events (changes while pending, decisions, cancellation), its supporting documents (names only; the file
- * opens through the existing protected download), the deduction lines sourced to it and its cancellation requests.
- * For every part of the application (the ids are read again here under the selection, so an id of another employee
- * reads nothing). Five bounded statements, whatever the application.
+ * a8ccc5ab — ONE application's Details on Leave History, read on demand (`?open=`), for every part of it (the ids are read
+ * again here under the selection, so an id of another employee reads nothing). Four bounded statements, whatever the
+ * application: its parts with their approval levels and dates; its cancellation requests; its recorded events; the names
+ * of its supporting documents (the file opens through the existing protected download).
+ *
+ * acb42d8f — WHO DECIDED, never guessed: the approver of the step, by the person under row security or, for an approver who
+ * works only in another company of the group, by app.leave_request_approver_names (10840, the same names Application Status
+ * shows the same administrator); then the step's login; then, in lib/leave-history-view.ts, the login of the step's own
+ * event. The same order for a decision on the application itself. Nothing is written back.
  */
 export async function leaveManagementHistoryDetailsTx(
   tx: Tx,
@@ -836,60 +944,126 @@ export async function leaveManagementHistoryDetailsTx(
   requestId: string,
 ): Promise<LeaveHistoryDetails | null> {
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
-  const parts = await tx.execute<{ id: string; reason: string | null; remark: string | null }>(sql`
-    select r.id, r.reason, r.employee_remark as remark from ${leaveRequest} r
-    inner join ${employment} e on e.id = r.employment_id
-    where r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
-      and (r.id = ${requestId}::uuid or (r.parent_group_id is not null and r.parent_group_id = (select g.parent_group_id from ${leaveRequest} g
-        where g.id = ${requestId}::uuid and g.employment_id = ${selection.employmentId}::uuid)))
+  const approverName = (id: SQL) => sql`coalesce((select p.full_name from ${employment} de inner join ${person} p on p.id = de.person_id where de.id = ${id}),
+        (select n.full_name from named n where n.employment_id = ${id} limit 1))`;
+  const rows = await tx.execute<PartRow>(sql`
+    with part as materialized (
+      select r.id from ${leaveRequest} r inner join ${employment} e on e.id = r.employment_id
+      where r.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
+        and (r.id = ${requestId}::uuid or (r.parent_group_id is not null and r.parent_group_id = (select g.parent_group_id from ${leaveRequest} g
+          where g.id = ${requestId}::uuid and g.employment_id = ${selection.employmentId}::uuid)))
+      order by r.start_date, r.id
+      limit 100
+    ), named as materialized (
+      select distinct n.employment_id, n.full_name from app.leave_request_approver_names(array(select part.id from part)) n
+    )
+    select ${memberColumns},
+      nullif(btrim(r.reason), '') as reason, nullif(btrim(r.employee_remark), '') as remark, r.imported_history as "importedHistory",
+      ${instantSql(sql`r.created_at`)} as "submittedAt", ${actorDisplayNameSql(sql`r.submitted_by_user_id`)} as "submittedBy",
+      ${instantSql(sql`r.decided_at`)} as "partDecidedAt", r.decided_acting_mode as "partActingMode",
+      coalesce(${approverName(sql`r.decided_by_employment_id`)}, ${actorDisplayNameSql(sql`r.decided_by_user_id`)}) as "partDecidedBy",
+      ${approverName(sql`r.decided_on_behalf_of_employment_id`)} as "partOnBehalfOf",
+      (select jsonb_agg(jsonb_build_object('stepIndex', s.step_index, 'approverKind', s.approver_kind, 'status', s.status::text,
+          'decidedBy', coalesce(${approverName(sql`s.decided_by_employment_id`)}, ${actorDisplayNameSql(sql`s.decided_by_user_id`)}),
+          'decidedAt', ${instantSql(sql`s.decided_at`)}, 'actingMode', s.acting_mode,
+          'onBehalfOf', ${approverName(sql`s.on_behalf_of_employment_id`)}) order by s.step_index)
+        from ${leaveApprovalStep} s where s.leave_request_id = r.id) as steps,
+      (select jsonb_agg(jsonb_build_object('date', d.leave_date::text, 'status', d.status::text, 'reason', nullif(btrim(d.reject_reason), '')) order by d.leave_date)
+        from leave_request_date d where d.leave_request_id = r.id) as dates
+    from part inner join ${leaveRequest} r on r.id = part.id inner join ${leaveType} lt on lt.id = r.leave_type_id
     order by r.start_date, r.id
-    limit 100
   `);
-  if (parts.length === 0) return null;
-  const ids = parts.map((r) => r.id);
-  // 0bf0b3f9 D3 option A: a step decider whose employment/person row security hides is named from the step's deciding
-  // login (decided_by_user_id, written since 10140) through app.actor_display_names inside this statement
-  // (actorDisplayNameSql); older steps stay unnamed.
-  const steps = await tx.execute<LeaveHistoryDetails['steps'][number]>(sql`
-    select s.leave_request_id as "requestId", s.step_index as "stepIndex", s.approver_kind as "approverKind", s.status::text as status,
-      coalesce(p.full_name, case when s.decided_by_employment_id is not null and p.id is null then ${actorDisplayNameSql(sql`s.decided_by_user_id`)} end) as "decidedBy",
-      s.decided_at::text as "decidedAt"
-    from ${leaveApprovalStep} s left join ${employment} de on de.id = s.decided_by_employment_id left join ${person} p on p.id = de.person_id
-    where ${anyUuid(sql`s.leave_request_id`, ids)} order by s.leave_request_id, s.step_index limit 200
+  if (rows.length === 0) return null;
+  const ids = rows.map((r) => r.requestId);
+  const cancellations = await tx.execute<Omit<LeaveHistoryCancellation, 'dates'> & { dates: unknown }>(sql`
+    select c.id, c.leave_request_id as "requestId", c.cancel_dates as dates, c.status, nullif(btrim(c.reason), '') as reason,
+      ${instantSql(sql`c.created_at`)} as "requestedAt", ${instantSql(sql`c.decided_at`)} as "decidedAt",
+      (select p.full_name from ${employment} de inner join ${person} p on p.id = de.person_id where de.id = c.decided_by_employment_id) as "decidedBy"
+    from ${leaveCancellationRequest} c where ${anyUuid(sql`c.leave_request_id`, ids)} and c.employment_id = ${selection.employmentId}::uuid
+    order by c.created_at, c.id limit 50
   `);
-  const events = await tx.execute<LeaveHistoryDetails['events'][number]>(sql`
-    select ev.aggregate_id as "requestId", ev.event_type as "eventType", ev.occurred_at::text as "occurredAt",
-      ev.payload ->> 'rejectReason' as "rejectReason", coalesce(ev.payload ->> 'comment', ev.payload ->> 'remark') as comment
+  const groups = [...new Set(rows.map((r) => r.parentGroupId).filter((g): g is string => g != null))];
+  const events = await tx.execute<Omit<LeaveHistoryEvent, 'dateReasons' | 'cancelledIds'> & { dateReasons: unknown; cancelledIds: unknown }>(sql`
+    select ev.aggregate_id as "subjectId", ev.event_type as type, ${instantSql(sql`ev.occurred_at`)} as at,
+      case when ev.actor_type = 'user' then ${actorDisplayNameSql(sql`ev.actor_id`)} end as actor, ev.actor_type = 'system' as automatic,
+      case when jsonb_typeof(ev.payload -> 'step') = 'number' then (ev.payload ->> 'step')::int end as "stepIndex", ev.payload ->> 'kind' as "approverKind",
+      ${decisionRemarkSql(sql`ev.payload`)} as remark, nullif(btrim(ev.payload ->> 'reason'), '') as reason, ev.payload -> 'perDate' as "dateReasons",
+      ev.payload ->> 'cancelDate' as "cancelDate", ev.payload -> 'cancelledRowIds' as "cancelledIds", ev.payload ->> 'splitFromRequestId' as "splitFromId",
+      coalesce(ev.payload ->> 'supersededByAdminCancellation' = 'true', false) as superseded
     from domain_event ev
-    where ev.aggregate_type = 'leave-request' and ${anyUuid(sql`ev.aggregate_id`, ids)} and ev.subject_employment_id = ${selection.employmentId}::uuid
+    where ev.tenant_id = app.current_tenant_id() and ev.aggregate_type = any('{leave-request,leave-cancellation-request}'::text[])
+      and ev.aggregate_id = any(${uuidArrayParam([...new Set([...ids, ...groups, ...cancellations.map((c) => c.id)])])})
+      and ev.subject_employment_id = ${selection.employmentId}::uuid
+      -- A document copied from an earlier application was not added by anyone here: it came with the submission.
+      and (ev.event_type <> 'leave-request.document.attached' or ev.payload ->> 'copiedFromRequestId' is null)
     order by ev.occurred_at, ev.sequence limit 200
   `);
   const documents = await tx.execute<LeaveHistoryDetails['documents'][number]>(sql`
     select a.leave_request_id as "requestId", a.file_name as "fileName" from leave_request_attachment a
     where ${anyUuid(sql`a.leave_request_id`, ids)} order by a.created_at, a.id limit 50
   `);
-  const ledger = await tx.execute<{ requestId: string; id: string; leaveType: string; days: string; effectiveOn: string }>(sql`
-    select l.source_request_id as "requestId", l.id, lt.name as "leaveType", l.days::text as days, l.effective_on::text as "effectiveOn"
-    from ${leaveLedger} l inner join ${leaveType} lt on lt.id = l.leave_type_id
-    where ${anyUuid(sql`l.source_request_id`, ids)} and l.employment_id = ${selection.employmentId}::uuid and l.entry_type = 'debit'
-    order by l.created_at, l.id limit 200
-  `);
-  const cancellations = await tx.execute<{ requestId: string; cancelDates: string[]; requestedDays: string; status: string; reason: string | null; createdAt: string; decidedAt: string | null }>(sql`
-    select c.leave_request_id as "requestId", c.cancel_dates as "cancelDates", c.requested_days::text as "requestedDays", c.status, c.reason,
-      c.created_at::text as "createdAt", c.decided_at::text as "decidedAt"
-    from ${leaveCancellationRequest} c where ${anyUuid(sql`c.leave_request_id`, ids)} and c.employment_id = ${selection.employmentId}::uuid
-    order by c.created_at, c.id limit 50
-  `);
+  const texts = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
   return {
-    requestIds: ids,
-    reason: parts.find((r) => r.reason)?.reason ?? null,
-    remark: parts.find((r) => r.remark)?.remark ?? null,
-    steps: [...steps],
-    events: [...events],
+    line: historyLine(rows),
+    reason: rows.find((r) => r.reason)?.reason ?? null,
+    remark: rows.find((r) => r.remark)?.remark ?? null,
+    parts: rows.map((r) => ({
+      ...toMember(r), importedHistory: r.importedHistory, submittedAt: r.submittedAt, submittedBy: r.submittedBy,
+      decision: { by: r.partDecidedBy, at: r.partDecidedAt, actingMode: r.partActingMode, onBehalfOf: r.partOnBehalfOf },
+      steps: r.steps ?? [], dates: r.dates ?? [],
+    })),
+    events: events.map((e) => ({
+      ...e, cancelledIds: texts(e.cancelledIds),
+      dateReasons: (Array.isArray(e.dateReasons) ? (e.dateReasons as { date?: unknown; rejectReason?: unknown }[]) : [])
+        .flatMap((d) => (typeof d?.date === 'string' ? [{ date: d.date, reason: typeof d.rejectReason === 'string' && d.rejectReason.trim() ? d.rejectReason : null }] : [])),
+    })),
+    cancellations: cancellations.map((c) => ({ ...c, dates: texts(c.dates).sort() })),
     documents: [...documents],
-    ledger: ledger.map((l) => ({ ...l, days: Number(l.days) })),
-    cancellations: cancellations.map((c) => ({ ...c, requestedDays: Number(c.requestedDays), cancelDates: Array.isArray(c.cancelDates) ? c.cancelDates : [] })),
   };
+}
+
+/** What decides which leave year of a balance an application belongs to: see leaveManagementApplicationBalanceTx. */
+export type LeaveApplicationBalanceInputs = {
+  employmentId: string;
+  session: SessionContext;
+  /** The leave type whose balance is used: the type itself, or the one it shares. */
+  sourceTypeId: string;
+  /** No days are kept for this leave type. */
+  noBalance: boolean;
+  hiredOn: string | null;
+  /** The leave-year cycle of the balance used. */
+  cycle: string | null | undefined;
+};
+
+/**
+ * acb42d8f — THE BALANCE BEHIND ONE OPEN APPLICATION: `read` gets what decides its leave year and reads the balance row itself
+ * (Employee Balances' own builder, app/leave/employee-balances/rows.ts, which core does not import).
+ * For the employee the snapshot admitted, like everything here, and in one SAVEPOINT of that snapshot: if anything in it
+ * fails, the answer is null (that section shows Retry) and the panel, the list and the snapshot stay. A refused selection
+ * still throws.
+ */
+export async function leaveManagementApplicationBalanceTx<T>(
+  tx: Tx,
+  ctx: SessionContext,
+  scope: LeaveInquiryContext,
+  query: InquiryQuery,
+  leaveTypeId: string,
+  read: (savepoint: Tx, inputs: LeaveApplicationBalanceInputs) => Promise<T>,
+): Promise<T | null> {
+  const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+  try {
+    return await tx.transaction(async (savepoint) => {
+      const sourceTypeId = await resolveBalanceSourceTypeId(savepoint, leaveTypeId);
+      const inputs = await yearInputs(savepoint, selection, [leaveTypeId, sourceTypeId]);
+      return read(savepoint, {
+        employmentId: selection.employmentId, session: selection.session, sourceTypeId,
+        noBalance: inputs.noBalanceTypeIds.has(leaveTypeId), hiredOn: inputs.hiredOn, cycle: inputs.cycleByType.get(sourceTypeId),
+      });
+    });
+  } catch (error) {
+    console.error('leave-management application balance', error);
+    return null;
+  }
 }
 
 // ─── Adjustment History ───────────────────────────────────────────────────────────────────────────────────────
