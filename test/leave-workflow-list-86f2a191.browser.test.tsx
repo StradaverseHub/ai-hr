@@ -2,7 +2,7 @@
  * Board 86f2a191 — THE ORDERED LIST AND ITS FORM, DRAWN, in a real engine (jsdom computes no layout and cannot drag).
  *
  *  1. On a phone (390), a tablet (768), a desktop (1280) and that desktop at 200% (640), in all six languages: nothing runs out of the
- *     page, the six dots are 44 by 44, and changing the order, saving it and searching move nothing.
+ *     page, the six dots are 44 by 44, and changing the order, saving it and searching move nothing. A button that works keeps its width.
  *  2. Dragging: with a mouse, with a finger, and with the keyboard alone, spoken at each step, with the focus kept on the row. A row
  *     follows up and down only, its number with it, and a cancelled drag puts it back.
  *  3. Light and dark: the dots, the bar and the notes can be read; faded, the dots stay in their place.
@@ -24,6 +24,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import '../app/globals.css';
 // The theme file holds the shell's margins and field rules; without it this is not the layout people see.
 import '../app/atelier.css';
+import '../app/action-feedback.css';
 import type { WorkflowListActions, WorkflowRow } from '../app/admin/leave-config/approval-chains/workflow-list';
 import { LEAVE_WORKFLOW_FIELDS } from '../lib/leave-workflow-order';
 import { FOODS_CO, NAMES, RETAIL_CO, VALUES, mountWorkflowForm } from './helpers/leave-workflow-form-view';
@@ -44,6 +45,8 @@ async function look(size: Screen, dark = false, height = 900) {
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.documentElement.classList.toggle('dark', dark);
   document.body.style.margin = '0';
+  // The page hears of its new size a little later, in Firefox after the first event of a drag, and a window that changes its size ends a drag.
+  await settled();
 }
 const inPage = (size: Screen) => function framed(content: React.ReactNode) {
   return <main data-testid="main" style={{ boxSizing: 'border-box', width: SCREENS[size].column, padding: `16px ${SCREENS[size].side}px` }}>{content}</main>;
@@ -72,6 +75,14 @@ afterEach(async () => {
 const main = () => screen.getByTestId('main');
 const box = () => document.querySelector<HTMLInputElement>('input[role="searchbox"]')!;
 const table = () => document.querySelector<HTMLElement>('table')!;
+/** Where the columns start. On a narrow page there are none. */
+const columns = () => [...table().querySelectorAll('th')].map((heading) => Math.round(heading.getBoundingClientRect().left * 2) / 2);
+/** How much of what the empty search box says does not fit into it. */
+const placeholderCut = () => {
+  const pen = document.createElement('canvas').getContext('2d')!, { fontStyle, fontWeight, fontSize, fontFamily, paddingLeft, paddingRight } = getComputedStyle(box());
+  pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+  return Math.max(0, Math.ceil(pen.measureText(box().placeholder).width - (box().clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight))));
+};
 const places = () => [...document.querySelectorAll('[data-testid="workflow-place"]')].map((one) => one.textContent);
 const barShown = () => !bar().hasAttribute('inert') && getComputedStyle(bar()).visibility === 'visible';
 const spoken = () => document.querySelector('[role="status"][aria-live="assertive"]')?.textContent;
@@ -104,6 +115,7 @@ describe('1. everything fits, can be touched, and holds still', () => {
     const rows = [...many(6), ...ROWS.slice(3), workflowRow({ id: MANAGEMENT, code: 'MG-01', name: 'Management Approval', mine: false, reach: null, companies: { all: false, first: ['Cendana Retail'], more: 2, others: true } })];
     const { errors } = await list(size, { locale, rows, actions: { saveOrder: () => new Promise((resolve) => { waiting.answer = resolve; }) } });
     expect(outside(), 'as read').toEqual([]);
+    expect(placeholderCut(), box().placeholder).toBe(0);
     expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(SCREENS[size].width);
     const wrapper = table().parentElement!;
     expect(wrapper.scrollWidth - wrapper.clientWidth, 'nor does the table').toBeLessThanOrEqual(1);
@@ -119,6 +131,7 @@ describe('1. everything fits, can be touched, and holds still', () => {
 
     // The order changed, being saved, and saved: the search box, the bar's place and the table stay where they are.
     const at = () => [box(), screen.getByTestId('workflow-order-place'), table()].map((element) => { const r = element.getBoundingClientRect(); return [r.left, r.top + window.scrollY, r.width].map((n) => Math.round(n * 2) / 2); });
+    const starts = columns();
     const button = (name: string) => within(bar()).getByRole('button', { name }).getBoundingClientRect().width;
     const before = at();
     const first = handleOf(rows[0]!.id);
@@ -133,6 +146,8 @@ describe('1. everything fits, can be touched, and holds still', () => {
     expect(orderShown().slice(0, 2)).toEqual([rows[1]!.id, rows[0]!.id]);
     expect(at(), 'with a changed order').toEqual(before);
     expect(outside(), 'with a changed order').toEqual([]);
+    expect(columns(), 'a note went, and the columns are where they were').toEqual(starts);
+    expect(placeholderCut(), box().placeholder).toBe(0);
     const width = button(w.saveOrder);
     await act(async () => { within(bar()).getByRole('button', { name: w.saveOrder }).click(); });
     await waitFor(() => expect(within(bar()).getByRole('button', { name: w.saving })).toBeDisabled());
@@ -149,6 +164,27 @@ describe('1. everything fits, can be touched, and holds still', () => {
     expect(getComputedStyle(handleOf(orderShown()[0]!)).opacity).toBe('0.4');
     expect(outside(), 'while searching').toEqual([]);
     expect(errors, errors.join('\n')).toEqual([]);
+  }, 60_000);
+
+  it.each(['phone', 'desktop'] as const)('%s: More and Restore keep their width while they work, and nothing beside them moves', async (size) => {
+    let answer = () => {};
+    const wait = <T,>(value: T) => () => new Promise<T>((resolve) => { answer = () => resolve(value); });
+    await list(size, { actions: { checkArchive: wait({ ok: true as const, value: { uncovered: 0 } }), restore: wait({ ok: true as const, value: { name: 'Factory Approval' } }) } });
+    const seen = () => [...main().querySelectorAll('th, button, a')].map((element) => { const r = element.getBoundingClientRect(); return [describeElement(element), ...[r.left, r.top + window.scrollY, r.width].map((n) => Math.round(n * 2) / 2)]; });
+    const before = seen(), more = screen.getByRole('button', { name: `${W.more}: Standard Leave Approval` }), restore = screen.getByRole('button', { name: `${W.restore}: Factory Approval` });
+    const working = async (button: HTMLElement) => {
+      await waitFor(() => expect(button.querySelector('.action-spinner')).not.toBeNull());
+      expect(seen()).toEqual(before);
+      const [spinner, around] = [button.querySelector('.action-spinner')!, button].map((element) => element.getBoundingClientRect());
+      expect([Math.abs(spinner!.left + spinner!.width / 2 - around!.left - around!.width / 2) < 3, spinner!.width > 8], 'the spinner is in the middle').toEqual([true, true]);
+      await act(async () => { answer(); });
+      await waitFor(() => expect(button.querySelector('.action-spinner')).toBeNull());
+    };
+    await act(async () => { restore.click(); });
+    await working(restore);
+    await act(async () => { more.click(); });
+    await act(async () => { within(screen.getByRole('menu')).getAllByRole('menuitem')[2]!.click(); });
+    await working(more);
   }, 60_000);
 
   it.each(['phone', 'desktop'] as const)('%s: fifty workflows with long names, the last one moved up', async (size) => {

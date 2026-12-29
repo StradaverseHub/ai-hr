@@ -159,8 +159,9 @@ const dropTarget = (active: boolean, drop: () => void) => ({
 function DragHandle({ onStart, onEnd }: { onStart: () => void; onEnd: () => void }) {
   return (
     <span aria-hidden="true" draggable onDragStart={(e) => { e.dataTransfer?.setData('text/plain', ''); onStart(); }} onDragEnd={onEnd}
-      className="inline-flex min-h-11 shrink-0 cursor-grab select-none items-center px-1 text-muted-foreground active:cursor-grabbing">
-      {/* 86f2a191: a drawn icon, the same in both themes and at every zoom; two typed characters were not. */}
+      className="inline-flex min-h-11 shrink-0 cursor-grab select-none items-center text-muted-foreground active:cursor-grabbing">
+      {/* 86f2a191: a drawn icon, the same in both themes and at every zoom; two typed characters were not. It is no wider than they were,
+          so the longest superior level still fits on its line and the card keeps its height. */}
       <GripVertical aria-hidden="true" className="pointer-events-none size-5" />
     </span>
   );

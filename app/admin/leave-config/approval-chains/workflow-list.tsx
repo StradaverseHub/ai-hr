@@ -12,7 +12,8 @@
  * address, not in the browser's form history, and not in a log. The order cannot be changed while the list is only partly shown, and a
  * changed order has to be saved or cancelled before a search.
  *
- * NOTHING JUMPS: the line under the search box and the yellow Save Order bar share one place, at the height of the bar.
+ * NOTHING JUMPS: the line under the search box and the yellow Save Order bar share one place, at the height of the bar; the columns keep
+ * their widths when a note comes or goes; and a button keeps its width while it works.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -38,7 +39,7 @@ import { cn } from '@/lib/utils';
 import type { archiveLeaveWorkflowAction, checkLeaveWorkflowArchiveAction, deleteLeaveWorkflowAction, restoreLeaveWorkflowAction, saveLeaveWorkflowOrderAction, searchLeaveWorkflowEmployeesAction } from './actions';
 import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref } from './navigation';
 import { reachNote } from './reach-words';
-import { RowMenu, type RowMenuItem } from './workflow-row-menu';
+import { RowMenu, inRowWords, steadyInRowCls, type RowMenuItem } from './workflow-row-menu';
 
 export type WorkflowRow = {
   id: string;
@@ -72,6 +73,11 @@ const SEARCH_WAIT_MS = 250;
 const SOMEBODY = { employeeIds: ['-'] };
 const upAndDownOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const NO_LINES: readonly string[] = [];
+/** Eight columns: a little less room at the sides of a cell than the theme gives, so that they fit the page in every language. */
+const cellCls = 'atelier:@3xl:px-3!';
+/** The two columns with free text take a share of the table, whatever stands in them: a note that comes or goes moves no column. */
+const COLUMN_SHARE: Partial<Record<string, string>> = { name: 'w-[21%]', company: 'w-[17%]' };
+const freeTextCls = 'min-w-32 [overflow-wrap:anywhere]';
 
 type Employees = { search: string; answer: LeaveWorkflowEmployeeAnswer | null };
 /** Who the typed Employee ID belongs to. `answer` null: the lookup failed. Nothing is returned for a text that is not the present one. */
@@ -245,7 +251,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
       <div className="space-y-2">
         <div className="relative w-full sm:max-w-xl">
           <input ref={box} type="text" role="searchbox" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={LEAVE_WORKFLOW_SEARCH_MAX}
-            className={cn(inputCls, 'min-h-11 pr-20 disabled:cursor-not-allowed disabled:bg-muted')} aria-label={t('searchLabel')} aria-describedby={ids.hint}
+            className={cn(inputCls, 'min-h-11 disabled:cursor-not-allowed disabled:bg-muted', search && 'pr-20')} aria-label={t('searchLabel')} aria-describedby={ids.hint}
             placeholder={changed ? t('searchAfterOrder') : t('searchPlaceholder')} disabled={changed} value={search} onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.preventDefault(); setSearch(''); } }} />
           {search && (
@@ -260,7 +266,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
               : <p className="min-w-0 flex-1 basis-60"><strong>{t('orderChanged')}</strong> {t('orderChangedHelp')}</p>}
             <span className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="min-h-11 bg-background text-foreground" disabled={saving} onClick={cancelOrder}>{t('cancel')}</Button>
-              <Button ref={saveButton} type="button" className="min-h-11" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
+              <Button ref={saveButton} type="button" className="relative min-h-11 px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
                 <SameSpace center show={saving ? 'saving' : orderError?.stale ? 'reload' : 'save'} options={[{ key: 'save', text: t('saveOrder') }, { key: 'saving', text: t('saving') }, { key: 'reload', text: t('reload') }]} />
               </Button>
             </span>
@@ -281,7 +287,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
           <DndContext id={root} sensors={sensors} collisionDetection={closestCenter} modifiers={[upAndDownOnly]} accessibility={accessibility} onDragEnd={dropped}>
             <SortableContext items={shown} strategy={verticalListSortingStrategy}>
               <StackedTable label={t('listTitle')} wrapHeadings>
-                <StackedHead>{columns.map((key) => <StackedTh key={key}>{t(`column.${key}`)}</StackedTh>)}</StackedHead>
+                <StackedHead>{columns.map((key) => <StackedTh key={key} className={cn(cellCls, COLUMN_SHARE[key])}>{t(`column.${key}`)}</StackedTh>)}</StackedHead>
                 <StackedBody>
                   {shown.map((id, index) => {
                     const row = byId.get(id)!;
@@ -308,8 +314,8 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
                 <span className="text-muted-foreground">{t('notUsed')}</span>
                 <span className="flex flex-wrap gap-2">
                   <Button asChild variant="outline" className="px-3"><Link href={templateHref(row.id)} aria-label={`${t('view')}: ${row.name}`}>{t('view')}</Link></Button>
-                  {row.mine && <Button type="button" variant="outline" className="px-3" aria-label={`${t('restore')}: ${row.name}`} title={orderFirst ?? undefined} aria-busy={busyRow === row.id || undefined}
-                    disabled={!!orderFirst || acting} onClick={() => run(row, 'restore')}>{t('restore')}</Button>}
+                  {row.mine && <Button type="button" variant="outline" className={cn('px-3', steadyInRowCls)} aria-label={`${t('restore')}: ${row.name}`} title={orderFirst ?? undefined} aria-busy={busyRow === row.id || undefined}
+                    disabled={!!orderFirst || acting} onClick={() => run(row, 'restore')}>{inRowWords(busyRow === row.id, t('restore'))}</Button>}
                 </span>
               </li>
             ))}
@@ -349,7 +355,7 @@ function WorkflowLine({ row, place, live, lines, note, fixed, menu, menuId, busy
       style={{ transform: CSS.Translate.toString(sort.transform), transition: sort.transition }}
       className={cn('@max-3xl:grid @max-3xl:grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)] @max-3xl:gap-x-3 @max-3xl:gap-y-2 @max-3xl:py-3',
         sort.isDragging && 'relative z-10 bg-amber-50 shadow-lg dark:bg-amber-950')}>
-      <StackedTd label={t('column.order')} hideLabel className="w-14 py-1 @max-3xl:col-start-1 @max-3xl:row-span-2 @max-3xl:row-start-1">
+      <StackedTd label={t('column.order')} hideLabel className={cn(cellCls, 'w-14 py-1 @max-3xl:col-start-1 @max-3xl:row-span-2 @max-3xl:row-start-1')}>
         <button ref={sort.setActivatorNodeRef} type="button" {...sort.attributes} {...sort.listeners} aria-label={t('move', { name: row.name })}
           aria-describedby={fixed ? reason : sort.attributes['aria-describedby']} title={fixed ?? undefined}
           className={cn('grid size-11 touch-none select-none place-items-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -358,20 +364,20 @@ function WorkflowLine({ row, place, live, lines, note, fixed, menu, menuId, busy
         </button>
         {fixed && <span id={reason} hidden>{fixed}</span>}
       </StackedTd>
-      <StackedTd label={t('column.code')} className="min-w-24 max-w-40 break-words font-medium @max-3xl:col-start-2 @max-3xl:max-w-none">{row.code}</StackedTd>
-      <StackedTd label={t('column.name')} role="title" className="min-w-36 break-words @max-3xl:col-span-2 @max-3xl:col-start-2 @max-3xl:row-start-1">
+      <StackedTd label={t('column.code')} className={cn(cellCls, 'min-w-24 max-w-40 break-words font-medium @max-3xl:col-start-2 @max-3xl:max-w-none')}>{row.code}</StackedTd>
+      <StackedTd label={t('column.name')} role="title" className={cn(cellCls, freeTextCls, '@max-3xl:col-span-2 @max-3xl:col-start-2 @max-3xl:row-start-1')}>
         <Link className="font-medium text-primary underline-offset-4 hover:underline" href={templateHref(row.id)}>{row.name}</Link>
         {note && <span className="block text-xs font-normal text-muted-foreground" data-testid="workflow-note">{note}</span>}
         {lines.map((line) => <span key={line} className="block text-xs font-normal" data-testid="workflow-used-for">{line}</span>)}
       </StackedTd>
-      <StackedTd label={t('column.company')} className="min-w-36 break-words @max-3xl:col-span-2 @max-3xl:col-start-2">
+      <StackedTd label={t('column.company')} className={cn(cellCls, freeTextCls, '@max-3xl:col-span-2 @max-3xl:col-start-2')}>
         {companies}
         {!row.mine && <span className="block text-xs text-muted-foreground">{t('notYours')}</span>}
       </StackedTd>
-      <StackedTd label={t('column.levels')} className="tabular-nums @max-3xl:col-start-2">{row.levels}</StackedTd>
-      <StackedTd label={t('column.priority')} className="font-semibold tabular-nums @max-3xl:col-start-3 @max-3xl:row-start-2"><span data-testid="workflow-place">{live ? sort.newIndex + 1 : place}</span></StackedTd>
-      <StackedTd label={t('column.status')} className="@max-3xl:col-start-3"><Badge variant="success">{t('active')}</Badge></StackedTd>
-      <StackedTd label={t('column.actions')} hideLabel role="full" className="@max-3xl:col-span-2 @max-3xl:col-start-2">
+      <StackedTd label={t('column.levels')} className={cn(cellCls, 'tabular-nums @max-3xl:col-start-2')}>{row.levels}</StackedTd>
+      <StackedTd label={t('column.priority')} className={cn(cellCls, 'font-semibold tabular-nums @max-3xl:col-start-3 @max-3xl:row-start-2')}><span data-testid="workflow-place">{live ? sort.newIndex + 1 : place}</span></StackedTd>
+      <StackedTd label={t('column.status')} className={cn(cellCls, '@max-3xl:col-start-3')}><Badge variant="success" className="whitespace-nowrap">{t('active')}</Badge></StackedTd>
+      <StackedTd label={t('column.actions')} hideLabel role="full" className={cn(cellCls, '@max-3xl:col-span-2 @max-3xl:col-start-2')}>
         <span className="flex gap-2 whitespace-nowrap">
           <Button asChild variant="outline" className="px-3"><Link href={templateHref(row.id)} aria-label={`${t('view')}: ${row.name}`}>{t('view')}</Link></Button>
           {row.mine

@@ -105,7 +105,7 @@ export function WhoItAppliesTo({ draft, onChange, reach, everyCompany, actions }
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <ValuePicker field={COMPANY} label={t('company')} required value={draft.companyIds} names={reach.names} learn={reach.learn} empty={t('searchCompanies')}
+        <ValuePicker field={COMPANY} number={1} label={t('company')} required value={draft.companyIds} names={reach.names} learn={reach.learn} empty={t('searchCompanies')}
           off={draft.allCompanies ? t('allCompanies') : null} search={actions.companies} onChange={(companyIds) => onChange({ ...draft, companyIds })} />
         <label className={cn('flex min-h-11 w-fit items-center gap-3 text-sm', everyCompany ? 'cursor-pointer' : 'text-muted-foreground')}>
           <input type="checkbox" className="size-4 shrink-0" checked={draft.allCompanies} disabled={!everyCompany} aria-describedby={`${root}all-help`}
@@ -114,7 +114,7 @@ export function WhoItAppliesTo({ draft, onChange, reach, everyCompany, actions }
         </label>
       </div>
       <div className="space-y-3">
-        <p className="text-sm"><span className="font-medium">{t('eligibility')}</span> <span className="text-muted-foreground">{t('eligibilityHelp')}</span></p>
+        <p className="text-sm"><StepNumber of={2} /><span className="font-medium">{t('eligibility')}</span> <span className="text-muted-foreground">{t('eligibilityHelp')}</span></p>
         {draft.groups.map((group, index) => (
           <div key={group.key} className="space-y-3">
             {index > 0 && <p className="text-center text-sm font-medium text-muted-foreground">{t('or')}</p>}
@@ -170,6 +170,8 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
   );
 }
 const NONE: string[] = [];
+/** The two steps of this section, companies first. A screen reader has the order from the page itself. */
+const StepNumber = ({ of }: { of: number }) => <span aria-hidden="true">{of}. </span>;
 
 /** One eligibility field: its own search keeps its identity while the companies stay the same. */
 function FieldPicker({ field, searchValues, reach, ...rest }: {
@@ -201,8 +203,8 @@ function useInsideSideways(open: boolean, panel: RefObject<HTMLElement | null>) 
  * Several values, as chips in a box, and the list they come from under it. The list is a page of the server's search. Choosing keeps the
  * list open; Escape, a press elsewhere or the arrow closes it, and the focus is back on the box.
  */
-function ValuePicker({ field, label, required = false, value, names, learn, foreign, empty, off, search, onChange }: {
-  field: Field; label: string; required?: boolean; value: string[]; names: ReadonlyMap<string, NamedValue>; learn: (field: Field, row: LeaveWorkflowValue) => void;
+function ValuePicker({ field, number, label, required = false, value, names, learn, foreign, empty, off, search, onChange }: {
+  field: Field; number?: number; label: string; required?: boolean; value: string[]; names: ReadonlyMap<string, NamedValue>; learn: (field: Field, row: LeaveWorkflowValue) => void;
   foreign?: ReadonlySet<string>;
   /** What the box says while nothing is chosen. */
   empty: string;
@@ -241,7 +243,7 @@ function ValuePicker({ field, label, required = false, value, names, learn, fore
     <div ref={root} role="group" aria-labelledby={`${id}label`} className="relative min-w-0"
       onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}
       onBlur={(e) => { if (e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
-      <span id={`${id}label`} className={cn('block', typeLabelCls)}>{label}{required && <span aria-hidden="true"> *</span>}</span>
+      <span id={`${id}label`} className={cn('block', typeLabelCls)}>{number && <StepNumber of={number} />}{label}{required && <span aria-hidden="true"> *</span>}</span>
       <div className={cn('flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-lg border px-2 py-1 text-sm', off !== null ? 'border-dashed border-border bg-muted text-muted-foreground' : 'border-input bg-background', stray.length > 0 && 'border-destructive')}>
         {value.map((one) => {
           const name = nameOf(one), bad = stray.includes(one);
@@ -255,7 +257,7 @@ function ValuePicker({ field, label, required = false, value, names, learn, fore
         })}
         <button ref={trigger} type="button" disabled={off !== null} aria-expanded={open} aria-controls={open ? `${id}panel` : undefined} aria-labelledby={`${id}label ${id}now`}
           aria-describedby={stray.length ? `${id}stray` : undefined} onClick={() => setOpen(!open)}
-          className="flex min-h-9 min-w-16 flex-1 items-center justify-between gap-2 rounded-md px-2 text-left text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed">
+          className={cn(value.length > 0 && field !== COMPANY ? 'min-w-11' : 'min-w-16', 'flex min-h-9 flex-1 items-center justify-between gap-2 rounded-md px-2 text-left text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed')}>
           <span id={`${id}now`}>{off ?? (value.length === 0 ? empty : <span className={field === COMPANY ? undefined : 'sr-only'}>{field === COMPANY ? empty : t('addMore')}</span>)}</span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
         </button>

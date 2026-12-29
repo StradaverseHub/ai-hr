@@ -17,6 +17,10 @@ export type RowMenuItem = { key: string; label: string; off?: string | null; dan
 const WIDTH = 224;
 const itemCls = 'flex min-h-11 w-full flex-col items-start justify-center rounded-md px-3 py-1.5 text-left text-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** For a button in a table: while it works, the spinner stands where the words were, so the button and its column keep their width. */
+export const steadyInRowCls = 'relative [&>.action-spinner]:absolute [&>.action-spinner]:inset-0 [&>.action-spinner]:m-auto!';
+export const inRowWords = (busy: boolean, words: string) => <span className={busy ? 'invisible' : undefined}>{words}</span>;
+
 export function RowMenu({ label, name, items, busy = false, id }: { label: string; name: string; items: RowMenuItem[]; busy?: boolean; id: string }) {
   const [open, setOpen] = useState(false);
   const menu = useId();
@@ -50,10 +54,10 @@ export function RowMenu({ label, name, items, busy = false, id }: { label: strin
   };
   return (
     <>
-      <Button ref={button} type="button" id={id} variant="outline" className="px-3" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menu : undefined}
+      <Button ref={button} type="button" id={id} variant="outline" className={cn('px-3', steadyInRowCls)} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menu : undefined}
         aria-label={`${label}: ${name}`} aria-busy={busy || undefined} disabled={busy}
         onClick={() => { if (open) { close(); return; } if (button.current) anchorTo(button.current); setOpen(true); }}>
-        {label}
+        {inRowWords(busy, label)}
       </Button>
       {open && createPortal(
         <AnchoredPanel at={at} id={menu} role="menu" className="w-56 p-1" aria-label={`${label}: ${name}`} onKeyDown={onKeyDown}>
