@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgentLine } from '@/packs/performance/onehr/competency-journey-model';
-import { Send } from 'lucide-react';
 import { ChatBubble } from './chat-bubble';
+import { ChatComposer } from './chat-composer';
 import { FRAME_TEXT } from './journey-text';
 
 export type ChatLine = { id: string; who: 'agent' | 'user'; say: string; chips: readonly string[]; /** Said once the part was sent: it stands under the card, which stays where it was. */ after?: boolean };
@@ -99,13 +99,8 @@ export function JourneyChatPanel({ chat, onChip, locked, foot, children }: {
         </div>
       )}
       {chat.error && <p role="alert" className="px-4 text-sm text-destructive">{chat.error}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mx-3.5 mb-3.5 mt-2 flex items-end gap-2 rounded-xl border border-border bg-card py-1.5 pl-2 pr-1.5 shadow-md">
-        <textarea rows={1} value={words} disabled={!!locked} aria-label={FRAME_TEXT.reply} placeholder={locked ?? FRAME_TEXT.reply} maxLength={2500}
-          onChange={(e) => setWords(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}
-          className="max-h-40 min-h-9 flex-1 resize-none appearance-none border-0 bg-transparent px-1.5 py-1.5 text-[0.95rem] shadow-none outline-none! [field-sizing:content]" />
-        <button type="submit" disabled={!!locked || chat.waiting || !words.trim()} aria-label={FRAME_TEXT.send} title={FRAME_TEXT.send} className="grid size-9 flex-none place-items-center rounded-lg bg-destructive text-white disabled:opacity-45"><Send aria-hidden className="size-4" /></button>
-      </form>
+      <ChatComposer value={words} onChange={setWords} onSend={() => void submit()} disabled={!!locked} label={FRAME_TEXT.reply} placeholder={locked ?? FRAME_TEXT.reply}
+        sendLabel={FRAME_TEXT.send} sendDisabled={!!locked || chat.waiting || !words.trim()} />
     </section>
   );
 }

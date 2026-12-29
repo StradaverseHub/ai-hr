@@ -30,6 +30,19 @@ describe('Performance conversation layout',()=>{
   expect(mine.textContent).toBe(`${en.onehr.conversation.you}: My words.`);
   expect(screen.getByText(en.onehr.conversation.action,{exact:false})).toBeTruthy();
  });
+ it('keeps one reply box like OneHR: its own placeholder, send and the other ways to work inside it, Enter sends',async()=>{
+  render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:null,messages:[]}} aiEnabled labels={en.onehr.conversation}/></NextIntlClientProvider>);
+  const box=screen.getByRole('textbox',{name:en.onehr.conversation.message});
+  expect(box.getAttribute('placeholder')).toBe('Type your reply…');
+  const composer=box.closest('form')!,tools=composer.querySelector('details')!;
+  expect(composer.contains(screen.getByRole('button',{name:en.onehr.conversation.next}))).toBe(true);
+  expect(composer.querySelector('summary')!.getAttribute('aria-label')).toBe(en.assistant.workspace.chat.tools);
+  tools.open=true;fireEvent.click(screen.getByRole('button',{name:'remark:'}));
+  expect(box).toHaveValue('remark: ');expect(tools.open).toBe(false);expect(document.activeElement).toBe(box);
+  tools.open=true;fireEvent.keyDown(tools,{key:'Escape'});expect(tools.open).toBe(false);
+  expect(screen.getByRole('button',{name:en.onehr.conversation.draft})).toBeTruthy();
+  fireEvent.keyDown(box,{key:'Enter'});await waitFor(()=>expect(ports.send).toHaveBeenCalledOnce());expect(ports.send.mock.calls[0][5]).toBe('guide');
+ });
  it('places the active widget in the transcript scroll region above a separate composer',()=>{
   render(<NextIntlClientProvider locale="en" messages={en}><ReviewConversation reviewId="review" stage="results" initial={{revision:null,messages:[]}} aiEnabled labels={en.onehr.conversation}><form aria-label="Active assessment"><input aria-label="Actual result"/></form></ReviewConversation></NextIntlClientProvider>);
   const widget=screen.getByRole('form',{name:'Active assessment'}),composer=screen.getByLabelText(en.onehr.conversation.message).closest('form')!;
