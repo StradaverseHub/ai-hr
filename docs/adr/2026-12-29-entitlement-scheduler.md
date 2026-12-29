@@ -61,5 +61,20 @@ running, the section says so and shows no next execution. An account that uses i
   `test/dea9ee30-daily-rows-balance-scale.test.ts` measures the balance reads with three years of them. If they miss the read budget, the
   days are added on the last day of each month instead, and when an application or a balance needs them; that changes D5 and goes back to
   the reporter first.
+  **Measured on 29 Dec 2026** (3,000 employees, one daily type, 3.3 million rows; the same three years with monthly rows first):
+
+  | Read | Monthly rows | Daily rows | Budget |
+  | --- | --- | --- | --- |
+  | Leave Details of one employee, one leave type open | 63 to 71 ms | 74 to 86 ms | 1,000 ms |
+  | Leave Management, one leave type open | 305 to 336 ms | 321 to 347 ms | 1,000 ms |
+  | Balances of one employee on the application form | 17 to 18 ms | 17 to 22 ms | 1,000 ms |
+  | Slowest ledger statement on those screens | 18 ms | 19 ms | 50 ms |
+  | **Analytics, leave balances of everybody** | 331 to 375 ms | **9,129 to 10,362 ms** | 1,000 ms, **missed** |
+  | Scheduler, who has something due (background) | 1.0 to 1.2 s | 7.1 to 8.3 s | none |
+
+  Analytics adds up every ledger row of everybody, twice on its page (balances, and granted and taken). The page's reads take 1.0 s with
+  monthly rows and 19.0 s with daily rows. With 90 days of daily rows the balances take 0.8 s, with one year 3.2 s. Adding up each
+  employee's days before the joins gives 2.5 s for three years, and an index that also holds the days 1.0 s, for each of the two reads.
+  Neither meets the budget with room, so D5 is **open**: see the choice above.
 - A code rollback leaves the new columns and the table unused. The monthly run of the previous build covers every leave type again,
   also one whose schedule is Disabled.
