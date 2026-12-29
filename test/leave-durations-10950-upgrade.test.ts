@@ -243,10 +243,10 @@ it('gives every leave type the minimum that stands for its durations, and change
       });
       return rows;
     };
-    const discard = chunks.filter((chunk) => chunk === 'DISCARD PLANS;');
-    expect(discard).toHaveLength(1);
+    const without = chunks.filter((chunk) => chunk !== 'DISCARD PLANS;');
+    expect(without).toHaveLength(chunks.length - 1);
     expect(await emptied(chunks)).toEqual([0]);
-    expect(await emptied(chunks.filter((chunk) => !discard.includes(chunk))), 'without DISCARD PLANS').toEqual([all.filter((f) => f.outcome === 'one' || f.outcome === 'half' || f.dropped).length]);
+    expect(await emptied(without), 'without DISCARD PLANS').toEqual([all.filter((f) => f.outcome === 'one' || f.outcome === 'half' || f.dropped).length]);
     notices.splice(0);
     expect(await types(), 'undone').toEqual(oldTypes);
 
