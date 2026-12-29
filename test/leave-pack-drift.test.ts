@@ -205,6 +205,10 @@ const BOUNDARIES = [
   // df384f3d: the leave reasons ticked for a leave type (migration 10930): what a save may store and what Leave Reasons may
   // switch off. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, core/read) are already on it.
   'core/leave-type-reasons',
+  // dea9ee30: a leave type's Automatic Entitlement Scheduler: what a save may store, when the system turns it off, and what the
+  // section shows. BOTH lists, no allowlist entry: its one importer outside the pack, core/admin, is already on it. The run
+  // (core/leave-entitlement-scheduler) is a driver like core/leave-cohort-run, and reaches the pack through packs/leave/service.
+  'core/leave-type-schedule',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -266,6 +270,10 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-reasons.ts', // df384f3d: see the BOUNDARIES note above
+  'core/leave-type-schedule.ts', // dea9ee30: see the BOUNDARIES note above
+  // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
+  // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.
+  'core/leave-generation-failure.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

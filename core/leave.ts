@@ -10575,6 +10575,9 @@ export async function openLeaveYear(
     dryRun?: boolean;
     /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
     generationRunId?: string;
+    /** dea9ee30 — a DRY RUN that asks who has something due. It answers for an employee under review too, whom the caller then
+     *  leaves out of the real run, which still refuses them. Ignored without `dryRun`. */
+    prePass?: boolean;
   },
   run?: LeaveCohortStepRun,
 ): Promise<OpenLeaveYearResult> {
@@ -10588,7 +10591,7 @@ export async function openLeaveYear(
   return withLeaveTx(ctx, run?.tx, async (tx): Promise<OpenLeaveYearResult> => {
     await lockLeaveCohortDependenciesTx(tx, ctx, { employmentIds: scopeEmpIds.length ? scopeEmpIds : undefined }, !dryRun, snapshot);
     const yearStart = `${p.year}-01-01`;
-    await assertInformationLeavePeriodTx(tx,yearStart,{employmentIds:scopeEmpIds.length?scopeEmpIds:undefined});
+    if (!(dryRun && p.prePass)) await assertInformationLeavePeriodTx(tx,yearStart,{employmentIds:scopeEmpIds.length?scopeEmpIds:undefined});
     // r193 — the leave year is a WINDOW now, not the instant at its left edge. See `effectiveGrantStart`.
     const yearEnd = `${p.year}-12-31`;
 
@@ -12474,6 +12477,9 @@ export type EarnedAccrualResult = {
    * reached them — a question the grouped breakdown cannot answer. Empty on every empty-result exit.
    */
   pairs: EarnedAccrualPair[];
+  /** dea9ee30 — the pairs whose carry into this leave year is still to be cut to its limit. Such a pair may have no days due, or no
+   *  entitlement at all, and so not be in `pairs`. PRE-PASS ONLY. */
+  forfeitPairs?: Pick<EarnedAccrualPair, 'employmentId' | 'leaveTypeId'>[];
 };
 
 /** r301 (e5018593) — one pair `accrueEarnedLeave` counted. See `EarnedAccrualResult.pairs`. */
@@ -12489,6 +12495,8 @@ export type EarnedAccrualPair = {
   already?: number;
   /** 790f6fbc — how the figure came about, for the sentence under the preview's table. DRY RUN ONLY, display only. */
   working?: EarnedAccrualWorking;
+  /** dea9ee30 — the last day of the leave year that holds the as-at date, for this pair. PRE-PASS ONLY. */
+  cycleEnd?: string;
 };
 
 /** 790f6fbc — the numbers behind one pair's earned-to-date figure. */
@@ -12644,6 +12652,9 @@ export async function accrueEarnedLeave(
     dryRun?: boolean;
     /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
     generationRunId?: string;
+    /** dea9ee30 — a DRY RUN that asks who has something due, as `openLeaveYear`'s. It also names the pairs a carry is due to be cut
+     *  for (`forfeitPairs`) and the last day of each pair's leave year. Ignored without `dryRun`. */
+    prePass?: boolean;
   },
   run?: LeaveCohortStepRun,
 ): Promise<EarnedAccrualResult> {
@@ -12654,6 +12665,7 @@ export async function accrueEarnedLeave(
   // blanks can empty a list that was not empty, and that too must stay "nobody", never become "everyone".
   const scopeEmpIds: string[] | null = p.employmentIds === undefined ? null : p.employmentIds.filter(Boolean);
   const dryRun = p.dryRun === true;
+  const prePass = dryRun && p.prePass === true;
   const generationRunId = p.generationRunId ?? null;
   const accrualPeriod = Number(p.asOf.slice(0, 4));
   p = { ...p, companyIds: p.companyIds?.slice(), gradeIds: p.gradeIds?.slice(), leaveTypeIds: p.leaveTypeIds?.slice(), employmentIds: p.employmentIds?.slice() };
@@ -12663,7 +12675,7 @@ export async function accrueEarnedLeave(
   const snapshot = dryRun && !run?.tx;
   return withLeaveTx(ctx, run?.tx, async (tx): Promise<EarnedAccrualResult> => {
     await lockLeaveCohortDependenciesTx(tx, ctx, { employmentIds: scopeEmpIds === null ? undefined : scopeEmpIds, companyIds: scopeCompanyIds, gradeIds: scopeGradeIds }, !dryRun, snapshot);
-    if (!pre?.periodChecked) await assertInformationLeavePeriodTx(tx,p.asOf,{employmentIds:scopeEmpIds===null?undefined:scopeEmpIds,companyIds:scopeCompanyIds,gradeIds:scopeGradeIds});
+    if (!pre?.periodChecked && !prePass) await assertInformationLeavePeriodTx(tx,p.asOf,{employmentIds:scopeEmpIds===null?undefined:scopeEmpIds,companyIds:scopeCompanyIds,gradeIds:scopeGradeIds});
     const yearStart = `${p.asOf.slice(0, 4)}-01-01`;
 
     // ── feedback cf9dcb98 — the empty-preview explanation. Everything below this comment runs ONLY where
@@ -13055,6 +13067,7 @@ export async function accrueEarnedLeave(
     let earnedToDateTotal = 0;
     // r301 — the breakdown, unrolled per pair. Pushed beside `group.count += 1` and nowhere else.
     const pairs: EarnedAccrualPair[] = [];
+    const forfeitPairs: Pick<EarnedAccrualPair, 'employmentId' | 'leaveTypeId'>[] = [];
     for (const e of emps) {
       const pack = packFor(e.country);
       if (!pack) {
@@ -13172,6 +13185,7 @@ export async function accrueEarnedLeave(
             }
             forfeited.add(carryKey);
             forfeits += 1;
+            if (prePass) forfeitPairs.push({ employmentId: e.employmentId, leaveTypeId: typeId });
           }
         }
         // Benefit Scheme (b83c6a3b): scheme band days supersede pol.days as the annual target. 6e9a126e:
@@ -13278,6 +13292,7 @@ export async function accrueEarnedLeave(
         // where a cycle stops, shared with `projectExpectedEntitlement`, so the engine that CREDITS and
         // the kernel that PROJECTS cannot disagree about which rows belong to the window.
         const cycleEnd = leaveCycleEnd(cycleStart);
+        if (prePass) pair.cycleEnd = cycleEnd;
         const inCycle = rows.reduce(
           (s, r) => (r.effectiveOn >= cycleStart && r.effectiveOn <= cycleEnd ? s + r.days : s),
           0,
@@ -13409,7 +13424,7 @@ export async function accrueEarnedLeave(
       }
       archivedHint = await archivedHintFor(scopedTypeNames);
     }
-    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs };
+    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs, ...(prePass ? { forfeitPairs } : {}) };
   }, snapshot);
 }
 
