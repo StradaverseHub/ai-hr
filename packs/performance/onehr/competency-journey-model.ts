@@ -29,7 +29,7 @@ const HELP_CHIPS = ['What do the levels mean?', 'Help me write my remark'];
 const COUNT_WORDS = ['', 'one competency', 'two competencies', 'three competencies', 'four competencies', 'five competencies', 'six competencies'];
 const REMARK_WHY = "Your manager reads it with your ratings, and it's carried into your development plan.";
 /** People or steps shown under Up next; the rest fold under "+N more" (_TEAM_UP_NEXT). */
-const UP_NEXT = 3;
+export const UP_NEXT = 3;
 /** Competencies the "Answer ..." line names before "and N more". */
 const NAMED_IN_BLOCKER = 8;
 
@@ -103,6 +103,8 @@ export type JourneyQueue = {
   /** Still to do, from the one after `on` and round to the start, the remark and Save & submit last. */
   up: QueueRow[]; more: QueueRow[]; done: QueueRow[];
   segs: { state: QueueRow['state']; here: boolean; name: string }[];
+  /** Not open yet: its own fold, apart from what waits on somebody else. `openDone` once nothing is left. */
+  later?: QueueRow[]; openDone?: boolean;
   toDo: number;
   /** _team_queue: folded at the foot, above the done ones. */
   waiting?: QueueRow[];

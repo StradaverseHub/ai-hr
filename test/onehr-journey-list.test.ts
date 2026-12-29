@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { competencyCount, kpiCount, workspaceStatusTx } from '@/packs/performance/onehr/journey-status';
-import { initials, listGroups, listLine, type ListItem } from '@/packs/performance/onehr/journey-list-model';
+import { initials, listGroups, listLine, listQueue, type ListItem } from '@/packs/performance/onehr/journey-list-model';
 
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const item=(over:Partial<ListItem>={}):ListItem=>({key:'k',title:'Aisyah Rahman',view:'mine',module:'tm',stage:'competency',state:'open',locked:false,...over});
@@ -52,5 +52,23 @@ describe('a row',()=>{
     const g=listGroups([item({state:'done'}),item(),item({state:'waiting'})]);
     expect([g.done,g.total,g.turn.length,g.waiting.length]).toEqual([1,3,1,1]);
     expect(initials('Aisyah binti Rahman')).toBe('AR');
+  });
+});
+
+describe('where the reader is',()=>{
+  const words={progress:(d:number,t:number)=>`${d}/${t}`,line:()=>'x',summary:{open:'open',done:'done'},title:'Team'};
+  const items=[item({key:'a'}),item({key:'b',state:'waiting'}),item({key:'c'}),item({key:'d',state:'later'}),item({key:'e',state:'done'})];
+  const ids=(rows:{id:string}[])=>rows.map(r=>r.id);
+  it('lists only the reader\'s turn as up next, wrapping round, with the rest apart',()=>{
+    const q=listQueue(items,'c',words)!;
+    expect(ids(q.up)).toEqual(['a']);expect(q.toDo).toBe(2);expect(q.progress).toBe('1/5');
+    expect([ids(q.waiting),ids(q.later!),ids(q.done)]).toEqual([['b'],['d'],['e']]);
+    expect([q.prev?.id,q.next?.id,q.summary]).toEqual(['b','d',undefined]);
+  });
+  it('starts on the first turn, then on what is still open, then says all done',()=>{
+    expect(listQueue(items,undefined,words)!.summary).toMatchObject({text:'open',start:{id:'a'}});
+    expect(listQueue([item({key:'b',state:'waiting'})],undefined,words)!.summary).toMatchObject({text:'open',start:{id:'b'}});
+    expect(listQueue([item({key:'e',state:'done'})],undefined,words)).toMatchObject({summary:{text:'done',start:null},openDone:true});
+    expect(listQueue([],undefined,words)).toBeNull();
   });
 });

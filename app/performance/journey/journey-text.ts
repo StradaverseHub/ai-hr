@@ -1,6 +1,7 @@
 /** The words of the journey's frame, shared by every part and exactly as OneHR shows them today (_journey_nav.html,
  * review.html and the pop-up in journey_chat.js at 30b0b8e3). A part's own words live beside its card. */
 export const FRAME_TEXT = {
+  summaryOpen: 'Everyone is in the summary. Or go one at a time:', summaryDone: 'Everyone in this part is done.',
   panel: 'To do', onScreen: 'On screen', upNext: 'Up next', done: 'Done', less: 'Show less',
   nothingElse: 'Nothing else is waiting on you here.', nothing: 'Nothing to do in this part.',
   toDoKey: 'to do', doneKey: 'done', waitingKey: 'waiting', previous: 'Previous', next: 'Next',
@@ -39,10 +40,9 @@ export function teamWords(s: { kind: 'done' | 'turn' | 'wait' | 'none'; n: numbe
 
 /** The left list (_journey_nav.html). */
 export const LIST_TEXT = {
-  turn: { feedback: 'Pending to assess', idp: 'Pending to fill in', team: 'To review', mine: 'To do' },
   waitingKey: 'waiting', laterKey: 'later',
   keys: { team: { turn: 'yours', done: 'done' }, feedback: { turn: 'to assess', done: 'submitted' } },
-  matrixReport: 'Matrix report', waiting: 'Waiting', later: 'Later', done: 'Done',
+  matrixReport: 'Matrix report', later: 'Later',
   line: { submitted: 'Submitted', done: 'Done', waiting: 'Waiting on them', locked: 'Not open yet', review: 'To review', fill: 'To fill in' },
 } as const;
 export const listProgress = (done: number, total: number) => `${done} of ${total} done`;
