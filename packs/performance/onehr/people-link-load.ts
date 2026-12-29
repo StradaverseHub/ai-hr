@@ -87,7 +87,7 @@ export async function runPeopleLink(
     const key = JSON.stringify([m.group, m.segment]);
     (adds.get(key) ?? adds.set(key, { group: m.group, segment: m.segment, employmentIds: [] }).get(key)!).employmentIds.push(m.employmentId);
   }
-  for (const a of adds.values()) await addCalibrationGroupMembers(ctx, groupId.get(a.group)!, { employmentIds: a.employmentIds, segment: a.segment, source: 'import' });
+  for (const a of adds.values()) await addCalibrationGroupMembers(ctx, groupId.get(a.group)!, { employmentIds: a.employmentIds, segment: a.segment }, 'import');
 
   const rows = { hodRows: plan.hodRows, seatRows: plan.seatRows };
   const last = await preview(ctx, rows);

@@ -9374,6 +9374,13 @@
       "when": 1795495011050,
       "tag": "11050_onehr_seat_people",
       "breakpoints": true
+    },
+    {
+      "idx": 14460,
+      "version": "7",
+      "when": 1795495011500,
+      "tag": "11500_onehr_seat_people_module_and_holder",
+      "breakpoints": true
     }
   ]
 }

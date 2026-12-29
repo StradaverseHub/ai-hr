@@ -150,7 +150,7 @@ describe('what each seat reads', () => {
     };
   };
   const grants = (code: string) => F.admins.filter((a) => a.code === code).map((a) => ({ role: a.scope === 'tenant' ? 'super_admin' : 'hr_admin', companyId: a.unit }));
-  const as = (code: string, g = grants(code)) => createPeopleLink(snapshot(), `e:${code}`, g);
+  const as = (code: string, g = grants(code)) => createPeopleLink(snapshot(), [`e:${code}`], g);
   /** Every person the viewer has a relation to, by ID. */
   const sees = (code: string, g = grants(code)) => Object.fromEntries(F.people.map((p) => [p.code, as(code, g).relationTo(`e:${p.code}`)]).filter(([, r]) => r !== null));
 
@@ -182,7 +182,39 @@ describe('what each seat reads', () => {
     expect(as('FX002', []).reports().map((p) => p.employeeNo)).toEqual(['FX001']);
   });
   it('answers nothing to a session with no employment', () => {
-    const none = createPeopleLink(snapshot(), null, []);
+    const none = createPeopleLink(snapshot(), [], []);
     expect([none.me, none.roles, none.reports(), none.relationTo('e:FX001')]).toEqual([null, [], [], null]);
+  });
+
+  describe('someone with two employments', () => {
+    /** FX003, head of FX001 and FX002, also employed in the other group as `e:FX003-2`. */
+    const twice = (change: (s: IntakeSnapshot) => IntakeSnapshot = (s) => s) => {
+      const s = snapshot(), first = s.employments.find((e) => e.id === 'e:FX003')!, unitB = s.employments.find((e) => e.id === 'e:100201')!.companyId;
+      return change({ ...s, employments: [...s.employments, { ...first, id: 'e:FX003-2', employeeCode: 'FX003-2', companyId: unitB }] });
+    };
+    const mine = ['e:FX003', 'e:FX003-2'];
+    const covered = (link: ReturnType<typeof createPeopleLink>) => Object.fromEntries(F.people.map((p) => [p.code, link.relationTo(`e:${p.code}`)]).filter(([, rel]) => rel !== null && rel !== 'self'));
+    const seated = (s: IntakeSnapshot): IntakeSnapshot => ({ ...s, seats: s.seats.map((x) => (x.holderId === 'e:100203' ? { ...x, holderId: 'e:FX003-2' } : x)) });
+
+    it('is themself under both, and keeps the HOD role while neither holds a seat', () => {
+      const link = createPeopleLink(twice(), mine, []);
+      expect([link.relationTo('e:FX003'), link.relationTo('e:FX003-2')]).toEqual(['self', 'self']);
+      expect(covered(link)).toEqual({ FX001: 'hod', FX002: 'hod' });
+      expect(link.roles).toContain('hod');
+    });
+    it('reads a seat held on the second employment: people, role and relation agree', () => {
+      const link = createPeopleLink(twice(seated), mine, []);
+      expect(covered(link)).toEqual({ '100201': 'buceo', '100202': 'buceo', '100203': 'buceo' });
+      expect(link.roles).toContain('buceo');
+    });
+    it('holds no HOD role under one employment while a seat is held under the other', () => {
+      const link = createPeopleLink(twice(seated), mine, []);
+      expect(link.roles).not.toContain('hod');
+      expect(link.reports().map((p) => p.employeeNo).filter((c) => c.startsWith('FX'))).toEqual([]);
+      expect(link.hodOf('e:FX001')).toBeNull();
+      // And the same head, read by somebody else.
+      expect(createPeopleLink(twice(seated), ['e:FX001'], []).hodOf('e:FX001')).toBeNull();
+      expect(createPeopleLink(twice(), ['e:FX001'], []).hodOf('e:FX001')?.employeeNo).toBe('FX003');
+    });
   });
 });

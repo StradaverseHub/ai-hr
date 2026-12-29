@@ -11,6 +11,7 @@
  * may do is the calling module's own permission table.
  */
 import { and, eq, sql } from 'drizzle-orm';
+import { assertModuleEnabled, resolveEntitlementsTx } from '../../../core/entitlements';
 import { myEmploymentsTx } from '../../../core/read';
 import type { SessionContext, Tx } from '../../../db/client';
 import { employment, jobGrade } from '../../../db/schema';
@@ -44,10 +45,29 @@ export interface PeopleLink {
   relationTo(employmentId: string): 'self' | LeaderRelation | null;
 }
 
-/** Pure: the answers for one viewer over one snapshot. */
+/** OneHR's order when one person is several things to another: the higher relation answers. */
+const RELATION_ORDER: readonly LeaderRelation[] = ['admin', 'bgceo', 'group', 'buceo', 'hod', 'lm'];
+
+/**
+ * OneHR's `hod_has_role` is about the person, and a person here may hold several live employments. A head who holds a
+ * seat under any of them holds no HOD role under the others either, so those links go before anything reads them.
+ */
+function withoutSeatedHeads(snap: IntakeSnapshot): IntakeSnapshot {
+  const live = snap.employments.filter((e) => e.tenantId === snap.tenantId && !e.terminated);
+  const personOf = new Map(live.map((e) => [e.id, e.personId]));
+  const idsOf = new Map<string, string[]>();
+  for (const e of live) idsOf.set(e.personId, [...(idsOf.get(e.personId) ?? []), e.id]);
+  const world = createIntake(snap).seatWorld();
+  const seated = new Set([...idsOf].filter(([, ids]) => ids.length > 1 && ids.some((id) => !hodHasRole(world, id))).map(([p]) => p));
+  if (!seated.size) return snap;
+  return { ...snap, hodLinks: snap.hodLinks.filter((l) => !seated.has(personOf.get(l.hodId) ?? '')) };
+}
+
+/** Pure: the answers for one viewer, under every employment that is theirs, over one snapshot. */
 export function createPeopleLink(
-  snap: IntakeSnapshot, viewerId: string | null, grants: readonly IntakeGrant[], gradeOf: ReadonlyMap<string, string> = new Map(),
+  loaded: IntakeSnapshot, viewerIds: readonly string[], grants: readonly IntakeGrant[], gradeOf: ReadonlyMap<string, string> = new Map(),
 ): PeopleLink {
+  const snap = withoutSeatedHeads(loaded);
   const intake = createIntake(snap);
   const companies = new Map(snap.companies.filter((c) => c.tenantId === snap.tenantId).map((c) => [c.id, c.name]));
   const people = new Map(snap.employments
@@ -69,10 +89,11 @@ export function createPeopleLink(
   const lm = snap.lmLines.filter((l) => l.tenantId === snap.tenantId).map((l) => ({ subject: l.subordinateId, other: l.managerId }));
   const hods = snap.hodLinks.filter((l) => l.tenantId === snap.tenantId).map((l) => ({ subject: l.subjectId, other: l.hodId }));
 
-  const me = linked(viewerId);
+  const mine = viewerIds.filter((id) => people.has(id));
+  const me = linked(mine[0]);
   return {
     me,
-    roles: me ? intake.viewerRolesOf(me.employmentId, grants) : [],
+    roles: [...new Set(mine.flatMap((id) => intake.viewerRolesOf(id, grants)))],
     person: linked,
     byEmployeeId: (code) => linked(employmentOfCode(index, code)),
     managerOf: (id) => (people.has(id) ? linked(first(lm, id)) : null),
@@ -80,19 +101,21 @@ export function createPeopleLink(
       const hod = people.has(id) ? first(hods, id) : null;
       return hod && hodHasRole(intake.seatWorld(), hod) ? linked(hod) : null;
     },
-    reports: () => (me ? intake.peopleInReach(me.employmentId, 'reports', grants, 'leader') : [])
-      .map((p) => linked(p.employmentId)).filter((p): p is LinkedPerson => p !== null),
+    reports: () => [...new Set(mine.flatMap((id) => intake.peopleInReach(id, 'reports', grants, 'leader').map((p) => p.employmentId)))]
+      .map(linked).filter((p): p is LinkedPerson => p !== null)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.employmentId.localeCompare(b.employmentId)),
     relationTo: (id) => {
       const subject = people.get(id);
       if (!me || !subject) return null;
       // Themself under any of their employments.
       if (subject.personId === people.get(me.employmentId)!.personId) return 'self';
-      return intake.leaderRelationOf(me.employmentId, id, grants);
+      const held = new Set(mine.map((own) => intake.leaderRelationOf(own, id, grants)));
+      return RELATION_ORDER.find((relation) => held.has(relation)) ?? null;
     },
   };
 }
 
-/** One person a seat of the viewer covers (`app.onehr_seat_people`, migration 11050). */
+/** One person a seat of the viewer covers (`app.onehr_seat_people`, migrations 11050 and 11500). */
 export interface SeatPersonRow extends Record<string, unknown> {
   employment_id: string; person_id: string; employee_code: string | null; full_name: string; company_id: string;
   department_id: string | null; department_name: string | null; grade_name: string | null;
@@ -120,8 +143,10 @@ export function withSeatPeople(snap: IntakeSnapshot, rows: readonly SeatPersonRo
   };
 }
 
-/** The live link for one session: the HR master once, the grades once, the viewer's own employment and seats' people. */
+/** The live link for one session: the HR master once, the grades once, the viewer's own employments and seats' people. */
 export async function peopleLink(tx: Tx, session: SessionContext): Promise<PeopleLink> {
+  // As it stands now, not as it stood at sign-in: the seat function asks the same of the same transaction.
+  assertModuleEnabled({ ...session, entitlements: await resolveEntitlementsTx(tx, session.tenantId) }, 'performance');
   const own = await myEmploymentsTx(tx, session);
   const snap = await loadIntakeSnapshot(tx, session.tenantId, todayInKualaLumpur());
   const grades = await tx.select({ employmentId: employment.id, name: jobGrade.name }).from(employment)
@@ -130,5 +155,5 @@ export async function peopleLink(tx: Tx, session: SessionContext): Promise<Peopl
   const seated = await tx.execute<SeatPersonRow>(sql`select * from app.onehr_seat_people()`);
   const gradeOf = new Map(grades.map((g) => [g.employmentId, g.name]));
   for (const r of seated) if (r.grade_name && !gradeOf.has(r.employment_id)) gradeOf.set(r.employment_id, r.grade_name);
-  return createPeopleLink(withSeatPeople(snap, seated), own[0]?.employmentId ?? null, sessionGrants(session), gradeOf);
+  return createPeopleLink(withSeatPeople(snap, seated), own.map((e) => e.employmentId), sessionGrants(session), gradeOf);
 }

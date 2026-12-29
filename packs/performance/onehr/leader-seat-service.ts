@@ -533,15 +533,19 @@ async function addMembersTx(tx: Tx, ctx: SessionContext, groupId: string, p: { e
   await leaderEvent(tx, ctx, groupId, 'performance.calibration-group.members-added', { employmentIds: [...new Set(p.employmentIds)].sort(), segment: p.segment, source: p.source, validFrom: p.validFrom });
 }
 
-/** Adds people to a group from `validFrom` (today by default). A person is in one group at a time. */
-export async function addCalibrationGroupMembers(ctx: SessionContext, groupId: string, raw: unknown) {
+/**
+ * Adds people to a group from `validFrom` (today by default). A person is in one group at a time.
+ * `source` is the caller's to state, never the request's: a later people-link load ends what an import made, so a row
+ * an administrator adds must not be able to pass for one.
+ */
+export async function addCalibrationGroupMembers(ctx: SessionContext, groupId: string, raw: unknown, source: 'person' | 'import' = 'person') {
   uuid.parse(groupId);
-  const p = z.object({ employmentIds: z.array(uuid).min(1).max(5000), segment: z.string().trim().max(120).nullable().default(null), source: z.enum(['department', 'person', 'import']).default('person'), validFrom: isoDate.optional() }).parse(raw);
+  const p = z.object({ employmentIds: z.array(uuid).min(1).max(5000), segment: z.string().trim().max(120).nullable().default(null), validFrom: isoDate.optional() }).parse(raw);
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A membership cannot start before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
     await requireHodWriter(tx);
-    await addMembersTx(tx, ctx, groupId, { employmentIds: p.employmentIds, segment: p.segment || null, source: p.source, validFrom });
+    await addMembersTx(tx, ctx, groupId, { employmentIds: p.employmentIds, segment: p.segment || null, source, validFrom });
   }));
 }
 
