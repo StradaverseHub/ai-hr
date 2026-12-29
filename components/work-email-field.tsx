@@ -153,9 +153,9 @@ export function WorkEmailRow({ workEmail, use = 'ready', hint, className = '', c
   const tone = { plain: 'text-muted-foreground', warn: 'text-amber-700 dark:text-amber-400', error: 'text-red-600 dark:text-red-400' }[line.tone as 'plain' | 'warn' | 'error'];
   return (
     <div className={className} data-work-email={use}>
-      {/* On a phone, a language whose words for the button are long has the button under the box instead of a box too narrow to read. */}
+      {/* On a phone the button is under the box, so that HR can read the whole address. */}
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 grow basis-36">
+        <div className="min-w-0 grow basis-full sm:basis-36">
           {children({
             'aria-describedby': lineId, placeholder: t('placeholder'),
             ...(note?.kind === 'taken' ? { 'aria-invalid': true, className: `${inputCls} border-red-500 dark:border-red-400` } : { className: inputCls }),

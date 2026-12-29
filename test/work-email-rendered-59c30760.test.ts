@@ -274,7 +274,7 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
   await inEveryLanguage('/admin/personnel/new', 'create', async (locale, width) => {
     const words = CATALOGUES[locale].people.workEmail;
     expect((await line.innerText()).trim()).toBe(words.start);
-    if (canDraw(locale)) expect((await email.boundingBox())!.width, `${locale} at ${width}: room for an address`).toBeGreaterThanOrEqual(140);
+    if (canDraw(locale)) expect((await email.boundingBox())!.width, `${locale} at ${width}: room for an address`).toBeGreaterThanOrEqual(250);
     await chooseHarbour();
     await fullName.fill('Law Yi Wei');
     await expect.poll(() => email.inputValue(), soon).toBe('lwei@harbour.example.com');
@@ -297,6 +297,7 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
     await fullName.fill('Prince');
     await expect.poll(() => line.innerText(), soon).toBe(E.needsTwoNames);
     await still('one name only');
+    await shot(`${where}-one-name`, false);
     await email.fill('typed@example.net');
     await fullName.fill('Law Yi Wei');
     await page.waitForTimeout(1500);
@@ -326,6 +327,16 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
     expect(await sideways(), `pop-up ${viewport.width}: no sideways scrolling`).toBeLessThanOrEqual(0);
     await shot(`popup-filled-${viewport.width}`, false);
   }
+  // An address typed by hand that an employee has, in other capitals: the box and the line say so, and nothing is created.
+  const beforeTyped = await places(page, '[role="dialog"]');
+  await email.fill('MeiLing@example.net');
+  await page.getByRole('button', { name: W.createDraft, exact: true }).click();
+  await expect.poll(() => line.innerText(), soon).toBe(E.taken);
+  expect([await email.inputValue(), await email.getAttribute('aria-invalid')]).toEqual(['MeiLing@example.net', 'true']);
+  expectStill(beforeTyped, await places(page, '[role="dialog"]'), 'a typed address somebody has', 8);
+  await shot('popup-typed-taken', false);
+  await generate.click();
+  await expect.poll(() => email.inputValue(), soon).toBe('lwei1@harbour.example.com');
   // Somebody takes the address while the form is open: nothing is created, the next free one is on the form.
   await owner.db.insert(s.person).values({ tenantId: b.tenantId, fullName: 'Fictional Quicker Hire', primaryEmail: 'LWei1@harbour.example.com' });
   const beforeRefusal = await places(page, '[role="dialog"]');
@@ -341,17 +352,22 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
 
   // ── The draft: the address changes only when the button is pressed ────────────────────────────────────────────────
   const row = '[data-work-email]';
-  const beside = async (input: Locator, where: string) => {
+  /** Beside the box where there is room; on a telephone under it, so that the whole address can be read. */
+  const besideOrUnder = async (input: Locator, where: string, phone: boolean) => {
     const [box, button, under] = await Promise.all([input, generate, line].map((part) => part.boundingBox()));
-    expect(button!.y, `${where}: the button is beside the box`).toBeLessThan(box!.y + box!.height);
-    expect(button!.x, where).toBeGreaterThanOrEqual(box!.x + box!.width);
-    expect(under!.y, `${where}: one line under it`).toBeGreaterThanOrEqual(box!.y + box!.height - 1);
+    if (phone) expect(button!.y, `${where}: the button is under the box`).toBeGreaterThanOrEqual(box!.y + box!.height);
+    else {
+      expect(button!.y, `${where}: the button is beside the box`).toBeLessThan(box!.y + box!.height);
+      expect(button!.x, where).toBeGreaterThanOrEqual(box!.x + box!.width);
+    }
+    expect(under!.y, `${where}: one line under both`).toBeGreaterThanOrEqual(button!.y + button!.height - 1);
+    expect(await input.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth), `${where}: the whole address can be read`).toBeLessThanOrEqual(0);
   };
   for (const viewport of [PHONE, DESKTOP]) {
     await page.setViewportSize(viewport);
     await open(`/admin/personnel/new?draft=${draftId}`);
     await email.scrollIntoViewIfNeeded();
-    await beside(email, `draft ${viewport.width}`);
+    await besideOrUnder(email, `draft ${viewport.width}`, viewport === PHONE);
     const start = await places(page, row);
     expect(await line.innerText()).toBe(E.onlyWhenPressed);
     await fullName.fill('Ahmad bin Ali');
@@ -373,7 +389,7 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
     await open(`/admin/personnel/${existing.employmentId}`);
     await address.scrollIntoViewIfNeeded();
     expect([await address.inputValue(), await line.innerText()]).toEqual(['meiling@example.net', E.onlyWhenPressed]);
-    await beside(address, `record ${viewport.width}`);
+    await besideOrUnder(address, `record ${viewport.width}`, viewport === PHONE);
     const start = await cardAt();
     await until(() => generate.click(), async () => (await address.inputValue()) === 'tling@harbour.example.com', 'Generate Email answers');
     expectStill(start, await cardAt(), `record ${viewport.width}: generated`, 8);
