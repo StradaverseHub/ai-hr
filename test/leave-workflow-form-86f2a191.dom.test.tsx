@@ -230,7 +230,8 @@ describe('D5: a company is taken away', () => {
     await user.click(saveButton());
     expect((await screen.findByRole('alert')).textContent).toBe(W.refused.valuesNotInCompanies);
     expect(marked()).toEqual(['Job Grade of Retail']);
-    expect(saveButton().disabled).toBe(true);
+    // The message can show a moment before the button stops saying that it saves.
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: F.saveButton })).disabled).toBe(true);
   });
 
   it('what the workflow already holds is not marked while all its companies stay, although nobody has it any more; a copy holds nothing yet', async () => {
