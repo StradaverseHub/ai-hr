@@ -42,6 +42,12 @@ export function calibrationWindowCells(policy: Pick<Policy, 'modules' | 'kind'>,
   return [];
 }
 
+/** One part's window: its own axis' cell, either of them for a Talent Box, open where the tier has none. */
+export function calibrationPartShut(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, axis: WorkspaceAxis, now = new Date()) {
+  const cells = calibrationWindowCells(policy, tier).filter((cell) => axis === 'both' || cell.startsWith(axis === 'performance' ? 'pm_' : 'pot_'));
+  return !!cells.length && !cells.some((cell) => assessmentWorkWindowOpen(policy, cell, now));
+}
+
 /** Window state for one session. A tier without a window cell (Group, Final) is open while the cycle is live. */
 export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, cycleClosed: boolean, now = new Date()) {
   const cells = calibrationWindowCells(policy, tier);

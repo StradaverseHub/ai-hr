@@ -255,7 +255,7 @@ const NEXT_PARTS = [
 ];
 export const TEAM_YES = 'Yes, start my team review';
 export const TEAM_NOT_NOW = 'Not now';
-export type OwnItem = { view: string; module: string; stage: string; state: string; locked: boolean };
+export type OwnItem = { view: string; module: string; stage: string; state: string; locked: boolean; shut?: boolean };
 const pending = (i: OwnItem) => i.state === 'open' || i.state === 'waiting';
 
 /** The parts to offer: `now` as the page stands; `after` once the competency part is submitted, when a Career Plan
@@ -263,22 +263,26 @@ const pending = (i: OwnItem) => i.state === 'open' || i.state === 'waiting';
 export function ownPartsLeft<T extends OwnItem>(mine: readonly T[]) {
   const kpiHolds = mine.some((i) => i.module === 'pm' && pending(i));
   const list = (opens: (i: T) => boolean) => NEXT_PARTS.flatMap(({ name, is }) => {
-    const item = mine.find((i) => is(i) && pending(i) && opens(i));
+    const item = mine.find((i) => !i.shut && is(i) && opens(i));
     return item ? [{ name, item }] : [];
   });
-  return { now: list((i) => !i.locked), after: list((i) => !i.locked || (i.module === 'idp' && !kpiHolds)) };
+  const open = (i: T) => pending(i) && !i.locked;
+  // A held plan is not pending yet: the workspace gives it as locked and `later`.
+  const unlocks = (i: T) => !kpiHolds && i.module === 'idp' && i.locked && i.state === 'later';
+  return { now: list(open), after: list((i) => open(i) || unlocks(i)) };
 }
 
 /** OneHR's offer to someone who also reviews others: their direct reports first, then a calibration. `others` are the
  * items the person holds outside their own review. */
 export function teamReviewOffer<T extends OwnItem>(others: readonly T[]) {
-  if (!others.length) return null;
-  const direct = others.filter((i) => i.view === 'team');
-  const first = direct.find(pending) ?? others.find(pending);
+  const live = others.filter((i) => !i.shut);
+  if (!live.length) return null;
+  const direct = live.filter((i) => i.view === 'team');
+  const first = direct.find(pending) ?? live.find(pending);
   const offer = direct.some(pending) ? 'You also have direct reports waiting for your evaluation -- shall we start your team review now?'
     : first ? 'You also have a team calibration waiting -- shall we start your team review now?'
       : 'Your team review is open too -- shall we go there now?';
-  return { offer, item: first ?? others[0]! };
+  return { offer, item: first ?? live[0]! };
 }
 
 export function teamLaterLine(tab: string): AgentLine {

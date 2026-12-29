@@ -4,6 +4,7 @@
  * the service's own refusal as text: authority is decided there (and by RLS), never here.
  */
 import { revalidatePath } from 'next/cache';
+import { requireOnehrAdminAccess } from '@/lib/authz';
 import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import * as perf from '@/packs/performance/service';
@@ -68,7 +69,7 @@ export async function renameCalibrationGroupAction(groupId: string, name: string
 }
 
 export async function calibrationGroupMembersAction(groupId: string): Promise<ActionResult<GroupMemberView[]>> {
-  const s = await getSession();
+  const s = await requireOnehrAdminAccess();
   return run(false, async () => (await perf.listCalibrationGroupMembers(s, groupId)).map((m) => ({ id: m.id, employmentId: m.employmentId, name: m.name, employeeCode: m.employeeCode })));
 }
 

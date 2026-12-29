@@ -23,15 +23,22 @@ const card = (first: CardAnswer | null, second: CardAnswer | null, over: Partial
 const journey = (data: CompetencyCardData, over = {}) => ({ firstName: 'Employee', card: data, window: null, nobodyReviews: false, partsLeft: ['Career Plan'], ...over });
 /** The server's own copy of the part: only these stand-ins change it. */
 let saved: CompetencyCardData;
+/** What the server would say the page holds now; the redraw hands it to the view. */
+let pageNow: { partsLeft: string[] };
 function open(data = card(null, null), over: Partial<CompetencyJourneyProps> = {}) {
   saved = data;
-  return render(<CompetencyJourneyView reviewId="r1" journey={journey(data)} partLinks={{ 'Career Plan': '/plan' }} talk={{ revision: null, earlier: [] }} switcher={null} {...over} />);
+  const links = { 'Career Plan': '/plan', '360 Feedback': '/feedback' };
+  const view = (now: CompetencyCardData, more = {}) => <CompetencyJourneyView reviewId="r1" journey={journey(now, more)} partLinks={links} talk={{ revision: null, earlier: [] }} switcher={null} {...over} />;
+  const shown = render(view(data));
+  router.replace.mockImplementation(() => { shown.rerender(view(saved, pageNow)); });
+  return shown;
 }
 const log = () => screen.getByRole('log').textContent ?? '';
 const press = async (name: string | RegExp, within_: ReturnType<typeof within> | typeof screen = screen) => { await act(async () => { fireEvent.click(within_.getByRole('button', { name })); }); };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pageNow = { partsLeft: ['Career Plan'] };
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
   server.readCompetencySelfAction.mockImplementation(async () => ({ ok: true, journey: journey(saved) }));
@@ -80,6 +87,16 @@ it('submits on Confirm alone, then locks the card and offers the next part', asy
   expect(screen.queryByRole('button', { name: 'Save & submit' })).toBeNull();
   await press('Career Plan');
   expect(router.push).toHaveBeenCalledWith('/plan');
+});
+
+it('offers what the redrawn page holds, not what was open when the page loaded', async () => {
+  open(card('yes', 'no', { overallRemark: WORDS }));
+  await press('Next');
+  await press('Save & submit');
+  pageNow = { partsLeft: ['360 Feedback'] };
+  await press(/^Confirm/, within(await screen.findByRole('dialog')));
+  await waitFor(() => expect(screen.getByRole('button', { name: '360 Feedback' })).toBeTruthy());
+  expect(screen.queryByRole('button', { name: 'Career Plan' })).toBeNull();
 });
 
 it('stays on the page they submitted from, with the last word under the card', async () => {

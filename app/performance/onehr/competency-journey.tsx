@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CompetencyCardData, PendingAnswers } from '@/packs/performance/onehr/competency-card-model';
 import {
@@ -52,6 +52,14 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
   // Counts the times the card was replaced whole: after a submit it is a different, locked card.
   const [round, setRound] = useState(0);
   const revision = useRef(talk?.revision ?? null);
+  // The last word waits for the redrawn page: what is still open is read from there, not from when the page loaded.
+  const closing = useRef<JourneyChat | null>(null);
+  useEffect(() => {
+    const chat = closing.current;
+    if (!chat) return;
+    closing.current = null;
+    chat.close(afterSubmitLine(given));
+  }, [given]);
   const ask = async (words: string) => {
     const reply = await askCompetencyAgentAction(reviewId, revision.current, words);
     if (!reply.ok) return { error: reply.error };
@@ -75,7 +83,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     const now = await readCompetencySelfAction(reviewId).catch(() => null);
     const locked = now?.ok && now.journey ? now.journey.card : { ...card, editable: false, addedOnly: false, status: 'submitted' as const };
     setCard(locked); setStartOn(page); setRound((n) => n + 1); setPopUp(null);
-    chat.close(afterSubmitLine(given));
+    closing.current = chat;
     redrawPageKeepingFrame(router);
     return null;
   };

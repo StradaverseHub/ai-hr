@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import golden from './fixtures/onehr/competency-journey-golden.json';
 import type { CardAnswer, CompetencyCardData } from '../packs/performance/onehr/competency-card-model';
+import { calibrationPartShut } from '../packs/performance/onehr/calibration-list-model';
 import {
   afterSubmitLine, ownPartsLeft, teamReviewOffer, competencyQueue, competencySteps, hereLine, openingLine, savedLine, signOffCheck, switchLine, type CompetencyJourney,
 } from '../packs/performance/onehr/competency-journey-model';
+import { reviewWorkspaceParts, type ReviewWorkFacts } from '../packs/performance/onehr/workspace-model';
 
 type Case = (typeof golden.cases)[number];
 function journeyOf(c: Case): CompetencyJourney {
@@ -57,13 +59,22 @@ it('the panel follows the page on the card', () => {
 
 const item = (module: string, stage: string, state = 'open', locked = false, view = 'mine') => ({ view, module, stage, state, locked });
 
+// The person's own parts exactly as the worklist has them, from the function that derives them.
+const ownParts = (competencyStatus: string, resultsSubmitted = true) => reviewWorkspaceParts(
+  { kind: 'year_end', modules: { pm: true, tm: true, idp: true } },
+  { kpis: [{ setting: 'approved' }] as unknown as ReviewWorkFacts['kpis'], competenciesAssigned: true, competencyStatus, resultsSubmitted, managerPerformance: null, planStatus: null },
+  { self: true, manager: false, employmentIds: ['me'] },
+).map((p) => ({ ...p, view: 'mine' }));
+const names = (parts: { name: string }[]) => parts.map((p) => p.name);
+
 it('a Career Plan held only by the competency part is offered once it is submitted, last', () => {
-  const mine = [item('idp', 'plan', 'open', true), item('tm', 'feedback'), item('tm', 'competency'), item('pm', 'year_end', 'done')];
+  const mine = [...ownParts('pending'), item('tm', 'feedback')];
+  expect(mine.find((p) => p.module === 'idp')).toMatchObject({ state: 'later', locked: true });
   const { now, after } = ownPartsLeft(mine);
-  expect(now.map((p) => p.name)).toEqual(['360 Feedback']);
-  expect(after.map((p) => p.name)).toEqual(['360 Feedback', 'Career Plan']);
+  expect(names(now)).toEqual(['360 Feedback']);
+  expect(names(after)).toEqual(['360 Feedback', 'Career Plan']);
   // An open KPI check-in still holds it.
-  expect(ownPartsLeft([mine[0]!, item('pm', 'year_end')]).after.map((p) => p.name)).toEqual(['KPI check-in']);
+  expect(names(ownPartsLeft(ownParts('pending', false)).after)).toEqual(['KPI check-in']);
   expect(afterSubmitLine({ partsLeft: [], partsAfterSubmit: ['Career Plan'], nobodyReviews: false }).chips).toEqual(['Career Plan']);
 });
 
@@ -77,4 +88,25 @@ it('someone who reviews others is offered the team review only when their own pa
   expect(teamReviewOffer([])).toBeNull();
   expect(afterSubmitLine({ partsLeft: [], teamOffer: direct.offer, nobodyReviews: false }).chips).toEqual(['Yes, start my team review', 'Not now']);
   expect(afterSubmitLine({ partsLeft: ['360 Feedback'], teamOffer: direct.offer, nobodyReviews: false }).say).not.toContain(direct.offer);
+});
+it('a part or a team tab whose window is closed or not open yet is never offered', () => {
+  const shut = (i: ReturnType<typeof item>) => ({ ...i, shut: true });
+  const plan = item('idp', 'plan', 'later', true);
+  expect(names(ownPartsLeft([shut(item('pm', 'results')), item('tm', 'feedback')]).now)).toEqual(['360 Feedback']);
+  expect(ownPartsLeft([shut(item('tm', 'feedback')), shut(plan)])).toEqual({ now: [], after: [] });
+  // A KPI check-in outside its window still holds the plan.
+  expect(ownPartsLeft([shut(item('pm', 'results')), plan]).after).toEqual([]);
+  const team = shut(item('pm', 'moderation', 'open', false, 'team'));
+  expect(teamReviewOffer([team])).toBeNull();
+  expect(teamReviewOffer([team, item('cal', 'department_review', 'open', false, 'dept')])?.offer).toContain('team calibration');
+});
+it('a calibration part is shut only when every window of its own axis is shut', () => {
+  const past = { opensAt: '2020-01-01T00:00:00Z', closesAt: '2020-02-01T00:00:00Z' };
+  const open = { opensAt: '2020-01-01T00:00:00Z', closesAt: '2999-01-01T00:00:00Z' };
+  const policy = { kind: 'year_end', modules: { pm: true, tm: true }, windows: { pm_hod: past, pot_hod: open } } as unknown as Parameters<typeof calibrationPartShut>[0];
+  expect(calibrationPartShut(policy, 'hod', 'performance')).toBe(true);
+  expect(calibrationPartShut(policy, 'hod', 'potential')).toBe(false);
+  expect(calibrationPartShut(policy, 'hod', 'both')).toBe(false);
+  // A tier with no window cell is never shut.
+  expect(calibrationPartShut(policy, 'group', 'performance')).toBe(false);
 });
