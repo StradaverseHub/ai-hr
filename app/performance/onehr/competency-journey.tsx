@@ -87,10 +87,13 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
   };
   const onCard = withPicks(card, picks);
   const ready = !given.window && signOffCheck({ ...given, card: onCard }).ready;
+  // The ring counts what is on the card now; a tick still waits for the save (journey_chat.js, nqLive).
+  const rated = { count: onCard.total >= 10 ? onCard.answered : `${onCard.answered}/${onCard.total}`, frac: onCard.total ? onCard.answered / onCard.total : 0,
+    tip: `${onCard.answered} of ${onCard.total} competencies rated` };
   const part: JourneyPart = {
     key: 'competency', title: PART.full, shortTitle: PART.short,
     queue: competencyQueue(onCard, page), onRow: (id) => move(id === SUBMIT_ROW ? REMARK_ROW : id),
-    steps: competencySteps(card).map((s) => (s.key === 'rate' ? { ...s, count: card.answered } : s)),
+    steps: competencySteps(card).map((s) => (s.key === 'rate' ? { ...s, ...rated } : s)),
     onStep: (key) => move(key === 'rate' ? competencyQueue(card)?.on.id ?? '' : REMARK_ROW),
     opening: talk?.earlier.length ? switchLine(given) : openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
     links: partLinks,

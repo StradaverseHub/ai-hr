@@ -9,7 +9,7 @@ import { partTip, TAB_TEXT, teamWords } from './journey-text';
 
 const ICONS: Record<WorkspaceModule, LucideIcon> = { pm: Target, tm: Users, idp: TrendingUp, cal: SlidersHorizontal };
 const box = 'flex min-h-11 items-center rounded-lg border text-sm';
-const active = 'min-w-0 flex-1 flex-wrap border-primary bg-primary/5 px-3', idle = 'border-border px-3 text-muted-foreground';
+const active = 'min-w-0 flex-1 flex-wrap border-primary bg-card px-3 shadow-md', idle = 'border-border bg-muted px-3';
 const tick = 'flex size-[1.125rem] flex-none items-center justify-center rounded-full bg-emerald-700 text-[max(10px,0.625rem)] font-bold text-white';
 
 export type JourneyTabsProps = {
@@ -40,10 +40,10 @@ export function JourneyTabs({ tabs, module, stage, department, names, href, step
   return <nav aria-label={TAB_TEXT.parts} className="flex flex-wrap gap-2">{tabs.map((tab) => {
     const here = tab.module === module, dept = tab.module === 'cal' && department, Icon = dept ? ClipboardCheck : ICONS[tab.module];
     const code = dept ? 'DR' : tab.module.toUpperCase(), full = names[tab.module];
-    if (tab.locked) return <span key={tab.module} aria-disabled="true" title={`${full} — ${TAB_TEXT.locked}`} className={`${box} ${idle} gap-2`}><Icon size={16} aria-hidden /><b>{code}</b><Lock size={14} aria-hidden /></span>;
+    if (tab.locked) return <span key={tab.module} aria-disabled="true" title={`${full} — ${TAB_TEXT.locked}`} className={`${box} ${idle} gap-2 text-muted-foreground opacity-70`}><Icon size={16} aria-hidden /><b>{code}</b><Lock size={14} aria-hidden /></span>;
     const status = tab.team ? teamWords(tab.team) : '', tip = status ? `${full} — ${status}` : full;
-    if (!here) return <Link key={tab.module} href={href(tab.module, tab.stage)} {...journeyMove(moveWord(tab.module, tab.stage, !!tab.team))} title={tip} aria-label={tip} className={`${box} ${idle} gap-2 hover:bg-muted`}>
-      <Icon size={16} aria-hidden /><b>{code}</b>
+    if (!here) return <Link key={tab.module} href={href(tab.module, tab.stage)} {...journeyMove(moveWord(tab.module, tab.stage, !!tab.team))} title={tip} aria-label={tip} className={`${box} ${idle} gap-2 hover:border-primary/40`}>
+      <Icon size={16} aria-hidden className="text-muted-foreground" /><b>{code}</b>
       {tab.team?.kind === 'done' && <span aria-hidden="true" className={tick}>✓</span>}
       {tab.team?.kind === 'turn' && <span aria-hidden="true" className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[max(10px,0.6875rem)] font-semibold tabular-nums leading-5 text-primary-foreground">{tab.team.n}</span>}
       {tab.team?.kind === 'wait' && <span aria-hidden="true" className="text-xs">{status.toLowerCase()}</span>}
@@ -52,12 +52,12 @@ export function JourneyTabs({ tabs, module, stage, department, names, href, step
       ? <span className={`flex items-center gap-1.5 text-xs font-semibold ${tab.team.kind === 'done' ? 'text-emerald-700 dark:text-emerald-300' : tab.team.kind === 'turn' ? 'text-primary' : 'text-muted-foreground'}`}>{tab.team.kind === 'done' && <span aria-hidden="true" className={tick}>✓</span>}{status}</span>
       : steps}</div>;
     if (tab.parts.length) return <div key={tab.module} role="group" aria-label={full} className={`${box} ${active} gap-x-2 gap-y-1 py-1`}>
-      <span title={full} className="flex items-center gap-2"><Icon size={16} aria-hidden /><b>{code}</b></span>
+      <span title={full} className="flex items-center gap-2 text-primary"><Icon size={16} aria-hidden /><b>{code}</b></span>
       <span className="flex items-center gap-1 rounded-lg bg-muted/60 p-0.5">{tab.parts.map((p) => <Part key={p.stage} part={p} here={p.stage === stage} href={href(tab.module, p.stage)} to={moveWord(tab.module, p.stage, !!tab.team)} />)}</span>
       {right}
     </div>;
     return <div key={tab.module} className={`${box} ${active} gap-x-3`}>
-      <Link href={href(tab.module, tab.stage)} title={tip} aria-current="page" className="flex min-h-10 items-center gap-2 font-semibold"><Icon size={16} aria-hidden />{full}</Link>
+      <Link href={href(tab.module, tab.stage)} title={tip} aria-current="page" className="flex min-h-10 items-center gap-2 text-[1rem] font-bold text-primary"><Icon size={16} aria-hidden />{full}</Link>
       {right}
     </div>;
   })}</nav>;

@@ -11,7 +11,9 @@ export type { AgentLine, JourneyQueue, QueueRow };
 
 export type JourneyPartKey = 'kpi' | 'feedback' | 'competency' | 'career' | 'calibration';
 
-export type JourneyStep = { key: string; label: string; done: boolean; current: boolean; tip: string; count?: number };
+export type JourneyStep = { key: string; label: string; done: boolean; current: boolean; tip: string;
+  /** For the step that counts: what its ring says, and how much of the ring is filled (0 to 1). */
+  count?: number | string; frac?: number };
 
 export type JourneyPart = {
   key: JourneyPartKey;
