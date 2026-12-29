@@ -10,7 +10,7 @@ import * as tsvc from '../packs/performance/onehr/yearend-talent-move-service';
 
 // Year-End slice 2: BU calibration groups, the Group Chief / BG CEO split, the calibrator's own Talent Box, the group reset and
 // the Group Chief's one-by-one lock, held to OneHR's own Python (scripts/onehr-parity/yearend_2.py derives the fixture from
-// app.py at cc994df2; synthetic rows only).
+// app.py at 1be8eeee; synthetic rows only).
 type GM = typeof gmodel; type GS = typeof gsvc; type TM = typeof tmodel;
 interface Case {
   id: string; kind: string; guards: string[]; world?: gsvc.GroupWorld; stubs?: Record<string, unknown>; rows?: { id: number; perf_band: string | null; pot_band: string | null; overall: string | null; base_perf?: string | null; base_pot?: string | null }[];
@@ -20,7 +20,7 @@ interface Case {
 }
 const PAR = join(__dirname, '..', 'scripts', 'onehr-parity');
 const CASES: Case[] = JSON.parse(readFileSync(join(PAR, 'cases-yearend-2.json'), 'utf8')).cases;
-const FIX = JSON.parse(readFileSync(join(PAR, 'fixtures', 'yearend-2-cc994df2.json'), 'utf8'));
+const FIX = JSON.parse(readFileSync(join(PAR, 'fixtures', 'yearend-2-1be8eeee.json'), 'utf8'));
 const EXPECTED = new Map<string, unknown>(FIX.results.map((r: { id: string; expected: unknown }) => [r.id, r.expected]));
 const PERIOD_ID = 7;
 const CYCLE_ID = 8;
@@ -161,7 +161,8 @@ async function runMode(m: Mods, c: Case) {
 async function runAdmin(m: Mods, c: Case) {
   const store = m.gs.createMemoryGroupStore(c.world!, () => NOW, PERIOD_ID, CYCLE_ID); const rq = c.request!;
   const me = await store.base.user(rq.uid);
-  const r = await m.gs.adminCalibrationGroupAction(store.mode, me, rq.form, PERIOD_ID);
+  const form = rq.form.was === '{as drawn}' ? { ...rq.form, was: await store.mode.groupKey(Number(rq.form.group_id)) } : rq.form;
+  const r = await m.gs.adminCalibrationGroupAction(store.mode, me, form, PERIOD_ID);
   const settings = [...store.settings.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => ({ key, value }));
   return { ret: r.aborted !== undefined ? { aborted: r.aborted } : { redirect: r.redirect }, flash: r.flash, settings, log: logOf(r.log, ['user_id', 'action', 'detail']), refresh: r.refresh };
 }
@@ -189,9 +190,9 @@ async function run(m: Mods, c: Case): Promise<unknown> {
 const REAL: Mods = { gm: gmodel, gs: gsvc, tm: tmodel, ts: tsvc };
 const norm = (v: unknown) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 
-describe('Year-End slice 2 parity (OneHR cc994df2)', () => {
+describe('Year-End slice 2 parity (OneHR 1be8eeee)', () => {
   it('the fixture is OneHR-derived and covers every case', () => {
-    expect(FIX.provenance.onehrCommit).toBe('cc994df2');
+    expect(FIX.provenance.onehrCommit).toBe('1be8eeee');
     expect(CASES.length).toBeGreaterThan(100);
     expect(CASES.every((c) => EXPECTED.has(c.id))).toBe(true);
   });
