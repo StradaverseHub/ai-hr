@@ -536,7 +536,7 @@ async function addMembersTx(tx: Tx, ctx: SessionContext, groupId: string, p: { e
 /** Adds people to a group from `validFrom` (today by default). A person is in one group at a time. */
 export async function addCalibrationGroupMembers(ctx: SessionContext, groupId: string, raw: unknown) {
   uuid.parse(groupId);
-  const p = z.object({ employmentIds: z.array(uuid).min(1).max(5000), segment: z.string().trim().max(120).nullable().default(null), source: z.enum(['department', 'person']).default('person'), validFrom: isoDate.optional() }).parse(raw);
+  const p = z.object({ employmentIds: z.array(uuid).min(1).max(5000), segment: z.string().trim().max(120).nullable().default(null), source: z.enum(['department', 'person', 'import']).default('person'), validFrom: isoDate.optional() }).parse(raw);
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A membership cannot start before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {

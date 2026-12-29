@@ -5,11 +5,12 @@
  * (core-intake.ts `employeeIdIndex`). Every relation and role comes from Performance Core's intake, so a module
  * reading this cannot answer differently from the Core views. One batched load per request, then pure reads.
  *
- * Loaded under the caller's own session, so row-level security applies: a person the session may not read is
- * null, never filled in another way. `relationTo` answers what the viewer is to a person; what that relation
+ * Loaded under the caller's own session, so row-level security applies, with one addition: the people the viewer's
+ * own HOD links, seats and Group Chief group cover (`app.onehr_seat_people`, directory facts only). Anyone else the
+ * session may not read is null. A covered person's line manager stays hidden unless the session may read it. `relationTo` answers what the viewer is to a person; what that relation
  * may do is the calling module's own permission table.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { myEmploymentsTx } from '../../../core/read';
 import type { SessionContext, Tx } from '../../../db/client';
 import { employment, jobGrade } from '../../../db/schema';
@@ -91,12 +92,43 @@ export function createPeopleLink(
   };
 }
 
-/** The live link for one session: the HR master once, the grades once, the viewer's own employment. */
+/** One person a seat of the viewer covers (`app.onehr_seat_people`, migration 11050). */
+export interface SeatPersonRow extends Record<string, unknown> {
+  employment_id: string; person_id: string; employee_code: string | null; full_name: string; company_id: string;
+  department_id: string | null; department_name: string | null; grade_name: string | null;
+  hod_viewer_ids: string[]; chief_group_ids: string[];
+}
+
+/** Pure: adds the people row security hides from a seat holder, never changing a row the session could read. */
+export function withSeatPeople(snap: IntakeSnapshot, rows: readonly SeatPersonRow[]): IntakeSnapshot {
+  const tenantId = snap.tenantId;
+  const known = new Set(snap.employments.map((e) => e.id));
+  const linkedHeads = new Set(snap.hodLinks.map((l) => `${l.subjectId}/${l.hodId}`));
+  const linkedMembers = new Set(snap.groupMembers.map((m) => `${m.groupId}/${m.employmentId}`));
+  return {
+    ...snap,
+    employments: [...snap.employments, ...rows.filter((r) => !known.has(r.employment_id)).map((r) => ({
+      tenantId, id: r.employment_id, personId: r.person_id, employeeCode: r.employee_code, name: r.full_name,
+      companyId: r.company_id, departmentId: r.department_id, departmentName: r.department_name, terminated: false,
+    }))],
+    hodLinks: [...snap.hodLinks, ...rows.flatMap((r) => r.hod_viewer_ids
+      .filter((hodId) => !linkedHeads.has(`${r.employment_id}/${hodId}`))
+      .map((hodId) => ({ tenantId, subjectId: r.employment_id, hodId })))],
+    groupMembers: [...snap.groupMembers, ...rows.flatMap((r) => r.chief_group_ids
+      .filter((groupId) => !linkedMembers.has(`${groupId}/${r.employment_id}`))
+      .map((groupId) => ({ tenantId, groupId, employmentId: r.employment_id })))],
+  };
+}
+
+/** The live link for one session: the HR master once, the grades once, the viewer's own employment and seats' people. */
 export async function peopleLink(tx: Tx, session: SessionContext): Promise<PeopleLink> {
   const own = await myEmploymentsTx(tx, session);
   const snap = await loadIntakeSnapshot(tx, session.tenantId, todayInKualaLumpur());
   const grades = await tx.select({ employmentId: employment.id, name: jobGrade.name }).from(employment)
     .innerJoin(jobGrade, and(eq(jobGrade.id, employment.gradeId), eq(jobGrade.tenantId, session.tenantId)))
     .where(eq(employment.tenantId, session.tenantId));
-  return createPeopleLink(snap, own[0]?.employmentId ?? null, sessionGrants(session), new Map(grades.map((g) => [g.employmentId, g.name])));
+  const seated = await tx.execute<SeatPersonRow>(sql`select * from app.onehr_seat_people()`);
+  const gradeOf = new Map(grades.map((g) => [g.employmentId, g.name]));
+  for (const r of seated) if (r.grade_name && !gradeOf.has(r.employment_id)) gradeOf.set(r.employment_id, r.grade_name);
+  return createPeopleLink(withSeatPeople(snap, seated), own[0]?.employmentId ?? null, sessionGrants(session), gradeOf);
 }

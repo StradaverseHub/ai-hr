@@ -214,9 +214,10 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
 - `loadIntakeSnapshot` runs on a real database in `test/onehr-core-read-budget.test.ts`. `loadCoreImport` runs
   there too, as the owner, on a file larger than one statement can take; nothing calls it live yet.
 
-### Known gap: leader seats and row-level security
-- `app.visible_employment_ids()` has no arm for `performance_leader_seat`, `performance_calibration_group_member` or
-  `performance_hod_assignment`, so the HR master hides a seat holder's people from them. On a real database a BU CEO, BG
-  CEO or Group Chief opens an empty Leader page, and a HOD who is not also the department's head reads nobody.
-  Narrower than OneHR, never wider. Closing it is an access-rule change and is not made here.
-
+### Leader seats and row-level security (11050: written, awaiting review)
+- `app.visible_employment_ids()` still has no arm for `performance_leader_seat`, `performance_calibration_group_member`
+  or `performance_hod_assignment`, and no policy changes. The Leader pages that read the HR master directly are as
+  narrow as before.
+- `app.onehr_seat_people()` (11050) answers, for the signed-in person only, directory facts of the people their own
+  seats cover. Only the people link reads it (`people-link.ts`). Do not use it elsewhere before its access review.
+- It gives no line manager of a covered person, and no pay, documents or other record.

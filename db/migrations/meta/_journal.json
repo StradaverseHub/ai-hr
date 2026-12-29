@@ -9367,6 +9367,13 @@
       "when": 1795495011040,
       "tag": "11040_onehr_yearend_released_talent",
       "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_onehr_seat_people",
+      "breakpoints": true
     }
   ]
 }
