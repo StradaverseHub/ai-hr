@@ -14,7 +14,7 @@ const MARKS = 24;
 
 function Target({ id, onGo, hrefs, children, ...props }: Move & { id: string; children: ReactNode; className: string; title?: string; 'aria-label'?: string; 'aria-current'?: true }) {
   const href = hrefs?.[id];
-  return href ? <Link href={href} {...props}>{children}</Link> : <button type="button" onClick={() => onGo?.(id)} {...props}>{children}</button>;
+  return href ? <Link href={href} {...props} aria-current={props['aria-current'] ? 'page' : undefined}>{children}</Link> : <button type="button" onClick={() => onGo?.(id)} {...props}>{children}</button>;
 }
 
 const TONE = { turn: 'bg-amber-500', waiting: 'bg-muted-foreground/40', done: 'bg-emerald-600' } as const;

@@ -26,7 +26,7 @@ describe('the left list',()=>{
     show([item('a','Aisyah Rahman'),item('b','Badrul Hisham',{state:'done'}),item('c','Chong Wei',{state:'waiting'}),item('d','Devi Nair',{state:'later'})],'c');
     for(const words of ['1 yours','1 waiting','1 later','1 done'])expect(screen.getByText(words)).toBeTruthy();
     expect(folds().map(f=>f[1])).toEqual(['Waiting1','Later1','Done1']);
-    expect(screen.getByRole('link',{name:/Chong Wei/}).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('link',{name:/Chong Wei/}).getAttribute('aria-current')).toBe('page');
     cleanup();show([item('c','Chong Wei',{state:'waiting'})],'c');
     expect(screen.getByText('1 waiting')).toBeTruthy();expect(screen.queryByText(/yours$/)).toBeNull();
     expect(document.querySelector('[class*=amber]')).toBeNull();
