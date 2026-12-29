@@ -439,7 +439,8 @@ async function readDue(state: RunState, p: { day: string; leaveTypeIds: string[]
   due.pairByPair = p.yearEndOnly || started.size > 0 || state.failures.size > 0;
   for (const a of answers) {
     due.rows.push(...a.rows);
-    for (const r of a.rows) if (r.outcome === 'granted' && !state.failures.has(keyOf(r))) due.opening.add(keyOf(r));
+    // A year that has ended is not opened here: only its last day of earning is added.
+    if (!p.yearEndOnly) for (const r of a.rows) if (r.outcome === 'granted' && !state.failures.has(keyOf(r))) due.opening.add(keyOf(r));
     const endsToday = new Set(a.pairs.filter((x) => x.cycleEnd === p.day).map(keyOf));
     const wanted = (key: string) => !state.failures.has(key) && (!due.pairByPair || a.handed.has(key)) && (!p.yearEndOnly || endsToday.has(key));
     for (const x of a.pairs) {
