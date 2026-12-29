@@ -205,6 +205,32 @@ describe('acf8325b · what is shown', () => {
     expect([valuesOf(container, 'consecutive'), valuesOf(container, 'year'), valuesOf(container, 'apply')], 'cleared by the save').toEqual([['', 'calendar_days'], ['', 'leave_year'], ['']]);
   });
 
+  it('what another administrator saved meanwhile is shown when the page is drawn again, so it is not saved away', async () => {
+    const user = userEvent.setup();
+    const { container, save, redraw } = mountRules(ruleType(BASES.off));
+    redraw(ruleType(BASES.on));
+    expect(shownIn(container)).toEqual(CHOICE_KEYS);
+    for (const choice of CHOICE_KEYS) expect(valuesOf(container, choice), choice).toEqual(CHOICES[choice].stored);
+    await nothingToSave();
+    await doStep(user, container, ['minimum', '2']);
+    const [sent] = await pressSave(user, save);
+    expect(Object.fromEntries(sent!.entries)).toMatchObject({ maxConsecutiveDays: '14.00', maxConsecutiveUnit: 'working_days', maxDaysPerLeaveYear: '20.00', maxDaysPeriod: 'calendar_year', customMessageMinDays: 'Take one day or more (fictional).' });
+    cleanup();
+    const on = mountRules(ruleType(BASES.on));
+    on.redraw(ruleType(BASES.off));
+    expect(shownIn(on.container)).toEqual([]);
+    await nothingToSave();
+  });
+
+  it.each(CHOICE_KEYS)('%s: a choice HR has not saved yet stays when the page is drawn again', async (choice) => {
+    const user = userEvent.setup();
+    const { container, redraw } = mountRules(ruleType(BASES.off));
+    await switchOn(user, container, choice);
+    redraw(ruleType({ ...BASES.off, backdatingLimitDays: 3 }));
+    expect(shownIn(container)).toEqual([choice]);
+    await waitFor(() => expect(barButton(L.save).disabled).toBe(false));
+  });
+
   it('a setting that is shown keeps what HR is typing when another card is saved', async () => {
     const user = userEvent.setup();
     const { container, redraw } = mountRules(ruleType(BASES.on));

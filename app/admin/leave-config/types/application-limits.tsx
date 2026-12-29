@@ -7,7 +7,7 @@ import { inputCls } from '@/components/ui';
 import { formatDayInput, normalizeDayFieldOnBlur } from '@/lib/day-format';
 import { durationsForMinimum, LEAVE_MINIMUM_ROWS, leaveMinimumRowOf, type LeaveMinimumRow } from '@/lib/leave-durations';
 import { cn } from '@/lib/utils';
-import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, useDrawnAfresh, Weighted } from './dependent-settings';
+import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, useDrawnAfresh, useStoredChoice, Weighted } from './dependent-settings';
 import type { Action } from './leave-type-sub-forms';
 import { TitleWithNote, type LongHelp } from './policy-box';
 import { LIST_ROOM_CLS } from './leave-type-workspace';
@@ -57,9 +57,10 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
   const ids = useId();
   const stored = formatDayInput(limits.minDaysPerApplication);
-  const [minimum, setMinimum] = useState<string>(stored);
+  const [minimum, setMinimum] = useStoredChoice<string>(stored);
   // A figure that cannot be read yet ("1.") is not a blank field, although it reads as one.
-  const [hasMinimum, setHasMinimum] = useState<boolean>(stored !== '');
+  const [unreadable, setUnreadable] = useState(false);
+  const hasMinimum = unreadable || minimum.trim() !== '';
   const messageDrawn = useDrawnAfresh(JSON.stringify([stored, limits.minDaysMessage]), hasMinimum);
   const consecutive = useMaximum(`${ids}-consecutive`, limits.maxConsecutiveDays, limits.maxConsecutiveUnit);
   const yearly = useMaximum(`${ids}-year`, limits.maxDaysPerLeaveYear, limits.maxDaysPeriod);
@@ -107,7 +108,7 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
               aria-controls={emergency ? undefined : `${ids}-message-settings`}
               onChange={(e) => {
                 setMinimum(e.currentTarget.value);
-                setHasMinimum(e.currentTarget.value.trim() !== '' || e.currentTarget.validity.badInput);
+                setUnreadable(e.currentTarget.validity.badInput);
               }}
               onBlur={normalizeDayFieldOnBlur}
               className={cn(inputCls, 'max-w-56')}
@@ -220,7 +221,7 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
 
 /** One maximum on the screen: whether it is limited, and whether Save has asked for the missing figure. */
 function useMaximum(id: string, stored: number | null, storedCounted: string | null) {
-  const [limited, setLimited] = useState(stored != null);
+  const [limited, setLimited] = useStoredChoice<boolean>(stored != null);
   const [asked, setAsked] = useState(false);
   const fieldId = `${id}-maximum`;
   return {

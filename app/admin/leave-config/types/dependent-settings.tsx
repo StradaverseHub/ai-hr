@@ -41,6 +41,17 @@ export function DependentSettings({
 }
 
 /**
+ * A choice, as stored until HR makes another one. When what is stored changes under an open page (a save, or another administrator),
+ * the choice follows it, unless HR has made another one here and not saved it. So the page never shows, or saves, "off" for a setting
+ * that somebody has switched on meanwhile.
+ */
+export function useStoredChoice<T extends string | boolean>(stored: T): [T, (value: T) => void] {
+  const [choice, setChoice] = useState({ stored, value: stored });
+  if (choice.stored !== stored) setChoice({ stored, value: choice.value === choice.stored ? stored : choice.value });
+  return [choice.value, (value) => setChoice((now) => ({ ...now, value }))];
+}
+
+/**
  * How often a hidden part has been drawn afresh, for its `key`. It is, when what is stored changed while it was hidden: after a
  * save the settings under a choice that is off are the stored ones, not what was typed before. While they are shown nothing is
  * drawn afresh, so nobody loses what they are typing.

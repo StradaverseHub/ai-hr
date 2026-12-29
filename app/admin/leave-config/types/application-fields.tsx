@@ -1,10 +1,10 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, TICK_CLS, TICK_ROW_CLS, useDrawnAfresh } from './dependent-settings';
+import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, TICK_CLS, TICK_ROW_CLS, useDrawnAfresh, useStoredChoice } from './dependent-settings';
 import { LeaveReasonSettingField, useLeaveReasonSetting, type LeaveReasonSettingData } from './leave-reason-setting';
 import type { Action } from './leave-type-sub-forms';
 import { Note, TitleWithNote } from './policy-box';
@@ -89,7 +89,7 @@ function AttachmentSetting({ leaveType, stored, action }: { leaveType: LeaveType
   const t = useTranslations('admin.leave');
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
   const id = useId();
-  const [required, setRequired] = useState(stored.requiresDocument);
+  const [required, setRequired] = useStoredChoice<boolean>(stored.requiresDocument);
   const drawn = useDrawnAfresh(JSON.stringify(stored), required);
   const types = FILE_TYPES.filter((type) => stored.allowedMimeTypes?.includes(type.mime)).map((type) => t(type.label));
   return (
@@ -195,7 +195,7 @@ function ReasonForm({ leaveType, stored, reasonsHref, action }: { leaveType: Lea
 function ApplyMessageForm({ leaveType, stored, action }: { leaveType: LeaveTypeName; stored: string; action: Action }) {
   const t = useTranslations('admin.leave');
   const id = useId();
-  const [enabled, setEnabled] = useState(stored !== '');
+  const [enabled, setEnabled] = useStoredChoice<boolean>(stored !== '');
   const drawn = useDrawnAfresh(stored, enabled);
   return (
     <TabCardForm kind="type" action={action} className={SETTING_CLS}>
@@ -242,7 +242,7 @@ export function CancelApprovedLeaveForm({ leaveType, stored, replacement, action
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
   const id = useId();
-  const [allowed, setAllowed] = useState(stored.allowed);
+  const [allowed, setAllowed] = useStoredChoice<boolean>(stored.allowed);
   const drawn = useDrawnAfresh(JSON.stringify(stored), allowed);
   const about = (title: string) => tTabs('moreAbout', { title });
   return (
