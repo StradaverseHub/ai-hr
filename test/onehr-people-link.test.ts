@@ -1,5 +1,7 @@
 /** The people link without a database: what is read from OneHR, what is planned or held, and what the read side
  *  answers for each seat. All names are invented. */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { linkCounts, planPeopleLink, type LinkFacts, type OnehrPeople } from '../packs/performance/onehr/people-link-plan';
 import { openOnehrCopy, readOnehrPeople } from '../packs/performance/onehr/people-link-source';
@@ -216,5 +218,20 @@ describe('what each seat reads', () => {
       expect(createPeopleLink(twice(seated), ['e:FX001'], []).hodOf('e:FX001')).toBeNull();
       expect(createPeopleLink(twice(), ['e:FX001'], []).hodOf('e:FX001')?.employeeNo).toBe('FX003');
     });
+  });
+});
+
+describe('screens and access', () => {
+  /** A file that looks a person up through the link must also ask what the viewer is to them. */
+  const looksUpOnly = (text: string) => /people-link'/.test(text) && /\.(person|byEmployeeId)\(/.test(text) && !/\.(relationTo|reports)\(/.test(text);
+  const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []);
+
+  it('never looks a person up without asking relationTo() or reports()', () => {
+    expect(looksUpOnly("import x from './people-link'; link.person(id)")).toBe(true);
+    expect(looksUpOnly("import x from './people-link'; link.relationTo(id); link.person(id)")).toBe(false);
+    const files = ['app', 'packs', 'core', 'lib'].flatMap(sources);
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => looksUpOnly(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });

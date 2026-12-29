@@ -34,6 +34,9 @@ export interface LinkedPerson {
 export interface PeopleLink {
   readonly me: LinkedPerson | null;
   readonly roles: CoreRole[];
+  // Screens decide access with `relationTo()` or `reports()` only. `person()` and `byEmployeeId()` are directory facts:
+  // an answer never means the viewer may see or act on that person. A null from `managerOf` / `hodOf` means there is
+  // none OR the session may not read them, so it never says "no manager" on its own.
   person(employmentId: string): LinkedPerson | null;
   /** Exact and case-sensitive. An Employee ID held by two live employments answers nobody. */
   byEmployeeId(code: string): LinkedPerson | null;
