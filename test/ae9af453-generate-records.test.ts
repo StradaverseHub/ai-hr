@@ -24,7 +24,8 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../app/admin/leave/generate/actions';
 import {
-  GENERATION_RUNS_PAGE, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, type LeaveGenerationRunsPage,
+  GENERATION_RUNS_PAGE, leaveGenerationRunAdded, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, readLeaveGenerationRuns,
+  type LeaveGenerationRunsPage,
 } from '../core/leave-generation';
 import { hireEmployee } from '../core/org';
 import type { SessionContext } from '../db/client';
@@ -181,11 +182,13 @@ describe('what a run says', () => {
 });
 
 describe('who may read them', () => {
-  it('an employee and a manager are refused, by both reads and by the action the page calls', async () => {
+  it('an employee and a manager are refused, by every read and by the actions the page calls', async () => {
     for (const role of ['employee', 'manager'] as const) {
       const ctx = await plain(role);
       await expect(listLeaveGenerationRunsPage(ctx, {}), role).rejects.toThrow(REFUSED);
       await expect(leaveGenerationRunResults(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
+      await expect(leaveGenerationRunAdded(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
+      await expect(readLeaveGenerationRuns(ctx, [runs[0]]), role).rejects.toThrow(REFUSED);
       state.session = ctx;
       await expect(readGenerationRunAction({ runId: runs[0] }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunAddedAction({ runId: runs[0], search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
