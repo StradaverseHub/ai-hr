@@ -209,6 +209,8 @@ export type ApprovalHistory = {
 const REQUEST = 'leave-request.';
 /** Written together with another event that already tells the reader: a second entry would only repeat it. */
 const COMPANIONS = new Set(['credit-dates.frozen', 'per-date.initialized', 'on-behalf-decided', 'split', 'approved', 'date.decided'].map((e) => REQUEST + e));
+/** Written on an application for HR's holiday calendar (core/holidays.ts): nothing happened to the application itself. */
+const NOT_ITS_HISTORY = new Set(['holiday.completeness.warned']);
 const EVENT_KIND: Record<string, HistoryEntryKind> = {
   [`${REQUEST}edited`]: 'edited', [`${REQUEST}document.attached`]: 'document', [`${REQUEST}cancelled`]: 'datesCancelled',
   [`${REQUEST}admin-cancelled`]: 'cancelledByHr', [`${REQUEST}self-cancelled`]: 'withdrawn', [`${REQUEST}dates-corrected`]: 'datesCorrected',
@@ -378,7 +380,7 @@ export function approvalHistory(details: LeaveHistoryDetails): ApprovalHistory {
       if (e.type === `${REQUEST}submitted`) { sentAt = e.at; continue; }
       // The approved request to cancel already says which dates went and why.
       if (e.type === `${REQUEST}cancelled` && (approvalEvents.some((a) => a.cancelledIds.includes(e.subjectId)) || (e.cancelDate !== null && approvals.some((c) => c.dates.includes(e.cancelDate!))))) continue;
-      if (COMPANIONS.has(e.type) || e.type === `${REQUEST}step.approved` || e.type === `${REQUEST}rejected`) continue;
+      if (COMPANIONS.has(e.type) || NOT_ITS_HISTORY.has(e.type) || e.type === `${REQUEST}step.approved` || e.type === `${REQUEST}rejected`) continue;
       // Documents sent with the application are part of sending it. Application Details lists every one.
       if (e.type === `${REQUEST}document.attached` && sentAt !== null && Date.parse(e.at) - Date.parse(sentAt) < SENT_WITH_MS) continue;
       const kind = EVENT_KIND[e.type] ?? 'other';

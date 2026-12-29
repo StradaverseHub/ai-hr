@@ -60,9 +60,9 @@ const BUDGETS={page:{transactions:2,statements:34},
  // acb42d8f: one tab does what Leave History (43) and Leave Taken (67) did. It reads the years with leave, Employee Leave
  // Record's keyset page with the parts and the type list, and the approved leave of the year with the leave owner's day
  // weights (schedule and holidays once). An open application adds four bounded reads of its record and, in one savepoint, the
- // balance of its leave type. First-measurement ceilings, to be set to the CI measurement.
- history:{transactions:2,statements:60},
- historyOpen:{transactions:2,statements:95},
+ // balance of its leave type. Measured on CI (run 52502080289): 52, and 78 with an application open, for every persona.
+ history:{transactions:2,statements:52},
+ historyOpen:{transactions:2,statements:78},
  // a8ccc5ab: Adjustment History adds one ledger read. Measured on CI (run 50288221615): 38 for every persona.
  adjustments:{transactions:2,statements:38}};
 type Persona='group'|'multi'|'single';

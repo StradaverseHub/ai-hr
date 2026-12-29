@@ -5,13 +5,14 @@
  * administrator of the first company alone; one of the approvers works in the second.
  *
  *  - each level with who decided it and their own remark, also when the approver works in another company, when somebody
- *    decided for the approver, and when only the event knows who it was; a name nobody recorded is not made up;
+ *    decided for the approver, and when only the event knows who it was; a name nobody recorded is not made up. An application
+ *    whose one level is the Direct Superior has no recorded levels (requiresApprovalSteps): it has one decision;
  *  - the note of whoever decided on behalf of the approver: as the remark of an approval, at the last level too, and next to
  *    the reason of a rejection; an approver's own approval has no remark;
  *  - dates decided one by one, with the reason of each;
  *  - an application that was changed, withdrawn, cancelled in part, cancelled by HR, and a refused or closed cancellation.
  * The rules alone: test/leave-history-view-acb42d8f.test.ts. Expected values are written here, not read back. */
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
@@ -45,8 +46,8 @@ beforeAll(async () => {
   f = await outsideApproverFixture();
   firstHr = await hr('Hana First HR', f.b.companyId, 'first');
   secondHr = await hr('Sulaiman Second HR', f.secondCompanyId, 'second');
-  const [aina, ben, chen] = [await f.hire('Aina Contoh'), await f.hire('Ben Contoh'), await f.hire('Chen Contoh')], siva = await f.hire('Siva Standin'), priya = await f.hire('Priya Contoh', 'manager');
-  for (const who of [aina, ben, chen]) await f.line(who, f.manager);
+  const [aina, ben, chen, dina] = [await f.hire('Aina Contoh'), await f.hire('Ben Contoh'), await f.hire('Chen Contoh'), await f.hire('Dina Contoh')], siva = await f.hire('Siva Standin'), priya = await f.hire('Priya Contoh', 'manager');
+  for (const who of [aina, ben, chen, dina]) await f.line(who, f.manager);
   const apply = async (key: string, who: Person, week: number) => { owners[key] = who; return (id[key] = await f.apply(who, week)); };
   const yes = (who: SessionContext, leaveRequestId: string) => decideLeave(who, { leaveRequestId, decision: 'approved' });
 
@@ -68,6 +69,10 @@ beforeAll(async () => {
   await editLeaveRequest(aina.ctx, { leaveRequestId: id.changed!, leaveTypeId: f.b.annualLeaveTypeId, startDate: day(3), endDate: day(3, 1), reason: 'Two days are enough', today: APPLY_ON });
   await f.coverFor(f.manager, siva);
   await yes(siva.ctx, await apply('standIn', aina, 0));
+  // Marcus's own superior stands in too, and unlike Siva sees Marcus.
+  await f.line(f.manager, priya);
+  await f.coverFor(f.manager, priya);
+  await yes(priya.ctx, await apply('superiorStandIn', dina, 0));
 
   await f.levels(['direct_manager']);
   const decideCancellation = (cancellationRequestId: string, decision: 'approved' | 'rejected') => decideLeaveCancellation(f.manager.ctx, { cancellationRequestId, decision });
@@ -79,17 +84,21 @@ beforeAll(async () => {
   await adminCancelLeave(firstHr, { leaveRequestId: id.cancellationClosed!, reason: 'Office move' });
 
   // Decided before the level kept who it was: the event still knows, or nothing does.
+  await f.levels(['direct_manager', f.named(f.daniel)]);
   await yes(f.manager.ctx, await apply('nameOnTheEvent', chen, 0));
+  await yes(f.daniel.ctx, id.nameOnTheEvent!);
   await owner.db.update(schema.leaveApprovalStep).set({ decidedByEmploymentId: null, decidedByUserId: null }).where(eq(schema.leaveApprovalStep.leaveRequestId, id.nameOnTheEvent!));
   const [old] = await owner.db.insert(schema.leaveRequest).values({ tenantId: f.b.tenantId, employmentId: chen.employmentId, leaveTypeId: f.b.annualLeaveTypeId, startDate: day(1), endDate: day(1, 2), days: '3', status: 'approved', decidedAt: new Date() }).returning({ id: schema.leaveRequest.id });
   id.nameNowhere = old!.id;
   owners.nameNowhere = chen;
   await owner.db.insert(schema.leaveApprovalStep).values({ tenantId: f.b.tenantId, leaveRequestId: old!.id, subjectEmploymentId: chen.employmentId, stepIndex: 0, approverKind: 'direct_manager', status: 'approved', decidedAt: new Date() });
 
+  await f.levels(['direct_manager']);
   await f.dateByDate(true);
   const byDate = async (key: string, week: number, reasons: (string | null)[]) => decideLeaveDates(f.manager.ctx, { leaveRequestId: await apply(key, chen, week), deciderEmploymentId: f.manager.employmentId,
     decisions: reasons.map((reason, n) => ({ leaveDate: day(week, n), decision: reason ? 'rejected' as const : 'approved' as const, rejectReason: reason ?? undefined })) });
   await byDate('someDates', 2, [null, 'Audit day', null]);
+  await f.levels([f.named(f.manager)]);
   await byDate('noDates', 3, ['Stock count', 'Audit day', 'Stock count']);
   await f.dateByDate(false);
 }, 600_000);
@@ -120,9 +129,18 @@ describe('the levels', () => {
   });
 
   it('say for whom somebody else decided', async () => {
-    expect(await told('standIn')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Siva Standin | Marcus Manager | -', 'level | 2 | pending | - | - | -']);
+    expect(await told('superiorStandIn')).toEqual(['submitted | - | - | Dina Contoh | - | -', 'level | 1 | approved | Priya Contoh | Marcus Manager | -', 'level | 2 | pending | - | - | -']);
     expect(await told('onBehalf')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Hana First HR | Marcus Manager | Marcus is travelling', 'level | 2 | pending | - | - | -']);
-    expect([(await history('standIn'))[1]!.actingMode, (await history('onBehalf'))[1]!.actingMode]).toEqual(['delegate', 'on_behalf']);
+    expect([(await history('superiorStandIn'))[1]!.actingMode, (await history('onBehalf'))[1]!.actingMode]).toEqual(['delegate', 'on_behalf']);
+  });
+
+  it('say that a stand-in decided, and not for whom when that was not recorded', async () => {
+    // Siva may not see Marcus, so the decision was recorded as a stand-in's without the approver (ordinaryLeaveActingTx).
+    const [level] = await owner.db.select({ mode: schema.leaveApprovalStep.actingMode, approver: schema.leaveApprovalStep.onBehalfOfEmploymentId }).from(schema.leaveApprovalStep)
+      .where(and(eq(schema.leaveApprovalStep.leaveRequestId, id.standIn!), eq(schema.leaveApprovalStep.stepIndex, 0)));
+    expect(level).toEqual({ mode: 'delegate', approver: null });
+    expect(await told('standIn')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Siva Standin | - | -', 'level | 2 | pending | - | - | -']);
+    expect((await history('standIn'))[1]!.actingMode).toBe('delegate');
   });
 
   it('have the note of whoever decided on behalf of the approver, also at the last level, and next to the reason of a rejection', async () => {
@@ -139,7 +157,8 @@ describe('the levels', () => {
   });
 
   it('take the name from their own event when they do not have it, and none when nobody recorded it', async () => {
-    expect((await told('nameOnTheEvent'))[1]).toBe('level | 1 | approved | Marcus Manager | - | -');
+    // The last level's name is on the approval of the whole application; its approver works in the other company.
+    expect(await told('nameOnTheEvent')).toEqual(['submitted | - | - | Chen Contoh | - | -', 'level | 1 | approved | Marcus Manager | - | -', 'level | 2 | approved | Daniel Lim | - | -']);
     // Its approver decided other applications at about the same time: that is no reason to name them here.
     expect(await told('nameNowhere')).toEqual(['submitted | - | - | - | - | -', 'level | 1 | approved | - | - | -']);
     expect((await history('nameNowhere')).some((e) => e.automatic)).toBe(false);
@@ -147,7 +166,12 @@ describe('the levels', () => {
 
   it('list the dates they rejected one by one with their reasons', async () => {
     const some = await history('someDates'), none = await history('noDates');
-    expect(some.map(say)).toEqual(['submitted | - | - | Chen Contoh | - | -', 'level | 1 | approved | Marcus Manager | - | -']);
+    // Working days are counted against a holiday calendar that is not complete here. That warning is recorded on the
+    // application for HR, and is not a part of its history.
+    const warned = await owner.db.execute<{ id: string }>(sql`select aggregate_id as id from domain_event where event_type = 'holiday.completeness.warned' and aggregate_id in (${id.someDates!}::uuid, ${id.noDates!}::uuid)`);
+    expect(new Set([...warned].map((e) => e.id))).toEqual(new Set([id.someDates, id.noDates]));
+    // The first had the Direct Superior alone, so no recorded level; the second a named approver, so one.
+    expect(some.map(say)).toEqual(['submitted | - | - | Chen Contoh | - | -', 'decision | - | approved | Marcus Manager | - | -']);
     expect(some[1]!.rejectedDates).toEqual([{ date: day(2, 1), reason: 'Audit day' }]);
     expect(none.map(say)).toEqual(['submitted | - | - | Chen Contoh | - | -', 'level | 1 | rejected | Marcus Manager | - | -']);
     expect(none[1]!.rejectedDates).toEqual([{ date: day(3), reason: 'Stock count' }, { date: day(3, 1), reason: 'Audit day' }, { date: day(3, 2), reason: 'Stock count' }]);
@@ -166,7 +190,7 @@ describe('what happened after', () => {
 
   it('a cancellation is told once, with its dates, its reason and the answer to it', async () => {
     const [partly, refused, closed] = [await history('partlyCancelled'), await history('cancellationRefused'), await history('cancellationClosed')];
-    const asked = 'cancellation | - | - | Ben Contoh | - | The wedding moved', before = ['submitted | - | - | Ben Contoh | - | -', 'level | 1 | approved | Marcus Manager | - | -'];
+    const asked = 'cancellation | - | - | Ben Contoh | - | The wedding moved', before = ['submitted | - | - | Ben Contoh | - | -', 'decision | - | approved | Marcus Manager | - | -'];
     expect(partly.map(say)).toEqual([...before, asked]);
     expect(partly[2]).toMatchObject({ dates: [day(0, 2)], decided: { outcome: 'approved', who: 'Marcus Manager' } });
     expect(refused.map(say)).toEqual([...before, asked]);

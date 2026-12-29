@@ -309,6 +309,8 @@ describe('the approval history', () => {
   it('has words for every other event, and only Other change for one it does not know', () => {
     const p = part({ steps: [step(0, { decidedBy: 'Daniel Wong' })] });
     expect(history([p], [submitted, event('dates-corrected', '2026-08-13T00:00:00.000Z'), event('something-new', '2026-08-14T00:00:00.000Z')]).map((e) => e.kind)).toEqual(['submitted', 'level', 'datesCorrected', 'other']);
+    // A holiday calendar that is not complete is HR's to finish: it is recorded on the application, and nothing happened to it.
+    expect(history([p], [submitted, { ...event('x', SENT, { actor: 'Aina Rahman' }), type: 'holiday.completeness.warned' }]).map((e) => e.kind)).toEqual(['submitted', 'level']);
     // What only accompanies another event is not told twice.
     expect(history([p], [submitted, ...['credit-dates.frozen', 'per-date.initialized', 'on-behalf-decided', 'approved'].map((type) => event(type, '2026-07-21T01:05:00.000Z'))]).map((e) => e.kind)).toEqual(['submitted', 'level']);
   });
