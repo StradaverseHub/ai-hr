@@ -118,7 +118,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   await owner.db.insert(s.domainEvent).values({ tenantId, aggregateType: 'leave-request', aggregateId: emergency, eventType: 'leave-request.emergency.submitted', actorType: 'user', actorId: aina.ctx.userId!, subjectEmploymentId: aina.employmentId, payload: {}, occurredAt: sentAt });
   await leave(`${L}-07-06`, `${L}-07-07`, 2, { parentGroupId: split, createdAt: new Date(Date.UTC(P, 11, 11, 2)) });
   await leave(`${L}-07-08`, `${L}-07-08`, 1, { parentGroupId: split, createdAt: new Date(Date.UTC(P, 11, 11, 2)), status: 'cancelled' });
-  const main = await leave(`${L}-08-10`, `${L}-08-12`, 3, { createdAt: new Date(Date.UTC(P, 11, 12, 2)), reason: 'My cousin\'s wedding in Kuching', employeeRemark: 'Back at work on Thursday' });
+  const main = await leave(`${L}-08-10`, `${L}-08-12`, 3, { createdAt: new Date(Date.UTC(P, 11, 12, 2)), reason: 'My cousin\'s wedding in Kuching', employeeRemark: 'Back at work on Thursday', submittedByUserId: aina.ctx.userId! });
   await owner.db.insert(s.leaveApprovalStep).values([[superior, 'direct_manager'], [hr, 'hr_admin']].map(([who, kind], n) => ({ tenantId, leaveRequestId: main, subjectEmploymentId: aina.employmentId, stepIndex: n, approverKind: kind as string,
     status: 'approved' as const, decidedByEmploymentId: (who as Person).employmentId, decidedAt: new Date(Date.UTC(L, 0, 2 + n, 1, 5)) })));
   await owner.db.insert(s.leaveRequestAttachment).values({ tenantId, leaveRequestId: main, employmentId: aina.employmentId, content: Buffer.from('%PDF-1.4 fictional'), fileName: 'wedding-invitation-from-the-family-in-kuching.pdf', mimeType: 'application/pdf', sizeBytes: 18, createdAt: new Date(Date.UTC(P, 11, 12, 2, 1)) });
