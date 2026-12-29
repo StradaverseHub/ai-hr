@@ -3,7 +3,8 @@
 export const FRAME_TEXT = {
   panel: 'To do', onScreen: 'On screen', upNext: 'Up next', done: 'Done', less: 'Show less',
   nothingElse: 'Nothing else is waiting on you here.', nothing: 'Nothing to do in this part.',
-  toDoKey: 'to do', doneKey: 'done', previous: 'Previous', next: 'Next',
+  toDoKey: 'to do', doneKey: 'done', waitingKey: 'waiting', previous: 'Previous', next: 'Next',
+  waiting: 'Waiting', start: 'Start', startWith: 'Start with',
   reply: 'Type your reply…', send: 'Send', agent: 'Assistant', you: 'You',
   noReply: 'Something went wrong — please try again.',
 } as const;

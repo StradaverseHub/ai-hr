@@ -94,15 +94,24 @@ export function openingLine(journey: CompetencyJourney): AgentLine {
   return { say: `Hi ${journey.firstName || 'there'}. ${line.say}`, chips: line.chips };
 }
 
-export type QueueRow = { id: string; name: string; line: string; state: 'turn' | 'done' };
+/** 'waiting' is somebody else's move (not submitted yet): never counted as the reader's to do. */
+export type QueueRow = { id: string; name: string; line: string; state: 'turn' | 'done' | 'waiting' };
 export type JourneyQueue = {
   progress: string;
   /** The one on the card, with its neighbours. */
   on: QueueRow; prev: QueueRow | null; next: QueueRow | null;
   /** Still to do, from the one after `on` and round to the start, the remark and Save & submit last. */
   up: QueueRow[]; more: QueueRow[]; done: QueueRow[];
-  segs: { state: 'turn' | 'done'; here: boolean; name: string }[];
+  segs: { state: QueueRow['state']; here: boolean; name: string }[];
   toDo: number;
+  /** _team_queue: folded at the foot, above the done ones. */
+  waiting?: QueueRow[];
+  /** The legend word for the reader's own turn: 'yours' on a team part. */
+  turnKey?: string;
+  /** Rows are people: initials, a tick once done. */
+  people?: boolean;
+  /** The part's summary is on screen: its words and one Start button, no Previous / Next. */
+  summary?: { text: string; start: QueueRow | null };
 };
 export const REMARK_ROW = 'remark', SUBMIT_ROW = 'confirm';
 
