@@ -6,6 +6,7 @@ import {
   afterSubmitLine, competencyQueue, competencySteps, openingLine, REMARK_ROW, savedLine, signOffCheck, SUBMIT_ROW, switchLine,
   type CompetencyJourney, type SignOffCheck, type SignOffGap,
 } from '@/packs/performance/onehr/competency-journey-model';
+import { cardMark } from '@/packs/performance/onehr/journey-reminder-model';
 import { SAVED_ANSWERS, SAVED_REMARK } from '@/packs/performance/onehr/competency-card-text';
 import type { ChatLine, JourneyChat } from '../journey/journey-chat';
 import { JourneyFrame } from '../journey/journey-frame';
@@ -44,6 +45,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
   const [page, setPage] = useState<string>();
   const [goTo, setGoTo] = useState<{ page: string; seq: number }>();
   const [picks, setPicks] = useState<PendingAnswers>({});
+  const [signOffAsk, setSignOffAsk] = useState(0);
   const [startOn, setStartOn] = useState<string>();
   const [popUp, setPopUp] = useState<PopUp | null>(null);
   // Counts the times the card was replaced whole: after a submit it is a different, locked card.
@@ -83,17 +85,17 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     const item = group?.items.find((i) => i.assignmentId === go.id);
     if (group && item) move(`${group.category}::${item.title}`);
   };
+  const onCard = withPicks(card, picks);
+  const ready = !given.window && signOffCheck({ ...given, card: onCard }).ready;
   const part: JourneyPart = {
     key: 'competency', title: PART.full, shortTitle: PART.short,
-    queue: competencyQueue(withPicks(card, picks), page), onRow: (id) => move(id === SUBMIT_ROW ? REMARK_ROW : id),
+    queue: competencyQueue(onCard, page), onRow: (id) => move(id === SUBMIT_ROW ? REMARK_ROW : id),
     steps: competencySteps(card).map((s) => (s.key === 'rate' ? { ...s, count: card.answered } : s)),
     onStep: (key) => move(key === 'rate' ? competencyQueue(card)?.on.id ?? '' : REMARK_ROW),
     opening: talk?.earlier.length ? switchLine(given) : openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
-    onChip: (chip) => {
-      const to = partLinks[chip];
-      if (to) router.push(to);
-      return !!to;
-    },
+    links: partLinks,
+    leave: !ready ? null : { id: `competency-${reviewId}`, mark: cardMark([onCard.groups.map((g) => g.items.map((i) => [i.assignmentId, picks[i.assignmentId] ?? i.answer])), onCard.overallRemark]),
+      kind: 'submit', part: PART.full, closesOn: given.closesOn, onSubmit: () => setSignOffAsk((n) => n + 1) },
     locked: given.window?.note ?? (talk ? null : OFF),
   };
 
@@ -104,7 +106,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     >
       {(chat) => (
       <CompetencyCard
-        key={round} data={card} startOn={startOn} goTo={goTo} onPage={onPage} onPicks={setPicks}
+        key={round} data={card} startOn={startOn} goTo={goTo} signOffAsk={signOffAsk} onPage={onPage} onPicks={setPicks}
         saveAnswers={async (answers) => {
           const done = await saveCompetencyAnswersAction(reviewId, answers);
           if (done.ok) setCard(done.data);

@@ -21,6 +21,8 @@ export type CompetencyCardProps = {
   onSaved: (data: CompetencyCardData, answers: boolean) => void;
   /** A page to open, asked for outside the card (the left panel, the pop-up's Go to). A new `seq` asks again. */
   goTo?: { page: string; seq: number };
+  /** Asked to submit from outside the card (the reminder): a new number saves it and opens the pop-up. */
+  signOffAsk?: number;
   /** The page now on screen. */
   onPage?: (key: string) => void;
   /** Everything on the card is saved: open the confirm pop-up. Nothing is submitted here. */
@@ -126,6 +128,14 @@ function useCompetencyCard(props: CompetencyCardProps) {
     if (kept) props.onSaved(kept, answers);
   };
   const submit = async () => { if (await store()) props.onSignOff(); };
+  const { signOffAsk } = props;
+  useEffect(() => {
+    if (!signOffAsk) return;
+    const turn = requestAnimationFrame(() => { void submit(); });
+    return () => cancelAnimationFrame(turn);
+    // Only a new ask submits; a save or a tick never does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signOffAsk]);
   return { data, pages, at, pending, turned, asked, busy, error, remark, go, tick, save, submit };
 }
 

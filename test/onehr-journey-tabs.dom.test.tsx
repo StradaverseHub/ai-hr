@@ -22,6 +22,11 @@ describe('the tabs of the journey on screen', () => {
     expect(tm.getByText('steps')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Performance Management' }).getAttribute('href')).toBe('/w?module=pm&stage=checkin');
   });
+  it('marks only the links that leave the part on screen, with the name of the part they open', () => {
+    render(<JourneyTabs tabs={tabs} module="tm" stage="competency" names={names} href={href} />);
+    expect(screen.getAllByRole('link').map((a) => [a.getAttribute('aria-current'), a.getAttribute('data-journey-move')]))
+      .toEqual([[null, 'KPI check-in'], [null, '360 Feedback'], ['page', null]]);
+  });
   it('shows a locked plan with its reason and no way in', () => {
     render(<JourneyTabs tabs={tabs} module="pm" names={names} href={href} />);
     const idp = screen.getByTitle('Individual Development Plan — opens once your KPI check-in and competency assessment are done');

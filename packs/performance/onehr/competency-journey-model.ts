@@ -11,6 +11,8 @@ export type CompetencyJourney = {
   card: CompetencyCardData;
   /** Set while the part's dates keep it shut, with the sentence that says so. */
   window: { state: 'not_open' | 'closed'; note: string } | null;
+  /** The part's last day in Malaysia, YYYY-MM-DD, when it has one. */
+  closesOn?: string | null;
   /** The other parts still open to them, by name. */
   partsLeft: readonly string[];
   /** Nobody reviews this person's own answers: they are final as submitted. */

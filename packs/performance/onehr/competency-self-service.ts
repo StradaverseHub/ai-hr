@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
+import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { assessmentDraft } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import type { CompetencyCardData } from './competency-card-model';
@@ -25,6 +26,8 @@ export type Refused = { ok: false; error: string };
 export type AnswersKept = { ok: true; data: CompetencyCardData; refused: string[] } | Refused;
 /** As the database holds it: the order of the keys and an absent value are no change. */
 const stored = (row: CompetencyRow): unknown => JSON.parse(JSON.stringify(row));
+/** A part shuts at `closesAt`, so its last day is the one just before that moment. */
+const lastDay = (closesAt?: string | null) => closesAt ? todayInKualaLumpur(new Date(Date.parse(closesAt) - 1)) : null;
 type Review = Awaited<ReturnType<typeof loadReview>>;
 
 const rowOfReview = (r: Review): CompetencyRow => ({
@@ -38,7 +41,7 @@ export async function getCompetencySelf(ctx: SessionContext, reviewId: string): 
     if (!await isSelf(tx, r.row.employmentId)) throw Error(NOT_YOURS);
     const now = new Date(), { policy } = r.cycle;
     const card = policy.modules.tm ? selfCard(rowOfReview(r), policy, now) : null;
-    return card && { firstName: r.native.name.trim().split(/\s+/)[0] ?? '', card, window: selfWindow(policy, now), nobodyReviews: false };
+    return card && { firstName: r.native.name.trim().split(/\s+/)[0] ?? '', card, window: selfWindow(policy, now), closesOn: lastDay(policy.windows.tc_self?.closesAt), nobodyReviews: false };
   });
 }
 

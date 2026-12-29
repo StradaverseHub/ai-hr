@@ -48,7 +48,7 @@ export function useJourneyChat(opening: AgentLine, earlier: readonly ChatLine[],
   return { lines, waiting, error, tell, close, send };
 }
 
-function Bubble({ line }: { line: ChatLine }) {
+export function Bubble({ line }: { line: ChatLine }) {
   if (line.who === 'user') {
     return <p className="max-w-[80%] self-end whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-primary px-3.5 py-2.5 text-[0.97rem] leading-normal text-primary-foreground"><span className="sr-only">{FRAME_TEXT.you}: </span>{line.say}</p>;
   }
@@ -63,10 +63,12 @@ function Bubble({ line }: { line: ChatLine }) {
 }
 
 /** The white chat panel: the conversation, then the part's card after the latest line, then the reply box. */
-export function JourneyChatPanel({ chat, onChip, locked, children }: {
+export function JourneyChatPanel({ chat, onChip, locked, foot, children }: {
   chat: JourneyChat; onChip: (chip: string) => void;
   /** The part is shut: the reply box is off and says why. */
   locked: string | null; children: ReactNode;
+  /** Shown last in the conversation, such as the reminder before leaving. */
+  foot?: ReactNode;
 }) {
   const [words, setWords] = useState('');
   const view = useRef<HTMLDivElement>(null);
@@ -96,6 +98,7 @@ export function JourneyChatPanel({ chat, onChip, locked, children }: {
           <div aria-live="off" className="md:w-4/5">{children}</div>
           {said(true)}
           {closed && waiting}
+          {foot}
         </div>
       </div>
       {last && last.chips.length > 0 && (
