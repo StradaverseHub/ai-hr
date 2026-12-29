@@ -259,24 +259,76 @@ describe('who may run it, and as whom', () => {
       expect([await may('ai_hr_app'), await may(role)]).toEqual([true, false]);
     });
   });
-  it('answers the same when an ordinary role owns it, as on an installation', async () => {
-    const ctx = await session('100203');
-    await rolledBack(async (tx) => {
-      const [{ exists }] = await tx.execute<{ exists: boolean }>(sql`select exists(select 1 from pg_roles where rolname = 'ai_hr_owner') as exists`);
-      if (!exists) await tx.execute(sql`CREATE ROLE ai_hr_owner NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-      await tx.execute(sql`GRANT USAGE, CREATE ON SCHEMA public, app TO ai_hr_owner`);
-      // Every table and every app function goes to the owner role, so nothing is answered by a superuser's rights.
-      await tx.execute(sql.raw(`DO $do$ DECLARE r record; BEGIN
-        FOR r IN SELECT c.oid::regclass AS t FROM pg_class c WHERE c.relnamespace IN ('public'::regnamespace, 'app'::regnamespace) AND c.relkind IN ('r', 'p') LOOP EXECUTE format('ALTER TABLE %s OWNER TO ai_hr_owner', r.t); END LOOP;
-        FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prokind = 'f' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO ai_hr_owner', r.f); END LOOP;
-      END $do$`));
-      const [as] = await tx.execute<{ owner: string; super: boolean; bypass: boolean }>(sql`select r.rolname as owner, r.rolsuper as super, r.rolbypassrls as bypass from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_seat_people()'::regprocedure`);
-      expect(as).toEqual({ owner: 'ai_hr_owner', super: false, bypass: false });
-      await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId}, true), set_config('app.person_id', ${ctx.personId}, true)`);
-      await tx.execute(sql`SET LOCAL ROLE ai_hr_app`);
-      const rows = await tx.execute<{ employment_id: string }>(sql`select employment_id from app.onehr_seat_people()`);
-      expect(rows.map((r) => code(r.employment_id)).sort()).toEqual(expected['100203']);
+  /**
+   * As on an installation: every table and app function goes to an ordinary owner, so the function reads under forced row
+   * security. The Group Chief's own admin grant is taken away, so only the seat can answer; a second group, with a member
+   * the chief's seat does not cover, stands beside theirs. All of it is rolled back.
+   */
+  const asInstalled = (run: (as: (viewer: string) => Promise<void>, tx: OwnerTx) => Promise<void>) => rolledBack(async (tx) => {
+    const chief = person('FX006');
+    await tx.execute(sql`set local session_replication_role = replica`);
+    await tx.delete(s.roleAssignment).where(eq(s.roleAssignment.appUserId, chief.userId));
+    const [other] = await tx.insert(s.calibrationGroup).values({ tenantId: here.b.tenantId, name: 'Fictional Other Panel', createdBy: chief.userId }).returning({ id: s.calibrationGroup.id });
+    await tx.insert(s.calibrationGroupMember).values({ tenantId: here.b.tenantId, groupId: other.id, employmentId: person('FX001').employmentId, source: 'person', validFrom: '2020-01-01', createdBy: chief.userId });
+    await tx.execute(sql`set local session_replication_role = origin`);
+    const [{ exists }] = await tx.execute<{ exists: boolean }>(sql`select exists(select 1 from pg_roles where rolname = 'ai_hr_owner') as exists`);
+    if (!exists) await tx.execute(sql`CREATE ROLE ai_hr_owner NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+    await tx.execute(sql`GRANT USAGE, CREATE ON SCHEMA public, app TO ai_hr_owner`);
+    // Every table and every app function goes to the owner role, so nothing is answered by a superuser's rights.
+    await tx.execute(sql.raw(`DO $do$ DECLARE r record; BEGIN
+      FOR r IN SELECT c.oid::regclass AS t FROM pg_class c WHERE c.relnamespace IN ('public'::regnamespace, 'app'::regnamespace) AND c.relkind IN ('r', 'p') LOOP EXECUTE format('ALTER TABLE %s OWNER TO ai_hr_owner', r.t); END LOOP;
+      FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prokind = 'f' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO ai_hr_owner', r.f); END LOOP;
+    END $do$`));
+    const [owns] = await tx.execute<{ owner: string; super: boolean; bypass: boolean }>(sql`select r.rolname as owner, r.rolsuper as super, r.rolbypassrls as bypass from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_seat_people()'::regprocedure`);
+    expect(owns).toEqual({ owner: 'ai_hr_owner', super: false, bypass: false });
+    await run(async (viewer) => {
+      const who = person(viewer);
       await tx.execute(sql`RESET ROLE`);
+      await tx.execute(sql`select set_config('app.tenant_id', ${here.b.tenantId}, true), set_config('app.user_id', ${who.userId}, true), set_config('app.person_id', ${who.personId}, true)`);
+      await tx.execute(sql`SET LOCAL ROLE ai_hr_app`);
+    }, tx);
+    await tx.execute(sql`RESET ROLE`);
+  });
+  const answered = async (tx: OwnerTx) => (await tx.execute<{ employment_id: string }>(sql`select employment_id from app.onehr_seat_people()`)).map((r) => code(r.employment_id)).sort();
+
+  it.each([
+    ['head of department', 'FX003'],
+    ['BU CEO', 'FX004'],
+    ['BU CEO of the other group', '100203'],
+    ['BG CEO', 'FX005'],
+    ['Group Chief with no admin grant', 'FX006'],
+  ])('answers the same when an ordinary role owns it, as on an installation: %s', async (_seat, viewer) => {
+    expect(expected[viewer]).not.toEqual([]);
+    await asInstalled(async (as, tx) => {
+      await as(viewer);
+      expect(await answered(tx)).toEqual(expected[viewer]);
+    });
+  });
+
+  it('opens a Group Chief their own group and its members, and no other group', async () => {
+    await asInstalled(async (as, tx) => {
+      const read = async () => ({
+        groups: (await tx.select({ name: s.calibrationGroup.name }).from(s.calibrationGroup)).map((r) => r.name),
+        members: (await tx.select({ id: s.calibrationGroupMember.employmentId }).from(s.calibrationGroupMember)).map((r) => code(r.id)).sort(),
+      });
+      await as('FX006');
+      expect(await read()).toEqual({ groups: ['Fictional Leaders Panel'], members: ['100203', 'FX004'] });
+      expect(await answered(tx)).toEqual(['100203', 'FX004']);
+      const master = await tx.select({ id: s.employment.id }).from(s.employment);
+      expect(master.map((r) => code(r.id))).toEqual(['FX006']);
+      // A head of department and a BG CEO, neither a chief, read no group.
+      for (const viewer of ['FX003', 'FX005']) {
+        await as(viewer);
+        expect(await read(), viewer).toEqual({ groups: [], members: [] });
+      }
+      // The chief's seat ends: the group closes with it.
+      await tx.execute(sql`RESET ROLE`);
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.update(s.leaderSeat).set({ validFrom: '2020-01-01', validTo: '2020-02-01' }).where(eq(s.leaderSeat.holderEmploymentId, person('FX006').employmentId));
+      await tx.execute(sql`set local session_replication_role = origin`);
+      await as('FX006');
+      expect(await read()).toEqual({ groups: [], members: [] });
+      expect(await answered(tx)).toEqual([]);
     });
   });
 });

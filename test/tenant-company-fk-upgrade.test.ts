@@ -626,6 +626,12 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14440,version:'7',when:1795495011040,tag:'11040_onehr_yearend_released_talent',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 11045, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
  {idx:14445,version:'7',when:1795495011045,tag:'11045_onehr_yearend_kpi_approval_guard',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 11050, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
+ {idx:14450,version:'7',when:1795495011050,tag:'11050_onehr_seat_people',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 11500, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
+ {idx:14460,version:'7',when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder',breakpoints:true},
+ // 29 Dec 2026: OneHR people link, 11501, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
+ {idx:14461,version:'7',when:1795495011501,tag:'11501_onehr_group_chief_group_read',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2561,6 +2567,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_ye_repin_ask(integer,integer[],text,text[],integer)',app:true},
    {fn:'app.onehr_ye_calc_attach()',app:false},
    {fn:'app.onehr_ye_released_imported_talent(integer,integer[])',app:true},
+   // 11050/11500: the people behind a leader seat. The application calls it; it checks who is asking itself.
+   {fn:'app.onehr_seat_people()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

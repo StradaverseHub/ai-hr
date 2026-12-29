@@ -1,3 +1,17 @@
+# OneHR people link: the Group Chief reads their own group, 29 December 2026
+
+Reserve `11501_onehr_group_chief_group_read`, index `14461`, timestamp `1795495011501`, SQL SHA-256
+`e24f4884c62f05cfdd4409c91de42ab3f894a002d14d69e2676005b4af841306`. PROVISIONAL, for the release coordinator to confirm. It follows
+`11500_onehr_seat_people_module_and_holder`.
+
+Two SELECT policies, on `performance_calibration_group` and `performance_calibration_group_member`: the holder of a current
+`group_chief` seat reads that seat's group and its members. No table, function, row or backfill. Needs an access review.
+
+# OneHR people link: the seat function closed in two more cases, 29 December 2026
+
+Reserve `11500_onehr_seat_people_module_and_holder`, index `14460`, timestamp `1795495011500`, SQL SHA-256
+`42d85d29178fc79a10e6f3072ee77dcc1e80e9355b9703ec1bb2f5b0065bce66`. PROVISIONAL. It replaces `app.onehr_seat_people()` only. No table or policy.
+
 # OneHR people link: seat holders read their own people, 29 December 2026
 
 Reserve one migration. PROVISIONAL: numbered on the local branch `claude/onehr-people-link`, cut from the Year-End branch, for
