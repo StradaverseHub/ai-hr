@@ -16,7 +16,7 @@ export function JourneyList<T extends ListItem>({ title, items, current, href, r
   const row = (item: T) => {
     const here = item.key === current, done = item.state === 'done';
     return <li key={item.key}><Link href={href(item)} title={item.title} aria-current={here ? 'page' : undefined}
-      className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left ${here ? 'bg-primary/10' : 'hover:bg-muted'}`}>
+      className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left ${here ? 'bg-accent' : 'hover:bg-muted'}`}>
       {isPersonRow(item)
         ? <span aria-hidden="true" className={`grid size-7 flex-none place-items-center rounded-full text-[max(10px,0.6875rem)] font-semibold ${done ? 'bg-emerald-600 text-white' : 'bg-muted text-foreground'}`}>{done ? <Check className="size-3.5"/> : initials(item.title)}</span>
         : <span aria-hidden="true" className={`size-2 flex-none rounded-full ${done ? 'bg-emerald-600' : 'bg-amber-500'}`}/>}

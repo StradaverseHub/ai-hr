@@ -9,7 +9,7 @@ type Go = (id: string) => void;
 function Row({ row, here, onGo }: { row: QueueRow; here: boolean; onGo: Go }) {
   return (
     <button type="button" aria-current={here || undefined} title={row.name} onClick={() => onGo(row.id)}
-      className={`flex min-h-[34px] w-full flex-none items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-muted ${here ? 'bg-primary/10' : ''}`}>
+      className={`flex min-h-[34px] w-full flex-none items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-muted ${here ? 'bg-accent' : ''}`}>
       <span aria-hidden className={`mx-1 size-2.5 flex-none rounded-[3px] ${row.state === 'done' ? 'bg-emerald-600' : 'bg-amber-500'}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className={`line-clamp-2 text-[0.8125rem] leading-[1.3] [overflow-wrap:anywhere] ${row.state === 'done' ? 'text-muted-foreground' : ''}`}>{row.name}</span>
