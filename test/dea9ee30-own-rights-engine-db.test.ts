@@ -28,7 +28,7 @@ afterAll(closeAll);
 /** A leave type that earns by the day, and its table for whoever `criteria` names. */
 async function earns(code: string, days: number, criteria: OrgCriteria, values: Partial<typeof schema.leaveType.$inferInsert> = {}) {
   const [{ id }] = await owner.db.insert(schema.leaveType)
-    .values({ tenantId: f.b.tenantId, code, name: `Fictional ${code} Leave`, paid: true, accrualMethod: 'earned_daily', yearCycleOverride: 'c2c', ...values })
+    .values({ tenantId: f.b.tenantId, code, name: `Fictional ${code} Leave`, paid: true, accrualMethod: 'earned_daily', earningChangedAt: new Date('2020-01-01T00:00:00Z'), yearCycleOverride: 'c2c', ...values })
     .returning({ id: schema.leaveType.id });
   types.set(id, code);
   await table(id, `${code} table`, days, criteria);

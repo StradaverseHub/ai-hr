@@ -29,6 +29,7 @@ import {
 } from '../core/leave';
 import { assertLeaveDependenciesOwnedTx, lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx } from '../core/leave-dependency-lock';
 import { runDueLeaveSchedules } from '../core/leave-entitlement-scheduler';
+import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
 import { setReportingLine } from '../core/org';
 import { leaveEntitlementBreakdown } from '../core/read';
 import { withTenant, type SessionContext } from '../db/client';
@@ -248,6 +249,9 @@ describe('later in the life of an application', () => {
   it('the final approval counts what was earned meanwhile, before it refuses', async () => {
     const marcus = await person('Fictional Marcus', 'manager');
     await setReportingLine(w.ctx, { subordinateEmploymentId: aina.employmentId, managerEmploymentId: marcus.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+    // The Direct Superior alone decides, so their approval is the last one and runs under their own rights.
+    const { id: templateId } = await createApprovalTemplate(w.ctx, { name: 'Fictional one level', description: null, levels: ['direct_manager'] });
+    await assignApprovalTemplate(w.ctx, { templateId, companyIds: [b.companyId], leaveTypeIds: [w.annual] });
     await correct(aina, 0.5);
     const { leaveRequestId } = await apply(aina, '2026-07-27', '2026-07-28', {}, '2026-07-10');
     expect(await accruals(aina)).toEqual([...GIVEN, '1 on 2026-07-10 accrual']);
