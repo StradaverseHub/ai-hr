@@ -76,7 +76,8 @@ export default async function WorkEmailSettingsPage({ searchParams }: {
       <Card className="overflow-hidden" data-work-email-templates>
         <div data-ui-card-header className="flex flex-wrap items-center gap-x-3 border-b border-border">
           <SectionHeader className="mr-auto border-b-0" title={t('listTitle')} count={list.total.count} countCapped={list.total.capped} />
-          <div className="mx-4 my-2 flex flex-wrap items-center gap-3">
+          {/* The search box is wide enough for its hint, and is not bold like the heading beside it. */}
+          <div className="mx-4 my-2 flex flex-wrap items-center gap-3 font-normal [&_input[type=search]]:w-72">
             <SettingsSearch action={workEmailHref} value={q} placeholder={t('searchPlaceholder')} hidden={{ size: sp.size ? String(pq.size) : undefined }} />
             <Link href={newWorkEmailTemplateHref(place)} data-work-email-new className={btnPrimary}>{t('create')}</Link>
           </div>

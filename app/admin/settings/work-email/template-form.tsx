@@ -156,7 +156,7 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
                 <option value="inactive">{t('inactive')}</option>
               </select>
             </Field>
-            <Field label={t('colUsername')} required requiredAriaLabel={t('required')}>
+            <Field label={t('usernameCondition')} required requiredAriaLabel={t('required')}>
               <ChoiceSelect name="rule" className={inputCls} value={rule} onChange={(value) => changed(setRule)(value as WorkEmailUsernameRule)} disabled={busy}
                 options={WORK_EMAIL_USERNAME_RULES.map((value) => ({ value, label: ruleName[value] }))} />
             </Field>

@@ -52,24 +52,27 @@ afterAll(async () => {
 /** The preview is a development server: an answer may take some seconds. */
 const soon = { timeout: 30000 };
 type Places = Record<string, [number, number, number, number]>;
-/** Where every control, label, heading, line and button inside `selector` is, relative to its own top left corner. */
+/** Where every control, label, heading, line, button and table cell inside `selector` is, relative to its own top left corner.
+ *  Measured with everything scrolled to its start: on a telephone the page, the pop-up and the table scroll inside their own
+ *  frame, and a press may scroll them. */
 const places = (page: Page, selector: string): Promise<Places> =>
   page.evaluate((within) => {
     const root = document.querySelector(within)!;
+    const scrolled = [root, ...root.querySelectorAll('*')].filter((el) => el.scrollTop !== 0 || el.scrollLeft !== 0).map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }));
+    for (const { el } of scrolled) el.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const from = root.getBoundingClientRect();
     const out: Record<string, [number, number, number, number]> = {};
     const seen: Record<string, number> = {};
-    for (const el of root.querySelectorAll('input:not([type="hidden"]), select, textarea, button, a, h1, h2, h3, p, [data-work-email], [data-work-email-companies]')) {
+    for (const el of root.querySelectorAll('input:not([type="hidden"]), select, textarea, button, a, h1, h2, h3, p, label, th, td, [data-work-email], [data-work-email-companies]')) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
       // A line whose words change is named by what it is, a button by every word it can show: only their boxes are compared.
       const own = el.hasAttribute('data-work-email-line') ? 'line' : el.hasAttribute('data-work-email-example') ? 'example' : el.getAttribute('role') === 'alert' ? 'refusal' : null;
-      const name = el.tagName + '|' + (own ?? el.getAttribute('data-personnel-field') ?? el.getAttribute('name') ?? (el.matches('h1, h2, h3, a, button') ? (el.textContent ?? '').slice(0, 40) : ''));
+      const name = el.tagName + '|' + (own ?? el.getAttribute('data-personnel-field') ?? el.getAttribute('name') ?? (el.matches('h1, h2, h3, a, button, label') ? (el.textContent ?? '').slice(0, 40) : ''));
       seen[name] = (seen[name] ?? 0) + 1;
-      let scrolled = 0;
-      for (let box = el.parentElement; box && box !== root.parentElement; box = box.parentElement) scrolled += box.scrollLeft;
-      out[`${name}#${seen[name]}`] = [r.x - from.x + scrolled, r.y - from.y, r.width, r.height].map((n) => Math.round(n)) as [number, number, number, number];
+      out[`${name}#${seen[name]}`] = [r.x - from.x, r.y - from.y, r.width, r.height].map((n) => Math.round(n)) as [number, number, number, number];
     }
+    for (const { el, top, left } of scrolled) el.scrollTo({ top, left, behavior: 'instant' });
     return out;
   }, selector);
 /** Every named part that is there both times is at the same place with the same size. */
@@ -172,9 +175,19 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
   await expect.poll(async () => (await owner.db.select().from(s.workEmailSetting))[0]?.enabled, soon).toBe(true);
 
   // ── The list and the form: six languages, the themes, and a row that changes without moving ───────────────────────
-  await inEveryLanguage(`${LIST}?edit=${harbourRule.id}`, 'settings', async (locale) => {
+  await inEveryLanguage(`${LIST}?edit=${harbourRule.id}`, 'settings', async (locale, width) => {
     const main = await page.locator('main').innerText(), words = CATALOGUES[locale].workEmailSettings;
-    for (const word of [words.title, words.listTitle, words.editTitle, words.name, words.defaultDomain]) expect(main).toContain(word);
+    for (const word of [words.title, words.listTitle, words.editTitle, words.name, words.usernameCondition, words.defaultDomain]) expect(main).toContain(word);
+    // The hint of the search box is read whole; Chrome keeps about 14 px at the end of the box for the cross that empties it.
+    if (canDraw(locale)) expect(await page.locator('[data-work-email-templates] input[type="search"]').evaluate((el: HTMLInputElement) => {
+      const css = getComputedStyle(el), hint = document.createElement('span');
+      hint.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${css.font};letter-spacing:${css.letterSpacing}`;
+      hint.textContent = el.placeholder;
+      document.body.append(hint);
+      const needed = hint.getBoundingClientRect().width;
+      hint.remove();
+      return el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - needed;
+    }), `${locale} at ${width}: room for the words in the search box`).toBeGreaterThanOrEqual(14);
     expect(await page.locator('[data-work-email-template]').count()).toBe(2);
     expect(await page.locator('[data-work-email-example] strong').allInnerTexts()).toEqual(['lwei@harbour.example.com', 'lwei1@harbour.example.com']);
   });
@@ -190,13 +203,15 @@ it('the switch, the templates, a new employee, the draft and the record: the jou
   for (const viewport of [DESKTOP, PHONE]) {
     await page.setViewportSize(viewport);
     await open(LIST);
+    // Active or inactive, 11 of the 13 buttons, links and fields are the same ones (Activate becomes Deactivate, Delete goes),
+    // and so are the 21 cells: a column that changes its width moves every cell after it.
     const card = () => places(page, '[data-work-email-templates]'), before = await card();
     const press = (word: string) => page.getByRole('button', { name: `${word}: ${LONG}`, exact: true });
     await until(() => press(M.activate).click(), async () => (await press(M.deactivate).count()) === 1, 'activated');
-    expectStill(before, await card(), `${viewport.width}: one activated`, 15);
+    expectStill(before, await card(), `${viewport.width}: one activated`, 30);
     await press(M.deactivate).click();
     await press(M.activate).waitFor();
-    expectStill(before, await card(), `${viewport.width}: inactive again`, 15);
+    expectStill(before, await card(), `${viewport.width}: inactive again`, 30);
   }
   await page.setViewportSize(DESKTOP);
   await until(() => page.getByRole('button', { name: `${M.delete}: ${LONG}`, exact: true }).click(), async () => (await page.getByRole('alertdialog').count()) === 1, 'Delete asks');

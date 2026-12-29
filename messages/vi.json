@@ -21199,6 +21199,7 @@
     "selectAll": "Chọn tất cả",
     "clearAll": "Xóa tất cả",
     "status": "Trạng thái",
+    "usernameCondition": "Điều kiện tên người dùng",
     "duplicateHandling": "Xử lý trùng lặp",
     "defaultDomain": "Tên miền mặc định",
     "domainPlaceholder": "example.com",

@@ -21199,6 +21199,7 @@
     "selectAll": "Pilih semua",
     "clearAll": "Kosongkan semua",
     "status": "Status",
+    "usernameCondition": "Syarat Nama Pengguna",
     "duplicateHandling": "Pengendalian Pendua",
     "defaultDomain": "Domain Lalai",
     "domainPlaceholder": "example.com",

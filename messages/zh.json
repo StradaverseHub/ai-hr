@@ -21199,6 +21199,7 @@
     "selectAll": "全选",
     "clearAll": "全部清除",
     "status": "状态",
+    "usernameCondition": "用户名条件",
     "duplicateHandling": "重复处理",
     "defaultDomain": "默认域名",
     "domainPlaceholder": "example.com",

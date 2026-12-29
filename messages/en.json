@@ -21199,6 +21199,7 @@
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "status": "Status",
+    "usernameCondition": "Username Condition",
     "duplicateHandling": "Duplicate Handling",
     "defaultDomain": "Default Domain",
     "domainPlaceholder": "example.com",
