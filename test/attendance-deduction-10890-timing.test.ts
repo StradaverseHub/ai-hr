@@ -10,7 +10,8 @@
  *   dates     every charged date the session may read, which no screen asks for: the rule itself.
  * Each finds exactly the rows an independent owner count expects, and the helpers behind the rules run once per statement, never once
  * per row. Then app.leave_attendance_deduction_days for 100 leave requests of 100 employees against every run, by the manager's and
- * HR's route. Every measurement is one `POLICY_TIMING_10890 {json}` line. */
+ * HR's route. Which requests it answers for is compared by name with the rights read from the plain tables, never by a number alone.
+ * Every measurement is one `POLICY_TIMING_10890 {json}` line. */
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
@@ -77,6 +78,27 @@ async function timed<T>(label:string,work:()=>Promise<T>,about:RegExp):Promise<T
  return seen.result;
 }
 
+/** Every waiting leave request, by employee code, and by which right the administrator of one company may read it. Worked out from
+ * the plain tables, without the function under test and without the access helpers behind it. */
+type Asked={id:string;who:string;right:'administers the company'|'own employment'|null};
+async function waitingRequests():Promise<Asked[]>{
+ const parents=Array.from(await owner.db.execute<{id:string;parent:string|null}>(sql`select id,parent_company_id as parent from company where tenant_id=${b.tenantId}::uuid`));
+ const below=new Set([fixture.singleCompanyId]);for(let size=0;size<below.size;){size=below.size;for(const one of parents)if(one.parent&&below.has(one.parent))below.add(one.id);}
+ const [me]=await owner.db.select({person:s.appUser.personId}).from(s.appUser).where(eq(s.appUser.id,fixture.personas.single.userId!));
+ // Nobody in this group reports to anybody, stands in for anybody or belongs to a department, so there is no right by those ways.
+ expect([await count(sql`select count(*)::int as n from reporting_line`),await count(sql`select count(*)::int as n from assignment`)]).toEqual([0,0]);
+ return Array.from(await owner.db.execute<{id:string;code:string;company:string;name:string;person:string}>(sql`select r.id,e.employee_code as code,e.company_id as company,c.legal_name as name,e.person_id as person
+  from leave_request r join employment e on e.id=r.employment_id join company c on c.id=e.company_id where r.tenant_id=${b.tenantId}::uuid and r.status='pending' order by e.employee_code`))
+  .map((row):Asked=>({id:row.id,who:`${row.code} · ${row.name}`,right:below.has(row.company)?'administers the company':row.person===me.person?'own employment':null}));
+}
+/** The requests the function answers for, one row for each answer, and the dates it says were counted. */
+async function answersFor(as:SessionContext,requests:readonly Asked[]){
+ const runs=(await owner.db.select({id:s.payrollBatch.id}).from(s.payrollBatch).where(eq(s.payrollBatch.payPeriod,'2026-08'))).map(row=>row.id),list=(ids:readonly string[])=>sql`ARRAY(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[]`;
+ return withTenant({...as},async tx=>Array.from(await tx.execute<{request_id:string;counted_dates:string[]}>(sql`select request_id,counted_dates from app.leave_attendance_deduction_days(${list(requests.map(row=>row.id))},${list(runs)})`)));
+}
+/** Named and sorted, not counted and not a set: a request that is missing, comes twice or comes without a right is a difference. */
+const named=(requests:readonly Asked[],ids:readonly string[])=>{const byId=new Map(requests.map(row=>[row.id,row]));return ids.map(id=>{const row=byId.get(id);return row?`${row.who} · ${row.right??'NO RIGHT'}`:id;}).sort();};
+
 describe('10890: the rules of the attendance deductions at group scale',()=>{
  it('the settings of one group, and of every group',async()=>{
   for(const persona of PERSONAS){
@@ -90,13 +112,21 @@ describe('10890: the rules of the attendance deductions at group scale',()=>{
  it('every charged date the session may read',async()=>{
   for(const persona of PERSONAS)expect(await timed(`dates ${persona}`,()=>withTenant({...fixture.personas[persona]},async tx=>Array.from(await tx.execute<{n:number}>(sql`select count(*)::int as n from payroll_attendance_deduction_day`))[0].n),/payroll_attendance_deduction_day/),persona).toBe(visible[persona]);
  },300_000);
+ it('a leave decision is answered for exactly the requests the session may read: every request of the group, each by its right',async()=>{
+  const requests=await waitingRequests(),allowed=requests.filter(row=>row.right),answers=(await answersFor(fixture.personas.single,requests)).map(row=>row.request_id);
+  const got=named(requests,answers);print({label:'every request single',asked:requests.length,answered:answers.length,twice:answers.length-new Set(answers).size,outside:got.filter(row=>!row.endsWith('administers the company'))});
+  expect(got).toEqual(named(requests,allowed.map(row=>row.id)));
+  // The administrator is employed by the group company, which they do not administer: they read their own request there, and no colleague's.
+  expect(allowed.filter(row=>row.right==='own employment').map(row=>row.who)).toEqual(['FX-SGL1 · Acme Sdn Bhd']);
+ },300_000);
  it('what a leave decision asks, for 100 requests at once',async()=>{
-  const requests=(await owner.db.select({id:s.leaveRequest.id}).from(s.leaveRequest).innerJoin(s.employment,eq(s.employment.id,s.leaveRequest.employmentId)).where(eq(s.leaveRequest.status,'pending')).orderBy(s.leaveRequest.id).limit(100)).map(row=>row.id);
-  const runs=(await owner.db.select({id:s.payrollBatch.id}).from(s.payrollBatch).where(eq(s.payrollBatch.payPeriod,'2026-08'))).map(row=>row.id);
-  const ask=(as:SessionContext)=>withTenant({...as},async tx=>Array.from(await tx.execute<{request_id:string;counted_dates:string[]}>(sql`select request_id,counted_dates from app.leave_attendance_deduction_days(
-   ARRAY(select jsonb_array_elements_text(${JSON.stringify(requests)}::jsonb))::uuid[],ARRAY(select jsonb_array_elements_text(${JSON.stringify(runs)}::jsonb))::uuid[])`)));
-  for(const persona of ['group','multi'] as const){const rows=await timed(`leave ${persona}`,()=>ask(fixture.personas[persona]),/leave_attendance_deduction_days/);expect(new Set(rows.map(row=>row.request_id)).size,persona).toBe(100);expect(rows.every(row=>JSON.stringify(row.counted_dates)===JSON.stringify(['2026-08-05','2026-08-06'])),persona).toBe(true);}
-  const own=await timed('leave single',()=>ask(fixture.personas.single),/leave_attendance_deduction_days/);
-  expect(own.length).toBe(await count(sql`select count(*)::int as n from leave_request r join employment e on e.id=r.employment_id where e.company_id=${fixture.singleCompanyId}::uuid and r.id=any(${sql.raw("'{"+requests.join(',')+"}'")}::uuid[])`));
+  // Always the same people: the administrator's own request, every request of their company, and others by employee code. Ids are random.
+  const all=await waitingRequests(),of=(right:Asked['right'])=>all.filter(row=>row.right===right),requests=[...of('own employment'),...of('administers the company'),...of(null)].slice(0,100);
+  expect(requests).toHaveLength(100);expect(new Set(requests.map(row=>row.right))).toEqual(new Set(['own employment','administers the company',null]));
+  for(const persona of PERSONAS){
+   const rows=await timed(`leave ${persona}`,()=>answersFor(fixture.personas[persona],requests),/leave_attendance_deduction_days/);
+   expect(named(requests,rows.map(row=>row.request_id)),persona).toEqual(named(requests,requests.filter(row=>persona!=='single'||row.right).map(row=>row.id)));
+   expect(rows.every(row=>JSON.stringify(row.counted_dates)===JSON.stringify(['2026-08-05','2026-08-06'])),persona).toBe(true);
+  }
  },300_000);
 });
