@@ -4959,6 +4959,7 @@
         "earnedNone": "Tiada apa dikreditkan dari {start} hingga {asOf}.",
         "earnedCreditsIntro": "Dikreditkan dari {start} hingga {asOf}:",
         "creditItem": "{date}: {days} — {kind, select, leave_credit {Kredit Ganti} a2c_correction {pembetulan Ulang Tahun ke Kalendar} policy_recalc {kelayakan dikira semula secara automatik selepas peraturan cuti berubah} profile_recalc {kelayakan dikira semula secara automatik} other {kelayakan dikreditkan}}",
+        "creditMonthItem": "{start} hingga {end}: {days} — kelayakan dikreditkan setiap hari",
         "earnedActualOnly": "Ini ialah jumlah yang benar-benar dikreditkan, bukan pengiraan semula.",
         "bfAmount": "{days} hari tidak digunakan sebelum tahun cuti ini bermula pada {date}.",
         "bfNone": "Tiada baki tidak digunakan direkodkan sebelum tahun cuti ini bermula pada {date}.",

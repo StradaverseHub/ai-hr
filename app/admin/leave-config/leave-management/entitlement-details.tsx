@@ -228,7 +228,7 @@ export async function EntitlementDetails({
 
   const credits = (dv?.earned.credits.length ?? 0) === 0 ? empty(t('noCredits'), 'leave-details-no-credits')
     : table_([t('colDate'), t('colKind'), t('colDays')], dv!.earned.credits.map((c, i) => (
-      <tr key={`${c.effectiveOn}-${i}`} data-kind={c.kind}><td className={td}>{c.effectiveOn}</td><td className={td}>{t(`credit_${c.kind}`)}</td><td className={tdNum}>{formatDays(c.days)}</td></tr>
+      <tr key={`${c.effectiveOn}-${i}`} data-kind={c.kind}><td className={td}>{c.from ? `${c.from} – ${c.effectiveOn}` : c.effectiveOn}</td><td className={td}>{t(`credit_${c.kind}`)}</td><td className={tdNum}>{formatDays(c.days)}</td></tr>
     )), 'leave-details-credits');
 
   // ── D. Transaction History: the records above, merged into one date-ordered list ─────────────────────────
@@ -250,7 +250,7 @@ export async function EntitlementDetails({
           const detail = historyDetail(e.kind, e.detail);
           return (
             <tr key={`${e.date}-${e.kind}-${i}`} data-kind={e.kind} data-source={e.source}>
-              <td className={`${td} whitespace-nowrap`}>{e.date}</td>
+              <td className={`${td} whitespace-nowrap`}>{e.from ? <>{e.from} –<br />{e.date}</> : e.date}</td>
               <td className={td}>{t(`hist_${e.kind}`)}{detail && <span className="block text-muted-foreground">{detail}</span>}</td>
               <td className={`${td} tabular-nums`} data-col="reference">{e.reference ?? <span aria-label={t('noReference')}>—</span>}</td>
               <td className={td}>{e.requestId ? <Link href={recordsHref} className="text-primary hover:underline">{e.description}</Link> : (e.description ?? '—')}</td>

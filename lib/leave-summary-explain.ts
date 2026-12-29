@@ -107,6 +107,9 @@ export type LeaveSummaryDerivation = {
      *  they make up — they used to be listed under Adjustments, beside a grid that counted them nowhere. */
     credits: {
       effectiveOn: string;
+      /** dea9ee30 D5 — set on the one line that stands for a month of Daily Accrual: its first day (`effectiveOn` is the last).
+       *  lib/leave-credit-lines.ts. */
+      from?: string;
       days: number;
       kind: 'grant' | 'leave_credit' | 'a2c_correction' | 'policy_recalc' | 'profile_recalc';
     }[];
@@ -287,6 +290,8 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'earnedNone',
   'earnedCreditsIntro',
   'creditItem',
+  // dea9ee30 D5 — a month of Daily Accrual, on one line.
+  'creditMonthItem',
   'earnedActualOnly',
   // Brought Forward
   'bfAmount',
@@ -569,7 +574,10 @@ export function explainLeaveSummary(
       ...guarded(sum(earned.credits), f.currentYearEntitlement, [
         { key: 'earnedCreditsIntro', args: { start: date(f.cycleStart), asOf: date(f.asOf) } },
         ...earned.credits.map(
-          (c): ExplainStep => ({ key: 'creditItem', args: { date: date(c.effectiveOn), days: signed(c.days), kind: choice(c.kind) }, item: true }),
+          (c): ExplainStep =>
+            c.from
+              ? { key: 'creditMonthItem', args: { start: date(c.from), end: date(c.effectiveOn), days: signed(c.days) }, item: true }
+              : { key: 'creditItem', args: { date: date(c.effectiveOn), days: signed(c.days), kind: choice(c.kind) }, item: true },
         ),
         { key: 'addsUpTo', args: { total: days(f.currentYearEntitlement) } },
         { key: 'earnedActualOnly' },

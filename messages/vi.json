@@ -4959,6 +4959,7 @@
         "earnedNone": "Không có gì được ghi có từ {start} đến {asOf}.",
         "earnedCreditsIntro": "Đã ghi có từ {start} đến {asOf}:",
         "creditItem": "{date}: {days} — {kind, select, leave_credit {Tín dụng nghỉ bù} a2c_correction {điều chỉnh Ngày vào làm đến năm dương lịch} policy_recalc {định mức được tự động tính lại sau khi quy tắc nghỉ phép thay đổi} profile_recalc {định mức được tự động tính lại} other {định mức được ghi có}}",
+        "creditMonthItem": "{start} đến {end}: {days} — định mức được ghi có mỗi ngày",
         "earnedActualOnly": "Đây là các khoản thực tế đã ghi có, không phải một phép tính mới.",
         "bfAmount": "Còn {days} ngày chưa dùng trước khi năm nghỉ phép này bắt đầu ngày {date}.",
         "bfNone": "Không có số dư chưa dùng nào được ghi nhận trước khi năm nghỉ phép này bắt đầu ngày {date}.",

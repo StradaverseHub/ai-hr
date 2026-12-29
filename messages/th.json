@@ -4959,6 +4959,7 @@
         "earnedNone": "ไม่มีการให้เครดิตตั้งแต่ {start} ถึง {asOf}",
         "earnedCreditsIntro": "ให้เครดิตตั้งแต่ {start} ถึง {asOf}:",
         "creditItem": "{date}: {days} — {kind, select, leave_credit {เครดิตทดแทน} a2c_correction {การแก้ไขวันครบรอบถึงปีปฏิทิน} policy_recalc {คำนวณสิทธิ์ใหม่โดยอัตโนมัติหลังจากกฎการลาเปลี่ยน} profile_recalc {คำนวณสิทธิ์ใหม่โดยอัตโนมัติ} other {สิทธิ์ที่ให้เครดิต}}",
+        "creditMonthItem": "{start} ถึง {end}: {days} — สิทธิ์ที่ให้เครดิตทุกวัน",
         "earnedActualOnly": "นี่คือจำนวนที่ให้เครดิตจริง ไม่ใช่การคำนวณใหม่",
         "bfAmount": "มี {days} วันที่ไม่ได้ใช้ก่อนปีการลานี้เริ่มในวันที่ {date}",
         "bfNone": "ไม่มีบันทึกยอดที่ไม่ได้ใช้ก่อนปีการลานี้เริ่มในวันที่ {date}",

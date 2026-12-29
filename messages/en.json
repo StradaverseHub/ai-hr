@@ -4959,6 +4959,7 @@
         "earnedNone": "Nothing has been credited from {start} to {asOf}.",
         "earnedCreditsIntro": "Credited from {start} to {asOf}:",
         "creditItem": "{date}: {days} — {kind, select, leave_credit {Replacement Credit} a2c_correction {Anniversary to Calendar correction} policy_recalc {entitlement recalculated automatically after a leave rule changed} profile_recalc {entitlement recalculated automatically} other {entitlement credited}}",
+        "creditMonthItem": "{start} to {end}: {days} — entitlement credited each day",
         "earnedActualOnly": "These are the amounts actually credited, not a fresh calculation.",
         "bfAmount": "{days} days were left unused before this leave year started on {date}.",
         "bfNone": "No unused balance was recorded before this leave year started on {date}.",

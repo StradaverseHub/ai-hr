@@ -4959,6 +4959,7 @@
         "earnedNone": "{start} 至 {asOf} 期间没有入账。",
         "earnedCreditsIntro": "{start} 至 {asOf} 期间入账：",
         "creditItem": "{date}：{days} — {kind, select, leave_credit {替假额度} a2c_correction {入职周年至日历年更正} policy_recalc {假期规则变更后自动重新计算额度} profile_recalc {额度自动重新计算} other {额度入账}}",
+        "creditMonthItem": "{start} 至 {end}：{days} — 额度每日入账",
         "earnedActualOnly": "这些是实际入账的数额，不是重新计算的结果。",
         "bfAmount": "本假期年度于 {date} 开始前，有 {days} 天未使用。",
         "bfNone": "本假期年度于 {date} 开始前，没有记录未使用的余额。",

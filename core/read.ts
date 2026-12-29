@@ -156,6 +156,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 // r303 (31492f74) — the per-line working HR's Leave Summary sentences are rendered from. Type only: the
 // renderer is a pure client-safe module and this read builds its input from the locals behind each figure.
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
+import { oneLinePerMonth } from '../lib/leave-credit-lines';
 import type { LeaveCategory } from '../lib/leave-category';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
@@ -6236,7 +6237,8 @@ export async function leaveEntitlementBreakdownTx(
                     earnedFrom: null,
                   }
               : null,
-          credits,
+          // dea9ee30 D5 — the lists show a month of Daily Accrual as one line; every figure above is from the rows themselves.
+          credits: policy?.method === 'earned_daily' ? oneLinePerMonth(credits, (credit) => credit.kind === 'grant') : credits,
           byRule: earnedByRuleNode(),
         },
         // ed6f7a7b — `carryOn` is the SAME decision the two resolveCarryBreakdown calls above were gated on,
