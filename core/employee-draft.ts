@@ -958,16 +958,16 @@ async function releaseReservedNumber(
 /** Save exactly this caller's input under the Draft lock, then activate in an inner savepoint.
  * Business failure rolls back all activation owners while committing the attempted Draft for reopening.
  * Throw only AFTER the outer save commits; a failed savepoint rollback aborts the outer transaction. */
-export async function saveAndCompleteEmployeeDraft(ctx:SessionContext,p:{id?:string;data:EmployeeDraftData;currentStep:number},outerTx?:Tx):Promise<{employmentId:string}> {
-  p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+export async function saveAndCompleteEmployeeDraft(ctx:SessionContext,p:{id?:string;data:EmployeeDraftData;currentStep:number;workEmailChecked?:boolean},outerTx?:Tx):Promise<{employmentId:string}> {
+  // The work email is judged once, by the activation below, so a taken one keeps the attempted Draft like any other refusal.
+  p={...structuredClone(p),workEmailChecked:true};ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   if(!(ctx.roles??[]).some(role=>role==='super_admin'||role==='hr_admin'))throw new DraftActivationValidationError('permission',[]);
   if(p.id&&!UUID_RE.test(p.id))throw new DraftActivationValidationError('draft_unavailable',[]);
   const run=async(tx:Tx)=>{
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     // saveEmployeeDraft acquires and retains this exact row's lock before pinning or saving input.
-    // The work email is judged once, by the activation below, so a taken one keeps the attempted Draft like any other refusal.
-    const saved=await saveEmployeeDraft(ctx,{...p,workEmailChecked:true},tx);
+    const saved=await saveEmployeeDraft(ctx,p,tx);
     // Explicit custody owns the whole transaction: no activation savepoint may hide a failure or
     // give the native rows/event a subtransaction xmin instead of its top-level receipt witness.
     if(outerTx)return {ok:true as const,value:await completeEmployeeDraftTx(tx,ctx,saved.id)};
