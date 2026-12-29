@@ -48,7 +48,8 @@ Generation Records listed only runs that finished, and called an employee who is
     Leave is still earned every day. The run is nightly and asks both engines as always, but for a daily type it writes only on the last
     day of a month, on an employee's last day of service, on the first run after the schedule was turned on, and where a carry is to be
     cut to its limit. Missed month ends are made up like missed year ends, dated that month end. Somebody whose last day was recorded
-    late is asked for as of that day, and nothing is added for a date after it.
+    late is asked for as of that day, and nothing is added for a date after it. Only last days since the schedule was turned on count:
+    whoever had left before gets nothing from it, as Generate Entitlement gives them nothing.
 13. **An administrator of some companies sees no totals of an automatic run,** which covers every company, and only the lines of the
     employees they manage.
 

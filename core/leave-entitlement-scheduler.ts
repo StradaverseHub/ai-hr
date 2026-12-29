@@ -348,7 +348,7 @@ async function runDates(state: RunState, types: readonly ScheduledType[], today:
   state.reached = due.reached;
   await writeYearOpening(state, Number(claim.slot.day.slice(0, 4)), due);
   await writeAccrual(state, claim.slot.day, due);
-  for (const left of await readLeavers(state, types.filter((t) => t.daily), past.firstRunOf)) {
+  for (const left of await readLeavers(state, types.filter((t) => t.daily), past)) {
     await writeAccrual(state, left.day, await readDue(state, { ...left, today, daily, waits: null }));
   }
 }
@@ -555,7 +555,7 @@ async function readDue(state: RunState, p: DueQuestion): Promise<Due> {
       if (!p.daily.has(x.leaveTypeId)) return false;
       const key = keyOf(x), lastDay = lastDays.get(x.employmentId);
       if (lastDay !== undefined && lastDay < p.day) return true;
-      if (p.waits === null || cut.has(key) || lastDay === p.day || p.waits.firstRunOf.has(x.leaveTypeId) || ('working' in x && x.working?.firstYearAtOnce)) return false;
+      if (p.waits === null || cut.has(key) || lastDay === p.day || p.waits.firstRunOf.has(x.leaveTypeId) || firstYearAtOnce(x)) return false;
       return !p.waits.failedBefore.has(key) || state.madeUp.has(key);
     }).map(keyOf));
   };
@@ -610,27 +610,33 @@ async function readGroupsOf(ctx: SessionContext, employmentIds: string[], day: s
 
 /**
  * Daily Accrual for whoever left before the run's date and has no leave up to their last day yet: HR recorded the last day late, or
- * that night was missed. Asked as of that day, which is as far as they earned. After the first run only the last weeks are looked at.
- * The first one looks at everybody who left this year, as Generate Entitlement does.
+ * that night was missed. Asked as of that day, which is as far as they earned. Only last days since the schedule was turned on: whoever
+ * left before gets from it what Generate Entitlement gives them. After the first run only the weeks before the last one are looked at.
  */
-async function readLeavers(state: RunState, types: readonly ScheduledType[], firstRunOf: ReadonlySet<string>): Promise<Pick<DueQuestion, 'day' | 'typesOf' | 'employmentIds'>[]> {
+async function readLeavers(state: RunState, types: readonly ScheduledType[], past: PastRuns): Promise<Pick<DueQuestion, 'day' | 'typesOf' | 'employmentIds'>[]> {
   const { ctx, claim } = state;
   if (types.length === 0) return [];
-  const { day } = claim.slot, thisYear = newJoinersFrom(day), lately = addCalendarDays(day, -LOOK_BACK_DAYS);
+  const { day } = claim.slot, thisYear = newJoinersFrom(day);
+  /** The first last day of service this run looks at, for a group; null where the schedule is off for it. */
+  const lookedAtFrom = (type: ScheduledType, group: GenerationEmployeeGroup): string | null => {
+    const since = type.since[group], before = past.firstRunOf.has(type.id) ? null : (past.last.get(type.id)?.own.finished ?? null);
+    if (since === null) return null;
+    return before === null ? dayOf(since) : later(dayOf(since), addCalendarDays(dayOf(before), -LOOK_BACK_DAYS));
+  };
+  const earliest = types.flatMap((t) => [lookedAtFrom(t, 'existing'), lookedAtFrom(t, 'new_joiner')]).filter((from) => from !== null).sort()[0];
+  if (earliest === undefined) return [];
   const found = await withTenant(ctx, (tx) => tx.execute<{ id: string; hired_on: string; last_day: string; leave_type_id: string }>(sql`select e.id, e.hired_on::text as hired_on, e.terminated_on::text as last_day, t.id as leave_type_id
     from employment e cross join unnest(${uuidArrayParam(types.map((t) => t.id))}) as t(id)
-    where e.tenant_id = ${ctx.tenantId}::uuid and e.terminated_on < ${day}::date and e.terminated_on >= ${lately < thisYear ? lately : thisYear}::date
+    where e.tenant_id = ${ctx.tenantId}::uuid and e.terminated_on < ${day}::date and e.terminated_on >= ${earliest}::date
       and not exists (select 1 from leave_ledger l where l.tenant_id = e.tenant_id and l.employment_id = e.id and l.leave_type_id = t.id and l.entry_type = 'accrual' and l.effective_on >= e.terminated_on)
     order by e.terminated_on, e.id`));
   const typeOf = new Map(types.map((t) => [t.id, t]));
   const byDay = new Map<string, { typesOf: ByGroup<Set<string>>; employmentIds: Set<string> }>();
   for (const e of found) {
     const type = typeOf.get(e.leave_type_id)!;
-    const group = employeeGroupOf(e.hired_on, e.last_day), since = type.since[group];
-    // This year's by their own group's run. Last year's as their year end is made up, and only while the schedule was on.
-    const covered = e.last_day >= thisYear ? group === claim.group && (firstRunOf.has(type.id) || e.last_day >= lately)
-      : speaksForLastYear(type, claim) && since !== null && dayOf(since) <= e.last_day;
-    if (!covered) continue;
+    const group = employeeGroupOf(e.hired_on, e.last_day), from = lookedAtFrom(type, group);
+    // This year's by their own group's run. Last year's by the run that makes up their year end.
+    if (from === null || e.last_day < from || !(e.last_day >= thisYear ? group === claim.group : speaksForLastYear(type, claim))) continue;
     const at = byDay.get(e.last_day) ?? { typesOf: { existing: new Set(), new_joiner: new Set() }, employmentIds: new Set() };
     at.typesOf[group].add(type.id);
     at.employmentIds.add(e.id);
@@ -656,6 +662,8 @@ async function writeAccrual(state: RunState, asOf: string, due: Due): Promise<vo
   const types = [...new Set([...due.accrual].map((key) => pairOf(key).leaveTypeId))].sort();
   for (const id of types) await writeAll(state, new Set([...due.accrual].filter((key) => pairOf(key).leaveTypeId === id)), write);
 }
+/** The first part year of an Anniversary to Calendar type is given whole, not day by day. */
+const firstYearAtOnce = (x: Pick<EarnedAccrualPair, 'employmentId' | 'working'>): boolean => x.working?.firstYearAtOnce === true;
 /** The run appends one event of its own, with the counts. */
 const noSummary = (): void => undefined;
 
