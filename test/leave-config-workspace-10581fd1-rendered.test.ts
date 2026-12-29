@@ -28,6 +28,7 @@ import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { LEAVE_CONFIGURATION_RAIL_COOKIE } from '../lib/leave-configuration-tabs';
+import { storedDurationsFor } from '../lib/leave-durations';
 import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
@@ -325,7 +326,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   // ── A change, a refusal and a save hold still ────────────────────────────────────────────────────────────────────
   // The page itself scrolls on a phone; that case is measured in the browser test.
   for (const [width, height] of [[1280, 900], [768, 1024]] as const) {
-    await owner.db.update(s.leaveType).set({ minDaysPerApplication: null, maxConsecutiveDays: null, maxConsecutiveUnit: null }).where(eq(s.leaveType.id, study));
+    // With the durations "no minimum" stands for: a leave type that kept other ones says so in the card until its next save.
+    await owner.db.update(s.leaveType).set({ minDaysPerApplication: null, durations: storedDurationsFor(null), maxConsecutiveDays: null, maxConsecutiveUnit: null }).where(eq(s.leaveType.id, study));
     await page.setViewportSize({ width, height });
     await openStep('leaveApplicationRules');
     // The whole card with the room of a message under it is on the screen, so a refusal has nothing to bring into view.
