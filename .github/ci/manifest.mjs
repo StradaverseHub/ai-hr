@@ -6,6 +6,9 @@ import {V15_POSTGRES_PROFILE} from './postgres-evidence.mjs';
 export const CI_EXECUTION={workers:2,postgres:V15_POSTGRES_PROFILE,scheduling:DB_SCHEDULING};
 export const DB_BATCH_FILES=24;
 export const NODB_BATCH_FILES=256;
+/** Browser files per Vitest process. One process kept the pages and logs of every file until the end: with 91 files the WebKit
+ * runner was lost twice near the end (exit 137, gates 52613918687 and 52617693199). Every file still runs, on each engine. */
+export const BROWSER_BATCH_FILES=48;
 /** Database files that run alone in their own unit. Every file stays mandatory.
  * - The two browser files start their own web server and browser: two full gates on 17-18 Nov 2026 lost the runner of
  *   the 24-file unit holding them (44011466586, 44065545160).
