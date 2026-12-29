@@ -264,23 +264,25 @@ describe('who may run it, and as whom', () => {
    * security. The Group Chief's own admin grant is taken away, so only the seat can answer; a second group, with a member
    * the chief's seat does not cover, stands beside theirs. All of it is rolled back.
    */
-  const asInstalled = (run: (as: (viewer: string) => Promise<void>, tx: OwnerTx) => Promise<void>) => rolledBack(async (tx) => {
+  const asInstalled = (run: (as: (viewer: string) => Promise<void>, tx: OwnerTx) => Promise<void>, ordinaryOwner = true) => rolledBack(async (tx) => {
     const chief = person('FX006');
     await tx.execute(sql`set local session_replication_role = replica`);
     await tx.delete(s.roleAssignment).where(eq(s.roleAssignment.appUserId, chief.userId));
     const [other] = await tx.insert(s.calibrationGroup).values({ tenantId: here.b.tenantId, name: 'Fictional Other Panel', createdBy: chief.userId }).returning({ id: s.calibrationGroup.id });
     await tx.insert(s.calibrationGroupMember).values({ tenantId: here.b.tenantId, groupId: other.id, employmentId: person('FX001').employmentId, source: 'person', validFrom: '2020-01-01', createdBy: chief.userId });
     await tx.execute(sql`set local session_replication_role = origin`);
-    const [{ exists }] = await tx.execute<{ exists: boolean }>(sql`select exists(select 1 from pg_roles where rolname = 'ai_hr_owner') as exists`);
-    if (!exists) await tx.execute(sql`CREATE ROLE ai_hr_owner NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-    await tx.execute(sql`GRANT USAGE, CREATE ON SCHEMA public, app TO ai_hr_owner`);
-    // Every table and every app function goes to the owner role, so nothing is answered by a superuser's rights.
-    await tx.execute(sql.raw(`DO $do$ DECLARE r record; BEGIN
+    if (ordinaryOwner) {
+      const [{ exists }] = await tx.execute<{ exists: boolean }>(sql`select exists(select 1 from pg_roles where rolname = 'ai_hr_owner') as exists`);
+      if (!exists) await tx.execute(sql`CREATE ROLE ai_hr_owner NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      await tx.execute(sql`GRANT USAGE, CREATE ON SCHEMA public, app TO ai_hr_owner`);
+      // Every table and every app function goes to the owner role, so nothing is answered by a superuser's rights.
+      await tx.execute(sql.raw(`DO $do$ DECLARE r record; BEGIN
       FOR r IN SELECT c.oid::regclass AS t FROM pg_class c WHERE c.relnamespace IN ('public'::regnamespace, 'app'::regnamespace) AND c.relkind IN ('r', 'p') LOOP EXECUTE format('ALTER TABLE %s OWNER TO ai_hr_owner', r.t); END LOOP;
       FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prokind = 'f' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO ai_hr_owner', r.f); END LOOP;
     END $do$`));
-    const [owns] = await tx.execute<{ owner: string; super: boolean; bypass: boolean }>(sql`select r.rolname as owner, r.rolsuper as super, r.rolbypassrls as bypass from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_seat_people()'::regprocedure`);
-    expect(owns).toEqual({ owner: 'ai_hr_owner', super: false, bypass: false });
+      const [owns] = await tx.execute<{ owner: string; super: boolean; bypass: boolean }>(sql`select r.rolname as owner, r.rolsuper as super, r.rolbypassrls as bypass from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_seat_people()'::regprocedure`);
+      expect(owns).toEqual({ owner: 'ai_hr_owner', super: false, bypass: false });
+    }
     await run(async (viewer) => {
       const who = person(viewer);
       await tx.execute(sql`RESET ROLE`);
@@ -330,6 +332,30 @@ describe('who may run it, and as whom', () => {
       expect(await read()).toEqual({ groups: [], members: [] });
       expect(await answered(tx)).toEqual([]);
     });
+  });
+
+  /** Where the owner passes row security nothing hides the chief’s own past employment from the function: only login_blocked does. */
+  it('closes the group to a chief who may no longer sign in, where the functions’ owner passes row security', async () => {
+    await asInstalled(async (as, tx) => {
+      const [fn] = await tx.execute<{ passes: boolean }>(sql`select r.rolsuper or r.rolbypassrls as passes from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_chief_group_ids()'::regprocedure`);
+      expect(fn.passes).toBe(true);
+      const groups = async () => (await tx.select({ name: s.calibrationGroup.name }).from(s.calibrationGroup)).map((r) => r.name);
+      const chief = eq(s.employment.id, person('FX006').employmentId);
+      for (const gone of [{ resignationDate: '2020-01-01' }, { lastWorkingDate: '2020-01-01' }, { blacklistedAt: sql`now()` }]) {
+        await as('FX006');
+        expect(await groups()).toEqual(['Fictional Leaders Panel']);
+        await tx.execute(sql`RESET ROLE`);
+        await tx.execute(sql`set local session_replication_role = replica`);
+        await tx.update(s.employment).set(gone).where(chief);
+        await tx.execute(sql`set local session_replication_role = origin`);
+        await as('FX006');
+        expect(await groups(), Object.keys(gone)[0]).toEqual([]);
+        await tx.execute(sql`RESET ROLE`);
+        await tx.execute(sql`set local session_replication_role = replica`);
+        await tx.update(s.employment).set({ resignationDate: null, lastWorkingDate: null, blacklistedAt: null }).where(chief);
+        await tx.execute(sql`set local session_replication_role = origin`);
+      }
+    }, false);
   });
 
   it('reads a Group Chief’s group and members only as far as the function lists them', async () => {
