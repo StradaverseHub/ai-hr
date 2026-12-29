@@ -2,17 +2,18 @@
  * ba72bef2 (D3) — WHO APPROVES A LEAVE TYPE'S APPLICATIONS NOW, AND WHO WOULD AFTER A CHOICE, company by company. The leave type's
  * screen asks it when an administrator saves a new choice, and asks HR to confirm when anything would change.
  *
- * It decides nothing of its own. The assignments are ranked by `decideApproval`, the matcher a request goes through, or, on an
- * account that moved to priority rules, taken in their priority order; the chosen workflow comes first through
- * `leaveWorkflowCoversEmployee`, as in core/leave.ts.
+ * It decides nothing of its own. The workflows are taken in the order of their list (board 86f2a191); in an account that is not
+ * converted to it yet, the assignments are ranked by `decideApproval`, the matcher a request goes through, or taken in the order of
+ * the priority rules. The chosen workflow comes first, for whom it covers, as in core/leave.ts.
  *
  * BY COMPANY AND WORKFLOW, NEVER BY EMPLOYEE. An assignment can be limited to a department, a job grade, a number of days. For one
  * company this answers with every workflow its employees could follow: each assignment is asked with exactly its own conditions, on
  * the days around every limit, and a request that fits no assignment is asked too. An assignment another one always beats never
  * wins that question, so it is not listed. Two answers are the same when their steps and their CC people are the same, whatever
- * the workflows are called.
+ * the workflows are called. In the ordered list the workflows of a company count down to the first one for everyone; a chosen
+ * workflow with conditions leaves the list to the employees it does not cover, so both are answers.
  *
- * READ COST. One read-only snapshot, no lock, seven statements at most, whatever the number of companies, employees or
+ * READ COST. One read-only snapshot, no lock, eight statements at most, whatever the number of companies, employees, workflows or
  * assignments.
  */
 import { asc, eq, isNull } from 'drizzle-orm';
@@ -28,10 +29,12 @@ import {
   type ApprovalMatchAttrs,
   type ApprovalRuleSet,
 } from './leave-approval-policy';
-import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
+import { leaveWorkflowIsForEveryone, leaveWorkflowNamesCompany } from '../lib/leave-workflow-order';
+import { leaveApprovalRulesActiveTx, leaveWorkflowOrderInUseTx } from './leave-approval-cutover';
 import { readCurrentLeaveRulesTx, type LeaveApprovalRuleRow } from './leave-approval-rules';
 import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveTypeRecordsOtherTypes } from './leave-type-workflow';
 import { leaveWorkflowCoversEmployee } from './leave-workflow-coverage';
+import { readOrderedLeaveWorkflowsTx, type OrderedLeaveWorkflow } from './leave-workflow-order';
 
 /** One way a company's applications can be approved: the workflow's name, or null where the steps come from an assignment of its
  *  own or from the built-in steps; the steps; and the people copied. */
@@ -94,6 +97,21 @@ function priorityRuleOutcomes(rules: readonly LeaveApprovalRuleRow[], workflows:
   return distinct([...out, everyoneElse(workflows)]);
 }
 
+/** The same for an account whose workflows are one ordered list: the workflows for the company, down to the first for everyone. A
+ *  chosen one comes first; when it has conditions, the employees it does not cover still follow the list. */
+function listedOutcomes(ordered: readonly OrderedLeaveWorkflow[], workflows: ReadonlyMap<string, Workflow>, companyId: string, choice: Workflow | null): LeaveWorkflowOutcome[] {
+  const builtIn: LeaveWorkflowOutcome = { workflow: null, levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN], cc: [] };
+  const own = choice ? ordered.filter((w) => w.id === choice.id) : [];
+  const out: LeaveWorkflowOutcome[] = [];
+  for (const listed of [...own, ...ordered]) {
+    if (!leaveWorkflowNamesCompany(listed, companyId)) continue;
+    const workflow = workflows.get(listed.id);
+    out.push(workflow && workflow.levels.length > 0 ? outcomeOf(workflow) : builtIn);
+    if (leaveWorkflowIsForEveryone(listed.eligibility)) return distinct(out);
+  }
+  return distinct([...out, builtIn]);
+}
+
 /**
  * What choosing `approvalTemplateId` (null: no choice) for the leave type would change. Refused exactly as saving it would be, for
  * an administrator who may not choose and for anything that is not an available workflow of this account. Null: no such leave type.
@@ -130,9 +148,10 @@ async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string
 
   const companies = await tx.select({ id: company.id, name: company.legalName }).from(company)
     .where(isNull(company.archivedAt)).orderBy(asc(company.legalName), asc(company.id));
-  const converted = await leaveApprovalRulesActiveTx(tx);
+  const ordered = (await leaveWorkflowOrderInUseTx(tx)) ? await readOrderedLeaveWorkflowsTx(tx) : null;
+  const converted = ordered === null && (await leaveApprovalRulesActiveTx(tx));
   const priorityRules = converted ? await readCurrentLeaveRulesTx(tx, { leaveTypeId: p.leaveTypeId }) : [];
-  const set = converted ? null : await loadApprovalRuleSet(tx);
+  const set = ordered !== null || converted ? null : await loadApprovalRuleSet(tx);
 
   // An Emergency Leave application is recorded as leave of other types, each approved as its own type (core/leave.ts), so a choice
   // on Emergency Leave itself changes nobody's approver.
@@ -140,9 +159,10 @@ async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string
 
   const changed: LeaveTypeWorkflowChange['changed'] = [];
   for (const { id, name } of companies) {
-    const assigned = set ? assignmentOutcomes(set, workflows, id, p.leaveTypeId) : priorityRuleOutcomes(priorityRules, workflows, id);
-    // A workflow that covers the company is what all its employees follow; one that does not leaves the assignments.
-    const outcomes = (choice: Workflow | null) => (choice && leaveWorkflowCoversEmployee(choice, { companyId: id }) ? [outcomeOf(choice)] : assigned);
+    const assigned = ordered ? null : set ? assignmentOutcomes(set, workflows, id, p.leaveTypeId) : priorityRuleOutcomes(priorityRules, workflows, id);
+    // Without the list a chosen workflow is what all employees follow.
+    const outcomes = (choice: Workflow | null) => (assigned === null ? listedOutcomes(ordered!, workflows, id, choice)
+      : choice && leaveWorkflowCoversEmployee(choice, { companyId: id }) ? [outcomeOf(choice)] : assigned);
     const now = outcomes(current);
     const after = outcomes(next);
     if (setKey(now) !== setKey(after)) changed.push({ companyId: id, company: name, now, after });

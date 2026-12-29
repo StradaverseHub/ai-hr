@@ -54,7 +54,7 @@ import {
 } from '../lib/leave-approval-rules';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
-import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
+import { leaveApprovalRulesActiveTx, refuseBesideWorkflowOrderTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import {
   LEAVE_APPROVAL_FALLBACK_CHAIN,
@@ -178,7 +178,7 @@ export function firstFittingLeaveRule<R extends Pick<LeaveApprovalRuleRow, 'line
 
 /** The day the requester's criteria are read at: today, clamped into their employment (a leaver's last day, a future
  *  joiner's first), so a request for someone not employed today still finds the rule of their own assignment. */
-function subjectAsOf(today: string, hiredOn: string | null, terminatedOn: string | null): string {
+export function subjectAsOf(today: string, hiredOn: string | null, terminatedOn: string | null): string {
   if (hiredOn && hiredOn > today) return hiredOn;
   if (terminatedOn && terminatedOn < today) return terminatedOn;
   return today;
@@ -305,6 +305,7 @@ export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveType
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':leave-approval-rules:' + leaveTypeId},0))`);
+    await refuseBesideWorkflowOrderTx(tx);
     if (!(await leaveApprovalRulesActiveTx(tx))) throw new LeaveRuleError('notConverted', 'Convert the current assignments before editing rules here.');
     const [type] = await tx.select({ id: leaveType.id }).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
     if (!type) throw new LeaveRuleError('invalid', 'The leave type is missing or outside your access.');
@@ -429,6 +430,8 @@ export async function convertLeaveApprovalRules(ctx: SessionContext, p: { apply:
     return await withTenant(ctx, async (tx) => {
       await tx.execute(sql`select app.access_configuration_write_lock()`);
       await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      // 86f2a191 — an ordered list has taken over: this conversion would switch off rows the previous build still reads.
+      await refuseBesideWorkflowOrderTx(tx);
       if (await leaveApprovalRulesActiveTx(tx)) throw new LeaveRuleError('invalid', 'The assignments were already converted.');
       const companies = await tx.select({ id: company.id }).from(company);
       // Who may convert is row security's answer (8990's cutover insert needs an administrator of every company). Ask it
