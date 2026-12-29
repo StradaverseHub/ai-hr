@@ -2,7 +2,6 @@
  *  panel whose address is its state, and every sentence the panel can say. The server parts are the real ones, in the real
  *  wording of all six languages; the data is written here. Fictional people. */
 import type { ComponentProps, ReactNode } from 'react';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, createTranslator } from 'next-intl';
@@ -22,10 +21,18 @@ import { locales, type Locale } from '../i18n/config';
 import type { HistoryEntry, TakenNote } from '../lib/leave-history-view';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { parseKeysetPageQuery } from '../lib/pagination';
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import viMessages from '../messages/vi.json';
+import zh from '../messages/zh.json';
 import type { LeaveHistoryLine, LeaveHistoryMember } from '../packs/leave/service';
 import { resolveServerTree } from './helpers/server-tree';
 
-const catalogues = Object.fromEntries(locales.map((locale) => [locale, fillOrganisationCatalog(JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8')) as Record<string, unknown>, ORGANISATION_NAME_DEFAULTS[locale])])) as Record<Locale, Record<string, unknown>>;
+// Imported, not read from the disk: in jsdom import.meta.url is not the address of a file.
+const RAW: Record<Locale, Record<string, unknown>> = { en, ms, ta, th, vi: viMessages, zh };
+const catalogues = Object.fromEntries(locales.map((locale) => [locale, fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale])])) as Record<Locale, Record<string, unknown>>;
 const speak = (locale: Locale) => { state.locale = locale; state.messages = catalogues[locale]; };
 beforeEach(() => { state.push.mockClear(); speak('en'); });
 afterEach(cleanup);
