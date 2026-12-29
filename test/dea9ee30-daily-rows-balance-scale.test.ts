@@ -41,10 +41,11 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
 import LeaveDetailsPage from '../app/leave/details/page';
-import { leaveBalancesSummary } from '../core/analytics';
+import { analyticsDashboard, leaveBalancesSummary, leaveUtilisation } from '../core/analytics';
 import { accrueEarnedLeave } from '../core/leave';
 import { leaveBalances } from '../core/read';
 import { withTenant, type SessionContext } from '../db/client';
+import { parsePageQuery } from '../lib/pagination';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
@@ -61,13 +62,13 @@ const figures: Record<string, Record<string, Figure>> = { month: {}, day: {} };
 const print = (label: string, more: Record<string, unknown>) => console.log('DAILY_ROWS ' + JSON.stringify({ label, ...more }));
 
 /** Three years of accrual rows in the order a run writes them: a day, then everybody. */
-async function rows(step: 'month' | 'day'): Promise<number> {
+async function rows(step: 'month' | 'day', from = FROM): Promise<number> {
   await owner.client.begin(async (tx) => {
     // A read fixture in bulk: the per-row triggers and keys have nothing to say about it.
     await tx`set local session_replication_role = replica`;
     await tx`delete from leave_ledger where tenant_id = ${b.tenantId}::uuid and leave_type_id = ${daily}::uuid and entry_type = 'accrual'`;
     await tx.unsafe(`insert into leave_ledger (tenant_id, employment_id, leave_type_id, entry_type, days, effective_on, created_at)
-      select e.tenant_id, e.id, '${daily}'::uuid, 'accrual', ${step === 'day' ? '0.1' : '3.04'}, made.at::date, made.at from generate_series('${FROM}'::timestamptz, '${TODAY}'::timestamptz, interval '1 ${step}') made(at)
+      select e.tenant_id, e.id, '${daily}'::uuid, 'accrual', ${step === 'day' ? '0.1' : '3.04'}, made.at::date, made.at from generate_series('${from}'::timestamptz, '${TODAY}'::timestamptz, interval '1 ${step}') made(at)
         cross join employment e where e.tenant_id = '${b.tenantId}'::uuid order by made.at, e.id`);
   });
   await owner.client.unsafe('vacuum (analyze) public.leave_ledger');
@@ -139,11 +140,66 @@ async function lookUp(): Promise<{ ms: number; node: string }> {
   return { ms: plan['Execution Time'], node: JSON.stringify(plan.Plan).includes('Seq Scan') ? 'whole ledger' : 'index' };
 }
 
+/** TEMPORARY (the read of everybody is over its budget): what it is made of, and what other ways of asking the same cost. */
+async function wholeLedger(rowsOf: string, ways = true) {
+  const tell = async (label: string, work: () => Promise<Record<string, unknown>>) => {
+    try { print(`whole ledger: ${label}`, { rows: rowsOf, ...(await work()) }); } catch (error) { print(`whole ledger: ${label}`, { rows: rowsOf, error: String(error).slice(0, 300) }); }
+  };
+  const top = (statements: Parameters<typeof explainStatements>[0], n: number) => explainStatements(statements, 14).then((all) =>
+    all.filter((e) => e.executionMs !== null).sort((x, y) => y.executionMs! - x.executionMs!).slice(0, n).map((e) => ({ ms: e.executionMs, jitMs: e.jitMs, sql: e.sql.slice(0, 160), hotspots: e.hotspots })));
+  const timed = async (work: () => Promise<unknown>) => { const seen = await observeStatements(work); return { ms: Math.round(seen.ms), slowest: await top(seen.statements, 2) }; };
+  await tell('leave balances, as asked today', () => timed(() => leaveBalancesSummary(hr, undefined)));
+  if (!ways) return;
+  await tell('leave used and granted, as asked today', () => timed(() => leaveUtilisation(hr, undefined)));
+  const pages = parsePageQuery({});
+  await tell('the whole Analytics page', async () => {
+    const seen = await observeStatements(() => analyticsDashboard(hr, undefined, { from: '2026-01-01', to: TODAY, year: 2026, filters: {}, pages: { hires: pages, terms: pages, changeJobs: pages, carryForward: pages } }));
+    return { ms: Math.round(seen.ms), statements: seen.statements.length };
+  });
+  await tell('the scheduler, 3,000 employees', () => timed(() =>
+    accrueEarnedLeave({ tenantId: b.tenantId, roles: ['hr_admin'], entitlementsExempt: 'sweeps' }, { asOf: TODAY, leaveTypeIds: [daily], employmentIds: [...fixture.activeEmploymentIds], dryRun: true, prePass: true })));
+  const joined = 'select t.name, coalesce(sum(l.days), 0) from leave_ledger l join leave_type t on t.id = l.leave_type_id join employment e on e.id = l.employment_id group by t.name order by t.name';
+  const grouped = `select t.name, coalesce(sum(l.days), 0) from (select employment_id, leave_type_id, sum(days) as days from leave_ledger group by employment_id, leave_type_id) l
+    join leave_type t on t.id = l.leave_type_id join employment e on e.id = l.employment_id group by t.name order by t.name`;
+  type Plan = { 'Execution Time': number; Plan: { 'Shared Hit Blocks': number; 'Shared Read Blocks': number } };
+  const nodesOf = (n: Record<string, unknown>): string[] => [`${n['Node Type']} ${n['Relation Name'] ?? n['Index Name'] ?? ''} ${n['Actual Rows']}x${n['Actual Loops']} ${Math.round(Number(n['Actual Total Time']))}ms`, ...((n.Plans as Record<string, unknown>[] | undefined) ?? []).flatMap(nodesOf)];
+  const said = (plan: Plan) => ({ ms: Math.round(plan['Execution Time']), blocks: plan.Plan['Shared Hit Blocks'] + plan.Plan['Shared Read Blocks'], nodes: nodesOf(plan.Plan as never) });
+  const asHr = (text: string) => withTenant(hr, async (tx) => {
+    await tx.execute(sql`set local jit = off`);
+    const [row] = await tx.execute<{ 'QUERY PLAN': Plan[] }>(sql.raw(`explain (analyze, buffers, format json) ${text}`));
+    return said(row['QUERY PLAN'][0]);
+  });
+  const each = async (what: string) => {
+    await tell(`${what}, joined first`, () => asHr(joined));
+    await tell(`${what}, added up for each employee first`, () => asHr(grouped));
+  };
+  await each('without jit');
+  await tell('without row security, added up first', async () => {
+    const [row] = await owner.client.unsafe(`explain (analyze, buffers, format json) ${grouped}`) as unknown as { 'QUERY PLAN': Plan[] }[];
+    return said(row['QUERY PLAN'][0]);
+  });
+  const [{ qual }] = await owner.client<{ qual: string }[]>`select qual from pg_policies where schemaname = 'public' and tablename = 'leave_ledger' and policyname = 'leave_ledger_rls'`;
+  const rule = (using: string) => owner.client.unsafe(`alter policy leave_ledger_rls on public.leave_ledger using (${using})`);
+  print('whole ledger: the rule', { qual });
+  await owner.client.unsafe('create index test_cover_idx on public.leave_ledger (tenant_id, employment_id, leave_type_id) include (days, stage_id)');
+  await owner.client.unsafe('vacuum (analyze) public.leave_ledger');
+  try {
+    await each('with an index that holds the days');
+    await rule(qual.replace('app.current_tenant_id()', '(select app.current_tenant_id())'));
+    await each('with that index and the tenant asked once');
+  } finally {
+    await rule(qual);
+    await owner.client.unsafe('drop index public.test_cover_idx');
+  }
+}
+
 it('three years of daily rows for 3,000 employees: every balance read stays inside its budget', async () => {
   expect(await rows('month')).toBeGreaterThan(100_000);
   await measure('month');
   await everybody('month');
   print('look-up by application', { rows: 'month', ...(await lookUp()) });
+  await wholeLedger('month');
+  for (const [label, from] of [['30 days', '2026-11-29'], ['90 days', '2026-09-30'], ['one year', '2025-12-29']] as const) { await rows('day', from); await wholeLedger(label, false); }
 
   const total = await rows('day');
   expect(total).toBeGreaterThanOrEqual(3000 * DAYS);
@@ -157,6 +213,8 @@ it('three years of daily rows for 3,000 employees: every balance read stays insi
   } finally {
     await owner.client.unsafe('drop index public.test_source_request_idx');
   }
+
+  await wholeLedger('three years');
 
   // Three years at 0.1 a day, less the two days taken.
   expect((await leaveBalances(employee, emp)).find((x) => x.leaveTypeId === daily)?.balance).toBeCloseTo(DAYS * 0.1 - 2, 2);
