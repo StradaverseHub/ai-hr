@@ -113,6 +113,12 @@ it('the leave type, an employee\'s details for HR, and the employee\'s own leave
       const full = card.getByTestId('automatic-scheduler-to-full');
       expect.soft(await full.innerText()).toBe(words.admin.leaveTypeSchedule.dailyToFull.replace(/<[^>]*>/g, ''));
       await picture('daily-card', full, card);
+      // The section on its own, in a window that holds all of it.
+      const size = page.viewportSize()!;
+      await page.setViewportSize({ width: size.width, height: 2_400 });
+      await page.waitForTimeout(300);
+      await card.screenshot({ path: join(evidence, `dea9ee30-daily-card-whole-${where}.png`), animations: 'disabled' });
+      await page.setViewportSize(size);
 
       // ── An employee's Annual Leave, for HR ─────────────────────────────────────────────────────────────────────────
       const line = page.getByTestId('leave-details-earned-vs-credited');
