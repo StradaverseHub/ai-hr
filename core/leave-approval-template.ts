@@ -44,8 +44,7 @@ import {
   cleanTemplate,
   isUniqueViolation,
   listApprovalTemplatesTx,
-  templateFromRow,
-  templateSelection,
+  readApprovalTemplateTx,
   type ApprovalTemplate,
   type ApprovalTemplateInput,
 } from './leave-approval-template-fields';
@@ -57,10 +56,7 @@ type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
 /** d2736b4c — one template, for the View and Edit pages. Null when it does not exist in this tenant. */
 export async function getApprovalTemplate(ctx: SessionContext, id: string): Promise<ApprovalTemplate | null> {
-  return withTenant(ctx, async (tx) => {
-    const [row] = await tx.select(templateSelection).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.id, id)).limit(1);
-    return row ? templateFromRow(row) : null;
-  });
+  return withTenant(ctx, (tx) => readApprovalTemplateTx(tx, id));
 }
 
 /** SQL predicate isolating a template ASSIGNMENT row: the org-chart dims stay wildcard, while the dims the
@@ -357,10 +353,10 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
         .from(leaveApprovalPolicy)
         .where(and(eq(leaveApprovalPolicy.templateId, id), eq(leaveApprovalPolicy.active, true)));
       if (Number(ref?.n ?? 0) > 0 || (await templateUsedByCurrentRuleTx(tx, id))) {
-        throw new Error('Reassign the leave types using this template before deactivating it');
+        throw new Error('Reassign the leave types using this template before archiving it');
       }
       // d2736b4c — the organisation default is used by every leave type no rule covers, so it is in use too.
-      await refuseTenantDefaultTx(tx, id, 'Choose another organisation default before making this template inactive');
+      await refuseTenantDefaultTx(tx, id, 'Choose another organisation default before archiving this template');
     }
     await tx
       .update(leaveApprovalTemplate)

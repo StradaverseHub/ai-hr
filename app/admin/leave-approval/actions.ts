@@ -25,6 +25,7 @@ import {
   updateApprovalTemplate,
 } from '@/core/leave-approval-template';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
+import { LeaveWorkflowOrderInUseError } from '@/core/leave-approval-cutover';
 import { choosingLeaveTypeWords } from '../leave-config/approval-chains/page-data';
 
 // 0d147b78: the approval editor now lives on the Approval Workflow tab of Leave Settings; post-action
@@ -106,7 +107,7 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
       : await createApprovalTemplate(s, input);
     return { ok: true, id: saved.id, name: saved.name, created: !templateId };
   } catch (e) {
-    if (e instanceof ApprovalTemplateRefusedError) return { ok: false, error: e.message };
+    if (e instanceof ApprovalTemplateRefusedError || e instanceof LeaveWorkflowOrderInUseError) return { ok: false, error: e.message };
     console.error('saveApprovalTemplateAction — unexpected failure while saving an approval template:', e);
     const t = await getTranslations('leaveApproval');
     return { ok: false, error: t('templateSaveFailed') };
@@ -137,7 +138,7 @@ export async function setApprovalTemplateActiveAction(formData: FormData) {
   } catch (e) {
     redirect(`${PAGE}?error=${encodeURIComponent(await templateRefusal(e))}`);
   }
-  redirect(`${PAGE}?toast=${encodeURIComponent(active ? 'Template activated' : 'Template deactivated')}`);
+  redirect(`${PAGE}?toast=${encodeURIComponent(active ? 'Template restored' : 'Template archived')}`);
 }
 
 /** Delete a template (only when nothing references it). */

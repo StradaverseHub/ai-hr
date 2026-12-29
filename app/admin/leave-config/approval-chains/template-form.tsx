@@ -7,6 +7,8 @@ import { typeHelpCls, typeLabelCls } from '@/components/ui/section-card';
 import type { EmployeeSearchFieldLabels } from '@/components/employee-search-field';
 import type { ApprovalLevel } from '@/lib/leave-approval-kinds';
 import type { LeaveCcSource } from '@/lib/leave-approval-cc';
+import type { LeaveWorkflowValue } from '@/core/leave-workflow-values';
+import { LEAVE_WORKFLOW_CODE_MAX, leaveWorkflowCodeFits, type LeaveWorkflowEligibility } from '@/lib/leave-workflow-order';
 import type { SaveTemplateResult } from '../../leave-approval/template-manager';
 import { TemplateCcEditor } from './cc-editor';
 import { ApprovalLevelCards } from './level-cards';
@@ -14,13 +16,18 @@ import { draftsFromLevels, levelIssue, levelsFromDrafts, tooManySteps, type Leve
 import { TemplatePreviewPanel, previewChecks, type PreviewAction } from './template-preview';
 import { usePeople, type ChosenPerson, type SearchPeople } from './people';
 import type { ApprovalCcLabels, ApprovalLevelLabels, ApprovalPreviewLabels } from './labels';
+import type { saveLeaveWorkflowAction } from './actions';
 import { approvalTemplatesRoot } from './navigation';
+import { WhoItAppliesTo, reachDraftOf, reachOf, useReach, type ReachActions, type ReachDraft } from './who-it-applies-to';
 
 /**
  * d2736b4c — Add / Edit / Copy approval template, as a full page with the numbered sections of the
  * Attendance workflow form (app/admin/attendance/approval-workflow/workflow-form.tsx), minus "Who it applies
  * to" (that belongs to the leave type's rules). Saving goes through the ONE template save action the old
  * drawer used, so a refusal reads the same and authorization is unchanged.
+ *
+ * 86f2a191 — in an account whose ordered list decides (`ordered`), the same form also has the workflow's code and Who it applies to,
+ * the preview and the save notes are one section, and it is saved by the list's own action.
  */
 export type TemplateFormLabels = {
   sections: string;
@@ -50,8 +57,27 @@ export type TemplateFormLabels = {
 
 /** What the page hands in: a stored template, or the starting point of a new one. */
 type InitialTemplate = { name: string; description: string; levels: ApprovalLevel[]; cc: LeaveCcSource[] };
+/** 86f2a191 — what a workflow of the ordered list has besides. */
+export type OrderedWorkflowForm = {
+  code: string;
+  reach: { allCompanies: boolean; companyIds: string[]; eligibility: LeaveWorkflowEligibility };
+  /** The names of its companies and of its eligibility values, by `field:value`. */
+  companies: { id: string; name: string }[];
+  names: Record<string, LeaveWorkflowValue>;
+  /** This administrator looks after every company, so All companies may be chosen. */
+  everyCompany: boolean;
+  /** A copy can open with other companies than the values were chosen for. */
+  checkFirst: boolean;
+  labels: { code: string; codeHelp: string; codeWrong: string; who: string; whoHelp: string };
+  save: typeof saveLeaveWorkflowAction;
+  actions: ReachActions;
+};
+const EVERYBODY = { allCompanies: true, companyIds: [], eligibility: {} };
+const NO_NAMES: OrderedWorkflowForm['names'] = {};
+const NO_COMPANIES: OrderedWorkflowForm['companies'] = [];
+const nothingToCheck: ReachActions['check'] = async () => ({ ok: true, value: [] });
 /** fda51b37 — the levels are edited as cards (level-draft.ts), which may be incomplete until they are saved. */
-type FormState = { name: string; description: string; drafts: LevelDraft[]; cc: LeaveCcSource[] };
+type FormState = { name: string; description: string; drafts: LevelDraft[]; cc: LeaveCcSource[]; code: string; reach: ReachDraft };
 
 function FormSection({ id, number, title, help, children }: { id: string; number: number; title: string; help?: ReactNode; children: ReactNode }) {
   return (
@@ -112,6 +138,7 @@ export function ApprovalTemplateForm({
   saveAction,
   previewAction,
   searchAction,
+  ordered,
 }: {
   templateId: string | null;
   initial: InitialTemplate;
@@ -125,10 +152,11 @@ export function ApprovalTemplateForm({
   saveAction: (fd: FormData) => Promise<SaveTemplateResult>;
   previewAction: PreviewAction;
   searchAction: SearchPeople;
+  ordered?: OrderedWorkflowForm;
 }) {
   const router = useRouter();
   const people = usePeople(chosenPeople);
-  const [opened] = useState<FormState>(() => ({ name: initial.name, description: initial.description, drafts: draftsFromLevels(initial.levels), cc: initial.cc }));
+  const [opened] = useState<FormState>(() => ({ name: initial.name, description: initial.description, drafts: draftsFromLevels(initial.levels), cc: initial.cc, code: ordered?.code ?? '', reach: reachDraftOf(ordered?.reach ?? EVERYBODY) }));
   const [form, setForm] = useState<FormState>(opened);
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
@@ -136,7 +164,9 @@ export function ApprovalTemplateForm({
   const inFlight = useRef(false);
   const dirty = key(form) !== key(opened);
   const levels = levelsFromDrafts(form.drafts);
-  const canSave = form.name.trim() !== '' && form.drafts.length > 0 && !form.drafts.some(levelIssue) && tooManySteps(form.drafts) === null;
+  const reach = useReach(form.reach, ordered?.names ?? NO_NAMES, ordered?.companies ?? NO_COMPANIES, ordered?.actions.check ?? nothingToCheck, ordered?.checkFirst ?? false);
+  const codeFits = !ordered || leaveWorkflowCodeFits(form.code);
+  const canSave = form.name.trim() !== '' && codeFits && reach.ready && form.drafts.length > 0 && !form.drafts.some(levelIssue) && tooManySteps(form.drafts) === null;
   useEffect(() => { if (savedTo) router.push(savedTo); }, [savedTo, router]);
 
   const save = () => {
@@ -145,6 +175,15 @@ export function ApprovalTemplateForm({
     start(async () => {
       try {
         setError('');
+        if (ordered) {
+          const result = await ordered.save(templateId, { code: form.code, name: form.name, description: form.description, levels, cc: form.cc, ...reachOf(form.reach) });
+          if (result.ok) setSavedTo(`${approvalTemplatesRoot}/${result.id}?notice=${result.created ? 'added' : 'saved'}`);
+          else {
+            setError(result.error);
+            if (result.foreign) reach.mark(result.foreign);
+          }
+          return;
+        }
         const fd = new FormData();
         if (templateId) fd.set('templateId', templateId);
         fd.set('name', form.name);
@@ -164,12 +203,19 @@ export function ApprovalTemplateForm({
 
   const sections = [
     { id: 'template-details', title: labels.details },
+    ...(ordered ? [{ id: 'template-who', title: ordered.labels.who }] : []),
     { id: 'template-levels', title: labels.levels, count: String(form.drafts.length) },
     { id: 'template-cc', title: labels.cc, count: String(form.cc.length) },
     { id: 'template-preview', title: labels.preview },
-    { id: 'template-save', title: labels.save },
+    ...(ordered ? [] : [{ id: 'template-save', title: labels.save }]),
   ];
   const number = (id: string) => sections.findIndex((x) => x.id === id) + 1;
+  const saveNotes = (
+    <>
+      {labels.affected && <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{labels.affected}</p>}
+      {labels.defaultNote && <p role="note" className="text-sm text-muted-foreground">{labels.defaultNote}</p>}
+    </>
+  );
 
   return (
     <form id="leave-approval-template-form" className="space-y-5" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -179,17 +225,37 @@ export function ApprovalTemplateForm({
           <SectionIndex label={labels.sections} sections={sections} />
           <div className="min-w-0 space-y-5">
             <FormSection id="template-details" number={number('template-details')} title={labels.details} help={labels.detailsHelp}>
-              <label className="block">
-                <span className={typeLabelCls}>{labels.name}</span>
-                <input name="name" required maxLength={120} className={inputCls} value={form.name} placeholder={labels.namePlaceholder}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-              </label>
+              <div className={ordered ? 'grid items-start gap-4 sm:grid-cols-2' : 'contents'}>
+                {ordered && (
+                  <label className="block">
+                    <span className={typeLabelCls}>{ordered.labels.code}<span aria-hidden="true"> *</span></span>
+                    <input name="code" required maxLength={LEAVE_WORKFLOW_CODE_MAX} autoComplete="off" spellCheck={false} className={inputCls} value={form.code}
+                      aria-invalid={!codeFits || undefined} aria-describedby="template-code-help" onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
+                    <span id="template-code-help" className={`mt-1 block ${codeFits || !form.code.trim() ? typeHelpCls : 'text-xs text-destructive'}`}>{codeFits || !form.code.trim() ? ordered.labels.codeHelp : ordered.labels.codeWrong}</span>
+                  </label>
+                )}
+                <label className="block">
+                  <span className={typeLabelCls}>{labels.name}{ordered && <span aria-hidden="true"> *</span>}</span>
+                  <input name="name" required maxLength={120} className={inputCls} value={form.name} placeholder={labels.namePlaceholder}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+                </label>
+              </div>
               <label className="block">
                 <span className={typeLabelCls}>{labels.description}</span>
-                <textarea name="description" maxLength={1000} className={inputCls} value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+                {ordered ? (
+                  <input name="description" maxLength={1000} className={inputCls} value={form.description}
+                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+                ) : (
+                  <textarea name="description" maxLength={1000} className={inputCls} value={form.description}
+                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+                )}
               </label>
             </FormSection>
+            {ordered && (
+              <FormSection id="template-who" number={number('template-who')} title={ordered.labels.who} help={ordered.labels.whoHelp}>
+                <WhoItAppliesTo draft={form.reach} onChange={(next) => setForm((f) => ({ ...f, reach: next }))} reach={reach} everyCompany={ordered.everyCompany} actions={ordered.actions} />
+              </FormSection>
+            )}
             <FormSection id="template-levels" number={number('template-levels')} title={labels.levels} help={labels.levelsHelp}>
               <ApprovalLevelCards drafts={form.drafts} onChange={(drafts) => setForm((f) => ({ ...f, drafts }))} labels={levelLabels}
                 people={people} search={searchAction} />
@@ -200,11 +266,9 @@ export function ApprovalTemplateForm({
             <FormSection id="template-preview" number={number('template-preview')} title={labels.preview} help={previewLabels.help}>
               <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts)} cc={form.cc} search={searchAction} labels={previewLabels}
                 searchLabels={searchLabels} action={previewAction} />
+              {ordered && <><p className={typeHelpCls}>{labels.saveHelp}</p>{saveNotes}</>}
             </FormSection>
-            <FormSection id="template-save" number={number('template-save')} title={labels.save} help={labels.saveHelp}>
-              {labels.affected && <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{labels.affected}</p>}
-              {labels.defaultNote && <p role="note" className="text-sm text-muted-foreground">{labels.defaultNote}</p>}
-            </FormSection>
+            {!ordered && <FormSection id="template-save" number={number('template-save')} title={labels.save} help={labels.saveHelp}>{saveNotes}</FormSection>}
           </div>
         </div>
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">

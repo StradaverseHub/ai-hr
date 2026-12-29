@@ -66,6 +66,8 @@ export class LeaveWorkflowError extends Error {
 // ──────────────────────────── code ────────────────────────────
 
 const CODE = /^[A-Za-z0-9_-]{1,40}$/;
+/** Whether a typed code can be saved as it is; the form says so before it is posted. */
+export const leaveWorkflowCodeFits = (raw: string): boolean => CODE.test(raw.trim());
 /** The code as saved: 1 to 40 letters, digits, underscores or hyphens (Attendance's rule). */
 export function cleanLeaveWorkflowCode(raw: unknown): string {
   const code = typeof raw === 'string' ? raw.trim() : '';

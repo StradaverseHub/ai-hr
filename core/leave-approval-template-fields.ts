@@ -3,7 +3,7 @@
  * people). Shared by its two writers: the templates of an account that is not converted yet (core/leave-approval-template.ts) and the
  * ordered list of 86f2a191 (core/leave-workflow-list.ts). A leaf: it writes nothing.
  */
-import { inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { employment, leaveApprovalTemplate } from '../db/schema';
 import {
@@ -186,6 +186,12 @@ export const templateSelection = {
   cc: leaveApprovalTemplate.cc,
   ...usageColumns,
 };
+
+/** One of the tenant's templates, or null. One statement. */
+export async function readApprovalTemplateTx(tx: Tx, id: string): Promise<ApprovalTemplate | null> {
+  const [row] = await tx.select(templateSelection).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.id, id)).limit(1);
+  return row ? templateFromRow(row) : null;
+}
 
 /** The tenant's templates, active first and then by name, each with its live assignment count. One statement. */
 export async function listApprovalTemplatesTx(tx: Tx): Promise<ApprovalTemplate[]> {

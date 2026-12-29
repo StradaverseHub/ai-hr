@@ -23,6 +23,7 @@ import type { LeaveWorkflowValue, LeaveWorkflowValueKey, LeaveWorkflowValuePage 
 import { LEAVE_WORKFLOW_GROUP_LIMIT, leaveWorkflowEligibilityOf, leaveWorkflowGroupIsEmpty, leaveWorkflowGroups, type LeaveWorkflowEligibility, type LeaveWorkflowField, type LeaveWorkflowGroup } from '@/lib/leave-workflow-order';
 import { cn } from '@/lib/utils';
 import type { checkLeaveWorkflowValuesAction, searchLeaveWorkflowCompaniesAction, searchLeaveWorkflowValuesAction } from './actions';
+import { WHO_MAIN_FIELDS, WHO_MORE_FIELDS } from './who-fields';
 
 export type ReachDraft = { allCompanies: boolean; companyIds: string[]; groups: { key: string; values: LeaveWorkflowGroup }[] };
 export type ReachActions = { companies: typeof searchLeaveWorkflowCompaniesAction; values: typeof searchLeaveWorkflowValuesAction; check: typeof checkLeaveWorkflowValuesAction };
@@ -31,10 +32,6 @@ type NamedValue = Pick<LeaveWorkflowValue, 'label' | 'code'>;
 const COMPANY = 'company';
 type Field = LeaveWorkflowField | typeof COMPANY;
 const valueKey = (field: string, value: string) => `${field}:${value}`;
-
-/** The fields in the order of the approved picture, and the words of each in attendanceWorkflow, which names the same things. */
-const MAIN = [['departmentIds', 'department'], ['businessUnitIds', 'businessUnit'], ['gradeIds', 'grade'], ['positionIds', 'position'], ['employmentTypes', 'employmentType'], ['employeeIds', null]] as const;
-const MORE = [['orgDivision', 'division'], ['orgBranch', 'branch'], ['orgRegion', 'region'], ['orgLine', 'line'], ['orgSection', 'section'], ['orgTeam', 'team'], ['orgBase', 'base'], ['employmentCategory', 'category']] as const;
 
 export const reachDraftOf = (reach: { allCompanies: boolean; companyIds: readonly string[]; eligibility: LeaveWorkflowEligibility }): ReachDraft => ({
   allCompanies: reach.allCompanies, companyIds: [...reach.companyIds], groups: leaveWorkflowGroups(reach.eligibility).map((values, index) => ({ key: `group-${index}`, values })),
@@ -45,8 +42,11 @@ export const reachOf = (draft: ReachDraft) => ({
 const chosenValues = (draft: ReachDraft): string[] =>
   draft.groups.flatMap(({ values }) => Object.entries(values).flatMap(([field, ids]) => (ids ?? []).map((id) => valueKey(field, id))));
 
-/** Everything the section needs beside the draft: names learnt from the lists, and the values that no chosen company has. */
-export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflowValue>, companies: readonly { id: string; name: string }[], check: ReachActions['check']) {
+/**
+ * Everything the section needs beside the draft: names learnt from the lists, and the values that no chosen company has. `checkFirst`:
+ * the form opened with other companies than its values were chosen for, as a copy can.
+ */
+export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflowValue>, companies: readonly { id: string; name: string }[], check: ReachActions['check'], checkFirst: boolean) {
   const [names, setNames] = useState<ReadonlyMap<string, NamedValue>>(() => new Map<string, NamedValue>([
     ...Object.entries(loaded), ...companies.map(({ id, name }) => [valueKey(COMPANY, id), { label: name, code: null }] as const),
   ]));
@@ -58,10 +58,9 @@ export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflow
   const reach = JSON.stringify([draft.allCompanies, [...draft.companyIds].sort()]);
   const latest = useRef(draft);
   useEffect(() => { latest.current = draft; });
-  const [settled] = useState({ reach });
+  const asOpened = useRef(!checkFirst);
   useEffect(() => {
-    if (settled.reach === reach) return;
-    settled.reach = reach;
+    if (asOpened.current) { asOpened.current = false; return; }
     const now = latest.current;
     if ((!now.allCompanies && now.companyIds.length === 0) || chosenValues(now).length === 0) return;
     let current = true;
@@ -72,7 +71,7 @@ export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflow
       } catch { /* The save asks the same question. */ }
     })();
     return () => { current = false; };
-  }, [reach, check, mark, settled]);
+  }, [reach, check, mark]);
 
   const chosen = new Set(chosenValues(draft));
   const left = new Set([...foreign].filter((key) => chosen.has(key)));
@@ -144,10 +143,10 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
   const t = useTranslations('leaveApprovalTemplates.workflows.who');
   const words = useTranslations('attendanceWorkflow');
   const format = useFormatter();
-  const filled = MORE.filter(([field]) => values[field]?.length).length;
+  const filled = WHO_MORE_FIELDS.filter(([field]) => values[field]?.length).length;
   // Open by itself when it holds something; after that HR opens and closes it.
   const [open, setOpen] = useState(filled > 0);
-  const picker = ([field, word]: (typeof MAIN)[number] | (typeof MORE)[number]) => (
+  const picker = ([field, word]: (typeof WHO_MAIN_FIELDS)[number] | (typeof WHO_MORE_FIELDS)[number]) => (
     <FieldPicker key={field} field={field} label={word ? words(word) : t('employees')} value={values[field] ?? NONE} off={off} reach={reach} searchValues={searchValues}
       onChange={(next) => { const rest = { ...values }; if (next.length) rest[field] = next; else delete rest[field]; onChange(rest); }} />
   );
@@ -157,12 +156,12 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
         <h3 id={`${id}-title`} className="text-sm font-semibold">{t('group', { number })}</h3>
         {onRemove && <Button type="button" variant="outline" aria-label={t('removeGroupNumber', { number })} onClick={onRemove}>{t('removeGroup')}</Button>}
       </div>
-      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{MAIN.map(picker)}</div>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{WHO_MAIN_FIELDS.map(picker)}</div>
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
-          {t('more')} <span className="font-normal text-muted-foreground">({filled ? t('moreSet', { count: filled }) : format.list(MORE.map(([, word]) => words(word)), { type: 'unit' })})</span>
+          {t('more')} <span className="font-normal text-muted-foreground">({filled ? t('moreSet', { count: filled }) : format.list(WHO_MORE_FIELDS.map(([, word]) => words(word)), { type: 'unit' })})</span>
         </summary>
-        <div className="mt-2 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">{MORE.map(picker)}</div>
+        <div className="mt-2 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">{WHO_MORE_FIELDS.map(picker)}</div>
       </details>
       {!alone && leaveWorkflowGroupIsEmpty(values) && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t('groupEmpty')}</p>}
     </section>

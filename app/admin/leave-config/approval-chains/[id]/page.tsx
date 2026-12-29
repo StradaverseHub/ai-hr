@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { scopedAdmin } from '@/lib/scope';
-import { getApprovalTemplate } from '@/core/leave-approval-template';
+import { readLeaveWorkflowDetail } from '@/core/leave-workflow-list';
 import { Badge, Card, PageHeader, pageWideCls } from '@/components/ui';
 import { readEmployeePicks } from '@/packs/leave/service';
 import { previewApprovalTemplateAction } from '../../../leave-approval/actions';
@@ -11,11 +11,13 @@ import { searchEmployeePicksAction } from '../../employee-picker-actions';
 import { approvalTemplateLabels } from '../labels';
 import { choosingLeaveTypeWords, leaveTypeNames, levelsSummary, namedInTemplates } from '../page-data';
 import { TemplatePreviewPanel } from '../template-preview';
+import { WorkflowView } from '../workflow-view';
 import { approvalTemplatesRoot, copyTemplateHref, editTemplateHref, isTemplateId } from '../navigation';
 
 /**
  * d2736b4c — View approval template: what it is, who it copies, where it is used, and a Preview for a real
  * employee (the list's "Preview" lands on `#template-preview`). Read-only; changes go through Edit.
+ * 86f2a191 — an account whose ordered list decides gets ../workflow-view.tsx.
  */
 export default async function LeaveApprovalTemplatePage({
   params,
@@ -28,7 +30,12 @@ export default async function LeaveApprovalTemplatePage({
   const { id } = await params;
   const { notice } = await searchParams;
   if (!isTemplateId(id)) notFound();
-  const template = await getApprovalTemplate(s, id);
+  const detail = await readLeaveWorkflowDetail(s, id);
+  if (detail.inUse) {
+    if (!detail.workflow) notFound();
+    return <WorkflowView s={s} detail={detail} workflow={detail.workflow} notice={notice} />;
+  }
+  const { template } = detail;
   if (!template) notFound();
   const p = await getTranslations('leaveApprovalTemplates');
   const [people, shared, typeNames] = await Promise.all([

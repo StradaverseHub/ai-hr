@@ -49,6 +49,7 @@ import {
   cleanTemplate,
   isUniqueViolation,
   listApprovalTemplatesTx,
+  readApprovalTemplateTx,
   type ApprovalTemplate,
   type ApprovalTemplateInput,
 } from './leave-approval-template-fields';
@@ -206,11 +207,11 @@ export type LeaveWorkflowDetail = {
   /** The names behind its eligibility, by `field:value`, as far as this administrator may read them. */
   labels: Record<string, LeaveWorkflowValue>;
 };
-/** One workflow for the View, Edit and Copy pages; `id` null for the empty form. `inUse: false` as above. */
-export async function readLeaveWorkflowDetail(ctx: SessionContext, id: string | null): Promise<(LeaveWorkflowDetail & { inUse: true }) | { inUse: false }> {
+/** One workflow for the View, Edit and Copy pages; `id` null for the empty form. `inUse: false` as above, with the template of that id. */
+export async function readLeaveWorkflowDetail(ctx: SessionContext, id: string | null): Promise<(LeaveWorkflowDetail & { inUse: true }) | { inUse: false; template: ApprovalTemplate | null }> {
   return withTenant(ctx, async (tx) => {
     const scope = await readScopeTx(tx);
-    if (scope.version === null && !scope.fresh) return { inUse: false as const };
+    if (scope.version === null && !scope.fresh) return { inUse: false as const, template: id === null ? null : await readApprovalTemplateTx(tx, id) };
     const workflows = scope.fresh ? [] : await readWorkflowsTx(tx, scope);
     const workflow = id === null ? null : workflows.find((row) => row.id === id.toLowerCase()) ?? null;
     const labels = workflow ? await readLeaveWorkflowValueLabelsTx(tx, [workflow.eligibility]) : new Map<string, LeaveWorkflowValue>();
