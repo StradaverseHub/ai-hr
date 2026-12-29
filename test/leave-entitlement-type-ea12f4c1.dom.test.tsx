@@ -45,12 +45,12 @@ const W = en.admin.leaveConfigTypes, T = W.entitlementType, LEAVE = en.admin.lea
 type Check = ComponentProps<typeof LeaveTypeTabs>['checkNoBalanceAction'];
 
 const typeData = (over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData => ({
-  id: ID, name: NAME, code: 'FIC_STUDY', description: null, paid: true, durations: null, requiresDocument: false, mandatoryAfterDays: null,
+  id: ID, name: NAME, code: 'FIC_STUDY', description: null, paid: true, requiresDocument: false, mandatoryAfterDays: null,
   allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024, employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null,
   maxDaysPerLeaveYear: null, maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null,
   customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day', yearCycleOverride: 'c2c', role: null, counting: 'working_days',
-  perDateApproval: false, duplicateApplicationPolicy: 'allow', overrideRules: null, allowNegativeBalance: false, maxNegativeBalance: null,
-  balanceSourceTypeId: null, allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
+  perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
+  allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
   sendToPayroll: false, rules: {}, ...over,
 });
 
@@ -62,8 +62,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, extra: Partial<ComponentPr
     <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]} timeZone="Asia/Kuala_Lumpur" onError={(e) => { errors.push(String((e as Error).message ?? e)); }}>
       <LeaveTypeTabs
         type={typeData(over)}
-        sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        balanceSourceOptions={[]}
+        sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={save}
@@ -151,7 +150,7 @@ describe('§1 the choice', () => {
   });
 
   it.each([
-    ['refused by the server', async () => ({ ok: false as const, error: T.refused.balance_used.replace('{names}', 'Fictional Marriage Leave') }), 'Other leave types take their days from this one: Fictional Marriage Leave. Change that first.'],
+    ['refused by the server', async () => ({ ok: false as const, error: T.refused.balance_used.replace('{names}', 'Fictional Marriage Leave') }), 'Other leave types take their days from this one: Fictional Marriage Leave. While they do, it must keep its balance.'],
     ['the server cannot be reached', async () => { throw new Error('offline'); }, T.checkFailed],
   ] as [string, Check, string][])('%s: the reason is said and the choice goes back', async (_name, check, reason) => {
     const user = userEvent.setup();

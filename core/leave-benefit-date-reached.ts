@@ -26,7 +26,8 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveType } from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { isEarnedAccrualType, reprojectEntitlementForEmployment } from '../packs/leave/service';
+import { creditRunCovers } from '../lib/leave-earning';
+import { leaveEarningColumns, reprojectEntitlementForEmployment } from '../packs/leave/service';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { LEAVE_BENEFIT_DATE_REACHED_EVENT, recordLeaveBenefitDateReachedTx } from './leave-benefit-date-row';
 import { lockLeaveDependenciesWaitTx } from './leave-dependency-lock';
@@ -99,13 +100,14 @@ export async function sweepReachedLeaveBenefitDates(
   return total;
 }
 
-/** The leave types whose figure steps on the date: every one but Annual Leave (`splitEntitlement`). */
+/** The leave types whose figure steps on the date: every one but Annual Leave and the types that earn over the year
+ *  (`splitEntitlement`). */
 async function steppingLeaveTypeIdsTx(tx: Tx, tenantId: string): Promise<string[]> {
   const types = await tx
-    .select({ id: leaveType.id, role: leaveType.role, code: leaveType.code })
+    .select({ id: leaveType.id, accrualMethod: leaveType.accrualMethod, ...leaveEarningColumns })
     .from(leaveType)
     .where(and(eq(leaveType.tenantId, tenantId), isNull(leaveType.archivedAt)));
-  return types.filter((type) => !isEarnedAccrualType(type)).map((type) => type.id);
+  return types.filter((type) => !creditRunCovers(type)).map((type) => type.id);
 }
 
 /** How many balances changed; null = no longer due once the employee's leave was held still. */

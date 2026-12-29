@@ -1,6 +1,6 @@
 /**
- * Board a708233b: Half-day deduction, the company setting, now that its only place is the Allowed Durations card of Leave
- * Configuration. Against the database, with the real page and the real action:
+ * Board a708233b: Half-day deduction, the company setting, now that its only place is Leave Configuration, on Application Rules
+ * (54667f1a: in Leave Duration Calculation). Against the database, with the real page and the real action:
  *   · Application Rules offers each administrator the companies they manage, on or off as stored, and no other; the leave type's
  *     other steps read what they read before and are offered none;
  *   · what is offered is exactly what a save can change, for a group administrator and for an administrator of one company;

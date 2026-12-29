@@ -66,9 +66,8 @@ function mount(over: Partial<ApprovalWorkflowFieldData> = {}, o: { locale?: Loca
       onError={(e) => { errors.push(String((e as Error).message ?? e)); }}>
       <LeaveTypeTabs
         type={replacementLeaveType({ id: LEAVE_TYPE, name: NAME, code: 'STUDY_FIC', role: null })}
-        sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         approvalWorkflow={workflowField(over)}
         checkWorkflowAction={o.check ?? nothingChanges}
         openTab="approvers"

@@ -153,8 +153,8 @@ export function RequestLeaveDialog({
               onZeroDaysChange={setZeroDays}
               replacementCredits={replacementCredits}
               approvalFlowAction={approvalFlowAction}
+              reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
             />
-            <LeaveReasonField reasons={reasons} />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
             <div className="flex items-end justify-end gap-3 sm:col-span-2">

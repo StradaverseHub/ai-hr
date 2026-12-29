@@ -59,12 +59,11 @@
  * with another.
  *
  * ── r299 (3de1453a) — A FOURTH OPT-IN PROP, `optionDisabled`, AND A TONE ON THE NOTE ─────────────────────
- * The reporter's rule — "Only Annual Leave is subject to the Earned Accrual concept" — reverses the half of
- * r293 that kept a marked option selectable. `optionDisabled` returns true for a row that must stay LISTED
- * but cannot be ticked: its checkbox is disabled, Select all skips it, and a click on its label does
- * nothing. `optionNote` now returns `{ label, tone }` so the two tags the reporter's mockup draws can differ
- * ("Earned accrual" in the positive tone, "Entitlement-based" in the neutral one). Omit both props and this
- * component behaves EXACTLY as it did for every other call site; the accrual card is still the only caller.
+ * `optionDisabled` returns true for a row that must stay LISTED but cannot be ticked: its checkbox is disabled,
+ * Select all skips it, and a click on its label does nothing. `optionNote` returns `{ label, tone }` so the two tags the
+ * reporter's mockup draws can differ ("Earned accrual" in the positive tone, "Entitlement-based" in the neutral one).
+ * Omit both props and this component behaves EXACTLY as it did for every other call site; the accrual card is still the
+ * only caller.
  *
  * ── 29246f3d — THREE OPT-IN PROPS FOR A CHOICE THAT OPENS A PAGE ─────────────────────────────────────────
  * Replacement Credit Configuration opens on the companies ticked here, so ticking must not open it box by box: `footer` draws

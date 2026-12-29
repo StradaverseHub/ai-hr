@@ -96,14 +96,14 @@ export type HealthLeaveType = {
   defaultEntitlementTemplateLineageId: string | null;
   archived: boolean;
   /**
-   * r299 (3de1453a) — this type STORES an earned method (Monthly / Daily / legacy Quarterly Accrual) and is
-   * NOT the Annual Leave Earned Accrual covers. Decided by the SERVER with the engine's own `isEarnedMethod`
-   * and `isEarnedAccrualType`, because this module is pure and may not import the engine.
+   * r299 (3de1453a), 54667f1a — this type STORES an earned method (Monthly / Daily / legacy Quarterly Accrual) that
+   * is NOT IN USE. Decided by the SERVER with the one question every run asks (`earningNotInUse`,
+   * lib/leave-earning.ts), from the whole row. The field keeps the name it had while only Annual Leave could earn.
    *
    * THE STRANDED STATE. `openLeaveYear` diverts every earned-method type to the accrual sweep, the hire grant
-   * skips it too, and the sweep now covers Annual Leave only — so such a type receives no days from ANY
-   * engine. The reporter's rule makes new ones unsaveable; this reports the ones saved before it existed,
-   * because the plan promised never to rewrite a stored method.
+   * skips it too, and the sweep leaves out a method HR has not chosen since other leave could earn over the year —
+   * so such a type receives no days from ANY engine. New ones cannot be saved; this reports the ones saved before,
+   * because a stored method is never rewritten and never started by itself.
    *
    * ⚠️ REQUIRED, NOT OPTIONAL, for the reason `defaultEntitlementTemplateLineageId` above gives: an optional
    * flag a projection forgets defaults to "no finding" and the finding goes quiet behind a green suite.
@@ -172,7 +172,7 @@ export type LeaveConfigFinding =
   /** WARNING — a table in force whose Maximum Balance is 0 on a band that grants days, so every granted
    *  day is clamped away the moment it is granted. Reported, never reinterpreted. */
   | 'max_balance_zero'
-  /** BLOCKING — r299 (3de1453a): an earned method is stored on a type that is not Annual Leave. No engine
+  /** BLOCKING — r299 (3de1453a), 54667f1a: an earned method is stored and not in use. No engine
    *  grants it a day (see `HealthLeaveType.earnedMethodNotAnnualLeave`). Reported, never rewritten. */
   | 'earned_method_not_annual_leave'
   /** WARNING — 16282297: some employees fall inside more than one table's selection of this type (see

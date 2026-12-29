@@ -406,7 +406,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // sentence to an employee about why they cannot request replacement leave.
     // a708233b — COMPANY RULES (`/admin/leave-config/company-rules`) and SPECIAL SETTING
     // (`/admin/leave-config/special-setting`) STOOD IN THIS LIST and are DELIBERATELY GONE, at the administrators'
-    // request. The half-day deduction is on Leave Configuration › Application Rules › Allowed Durations; the encashment
+    // request. The half-day deduction is on Leave Configuration › Application Rules › Leave Duration Calculation; the encashment
     // policy and the minimum people present no longer exist. Both addresses are redirect stubs.
     // f1b994e3 — `{ '/admin/leave/audit', 'leaveAudit' }` STOOD HERE and is DELIBERATELY GONE.
     //
@@ -597,6 +597,7 @@ export const leavePack: ModulePack = {
     { table: 'entitlement_eligibility_rule', note: 'who gets which entitlement template (core/org-criteria criteria, effective-dated)' },
     { table: 'entitlement_eligibility_member', note: 'the named employees of one eligibility rule version (16282297, migration 10040)' },
     { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
+    { table: 'leave_type_reason', note: 'the leave reasons an administrator ticked for a leave type (df384f3d, migration 10930)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.

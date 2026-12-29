@@ -63,6 +63,7 @@ import { assertModuleEnabled, isModuleEnabled, ModuleNotEnabledError } from './e
 import { isAttendanceTrace, type AttendanceTraceV1 } from './attendance-trace';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveCategoryFor } from '../lib/leave-category';
+import { NEW_LEAVE_TYPE_MINIMUM } from '../lib/leave-durations';
 import { isAdmin } from '../lib/authz-model';
 import { creditRegisterFigures, projectCreditUsage, frozenCreditDates, type CreditRegisterStatus, type CreditUsageDate } from '../lib/leave-credit-register';
 // r406 952129bb — HR's row-grant: the roster adjudication (pure) and the approved-overtime read the employee's
@@ -431,7 +432,9 @@ async function ensureReplacementLeaveType(tx: Tx, tenantId: string): Promise<str
     // 030d6d8d: and placed in its category by the one rule (lib/leave-category.ts): Operational, by "replacement".
     .values({ tenantId, code: 'REPLACEMENT', name: REPLACEMENT_LEAVE_NAME, paid: true, counting: 'working_days',
       aiSensitive: seededLeaveTypeAiSensitive(REPLACEMENT_LEAVE_NAME, null),
-      category: leaveCategoryFor({ role: null, name: REPLACEMENT_LEAVE_NAME }) })
+      category: leaveCategoryFor({ role: null, name: REPLACEMENT_LEAVE_NAME }),
+      // 54667f1a (D8): full days only, until HR says otherwise.
+      minDaysPerApplication: NEW_LEAVE_TYPE_MINIMUM })
     .onConflictDoNothing()
     .returning({ id: leaveType.id });
   if (created) return created.id;

@@ -4,7 +4,7 @@ This guide covers leave setup and its attendance/payroll dependencies. Work with
 
 1. Open [Leave Settings](/admin/leave-config/settings), then [Leave Configuration](/admin/leave-config/types). It lists every leave type with its status. Search by name or code, or show only the active or the inactive ones. Click a leave type to open its steps: Basic Information, Leave Policy, Application Rules, Entitlement Table and Payroll Impact. A leave type whose Entitlement Type is No Balance has three: Basic Information, Application Rules and Payroll Impact. You can open any step at any time; each says whether it is completed. "← Leave Configuration" goes back to the list. To add a leave type, use "+ Add Leave" at the top right; it opens on the same steps.
 2. Use [Shared Leave Groups](/admin/leave-config/shared-groups), also under Leave Settings, when several leave types draw on one pooled allowance — for example a yearly limit shared by compassionate and marriage leave. A group combines leave types, not employees, and a leave type belongs to at most one group. The page lists the groups; open a row to see its leave types. Use [Create group](/admin/leave-config/shared-groups/new) or Edit for the full page: a name, the shared allowance in days for each employee, an optional maximum for one application, at least two leave types, and where employees see the group. The allowance counts from 1 January to 31 December, and the maximum counts calendar days, weekends included. Changing a group never recalculates approved leave; pending applications are checked against the new limits when they are approved. A group cannot be deleted while pending or approved leave of this year or later counts towards it. Deleting a group never deletes its leave types.
-3. Use [Leave Reasons](/admin/leave-config/reasons), also under Leave Settings, to keep one list of reasons employees choose from when they apply for leave. Add a reason, rename it or deactivate it; a reason is never deleted. Deactivating takes it off new applications, and an application keeps the reason wording it was submitted with. Until the first reason is added, employees type their reason as before.
+3. Use [Leave Reasons](/admin/leave-config/reasons), also under Leave Settings, to keep one list of reasons employees choose from when they apply for leave. Add a reason, rename it or deactivate it; a reason is never deleted. Deactivating takes it off new applications, and an application keeps the reason wording it was submitted with. Until the first reason is added, employees type their reason as before. Which reasons a leave type offers, and whether one is required, is set on the leave type: see "The Reason field" below. The last active reason chosen for a leave type that requires one cannot be deactivated; the message names the leave types.
 4. Review [Approval workflow](/admin/leave-config/approval-chains). Check who approves and which cases route to HR. Use [New template](/admin/leave-config/approval-chains/new) to set up an approval workflow template: its approval levels and who is copied (CC) on each decision. To make one leave type follow one workflow, open the leave type in [Leave Configuration](/admin/leave-config/types) and choose it in Approval Workflow, under Approval on Basic Information. See "Approval workflow of a leave type" below. A leave type with no choice follows the assignments and the organisation default on the Approval workflow page, as before.
 5. Maintain [Holidays](/admin/holidays) and the employee's work schedule. Non-working days and holidays affect deductions; a date range is not necessarily the number of days deducted.
 6. Use [Generate entitlements](/admin/leave-config/generate) and [Earned accrual](/admin/leave-config/earned-accrual) for the relevant cycle. Review previews and results before repeating an operation.
@@ -59,19 +59,49 @@ A workflow saved earlier with Everyone Needs to Approve keeps asking one after a
 
 ## Leave Policy
 
-The Leave Policy step says how a leave type works: its leave cycle, earning method, entitlement rounding, the balance it deducts from, negative balance and unpaid leave (UPL). One Save, at the bottom, saves every change on the page. The small "i" beside a setting explains it further.
+The Leave Policy step says how a leave type works: its leave cycle, earning method, entitlement rounding, negative balance and unpaid leave (UPL). One Save, at the bottom, saves every change on the page. The small "i" beside a setting explains it further.
 
 How much leave employees receive, with carry forward, the maximum balance and the default table, is set on the Entitlement Table step. What an application must meet is set on the Application Rules step.
 
 ## Application Rules
 
-The Application Rules step says what an employee's application must meet, in eight sections: Application Timing, Leave Duration Calculation, Application Fields, Allowed Durations, Supporting Document, Application Limits, Duplicate Applications and Cancel Approved Leave. Each section shows what is set, and opens when you select it. The step has its own Save, which changes nothing on Leave Policy. If you leave a step with changes you have not saved, you are asked first.
+The Application Rules step says what an employee's application must meet. Three sections are open: Application Limits, Minimum Advance Notice and Leave Duration Calculation. The others, Backdated leave, Application Fields, Supporting Document and Cancel Approved Leave, show what is set and open when you select them. The step has its own Save, which changes nothing on Leave Policy. If you leave a step with changes you have not saved, you are asked first.
 
-A minimum number of days for one application that is higher than the maximum consecutive days must be corrected here before the leave type can be made active.
+### Application Limits
+
+- **Minimum days per application.** The shortest application an employee may send. It also decides what employees can choose: 1 day or more allows full days only; 0.5 day allows full days and half days; no minimum allows full days, half days and hours. The table under the fields marks the line that applies as you type. A new leave type starts with 1 day.
+- **Maximum consecutive leave.** The longest one application may be, in calendar days or working days.
+- **Maximum days per leave year.** The most days an employee may apply for in one leave year, calendar year or employment.
+
+Leave a field blank for no limit. A minimum that is higher than the maximum consecutive leave must be corrected here before the leave type can be made active. When the minimum is 1 day or less, a full day of leave on a half-day shift counts as 1 day for it, also when only 0.5 day is deducted. Emergency Leave is never refused for being shorter than the minimum; there the minimum only decides what employees can choose. A change applies to new applications and to applications that are edited; applications already submitted stay as they are.
+
+Some older leave types allowed a mix that no minimum stands for, such as the first half of the day only. They keep it, the page says so above the table, and it changes when you save another minimum.
+
+### Minimum Advance Notice
+
+Set how many days before the leave an employee must apply, and whether calendar days or working days count. Leave the days blank for no requirement.
+
+Tick "Offer Emergency Leave when the notice is too short" to give employees another way. When someone applies too late, they are asked whether to submit the application as Emergency Leave. Nothing is sent unless they agree, and the application then follows the rules and the approval of Emergency Leave. Without the tick, an application that is too late is refused. The box is not shown on Emergency Leave itself, nor while your organisation has no active Emergency Leave type. If Emergency Leave is made inactive later, the offer stops and starts again when it is active.
+
+### Settings that are no longer on these pages
+
+Balance Deduction Source, Duplicate Leave Application and the other override rules are no longer set on screen. A leave type that has one of them keeps it, also when you save this page or duplicate the leave type, and a refused application still names the reason. A new leave type uses its own balance and does not check for duplicate applications.
+
+### The Reason field
+
+Application Fields has one choice for Reason. It applies to the leave type in every company.
+
+- **Required.** Employees must choose a reason from the ones you tick. Search the list and tick at least one; each ticked reason is shown as a tag, and the X takes it off. The list holds the active reasons of [Leave Reasons](/admin/leave-config/reasons), where they are added, renamed and deactivated.
+- **Optional.** Employees see all active reasons and may leave it empty.
+- **Not shown.** Employees do not see the Reason field for this leave type.
+
+A leave type that was Required before any reason was ticked offers all active reasons until you tick some. The ticked reasons are kept when you change to Optional or Not shown, and are there again when you change back.
+
+The choice applies when an employee applies, edits or resubmits, and when HR applies for someone. Applications already submitted keep the reason they recorded. The Employee Remark is always optional on these forms. The mobile app and the assistant take a typed reason, and there a remark also counts when Reason is Required.
 
 ### Full-day leave on a half-day shift
 
-A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, open Allowed Durations, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
+A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, go to Leave Duration Calculation on Application Rules, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
 
 Half-day deduction, under that box, does the same for every leave type in the companies you choose. It says how many of your companies have it on. Select Change, tick the companies and save; the change is stored at once, whichever leave type you opened it from. Either setting is enough: while a company has Half-day deduction on, unticking the box on a leave type changes nothing there. You see and change only the companies you manage.
 
@@ -83,7 +113,20 @@ The choice applies to new applications and to waiting applications that are edit
 
 Each leave type on [Leave Configuration](/admin/leave-config/types) states its own Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota. Where a group's companies use different cycles, an older type may show "Choose a leave cycle"; until you choose, it keeps following each company's cycle.
 
-The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly and Yearly Accrual have a Credit on choice: the 1st day or the last day of the month or of the leave year. Yearly Accrual on the 1st day gives the year's leave up front. On the last day it credits the year once the leave year is completed, with a joiner's share for their first year. Monthly Accrual, Daily Accrual and Yearly Accrual on the last day apply only to Annual Leave, and their days are added when [Earned accrual](/admin/leave-config/earned-accrual) runs on or after the credit day.
+The Earning Method, on Leave Policy, says how employees get the days of a leave type. Any leave type can use any of the four:
+
+- **Full Entitlement.** All days at the start of the leave year.
+- **Monthly Accrual.** One twelfth each month, on the 1st or the last day of the month (Credit on). A joiner earns from the month they join.
+- **Daily Accrual.** A part of the days every day, from the day an employee joins.
+- **Yearly Accrual.** All days on the 1st day of the leave year, which is the same as Full Entitlement and is shown as Full Entitlement when you open the page again, or on the last day, once the leave year is completed.
+
+Monthly, Daily and last-day Yearly Accrual cannot be chosen where days are not earned over a year: Event / Lifetime Quota, No Balance, leave that follows Replacement Credit, and leave that uses another leave type's balance. For Medical, Hospitalization, Maternity and Paternity Leave the page shows a warning first: earning month by month gives fewer days early in the year. Check the legal minimum with your employment law adviser, then tick the box to confirm.
+
+Earned days are added when Generate Entitlement or [Earned accrual](/admin/leave-config/earned-accrual) runs on or after the credit day. Leave other than Annual Leave is earned up to the last day of service.
+
+You can change the method during the year. Days already given in the current leave year count towards the new method: they are not given again, and for leave types other than Annual Leave they are not taken back. Saving starts no run; the new method counts from the next one. When you change such a leave type to Full Entitlement, the next Generate Entitlement adds the rest of the year.
+
+A leave type may show its method as "not in use". It was stored before other leave types could earn over the year, and no run gives days from it. It stays like that until you choose a method.
 
 ## Entitlement tables
 

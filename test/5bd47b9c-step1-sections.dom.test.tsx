@@ -8,6 +8,8 @@
  * 69d66f90 Stage 1 (owner-approved plan, revision 2) — A and B stay on the Leave Type page; C the Leave Cycle and the
  *   rule folds are edited on the Leave Policy page (C first, then Carry Forward with the earning rules, then the four
  *   application folds). Same sections, same summaries, same fold behaviour.
+ * 54667f1a (owner-approved plan) — Application Limits, Minimum Advance Notice and Leave Duration Calculation stand open; Backdated
+ *   leave is a fold of its own beside Application Fields.
  * Harness copied from test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx (shipping catalogues, onError collected).
  * Fictional data only.
  */
@@ -62,7 +64,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -85,11 +86,8 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
@@ -117,9 +115,8 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
         openTab={openTab}
@@ -157,14 +154,11 @@ const L = en.admin.leaveConfigTypes.step1Layout;
 // a32e894e Stage 1 — I Payroll Impact left Step 1 for its own tab (Payroll Impact, with "Unpaid leave").
 // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
-// 4a310717 — in the order an application meets them; carry forward is on each entitlement table.
-// 565e61c4 — the cycle is on Leave Policy; the application rules are on Application Rules.
-const FOLDS = [
-  'step1-application-timing',
-  'step1-duration-calculation',
-  'step1-application-fields',
-  'step1-application-limits',
-] as const;
+// 565e61c4 — the cycle is on Leave Policy; the application rules are on Application Rules. 54667f1a — three open cards, then
+// the folds.
+const OPEN = ['step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation'] as const;
+const FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-supporting-document', 'step1-cancellation'] as const;
+const RULES = [...OPEN, ...FOLDS] as const;
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
 describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
@@ -177,22 +171,22 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     };
     const type = mount(loc, 'identity');
     inOrder(TYPE_ORDER.map((id) => byId(panel(type.view.container, 'identity'), id)), TYPE_ORDER);
-    for (const id of ['step1-leave-cycle', ...FOLDS]) expect(byId(type.view.container, id), `${id} is not on Leave Type`).toBeNull();
+    for (const id of ['step1-leave-cycle', ...RULES]) expect(byId(type.view.container, id), `${id} is not on Leave Type`).toBeNull();
     expect(byId(type.view.container, 'step1-payroll-impact'), 'a32e894e — no payroll fold').toBeNull();
     expect(type.errors).toEqual([]);
     cleanup();
     const policy = mount(loc, 'entitlement');
     expect(byId(panel(policy.view.container, 'policy'), 'step1-leave-cycle')).toBeTruthy();
-    for (const id of FOLDS) expect(byId(policy.view.container, id), `${id} is not on Leave Policy`).toBeNull();
+    for (const id of RULES) expect(byId(policy.view.container, id), `${id} is not on Leave Policy`).toBeNull();
     expect(policy.errors).toEqual([]);
     cleanup();
     const rules = mount(loc, 'application');
-    inOrder(FOLDS.map((id) => byId(panel(rules.view.container, 'application'), id)), FOLDS);
+    inOrder(RULES.map((id) => byId(panel(rules.view.container, 'application'), id)), RULES);
     expect(byId(rules.view.container, 'step1-leave-cycle'), 'the cycle is not on Application Rules').toBeNull();
     expect(rules.errors).toEqual([]);
   });
 
-  it('A, B and the cycle are always open; the application rules fold, closed, each with a one-line summary', () => {
+  it('A, B, the cycle and the three cards of the plan are always open; the other rules fold, closed, each with a one-line summary', () => {
     const type = mount('en', 'identity');
     for (const id of ['step1-basic-info', 'step1-visual']) {
       expect(byId(type.view.container, id).tagName, id).not.toBe('DETAILS');
@@ -207,14 +201,17 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     const { view } = mount('en', 'application', saveSpy(), {
       data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),
     });
+    for (const id of OPEN) {
+      expect(byId(view.container, id).tagName, id).not.toBe('DETAILS');
+      expect(byId(view.container, id).closest('details'), `${id} is in no fold`).toBeNull();
+    }
     for (const id of FOLDS) {
       const fold = byId(view.container, id) as HTMLDetailsElement;
       expect(fold.tagName, id).toBe('DETAILS');
       expect(fold.open, `${id} starts closed`).toBe(false);
       expect(byId(view.container, `${id}-summary`).textContent?.trim(), `${id} summary`).not.toBe('');
     }
-    expect(byId(view.container, 'step1-application-limits-summary').textContent).toContain('1.5');
-    expect(byId(view.container, 'step1-application-timing-summary').textContent).toContain(
+    expect(byId(view.container, 'step1-backdated-leave-summary').textContent).toContain(
       en.admin.leaveConfigTypes.step1Rules.valueDays.replace('{n}', '3'),
     );
     expect(byId(view.container, 'step1-application-fields-summary').textContent).toContain(en.admin.leaveConfigTypes.step1Rules.required);
@@ -222,7 +219,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
 
   it('a fold opens by itself when a field inside changes', () => {
     const { view } = mount('en', 'application');
-    const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
+    const fold = byId(view.container, 'step1-backdated-leave') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
     fireEvent.change(fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, { target: { value: '4' } });
     expect(fold.open).toBe(true);
@@ -232,7 +229,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
-    const fold = byId(view.container, 'step1-application-timing') as HTMLDetailsElement;
+    const fold = byId(view.container, 'step1-backdated-leave') as HTMLDetailsElement;
     const days = fold.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     fireEvent.change(days, { target: { value: '-1' } });
     fold.open = false;

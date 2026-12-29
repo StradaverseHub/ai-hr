@@ -6,7 +6,8 @@
  *             of the month (31, which the engine clamps to each month's end). A day saved earlier (2..30) is shown as
  *             "Day N (current setting)" and re-posted unchanged until HR picks one of the two.
  *   Yearly  — 1st day of the year (leave given up front: the stored up-front method re-posted VERBATIM) or last day of
- *             the year ('earned_yearly_end', Annual Leave only, greyed out elsewhere with no reason).
+ *             the year ('earned_yearly_end'; 54667f1a: any leave type, greyed out only where days are not earned over a year).
+ *             A type stored on the up-front method opens as Full Entitlement, which stores the same value.
  *   Daily   — no credit day.
  *   The earlier Yearly Accrual ('earned_yearly', on each joining anniversary) is kept exactly as stored, shown as the
  *   chosen option, until HR picks another method.
@@ -34,8 +35,10 @@ afterEach(cleanup);
 
 const S = en.admin.leave.subStep;
 const EARNED = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'];
-const ANNUAL: EarnedSweepFacts = { leaveTypeName: 'AL', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED };
-const OTHER: EarnedSweepFacts = { leaveTypeName: 'MC', annualSwitch: 'other_role', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED };
+const ANNUAL: EarnedSweepFacts = { leaveTypeName: 'AL', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
+/** A leave type whose days are not earned over a year: here one that uses another type's balance. */
+const REFUSED: EarnedSweepFacts = { ...ANNUAL, leaveTypeName: 'SL', annualSwitch: 'off', refusal: 'balance_source' };
+const OTHER: EarnedSweepFacts = { leaveTypeName: 'MC', annualSwitch: 'other_role', otherAnnualLeaveTypeNames: [], earnedMethods: EARNED, refusal: null, needsConfirming: false, notInUse: false };
 
 function Mount({ rules, sweep }: { rules: LeaveTypeRules; sweep: EarnedSweepFacts }) {
   const t = useTranslations('admin.leave');
@@ -136,7 +139,8 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
   it('on Annual Leave: the 1st re-posts the up-front method, the last day stores earned_yearly_end', async () => {
     const user = userEvent.setup();
     const { form } = mount({ accrualMethod: 'grant_on_hire_prorated' });
-    expect(methodField()).toHaveTextContent('Yearly Accrual');
+    expect(methodField()).toHaveTextContent('Full Entitlement');
+    await choose(user, methodField(), 'yearly');
     expect(creditField()).toHaveTextContent('1st day of the year');
     expect(await listOf(user, creditField())).toEqual([
       ['start', '1st day of the year', false],
@@ -145,10 +149,8 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
     await choose(user, creditField(), 'end');
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
-    // An earned method on Annual Leave holds the switch on, as Monthly and Daily do.
-    expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toBeDisabled();
-    // 4a310717 — why it cannot be moved is behind the "i" beside its name, and read out with the switch.
-    expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toHaveAccessibleDescription(/To switch this off, first change the earning method/);
+    // 54667f1a — an earned method no longer holds the Annual Leave switch on: another leave type may earn too.
+    expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toBeEnabled();
     await choose(user, creditField(), 'start');
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
   });
@@ -174,9 +176,18 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
   });
 
-  it('on any other type the last day is greyed out, with no reason, and cannot be picked', async () => {
+  it('on any other type the last day can be picked too', async () => {
     const user = userEvent.setup();
-    const { view, form } = mount({ accrualMethod: null }, OTHER);
+    const { form } = mount({ accrualMethod: null }, OTHER);
+    await choose(user, methodField(), 'yearly');
+    await choose(user, creditField(), 'end');
+    expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
+  });
+
+  it('where days are not earned over a year the last day is greyed out, with no reason, and cannot be picked', async () => {
+    const user = userEvent.setup();
+    const { form } = mount({ accrualMethod: null }, REFUSED);
+    await choose(user, methodField(), 'yearly');
     expect(await listOf(user, creditField())).toEqual([
       ['start', '1st day of the year', false],
       ['end', 'Last day of the year', true],
@@ -186,7 +197,6 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(lastDay.textContent).toBe(S.yearEnd + S.yearEndHelp);
     await user.click(lastDay);
     expect(sent(form)).toEqual({ method: '', accrualDay: 'absent' });
-    expect(view.container.textContent).not.toContain('entitlement-based');
   });
 
   it('an unconfigured type choosing Yearly (1st day) leaves Not configured with grant_on_hire_prorated', async () => {
@@ -210,6 +220,7 @@ describe('the earlier Yearly Accrual (earned_yearly, on each joining anniversary
     expect(sent(form)).toEqual({ method: 'earned_yearly', accrualDay: 'absent' });
     expect(await listOf(user, methodField())).toEqual([
       ['legacy', S.earningYearlyLegacy, false],
+      ['full', S.earningFull, false],
       ['monthly', S.earningByMonth, false],
       ['daily', S.earningDaily, false],
       ['yearly', S.earningYearly, false],
@@ -219,12 +230,12 @@ describe('the earlier Yearly Accrual (earned_yearly, on each joining anniversary
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
   });
 
-  it('on any other type: stranded, greyed, re-posted verbatim', async () => {
+  it('on any other type: not in use, noted, re-posted verbatim', async () => {
     const user = userEvent.setup();
-    const { form } = mount({ accrualMethod: 'earned_yearly' }, OTHER);
+    const { form } = mount({ accrualMethod: 'earned_yearly' }, { ...OTHER, notInUse: true });
     expect(screen.getByTestId('earning-stranded')).toBeInTheDocument();
     expect(sent(form)).toEqual({ method: 'earned_yearly', accrualDay: 'absent' });
-    expect((await listOf(user, methodField()))[0]).toEqual(['legacy', S.earningYearlyLegacy, true]);
+    expect((await listOf(user, methodField()))[0]).toEqual(['legacy', `${S.earningYearlyLegacy} (not in use)`, false]);
   });
 });
 
@@ -252,7 +263,6 @@ describe('every catalogue names the Credit on choices', () => {
       'accrualDayCurrentHelp',
       'earningYearlyLegacy',
       'earningYearlyLegacyHelp',
-      'earningYearlyStartName',
       'earningYearlyEndName',
       'yearTypeChoose',
       'yearTypeEventOptionHelp',

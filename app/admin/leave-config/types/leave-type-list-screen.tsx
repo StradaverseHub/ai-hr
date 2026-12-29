@@ -3,7 +3,7 @@ import type { SessionContext } from '@/db/client';
 import { listJobGrades, listLeaveTypes } from '@/core/read';
 import { healthLeaveType } from '@/core/leave-config-health-input';
 import { listEligibilityRules, listEntitlementTemplates } from '@/core/entitlement-template';
-import { duplicateDropsEarnedMethod } from '@/core/leave-policy-review';
+import { earningNotInUse } from '@/lib/leave-earning';
 import { isModuleEnabled } from '@/core/entitlements';
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
@@ -141,7 +141,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
             icon: type.icon ?? null,
             reachesNobody: reachesNobody.has(type.id),
             balanceSourceName: type.balanceSourceTypeId && !leaveTypeHasNoBalance(type) ? (nameOf.get(type.balanceSourceTypeId) ?? null) : null,
-            earnedNotCopied: duplicateDropsEarnedMethod(type.accrualMethod),
+            earnedNotCopied: earningNotInUse(type),
           }))}
         />
       </div>

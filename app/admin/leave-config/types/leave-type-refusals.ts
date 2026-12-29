@@ -18,8 +18,11 @@ import {
 } from '@/core/leave-type-delete';
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
+import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
+import { LeaveTypeReasonError } from '@/core/leave-type-reasons';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
+import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';
 
@@ -48,17 +51,38 @@ export async function workflowRefusalText(e: LeaveTypeWorkflowError): Promise<st
   return (await getTranslations('admin.leaveTypeWorkflow.refused'))(e.reason);
 }
 
+/** df384f3d — why the reasons employees can choose for a leave type were refused. */
+export async function leaveReasonRefusalText(e: LeaveTypeReasonError): Promise<string> {
+  return (await getTranslations('admin.leaveTypeReason.refused'))(e.reason);
+}
+
+/** 54667f1a — why the Emergency Leave box could not be saved: the page was drawn before the change that removed it. */
+export async function emergencyOfferRefusalText(e: LeaveEmergencyOfferError): Promise<string> {
+  return (await getTranslations('admin.leave.offerEmergencyRefused'))(e.reason);
+}
+
 /** ea12f4c1 — why a leave type cannot be No Balance, or what a No Balance type refuses. */
 export async function noBalanceRefusalText(e: LeaveTypeNoBalanceError): Promise<string> {
   const t = await getTranslations('admin.leaveConfigTypes.entitlementType.refused');
   return t(e.reason, { names: (e.detail.names ?? []).join(', '), count: e.detail.employees ?? 0 });
 }
 
+/** 54667f1a — why a leave type cannot earn its days over the year, or what one that does refuses. */
+export async function earningRefusalText(e: LeaveTypeEarningError): Promise<string> {
+  const t = await getTranslations('admin.leave.subStep');
+  if (e.reason === 'not_confirmed') return t('earningNotConfirmed');
+  const reason = t(`earningRefused.${e.reason}`);
+  return e.direction === 'method' ? reason : t('earningSettingRefused', { type: e.leaveTypeName, reason });
+}
+
 export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   const t = await getTranslations('admin.leaveTypeList.reason');
   if (e instanceof LeaveTypeWorkflowError) return workflowRefusalText(e);
+  if (e instanceof LeaveTypeReasonError) return leaveReasonRefusalText(e);
+  if (e instanceof LeaveEmergencyOfferError) return emergencyOfferRefusalText(e);
   if (e instanceof ReplacementLeaveLinkError) return followRefusalText(e);
   if (e instanceof LeaveTypeNoBalanceError) return noBalanceRefusalText(e);
+  if (e instanceof LeaveTypeEarningError) return earningRefusalText(e);
   if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');
   if (e instanceof LeaveTypeGoneError) return t('gone');
   if (e instanceof LeaveTypeJustUsedError) return t('justUsed');

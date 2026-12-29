@@ -2,8 +2,10 @@
  * LEAVE REASONS (board f03e1456, migration 10190) — the tenant's ONE flat list of reasons an employee picks from on the
  * leave application form, managed on Leave Settings > Leave Reasons.
  *
- * FLAT, ON PURPOSE. No category, group, section or per-leave-type list: the reporter asked for one list that is simple
- * to scan. Shared by every company of the tenant, as leave types are.
+ * FLAT, ON PURPOSE. No category, group or section: the reporter asked for one list that is simple to scan. Shared by every
+ * company of the tenant, as leave types are. Which of its reasons a leave type offers is ticked on the leave type
+ * (df384f3d, core/leave-type-reasons.ts); this list knows nothing of leave types except that it may not switch off the last
+ * active reason a Required one has.
  *
  * NEVER DELETED. A reason is created active, may be renamed, deactivated and activated again. The application role
  * has no DELETE on the table. Deactivating takes it off NEW applications only.
@@ -16,11 +18,19 @@
  * the page and its actions are behind requireAdmin on the leaveConfig screen key, each write below checks isAdmin
  * again, and the table's row security refuses a non-administrator's insert or update (10190).
  *
- * THE APPLICATION SIDE. resolveLeaveReasonForApplicationTx is the one place a submitted reason is decided. A listed
- * reason must exist in the caller's tenant and be active at submit; its name is read on the server, never taken from
- * the form. A caller that offers the list (the web forms, `listedOnly`) may not send typed text once the tenant has an
- * active reason. Callers that do not offer it (the mobile app until its own release, importers, the assistant) keep
- * sending typed text, stored as typed. Whether a reason is required stays as it is today: optional.
+ * THE APPLICATION SIDE. resolveLeaveReasonForApplicationTx is the one place a submitted reason is decided: application,
+ * edit, resubmission and on behalf. It follows the leave type's own Reason setting (df384f3d, lib/leave-reason-choice.ts).
+ * A listed reason must exist in the caller's tenant, be active at submit and be one the leave type offers; its name is read
+ * on the server, never taken from the form. A caller that offers the list (the web forms, `listedOnly`) may not send typed
+ * text once the tenant has an active reason. Callers that do not offer it keep sending typed text, stored as typed.
+ *
+ * WHO HAS THE LIST. `listedOnly` is set on the server by the action that read the form (lib/leave-reason-form.ts), never by
+ * what was posted:
+ *   the web, with the list         requestLeaveAction and requestLeaveOnBehalfAction, editLeaveAction, resubmitLeaveAction,
+ *                                  myRequestLeave, myEditLeave. Required asks for a reason; a remark never stands in for it.
+ *   typed text, as before (D6)     the mobile app's requests, the assistant's own-leave actions, the leave tools
+ *                                  (packs/leave/changes.ts), importers and scripts. Required is met by a reason or a remark,
+ *                                  asked in core/leave.ts where the remark is known.
  *
  * Every write runs under withTenant and appends a DomainEvent (substrate discipline).
  */
@@ -29,6 +39,9 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
 import { leaveReason } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
+import { leaveReasonSettingOf, type StoredLeaveReasonSetting } from '../lib/leave-reason-choice';
+import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { assertLeaveReasonNotNeededTx } from './leave-type-reasons';
 
 /** The longest reason name, in characters (10190's leave_reason_name_check). */
 export const LEAVE_REASON_NAME_MAX = 100;
@@ -78,8 +91,8 @@ export class LeaveReasonNotFoundError extends Error {
   }
 }
 
-/** The chosen reason is not an active reason of the caller's tenant (deactivated since the form was opened, or a
- *  forged id). Nothing is written. */
+/** The chosen reason is not one this leave type offers: not an active reason of the caller's tenant (deactivated since the
+ *  form was opened, or a forged id), or not ticked for a leave type that asks for one of its own. Nothing is written. */
 export class LeaveReasonUnavailableError extends Error {
   constructor() {
     super('The selected reason is no longer available. Choose another reason.');
@@ -92,6 +105,14 @@ export class LeaveReasonNotListedError extends Error {
   constructor() {
     super('Choose a reason from the list.');
     this.name = 'LeaveReasonNotListedError';
+  }
+}
+
+/** df384f3d — the leave type's Reason is Required and the form sent none. Carries the leave type's name for the message. */
+export class LeaveReasonRequiredError extends Error {
+  constructor(readonly typeName: string) {
+    super(`Choose a reason for ${typeName}.`);
+    this.name = 'LeaveReasonRequiredError';
   }
 }
 
@@ -219,12 +240,18 @@ export async function renameLeaveReason(ctx: SessionContext, p: { id: string; na
 }
 
 /** Activate or deactivate a reason. Deactivated, it is no longer offered or accepted on new applications; nothing
- *  recorded changes. Setting the state it already has is a no-op (no event). */
+ *  recorded changes. Setting the state it already has is a no-op (no event).
+ *
+ *  df384f3d — the last active reason ticked for a leave type whose Reason is Required stays (LeaveReasonNeededError). A
+ *  deactivation takes the leave configuration lock first, as a leave type's save does before it checks its ticks, so the two
+ *  cannot cross. Activating takes nothing away and needs no lock. */
 export async function setLeaveReasonActive(ctx: SessionContext, p: { id: string; active: boolean }): Promise<void> {
   assertAdmin(ctx);
   await withTenant(ctx, async (tx) => {
+    if (!p.active) await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     const before = await lockReason(tx, p.id);
     if (before.active === p.active) return;
+    if (!p.active) await assertLeaveReasonNotNeededTx(tx, { tenantId: ctx.tenantId, reason: before });
     await tx
       .update(leaveReason)
       .set({ active: p.active, updatedAt: sql`now()`, updatedBy: ctx.userId ?? null })
@@ -240,26 +267,66 @@ export async function setLeaveReasonActive(ctx: SessionContext, p: { id: string;
   });
 }
 
+/** Inside a select from leave_reason: this active reason is ticked for the Required leave type, or none of the type's ticked reasons
+ *  is active and every active reason is offered (lib/leave-reason-choice.ts offeredLeaveReasons, said in SQL). */
+const isOfferedByRequiredType = (leaveTypeId: string) => sql<boolean>`(
+  exists(select 1 from public.leave_type_reason ticked where ticked.leave_type_id = ${leaveTypeId}::uuid and ticked.leave_reason_id = leave_reason.id)
+  or not exists(select 1 from public.leave_type_reason ticked join public.leave_reason still on still.id = ticked.leave_reason_id and still.active
+    where ticked.leave_type_id = ${leaveTypeId}::uuid))`;
+
+/** What the decision needs of the leave type the employee chose. */
+export type LeaveReasonLeaveType = StoredLeaveReasonSetting & { id: string; name: string };
+
 /**
- * Decide the reason an application records, inside the submitting transaction (tenant row security applies).
- *  - `leaveReasonId` given: it must be an active reason of the tenant; the application records its CURRENT name and
- *    its id. Anything else is LeaveReasonUnavailableError.
- *  - otherwise the typed `reason` is recorded as given, with no id. When `listedOnly` (a form that offers the list)
- *    and the tenant has an active reason, non-blank typed text is LeaveReasonNotListedError.
+ * Decide the reason an application records, inside the submitting transaction (tenant row security applies), by the Reason
+ * setting of the leave type the employee chose.
+ *  - NOT SHOWN: a form that offers the list records no reason, whatever it posted.
+ *  - `keep` (the edit form): the reason the application already records, text and id, however it has been renamed, switched
+ *    off or unticked since. Only while the leave type stays the same; on another leave type the form asks again.
+ *  - `leaveReasonId`: it must be an active reason of the tenant, and one ticked for a Required type (any active one while
+ *    none of its ticks is active: D3). The application records its CURRENT name and its id. Anything else is
+ *    LeaveReasonUnavailableError.
+ *  - otherwise the typed `reason` is recorded as given, with no id. From a form that offers the list, typed text is
+ *    LeaveReasonNotListedError while the tenant has an active reason, and nothing at all is LeaveReasonRequiredError for a
+ *    Required type.
+ *
+ * `recorded` is what the application being edited holds. An edit that stays on its leave type keeps that reason when the type
+ * no longer shows the field: a setting changed since never takes a recorded reason away.
  */
 export async function resolveLeaveReasonForApplicationTx(
   tx: Tx,
-  p: { leaveReasonId?: string | null; reason?: string | null; listedOnly?: boolean },
+  p: {
+    leaveType: LeaveReasonLeaveType;
+    leaveReasonId?: string | null;
+    reason?: string | null;
+    listedOnly?: boolean;
+    keep?: boolean;
+    recorded?: { leaveTypeId: string; reason: string | null; leaveReasonId: string | null };
+  },
 ): Promise<{ reason: string | null; leaveReasonId: string | null }> {
+  const setting = leaveReasonSettingOf(p.leaveType);
+  const recorded = p.recorded?.leaveTypeId === p.leaveType.id ? { reason: p.recorded.reason, leaveReasonId: p.recorded.leaveReasonId } : null;
+  if (setting === 'hidden' && p.listedOnly) return recorded ?? { reason: null, leaveReasonId: null };
+  const required = setting === 'required' && p.listedOnly === true;
+  if (p.keep) {
+    if (!recorded) throw new LeaveReasonUnavailableError();
+    if (required && !recorded.reason?.trim()) throw new LeaveReasonRequiredError(p.leaveType.name);
+    return recorded;
+  }
   const id = p.leaveReasonId?.trim();
   if (id) {
     if (!UUID.test(id)) throw new LeaveReasonUnavailableError();
     const [row] = await tx
-      .select({ id: leaveReason.id, name: leaveReason.name, active: leaveReason.active })
+      .select({
+        id: leaveReason.id,
+        name: leaveReason.name,
+        active: leaveReason.active,
+        offered: setting === 'required' ? isOfferedByRequiredType(p.leaveType.id) : sql<boolean>`true`,
+      })
       .from(leaveReason)
       .where(eq(leaveReason.id, id))
       .limit(1);
-    if (!row || !row.active) throw new LeaveReasonUnavailableError();
+    if (!row || !row.active || !row.offered) throw new LeaveReasonUnavailableError();
     return { reason: row.name, leaveReasonId: row.id };
   }
   if (p.listedOnly && p.reason?.trim()) {
@@ -269,6 +336,8 @@ export async function resolveLeaveReasonForApplicationTx(
       .where(eq(leaveReason.active, true))
       .limit(1);
     if (listed) throw new LeaveReasonNotListedError();
+  } else if (required) {
+    throw new LeaveReasonRequiredError(p.leaveType.name);
   }
   return { reason: p.reason ?? null, leaveReasonId: null };
 }

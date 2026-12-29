@@ -9,7 +9,7 @@ import {LeaveMinDaysPerApplicationError,assertMinDaysPerApplication} from '../pa
 
 describe('leave tools · minimum days per application',()=>{
  it('the owner throws the typed refusal the tools declare',()=>{
-  expect(()=>assertMinDaysPerApplication({name:'Study Leave',minDaysPerApplication:2},1)).toThrow(LeaveMinDaysPerApplicationError);
+  expect(()=>assertMinDaysPerApplication({name:'Study Leave',minDaysPerApplication:2,durations:null},{days:1,duration:'full_day'})).toThrow(LeaveMinDaysPerApplicationError);
  });
  it.each(['leave.apply','leave.edit_own_request'])('%s declares application_too_short',name=>{
   const tool=toolByName(name);

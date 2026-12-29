@@ -56,6 +56,8 @@ describe('ADR-0080 rung 6: leave pack registration', () => {
       'entitlement_eligibility_member',
       // f03e1456 (migration 10190) — the tenant's leave reasons. UPDATED, not loosened: one table added.
       'leave_reason',
+      // df384f3d (migration 10930) — the reasons ticked for a leave type. UPDATED, not loosened: one table added.
+      'leave_type_reason',
       'entitlement_reset_archive',
       'leave_shared_group',
       'leave_shared_group_member',

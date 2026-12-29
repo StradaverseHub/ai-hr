@@ -32,6 +32,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
       code: lt.code,
       applyNotice: (lt.customMessages as Record<string, string> | null)?.applyNotice ?? null,
       borrowsBalance: lt.balanceSourceTypeId != null,
+      reasonRule: lt.reasonRule,
     }));
     // f03e1456 — the same form offers the same reason choices as the employee's own (Leave Settings > Leave Reasons):
     // one read, only when the form is shown. Empty until HR adds the first reason, and then the form keeps its typed box.

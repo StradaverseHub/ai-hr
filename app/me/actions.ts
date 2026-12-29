@@ -34,7 +34,6 @@ import {
   LeaveDocumentSizeError,
   UnpaidConsentRequiredError,
   LeaveOverrideConsentRequiredError,
-  LeaveOverrideTargetMissingError,
   HourlyLeaveTimeRangeError,
   LeaveNoDaysInRangeError,
   LeaveHalfDayEdgeNotWorkingDayError,
@@ -103,8 +102,8 @@ import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 import { entitlementCoverageFor } from '@/packs/leave/service';
 // 10420 — the neutral refusal an approver outside the reporting line reads.
 import { LeaveOutsideApproverReviewError } from '@/packs/leave/service';
-// f03e1456 — the leave reason refusals of the edit form.
-import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/leave/service';
+// f03e1456, df384f3d — the leave reason refusals of the application forms.
+import { LeaveReasonNotListedError, LeaveReasonRequiredError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
@@ -227,6 +226,8 @@ export async function myRequestLeave(formData: FormData) {
       startDate,
       endDate,
       ...(eventDateRaw !== '' ? { eventDate: eventDateRaw } : {}),
+      // df384f3d — a web form, so it has the list: a leave type whose Reason is Required asks this post for one too.
+      ...leaveReasonFromForm(formData),
       hasDocument: hasFile,
       employeeRemark,
       durationType,
@@ -374,8 +375,10 @@ export async function localizeLeaveError(
       : t('documentRequired', { typeName: name });
   }
   if (e instanceof LeaveRemarkRequiredError) return t('employeeRemarkRequired', { typeName: name });
-  // f03e1456 — the chosen reason was deactivated since the form opened (or is not this tenant's), or typed text came
-  // from a form while the tenant has a reason list.
+  // df384f3d — the leave type asks for a reason and the form sent none.
+  if (e instanceof LeaveReasonRequiredError) return t('reasonRequired', { typeName: name || e.typeName });
+  // f03e1456 — the chosen reason was deactivated since the form opened, is not this tenant's or is not one this leave type
+  // offers, or typed text came from a form while the tenant has a reason list.
   if (e instanceof LeaveReasonUnavailableError) return t('reasonUnavailable');
   if (e instanceof LeaveReasonNotListedError) return t('reasonNotListed');
   // c507f512 — why an earlier application is not sent again: spelled out, so the i18n guard sees every key.
@@ -432,10 +435,6 @@ export async function localizeLeaveError(
       ? t('overrideConsentRequiredConvert', { typeName: e.toTypeName ?? '', fromTypeName: e.fromTypeName ?? name ?? '' })
       : t('overrideConsentRequiredSplit', { paid: e.paidDays ?? 0, unpaid: e.unpaidDays ?? 0 });
   }
-  // A conversion rule is enabled but there is no Emergency Leave type to convert TO. Refused loudly rather
-  // than quietly falling back to the ordinary refusal, so HR is not left looking at a rule that is on and
-  // doing nothing.
-  if (e instanceof LeaveOverrideTargetMissingError) return t('overrideTargetMissing');
   // Partial Leave Approval (0131): a manager rejected a leave date without a reason. Localized so the
   // approvals inbox shows the translated mandatory-reason message, not the raw English Error string.
   if (e instanceof MissingRejectReasonError) return t('rejectReasonRequired');

@@ -1535,7 +1535,13 @@ export const leaveType = pgTable('leave_type', {
   //   maxDocBytes: per-file size ceiling. Replaces the previously hard-coded 10 MB; default keeps it.
   maxDocBytes: integer('max_doc_bytes').notNull().default(10 * 1024 * 1024),
   //   employeeRemarkRequired: require a non-empty employee remark on submission.
+  //     df384f3d: this is the stored REQUIRED of the Reason setting. On the web forms it asks for a reason; for a caller
+  //     that does not offer the list of reasons (the mobile app, the assistant) a remark satisfies it too, as before.
   employeeRemarkRequired: boolean('employee_remark_required').notNull().default(false),
+  //   reasonShown (df384f3d, migration 10930): false ⇒ the Reason setting is Not shown: the web forms have no Reason field
+  //     and nothing is recorded. Read with the flag above through lib/leave-reason-choice.ts, where Not shown wins. NOT NULL
+  //     DEFAULT true ⇒ every type that predates it keeps its Reason field.
+  reasonShown: boolean('reason_shown').notNull().default(true),
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
   hrRemarkRequired: boolean('hr_remark_required').notNull().default(false),
@@ -1573,11 +1579,11 @@ export const leaveType = pgTable('leave_type', {
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
-  // ADR-0048: allow-list of duration types this leave type supports, e.g.
-  // ["full_day","half_day_am","half_day_pm","hourly"]. null ⇒ full-day-only (preserves existing types).
-  // requestLeave rejects a chosen duration not in this list.
+  // ADR-0048: the durations this leave type supports besides full days, e.g. ["half_day_am","half_day_pm","hourly"]; null ⇒
+  // full days only. 54667f1a: NOT A SETTING ANY MORE. minDaysPerApplication decides the durations, and every save of it writes
+  // them here, for the build before this one. Read in lib/leave-durations.ts and nowhere else; ask that module.
   durations: jsonb('durations').$type<string[]>(),
-  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in the Allowed durations card: a full-day
+  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in Leave Duration Calculation: a full-day
   // application on a half-day shift deducts 1 day instead of 0.5. Either this or company.leaveHalfDayFullDeduction is
   // enough. Read for a working-day type only (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
   halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
@@ -1919,6 +1925,11 @@ export const leaveType = pgTable('leave_type', {
   //     and only the first was asked for. The open contract is also what lets a pack introduce a cadence
   //     later without a schema change, which is why no CHECK is added here.
   accrualMethod: text('accrual_method'),
+  //   earningChangedAt — 54667f1a (migration 10940): when HR last moved this type between days given up front and days
+  //     earned over the year. Written with `accrual_method` by setLeaveTypeRules and duplicateLeaveType, read through
+  //     lib/leave-earning.ts only. NULL on a type that is not Annual Leave and stores an earned method = stored before it
+  //     could be used: no run credits it until HR chooses a method.
+  earningChangedAt: timestamp('earning_changed_at', { withTimezone: true }),
   //   carryForwardMax — `accrual.carryForwardMax`, the cap on days carried into the next leave year.
   carryForwardMax: numeric('carry_forward_max', { precision: 6, scale: 2 }),
   //   carryForwardPercent — 7cd914b1 (migration 0349): carry forward a PERCENTAGE of the balance the
@@ -2074,6 +2085,9 @@ export const leaveType = pgTable('leave_type', {
   //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
   //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
   //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  //     54667f1a (migration 10950): it also decides which durations the type allows (lib/leave-durations.ts). No column
+  //     default on purpose: every writer that creates a leave type states 1, so the build before this one, which reads the two
+  //     columns as separate settings, never creates a type whose half days it would refuse.
   minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
@@ -2134,6 +2148,8 @@ export const leaveType = pgTable('leave_type', {
     columns: [t.tenantId, t.approvalTemplateId],
     foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id],
   }),
+  // df384f3d (migration 10930) — what leave_type_reason names a leave type and its tenant by.
+  unique('leave_type_id_tenant_uq').on(t.id, t.tenantId),
 ]);
 
 // Wave 2 (ADR-0041 2E): tenant grade catalog — seniority bands (Executive, Non-Executive, G1…).
@@ -2732,6 +2748,27 @@ export const leaveReason = pgTable(
     unique('leave_reason_id_tenant_uq').on(t.id, t.tenantId),
     uniqueIndex('leave_reason_name_uq').on(t.tenantId, sql`lower(${t.name})`),
     check('leave_reason_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 100 AND ${t.name} = btrim(${t.name})`),
+  ],
+);
+
+// df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
+// > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
+// name the tenant, so a row never joins two accounts; the rows of a deleted leave type go with it. Row security: the tenant
+// reads, an administrator adds and removes; no UPDATE grant. Service: core/leave-type-reasons.ts.
+export const leaveTypeReason = pgTable(
+  'leave_type_reason',
+  {
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    leaveReasonId: uuid('leave_reason_id').notNull(),
+    tenantId: tenantId(),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by'),
+  },
+  (t) => [
+    primaryKey({ name: 'leave_type_reason_pk', columns: [t.leaveTypeId, t.leaveReasonId] }),
+    foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_reason_leave_reason_fk', columns: [t.leaveReasonId, t.tenantId], foreignColumns: [leaveReason.id, leaveReason.tenantId] }),
+    index('leave_type_reason_reason_idx').on(t.leaveReasonId),
   ],
 );
 

@@ -50,3 +50,9 @@ set by `setLeaveHalfDayFullDeductionCompanies`: the companies ticked go on and e
 saves by itself, never with the leave type. An administrator of some companies is offered those companies only, by the same function
 the save uses (`app.is_admin_for`), and the save cannot reach another one. The deduction, the audit entries and the stored values are
 unchanged.
+
+## Amendment, 29 December 2026 (board 54667f1a): the place is Leave Duration Calculation
+
+Allowed Durations is gone: the minimum days per application decides the durations (`2026-12-29-leave-minimum-decides-durations.md`).
+The checkbox and the company line stand in Leave Duration Calculation, beside the choice of days they depend on. While that choice
+is still open and not saved, the checkbox follows what is chosen on the page. Names, defaults, stored values and rules are unchanged.

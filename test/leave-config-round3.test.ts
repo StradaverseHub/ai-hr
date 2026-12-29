@@ -345,7 +345,7 @@ const MOUNTS: [string, ScreenKey, string][] = [
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
   ['F42 the four-step adjustment flow', 'newAdjustment', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],
-  // r281 (a73d1e14), a708233b — the half-day companies are in the Allowed durations card now; the mount follows the editor.
+  // r281 (a73d1e14), a708233b — the half-day companies are on Application Rules now; the mount follows the editor.
   ['F4/F26 the half-day companies', 'leaveTypesScreen', 'saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}'],
   // r281 (cdd7500b) — the shared groups moved to the leave TYPE screen, at page level.
   // 50d9b809 — and then to a Shared Leave Groups page of their own under Leave Settings; mount follows.
@@ -518,7 +518,7 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
 // 3. The absolute-set forms, one level down
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The half-day companies: a line and a dialog in the Allowed durations card, which build their own FormData. */
+/** The half-day companies: a line and a dialog in the Leave Duration Calculation card (54667f1a), which build their own FormData. */
 const HALF_DAY_COMPANIES = 'app/admin/leave-config/types/half-day-companies.tsx';
 
 describe('a6fe37fc R3 · every form still posts every field its action READS', () => {
@@ -554,8 +554,8 @@ describe('a6fe37fc R3 · every form still posts every field its action READS', (
     // editor, and it is findable — so each is asserted on the file that carries it, and asserted ABSENT
     // from every other Leave Config page, which is the half that catches a move leaving a copy behind.
     const OWNER: Record<string, string> = {
-      // F4/F26, from every leave type → Company rules → Special Setting (r281, a73d1e14) → the Allowed durations card of
-      // Application Rules (a708233b). F40, the encashment policy, was removed by the same item.
+      // F4/F26, from every leave type → Company rules → Special Setting (r281, a73d1e14) → Application Rules
+      // (a708233b), in Leave Duration Calculation since 54667f1a. F40, the encashment policy, was removed by the same item.
       setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/types/page.tsx',
       // F3, from Leave types → Company rules → back to Leave types at PAGE level (r281, cdd7500b). The
       // reporter asked for it under leave types; the reason it left that screen was that it sat INSIDE

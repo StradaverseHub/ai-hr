@@ -6,8 +6,9 @@
  *   1. Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar, Event / Lifetime Quota. No "Company
  *      default". A type with no cycle of its own shows the required, unselected "Choose a leave cycle" and cannot be
  *      saved blank.
- *   2. Earning Method: Monthly, Daily and Yearly Accrual. Full Entitlement (Upfront) is Yearly Accrual credited on the
- *      1st day of the year, and a type stored on it re-posts exactly what it stores.
+ *   2. Earning Method: Full Entitlement, Monthly, Daily and Yearly Accrual (54667f1a, as its approved picture). Yearly Accrual
+ *      credited on the 1st day of the year stores what Full Entitlement stores and opens as it; a type stored on it re-posts
+ *      exactly what it stores.
  *   5. Every option's description is inside the dropdown, under its name; the chosen one's description is under the
  *      closed field; the grey description boxes are gone.
  * The Credit on choice is test/2e1666ba-credit-on.dom.test.tsx; the shared control is test/described-select.dom.test.tsx.
@@ -49,7 +50,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'ANNUAL',
     description: null,
     paid: true,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -72,11 +72,8 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: 'annual',
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
@@ -94,9 +91,8 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
     <NextIntlClientProvider locale={loc} messages={CATALOGUES[loc]} onError={(e) => errors.push(String(e.message ?? e))}>
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         // 69d66f90 — the Leave Cycle is edited on the Leave Policy page.
         openTab="entitlement"
         updateTypeAction={noop}
@@ -121,6 +117,9 @@ function EarningMount({ rules }: { rules: LeaveTypeRules }) {
         annualSwitch: 'on',
         otherAnnualLeaveTypeNames: [],
         earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
+        refusal: null,
+        needsConfirming: false,
+        notInUse: false,
       }}
     />
   );
@@ -239,22 +238,23 @@ describe('Leave Cycle — four cycles, each described in the list, no Company de
   });
 });
 
-describe('Earning Method — Monthly, Daily and Yearly Accrual, each described in the list', () => {
-  it('English: Upfront shows as Yearly Accrual, 1st day of the year, and re-posts what it stores', async () => {
+describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual, each described in the list', () => {
+  it('English: leave given up front shows as Full Entitlement, and re-posts what it stores', async () => {
     const user = userEvent.setup();
     const { view, errors } = mountEarning('en', { accrualMethod: 'grant_on_hire_prorated' });
     const field = fieldNamed(sub('en').earningMethodLabel);
-    expect(field).toHaveTextContent('Yearly Accrual');
+    expect(field).toHaveTextContent('Full Entitlement');
     expect(chosenHelp('earning-method-field')).toBeNull();
-    expect(methodSentence()).toBe(sub('en').earningYearlyHelp);
-    expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
+    expect(methodSentence()).toBe(sub('en').earningFullHelp);
+    expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
     expect(await listOf(user, field)).toEqual([
-      ['monthly', 'Monthly Accrual', 'One twelfth of the entitlement is earned each month, credited on the 1st or the last day of the month.', false],
-      // 4a310717 — the reporter's own sentence; the worked figure (16 days, 180 days, 7.89) is behind the "i".
-      ['daily', 'Daily Accrual', 'Employees earn leave daily based on their annual entitlement.', false],
-      ['yearly', 'Yearly Accrual', "The year's entitlement is credited once a year, on the 1st or the last day of the leave year.", false],
+      // 54667f1a — the four sentences of the approved picture; the worked figure (16 days, 180 days, 7.89) is behind the "i".
+      ['full', 'Full Entitlement', 'All days at the start of the leave year.', false],
+      ['monthly', 'Monthly Accrual', 'A part of the days every month.', false],
+      ['daily', 'Daily Accrual', 'A part of the days every day.', false],
+      ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
     ]);
-    // No Full Entitlement (Upfront) option, and the grey description box is gone.
+    // The grey description box is gone.
     expect(view.container.textContent).not.toContain('Full Entitlement (Upfront)');
     expect(screen.queryByTestId('earning-method-options')).toBeNull();
     const form = view.container.querySelector('form') as HTMLFormElement;
@@ -264,8 +264,11 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     expect(methodSentence()).toBe(sub('en').earningDailyHelp);
     expect(sub('en').earningMappingHelp).toContain('7.89 days after 180 days');
     expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
-    // Back to Yearly: the 1st day of the year stores what this type stored, exactly.
+    // Yearly on the 1st day of the year, and Full Entitlement, both store what this type stored, exactly.
     await choose(user, field, 'yearly');
+    expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
+    expect(posted(form)).toContain('method=grant_on_hire_prorated');
+    await choose(user, field, 'full');
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
     expect(errors).toEqual([]);
   });
@@ -273,9 +276,9 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
   it.each([
     ['none', 'none'],
     [null, ''],
-  ] as const)('a stored up-front %s re-posts verbatim (%s) as Yearly Accrual, 1st day', (stored, posts) => {
+  ] as const)('a stored up-front %s re-posts verbatim (%s) as Full Entitlement', (stored, posts) => {
     const { view } = mountEarning('en', { accrualMethod: stored });
-    expect(fieldNamed(sub('en').earningMethodLabel)).toHaveTextContent('Yearly Accrual');
+    expect(fieldNamed(sub('en').earningMethodLabel)).toHaveTextContent('Full Entitlement');
     expect(posted(view.container.querySelector('form') as HTMLFormElement)).toContain(`method=${posts}`);
   });
 
@@ -284,9 +287,10 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     const { errors } = mountEarning('ms', { accrualMethod: 'earned_monthly', accrualDay: 1 });
     const rows = await listOf(user, fieldNamed(sub('ms').earningMethodLabel));
     expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
-      ['monthly', 'Akruan Bulanan', 'Satu perdua belas daripada kelayakan diperoleh setiap bulan, dikreditkan pada hari pertama atau hari terakhir bulan.'],
-      ['daily', 'Akruan Harian', 'Pekerja memperoleh cuti setiap hari berdasarkan kelayakan tahunan mereka.'],
-      ['yearly', 'Akruan Tahunan', 'Kelayakan setahun dikreditkan sekali setahun, pada hari pertama atau hari terakhir tahun cuti.'],
+      ['full', 'Kelayakan Penuh', 'Semua hari pada awal tahun cuti.'],
+      ['monthly', 'Akruan Bulanan', 'Sebahagian daripada hari cuti setiap bulan.'],
+      ['daily', 'Akruan Harian', 'Sebahagian daripada hari cuti setiap hari.'],
+      ['yearly', 'Akruan Tahunan', 'Pada awal atau akhir tahun cuti.'],
     ]);
     expect(fieldNamed(sub('ms').creditOn)).toHaveTextContent('Hari pertama bulan');
     expect(errors).toEqual([]);

@@ -89,6 +89,15 @@ describe('r301 · Validation & Preview shows both parts of the run', () => {
     expect(texts.filter((s) => /admin\.leave|generate[A-Z][A-Za-z_]+/.test(s))).toEqual([]);
   });
 
+  it('54667f1a: with another leave type among them it is “Earned leave to add”, and no sentence speaks of Annual Leave alone', async () => {
+    const other = { leaveTypeId: 'lt-study', leaveTypeName: 'Study Leave', posted: 1, upToDate: 0, days: 6 };
+    await openValidation({ ...base, accrual: { ...accrualRan, otherTypes: true, posted: 2, days: 14.5, byLeaveType: [...accrualRan.byLeaveType, other] } });
+    expect(L.generateAccrualTitleAny).toBe('Earned leave to add');
+    expect(cells(table(L.generateAccrualTitleAny)!)).toEqual([['*Annual Leave', '1', '1', '8.50'], ['Study Leave', '1', '0', '6.00']]);
+    expect(grant().textContent).toContain(L.generateAccrualAsAtAny.replace('{date}', '2026-09-17'));
+    expect(grant().textContent).not.toContain('Earned Annual Leave');
+  });
+
   it('a REACHED earned line is not explained; an unreached one is, with its own label', async () => {
     await openValidation();
     // Aina (topped up) and Chen (up to date) pass with no reason; Dev's unreached earned line is explained on his line, with

@@ -62,8 +62,8 @@ function draw(node: ReactNode, locale: Locale = 'en') {
   );
   return { ...view, errors };
 }
-const NOTHING_STORED = { tables: false, earning: false, negativeBalance: false, balanceSource: false };
-const EVERYTHING = { tables: true, earning: true, negativeBalance: true, balanceSource: true };
+const NOTHING_STORED = { tables: false, earning: false, negativeBalance: false };
+const EVERYTHING = { tables: true, earning: true, negativeBalance: true };
 const setup = (over: Partial<ReplacementLeaveCardData> = {}): ReplacementLeaveCardData => ({
   follows: false, inUse: 2, companies: 3, tables: [], configurationHref: '/admin/leave-config/leave-credit/rules', shows: NOTHING_STORED, ...over,
 });
@@ -71,9 +71,8 @@ type Tab = { replacement?: ReplacementLeaveCardData | null; check?: CheckFollowR
 const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) => (
   <LeaveTypeTabs
     type={replacementLeaveType()}
-    sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+    sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
     checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-    balanceSourceOptions={[]}
     view={view}
     updateTypeAction={() => {}}
     setTypeRulesAction={() => {}}
@@ -176,11 +175,12 @@ describe('the box on Leave Policy', () => {
 
 describe('what the tab draws of Replacement Leave\'s own settings', () => {
   // 4a310717 — the tables and carry forward are on the Entitlement Table step for every leave type.
-  const HIDDEN = ['policy-earning', 'policy-negative-balance', 'policy-balance-source'];
-  const GONE = ['step1-carry-forward', 'policy-tables'];
+  const HIDDEN = ['policy-earning', 'policy-negative-balance'];
+  // 54667f1a — and whose balance a type uses is on no screen.
+  const GONE = ['step1-carry-forward', 'policy-tables', 'policy-balance-source'];
   const KEPT = ['step1-leave-cycle', 'policy-unpaid-leave'];
   /** 565e61c4 — how employees apply is on Application Rules, the same whether or not the box is ticked. */
-  const APPLY = ['step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
+  const APPLY = ['step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation', 'step1-backdated-leave', 'step1-application-fields'];
   const drawn = (ids: string[]) => ids.filter((id) => screen.queryByTestId(id) !== null);
 
   it('nothing stored, ticked or not: the settings of days are gone and post nothing; the cycle and unpaid leave stay', () => {
@@ -196,7 +196,7 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       // Every marker of the full tab is either still posted, or belongs to a card that is gone; none is new but the box's.
       expect(posted.filter((name) => !full.includes(name))).toEqual(['followRlCredit']);
       expect(posted.length).toBeLessThan(full.length);
-      for (const name of ['earningRendered', 'negativeBalance', 'balanceSource']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
+      for (const name of ['earningRendered', 'negativeBalance']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
       expect(container.querySelector('select[name="defaultTemplateLineageId"]')).toBeNull();
       expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(3);
       unmount();
@@ -214,7 +214,7 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
     expect(screen.queryByTestId('follow-replacement-credit')).toBeNull();
     expect(drawn(HIDDEN)).toEqual(HIDDEN);
     expect(drawn(GONE)).toEqual([]);
-    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(5);
+    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(4);
   });
 
   it('Application Rules draws and posts the same for a leave type that follows Replacement Credit, one that does not, and any other', () => {
@@ -226,7 +226,8 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       unmount();
       return posted;
     });
-    expect(seen[0]!.length, 'non-vacuous').toBeGreaterThanOrEqual(14);
+    // 54667f1a took three cards away and gave the minimum a second marker.
+    expect(seen[0]!.length, 'non-vacuous').toBeGreaterThanOrEqual(13);
     expect(seen[1]).toEqual(seen[0]);
     expect(seen[2]).toEqual(seen[0]);
   });

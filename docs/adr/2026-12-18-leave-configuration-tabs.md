@@ -284,3 +284,7 @@ permission or migration changes.
 - *Amended 28 December 2026 (board ea12f4c1):* five steps for a Balance-Based leave type; three (Basic Information,
   Application Rules, Payroll Impact) for one whose Entitlement Type is No Balance. "Who is eligible" is no longer a section
   of Basic Information; its saved conditions stay in force. See [the Entitlement Type record](2026-12-28-leave-entitlement-type.md).
+- *Amended 29 December 2026 (board 54667f1a):* Leave Policy sends 4 cards and Application Rules 10. Balance Deduction Source,
+  Allowed Durations, Duplicate Leave Application and Override Leave Application are no longer sections; Application Limits, Minimum
+  Advance Notice and Leave Duration Calculation stand open and the other four are folded. See
+  [the minimum decides the durations](2026-12-29-leave-minimum-decides-durations.md).

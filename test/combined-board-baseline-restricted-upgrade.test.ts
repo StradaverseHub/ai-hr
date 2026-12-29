@@ -24,6 +24,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {seedCatalogsAt} from '../scripts/seed-catalogs';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
 import {assertApprovedUpgradeTail} from './helpers/approved-upgrade';
+import {changedBy10950,dropsBalanceRule10950,minimumAfter10950} from './helpers/leave-minimum-10950';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {pgSqlState} from '../lib/db-error';
@@ -411,6 +412,12 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14310,version:'7',when:1795495010910,tag:'10910_leave_entitlement_type',breakpoints:true},
  // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
  {idx:14320,version:'7',when:1795495010920,tag:'10920_leave_approval_levels_together',breakpoints:true},
+ // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant. No company key, no row changed.
+ {idx:14330,version:'7',when:1795495010930,tag:'10930_leave_type_reason',breakpoints:true},
+ // 29 Dec 2026 (board 54667f1a part 1, 10940, PROVISIONAL) — when HR last moved a leave type between days given up front and days earned over the year: leave_type.earning_changed_at (null allowed, no backfill). No row, policy, grant, function, trigger or index change.
+ {idx:14340,version:'7',when:1795495010940,tag:'10940_leave_earning_changed_at',breakpoints:true},
+ // 29 Dec 2026 (board 54667f1a, 10950, PROVISIONAL) — the minimum days per application decides the durations of a leave type: a value conversion of leave_type.min_days_per_application (1, 0.5 or none, from durations) and of an override rule that changed nothing. No table, column, key, policy, grant, function or trigger change.
+ {idx:14350,version:'7',when:1795495010950,tag:'10950_leave_minimum_decides_durations',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -847,6 +854,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the cycle every company of its tenant uses, c2c for calendar and a2a for anniversary; a tenant with mixed cycles or
     // no company keeps NULL. The 0925/9500 trigger moves rule_version on each such row. Every original row is still
     // there, the expected cycle is derived here from the original company rows, and nothing else in any row changes.
+    // 10950 (54667f1a) is another: the minimum that stands for the row's durations, moving rule_version once more.
     if(table==='public.leave_type'){
      type TypeRow={id:string;tenant_id:string;year_cycle_override?:string|null;rule_version?:number};
      const cycles=new Map<string,Set<string>>();
@@ -855,7 +863,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      const byId=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as TypeRow;return [value.id,value] as const;}));
      const before=byId(original.rows),after=byId(retained[table].rows);
      expect(before.size,table+' has one row per id').toBe(original.rows.length);expect(after.size,table+' keeps every leave type').toBe(before.size);
-     for(const [id,row]of before){const to=backfill(row);expect(after.get(id),table+' keeps '+id).toEqual(to===null?row:{...row,year_cycle_override:to,...('rule_version' in row?{rule_version:Number(row.rule_version)+1}:{})});}
+     for(const [id,row]of before){
+      const to=backfill(row);expect(dropsBalanceRule10950(row),table+' '+id+' has no rule 10950 drops').toBe(false);
+      const moves=(to===null?0:1)+(changedBy10950(row)?1:0);
+      expect(after.get(id),table+' keeps '+id).toEqual({...row,...(to===null?{}:{year_cycle_override:to}),...('min_days_per_application' in row?{min_days_per_application:minimumAfter10950(row)}:{}),...(moves>0&&'rule_version' in row?{rule_version:Number(row.rule_version)+moves}:{})});
+     }
      continue;
     }
     // 10800 (55958aa0) gives a new revision (and updated_at) to each customer whose active System or HR Administrators

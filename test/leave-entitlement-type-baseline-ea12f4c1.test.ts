@@ -265,7 +265,8 @@ describe('the rules that have nothing to do with a balance refuse as before, wit
     ['maximum consecutive days', { maxConsecutiveDays: '2', maxConsecutiveUnit: 'working_days' }, {}],
     ['yearly limit', { maxDaysPerLeaveYear: '2' }, {}],
     ['document', { requiresDocument: true, mandatoryAfterDays: 2 }, {}],
-    ['remark', { employeeRemarkRequired: true }, {}],
+    // df384f3d: Required asks for a reason; a caller without the list may answer with a reason or a remark, so neither is sent.
+    ['reason or remark', { employeeRemarkRequired: true }, { reason: undefined }],
     ['eligibility', { eligibility: { gender: 'female' } }, {}],
     ['a part of a day that is not allowed', { durations: ['full_day'] }, { endDate: MON, durationType: 'half_day_am' }],
     ['a range without a working day', {}, { startDate: '2026-07-11', endDate: '2026-07-12' }],

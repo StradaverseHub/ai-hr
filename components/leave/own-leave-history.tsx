@@ -272,6 +272,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
                 durations: lt.durations ?? null,
                 code: lt.code,
                 offer: editOffer(lt.id),
+                reasonRule: lt.reasonRule,
               })), locale)}
             current={{
               leaveTypeId: r.leaveTypeId,

@@ -28,7 +28,11 @@
  *    per-company rows with ONE choice of companies + ONE Save through setLeaveHalfDayFullDeductionCompaniesAction;
  *    the stored shape is still one boolean per company, and the retired per-row action is asserted absent. The card
  *    moved to Company rules (a6fe37fc), to Special Setting (r281) and, since a708233b, is a line with a Change button
- *    in the Allowed durations card (half-day-companies.tsx).
+ *    (half-day-companies.tsx), in Leave Duration Calculation since 54667f1a.
+ *
+ * 54667f1a REMOVED three of those groups from the screen: durations (the minimum decides them), duplicatePolicy and the
+ * override rules; one of the override rules is a tick box in Minimum Advance Notice. That the server refuses their markers
+ * and that stored values stay is in test/leave-policy-removed-cards-54667f1a.test.ts.
  *
  * c459bff9 REMOVED the third sub-step (Expiry) outright — for EVERY leave type, including the
  * explanatory-text variants Annual and Emergency saw. The sub-step bar is built unconditionally from
@@ -63,6 +67,7 @@ const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/page.tsx',
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
+  'app/admin/leave-config/types/application-limits.tsx',
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
 const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
@@ -201,31 +206,40 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
   const RULE_MARKERS = [
     'name="negativeBalance"',
     'name="minAdvance"',
-    'name="backdating"',
+    'name="counting"',
+    'name="halfShift"',
     'name="dayTypeInclusion"',
-    'name="durations"',
+    'name="backdating"',
     'name="document"',
-    // 56910869 — Override Leave Application, with the limits it acts on and before Duplicate Leave Applications.
-    'name="overrideRules"',
-    'name="duplicatePolicy"',
+    'name="cancelApproved"',
   ] as const;
+  /** 54667f1a — the three limits are one form in a file of its own, drawn first on the tab. */
+  const LIMIT_MARKERS = ['name="minDays"', 'name="maxConsecutive"', 'name="applicationLimits"'] as const;
 
   /**
    * 4a310717 — THE CARD GRID IS GONE: every rule is a folded section with a line saying what is saved, in the order an
-   * application meets them. 565e61c4 — on their own tab two of them stand beside each other on a wide screen. What the old
+   * application meets them. 565e61c4 — on their own tab two of them stand beside each other on a wide screen. 54667f1a — the limits,
+   * the notice and the duration are open, as in the approved picture, and four rules stay folded. What the old
    * grid's rules protected still holds: one home per rule, one marker per rule, nothing beside anything on a phone, and no
    * box inside a box.
    */
-  it('the application rules are eight folded sections, one column on a phone, in the approved order', () => {
+  it('the application rules are three open cards and four folded ones, one column on a phone, in the approved order', () => {
     const rules = subStepSlice(essSegment(), 'rules');
     expect([...rules.matchAll(/testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
-      'step1-application-timing',
-      'step1-duration-calculation',
-      'step1-application-fields',
-      'step1-allowed-durations',
-      'step1-supporting-document',
       'step1-application-limits',
-      'step1-duplicate-applications',
+      // Emergency Leave has a note in the place of the notice card.
+      'step1-emergency-timing',
+      'step1-minimum-notice',
+      'step1-duration-calculation',
+      'step1-backdated-leave',
+      'step1-application-fields',
+      'step1-supporting-document',
+      'step1-cancellation',
+    ]);
+    expect([...rules.matchAll(/<Step1Fold\s+testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
+      'step1-backdated-leave',
+      'step1-application-fields',
+      'step1-supporting-document',
       'step1-cancellation',
     ]);
     // The multi-column flow it replaces is gone, with the opt-outs its cards needed.
@@ -248,7 +262,7 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     expect(box).toContain('rounded-lg border border-border p-4');
     // …and the form inside it carries only spacing, so the fields keep the box's full width.
     const boxed = [...rules.matchAll(/<PolicyBox [^\n]*>\s*<TabCardForm kind="type" action=\{updateTypeAction\} className="([^"]+)">/g)].map((m) => m[1]);
-    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(6);
+    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(2);
     for (const cls of boxed) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);
@@ -271,12 +285,24 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
       cursor = at;
     }
     expect(tabSegment('identity')).not.toContain('name="backdating"');
+    // 54667f1a — the limits: one form, drawn once on this tab, before every other rule.
+    const limits = readFileSync(resolve(here, '../app/admin/leave-config/types/application-limits.tsx'), 'utf8');
+    expect(rules.match(/<ApplicationLimitsForm$/gm)).toHaveLength(1);
+    expect(rules.indexOf('<ApplicationLimitsForm')).toBeLessThan(rules.indexOf('name="minAdvance"'));
+    expect(limits.match(/<TabCardForm /g)).toHaveLength(1);
+    for (const marker of LIMIT_MARKERS) expect(limits.split(`<input type="hidden" ${marker} value="1" />`), marker).toHaveLength(2);
+  });
+
+  it('54667f1a — no form of the leave type screen posts a removed rule', () => {
+    for (const gone of ['durations', 'duplicatePolicy', 'overrideRules', 'balanceSource']) {
+      expect(panelSrc, gone).not.toContain(`name="${gone}"`);
+    }
   });
 
   it('every rule group still carries its own tri-state marker somewhere in the panel', () => {
     // The markers are what stop a save of one card silently clearing another, so they are asserted on the
     // whole file — extracting a card into a component must not be able to drop one.
-    for (const marker of RULE_MARKERS) {
+    for (const marker of [...RULE_MARKERS, ...LIMIT_MARKERS]) {
       expect(panelSrc, `${marker} tri-state marker`).toContain(`<input type="hidden" ${marker} value="1" />`);
     }
   });
@@ -284,30 +310,35 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
   it('the EMERGENCY gates on backdating + advance-notice survive the re-layout (the EL config-trap)', () => {
     // 0a9934e0 stage 1 — the two gated groups moved to Application Timing, gates and all (69d66f90: on Leave Policy).
     const rules = tabSegment('application');
-    // Both gated groups still render only for non-EMERGENCY types.
-    const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
-    expect(gates.length).toBe(2);
-    // And each gate wraps its own group: minAdvance first, then backdating (4a310717).
-    const g1 = rules.indexOf("{code !== 'EMERGENCY' && (");
-    const g2 = rules.indexOf("{code !== 'EMERGENCY' && (", g1 + 1);
-    expect(rules.indexOf('name="minAdvance"')).toBeGreaterThan(g1);
-    expect(rules.indexOf('name="minAdvance"')).toBeLessThan(g2);
-    expect(rules.indexOf('name="backdating"')).toBeGreaterThan(g2);
+    // Both gated groups still render only for non-EMERGENCY types: the notice card is the other half of the note that stands
+    // in its place for Emergency Leave (54667f1a), and backdating is drawn for the others only.
+    const instead = rules.indexOf("{code === 'EMERGENCY' ? (");
+    const otherwise = rules.indexOf(') : (', instead);
+    const gate = rules.indexOf("{code !== 'EMERGENCY' && (");
+    expect(instead).toBeGreaterThan(-1);
+    expect(rules.slice(instead, otherwise)).toContain('step1-emergency-timing');
+    expect(rules.slice(instead, otherwise)).not.toMatch(/name="(?:minAdvance|backdating)"/);
+    expect(rules.match(/\{code !== 'EMERGENCY' && \(/g)).toHaveLength(1);
+    expect(rules.indexOf('name="minAdvance"')).toBeGreaterThan(otherwise);
+    expect(rules.indexOf('name="minAdvance"')).toBeLessThan(gate);
+    expect(rules.indexOf('name="backdating"')).toBeGreaterThan(gate);
   });
 
-  it('Half-day deduction is back on this tab, as ONE company line in the Allowed durations card', () => {
+  it('Half-day deduction is back on this tab, as ONE company line in the Leave Duration Calculation card', () => {
     // 08bc6841 put the card on the leave type, a6fe37fc moved it to Company rules (it is a COMPANY decision, and it was being
-    // drawn once per leave type), r281 to Special Setting. a708233b — UPDATED: it is in the Allowed durations card, beside the
+    // drawn once per leave type), r281 to Special Setting, a708233b back to the leave type. 54667f1a — UPDATED: it is in Leave Duration Calculation, under the
     // leave type's own "Allow Full-Day Deduction for Half-Day Shifts" it is read together with. What every move kept is
     // asserted: SINGLE HOME, same write. It is one component, outside the card's form, and its words say "every leave type".
     const rules = subStepSlice(essSegment(), 'rules');
     expect(panelSrc.includes('halfDaySection')).toBe(false);
     expect(tabsSrc.match(/<HalfDayCompanies /g)).toHaveLength(1);
-    const fold = rules.slice(rules.indexOf('testId="step1-allowed-durations"'));
-    const line = fold.indexOf('<HalfDayCompanies ');
-    expect(line).toBeGreaterThan(-1);
-    expect(fold.indexOf('</TabCardForm>'), 'after the form, so it saves by itself').toBeLessThan(line);
-    expect(line, 'inside the card').toBeLessThan(fold.indexOf('</Step1Fold>'));
+    const card = rules.slice(rules.indexOf('testId="step1-duration-calculation"'));
+    const line = card.indexOf('<HalfDayCompanies ');
+    const box = card.indexOf('name="halfShiftFullDeduction"');
+    expect(box).toBeGreaterThan(-1);
+    expect(card.indexOf('</TabCardForm>', box), 'after the form of the box, so it saves by itself').toBeLessThan(line);
+    expect(card.slice(0, line).split('<TabCardForm ').length, 'inside no form').toBe(card.slice(0, line).split('</TabCardForm>').length);
+    expect(line, 'inside the card').toBeLessThan(card.indexOf('</PolicyBox>'));
   });
 });
 

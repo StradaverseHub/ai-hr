@@ -1,3 +1,56 @@
+# The minimum days per application decides a leave type's durations (board 54667f1a, revision 1), 29 December 2026
+
+Reserve `10950_leave_minimum_decides_durations`, journal index `14350`, timestamp `1795495010950`, SQL SHA-256
+`e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10940_leave_earning_changed_at` (index `14340`), the first part of the same board item. A
+lower number arriving after a higher one is applied would be silently skipped, so nothing below 10950 may be installed after it. It
+needs none of its neighbours; it needs `10170_leave_type_min_days_per_application`, whose column it fills. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+A value conversion of `leave_type`, no schema change. Where no minimum is set, `min_days_per_application` becomes 1 for a leave type
+with full days only and 0.5 for one with both half days; one with half days and hours stays without a minimum. A leave type whose
+durations no minimum stands for is left as it is and named by its id in a WARNING. An enabled override rule that refuses a short
+balance is dropped where negative balance and unpaid leave are both off, because the application is refused all the same.
+`leave_type.durations` is not written. The rule version of a changed row moves once. `DISCARD PLANS` runs before the first row is
+written, so that the version trigger sees columns added earlier in the same transaction. No column default, grant, policy, function,
+trigger or index changes; the preflight stops when row security is forced on `leave_type`. BEFORE A RELEASE, on each installation:
+`scripts/count-leave-durations-54667f1a.sql` (read only, counts only); the release waits for the owner when one of the four counts
+named in its header is above 0. The previous build offers the same durations on a converted row; what it answers differently is in
+`docs/adr/2026-12-29-leave-minimum-decides-durations.md`. Populated-table evidence: `test/leave-durations-10950-upgrade.test.ts`. This
+record carries no deployment authority.
+
+# When a leave type's earning method was chosen (board 54667f1a, part 1), 29 December 2026
+
+Reserve `10940_leave_earning_changed_at`, journal index `14340`, timestamp `1795495010940`, SQL SHA-256
+`760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10930_leave_type_reason` (index `14330`), which goes in first or with it. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10940
+may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.earning_changed_at` (timestamptz): when HR last moved a leave type between days given up front and days
+earned over the year. No backfill, on purpose: an earned method stored on a type other than Annual Leave before this release is not in
+use until HR chooses a method. The table holds tens of rows per account and is locked briefly. No default, constraint, index, policy,
+function, trigger or grant changes: `leave_type` is granted as a table, and its version trigger (10030) compares whole rows and so covers
+the column. The previous build never names it. Evidence: `test/leave-earning-changed-at-10940-upgrade.test.ts`. This record carries no
+deployment authority.
+
+# The leave reasons of a leave type (board df384f3d, revision 2), 28 December 2026
+
+Reserve `10930_leave_type_reason`, journal index `14330`, timestamp `1795495010930`, SQL SHA-256
+`d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10910_leave_entitlement_type` (index `14310`) with release batch 48. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so
+nothing below 10930 may be installed after it. It needs none of its neighbours; it needs `10190_leave_reason`, whose key it names.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+One column, `leave_type.reason_shown`: boolean, NOT NULL, default true. One unique key on `leave_type`,
+`leave_type_id_tenant_uq` (id, tenant). One table, `leave_type_reason`: a leave type and a leave reason of the same tenant, with
+who ticked it and when; both foreign keys name the tenant, and the ticks of a deleted leave type go with it. Row security on: the tenant reads, an administrator adds and removes,
+and there is no UPDATE grant. No backfill, no function or trigger, and no policy or grant of another table changes. The previous build
+ignores both: every leave type then offers every active reason. This record carries no deployment authority.
+
 # A leave level that asks everyone at once (board bf9cab9e, revision 2, stage 2), 29 December 2026
 
 Reserve `10920_leave_approval_levels_together`, journal index `14320`, timestamp `1795495010920`, SQL SHA-256

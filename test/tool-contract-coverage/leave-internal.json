@@ -4,6 +4,7 @@
  "accrueExtendedWorkdayToilTx",
  "accrueSelfDeclaredToilTx",
  "accrueToilTx",
+ "activeEmergencyTypeOf",
  "admittedInquiryCompaniesTx",
  "allowanceLeaveTypesTx",
  "annualLeaveTypeIdTx",
@@ -170,6 +171,7 @@
  "maybeAutoAccrueOnApprovalTx",
  "nextApprovedLeavePresenceSql",
  "nextApprovedLeavePresenceTx",
+ "offersEmergencyLeave",
  "ordinaryLeaveActingTx",
  "outsideLeaveCancellation",
  "outsideLeaveCancellationTx",
@@ -250,5 +252,6 @@
  "updateEntitlementTemplateTx",
  "usesMonthlyAccrual",
  "verifiedInquirySelectionTx",
+ "withEmergencyLeaveOffer",
  "writeToilPoliciesTx"
 ]

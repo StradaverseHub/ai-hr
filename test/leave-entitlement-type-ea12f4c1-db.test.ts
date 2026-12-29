@@ -158,8 +158,8 @@ describe('§1 · the leave types that must stay Balance-Based (D5)', () => {
       await expect(write()).rejects.toMatchObject({ name: 'LeaveTypeNoBalanceError', reason: 'statutory' });
     expect(await save(id, { kind: 'type', entries: [['id', id], ['name', 'Fictional Unpaid Leave'], ['paidSetting', '1']] })).toMatchObject({ ok: false, errors: [{ code: 'always_unpaid' }] });
     const borrower = await addType({ name: 'Fictional Borrower' });
-    expect(await save(borrower, { kind: 'type', entries: [['id', borrower], ['name', 'Fictional Borrower'], ['balanceSource', '1'], ['balanceSourceMode', 'other'], ['balanceSourceTypeId', id]] }))
-      .toMatchObject({ ok: false, errors: [{ code: 'source_has_no_balance' }] });
+    // 54667f1a: no screen sets it any more; the service still refuses it.
+    await expect(updateLeaveType(hr, { id: borrower, name: 'Fictional Borrower', balanceSourceTypeId: id })).rejects.toMatchObject({ name: 'LeaveTypeNoBalanceError', reason: 'source_has_no_balance' });
     expect(await columns(id)).toBe(before);
     expect((await row(borrower)).balanceSourceTypeId).toBeNull();
   });

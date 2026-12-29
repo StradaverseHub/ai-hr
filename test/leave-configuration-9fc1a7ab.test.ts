@@ -333,25 +333,26 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
 
 describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',()=>{
  const bands=[{fromYears:0,toYears:null,days:5}];
- it('an Annual Leave on Earned Accrual is copied with its earning method left to choose, and an earned method on a copy blocks activation',async()=>{
+ it('54667f1a: an Annual Leave on Monthly Accrual is copied with its earning method, and one that is not in use blocks activation',async()=>{
   const ctx=personaCtx('group');
   const [before]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,role:schema.leaveType.role,code:schema.leaveType.code})
    .from(schema.leaveType).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   try{
-   // The confirmation says so before it is pressed.
-   expect(await duplicatePrompt(ctx,b.annualLeaveTypeId)).toMatchObject({id:b.annualLeaveTypeId,earnedNotCopied:true});
+   // The confirmation has nothing to say about it.
+   expect(await duplicatePrompt(ctx,b.annualLeaveTypeId)).toMatchObject({id:b.annualLeaveTypeId,earnedNotCopied:false});
    const copy=await duplicateLeaveType(ctx,{sourceId:b.annualLeaveTypeId,code:'FICT_AL_COPY_9FC',name:'Fictional Annual Copy 9fc'});
-   expect(copy.earnedMethodNotCopied).toBe(true);
-   const [row]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,accrualUnconfigured:schema.leaveType.accrualUnconfigured,role:schema.leaveType.role,archivedAt:schema.leaveType.archivedAt})
+   expect(copy.earnedMethodNotCopied).toBe(false);
+   const [row]=await owner.db.select({accrualMethod:schema.leaveType.accrualMethod,accrualUnconfigured:schema.leaveType.accrualUnconfigured,earningChangedAt:schema.leaveType.earningChangedAt,role:schema.leaveType.role,archivedAt:schema.leaveType.archivedAt})
     .from(schema.leaveType).where(eq(schema.leaveType.id,copy.id));
    expect(row.role).toBeNull();
-   expect(row.accrualMethod,'no earned method on a type that is not the Annual Leave').toBeNull();
-   expect(row.accrualUnconfigured,'"not configured": grants and earns nothing until chosen').not.toBeNull();
+   expect(row.accrualMethod).toBe('earned_monthly');
+   expect(row.accrualUnconfigured).toBeNull();
+   expect(row.earningChangedAt,'in use from the copy on').not.toBeNull();
    expect(row.archivedAt).not.toBeNull();
-   // Should an earned method reach a non-Annual inactive type any other way, activation refuses it.
-   await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,copy.id));
-   await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/Earned Accrual applies only to Annual Leave/);
+   // An earned method that HR never chose for the type is not in use: activation refuses it.
+   await owner.db.update(schema.leaveType).set({earningChangedAt:null}).where(eq(schema.leaveType.id,copy.id));
+   await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/its Earning Method is not in use, so nobody gets days/);
    await owner.db.update(schema.leaveType).set({accrualMethod:'grant_on_hire_prorated'}).where(eq(schema.leaveType.id,copy.id));
    await archiveLeaveType(ctx,{id:copy.id,archived:false});
    const [after]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,copy.id));
@@ -401,9 +402,9 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
   expect(await duplicatePrompt(ctx,borrower.id)).toMatchObject({balanceSourceName:'Fictional Lender Leave 9fc',earnedNotCopied:false});
   await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,lender.id));
   await expect(duplicateLeaveType(ctx,{sourceId:borrower.id,code:'FICT_BORR_COPY_9FC',name:'Fictional Borrower Copy 9fc'}))
-   .rejects.toThrow(/Fictional Lender Leave 9fc is archived/);
+   .rejects.toThrow(/takes its balance from Fictional Lender Leave 9fc, which is inactive, so it cannot be duplicated/);
   const fd=new FormData();fd.set('sourceId',borrower.id);fd.set('code','FICT_BORR_COPY_9FC');fd.set('name','Fictional Borrower Copy 9fc');
-  expect(await duplicateLeaveTypeAction(fd)).toEqual({ok:false,error:expect.stringMatching(/Fictional Lender Leave 9fc is archived/)});
+  expect(await duplicateLeaveTypeAction(fd)).toEqual({ok:false,error:expect.stringMatching(/takes its balance from Fictional Lender Leave 9fc, which is inactive, so it cannot be duplicated/)});
   expect(await owner.db.select({id:schema.leaveType.id}).from(schema.leaveType)
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_BORR_COPY_9FC')))).toHaveLength(0);
  },300_000);

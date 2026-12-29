@@ -1,5 +1,7 @@
 /**
  * r293 — THE SERVER HALF of "Run Earned Accrual marks the types it can never accrue".
+ * 54667f1a — the run covers Annual Leave AND every leave type HR has set to earn over the year (lib/leave-earning.ts); the
+ * picker's rows and names come from that one question, `creditRunCovers`. The history below is how it came here.
  * r299 (3de1453a) — UPDATED, NOT DELETED: the decision this file pinned has been REVERSED on the reporter's
  * explicit instruction, and every section below now pins the new decision instead of the old one.
  *
@@ -33,6 +35,7 @@ import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { accrueEarnedLeave, EARNED_METHODS, isEarnedAccrualType, STANDING_LEAVE_CODES } from '../core/leave';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { creditRunCovers, type LeaveEarningRow } from '../lib/leave-earning';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 const here = __dirname;
@@ -94,7 +97,7 @@ beforeEach(async () => {
 afterAll(closeAll);
 
 describe('§1 the predicate the marking is decided on', () => {
-  it('Earned Accrual covers Annual Leave only — role first, the seeded code for an unclassified row', () => {
+  it('which type is the Annual Leave — role first, the seeded code for an unclassified row', () => {
     // r293 pinned "exactly the three standing codes" here. The reporter's rule retired that from the sweep:
     // SICK and HOSPITALIZATION are entitlement-based, and a type switched on by ROLE is Annual Leave
     // whatever its code. The constant itself is untouched because openLeaveYear still reads it.
@@ -112,11 +115,17 @@ describe('§1 the predicate the marking is decided on', () => {
     // its fixture rows WITH the (role, code) each stands for, and this reads them back and asks the real
     // predicate — so a fixture claiming `swept: true` for a SICK row goes red here.
     const src = read(DOM_TEST);
-    const rows = [...src.matchAll(/\{ id: '[^']+', name: [A-Z_]+, swept: (true|false) \}, \/\/ role=([a-z]*) code=([A-Z_]+)/g)];
+    const rows = [...src.matchAll(/\{ id: '[^']+', name: [A-Z_]+, swept: (true|false) \}, \/\/ role=([a-z]*) code=([A-Z_]+)( chosen)?/g)];
     expect(rows.length, `no annotated fixture rows found in ${DOM_TEST} — did its shape change?`).toBeGreaterThan(3);
-    for (const [, swept, role, code] of rows) {
-      expect(isEarnedAccrualType({ role: role || null, code }), `${role}/${code}`).toBe(swept === 'true');
+    for (const [, swept, role, code, chosen] of rows) {
+      // Every row stores Monthly Accrual; `chosen` marks the one HR chose it for.
+      const type: LeaveEarningRow = {
+        role: role || null, code, yearCycleOverride: null, entitlementType: 'balance', followReplacementCredit: false, balanceSourceTypeId: null,
+        accrualMethod: 'earned_monthly', earningChangedAt: chosen ? new Date('2026-01-05T00:00:00Z') : null,
+      };
+      expect(creditRunCovers(type), `${role}/${code}`).toBe(swept === 'true');
     }
+    expect(rows.filter((r) => r[4]), 'one row that is not Annual Leave and earns').toHaveLength(1);
   });
 });
 
@@ -124,7 +133,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   const page = read(PAGE);
 
   it('reads the engine’s predicate instead of spelling the rule out again', () => {
-    expect(page).toContain("import { entitlementYearOptions, isEarnedAccrualType } from '@/core/leave';");
+    expect(page).toContain("import { creditRunCovers } from '@/lib/leave-earning';");
     // No second spelling of the rule anywhere on the screen or in the client components it feeds: no code
     // literal, no role literal.
     for (const rel of [PAGE, DIALOG, CARD, POPOVER]) {
@@ -133,9 +142,8 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
       }
       expect(read(rel), `${rel} re-spells the role`).not.toContain(`'annual'`);
     }
-    // …AND THE MARKING IS NOT KEYED ON THE EARNING METHOD. The engine declines a non-Annual type before it
-    // has read a method, so a festive type granted in full is exactly as out of scope as a Daily Accrual
-    // one. The card DOES spell the methods — in `methodLabel`, which captions the preview's "Accrual
+    // …AND THE SCREEN DOES NOT SPELL THE METHODS EITHER: whether a stored method is in use is the predicate's to
+    // say. The card DOES spell the methods — in `methodLabel`, which captions the preview's "Accrual
     // method" column and predates r293 (bc36c768) — and nowhere else.
     for (const method of EARNED_METHODS) {
       for (const rel of [PAGE, DIALOG]) {
@@ -160,11 +168,11 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
 
   it('every ACTIVE type is still offered — listed, not filtered; the others are disabled, not removed', () => {
     expect(page).toContain('listLeaveTypes(s, { includeArchived: false })');
-    expect(page).toContain('swept: isEarnedAccrualType(lt),');
+    expect(page).toContain('swept: creditRunCovers(lt),');
     expect(page).not.toMatch(/accrualTypes\s*=\s*types\s*\n?\s*\.filter/);
   });
 
-  it('the Annual Leave NAMES come from the tenant’s own rows, in name order', () => {
+  it('the NAMES of the types it covers come from the tenant’s own rows, in name order', () => {
     // The engine's own filter at its `type_not_swept` exit: the predicate AND not archived, names, A–Z.
     expect(page).toContain('const sweptLeaveTypeNames = accrualTypes');
     expect(page).toContain('.filter((lt) => lt.swept)');
@@ -259,15 +267,15 @@ describe('§3 the catalogue keys', () => {
     }
   });
 
-  it('the English sentence is the reporter’s, word for word, around the placeholder', () => {
+  it('54667f1a — the English sentence names the types it works on, and no longer says Annual Leave only', () => {
     expect(leaveOf('en').earnedAnnualOnly).toBe(
-      'Earned Accrual applies only to Annual Leave ({names}). Other leave types are entitlement-based and are excluded from this process.',
+      'Earned Accrual works on these leave types: {names}. Other leave types are entitlement-based and are excluded from this process.',
     );
   });
 });
 
-describe('§4 ⚠️ THE ENGINE — Annual Leave only, keyed on the predicate, never on the method', () => {
-  it('the reporter’s `AL` "*Annual Leave", switched on, accrues; a Daily Accrual SICK type does not', async () => {
+describe('§4 ⚠️ THE ENGINE — keyed on the predicate, never on the method alone', () => {
+  it('the reporter’s `AL` "*Annual Leave", switched on, accrues; a SICK type whose Daily Accrual nobody chose does not', async () => {
     // The reporter's account, reproduced: the seeded ANNUAL archived, an ACTIVE `AL` set to Daily Accrual
     // with an entitlement table in force and an eligibility rule that reaches the employee. r293 pinned that
     // this accrued NOTHING (`type_not_swept`); with the role written by "This is our Annual Leave", it does.
@@ -294,16 +302,17 @@ describe('§4 ⚠️ THE ENGINE — Annual Leave only, keyed on the predicate, n
     });
   });
 
-  it('the filter is the predicate, ahead of any method test', () => {
+  it('the filter is the predicate, ahead of any other test', () => {
     // The source pin beside the behavioural one, because the behaviour above could also be satisfied by a
     // method filter that happened to decline the same row.
     const engine = read(ENGINE);
     const start = engine.indexOf('export async function accrueEarnedLeave(');
     const body = engine.slice(start, engine.indexOf('\n}\n', start));
-    const filterAt = body.indexOf('const types = activeTypes.filter((t) => isEarnedAccrualType(t));');
+    const filterAt = body.indexOf('const types = activeTypes.filter((t) => creditRunCovers(t));');
     expect(filterAt).toBeGreaterThan(-1);
     expect(filterAt).toBeLessThan(body.indexOf('isEarnedMethod(t.accrualMethod)'));
-    // ADR-0066 §89's reason still holds and is still true: festive types are outside the sweep.
+    // ADR-0066 §89's reason still holds and is still true: festive types are outside the sweep
+    // (given per event, which lib/leave-earning.ts refuses).
     const adr = read('docs/adr/0066-configurable-entitlement-per-company.md');
     expect(adr).toContain('so the accrual / `openLeaveYear` / expiry engines never touch them');
   });

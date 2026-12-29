@@ -10,6 +10,7 @@ import {join} from 'node:path';
 import type {createDb} from '../../db/client';
 import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
 import {leaveCategoryFor} from '../../lib/leave-category';
+import {changedBy10950,dropsBalanceRule10950,minimumAfter10950} from './leave-minimum-10950';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -905,6 +906,12 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14310,when:1795495010910,tag:'10910_leave_entitlement_type'},
  // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
  {idx:14320,when:1795495010920,tag:'10920_leave_approval_levels_together'},
+ // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant; a deleted leave type takes its ticks with it (ON DELETE CASCADE). No company key, no row changed.
+ {idx:14330,when:1795495010930,tag:'10930_leave_type_reason'},
+ // 29 Dec 2026 (board 54667f1a part 1, 10940, PROVISIONAL) — when HR last moved a leave type between days given up front and days earned over the year: leave_type.earning_changed_at (null allowed, no backfill). No row, policy, grant, function, trigger or index change.
+ {idx:14340,when:1795495010940,tag:'10940_leave_earning_changed_at'},
+ // 29 Dec 2026 (board 54667f1a, 10950, PROVISIONAL) — the minimum days per application decides the durations of a leave type: a value conversion of leave_type.min_days_per_application (1, 0.5 or none, from durations) and of an override rule that changed nothing. No table, column, key, policy, grant, function or trigger change.
+ {idx:14350,when:1795495010950,tag:'10950_leave_minimum_decides_durations'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1088,6 +1095,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10890_attendance_payroll_deduction':'edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42',
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '10920_leave_approval_levels_together':'09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a',
+ '10930_leave_type_reason':'d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f',
+ '10940_leave_earning_changed_at':'760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b',
+ '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1547,7 +1557,7 @@ export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:st
 }
 const payload={capabilityId:'probation.module',scope:'tenant',initialHolders:'current-named-admins-and-system-administrators',legacyAssignmentsRetained:true};
 export type ApprovedUpgradeWitness={events:Row[];eventsRaw:Row[];grants:Row[];overrides:Row[];configurations:{before:Row;after:Row}[];generations:{before:Row;after:Row}[];
- /** 10020 (2e1666ba rev 4): each leave type the backfill gave a cycle, with its exact before and after values. */
+ /** 10020 (2e1666ba rev 4) and 10950 (54667f1a): each leave type one of the two wrote, with its exact before and after values. */
  leaveCycles:{id:string;before:Row;after:Row}[]};
 /** The cycle 10020 gives a leave type with none of its own: the one cycle every company of its tenant uses (c2c for
  * calendar, a2a for anniversary); null for a tenant with mixed cycles, another cycle or no company. Derived from the
@@ -1566,8 +1576,6 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
  // 3da1419c: an Individual import batch's stage times, stop request and timing record; NULL (not recorded) on every existing batch.
- // 0a9934e0 stage 1: no leave type that predates 10170 has a minimum days per application.
- {tag:'10170_leave_type_min_days_per_application',table:'leave_type',columns:['min_days_per_application']},
  {tag:'10100_individual_import_stop_timing',table:'payroll_individual_import_job',
   columns:['confirmed_at','import_started_at','cancel_requested_at','cancel_requested_by','cancelled_at','metrics']},
  // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
@@ -1674,6 +1682,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // bf9cab9e stage 2 (10920): no approval step that predates it belongs to a level that asks everyone at once.
  {tag:'10920_leave_approval_levels_together',table:'leave_approval_step',columns:['level_index','open_together']},
  {tag:'10920_leave_approval_levels_together',table:'leave_cancellation_step',columns:['level_index','open_together']},
+ // 54667f1a (10940): no leave type that predates it has a recorded change of how its days arrive.
+ {tag:'10940_leave_earning_changed_at',table:'leave_type',columns:['earning_changed_at']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
@@ -1683,7 +1693,9 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  {tag:'10670_leave_type_follow_replacement_credit',table:'leave_type',column:'follow_replacement_credit',value:false},
  // 10910 (ea12f4c1): no leave type of these fixtures is one whose every day is already unpaid, so each stays Balance-Based.
  // The types the migration does mark are proved in test/leave-entitlement-type-10910-upgrade.test.ts.
- {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'}] as const);
+ {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'},
+ // 10930 (df384f3d): every leave type that predates it keeps its Reason field.
+ {tag:'10930_leave_type_reason',table:'leave_type',column:'reason_shown',value:true}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
@@ -1710,6 +1722,13 @@ export function withoutCombinedReleaseNulls(name:string,row:Row):Row{
   expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') derived on a retained row').toBe(entry.derive(normalized));
   const {[entry.column]:_added,...original}=normalized;normalized=original;
  }
+ // 10170 (0a9934e0) added the minimum days per application, empty; 10950 (54667f1a) gives each leave type the one that stands for
+ // its durations. A retained row holds exactly that, or nothing where only 10170 ran (which of the two: assertCombinedReleaseNulls).
+ if(target==='leave_type'&&Object.hasOwn(normalized,'min_days_per_application')){
+  const {min_days_per_application:held,...original}=normalized;
+  if(held!==null)expect(Number(held),tableName+'.min_days_per_application (10950) on a retained row').toBe(minimumAfter10950(original));
+  normalized=original;
+ }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS)if(entry.table===target)for(const column of entry.columns){
   if(!Object.hasOwn(normalized,column))continue;
   expect(normalized[column],tableName+'.'+column+' ('+entry.tag+') on a retained row').toBeNull();
@@ -1730,6 +1749,11 @@ async function assertCombinedReleaseNulls(db:Database,migrationsFolder:string){
   expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column} and is_nullable='NO'`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
   const rows=(await db.client.unsafe('select to_jsonb(t) as value from public."'+entry.table+'" t')).map(row=>row.value as Row);
   for(const value of rows)expect(value[entry.column],entry.table+'.'+entry.column+' derived on '+JSON.stringify(legacyTypeNames(entry.table,value))).toBe(entry.derive(value));
+ }
+ // 10170, 10950: the minimum on every upgraded row, or none yet where the journal ends between the two.
+ if(applied.has('10170_leave_type_min_days_per_application'))for(const {value} of await db.client`select to_jsonb(t) as value from public.leave_type t`){
+  const row=value as Row,{min_days_per_application:held,...original}=row;
+  expect(held==null?null:Number(held),'leave_type.min_days_per_application of '+row.id).toBe(applied.has('10950_leave_minimum_decides_durations')?minimumAfter10950(original):null);
  }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS){
   if(!applied.has(entry.tag))continue;
@@ -1799,8 +1823,10 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   expect(await table(db,'public.access_group')).toEqual(groups);expect(await table(db,'public.app_user')).toEqual(users);
   const [movementClock]=await db.client`select clock_timestamp()::text at`;
   // 10020 (2e1666ba rev 4) is in this final phase: capture every leave type's cycle and rule version before it runs.
-  const appliesLeaveCycles=(JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]}).entries.some(row=>row.tag==='10020_leave_type_cycle_from_company');
-  const leaveTypesBefore=appliesLeaveCycles?[...await db.client`select id::text as id,tenant_id::text as tenant_id,year_cycle_override,rule_version from public.leave_type order by id`]:[];
+  // So is 10950 (54667f1a): capture what it decides from, too.
+  const finalTags=(JSON.parse(readFileSync(join(migrationsFolder,'meta/_journal.json'),'utf8')) as {entries:{tag:string}[]}).entries.map(row=>row.tag);
+  const appliesLeaveCycles=finalTags.includes('10020_leave_type_cycle_from_company'),appliesLeaveMinimum=finalTags.includes('10950_leave_minimum_decides_durations');
+  const leaveTypesBefore=appliesLeaveCycles?[...await db.client`select id::text as id,tenant_id::text as tenant_id,year_cycle_override,rule_version,durations,max_consecutive_days,override_rules,allow_negative_balance,allow_unpaid_leave from public.leave_type order by id`]:[];
   await migrate(db.db,{migrationsFolder});
   // Each leave type with no cycle of its own in a one-cycle tenant now holds exactly that cycle and moved rule_version
   // once (the 0925/9500 trigger); every other leave type kept its cycle. Retained rows are restored only for these.
@@ -1810,9 +1836,11 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
    const after=leaveTypesAfter.get(String(before.id));
    expect(after,'leave_type '+before.id+' is retained').toBeDefined();
    const expected=before.year_cycle_override===null?leaveCycleFor(String(before.tenant_id)):null;
-   if(expected===null){expect(after!.year_cycle_override,'leave_type '+before.id+' keeps its cycle').toBe(before.year_cycle_override);return [];}
-   expect(after!.year_cycle_override,'leave_type '+before.id+' cycle from its tenant (10020)').toBe(expected);
-   expect(Number(after!.rule_version),'leave_type '+before.id+' rule_version moved once by 10020').toBe(Number(before.rule_version)+1);
+   expect(dropsBalanceRule10950(before),'leave_type '+before.id+' of this fixture has no rule 10950 drops').toBe(false);
+   const minimumMoves=appliesLeaveMinimum&&changedBy10950(before);
+   expect(after!.year_cycle_override,'leave_type '+before.id+' cycle, from its tenant where it had none (10020)').toBe(expected??before.year_cycle_override);
+   expect(Number(after!.rule_version),'leave_type '+before.id+' rule_version moved once by each of 10020 and 10950 that wrote it').toBe(Number(before.rule_version)+(expected===null?0:1)+(minimumMoves?1:0));
+   if(expected===null&&!minimumMoves)return [];
    return [{id:String(before.id),before:{year_cycle_override:before.year_cycle_override,rule_version:before.rule_version},after:{year_cycle_override:after!.year_cycle_override,rule_version:after!.rule_version}}];
   });
   expect(await db.client`select id from public.company where display_group_field is not null or display_group_option_id is not null`).toEqual([]);
@@ -1921,11 +1949,11 @@ export function retainedUpgradeRows(name:string,rows:unknown[],witness?:Approved
     normalized={...normalized};
     for(const key of Object.keys(pair.before))if(key in row&&canonical(pair.before[key])!==canonical(pair.after[key])){expect(row[key]).toEqual(pair.after[key]);normalized[key]=pair.before[key];}
    }
-   // 10020: a leave type the backfill gave a cycle must hold exactly the validated values before its originals return.
+   // 10020, 10950: a leave type either wrote must hold exactly the validated values before its originals return.
    const cycle=tableName==='leave_type'?witness.leaveCycles.find(value=>value.id===String(row.id)):undefined;
    if(cycle){
     normalized={...normalized};
-    for(const key of ['year_cycle_override','rule_version'])if(key in row){expect(canonical(row[key]),'leave_type.'+key+' (10020) on '+row.id).toEqual(canonical(cycle.after[key]));normalized[key]=cycle.before[key];}
+    for(const key of ['year_cycle_override','rule_version'])if(key in row){expect(canonical(row[key]),'leave_type.'+key+' (10020, 10950) on '+row.id).toEqual(canonical(cycle.after[key]));normalized[key]=cycle.before[key];}
    }
   }
   return [typeof item==='string'?canonical(normalized):field?{...wrapper,[field]:normalized}:normalized];

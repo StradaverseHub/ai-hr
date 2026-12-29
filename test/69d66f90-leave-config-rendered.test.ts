@@ -3,11 +3,12 @@
  * fictional HR administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
  *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Approval (ea12f4c1 removed Who is eligible), one Save.
- *   · Leave Policy (4a310717): six boxes and one Save; no table, count, default, carry forward or application rule.
- *   · Application Rules (565e61c4): a tab of its own with eight folded sections and one Save. An
- *     `openStep=applicationLimits` address unfolds Application Limits. Both tabs fit a phone, in six languages.
- *   · Changing Minimum days per application and pressing the one Save stores it, and the page stays where it was. A change
- *     that is not saved is asked about before Leave Policy opens.
+ *   · Leave Policy (4a310717): five boxes and one Save; no table, count, default, carry forward or application rule.
+ *   · Application Rules (565e61c4): a tab of its own with one Save. 54667f1a: Application Limits, Minimum Advance Notice and
+ *     Leave Duration Calculation are open, four rules are folded, and the four removed sections are on neither tab. An
+ *     `openStep=applicationLimits` address shows Application Limits. Both tabs fit a phone, in six languages.
+ *   · Changing Minimum days per application marks the row of the durations it allows, and pressing the one Save stores both;
+ *     the page stays where it was. A change that is not saved is asked about before Leave Policy opens.
  *   · The step bar: five steps at the same place and of the same height on every tab, at 1280, 768 and 390 pixels, in six
  *     languages.
  *   · An old address that opened the application step on the Leave Type tab or on Leave Policy lands on Application Rules; one
@@ -105,10 +106,17 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
 
   // Leave Policy tab.
   const RULES = [
-    'step1-application-timing', 'step1-duration-calculation', 'step1-application-fields', 'step1-allowed-durations', 'step1-supporting-document',
-    'step1-application-limits', 'step1-duplicate-applications', 'step1-cancellation',
+    'step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation', 'step1-backdated-leave', 'step1-application-fields',
+    'step1-supporting-document', 'step1-cancellation',
   ];
-  const POLICY = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-balance-source', 'policy-negative-balance', 'policy-unpaid-leave'];
+  const POLICY = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-negative-balance', 'policy-unpaid-leave'];
+  // 54667f1a — the four sections that left, and no field of theirs either.
+  const REMOVED = ['policy-balance-source', 'step1-allowed-durations', 'step1-duplicate-applications'];
+  const REMOVED_FIELDS = 'input[name="durations"], input[name="duration"], [name="balanceSource"], [name="duplicatePolicy"], [name="overrideRules"]';
+  const noneOfTheRemoved = async (where: string) => {
+    for (const gone of REMOVED) expect(await page.getByTestId(gone).count(), `${gone} is not on ${where}`).toBe(0);
+    expect(await page.locator(REMOVED_FIELDS).count(), where).toBe(0);
+  };
   expect((await page.goto(`${origin}/admin/leave-config/policy?openType=${id}#type-${id}`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
   await page.waitForLoadState('load');
@@ -119,6 +127,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   for (const gone of ['policy-tables', 'step1-carry-forward', 'default-table-card', ...RULES]) {
     expect(await page.getByTestId(gone).count(), `${gone} is not on Leave Policy`).toBe(0);
   }
+  await noneOfTheRemoved('Leave Policy');
   expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
   await page.screenshot({ path: join(evidence, '69d66f90-leave-policy.png'), fullPage: true });
   checks.leavePolicy = await sectionsOf(page);
@@ -133,20 +142,31 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   expect(await sectionsOf(page)).toEqual(['application']);
   expect(await inOrder(page, [...RULES, 'tab-save-bar'])).toBe('ok');
   for (const gone of POLICY) expect(await page.getByTestId(gone).count(), `${gone} is not on Application Rules`).toBe(0);
+  await noneOfTheRemoved('Application Rules');
   expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
-  await page.waitForFunction(() => (document.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement | null)?.open === true);
+  await page.waitForFunction(() => {
+    const at = document.querySelector('[data-testid="step1-application-limits"]')?.getBoundingClientRect();
+    return at != null && at.height > 0 && at.top >= 0 && at.top < window.innerHeight;
+  });
+  // Open as drawn, and folded below them.
+  expect(await page.locator('[data-tab-save-panel="application"] details').evaluateAll((els) => els.map((el) => (el as HTMLDetailsElement).open))).toEqual([false, false, false, false]);
   await page.screenshot({ path: join(evidence, '565e61c4-application-rules-limits.png'), fullPage: true });
   checks.applicationRules = await sectionsOf(page);
 
   // The one Save stores a moved setting (Minimum days per application, Application Limits).
   const minDays = page.locator('[data-testid="step1-application-limits"] input[name="minDaysPerApplication"]');
+  const marked = () => page.locator('[data-minimum-row][aria-current="true"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-minimum-row')));
+  await minDays.fill('0.5');
+  expect(await marked()).toEqual(['half']);
   await minDays.fill('1');
+  expect(await marked()).toEqual(['full']);
   const bar = page.getByTestId('tab-save-bar');
   await bar.getByRole('button', { name: en.admin.leave.save, exact: true }).click();
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
   expect(new URL(page.url()).search, 'the save stays on the page').toContain('view=application');
   const minimum = async () => Number((await owner.db.select({ v: s.leaveType.minDaysPerApplication }).from(s.leaveType).where(eq(s.leaveType.id, id)))[0].v);
   expect(await minimum()).toBe(1);
+  expect((await owner.db.select({ v: s.leaveType.durations }).from(s.leaveType).where(eq(s.leaveType.id, id)))[0].v, 'full days only').toBeNull();
   await page.screenshot({ path: join(evidence, '565e61c4-application-rules-saved.png'), fullPage: true });
 
   // A change that is not saved: Leave Policy asks before it opens. Stay keeps the change; Leave drops it.
@@ -155,7 +175,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedStay).click();
   expect(new URL(page.url()).search).toContain('view=application');
-  expect(await minDays.inputValue(), 'Stay keeps the change').toBe('2');
+  expect(await minDays.inputValue(), 'Stay keeps the change').toBe('2.00');
   await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
   await answer(en.admin.leave.workspaceLeaveUnsavedLeave).click();
   await page.waitForURL((url) => url.pathname === '/admin/leave-config/policy');
