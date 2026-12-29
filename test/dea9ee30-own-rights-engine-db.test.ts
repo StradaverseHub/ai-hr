@@ -56,7 +56,7 @@ async function world(chain: unknown[]): Promise<string> {
   // The record of the person: a rule by gender, and a leave type that is for women only.
   const byPerson = await earns('PERSON', 14, { genders: ['female'] });
   await table(byPerson, 'PERSON other table', 7, { genders: ['male'] });
-  await earns('FOR-WOMEN', 15, {}, { eligibility: { gender: ['female'] } });
+  await earns('FOR_WOMEN', 15, {}, { eligibility: { gender: ['female'] } });
   // Two Job Grades, and a leave benefit date in the year she moved to the second.
   const byGrade = await earns('GRADE', 24, { gradeIds: [now] });
   await table(byGrade, 'GRADE first table', 8, { gradeIds: [before] });
@@ -112,9 +112,9 @@ async function undone<T>(ctx: SessionContext, work: (tx: Tx) => Promise<T>): Pro
 const inTurn = <T,>(who: Person, request: string, work: (tx: Tx) => Promise<T>) => undone(who.ctx, (tx) => inLeaveDecisionTurnTx(tx, { task: 'leave.application', targetId: request,
   lock: () => lockLeaveRequestDependenciesTx(tx, who.ctx, request), decide: () => work(tx), concealed: () => false }));
 
-const EVERY_TYPE = ['ANNIVERSARY', 'CAPPED', 'DEPARTMENT', 'FOR-WOMEN', 'GRADE', 'NAMED', 'PERSON', 'PLAIN'];
+const EVERY_TYPE = ['ANNIVERSARY', 'CAPPED', 'DEPARTMENT', 'FOR_WOMEN', 'GRADE', 'NAMED', 'PERSON', 'PLAIN'];
 /** 320 of the 365 days of 2026 have passed on 16 November; the anniversary year began on 1 May 2026 and has 200 of 365. */
-const EXPECTED = { PLAIN: 10.52, DEPARTMENT: 11.4, PERSON: 12.27, 'FOR-WOMEN': 13.15, NAMED: 14.9, CAPPED: 13.66 };
+const EXPECTED = { PLAIN: 10.52, DEPARTMENT: 11.4, PERSON: 12.27, FOR_WOMEN: 13.15, NAMED: 14.9, CAPPED: 13.66 };
 
 async function hrSays() {
   const hr = await answer(f.hr);
