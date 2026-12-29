@@ -128,7 +128,7 @@ how they are today.
 **Known gap, not part of this item:** the unused leave that payroll suggests for a month's leavers is read from the balance. A draft made
 before somebody's last day is up to one month's share low, as it is with the monthly run today.
 
-`test/dea9ee30-daily-rows-balance-scale.test.ts` holds the balance reads to the budget with monthly rows and the parts added for
+`test/dea9ee30-daily-accrual-balance-scale.test.ts` holds the balance reads to the budget with monthly rows and the parts added for
 applications.
 
 **Found on the way, not part of this item:** an approval looks up ledger rows by leave application without an index. With 3.3 million rows

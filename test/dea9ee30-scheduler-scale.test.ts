@@ -3,8 +3,9 @@
  * companies, with 17 leave types on one schedule and 3,000 employees, next to the same group with 300.
  *
  *  - A night when nothing is due: the same number of statements for 3,000 employees as for 300, and nothing written but the record.
- *  - A night of Daily Accrual, when everybody is due: five employees to a transaction, each transaction short, and nobody else waits:
- *    not another customer, and not HR working on another employee of the same one.
+ *  - A night on which Daily Accrual days wait for the month end (D5): asked for everybody, and nothing written but the record.
+ *  - The month end of Daily Accrual, when everybody is due: five employees to a transaction, each transaction short, and nobody else
+ *    waits: not another customer, and not HR working on another employee of the same one.
  *  - Leave types of the same hour cost one look, not one each.
  * Every measurement is one `SCHEDULER_SCALE {json}` line. All names are invented. The clock is a test's own.
  */
@@ -20,7 +21,7 @@ import { buildScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { moment } from './helpers/leave-schedule-world';
 import { isIdentityStatement, observeStatements } from './helpers/statement-observer';
 
-const DAY = '2026-11-16', NEXT = '2026-11-17', TYPES = 17;
+const DAY = '2026-11-16', NEXT = '2026-11-17', MONTH_END = '2026-11-30', TYPES = 17;
 /** The longest a batch may hold its employees, and the longest somebody else may wait. */
 const BUDGET = { nothingDue: 250, batchMs: 1000, waitMs: 1000 };
 const print = (label: string, more: Record<string, unknown>) => console.log('SCHEDULER_SCALE ' + JSON.stringify({ label, ...more }));
@@ -103,6 +104,17 @@ it('nothing due: 3,000 employees cost the same statements as 300, and one leave 
   expect([idle.result.runs, idle.statements]).toEqual([[], []]);
 }, 600_000);
 
+it('days that wait for the month end: everybody is asked for, and nothing is written but the record', async () => {
+  await only(big, [big.daily]);
+  const before = await ledgerRows();
+  const run = await observeStatements(() => look(`${NEXT}T00:01`));
+  expect(run.result.errors).toEqual([]);
+  expect(run.result.runs.map((r) => [r.status, r.added, r.failed])).toEqual([['completed', 0, 0], ['completed', 0, 0]]);
+  print('days wait, 3,000 employees', { statements: run.statements.length, transactions: run.transactions, ms: Math.round(run.ms) });
+  expect(await ledgerRows()).toBe(before);
+  expect(run.statements.length).toBeLessThanOrEqual(BUDGET.nothingDue);
+}, 300_000);
+
 it('everybody due: short transactions, and nobody else waits for them', async () => {
   await only(big, [big.daily]);
   const options = (client as unknown as { options: { debug?: unknown } }).options;
@@ -140,12 +152,12 @@ it('everybody due: short transactions, and nobody else waits for them', async ()
   const started = performance.now();
   try {
     const working = [others(small, waits.otherCustomer), others(big, waits.sameCustomer)];
-    const { runs, errors } = await look(`${NEXT}T00:01`).finally(() => { done = true; });
+    const { runs, errors } = await look(`${MONTH_END}T00:01`).finally(() => { done = true; });
     await Promise.all(working);
     const ms = Math.round(performance.now() - started);
     held.sort((a, b) => a - b);
     const longest = (list: number[]) => Math.round(Math.max(...list));
-    print('Daily Accrual, everybody due', { employees: big.working, ms, transactions, batches: held.length, batchMedianMs: Math.round(held[held.length >> 1]), batchLongestMs: longest(held),
+    print('Daily Accrual, month end, everybody due', { employees: big.working, ms, transactions, batches: held.length, batchMedianMs: Math.round(held[held.length >> 1]), batchLongestMs: longest(held),
       otherCustomerLongestMs: longest(waits.otherCustomer), sameCustomerLongestMs: longest(waits.sameCustomer), saves: [waits.otherCustomer.length, waits.sameCustomer.length] });
     expect(errors).toEqual([]);
     expect(runs.map((r) => [r.status, r.added, r.failed])).toEqual([['completed', big.working, 0], ['completed', 0, 0]]);
@@ -157,6 +169,6 @@ it('everybody due: short transactions, and nobody else waits for them', async ()
   } finally {
     options.debug = previous;
   }
-  const [{ days, rows }] = await owner.client<{ days: string; rows: number }[]>`select min(days)::text || ' to ' || max(days)::text as days, count(*)::int as rows from leave_ledger where effective_on = ${NEXT} and leave_type_id = ${big.daily}::uuid`;
-  expect([days, rows]).toEqual(['0.10 to 0.10', big.working]);
+  const [{ days, rows }] = await owner.client<{ days: string; rows: number }[]>`select min(days)::text || ' to ' || max(days)::text as days, count(*)::int as rows from leave_ledger where effective_on = ${MONTH_END} and leave_type_id = ${big.daily}::uuid`;
+  expect([days, rows], '14 days at a tenth of a day').toEqual(['1.40 to 1.40', big.working]);
 }, 900_000);
