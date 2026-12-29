@@ -154,11 +154,17 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
         </p>
       ) : null}
 
-      <table data-testid="minimum-durations" className="w-full table-fixed border-collapse text-sm">
+      {/* On a phone the two columns are as wide as each other and closer to their words, so that the longest word of each language
+          stands in its own column; the headings may take two lines. */}
+      <table
+        data-testid="minimum-durations"
+        data-wrap-headings
+        className="w-full table-fixed border-collapse text-sm [overflow-wrap:anywhere] max-sm:[&_:is(th,td)]:px-2!"
+      >
         <caption className="sr-only">{tRules('choiceCaption')}</caption>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
-            <th scope="col" className="w-2/5 px-3 py-2 font-medium">{tRules('choiceMinimum')}</th>
+            <th scope="col" className="w-1/2 px-3 py-2 font-medium sm:w-2/5">{tRules('choiceMinimum')}</th>
             <th scope="col" className="px-3 py-2 font-medium">{tRules('choiceDurations')}</th>
           </tr>
         </thead>

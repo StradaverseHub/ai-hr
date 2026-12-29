@@ -6,11 +6,11 @@
  *     other on a phone, and the table under them; Minimum Advance Notice holds the Emergency Leave box; Leave Duration Calculation
  *     holds the two half-day shift settings;
  *   · on Leave Policy the four cards of the mock-up stand two by two on a desktop and in one column on a phone;
- *   · the pictures of both steps are printed once, in English and Tamil, for whoever compares them with the mock-ups.
+ *   · the pictures of both steps are printed once (Chromium's), in English and Tamil, for whoever compares them with the mock-ups.
  * That nothing moves while a minimum is typed is in test/leave-policy-holds-still-4a310717.browser.test.tsx. Fictional only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, server } from 'vitest/browser';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -107,7 +107,11 @@ describe('54667f1a · Application Rules', () => {
     // One marked row, of the figure in the field, and its words readable: no cell is cut off.
     const rows = [...table.querySelectorAll<HTMLElement>('[data-minimum-row]')];
     expect(rows.filter((row) => row.getAttribute('aria-current') === 'true').map((row) => row.dataset.minimumRow)).toEqual(['half']);
-    for (const cell of table.querySelectorAll<HTMLElement>('th,td')) expect(cell.scrollWidth - cell.clientWidth, nameOf(cell)).toBeLessThanOrEqual(1);
+    // Every word has room in its own column: measured without the break inside a word, which is there for larger letters only.
+    table.style.overflowWrap = 'normal';
+    const tooWide = [...table.querySelectorAll<HTMLElement>('th,td')].map((cell) => [nameOf(cell), cell.scrollWidth - cell.clientWidth] as const).filter(([, by]) => by > 1);
+    expect(tooWide).toEqual([]);
+    table.style.overflowWrap = '';
     expect(notice.querySelector('input[type="checkbox"][name="offerEmergencyLeave"]')).toBeTruthy();
     for (const testId of ['half-shift-deduction', 'half-day-companies']) expect(duration.contains(card(testId)), testId).toBe(true);
     for (const inside of [main, limits, notice, duration]) expect(overruns(inside)).toEqual([]);
@@ -132,17 +136,32 @@ describe('54667f1a · Leave Policy', () => {
   });
 });
 
+/** The test window is drawn smaller when it is taller than the real one, so a long step is printed as screens of the real one's
+ *  height, from the top: `-1`, `-2`, … */
+const SCREEN = 720;
+async function picture(name: string, width: Width, main: HTMLElement) {
+  await page.viewport(width, SCREEN);
+  window.scrollTo(0, 0);
+  const clip = main.parentElement!, tall = Math.ceil(at(main).height), screens = Math.ceil(tall / SCREEN);
+  Object.assign(clip.style, { width: `${at(main).width}px`, height: `${Math.min(tall, SCREEN)}px`, overflow: 'hidden' });
+  for (let i = 0; i < screens; i++) {
+    main.style.marginTop = `${-i * SCREEN}px`;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const file = screens > 1 ? `${name}-${i + 1}` : name;
+    const image = await page.screenshot({ element: clip, path: `../.vitest-attachments/${file}.png`, animations: 'disabled', scale: 'css', base64: true });
+    expect(image.base64.length).toBeGreaterThan(1_000);
+    console.info('LEAVE_POLICY_STEPS ' + JSON.stringify({ name: file, png: image.base64 }));
+  }
+}
 /** Both steps as they open, without the Save bar: it belongs to the frame around them, which 10581fd1 draws and pictures. */
 describe('the pictures', () => {
   it.each(WIDTHS.flatMap((width) => (['en', 'ta'] as const).flatMap((locale) => (['application', 'policy'] as const).map((view) => [width, locale, view] as const))))(
     'at %i px, %s, %s', async (width, locale, view) => {
       const main = await mount(width, locale, view);
-      main.querySelector<HTMLElement>('[data-testid="tab-save-bar"]')!.style.visibility = 'hidden';
-      await page.viewport(width, Math.ceil(at(main).height) + 8);
-      window.scrollTo(0, 0);
-      const file = `54667f1a-${view}-${width}-${locale}`;
-      const image = await page.screenshot({ element: main, path: `../.vitest-attachments/${file}.png`, animations: 'disabled', scale: 'css', base64: true });
-      expect(image.base64.length).toBeGreaterThan(5_000);
-      console.info('LEAVE_POLICY_STEPS ' + JSON.stringify({ name: file, png: image.base64 }));
+      const bar = main.querySelector<HTMLElement>('[data-testid="tab-save-bar"]')!;
+      expect(bar).toBeTruthy();
+      if (server.browser !== 'chromium') return;
+      bar.style.visibility = 'hidden';
+      await picture(`54667f1a-${view}-${width}-${locale}`, width, main);
     });
 });

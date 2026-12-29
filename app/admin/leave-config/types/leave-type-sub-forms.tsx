@@ -703,16 +703,19 @@ export function EarningMethodForm({
       >
         <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
         <Field label={t('subStep.entitlementRoundingMethodLabel')}>
-          <select
-            name="entitlementRoundingMethod"
-            value={entRounding}
-            onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
-            aria-label={t('subStep.entitlementRoundingMethodLabel')}
-            className={cn(inputCls, 'max-w-md lg:max-w-none')}
-          >
-            <option value="none">{t('subStep.roundingNone')}</option>
-            <option value="custom">{t('subStep.roundingCustom')}</option>
-          </select>
+          {/* Safari lets a choice longer than the field widen a phone's page: kept inside, with room for the focus ring. */}
+          <span className="-m-1 block overflow-hidden p-1">
+            <select
+              name="entitlementRoundingMethod"
+              value={entRounding}
+              onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
+              aria-label={t('subStep.entitlementRoundingMethodLabel')}
+              className={cn(inputCls, 'max-w-md lg:max-w-none')}
+            >
+              <option value="none">{t('subStep.roundingNone')}</option>
+              <option value="custom">{t('subStep.roundingCustom')}</option>
+            </select>
+          </span>
         </Field>
         {showEntBands && (
           <RoundingBandsEditor

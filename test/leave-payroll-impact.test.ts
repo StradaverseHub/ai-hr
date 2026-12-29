@@ -47,7 +47,7 @@ const hire = (name: string) =>
   });
 
 /** Insert a leave type as an installation may hold it, with the switch as it was last saved, returning its id. */
-async function leaveType(code: string, opts: { paid: boolean; sendToPayroll: boolean }) {
+async function leaveType(code: string, opts: { paid: boolean; sendToPayroll: boolean; unpaidPayItemId?: string }) {
   const [row] = await owner.db
     .insert(schema.leaveType)
     .values({
@@ -58,6 +58,7 @@ async function leaveType(code: string, opts: { paid: boolean; sendToPayroll: boo
       paid: opts.paid,
       counting: 'calendar_days',
       sendToPayroll: opts.sendToPayroll,
+      unpaidPayItemId: opts.unpaidPayItemId,
     })
     .returning({ id: schema.leaveType.id });
   return row.id;
@@ -89,9 +90,12 @@ afterAll(async () => {
 describe('d5444f97 · what the switch was stored as changes nothing', () => {
   it.each([{ paid: false }, { paid: true }])('paid=$paid: the same request, ledger rows, event and payslip, and no payroll note', async ({ paid }) => {
     const hr = adminCtx(b);
+    // With a pay item the payslip says how many unpaid days it counted (it has no such line without one).
+    const [{ id: unpaidPayItemId }] = await owner.db.insert(schema.payComponent)
+      .values({ tenantId: b.tenantId, code: 'FIC_UPL', name: 'Fictional unpaid leave', kind: 'deduction' }).returning({ id: schema.payComponent.id });
     /** One employee who takes three days of a leave type whose switch was stored as `sendToPayroll`. */
     const takeLeave = async (sendToPayroll: boolean, icNumber: string) => {
-      const leaveTypeId = await leaveType(sendToPayroll ? 'FIC_ON' : 'FIC_OFF', { paid, sendToPayroll });
+      const leaveTypeId = await leaveType(sendToPayroll ? 'FIC_ON' : 'FIC_OFF', { paid, sendToPayroll, ...(paid ? {} : { unpaidPayItemId }) });
       const emp = await hire('Fictional Subject');
       await setCompensation(hr, { employmentId: emp.employmentId, basicSalary: 2600, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
       await setStatutoryProfileMY(hr, { personId: emp.personId, icNumber });
@@ -124,7 +128,7 @@ describe('d5444f97 · what the switch was stored as changes nothing', () => {
       expect(payload).not.toHaveProperty('payrollImpact');
       const slip = slips.find((row) => row.employmentId === employmentId)!;
       const { unpaidLeave } = slip.statutory as unknown as { unpaidLeave?: { days?: number } };
-      return { request, ledger, eventKeys: Object.keys(payload!).sort(), unpaidDays: unpaidLeave?.days ?? 0, grossPay: slip.grossPay, netPay: slip.netPay };
+      return { request, ledger, eventKeys: Object.keys(payload!).sort(), unpaidDays: unpaidLeave?.days ?? 0, otherDeductions: slip.otherDeductions, grossPay: slip.grossPay, netPay: slip.netPay };
     };
     const stored = await resultOf(on);
     expect(stored.request).toEqual({ status: 'approved', days: '3.00', startDate: '2026-07-01', endDate: '2026-07-03' });
