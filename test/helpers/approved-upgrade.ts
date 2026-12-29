@@ -912,9 +912,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 29 Dec 2026: OneHR people link, 11050, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
  {idx:14450,when:1795495011050,tag:'11050_onehr_seat_people'},
  // 29 Dec 2026: OneHR people link, 11500, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
- {idx:14460,when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder'},
+ {idx:14900,when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder'},
  // 29 Dec 2026: OneHR people link, 11501, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
- {idx:14461,when:1795495011501,tag:'11501_onehr_group_chief_group_read'},
+ {idx:14901,when:1795495011501,tag:'11501_onehr_group_chief_group_read'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={

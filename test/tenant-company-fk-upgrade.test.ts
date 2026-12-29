@@ -629,9 +629,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 29 Dec 2026: OneHR people link, 11050, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
  {idx:14450,version:'7',when:1795495011050,tag:'11050_onehr_seat_people',breakpoints:true},
  // 29 Dec 2026: OneHR people link, 11500, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
- {idx:14460,version:'7',when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder',breakpoints:true},
+ {idx:14900,version:'7',when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder',breakpoints:true},
  // 29 Dec 2026: OneHR people link, 11501, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
- {idx:14461,version:'7',when:1795495011501,tag:'11501_onehr_group_chief_group_read',breakpoints:true},
+ {idx:14901,version:'7',when:1795495011501,tag:'11501_onehr_group_chief_group_read',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
