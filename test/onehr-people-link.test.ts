@@ -43,6 +43,14 @@ describe('reading OneHR', () => {
     expect(s.notLoaded).toEqual({ adminAccounts: 1, buCalibrators: 1, userRoles: 0, demoAccounts: 0, withoutId: 0 });
     expect(JSON.stringify(s)).not.toContain('Sample');
   });
+  it('loads no head-of-department link naming a BU calibrator, who holds no HOD role in OneHR', () => {
+    const db = onehrPeopleDb(F);
+    db.exec(`UPDATE users SET hod_id=(SELECT id FROM users WHERE employee_id='fx007') WHERE employee_id='100201'`);
+    expect(readOnehrPeople(db).people.find((p) => p.code === '100201')!.hodCode).toBeNull();
+    // A retired calibration group takes nothing away.
+    db.exec('UPDATE calib_bu_groups SET active=0');
+    expect(readOnehrPeople(db).people.find((p) => p.code === '100201')!.hodCode).toBe('fx007');
+  });
   it('refuses the live file by name', () => expect(() => openOnehrCopy('/anywhere/leadership360.db')).toThrow('Refusing'));
 });
 

@@ -40,13 +40,17 @@ export function readOnehrPeople(db: LinkSqlite): OnehrPeople {
       name: g.name, chiefCode: codeOf(g.calibrator_id),
       members: members.filter((m) => m.group_id === g.id).map((m) => ({ code: codeOf(m.subject_id)!, segment: m.segment || null })),
     }));
+  const calibrators = new Set<number | null>(all<{ id: number }>(
+    'SELECT DISTINCT calibrator_id AS id FROM calib_bu_groups WHERE active=1 AND calibrator_id IS NOT NULL').map((r) => r.id));
   const count = (sql: string) => (all<{ n: number }>(sql)[0]?.n ?? 0);
   return {
-    people: staff.map((u) => ({ code: u.code!, managerCode: codeOf(u.manager_id), hodCode: codeOf(u.hod_id) })),
+    // OneHR `hod_has_role`: a BU calibrator holds no head-of-department role. ai-hr has no home for BU calibrators,
+    // so the strict side is to load no head-of-department link naming one (their Employee ID gets nothing from it).
+    people: staff.map((u) => ({ code: u.code!, managerCode: codeOf(u.manager_id), hodCode: calibrators.has(u.hod_id) ? null : codeOf(u.hod_id) })),
     seats, groups,
     notLoaded: {
       adminAccounts: count("SELECT COUNT(*) AS n FROM users WHERE role='admin'"),
-      buCalibrators: count('SELECT COUNT(DISTINCT calibrator_id) AS n FROM calib_bu_groups WHERE active=1'),
+      buCalibrators: calibrators.size,
       userRoles: staff.filter((u) => u.user_role_id !== null).length,
       demoAccounts: users.filter((u) => u.demo).length,
       withoutId: users.filter((u) => !u.demo && !u.code).length,

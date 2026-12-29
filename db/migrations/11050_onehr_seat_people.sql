@@ -23,7 +23,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
  by_hod AS (
   SELECT h.subject_employment_id AS id, h.hod_employment_id AS head FROM d, public.performance_hod_assignment h
   WHERE h.tenant_id = app.current_tenant_id() AND h.hod_employment_id IN (SELECT id FROM me)
-   AND NOT EXISTS (SELECT 1 FROM seats s WHERE s.holder_employment_id = h.hod_employment_id)
+   -- OneHR `hod_has_role` is about the person: a seat under any of their employments takes the HOD role away.
+   AND NOT EXISTS (SELECT 1 FROM seats)
    AND h.ended_at IS NULL AND h.valid_from <= d.today AND (h.valid_to IS NULL OR h.valid_to > d.today)
  ),
  by_group AS (

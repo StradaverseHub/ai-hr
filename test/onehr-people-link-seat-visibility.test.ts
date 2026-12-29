@@ -105,3 +105,33 @@ describe('exactly the seat’s people, and nobody else', () => {
     expect((await read('FX003')).seats).toEqual(['FX002']);
   });
 });
+
+// Each reads outside the seat, and runs after the block above: it only takes reach away.
+describe('reading outside the seat answers nothing', () => {
+  const rows = async (ctx: SessionContext) => (await withTenant(ctx, (tx) => tx.execute<{ employment_id: string }>(sql`select employment_id from app.onehr_seat_people()`))).length;
+  const unchecked = (run: (tx: Parameters<Parameters<typeof owner.db.transaction>[0]>[0]) => Promise<unknown>) => owner.db.transaction(async (tx) => {
+    await tx.execute(sql`set local session_replication_role = replica`);
+    await run(tx);
+  });
+  it('another tenant’s session, naming this user', async () => {
+    const ctx = await session('FX005');
+    expect(await rows(ctx)).toBeGreaterThan(0);
+    expect(await rows({ ...ctx, tenantId: '00000000-0000-4000-8000-000000000999' })).toBe(0);
+  });
+  it('no signed-in user of this tenant', async () => {
+    expect(await rows({ ...(await session('FX005')), userId: '00000000-0000-4000-8000-000000000999' })).toBe(0);
+  });
+  it('an archived account', async () => {
+    const ctx = await session('FX005');
+    await unchecked((tx) => tx.update(s.appUser).set({ archivedAt: new Date() }).where(eq(s.appUser.id, ctx.userId)));
+    expect(await rows(ctx)).toBe(0);
+  });
+  it('a Group Chief of a membership that ended, then of a retired group', async () => {
+    const ctx = await session('FX006'), member = loaded.people.get('FX004')!.employmentId;
+    expect(await rows(ctx)).toBe(2);
+    await unchecked((tx) => tx.update(s.calibrationGroupMember).set({ validFrom: '2020-01-01', validTo: '2020-02-01' }).where(eq(s.calibrationGroupMember.employmentId, member)));
+    expect(await rows(ctx)).toBe(1);
+    await unchecked((tx) => tx.update(s.calibrationGroup).set({ retiredAt: new Date(), retiredBy: ctx.userId }).where(eq(s.calibrationGroup.tenantId, b.tenantId)));
+    expect(await rows(ctx)).toBe(0);
+  });
+});
