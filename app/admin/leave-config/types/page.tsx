@@ -51,7 +51,9 @@ import { noBalanceRefusalText } from './leave-type-refusals';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeStepLinks } from './leave-type-steps';
 import { approvalWorkflowOf } from './approval-workflow-data';
+import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
 import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
+import { scheduleHidden } from '@/lib/leave-schedule';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import {
   saveLeaveTypeTabAction,
@@ -203,7 +205,8 @@ export default async function LeaveConfigTypesPage({
     view === 'application' ? listCompanies(s, { adminOnly: true }) : [],
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
-    listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null }),
+    // dea9ee30 — and, for Basic Information, what is stored of this one's Automatic Entitlement Scheduler.
+    listLeaveTypeApplicationRules(s, { reasonsFor: view === 'application' ? type.id : null, scheduleFor: view === 'type' ? type.id : null }),
   ]);
   // The one leave type this screen draws. The others are read with it because its settings name them (which one is the
   // active Annual Leave, whether there is an active Emergency Leave to offer). Deleted between the two reads: the list says so.
@@ -265,6 +268,9 @@ export default async function LeaveConfigTypesPage({
   // ba72bef2 — the Approval section's one field: the workflows the leave type can choose, its own choice, and whether this
   // administrator may change it. Read on Basic Information only, which draws the section on first paint.
   const approvalWorkflow = view === 'type' ? await approvalWorkflowOf(s, lt, applicationRule?.approvalTemplateId ?? null) : null;
+  // dea9ee30 — the Automatic Entitlement Scheduler, on the same tab only; not drawn for a type without a yearly entitlement.
+  const scheduleView = view === 'type' ? leaveTypeScheduleView(s, lt, applicationRule?.schedule ?? null) : null;
+  const schedule = scheduleView && (scheduleView.enabled || !scheduleHidden(scheduleView.block)) ? scheduleView : null;
   /**
    * 10b59703 — RUN EARNED ACCRUAL LEFT THIS TAB. It runs a calculation across employees, so by the
    * reporter's rule for that round it sits with the other run actions rather than inside a leave type's
@@ -439,6 +445,7 @@ export default async function LeaveConfigTypesPage({
             payItems={payItems}
             isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
             replacement={replacement}
+            schedule={schedule}
             checkFollowAction={checkFollowReplacementCreditAction}
             conditionsLine={conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null}
             checkNoBalanceAction={checkNoBalanceAction}

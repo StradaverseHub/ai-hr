@@ -15,7 +15,7 @@
  * WHO. An administrator, asked here and again by the table's row security; the tab's action asks first. The leave type is read
  * with the tenant, so another tenant's is not found.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { leaveType, leaveTypeSchedule } from '../db/schema';
@@ -30,10 +30,11 @@ import {
   scheduleBlockOf,
   schedulerReporting,
   type ScheduleBlock,
+  type ScheduledLeaveType,
 } from '../lib/leave-schedule';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveEarningColumns } from './leave';
-import { followsReplacementCreditTx } from './replacement-leave-link';
+import { followsReplacementCredit, followsReplacementCreditTx } from './replacement-leave-link';
 import { inTenantTransaction } from './tenant-transaction';
 
 export type LeaveTypeScheduleSettings = { enabled: boolean; hour: number; existing: boolean; newJoiners: boolean };
@@ -178,41 +179,55 @@ export type LeaveTypeScheduleView = LeaveTypeScheduleSettings & {
   next: string | null;
 };
 
-type ScheduleRead = {
-  enabled: boolean; run_hour: number; include_existing: boolean; include_new_joiners: boolean; stopped_reason: ScheduleBlock | null;
-  saved_at: string; checked_at: string | null;
+/** What the database holds of one leave type's schedule: its row, and the runs of the newest hour that held the leave type. */
+export type StoredLeaveTypeSchedule = {
+  schedule: {
+    enabled: boolean; run_hour: number; include_existing: boolean; include_new_joiners: boolean; stopped_reason: ScheduleBlock | null;
+    saved_at: string; checked_at: string | null;
+  } | null;
+  runs: LastRun[] | null;
 };
 type LastRun = { status: string; at: string; summary: unknown };
 
-export async function readLeaveTypeSchedule(ctx: SessionContext, leaveTypeId: string, now: Date = new Date()): Promise<LeaveTypeScheduleView | null> {
-  if (!isAdmin(ctx)) throw new Error('Only an HR administrator can see the Automatic Entitlement Scheduler.');
-  const holdsType = (run: 'q' | 'r') => sql`${sql.raw(run)}.tenant_id = ${ctx.tenantId}::uuid and ${sql.raw(run)}.execution_type = 'scheduler'
+/**
+ * The same, as a column of Basic Information's own statement over the leave types (core/read.ts listLeaveTypeApplicationRules),
+ * so opening the tab costs no statement more. Null for every other leave type, and for all of them when no id is given.
+ */
+export function leaveTypeScheduleSql(leaveTypeId: string | null): SQL<StoredLeaveTypeSchedule | null> {
+  if (leaveTypeId === null) return sql<StoredLeaveTypeSchedule | null>`null::json`;
+  const holdsType = (run: 'newest' | 'run') => sql`${sql.raw(run)}.tenant_id = leave_type.tenant_id and ${sql.raw(run)}.execution_type = 'scheduler'
     and ${sql.raw(run)}.leave_type_ids @> jsonb_build_array(${leaveTypeId}::text)`;
-  return withTenant(ctx, async (tx) => {
-    const type = await blockOfTx(tx, ctx, leaveTypeId, false);
-    if (!type) return null;
-    const [found] = await tx.execute<{ schedule: ScheduleRead | null; runs: LastRun[] | null }>(sql`select
-      (select row_to_json(x) from (select s.enabled, s.run_hour, s.include_existing, s.include_new_joiners, s.stopped_reason, s.saved_at,
-          (select max(o.checked_at) from leave_type_schedule o where o.enabled) as checked_at
-        from leave_type_schedule s where s.leave_type_id = ${leaveTypeId}::uuid) x) as schedule,
-      (select json_agg(json_build_object('status', r.status, 'at', coalesce(r.started_at, r.created_at), 'summary', r.summary))
-        from leave_generation_run r where ${holdsType('r')}
-          and r.slot_at = (select q.slot_at from leave_generation_run q where ${holdsType('q')} order by q.slot_at desc limit 1)) as runs`);
-    const s = found?.schedule ?? null;
-    const savedAt = s ? new Date(s.saved_at) : now;
-    const reporting = s !== null && schedulerReporting({ checkedAt: s.checked_at ? new Date(s.checked_at) : null, savedAt, now });
-    return {
-      enabled: s?.enabled ?? false,
-      hour: s?.run_hour ?? DEFAULT_SCHEDULE_HOUR,
-      existing: s?.include_existing ?? false,
-      newJoiners: s?.include_new_joiners ?? false,
-      block: type.block,
-      stopped: s?.stopped_reason ? { reason: s.stopped_reason, at: savedAt.toISOString() } : null,
-      newJoinersFrom: newJoinersFrom(todayInKualaLumpur(now)),
-      last: lastExecution(found?.runs ?? [], leaveTypeId, isGroupAdmin(withEffectiveGrants(ctx))),
-      next: s?.enabled && reporting ? nextSlot(s.run_hour, now).at.toISOString() : null,
-    };
-  }, { readOnlySnapshot: true });
+  return sql<StoredLeaveTypeSchedule | null>`case when leave_type.id = ${leaveTypeId}::uuid then json_build_object(
+    'schedule', (select row_to_json(stored) from (select own.enabled, own.run_hour, own.include_existing, own.include_new_joiners, own.stopped_reason, own.saved_at,
+        (select max(looked.checked_at) from leave_type_schedule looked where looked.tenant_id = own.tenant_id and looked.enabled) as checked_at
+      from leave_type_schedule own where own.leave_type_id = leave_type.id) stored),
+    'runs', (select json_agg(json_build_object('status', run.status, 'at', coalesce(run.started_at, run.created_at), 'summary', run.summary))
+      from leave_generation_run run where ${holdsType('run')} and run.slot_at = (
+        select newest.slot_at from leave_generation_run newest where ${holdsType('newest')} order by newest.slot_at desc limit 1))) end`;
+}
+
+/** What the section shows of it. `type`: the leave type as the page has read it. */
+export function leaveTypeScheduleView(
+  ctx: SessionContext,
+  type: ScheduledLeaveType & { id: string },
+  stored: StoredLeaveTypeSchedule | null,
+  now: Date = new Date(),
+): LeaveTypeScheduleView {
+  if (!isAdmin(ctx)) throw new Error('Only an HR administrator can see the Automatic Entitlement Scheduler.');
+  const s = stored?.schedule ?? null;
+  const savedAt = s ? new Date(s.saved_at) : now;
+  const reporting = s !== null && schedulerReporting({ checkedAt: s.checked_at ? new Date(s.checked_at) : null, savedAt, now });
+  return {
+    enabled: s?.enabled ?? false,
+    hour: s?.run_hour ?? DEFAULT_SCHEDULE_HOUR,
+    existing: s?.include_existing ?? false,
+    newJoiners: s?.include_new_joiners ?? false,
+    block: scheduleBlockOf(type, followsReplacementCredit(type, ctx)),
+    stopped: s?.stopped_reason ? { reason: s.stopped_reason, at: savedAt.toISOString() } : null,
+    newJoinersFrom: newJoinersFrom(todayInKualaLumpur(now)),
+    last: lastExecution(stored?.runs ?? [], type.id, isGroupAdmin(withEffectiveGrants(ctx))),
+    next: s?.enabled && reporting ? nextSlot(s.run_hour, now).at.toISOString() : null,
+  };
 }
 
 /** One hour has a run for each employee group. Together they are this leave type's last execution, by the one status rule. */

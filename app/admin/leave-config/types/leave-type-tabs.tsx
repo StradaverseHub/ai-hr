@@ -15,6 +15,7 @@ import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DescribedSelect } from '@/components/ui/described-select';
 import { ApplicationLimitsForm } from './application-limits';
+import { AutomaticSchedulerCard } from './automatic-scheduler';
 import {
   EarningMethodForm,
   LeaveColourPicker,
@@ -34,6 +35,7 @@ import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
 import { ResignationPayItemsCard, UnpaidLeaveCard } from './payroll-impact-items';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import type { LeaveTypeScheduleView } from '@/core/leave-type-schedule';
 import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 
 /**
@@ -267,6 +269,7 @@ export function LeaveTypeTabs({
   payItems = NO_PAY_ITEMS,
   isAnnualLeave = false,
   replacement = null,
+  schedule = null,
   checkFollowAction,
   leaveReasonsHref = '',
   conditionsLine = null,
@@ -335,6 +338,9 @@ export function LeaveTypeTabs({
    * method, rounding and negative balance cards are not drawn (and so post nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
    */
   replacement?: ReplacementLeaveCardData | null;
+  /** dea9ee30 — the Automatic Entitlement Scheduler of this leave type, under Basic Information. Null where there is none: a
+   *  leave type without a yearly entitlement, and the tabs that do not draw the section. */
+  schedule?: LeaveTypeScheduleView | null;
   checkFollowAction?: CheckFollowReplacementCredit;
   /** df384f3d — where the reasons are kept, for the link under the Reason setting. */
   leaveReasonsHref?: string;
@@ -571,7 +577,7 @@ export function LeaveTypeTabs({
         <div className="space-y-4">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
         {drawn('identity') && (
-          <section data-step-section="identity" id={sectionId('identity')} className="scroll-mt-2">
+          <section data-step-section="identity" id={sectionId('identity')} className="scroll-mt-2 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -613,6 +619,15 @@ export function LeaveTypeTabs({
               {conditionsLine}
             </CardContent>
           </Card>
+          {/* dea9ee30 — a card of its own, in the same Save. Keyed on what is stored, so a saved one starts clean. */}
+          {schedule ? (
+            <AutomaticSchedulerCard
+              key={[schedule.enabled, schedule.hour, schedule.existing, schedule.newJoiners, schedule.block ?? ''].join('|')}
+              id={id}
+              method={rules.accrualMethod}
+              schedule={schedule}
+            />
+          ) : null}
           </section>
         )}
 

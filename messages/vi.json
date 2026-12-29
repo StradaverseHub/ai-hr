@@ -19995,6 +19995,46 @@
       "errorStaleCompanies": "Người khác đã đổi thiết lập của {companies} sau khi bạn mở trang, nên chưa lưu gì. Hãy tải lại trang và thực hiện lại thay đổi.",
       "errorNotInUse": "{companies} không còn dùng Tín dụng nghỉ bù, nên chưa lưu gì. Hãy tải lại trang.",
       "errorInvalidCompanies": "Chưa lưu gì, vì các thiết lập này không phù hợp với {companies}. Hãy sửa các ô được đánh dấu đỏ."
+    },
+    "leaveTypeSchedule": {
+      "title": "Lịch tự động cộng quyền lợi",
+      "enabled": "Đang bật",
+      "disabled": "Đã tắt",
+      "about": "Tự cộng loại nghỉ phép này theo phương thức tích lũy của nó: <strong>{method}</strong>. Ngày nghỉ đã cấp sẽ không được cộng lại.",
+      "enable": "Bật lịch tự động",
+      "daily": "Chạy mỗi ngày vào giờ bên dưới.",
+      "time": "Giờ thực hiện",
+      "timeHint": "Giờ Malaysia. Có thể chọn mọi giờ từ {first} đến {last}.",
+      "groups": "Nhóm nhân viên",
+      "existing": "Nhân viên hiện có",
+      "existingWho": "Vào làm trước {date}",
+      "newJoiners": "Nhân viên mới",
+      "newJoinersWho": "Vào làm từ {date} trở đi",
+      "firstRun": "Lần chạy đầu tiên cộng tất cả số ngày của loại nghỉ này còn phải cấp cho năm nay. Để xem trước ai nhận được bao nhiêu, hãy mở <link>Tạo quyền lợi</link> và dùng Xem trước.",
+      "status": "Trạng thái",
+      "last": "Lần thực hiện gần nhất",
+      "next": "Lần thực hiện tiếp theo",
+      "never": "Chưa chạy lần nào",
+      "result": "Đã cộng ngày nghỉ cho {added} nhân viên. {failed} thất bại.",
+      "notRunning": "Lịch tự động không chạy. Hãy liên hệ bộ phận hỗ trợ.",
+      "records": "Xem bản ghi thực hiện",
+      "stopped": {
+        "event": "Lịch tự động đã tắt vào {when} vì loại nghỉ phép này đổi thành loại cấp theo từng sự kiện.",
+        "no_balance": "Lịch tự động đã tắt vào {when} vì loại nghỉ phép này đổi thành Không có số dư.",
+        "replacement_credit": "Lịch tự động đã tắt vào {when} vì số ngày của loại nghỉ này nay lấy từ Tín dụng nghỉ bù.",
+        "inactive": "Lịch tự động đã tắt vào {when} vì loại nghỉ phép này đã ngừng hoạt động.",
+        "no_method": "Lịch tự động đã tắt vào {when} vì loại nghỉ phép này không còn phương thức tích lũy."
+      },
+      "refused": {
+        "event": "Loại nghỉ phép này được cấp theo từng sự kiện nên không có ngày nghỉ hằng năm để cộng.",
+        "no_balance": "Loại nghỉ phép này không có số dư nên không có ngày nghỉ để cộng.",
+        "replacement_credit": "Số ngày của loại nghỉ này lấy từ Tín dụng nghỉ bù nên không có ngày nghỉ để cộng.",
+        "inactive": "Loại nghỉ phép này đang ngừng hoạt động. Hãy kích hoạt trước.",
+        "no_method": "Hãy chọn phương thức tích lũy trước. Nếu không, hệ thống không biết phải cộng bao nhiêu ngày.",
+        "hour": "Hãy chọn một giờ trong danh sách.",
+        "group": "Hãy chọn ít nhất một nhóm nhân viên, hoặc tắt lịch tự động.",
+        "missing": "Loại nghỉ phép này không còn nữa. Hãy tải lại trang."
+      }
     }
   },
   "topbar": {

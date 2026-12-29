@@ -19995,6 +19995,46 @@
       "errorStaleCompanies": "在您打开页面后，其他人更改了 {companies} 的设置，因此未保存任何内容。请重新加载页面并再次更改。",
       "errorNotInUse": "{companies} 已不再使用替假额度，因此未保存任何内容。请重新加载页面。",
       "errorInvalidCompanies": "这些设置不适合 {companies}，因此未保存任何内容。请更正标红的输入框。"
+    },
+    "leaveTypeSchedule": {
+      "title": "自动假期额度计划",
+      "enabled": "已启用",
+      "disabled": "已停用",
+      "about": "按照此假期的获取方式自动发放：<strong>{method}</strong>。已发放的假期不会重复发放。",
+      "enable": "启用自动计划",
+      "daily": "每天在以下时间运行。",
+      "time": "执行时间",
+      "timeHint": "马来西亚时间。可选择 {first} 至 {last} 之间的任一整点。",
+      "groups": "员工组别",
+      "existing": "现有员工",
+      "existingWho": "{date} 之前入职",
+      "newJoiners": "新入职员工",
+      "newJoinersWho": "{date} 或之后入职",
+      "firstRun": "第一次运行会补发此假期类型今年尚未发放的全部天数。如要先查看谁会得到多少，请打开<link>生成假期额度</link>并使用预览。",
+      "status": "状态",
+      "last": "上次执行",
+      "next": "下次计划执行",
+      "never": "尚未运行",
+      "result": "已为 {added} 名员工增加假期。{failed} 名失败。",
+      "notRunning": "自动计划没有在运行。请联系技术支持。",
+      "records": "查看执行记录",
+      "stopped": {
+        "event": "自动计划已于 {when} 关闭，因为此假期类型已改为按事件发放。",
+        "no_balance": "自动计划已于 {when} 关闭，因为此假期类型已改为无余额。",
+        "replacement_credit": "自动计划已于 {when} 关闭，因为此假期类型的天数现在来自替假额度。",
+        "inactive": "自动计划已于 {when} 关闭，因为此假期类型已停用。",
+        "no_method": "自动计划已于 {when} 关闭，因为此假期类型不再有获取方式。"
+      },
+      "refused": {
+        "event": "此假期类型按事件发放，没有年度假期可以增加。",
+        "no_balance": "此假期类型没有余额，没有假期可以增加。",
+        "replacement_credit": "此假期类型的天数来自替假额度，没有假期可以增加。",
+        "inactive": "此假期类型已停用。请先启用。",
+        "no_method": "请先选择获取方式。没有获取方式，系统无法知道应增加多少假期。",
+        "hour": "请从列表中选择时间。",
+        "group": "请至少选择一个员工组别，或关闭自动计划。",
+        "missing": "此假期类型已不存在。请刷新页面。"
+      }
     }
   },
   "topbar": {

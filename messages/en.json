@@ -19995,6 +19995,46 @@
       "errorStaleCompanies": "Someone else changed the settings of {companies} after you opened the page, so nothing was saved. Reload the page and make your change again.",
       "errorNotInUse": "Replacement Credit is no longer in use in {companies}, so nothing was saved. Reload the page.",
       "errorInvalidCompanies": "Nothing was saved, because these settings do not suit {companies}. Correct the boxes marked in red."
+    },
+    "leaveTypeSchedule": {
+      "title": "Automatic Entitlement Scheduler",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "about": "Adds this leave by itself, following its earning method: <strong>{method}</strong>. Leave already given is not added again.",
+      "enable": "Enable scheduler",
+      "daily": "Runs every day at the time below.",
+      "time": "Execution Time",
+      "timeHint": "Malaysian time. Every hour from {first} to {last} can be chosen.",
+      "groups": "Employee groups",
+      "existing": "Existing Employees",
+      "existingWho": "Joined before {date}",
+      "newJoiners": "New Joiners",
+      "newJoinersWho": "Joined on or after {date}",
+      "firstRun": "The first run adds everything this leave type still owes for this year. To see who gets what first, open <link>Generate Entitlement</link> and use Preview.",
+      "status": "Status",
+      "last": "Last execution",
+      "next": "Next scheduled execution",
+      "never": "Not run yet",
+      "result": "Leave added for {added, plural, one {# employee} other {# employees}}. {failed} failed.",
+      "notRunning": "The scheduler is not running. Contact support.",
+      "records": "View Execution Records",
+      "stopped": {
+        "event": "The scheduler was turned off on {when}, because this leave type changed to leave given for each event.",
+        "no_balance": "The scheduler was turned off on {when}, because this leave type changed to No Balance.",
+        "replacement_credit": "The scheduler was turned off on {when}, because the days of this leave type now come from Replacement Credit.",
+        "inactive": "The scheduler was turned off on {when}, because this leave type was made inactive.",
+        "no_method": "The scheduler was turned off on {when}, because this leave type no longer had an earning method."
+      },
+      "refused": {
+        "event": "This leave type is given for each event, so there is no yearly leave to add.",
+        "no_balance": "This leave type has no balance, so there is no leave to add.",
+        "replacement_credit": "The days of this leave type come from Replacement Credit, so there is no leave to add.",
+        "inactive": "This leave type is inactive. Make it active first.",
+        "no_method": "Choose the earning method first. Without it the system cannot tell how much leave to add.",
+        "hour": "Choose a time from the list.",
+        "group": "Choose at least one employee group, or turn the scheduler off.",
+        "missing": "This leave type is no longer there. Refresh the page."
+      }
     }
   },
   "topbar": {

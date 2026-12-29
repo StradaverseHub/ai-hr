@@ -162,6 +162,7 @@ import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-ea
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
+import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2272,11 +2273,13 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  *
  * df384f3d: and, for the one leave type named by `reasonsFor`, every leave reason of the account with whether it is ticked:
  * the Reason setting's list. Null for the others.
+ *
+ * dea9ee30: and, for the one named by `scheduleFor`, what is stored of its Automatic Entitlement Scheduler. Null for the others.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-  opts: { reasonsFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null }[]> {
+  opts: { reasonsFor?: string | null; scheduleFor?: string | null } = {},
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null }[]> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -2289,6 +2292,7 @@ export function listLeaveTypeApplicationRules(
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
+        schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
       })
       .from(leaveType);
     // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
