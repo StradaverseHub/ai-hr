@@ -204,13 +204,13 @@ describe('what each seat reads', () => {
     });
     it('reads a seat held on the second employment: people, role and relation agree', () => {
       const link = createPeopleLink(twice(seated), mine, []);
-      expect(covered(link)).toEqual({ '100201': 'buceo', '100202': 'buceo', '100203': 'buceo' });
+      expect(covered(link)).toEqual({ FX002: 'lm', '100201': 'buceo', '100202': 'buceo', '100203': 'buceo' }); // still FX002's line manager
       expect(link.roles).toContain('buceo');
     });
     it('holds no HOD role under one employment while a seat is held under the other', () => {
       const link = createPeopleLink(twice(seated), mine, []);
       expect(link.roles).not.toContain('hod');
-      expect(link.reports().map((p) => p.employeeNo).filter((c) => c.startsWith('FX'))).toEqual([]);
+      expect(link.reports().map((p) => p.employeeNo).filter((c) => c.startsWith('FX'))).toEqual(['FX002']); // as line manager
       expect(link.hodOf('e:FX001')).toBeNull();
       // And the same head, read by somebody else.
       expect(createPeopleLink(twice(seated), ['e:FX001'], []).hodOf('e:FX001')).toBeNull();
