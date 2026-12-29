@@ -88,6 +88,10 @@ async function whileChanged(viewer: string, then: string[], change: (tx: OwnerTx
 }
 const employmentChange = (who: string, set: Partial<typeof s.employment.$inferInsert>) => (tx: OwnerTx) => tx.update(s.employment).set(set).where(eq(s.employment.id, person(who).employmentId));
 
+/** A void as the schema takes it: who, why and which import, with the Employee ID moved aside. */
+const voided = (who: string) => employmentChange(who, { voidedAt: new Date(), voidedBy: person('FX005').userId, voidReason: 'Fictional reverted import', voidedImportAttemptId: PENDING, voidedEmployeeCode: who, employeeCode: null });
+const unvoided = (who: string) => employmentChange(who, { voidedAt: null, voidedBy: null, voidReason: null, voidedImportAttemptId: null, voidedEmployeeCode: null, employeeCode: who });
+
 describe('a seat holder reads the people the seat covers', () => {
   // [seat, viewer, one person that seat covers and no line or admin grant gives them, the relation expected]
   it.each([
@@ -152,7 +156,7 @@ describe('stops with the seat', () => {
 describe('stops with the holder', () => {
   it('who has left', () => whileChanged('100203', [], employmentChange('100203', { terminatedOn: '2020-03-01' }), employmentChange('100203', { terminatedOn: null })));
   it('whose sign-in is blocked', () => whileChanged('100203', [], employmentChange('100203', { lastWorkingDate: '2020-03-01' }), employmentChange('100203', { lastWorkingDate: null })));
-  it('whose employment is voided', () => whileChanged('100203', [], employmentChange('100203', { voidedAt: new Date() }), employmentChange('100203', { voidedAt: null })));
+  it('whose employment is voided', () => whileChanged('100203', [], voided('100203'), unvoided('100203')));
   it('whose employment is an unreleased import', () => whileChanged('100203', [], employmentChange('100203', { importPendingAttemptId: PENDING }), employmentChange('100203', { importPendingAttemptId: null })));
   it('whose person record is voided', () => {
     const who = eq(s.person.id, person('100203').personId);
@@ -167,7 +171,7 @@ describe('stops with the holder', () => {
 describe('leaves out a covered person', () => {
   const left = expected['100203'].filter((c) => c !== '100201');
   it('who has left', () => whileChanged('100203', left, employmentChange('100201', { terminatedOn: '2020-03-01' }), employmentChange('100201', { terminatedOn: null })));
-  it('whose employment is voided', () => whileChanged('100203', left, employmentChange('100201', { voidedAt: new Date() }), employmentChange('100201', { voidedAt: null })));
+  it('whose employment is voided', () => whileChanged('100203', left, voided('100201'), unvoided('100201')));
   it('whose employment is an unreleased import', () => whileChanged('100203', left, employmentChange('100201', { importPendingAttemptId: PENDING }), employmentChange('100201', { importPendingAttemptId: null })));
   it('two levels below the business group: only its direct units are the BG CEO’s', () => {
     const under = (id: string, name: string) => (tx: OwnerTx) => tx.update(s.company).set({ parentCompanyId: here.loaded.companies.get(name)! }).where(eq(s.company.id, id));
@@ -200,7 +204,7 @@ describe('two employments, one person', () => {
       expect(covered).toEqual(expected['100203']);
       const now = await link();
       expect(now).toMatchObject({ hod: null, unit: 'buceo' });
-      expect(now.roles).toContain('buceo');
+      expect(now.roles).toContain('bu_ceo');
       expect(now.roles).not.toContain('hod');
     } finally {
       await unchecked(async (tx) => {
@@ -263,7 +267,7 @@ describe('who may run it, and as whom', () => {
       await tx.execute(sql`GRANT USAGE, CREATE ON SCHEMA public, app TO ai_hr_owner`);
       // Every table and every app function goes to the owner role, so nothing is answered by a superuser's rights.
       await tx.execute(sql.raw(`DO $do$ DECLARE r record; BEGIN
-        FOR r IN SELECT c.oid::regclass AS t FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') LOOP EXECUTE format('ALTER TABLE %s OWNER TO ai_hr_owner', r.t); END LOOP;
+        FOR r IN SELECT c.oid::regclass AS t FROM pg_class c WHERE c.relnamespace IN ('public'::regnamespace, 'app'::regnamespace) AND c.relkind IN ('r', 'p') LOOP EXECUTE format('ALTER TABLE %s OWNER TO ai_hr_owner', r.t); END LOOP;
         FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prokind = 'f' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO ai_hr_owner', r.f); END LOOP;
       END $do$`));
       const [as] = await tx.execute<{ owner: string; super: boolean; bypass: boolean }>(sql`select r.rolname as owner, r.rolsuper as super, r.rolbypassrls as bypass from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_seat_people()'::regprocedure`);

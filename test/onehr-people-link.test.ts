@@ -205,7 +205,7 @@ describe('what each seat reads', () => {
     it('reads a seat held on the second employment: people, role and relation agree', () => {
       const link = createPeopleLink(twice(seated), mine, []);
       expect(covered(link)).toEqual({ FX002: 'lm', '100201': 'buceo', '100202': 'buceo', '100203': 'buceo' }); // still FX002's line manager
-      expect(link.roles).toContain('buceo');
+      expect(link.roles).toContain('bu_ceo');
     });
     it('holds no HOD role under one employment while a seat is held under the other', () => {
       const link = createPeopleLink(twice(seated), mine, []);
