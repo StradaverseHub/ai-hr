@@ -313,7 +313,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     if (way === 'Next Step') await picture('unsaved-question');
     await answer(en.admin.leave.workspaceLeaveUnsavedStay);
     await question.waitFor({ state: 'detached' });
-    expect([address(), await maximum.inputValue()], `${way}: Stay keeps the page and the change`).toEqual([here, '7']);
+    // A number field writes its two decimals once HR leaves it.
+    expect([address(), Number(await maximum.inputValue())], `${way}: Stay keeps the page and the change`).toEqual([here, 7]);
   }
   await next.click();
   await question.waitFor();
@@ -348,7 +349,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await refusal.waitFor();
     expect(await saveBar.getByRole('alert').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.failed);
     expect(await places(), `${width}: refused`).toEqual(before);
-    expect([await minimum.inputValue(), await maximum.inputValue()], 'what HR entered is still there').toEqual(['5', '2']);
+    expect([Number(await minimum.inputValue()), Number(await maximum.inputValue())], 'what HR entered is still there').toEqual([5, 2]);
     expect(await limits()).toEqual(nothingStored);
     await picture(`refused-${width}`);
 

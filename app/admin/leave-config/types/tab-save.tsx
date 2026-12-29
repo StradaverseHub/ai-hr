@@ -493,7 +493,7 @@ function TopBar({
       aria-label={tBar('label')}
       data-testid="tab-save-bar"
       {...{ [FLOATING_BAR_ATTR]: '' }}
-      className="@container shrink-0 bg-canvas max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:mt-2 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
+      className="@container shrink-0 bg-canvas monolith:bg-background max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:mt-2 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {stepButtons}

@@ -217,6 +217,10 @@ describe('10581fd1 · the same place on every step', () => {
         expect(next.getBoundingClientRect().left, said).toBeGreaterThan(previous.getBoundingClientRect().right);
         expect(save.getBoundingClientRect().left, said).toBeGreaterThan(discard.getBoundingClientRect().right);
         expect(steps.top, said).toBeGreaterThanOrEqual(bar().getBoundingClientRect().bottom);
+        // The bar has the page's own colour, so it is no box of its own.
+        let behind: Element | null = bar().parentElement;
+        while (behind && getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement;
+        if (behind) expect(getComputedStyle(bar()).backgroundColor, `${said}: the bar's colour`).toBe(getComputedStyle(behind).backgroundColor);
         // On a phone Atelier's bar paints over the room above it, where the page scrolls away: nothing of the name is under that.
         const above = Number(/ -(\d+)px /.exec(getComputedStyle(bar()).boxShadow)?.[1] ?? 0);
         expect(above, said).toBe(width < 640 && theme === 'atelier' ? 16 : 0);
