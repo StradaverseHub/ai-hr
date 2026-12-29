@@ -122,7 +122,8 @@ describe('what waits for a superior', () => {
     const all = await measure('walk, 625', top, sql`select * from app.leave_superiors(${uuids(four.map((i) => tree[i]!.id))})`);
     expect(all.rows).toBe(625 * 4);
     expect(all.executionMs).toBeLessThan(500);
-    const target = tree[four[four.length - 1]!]!;
+    // Somebody of another company: the companies are drawn by chance, and one of the top's own is seen in the ordinary way instead.
+    const target = tree[four.filter((i) => tree[i]!.company_id !== tree[0]!.company_id).at(-1)!]!;
     const [request] = await owner.db.execute<{ id: string }>(sql`select id from leave_request where status='pending' and employment_id=${target.id}::uuid`);
     const opened = await measure('top, one request', top, sql`select * from app.leave_requests_waiting_outside(${request!.id}::uuid,1)`);
     expect(opened.rows).toBe(1);
