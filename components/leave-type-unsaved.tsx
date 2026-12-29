@@ -4,8 +4,8 @@
  * (components/leave-type-unsaved-guard.tsx), which asks "Leave without saving?" before they would be lost.
  *
  * a32e894e revision 4 — the screen holds one leave type, so there is one count; it is 0 when the tabs go away (their edits
- * go with them). `ask` is the same question for a control outside the tabs that leaves the screen (Duplicate in the
- * header): it runs `go` at once when nothing is unsaved, else after "Leave without saving". Where no screen is around the
+ * go with them). `ask` is the same question for a control that leaves the screen (Duplicate, which 10581fd1 left on the
+ * list alone): it runs `go` at once when nothing is unsaved, else after "Leave without saving". Where no screen is around the
  * control (a row of the list) nothing can be unsaved.
  */
 import { createContext, useContext, useEffect } from 'react';

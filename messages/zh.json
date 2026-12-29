@@ -17702,6 +17702,7 @@
       "noOtherLeaveTypes": "没有其他使用中的假期类型。",
       "openProfile": "打开员工资料",
       "onDate": "查看日期",
+      "eachTableSaves": "每个额度表都有自己的保存按钮",
       "invalidAsOf": "“{value}”不是日期。改为显示今天。",
       "rangeOpen": "{from} 年及以上",
       "rangeTo": "{from} 年至未满 {to} 年",
@@ -17794,16 +17795,15 @@
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
-        "leaveTypes": "假期详情与额度类型",
-        "leavePolicy": "政策规则与设置",
-        "leaveApplicationRules": "申请要求与限制",
-        "entitlementTables": "额度与资格配置",
-        "leavePayrollImpact": "薪资处理"
+        "leaveTypes": "定义假期类型和基本设置。",
+        "leavePolicy": "配置额度和政策规则。",
+        "leaveApplicationRules": "定义请假申请的要求与限制。",
+        "entitlementTables": "配置员工资格与假期额度。",
+        "leavePayrollImpact": "配置此假期类型对薪资的影响。"
       },
       "stepLinksLabel": "上一步和下一步",
-      "stepBack": "上一步：{step}",
-      "stepNext": "下一步：{step}",
-      "stepLinksHint": "“上一步”和“下一步”只用于切换页面。保存按钮在上方。"
+      "previousStep": "上一步",
+      "nextStep": "下一步"
     },
     "leaveConfigRecords": {
       "pageTitle": "重置记录",

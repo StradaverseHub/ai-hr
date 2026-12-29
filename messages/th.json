@@ -17702,6 +17702,7 @@
       "noOtherLeaveTypes": "ไม่มีประเภทการลาอื่นที่ใช้งานอยู่",
       "openProfile": "เปิดข้อมูลพนักงาน",
       "onDate": "ณ วันที่",
+      "eachTableSaves": "แต่ละตารางมีปุ่มบันทึกของตัวเอง",
       "invalidAsOf": "“{value}” ไม่ใช่วันที่ แสดงวันนี้แทน",
       "rangeOpen": "{from} ปีขึ้นไป",
       "rangeTo": "{from} ถึงน้อยกว่า {to} ปี",
@@ -17794,16 +17795,15 @@
       },
       "stepsLabel": "ขั้นตอนของประเภทการลานี้",
       "stepDescription": {
-        "leaveTypes": "รายละเอียดการลาและประเภทสิทธิ",
-        "leavePolicy": "กฎและการตั้งค่านโยบาย",
-        "leaveApplicationRules": "ข้อกำหนดและข้อจำกัดการยื่นลา",
-        "entitlementTables": "การตั้งค่าสิทธิและเกณฑ์",
-        "leavePayrollImpact": "การคิดเงินเดือน"
+        "leaveTypes": "กำหนดประเภทการลาและการตั้งค่าพื้นฐาน",
+        "leavePolicy": "ตั้งค่าสิทธิและกฎนโยบาย",
+        "leaveApplicationRules": "กำหนดเงื่อนไขและข้อจำกัดการยื่นลา",
+        "entitlementTables": "ตั้งค่าคุณสมบัติพนักงานและสิทธิการลา",
+        "leavePayrollImpact": "ตั้งค่าผลของประเภทการลานี้ต่อเงินเดือน"
       },
       "stepLinksLabel": "ขั้นตอนก่อนหน้าและถัดไป",
-      "stepBack": "ย้อนกลับ: {step}",
-      "stepNext": "ถัดไป: {step}",
-      "stepLinksHint": "ย้อนกลับและถัดไปใช้เปลี่ยนหน้าเท่านั้น ปุ่มบันทึกอยู่ด้านบน"
+      "previousStep": "ขั้นตอนก่อนหน้า",
+      "nextStep": "ขั้นตอนถัดไป"
     },
     "leaveConfigRecords": {
       "pageTitle": "บันทึกการรีเซ็ต",

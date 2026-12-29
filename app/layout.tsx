@@ -82,6 +82,7 @@ import { NavIndexProvider } from '@/components/nav-index-context';
 import {ShellApprovalFactsProvider,type ShellApprovalResult} from '@/components/shell-approval-facts';
 import { AiAskAvailability } from '@/components/ai-centre/ask-availability';
 import { BackToInbox } from '@/components/ai-centre/back-to-inbox';
+import { LEAVE_CONFIGURATION_RAIL_COOKIE } from '@/lib/leave-configuration-tabs';
 import { IntentBar } from '@/components/intent-bar';
 import { ShellRoutePath, ShellLiveClock, ShellStatusLine } from '@/components/shell-top-line';
 import { handlesPrivateCases } from '@/core/private-cases';
@@ -284,6 +285,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const showDevSwitcher = demoSwitcherEnabled();
   const cookieStore = await cookies();
   const railCollapsed = cookieStore.get('rail_collapsed')?.value === '1';
+  // 10581fd1 — Leave Configuration's own choice: icons only until somebody widens the menu there.
+  const railCollapsedOnLeaveConfiguration = cookieStore.get(LEAVE_CONFIGURATION_RAIL_COOKIE)?.value !== '0';
   // fdc20776: the per-group nav_*_open cookies are gone — flyout panels are show-on-demand, so
   // there is no open/closed state to persist (stale cookies in existing browsers are unused and
   // harmless). rail_collapsed handling is unchanged.
@@ -392,6 +395,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               // 82748f92 — the People › Settings General search alias only (command bar). Same function as the page guard.
               canConfigurePeopleGeneral={peopleGeneralConfigurable===true}
               defaultCollapsed={railCollapsed}
+              defaultLeaveConfigurationCollapsed={railCollapsedOnLeaveConfiguration}
               // r398 — the Monolith rail's user line. Display only, the same identity the header shows.
               viewerName={viewer.name}
               viewerCode={viewer.employeeCode}

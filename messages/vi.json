@@ -17702,6 +17702,7 @@
       "noOtherLeaveTypes": "Không có loại nghỉ phép nào khác đang dùng.",
       "openProfile": "Mở hồ sơ nhân viên",
       "onDate": "Vào ngày",
+      "eachTableSaves": "Mỗi bảng có nút Lưu riêng",
       "invalidAsOf": "“{value}” không phải là ngày. Đang hiển thị hôm nay thay thế.",
       "rangeOpen": "từ {from} năm trở lên",
       "rangeTo": "từ {from} đến dưới {to} năm",
@@ -17794,16 +17795,15 @@
       },
       "stepsLabel": "Các bước của loại nghỉ phép này",
       "stepDescription": {
-        "leaveTypes": "Chi tiết nghỉ phép và loại định mức",
-        "leavePolicy": "Quy tắc và thiết lập chính sách",
-        "leaveApplicationRules": "Yêu cầu và giới hạn khi đăng ký",
-        "entitlementTables": "Cấu hình định mức và điều kiện",
-        "leavePayrollImpact": "Cách tính lương"
+        "leaveTypes": "Xác định loại nghỉ phép và cài đặt cơ bản.",
+        "leavePolicy": "Cấu hình định mức và quy tắc chính sách.",
+        "leaveApplicationRules": "Xác định yêu cầu và giới hạn khi đăng ký nghỉ phép.",
+        "entitlementTables": "Cấu hình điều kiện của nhân viên và định mức nghỉ phép.",
+        "leavePayrollImpact": "Cấu hình ảnh hưởng của loại nghỉ phép này đến bảng lương."
       },
       "stepLinksLabel": "Bước trước và bước sau",
-      "stepBack": "Quay lại: {step}",
-      "stepNext": "Tiếp theo: {step}",
-      "stepLinksHint": "Quay lại và Tiếp theo chỉ chuyển trang. Nút Lưu ở phía trên."
+      "previousStep": "Bước trước",
+      "nextStep": "Bước sau"
     },
     "leaveConfigRecords": {
       "pageTitle": "Bản ghi đặt lại",

@@ -14341,7 +14341,7 @@
       "saveConfirmTitle": "Save changes?",
       "saveConfirmDescription": "Save your changes to this leave type?",
       "saveConfirmConfirm": "Save changes",
-      "discardChanges": "Discard changes",
+      "discardChanges": "Discard Changes",
       "codeSavedToast": "Leave type saved.",
       "savedToast": "Changes saved.",
       "saveDatabaseError": "We could not save this change because of an unexpected system problem. Nothing has been changed. Please try again, and tell your system administrator if it keeps happening.",
@@ -17702,6 +17702,7 @@
       "noOtherLeaveTypes": "There is no other leave type in use.",
       "openProfile": "Open employee profile",
       "onDate": "On date",
+      "eachTableSaves": "Each table has its own Save",
       "invalidAsOf": "“{value}” is not a date. Showing today instead.",
       "rangeOpen": "{from, plural, one {# year} other {# years}} and above",
       "rangeTo": "{from} to less than {to, plural, one {# year} other {# years}}",
@@ -17794,16 +17795,15 @@
       },
       "stepsLabel": "Steps of this leave type",
       "stepDescription": {
-        "leaveTypes": "Leave details and entitlement type",
-        "leavePolicy": "Policy rules and settings",
-        "leaveApplicationRules": "Application requirements and restrictions",
-        "entitlementTables": "Entitlement and eligibility configurations",
-        "leavePayrollImpact": "Payroll treatment"
+        "leaveTypes": "Define the leave type and basic settings.",
+        "leavePolicy": "Configure entitlement and policy rules.",
+        "leaveApplicationRules": "Define leave application requirements and restrictions.",
+        "entitlementTables": "Configure employee eligibility and leave entitlements.",
+        "leavePayrollImpact": "Configure how this leave type affects payroll."
       },
       "stepLinksLabel": "Previous and next step",
-      "stepBack": "Back: {step}",
-      "stepNext": "Next: {step}",
-      "stepLinksHint": "Back and Next only move you. Save stays above."
+      "previousStep": "Previous Step",
+      "nextStep": "Next Step"
     },
     "leaveConfigRecords": {
       "pageTitle": "Reset records",

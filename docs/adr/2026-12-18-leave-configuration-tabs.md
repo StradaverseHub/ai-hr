@@ -289,3 +289,24 @@ permission or migration changes.
   Allowed Durations, Duplicate Leave Application and Override Leave Application are no longer sections; Application Limits, Minimum
   Advance Notice and Leave Duration Calculation stand open and the other four are folded. See
   [the minimum decides the durations](2026-12-29-leave-minimum-decides-durations.md).
+
+## Amendment 2026-12-29 — one frame on all the steps (board 10581fd1)
+
+Owner-approved plan. Screen only: no rule, stored row, posted field name, action, permission or migration changes. It replaces
+what is said above about the header of a leave type's screen, about Back and Next at the foot of a page and about the Save bar at
+the bottom of a tab.
+
+- **One frame** (`types/leave-type-workspace.ts`): the way back and the name, one bar with the buttons, the steps, and the part
+  that scrolls. From 640 px on the screen is as tall as the window and only that last part scrolls, on Entitlement Table too. On a
+  phone the page scrolls and the bar stays at the top.
+- **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step, Next Step, what there is to say, Discard Changes,
+  Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
+  stand greyed out with "Each table has its own Save". What the bar says stands in a place of fixed height, so no message moves a
+  button; `test/leave-config-workspace-10581fd1.browser.test.tsx` measures that.
+- **The steps are boxes** with a description; the states and where they come from are unchanged (`leave-type-steps.tsx`). Steps
+  without a description (Generate, Leave Adjustments) are drawn as before.
+- **Status, Duplicate and Delete are on the list alone.** An older `?duplicate=<id>` address opens the list with that prompt
+  open.
+- **Room for the form.** On these pages the left menu opens as icons and remembers its own choice (cookie
+  `rail_collapsed_leave_config`; `rail_collapsed`, every other page's, is neither read nor written there), and the round
+  AI Centre button is not shown. A question typed in the search bar still opens AI Centre.

@@ -17702,6 +17702,7 @@
       "noOtherLeaveTypes": "Tiada jenis cuti lain yang digunakan.",
       "openProfile": "Buka profil pekerja",
       "onDate": "Pada tarikh",
+      "eachTableSaves": "Setiap jadual mempunyai butang Simpan sendiri",
       "invalidAsOf": "“{value}” bukan tarikh. Menunjukkan hari ini sebagai ganti.",
       "rangeOpen": "{from} tahun dan ke atas",
       "rangeTo": "{from} hingga kurang daripada {to} tahun",
@@ -17794,16 +17795,15 @@
       },
       "stepsLabel": "Langkah bagi jenis cuti ini",
       "stepDescription": {
-        "leaveTypes": "Butiran cuti dan jenis kelayakan",
-        "leavePolicy": "Peraturan dan tetapan polisi",
-        "leaveApplicationRules": "Keperluan dan sekatan permohonan",
-        "entitlementTables": "Konfigurasi kelayakan dan syarat",
-        "leavePayrollImpact": "Layanan gaji"
+        "leaveTypes": "Tentukan jenis cuti dan tetapan asas.",
+        "leavePolicy": "Konfigurasikan kelayakan dan peraturan polisi.",
+        "leaveApplicationRules": "Tentukan keperluan dan sekatan permohonan cuti.",
+        "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti.",
+        "leavePayrollImpact": "Konfigurasikan kesan jenis cuti ini pada gaji."
       },
       "stepLinksLabel": "Langkah sebelumnya dan seterusnya",
-      "stepBack": "Kembali: {step}",
-      "stepNext": "Seterusnya: {step}",
-      "stepLinksHint": "Kembali dan Seterusnya hanya memindahkan anda. Simpan kekal di atas."
+      "previousStep": "Langkah Sebelumnya",
+      "nextStep": "Langkah Seterusnya"
     },
     "leaveConfigRecords": {
       "pageTitle": "Rekod set semula",

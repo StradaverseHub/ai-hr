@@ -113,6 +113,20 @@ export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
 
+/** 10581fd1 — the pages of Leave Configuration: the list of leave types and every step of a leave type. */
+const LEAVE_CONFIGURATION_PATHS = [LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_TABLES_HREF] as const;
+/**
+ * 10581fd1 — whether a path is one of Leave Configuration's pages, where the screen is given to the work: the left menu opens
+ * as icons (components/sidebar.tsx) and the round AI Centre button is not shown (components/assistant/assistant-launcher.tsx).
+ * It decides what is drawn, never what may be opened.
+ */
+export function isLeaveConfigurationPath(pathname: string | null | undefined): boolean {
+  return LEAVE_CONFIGURATION_PATHS.some((path) => pathname === path || pathname?.startsWith(`${path}/`) === true);
+}
+/** 10581fd1 — the cookie that remembers the left menu for Leave Configuration alone: `1` icons only, `0` wide. Absent means
+ *  icons only. `rail_collapsed`, the setting of every other page, is neither read nor written there. */
+export const LEAVE_CONFIGURATION_RAIL_COOKIE = 'rail_collapsed_leave_config';
+
 /** a32e894e revision 4 — the query parameter that names the leave type on every step. */
 export const LEAVE_TYPE_PARAM = 'leaveType';
 
@@ -216,8 +230,15 @@ export function leaveConfigTabHref(
 export function leaveTypeForwardHref(loc: { pathname: string; search?: string; hash?: string }): string | null {
   const id = leaveTypeIdFrom((loc.hash ?? '').match(/^#type-(.+)$/)?.[1]);
   const q = new URLSearchParams(loc.search ?? '');
-  if (!id || leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM))) return null;
+  // 10581fd1 — an address that asks for the Duplicate prompt (`leaveTypeDuplicateHref`) belongs to the list: it stays there.
+  if (!id || leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM)) || leaveTypeIdFrom(q.get('duplicate'))) return null;
   return withLeaveType(`${loc.pathname}${q.size ? `?${q.toString()}` : ''}`, id);
+}
+
+/** 10581fd1 — where an older `?duplicate=<id>` link opens: the list of leave types, with that leave type's Duplicate prompt
+ *  open. A leave type's own screen has no Duplicate any more. */
+export function leaveTypeDuplicateHref(leaveTypeId: string): string {
+  return `${LEAVE_TYPE_HREF}?duplicate=${encodeURIComponent(leaveTypeId)}`;
 }
 
 /** ef42c78b — one table in the list of its leave type, marked. */
@@ -234,9 +255,9 @@ export function entitlementSelectionHref(leaveTypeId: string, tableLineageId: st
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#select-${tableLineageId}`;
 }
 
-/** Where a link to a part of a leave type's page stops: below the header, which is pinned from 640 px on and stands in two rows
- *  until 1024 px (app/admin/leave-config/types/leave-type-screen-header.tsx). A phone's header scrolls away with the page. */
-export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-4 sm:scroll-mt-64 lg:scroll-mt-44';
+/** Where a link to a part of a leave type's page stops: a little below the top of the part that scrolls. (On a phone the page
+ *  itself scrolls, under the bar with the four buttons: app/globals.css keeps that bar's room.) */
+export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-3';
 
 /** ef42c78b — the anchor of the Employee Coverage section on the Entitlement Table step. */
 export const EMPLOYEE_COVERAGE_ID = 'employee-coverage';

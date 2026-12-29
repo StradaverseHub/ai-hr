@@ -534,7 +534,7 @@ export function EarningMethodForm({
             {/* A SPAN, not a read-only <input>: a disabled control still reads as a control, and would be
                 the second element here carrying the earning-method label. */}
             <Field label={t('subStep.earningMethodLabel')}>
-              <span className={cn(inputCls, 'max-w-md bg-muted text-muted-foreground')}>{storedMethod}</span>
+              <span className={cn(inputCls, 'max-w-md bg-muted text-muted-foreground lg:max-w-none')}>{storedMethod}</span>
             </Field>
             <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningLegacyMethodNote')}</p>
           </>
@@ -708,7 +708,7 @@ export function EarningMethodForm({
             value={entRounding}
             onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
             aria-label={t('subStep.entitlementRoundingMethodLabel')}
-            className={cn(inputCls, 'max-w-md')}
+            className={cn(inputCls, 'max-w-md lg:max-w-none')}
           >
             <option value="none">{t('subStep.roundingNone')}</option>
             <option value="custom">{t('subStep.roundingCustom')}</option>
@@ -1076,7 +1076,7 @@ export function NegativeBalanceForm({
           disabled={!allowed}
           defaultValue={formatDayInput(maxNegativeBalance)}
           onBlur={normalizeDayFieldOnBlur}
-          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50')}
+          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50 lg:max-w-none')}
         />
       </Field>
       <p className="text-xs text-muted-foreground">{t('maxNegativeBalanceHelp')}</p>
