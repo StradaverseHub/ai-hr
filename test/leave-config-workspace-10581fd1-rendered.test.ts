@@ -200,7 +200,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         await settled();
         const { sideways, ...places } = await frame(page);
         expect([places.buttons.length, places.steps.length], where).toEqual([4, 5]);
-        checks[where] = { ...places, sideways, judged, belowTheWindow: await belowTheWindow() };
+        checks[where] = { ...places, sideways, judged };
+        expect.soft(await belowTheWindow(), `${where}: nothing below the window's edge`).toEqual({ by: 0, out: [] });
         first[width] ??= places;
         if (judged) {
           expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
@@ -380,6 +381,24 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
     expect(await places(), `${width}: discarded`).toEqual(before);
     expect([await discard.isDisabled(), await save.isDisabled()]).toEqual([true, true]);
+
+    // A refused card that is out of view is brought back, and only the part with the cards scrolls for it.
+    const held = await frame(page);
+    const above = () => card.evaluate((el) => Math.round(el.getBoundingClientRect().top - el.closest('[data-testid="leave-type-scroll-body"]')!.getBoundingClientRect().top));
+    await type(maximum, '2');
+    await page.getByTestId('leave-type-scroll-body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await above(), `${width}: the card is out of view`).toBeLessThan(-50);
+    await save.click();
+    await refusal.waitFor();
+    await expect.poll(above, { ...soon, message: `${width}: the refused card is in view again` }).toBeGreaterThan(-50);
+    await settled();
+    expect(await frame(page), `${width}: and nothing above it moved`).toEqual(held);
+    expect(await page.evaluate(() => [window.scrollY, document.body.scrollTop, document.querySelector('main')!.scrollTop])).toEqual([0, 0, 0]);
+    await discard.click();
+    await question.waitFor();
+    await answer(en.admin.leave.discardChanges);
+    await question.waitFor({ state: 'detached' });
+    await expect.poll(async () => Number(await maximum.inputValue()), soon).toBe(7);
   }
 
   // ── The left menu ────────────────────────────────────────────────────────────────────────────────────────────────
