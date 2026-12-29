@@ -1,4 +1,4 @@
--- 10970 — Year-End re-pin queue: "look again at this person's released result". Declarations: db/onehr-yearend-schema.ts.
+-- 11030 — Year-End re-pin queue: "look again at this person's released result". Declarations: db/onehr-yearend-schema.ts.
 --
 -- One new table, empty, and four functions. When someone locks a group or moves a band, OneHR re-reads the released result of everyone it
 -- touched and corrects its pin. That reads 360 answers and unreleased results the person who clicked may not see. So their request only

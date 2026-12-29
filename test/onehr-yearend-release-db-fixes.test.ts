@@ -510,7 +510,7 @@ describe('the tables are admin-gated', () => {
       (select count(*)::int from pg_policy p where p.polrelid = c.oid and not (${OTHERS})) as policies,
       (select bool_and(pg_get_expr(p.polqual, c.oid) like '%current_tenant_id%' and pg_get_expr(p.polqual, c.oid) like case when c.relname in (${SUPER_ONLY}) then '%onehr_ye_super%' else '%onehr_admin%' end) from pg_policy p where p.polrelid = c.oid and p.polqual is not null and not (${OTHERS})) as reads
       from pg_class c where c.relkind = 'r' and c.relname like 'onehr\_ye\_%'`) as unknown as { name: string; enabled: boolean; policies: number; reads: boolean }[];
-    expect(got.length).toBe(57); // 21 of 10950, 35 of 10960 and the re-pin queue of 10970
+    expect(got.length).toBe(57); // 21 of 11010, 35 of 11020 and the re-pin queue of 11030
     // The queue has none for the application: it holds no privilege there.
     expect(got.filter((t) => !t.enabled || t.policies !== (t.name === 'onehr_ye_repin_queue' ? 0 : 1) || t.reads === false)).toEqual([]);
   });

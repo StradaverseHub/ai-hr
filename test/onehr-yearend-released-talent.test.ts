@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Who reads an imported talent status, and from when: migration 10980's function on Postgres, owned as an installation owns it. */
+/** Who reads an imported talent status, and from when: migration 11040's function on Postgres, owned as an installation owns it. */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

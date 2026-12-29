@@ -66,7 +66,7 @@
  "10710_performance_core_record.sql": "test/onehr-core-record-10710-timing.test.ts",
  "10760_payroll_txn_submission_cycle_by_hr.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "10780_overtime_claim_condition.sql": "test/overtime-claim-10780-timing.test.ts",
- "10950_onehr_yearend_release.sql": "test/onehr-yearend-10950-timing.test.ts",
- "10960_onehr_yearend_inputs.sql": "test/onehr-yearend-10950-timing.test.ts",
- "10970_onehr_yearend_repin_queue.sql": "test/onehr-yearend-10950-timing.test.ts"
+ "11010_onehr_yearend_release.sql": "test/onehr-yearend-11010-timing.test.ts",
+ "11020_onehr_yearend_inputs.sql": "test/onehr-yearend-11010-timing.test.ts",
+ "11030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-11010-timing.test.ts"
 }
