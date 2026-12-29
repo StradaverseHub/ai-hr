@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -170,4 +170,106 @@ it('de4294b2: Edit Event keeps Leave unchanged, None first and an off-catalog va
   } finally {
     document.documentElement.classList.remove('dark');
   }
+});
+
+// ── New Movement: a press on either tick stays, and the record-only choice keeps its place ─────────────────
+// Real presses in a real browser. A form that draws itself again between the two halves of a press puts the tick back, and
+// the press is lost; jsdom sends both halves as one and does not show it.
+const F = en.people.detail.movement.form;
+const newMovement = () => mount(<MovementNewEvent {...northLists} employmentId="example" today="2026-11-19" isBlacklisted={false}
+  current={{ ...current, departmentId: 'north-dept-007', basicSalary: '4200.00', currency: 'MYR', payMode: 'monthly', paymentTerm: 'monthly' }}
+  companies={companies} grades={[]} managers={[]} employmentTypes={[{ value: 'full_time', label: 'Full time' }]}
+  profileOptions={{ division: [], category: [], region: [], branch: [], team: [], section: [], line: [], base: [] }}
+  terminationReasons={[]} cancelHref="/history" types={[{ code: 'transfer', label: 'Transfer', behaviourKind: 'transfer' }]} />);
+const tickOf = (form: HTMLFormElement, name: string) => form.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${name}"]`)!;
+const saveOf = (form: HTMLFormElement) => within(form).getByRole('button', { name: F.save });
+/** The record-only choice can be used: the form has read its own values and found no change. */
+const offered = (form: HTMLFormElement) => expect.poll(() => tickOf(form, 'recordOnly')?.matches(':enabled')).toBe(true);
+const choose = async (form: HTMLFormElement, field: string, find: string) => {
+  await userEvent.click(form.querySelector<HTMLButtonElement>(`[data-field="${field}"] button[aria-haspopup="listbox"]`)!);
+  await searchFor(find);
+  await userEvent.click(document.querySelector<HTMLElement>('[role="listbox"] [role="option"]')!);
+};
+
+for (const width of [1200, 390]) {
+  it(`New Movement: a press on the box, a press on its words and the space bar each turn a tick on and off (${width} wide)`, async () => {
+    await page.viewport(width, 900);
+    const form = newMovement();
+    await offered(form);
+    const lost: string[] = [];
+    for (const name of ['recordOnly', 'recordHistory']) {
+      const presses: [string, () => Promise<unknown>][] = [
+        ['the box', () => userEvent.click(tickOf(form, name))],
+        ['its words', () => userEvent.click(tickOf(form, name).closest('label')!.querySelector('span')!)],
+        ['the space bar', () => { tickOf(form, name).focus(); return userEvent.keyboard(' '); }],
+      ];
+      for (const [how, press] of [...presses, ...presses]) {
+        const before = tickOf(form, name).checked;
+        await press();
+        if (tickOf(form, name).checked === before) lost.push(`${name}: ${how}, ${before ? 'off' : 'on'}`);
+      }
+    }
+    expect(lost, 'presses that changed nothing').toEqual([]);
+
+    // What the ticks are for: Save waits for the first, the second opens the fields of Record history.
+    expect(saveOf(form)).toHaveProperty('disabled', true);
+    await userEvent.click(tickOf(form, 'recordOnly'));
+    expect(saveOf(form)).toHaveProperty('disabled', false);
+    expect(new FormData(form).get('recordOnly')).toBe('1');
+    await userEvent.click(tickOf(form, 'recordHistory'));
+    expect(new FormData(form).get('recordHistory')).toBe('1');
+    expect(new FormData(form).has('recordOnly'), 'Record history is not a record only').toBe(false);
+    expect(form.querySelector('[name="history.departmentId"]')).toBeTruthy();
+  });
+
+  it(`New Movement: nothing moves when a choice takes the record-only tick away and gives it back (${width} wide)`, async () => {
+    await page.viewport(width, 900);
+    const form = newMovement(), size = width === 390 ? 'mobile' : 'desktop';
+    await offered(form);
+    /** Where every caption, field and button stands in the form. */
+    const places = () => new Map([...form.querySelectorAll<HTMLElement>('label, a, button, summary, input:not([type="hidden"]), select, p, [data-field]')]
+      .filter((el) => el.offsetWidth > 0)
+      .map((el) => { const at = el.getBoundingClientRect(), top = form.getBoundingClientRect(); return [el, [at.x - top.x, at.y - top.y, at.width, at.height].map(Math.round).join(' ')] as const; }));
+    const movedSince = (before: Map<HTMLElement, string>) => {
+      const now = places();
+      return [...before].filter(([el, at]) => now.get(el) !== at).map(([el, at]) => `${el.tagName.toLowerCase()} ${el.textContent?.trim().slice(0, 30)}: ${at} -> ${now.get(el) ?? 'gone'}`);
+    };
+    const before = places();
+    expect(before.size).toBeGreaterThan(30);
+
+    await userEvent.click(tickOf(form, 'recordOnly'));
+    await choose(form, 'departmentId', 'Fictional Department 042');
+    expect(new FormData(form).get('departmentId')).toBe('north-dept-042');
+    expect(movedSince(before), 'a value differs').toEqual([]);
+    // In its place, but nothing to tick: an ordinary change is saved.
+    expect(tickOf(form, 'recordOnly')).toMatchObject({ disabled: true, checked: false });
+    expect(new FormData(form).has('recordOnly')).toBe(false);
+    expect(saveOf(form)).toHaveProperty('disabled', false);
+    await capture(form, `record-only-not-offered-${size}`, width);
+
+    await page.viewport(width, 900);
+    await choose(form, 'departmentId', 'Fictional Department 007');
+    await offered(form);
+    expect(movedSince(before), 'the same value again').toEqual([]);
+    await capture(form, `record-only-offered-${size}`, width);
+
+    // This measurement sees a row that is pushed down.
+    const row = document.createElement('p');
+    row.style.height = '10px';
+    form.prepend(row);
+    expect(movedSince(before).length).toBeGreaterThan(20);
+  });
+}
+
+it('New Movement: another Currency is a change, so the record-only tick is no longer offered', async () => {
+  await page.viewport(1200, 900);
+  const form = newMovement();
+  await offered(form);
+  await choose(form, 'currency', 'SGD');
+  expect(new FormData(form).get('currency')).toBe('SGD');
+  await expect.poll(() => saveOf(form).matches(':enabled'), { message: 'Save does not wait for a tick' }).toBe(true);
+  expect(new FormData(form).has('recordOnly')).toBe(false);
+  await choose(form, 'currency', 'MYR');
+  await offered(form);
+  expect(saveOf(form)).toHaveProperty('disabled', true);
 });
