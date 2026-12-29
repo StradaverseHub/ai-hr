@@ -13,16 +13,18 @@
  * (core/org-criteria.ts). For someone who is not employed today it is read on the last, or first, day that they are.
  *
  * READS ARE SETS. One statement for the workflows of the companies asked about, with their companies. One for whom the workflows
- * with conditions cover, however many workflows, groups or employees; none when no workflow has a condition.
+ * with conditions cover, however many workflows, groups or employees; none when no workflow has a condition. That one names each
+ * table once.
  */
 import { asc, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
-import { leaveApprovalTemplate } from '../db/schema';
+import { employment, leaveApprovalTemplate } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { sanitizeApprovalLevels, type ApprovalLevel } from '../lib/leave-approval-kinds';
 import { leaveWorkflowGroups, leaveWorkflowIsForEveryone, leaveWorkflowNamesCompany, type LeaveWorkflowEligibility } from '../lib/leave-workflow-order';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, approvalDecisionOf, type ApprovalDecision } from './leave-approval-policy';
-import { groupResolution, leaveRuleTargetsTx } from './leave-approval-rules';
+import { groupResolution } from './leave-approval-rules';
+import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import { leaveTypeWorkflowDecision, type StoredLeaveTypeWorkflow } from './leave-type-workflow';
 import type { LeaveWorkflowEmployee } from './leave-workflow-coverage';
 import { orgCriteriaPredicate } from './org-criteria';
@@ -69,39 +71,66 @@ export async function readOrderedLeaveWorkflowsTx(tx: Tx, companyIds?: readonly 
   return rows.map((row) => ({ ...row, levels: sanitizeApprovalLevels(row.levels), eligibility: (row.eligibility ?? {}) as LeaveWorkflowEligibility }));
 }
 
+/** The columns behind the eight organisation fields. */
+const ORG_COLUMNS = sql.raw(ORG_ASSIGNMENT_CRITERIA.map(({ key }) => `e.${employment[key].name}`).join(', '));
+/**
+ * THE EMPLOYEES OF A STATEMENT AND THEIR PLACEMENT ON ONE DAY, read once, as `employment` and `assignment`: the names the matcher of
+ * organisation criteria asks for, so its conditions are matched against these rows. PostgreSQL plans a table, with its row security,
+ * again for every place that names it, and the groups of 50 workflows would name both tables hundreds of times. `employees` is what
+ * follows `from`, with the table as `e`.
+ */
+export const placedLeaveEmployees = (employees: SQL, asOf: string): SQL => sql`employment as materialized (
+    select e.id, e.company_id, e.hired_on, e.terminated_on, e.grade_id, ${ORG_COLUMNS} from ${employees}),
+  assignment as materialized (
+    select a.employment_id, a.department_id, a.business_unit_id, a.position_id, a.employment_type, a.superseded_at, a.valid_from, a.valid_to
+    from public.assignment a where a.employment_id = any(array(select employment.id from employment)) and a.superseded_at is null
+      and a.valid_from <= ${asOf}::date and (a.valid_to is null or a.valid_to >= ${asOf}::date))`;
+
+/** Any of the groups fits, as a condition over the rows of `placedLeaveEmployees`; null when no group can fit `among`. */
+function fitsEligibility(eligibility: LeaveWorkflowEligibility, asOf: string, among?: readonly string[]): SQL | null {
+  const groups = leaveWorkflowGroups(eligibility).flatMap((group) => {
+    const resolution = groupResolution(group, [], new Map(), asOf, among);
+    return resolution ? [orgCriteriaPredicate(resolution)] : [];
+  });
+  return groups.length ? sql`(${or(...groups)})` : null;
+}
+
 export type LeaveWorkflowSubject = { employmentId: string; companyId: string };
 
 /**
  * WHOM THESE WORKFLOWS COVER: per employment, the workflows that cover it. One statement at most. `everyone`: the subjects are too many
- * to name (the conversion asks about every employee), so the statement is not narrowed to them.
+ * to name (the conversion asks about every employee), so the statement takes all employees of their companies.
  */
 export async function leaveWorkflowsCoveringTx(
   tx: Tx,
   workflows: readonly Pick<OrderedLeaveWorkflow, 'id' | 'allCompanies' | 'companyIds' | 'eligibility'>[],
   p: { subjects: readonly LeaveWorkflowSubject[]; asOf: string; everyone?: boolean },
 ): Promise<Map<string, Set<string>>> {
-  const asked = [...new Set(p.subjects.map((subject) => subject.companyId))];
-  const conditioned = workflows.filter((workflow) => !leaveWorkflowIsForEveryone(workflow.eligibility))
-    .map((workflow) => ({ lineageId: workflow.id, companyIds: asked.filter((id) => leaveWorkflowNamesCompany(workflow, id)), criteria: workflow.eligibility }))
-    .filter((workflow) => workflow.companyIds.length > 0);
-  const reached = conditioned.length
-    ? await leaveRuleTargetsTx(tx, conditioned, { asOf: p.asOf, ...(p.everyone ? {} : { employmentIds: p.subjects.map((subject) => subject.employmentId) }) })
-    : new Map<string, Set<string>>();
+  const companies = [...new Set(p.subjects.map((subject) => subject.companyId))];
+  const asked = p.everyone ? undefined : p.subjects.map((subject) => subject.employmentId);
+  const conditions = workflows.flatMap(({ id, eligibility, ...reach }) => {
+    if (leaveWorkflowIsForEveryone(eligibility) || !companies.some((companyId) => leaveWorkflowNamesCompany(reach, companyId))) return [];
+    const fits = fitsEligibility(eligibility, p.asOf, asked);
+    return fits ? [{ id, fits }] : [];
+  });
+  const reached = new Map<string, Set<string>>();
+  if (conditions.length) {
+    const employees = asked ? sql`public.employment e where e.id = any(${uuidArrayParam(asked)})` : sql`public.employment e where e.company_id = any(${uuidArrayParam(companies)})`;
+    const rows = await tx.execute<{ id: string; fits: number[] }>(sql`with ${placedLeaveEmployees(employees, p.asOf)}
+      select employment.id, to_jsonb(array_remove(array[${sql.join(conditions.map(({ fits }, i) => sql`case when ${fits} then ${sql.raw(String(i))} end`), sql`, `)}], null)) as fits
+      from employment`);
+    for (const row of rows) reached.set(row.id, new Set(row.fits.map((i) => conditions[i].id)));
+  }
   return new Map(p.subjects.map(({ employmentId, companyId }) => [employmentId, new Set(workflows
     .filter((workflow) => leaveWorkflowNamesCompany(workflow, companyId)
-      && (leaveWorkflowIsForEveryone(workflow.eligibility) || reached.get(workflow.id)?.has(employmentId)))
+      && (leaveWorkflowIsForEveryone(workflow.eligibility) || reached.get(employmentId)?.has(workflow.id)))
     .map((workflow) => workflow.id))]));
 }
 
-/** The same coverage as a condition over the table `employment`, for a statement that counts employees instead of asking about some. */
+/** The same coverage as a condition over the rows of `placedLeaveEmployees`, for a statement that counts employees. */
 export function leaveWorkflowReachPredicate(workflow: Pick<OrderedLeaveWorkflow, 'allCompanies' | 'companyIds' | 'eligibility'>, asOf: string): SQL {
-  // No company at all covers nobody. To the criteria an empty company list means every company.
-  if (!workflow.allCompanies && workflow.companyIds.length === 0) return sql`false`;
-  const groups = leaveWorkflowGroups(workflow.eligibility).flatMap((group) => {
-    const resolution = groupResolution(group, workflow.allCompanies ? [] : workflow.companyIds, new Map(), asOf);
-    return resolution ? [orgCriteriaPredicate(resolution)] : [];
-  });
-  return sql`(${or(...groups) ?? sql`false`})`;
+  const fits = fitsEligibility(workflow.eligibility, asOf) ?? sql`false`;
+  return workflow.allCompanies ? fits : sql`(employment.company_id = any(${uuidArrayParam([...workflow.companyIds])}) and ${fits})`;
 }
 
 /** The list's own answer: the first workflow that covers the employee, else the built-in steps. */

@@ -225,7 +225,7 @@ export function ApprovalTemplateForm({
           <SectionIndex label={labels.sections} sections={sections} />
           <div className="min-w-0 space-y-5">
             <FormSection id="template-details" number={number('template-details')} title={labels.details} help={labels.detailsHelp}>
-              <div className={ordered ? 'grid items-start gap-4 sm:grid-cols-2' : 'contents'}>
+              <div className={ordered ? 'grid items-start gap-4 sm:grid-cols-2' : undefined}>
                 {ordered && (
                   <label className="block">
                     <span className={typeLabelCls}>{ordered.labels.code}<span aria-hidden="true"> *</span></span>

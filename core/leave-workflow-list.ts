@@ -61,6 +61,7 @@ import {
   leaveWorkflowReachPredicate,
   leaveWorkflowsCoveringTx,
   orderedLeaveWorkflowDecision,
+  placedLeaveEmployees,
   readOrderedLeaveWorkflowsTx,
 } from './leave-workflow-order';
 import { foreignLeaveWorkflowValuesTx, readLeaveWorkflowValueLabelsTx, type LeaveWorkflowValue } from './leave-workflow-values';
@@ -451,8 +452,10 @@ export async function leaveWorkflowArchiveCheck(ctx: SessionContext, id: string)
     if (unreachedLeaveWorkflows([...others, workflow]).has(workflow.id)) return { uncovered: 0 };
     const asOf = todayInKualaLumpur();
     const covers = (row: (typeof ordered)[number]): SQL => leaveWorkflowReachPredicate(row, asOf);
-    const [counted] = await tx.execute<{ uncovered: number }>(sql`select count(*)::int as uncovered
-      from ${READABLE_EMPLOYMENTS} join employment on employment.id = readable.id
+    const employees = sql`${READABLE_EMPLOYMENTS} join public.employment e on e.id = readable.id
+      ${workflow.allCompanies ? sql`` : sql`where e.company_id = any(${uuidArrayParam(workflow.companyIds)})`}`;
+    const [counted] = await tx.execute<{ uncovered: number }>(sql`with ${placedLeaveEmployees(employees, asOf)}
+      select count(*)::int as uncovered from employment
       where ${covers(workflow)}${others.length ? sql` and not (${sql.join(others.map(covers), sql` or `)})` : sql``}`);
     return { uncovered: Number(counted?.uncovered ?? 0) };
   }, { readOnlySnapshot: true });
