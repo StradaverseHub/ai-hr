@@ -15,7 +15,10 @@ import { ScrollRegion } from '@/components/ui/scroll-region';
 import { isActionRedirect } from '@/lib/action-feedback-result';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
-import { dayBefore, waitsForDate, wholeMonths, type LeaveBenefitDateFigure, type LeaveBenefitDatePart, type LeaveBenefitDatePreview, type LeaveBenefitDateSave } from '@/lib/leave-benefit-date';
+import {
+  dayBefore, waitsForDate, wholeMonths,
+  type LeaveBenefitDateFigure, type LeaveBenefitDatePart, type LeaveBenefitDatePreview, type LeaveBenefitDateSave, type LeaveBenefitDateUnavailable,
+} from '@/lib/leave-benefit-date';
 import { personnelDisplay, personnelInput } from '@/lib/personnel-form-contract';
 import type { LeaveBenefitDateHistoryAnswer, LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from './leave-benefit-date-actions';
 import { LeaveBenefitDateHistory } from './leave-benefit-date-history';
@@ -28,8 +31,8 @@ export const LEAVE_BENEFIT_DATE_CONFIRM_WITHIN_MS = 20_000;
 type Translate = (key: string, values?: Record<string, string>) => string;
 type SaveInput = { employmentId: string; ticked: boolean; benefitOn: string; reason: string; fingerprint: string; confirmBelowZero: boolean };
 type Problem = { text: string; tone: 'refused' | 'uncertain'; again?: true };
-/** Are the figures on screen the answer for the date on screen? */
-type Stage = 'working' | 'answered' | 'failed';
+/** Are the figures on screen the answer for the date on screen? `idle` = nothing is asked: no date is in use and none is entered. */
+type Stage = 'idle' | 'working' | 'answered' | 'failed';
 
 const days2 = (n: number) => n.toFixed(2);
 
@@ -37,22 +40,27 @@ const days2 = (n: number) => n.toFixed(2);
  * 7ee0135e revision 3 — Profile > Leave > Benefit Effective: the employee's Job Grade, the benefit effective date, and one
  * tick box that says whether leave follows that date.
  *
- * Every day on this card comes from the service (core/leave-benefit-date.ts). The card asks for the comparison when it is
- * first seen and when the date changes, and shows the last answer; ticking needs no new answer. Save sends back the
- * fingerprint of the figures on screen, so what is saved is what was shown.
+ * Every day on this card comes from the service (core/leave-benefit-date.ts). Save sends back the fingerprint of the figures
+ * on screen, so what is saved is what was shown.
  *
- * Any calendar date can be entered, once the box is ticked, for every current employee (52307561). Where the date changes
- * nothing the service says why (`noDifference`), and the card puts it into words beside what leave follows either way.
+ * NOTHING IS FILLED IN FOR HR (52307561 revision 2). Without a date in use the box is not ticked, the date is empty and nothing
+ * else is shown or asked for. Ticking opens the comparison at its full height, and HR enters the date: any calendar date. Taking
+ * the tick away closes it again. With a date in use the comparison is asked for when the card is first seen, and unticking says
+ * in one line what taking the date away does. Where a date changes nothing the service says why (`noDifference`).
  *
- * The card holds still. The two boxes, the line under them and the message each keep one height and scroll inside it, and
- * the confirmation keeps its place while it is not needed, so no answer, late answer or refusal moves a field.
+ * The card holds still. The Job Grade, the date and the box never move; the boxes, the line under them and the message each
+ * keep one height and scroll inside it, so no prompt, answer, late answer or refusal moves a field.
  */
-export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, movementHref, tablesHref, preview: askPreview, save, history,
+export function LeaveBenefitDateCard({ employmentId, gradeName, gradeStartedOn, inUse, unavailable, canEdit, movementHref, tablesHref, preview: askPreview, save, history,
   askAfterMs = LEAVE_BENEFIT_DATE_ASK_AFTER_MS, confirmWithinMs = LEAVE_BENEFIT_DATE_CONFIRM_WITHIN_MS }: {
   employmentId: string;
   gradeName: string;
-  /** The date in use when the page was drawn; null = the box is not ticked. */
+  /** These three as the page was drawn (`leaveBenefitDateInUse`). null = the start of the Job Grade is not known. */
+  gradeStartedOn: string | null;
+  /** The date in use; null = the box is not ticked. */
   inUse: string | null;
+  /** Why the box and the date cannot be used at all. */
+  unavailable: LeaveBenefitDateUnavailable | null;
   /** May this administrator maintain the employee? The service checks it again for the comparison and for the save. */
   canEdit: boolean;
   movementHref: string;
@@ -75,11 +83,15 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
 
+  /** Only a date in use has something to compare as the page opens. */
+  const [asksOnOpening] = useState(canEdit && !unavailable && inUse !== null);
   const [ticked, setTicked] = useState(inUse !== null);
-  /** undefined = HR has not touched it: the date in use is shown, or the one the box starts with. */
+  /** The date in use: as the page was drawn, then as the service last said. */
+  const [live, setLive] = useState(inUse);
+  /** undefined = HR has not touched it: the date in use is shown, or none. */
   const [entered, setEntered] = useState<string | undefined>(undefined);
   const [figures, setFigures] = useState<LeaveBenefitDatePreview | null>(null);
-  const [stage, setStage] = useState<Stage>('working');
+  const [stage, setStage] = useState<Stage>(asksOnOpening ? 'working' : 'idle');
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -88,7 +100,12 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   const [problem, setProblem] = useState<Problem | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  /** `benefitOn` undefined = the date in use, or else the one the box starts with; the service chooses. */
+  const take = useCallback((answer: LeaveBenefitDatePreview) => {
+    setFigures(answer);
+    setLive(answer.inUse);
+    setStage('answered');
+  }, []);
+  /** `benefitOn` undefined = the date in use. */
   const ask = useCallback((benefitOn: string | undefined) => {
     const id = ++question.current;
     setStage('working');
@@ -99,15 +116,19 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
     };
     void askPreview({ employmentId, benefitOn }).then((answer) => {
       if (answer.status !== 'ok') return failed(answer.message);
-      if (question.current !== id) return;
-      setFigures(answer.preview);
-      setStage('answered');
+      if (question.current === id) take(answer.preview);
     }).catch((error: unknown) => { if (!isActionRedirect(error)) failed(''); });
-  }, [askPreview, employmentId]);
+  }, [askPreview, employmentId, take]);
+  /** No date to ask about: the figures go, and an answer that is still under way is dropped. */
+  const forget = () => {
+    question.current += 1;
+    setFigures(null);
+    setStage('idle');
+  };
 
   // The Leave tab is drawn with the page and hidden until it is opened, so the comparison is asked for when it is first seen.
   useEffect(() => {
-    if (!canEdit) return;
+    if (!asksOnOpening) return;
     const el = card.current;
     if (!el || typeof IntersectionObserver === 'undefined') { ask(undefined); return; }
     const seen = new IntersectionObserver((entries) => {
@@ -117,54 +138,57 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
     });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [ask, canEdit]);
+  }, [ask, asksOnOpening]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; clearTimeout(waiting.current); question.current += 1; };
   }, []);
 
-  const live = figures ? figures.inUse : inUse;
-  /** The date in use, or the one the box starts with: what the field goes back to when the tick is taken away. */
-  const untouched = live ?? figures?.defaultOn ?? '';
-  const date = entered ?? (ticked ? figures?.benefitOn : null) ?? untouched;
+  /** The date belongs to the tick: without it the field is empty, also while one is in use. */
+  const date = ticked ? (entered ?? live ?? '') : '';
+  /** Ticked, and no date yet: the comparison keeps its place and asks for one. */
+  const noDate = ticked && date === '';
   const planned: LeaveBenefitDateSave | null = figures ? (ticked ? figures.set : figures.clear) : null;
-  const blocked = figures?.unavailable ?? null;
+  const blocked = unavailable ?? figures?.unavailable ?? null;
   const usable = canEdit && !saving && !blocked;
+  /** Not ticked and no date in use: there is nothing to compare, to give a reason for or to save. A refusal stays until it is read. */
+  const open = canEdit && !unavailable && (ticked || live !== null || problem !== null);
   const savable = !!planned && stage === 'answered' && problem?.tone !== 'uncertain';
   const canSave = savable && !saving;
   /** Also while it is being saved: what HR confirmed stays in sight, and nothing moves. */
   const needsConfirmation = savable && !!planned?.belowZero;
   const ready = canSave && reason.trim().length > 0 && (!planned?.belowZero || confirmed);
 
+  const since = figures ? figures.gradeStartedOn : gradeStartedOn;
+  /** In the one place under the date: how to enter one, or why nobody can. It keeps that place while the box is ticked. */
+  const hinted = !!unavailable || (canEdit && !blocked && !ticked);
+
   const changed = () => {
     // After an unanswered save, what is entered now is a new question: a late refusal of the old one is not shown on it.
     if (problem?.tone === 'uncertain') attempt.current += 1;
-    // A comparison that could not be read stays said until it is asked for again.
-    setProblem((shown) => (shown?.again ? shown : null));
+    setProblem(null);
     setConfirmed(false);
+    clearTimeout(waiting.current);
   };
   const changeDate = (next: string) => {
     changed();
-    setProblem(null);
     setEntered(next);
+    if (next === '') { forget(); return; }
     question.current += 1;
     setStage('working');
-    clearTimeout(waiting.current);
     waiting.current = setTimeout(() => ask(next), askAfterMs);
   };
   const changeTick = (next: boolean) => {
     changed();
     setTicked(next);
-    // The date HR typed goes with the tick, and the comparison goes back with it.
-    const back = figures?.benefitOn === untouched && stage === 'answered';
-    if (next || (entered === undefined && (back || !figures))) return;
+    // The date HR typed goes with the tick, both ways.
     setEntered(undefined);
-    clearTimeout(waiting.current);
-    if (back) return;
-    setProblem(null);
+    if (live === null) { forget(); setReason(''); return; }
+    // The figures of the date in use say both ways: an answer already here, or on its way, is not asked for twice.
+    if (stage === 'answered' ? figures?.benefitOn === live : stage === 'working' && entered === undefined) return;
     ask(undefined);
   };
-  const askAgain = () => { setProblem(null); clearTimeout(waiting.current); ask(entered); };
+  const askAgain = () => { changed(); ask(entered); };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -194,12 +218,15 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
         setProblem(null);
         setReason('');
         setConfirmed(false);
-        ask(entered);
+        setEntered(undefined);
+        setLive(ticked ? date : null);
+        // The date taken away leaves nothing to compare: the card is back to the empty date and the box.
+        if (ticked) ask(undefined); else forget();
         redrawPageKeepingFrame(router);
         return;
       }
       // The figures moved on while the card was open: the new ones are shown, and HR reads them before saving again.
-      if (answer.preview) { question.current += 1; setFigures(answer.preview); setStage('answered'); }
+      if (answer.preview) { question.current += 1; take(answer.preview); }
       setConfirmed(false);
       setProblem({ text: answer.message, tone: 'refused' });
     });
@@ -223,22 +250,18 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
               </span>
             </PersonnelField>
             <p className="mt-1 min-h-8 text-xs text-muted-foreground md:min-h-4">
-              {figures?.gradeStartedOn ? tb('gradeSince', { date: formatDmy(figures.gradeStartedOn) }) : tb('gradeChanges')}
+              {since ? tb('gradeSince', { date: formatDmy(since) }) : tb('gradeChanges')}
             </p>
-            {/* On its own line: the start date above comes with the comparison, and may not push the link along. */}
+            {/* On its own line: a start date that a later answer corrects may not push the link along. */}
             <p className="text-xs"><Link href={movementHref} className="text-primary hover:underline" data-testid="benefit-effective-change-grade">{t('movement.newEvent')}</Link></p>
           </div>
           <div>
             <PersonnelField fieldId="leave.grade_and_benefit_scheme.benefiteffectivedate" mode="record">
               <DateField {...personnelInput('leave.grade_and_benefit_scheme.benefiteffectivedate', 'record')} label={tb('dateLabel')} className={inputCls}
-                value={date} disabled={!usable || !ticked} aria-describedby={`${ids}-date-${ticked ? 'any' : 'tick'}`} onChange={(event) => changeDate(event.target.value)} />
+                value={date} emptyText="DD-MMM-YYYY" disabled={!usable || !ticked} aria-describedby={hinted ? `${ids}-date-hint` : undefined} onChange={(event) => changeDate(event.target.value)} />
             </PersonnelField>
-            {/* Both sentences keep their place, one of them in sight: ticking moves nothing below them. */}
-            <p className="mt-1 grid text-xs text-muted-foreground" data-testid="benefit-effective-date-hint">
-              {(['tick', 'any'] as const).map((hint) => {
-                const shown = canEdit && !blocked && ticked === (hint === 'any');
-                return <span key={hint} id={`${ids}-date-${hint}`} aria-hidden={!shown || undefined} className={`col-start-1 row-start-1 ${shown ? '' : 'invisible'}`}>{tb(`dateHint.${hint}`)}</span>;
-              })}
+            <p id={`${ids}-date-hint`} aria-hidden={!hinted || undefined} className={`mt-1 text-xs text-muted-foreground ${hinted ? '' : 'invisible'}`} data-testid="benefit-effective-date-hint">
+              {tb(unavailable ? `refusal.${unavailable}` : 'dateHint.tick')}
             </p>
             <label className="mt-2 flex items-start gap-2">
               <input {...personnelInput('leave.grade_and_benefit_scheme.followsbenefitdate', 'record')} className="mt-0.5 size-4 shrink-0 accent-primary"
@@ -247,20 +270,22 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
             </label>
           </div>
         </div>
-        {canEdit ? (
+        {open && (
           <>
-            <Comparison figures={figures} ticked={ticked} live={live} stale={stage !== 'answered'} tb={tb} />
+            {ticked && <Comparison figures={figures} date={date} live={live} stale={stage !== 'answered'} tb={tb} />}
             {/* Two areas of a fixed height, by the width of the card and not of the window. A balance below zero has to be confirmed
                 before Save works, so that line takes its place at the bottom, always in sight, and only the message above it scrolls.
                 Each reaches a little into the card's own edge, where its bar has room beside the text. */}
             <div className="@container relative space-y-4">
-              <ScrollRegion label={tb('scroll.notes')} testId="benefit-effective-notes" className="-mr-2 h-15 overflow-y-auto pr-2 text-xs leading-5 text-muted-foreground @2xl:h-10">
-                <Notes figures={figures} tb={tb} />{' '}
-                <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
-              </ScrollRegion>
+              {ticked && (
+                <ScrollRegion label={tb('scroll.notes')} testId="benefit-effective-notes" className="-mr-2 h-15 overflow-y-auto pr-2 text-xs leading-5 text-muted-foreground @2xl:h-10">
+                  <Notes figures={figures} tb={tb} />{' '}
+                  <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
+                </ScrollRegion>
+              )}
               <div className="relative flex h-45 flex-col gap-1.5 @2xl:h-20" data-testid="benefit-effective-area">
                 <ScrollRegion label={tb('scroll.message')} testId="benefit-effective-message" className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
-                  <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+                  {(problem || !noDate) && <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />}
                 </ScrollRegion>
                 {needsConfirmation && (
                   <label className="flex shrink-0 items-start gap-2" data-testid="benefit-effective-below-zero">
@@ -287,7 +312,8 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
               </span>
             </div>
           </>
-        ) : (
+        )}
+        {!canEdit && (
           <p className="text-xs text-muted-foreground" data-testid="benefit-effective-view-only">
             {tb('viewOnly')}{' '}
             <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
@@ -301,22 +327,32 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
 
 const isCalendarYear = (year: { from: string; to: string }) => year.from.endsWith('-01-01') && year.to === `${year.from.slice(0, 4)}-12-31`;
 
-/** "Leave days for 2026, both ways": the two boxes, always there and always the same size. */
-function Comparison({ figures, ticked, live, stale, tb }: { figures: LeaveBenefitDatePreview | null; ticked: boolean; live: string | null; stale: boolean; tb: Translate }) {
+/** With the box ticked, "Leave days for 2026, both ways": the two boxes, or as long as there is no date one that asks for it. All
+ *  of it keeps its size, and on a phone the heading keeps two lines, because only an answer says which leave year it is. */
+function Comparison({ figures, date, live, stale, tb }: { figures: LeaveBenefitDatePreview | null; date: string; live: string | null; stale: boolean; tb: Translate }) {
   const year = figures?.leaveYear;
   const title = !year ? tb('bothWays') : isCalendarYear(year) ? tb('bothWaysYear', { year: year.from.slice(0, 4) }) : tb('bothWaysPeriod', { from: formatDmy(year.from), to: formatDmy(year.to) });
-  const shownInUse = live !== null && figures?.benefitOn === live;
-  const notTickedBadge = live === null ? 'inUseNow' : ticked ? 'ifYouUntick' : 'afterSave';
-  const tickedBadge = shownInUse ? 'inUseNow' : ticked ? 'afterSave' : 'ifYouTick';
+  const heading = <h3 className="mb-2 flex min-h-10 items-end font-medium md:min-h-5">{title}</h3>;
+  if (!date) {
+    return (
+      <div>
+        {heading}
+        {/* As high as the two boxes together, one under the other or side by side. */}
+        <p role="status" className="flex h-184 items-center justify-center rounded-lg border-2 border-dashed border-border px-4 text-center text-muted-foreground md:h-89" data-testid="benefit-effective-enter-date">{tb('enterDate')}</p>
+      </div>
+    );
+  }
+  // Until the first answer the boxes are named by the date on screen; then by the date their figures are for.
+  const shown = figures ? figures.benefitOn : date;
   return (
     <div>
-      <h3 className="mb-2 font-medium">{title}</h3>
+      {heading}
       <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${stale && figures ? 'opacity-60' : ''}`} data-stale={stale}>
-        <Way testId="not-ticked" title={tb('notTicked')} badge={tb(notTickedBadge)} chosen={!ticked} tb={tb}>
+        <Way testId="not-ticked" title={tb('notTicked')} badge={tb(live === null ? 'inUseNow' : 'ifYouUntick')} tb={tb}>
           {figures && <Follows>{tb(`reference.${figures.reference}`, { ...tableNames(figures, tb), date: formatDmy(figures.gradeStartedOn && figures.reference === 'latestGrade' ? figures.gradeStartedOn : figures.joinedOn) })}</Follows>}
           {figures && <Figures figures={figures} rows={figures.notTicked} way="notTicked" tb={tb} />}
         </Way>
-        <Way testId="ticked" title={figures?.benefitOn ? tb('tickedFrom', { date: formatDmy(figures.benefitOn) }) : tb('ticked')} badge={tb(tickedBadge)} chosen={ticked} tb={tb}>
+        <Way testId="ticked" title={shown ? tb('tickedFrom', { date: formatDmy(shown) }) : tb('ticked')} badge={tb(live !== null && shown === live ? 'inUseNow' : 'afterSave')} chosen tb={tb}>
           {figures?.ticked && <Follows>{tb('reference.entered', { date: formatDmy(figures.benefitOn) })}</Follows>}
           {figures?.ticked && waitsForDate(figures) && (
             <p className="text-xs text-muted-foreground" data-testid="benefit-effective-to-come">{tb('toCome', { ...tableNames(figures, tb), date: formatDmy(figures.benefitOn) })}</p>
@@ -332,7 +368,7 @@ function Comparison({ figures, ticked, live, stale, tb }: { figures: LeaveBenefi
 const Follows = ({ children }: { children: ReactNode }) => <p className="text-xs text-muted-foreground" data-testid="benefit-effective-reference">{children}</p>;
 
 /** On a phone the ticked box is the taller one: only it has a line for each table, and says what applies until the date. */
-function Way({ testId, title, badge, chosen, tb, children }: { testId: string; title: string; badge: string; chosen: boolean; tb: Translate; children: ReactNode }) {
+function Way({ testId, title, badge, chosen = false, tb, children }: { testId: string; title: string; badge: string; chosen?: boolean; tb: Translate; children: ReactNode }) {
   return (
     <section data-testid={`benefit-effective-${testId}`} data-chosen={chosen} aria-label={title}
       className={`relative flex ${testId === 'ticked' ? 'h-105' : 'h-76'} flex-col rounded-lg border-2 md:h-89 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
@@ -441,10 +477,44 @@ function reasonOf(figures: LeaveBenefitDatePreview, tb: Translate): string | nul
   const why = figures.noDifference;
   return why && why !== 'sameDays' ? tb(`why.${why}`, { grade: tableNames(figures, tb).grade, joined: formatDmy(figures.joinedOn) }) : null;
 }
-/** Reasons that hold for the employee whatever is entered, so they are said without a tick too. */
-const STANDING: readonly (string | null)[] = ['noGrade', 'oneGrade', 'earlierGradeNotRecorded'];
 /** Reasons that say by themselves that nothing changes. */
 const COMPLETE: readonly (string | null)[] = ['beforeLeaveYear', 'beforeJoining'];
+
+/**
+ * The tick taken from a date in use, before Save: what goes back, from the figures of that date. "Annual Leave for 2026 goes from
+ * 15.00 to 18.00 days. Balance left goes from 8.00 to 11.00.", once for each balance Save corrects. Where the leave year's days stay
+ * the same, or the balance is of a later leave year that was already opened, the balance is all there is to say.
+ */
+function Clearing({ figures, planned, tb }: { figures: LeaveBenefitDatePreview; planned: LeaveBenefitDateSave; tb: Translate }) {
+  const t = useTranslations('people.detail');
+  const n = (chunks: ReactNode) => <strong className="font-semibold tabular-nums">{chunks}</strong>;
+  const say = (key: string, before: number, after: number, values: Record<string, string> = {}) =>
+    t.rich(`benefitEffective.clearing.${key}`, { ...values, before: days2(before), after: days2(after), n });
+  const daysOf = (rows: LeaveBenefitDateFigure[] | null, change: LeaveBenefitDateSave['changes'][number]) =>
+    (change.ahead ? undefined : rows?.find((row) => row.leaveTypeId === change.leaveTypeId)?.days);
+  const year = figures.leaveYear;
+  const line = (change: LeaveBenefitDateSave['changes'][number]) => {
+    const [now, back] = [daysOf(figures.ticked, change), daysOf(figures.notTicked, change)];
+    if (!year || now === undefined || back === undefined || now === back) {
+      const leaveType = change.ahead ? tb('leaveTypeYear', { leaveType: change.leaveType, year: String(change.year) }) : change.leaveType;
+      return say('balanceOf', change.before, change.after, { leaveType });
+    }
+    return (
+      <>
+        {isCalendarYear(year)
+          ? say('year', now, back, { leaveType: change.leaveType, year: year.from.slice(0, 4) })
+          : say('period', now, back, { leaveType: change.leaveType, from: formatDmy(year.from), to: formatDmy(year.to) })}{' '}
+        {say('balance', change.before, change.after)}
+      </>
+    );
+  };
+  const start = tb('clearing.start');
+  const given = planned.notGivenYet ? ` ${tb('notGivenYet')}` : '';
+  if (!planned.changes.length) return <p>{start} {tb('noBalanceChange')}{given}</p>;
+  return planned.changes.map((change, i) => (
+    <p key={`${change.leaveTypeId}|${change.year}`}>{i === 0 ? `${start} ` : ''}{line(change)}{i === planned.changes.length - 1 ? given : ''}</p>
+  ));
+}
 
 const TONES = {
   info: 'border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100',
@@ -475,16 +545,17 @@ function Message({ problem, working, figures, ticked, planned, tb, onAgain }: {
   if (working || !figures) return <p role="status" className="px-3 py-2 text-muted-foreground">{tb('working')}</p>;
   if (figures.unavailable) return box('info', <p>{tb(`refusal.${figures.unavailable}`)}</p>);
   if (ticked && figures.issue) return box('refused', <p>{tb(`refusal.${figures.issue}`)}</p>, 'alert');
+  if (!ticked) return planned && box('info', <Clearing figures={figures} planned={planned} tb={tb} />);
   const reason = reasonOf(figures, tb);
-  if (!planned && ticked && waitsForDate(figures)) {
+  if (!planned && waitsForDate(figures)) {
     return box('info', <p>{tb('inUseToCome', { ...tableNames(figures, tb), until: formatDmy(dayBefore(figures.benefitOn!)), date: formatDmy(figures.benefitOn) })}</p>);
   }
-  if (!planned) return box('info', <p>{tb(ticked ? 'inUse' : 'notUsed')}{reason && (ticked || STANDING.includes(figures.noDifference)) ? ` ${reason}` : ''}</p>);
+  if (!planned) return box('info', <p>{tb('inUse')}{reason ? ` ${reason}` : ''}</p>);
   // One line for each balance; what does not change follows the last of them, as in the approved picture.
   const after = `${tb('takenStays')}${planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}`;
   /** What the day itself brings to this leave year's balance, when the figure steps on it. */
   const later = (change: LeaveBenefitDateSave['changes'][number]) => {
-    const row = ticked && !change.ahead ? figures.ticked?.find((figure) => figure.leaveTypeId === change.leaveTypeId) : undefined;
+    const row = change.ahead ? undefined : figures.ticked?.find((figure) => figure.leaveTypeId === change.leaveTypeId);
     if (!row?.then?.thisYear) return '';
     const days = row.then.days - row.days;
     return ` ${tb(days < 0 ? 'laterTakes' : 'laterAdds', { date: formatDmy(row.then.on), days: days2(Math.abs(days)) })}`;

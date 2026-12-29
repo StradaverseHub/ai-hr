@@ -2507,8 +2507,7 @@
         "gradeChanges": "Changes through Profile › Movement.",
         "dateLabel": "Benefit effective date",
         "dateHint": {
-          "tick": "Tick the box to enter a date.",
-          "any": "Any date can be entered, also before the Group Join Date."
+          "tick": "Tick the box to enter a date."
         },
         "follow": "Leave follows this benefit effective date",
         "viewOnly": "Only an administrator who may maintain this employee can change this.",
@@ -2528,7 +2527,6 @@
         "toCome": "Today the {kept} table applies. The {grade} table applies from {date}.",
         "inUseNow": "In use now",
         "afterSave": "After Save",
-        "ifYouTick": "If you tick",
         "ifYouUntick": "If you untick",
         "days": "<n>{days}</n> days",
         "daysThen": "<n>{days}</n>, then <n>{then}</n> days",
@@ -2555,9 +2553,9 @@
           "beforeJoining": "No difference: the date is on or before the Group Join Date, {joined}, so the {grade} table already counts from the first day. Years of service still count from the Group Join Date.",
           "earlierGradeNotRecorded": "The Job Grade before this date was not recorded, so its table is not known and nothing changes."
         },
+        "enterDate": "Enter a date to see the difference.",
         "noComparison": "No comparison: see the message below.",
         "working": "Working out the leave days…",
-        "notUsed": "The box is not ticked, so the default is used.",
         "inUse": "Leave follows this date now. There is nothing to save.",
         "inUseToCome": "Saved. The {kept} table applies until {until}. From {date} the {grade} table applies automatically.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2568,6 +2566,13 @@
         "takenStays": "Leave already taken does not change.",
         "noBalanceChange": "Saving changes no balance today.",
         "notGivenYet": "Some of this year’s leave has not been given yet. It will be given this way.",
+        "clearing": {
+          "start": "Save returns leave to the normal rule.",
+          "year": "{leaveType} for {year} goes from <n>{before}</n> to <n>{after}</n> days.",
+          "period": "{leaveType} for the leave year {from} to {to} goes from <n>{before}</n> to <n>{after}</n> days.",
+          "balance": "Balance left goes from <n>{before}</n> to <n>{after}</n>.",
+          "balanceOf": "{leaveType}: balance left goes from <n>{before}</n> to <n>{after}</n>."
+        },
         "minimumUsed": "The legal minimum is used for {list}.",
         "notSplit": "The earlier grade has no table for {list}, so it stays as today.",
         "frozen": "Frozen for leave encashment, so not changed: {list}.",

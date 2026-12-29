@@ -441,8 +441,9 @@ export default async function EmployeePage({
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
     readMovementEditorChoices ? listJobGrades(s, { companyId: emp.companyId }) : [],
     readProfileCards ? delegationsFor(s, employmentId) : [],
-    // 7ee0135e — the benefit effective date leave follows now, for the Leave tab's Benefit Effective card. One indexed read;
-    // its comparison and its history are read when the card and the panel are opened.
+    // 7ee0135e — for the Leave tab's Benefit Effective card: the benefit effective date leave follows now, since when the
+    // employee is in their Job Grade and whether they have left. One read; its comparison is asked for once a date is in use or
+    // entered, and its history when the panel is opened.
     readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null,
     // f15cbbcc — the Employment tab's Business Group, read with the page (it used to load after it and move the card).
     // The reader needs maintenance access, so HR who may only view see the stored value.
@@ -2615,7 +2616,9 @@ export default async function EmployeePage({
       key={emp.employmentId}
       employmentId={emp.employmentId}
       gradeName={currentGradeName ?? t('gradeNone')}
-      inUse={leaveBenefitDate}
+      inUse={leaveBenefitDate?.inUse ?? null}
+      gradeStartedOn={leaveBenefitDate?.gradeStartedOn ?? null}
+      unavailable={leaveBenefitDate?.unavailable ?? null}
       canEdit={canCorrectMovement}
       movementHref={movementPageHref(emp.employmentId, 'new')}
       // ef42c78b — this employee's table under every leave type, on the Entitlement Table page.

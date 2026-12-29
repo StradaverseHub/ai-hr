@@ -84,6 +84,15 @@ export type LeaveBenefitDateSameDays = {
   wholeYear?: { tableDays: number; balance: number; tickedBalance: number };
 };
 
+/** What the card says as the page opens, before any comparison is asked for. */
+export type LeaveBenefitDateOnOpening = {
+  /** The date in use; null = the box is not ticked. */
+  inUse: string | null;
+  /** As in the comparison: null = no Job Grade, or Employment History does not say since when. */
+  gradeStartedOn: string | null;
+  unavailable: LeaveBenefitDateUnavailable | null;
+};
+
 export type LeaveBenefitDatePreview = {
   /** The day the figures are for, from the HR date owner. */
   asOf: string;
@@ -96,11 +105,10 @@ export type LeaveBenefitDatePreview = {
   keptGradeName: string | null;
   /** What the unticked box follows. */
   reference: LeaveBenefitDateReference;
-  /** The date the box starts with when none is in use: the start of the Job Grade, or else the Group Join Date. */
-  defaultOn: string;
   /** The date in use now; null = the box is not ticked. */
   inUse: string | null;
-  /** The date these figures compare with, as the service read it. */
+  /** The date these figures compare with, as the service read it: the one asked about, or else the one in use. null = there is
+   *  neither, and none is chosen for HR. */
   benefitOn: string | null;
   unavailable: LeaveBenefitDateUnavailable | null;
   issue: LeaveBenefitDateIssue | null;

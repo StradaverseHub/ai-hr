@@ -40,7 +40,7 @@ const messageOf = (error: unknown) =>
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-/** Both ways side by side, for this date. `benefitOn` left out = the card was just opened. */
+/** Both ways side by side, for this date. `benefitOn` left out = the date in use. */
 export async function previewLeaveBenefitDateAction(input: { employmentId: string; benefitOn?: string }): Promise<LeaveBenefitDatePreviewAnswer> {
   const s = await requireAdmin();
   try {

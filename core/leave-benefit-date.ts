@@ -24,6 +24,9 @@
  * Job Grade or none, the date is before they joined, or the grade before it was never recorded. The preview says which
  * (`noDifference`). Its row never reaches an engine (core/leave-benefit-date-row.ts), so the save corrects nothing either,
  * unless it takes a date away that did count.
+ *
+ * NO DATE IS CHOSEN FOR HR (52307561 revision 2). Without a date asked about and without one in use there is nothing to compare:
+ * the preview says the date is missing, and a save with the box ticked is refused with it.
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -37,6 +40,7 @@ import type {
   LeaveBenefitDateFigure,
   LeaveBenefitDateIssue,
   LeaveBenefitDateNoDifference,
+  LeaveBenefitDateOnOpening,
   LeaveBenefitDatePreview,
   LeaveBenefitDateRecord,
   LeaveBenefitDateRefusal,
@@ -93,6 +97,11 @@ export class LeaveBenefitDateError extends Error {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** Since when the employee is in the Job Grade on their record. null = they have none, or Employment History does not agree. */
+const gradeStartOf = (gradeId: string | null, period: LeaveBenefitDatePeriod | null) => (gradeId && period?.agrees ? period.startedOn : null);
+const unavailableOf = (terminatedOn: string | null, today: string): LeaveBenefitDateUnavailable | null =>
+  terminatedOn !== null && terminatedOn < today ? 'employeeLeft' : null;
+
 type Facts = {
   employment: EntitlementPlanEmployment;
   gradeName: string | null;
@@ -144,15 +153,14 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, asked:
     keptGradeName: period.keptGradeId ? (names.get(period.keptGradeId) ?? null) : null,
     live,
     period,
-    unavailable: emp.terminatedOn !== null && emp.terminatedOn < today ? 'employeeLeft' : null,
+    unavailable: unavailableOf(emp.terminatedOn, today),
   };
 }
 
-/** What leave follows without a tick, and the date the box starts with. */
-function defaultOf({ employment: emp, period }: Facts): Pick<LeaveBenefitDatePreview, 'joinedOn' | 'gradeStartedOn' | 'reference' | 'defaultOn'> {
-  const gradeStartedOn = emp.gradeId && period.agrees ? period.startedOn : null;
+/** What leave follows without a tick. */
+function normalRuleOf({ employment: emp, period }: Facts): Pick<LeaveBenefitDatePreview, 'joinedOn' | 'gradeStartedOn' | 'reference'> {
   const reference = !emp.gradeId ? 'noGrade' : !period.agrees ? 'latestGradeUndated' : period.hasEarlier ? 'latestGrade' : 'oneGrade';
-  return { joinedOn: emp.hiredOn, gradeStartedOn, reference, defaultOn: gradeStartedOn ?? emp.hiredOn };
+  return { joinedOn: emp.hiredOn, gradeStartedOn: gradeStartOf(emp.gradeId, period), reference };
 }
 
 /** Why a date changes nothing in this leave year, once it has been found that it does not. The first that is true. */
@@ -219,7 +227,7 @@ type Planned = {
 /**
  * THE ONE PLAN, for the preview and for both saves. Read only.
  *
- * `benefitOn` undefined = the card was just opened: the date in use, or else the date the box starts with (`defaultOf`).
+ * `benefitOn` undefined = the date in use. Without one, and for an empty date, there is nothing to compare: `dateMissing`.
  */
 async function planTx(
   tx: Tx,
@@ -229,8 +237,7 @@ async function planTx(
 ): Promise<Planned> {
   const facts = await factsTx(tx, ctx, p.employmentId, p.benefitOn, today);
   const { employment: emp, live, period, unavailable } = facts;
-  const defaults = defaultOf(facts);
-  const benefitOn = (p.benefitOn ?? live?.benefitOn ?? defaults.defaultOn) || null;
+  const benefitOn = (p.benefitOn ?? live?.benefitOn) || null;
   const issue: LeaveBenefitDateIssue | null = unavailable || (benefitOn && isCalendarDate(benefitOn)) ? null : 'dateMissing';
   // The date to compare with, and the same date where it keeps an earlier grade's tables: only then can it change any leave.
   const asked = unavailable || issue ? null : benefitOn;
@@ -377,7 +384,7 @@ async function planTx(
   const leaveYear = leaveYears.find((year) => year.differs) ?? leaveYears[0];
   const preview: LeaveBenefitDatePreview = {
     asOf: today,
-    ...defaults,
+    ...normalRuleOf(facts),
     gradeName: facts.gradeName,
     keptGradeName: facts.keptGradeName,
     inUse: live?.benefitOn ?? null,
@@ -484,11 +491,32 @@ async function save(ctx: SessionContext, kind: SaveKind, input: LeaveBenefitDate
   });
 }
 
-/** The date in use, for the first drawing of the card: one indexed read. null = the box is not ticked, or no administrator. */
-export async function leaveBenefitDateInUse(ctx: SessionContext, employmentId: string): Promise<string | null> {
+/**
+ * For the first drawing of the card: the date in use, since when the employee is in their Job Grade, and whether they have left.
+ * It comes with the page, so an unticked box needs no comparison and nothing arrives late. One read-only snapshot, and a fixed
+ * number of statements: the employment, the row, and the one movement projection the comparison and View history read too.
+ * null = not an administrator, or an employment this session cannot read.
+ */
+export async function leaveBenefitDateInUse(ctx: SessionContext, employmentId: string): Promise<LeaveBenefitDateOnOpening | null> {
   if (!isAdmin(ctx)) return null;
-  const live = await withPersonnelRead(ctx, (tx) => liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId));
-  return live?.inUse ? live.benefitOn : null;
+  const today = todayInKualaLumpur();
+  return withPersonnelRead(ctx, async (tx) => {
+    const [emp] = await tx
+      .select({ gradeId: employment.gradeId, terminatedOn: employment.terminatedOn })
+      .from(employment)
+      .where(and(eq(employment.tenantId, ctx.tenantId), eq(employment.id, employmentId)))
+      .limit(1);
+    if (!emp) return null;
+    const live = await liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId);
+    const period = emp.gradeId
+      ? await leaveBenefitDatePeriodTx(tx, ctx.tenantId, { employmentId, gradeId: emp.gradeId, asOf: today, benefitOn: null })
+      : null;
+    return {
+      inUse: live?.inUse ? live.benefitOn : null,
+      gradeStartedOn: gradeStartOf(emp.gradeId, period),
+      unavailable: unavailableOf(emp.terminatedOn, today),
+    };
+  });
 }
 
 /** View history: every benefit date this employee has had, newest first, with who, when and why. null = not an administrator. */

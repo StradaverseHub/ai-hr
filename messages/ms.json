@@ -2507,8 +2507,7 @@
         "gradeChanges": "Berubah melalui Profil › Pergerakan.",
         "dateLabel": "Tarikh kuat kuasa faedah",
         "dateHint": {
-          "tick": "Tandakan kotak untuk memasukkan tarikh.",
-          "any": "Sebarang tarikh boleh dimasukkan, termasuk sebelum Tarikh Menyertai Kumpulan."
+          "tick": "Tandakan kotak untuk memasukkan tarikh."
         },
         "follow": "Cuti mengikut tarikh kuat kuasa faedah ini",
         "viewOnly": "Hanya pentadbir yang boleh menyelenggara pekerja ini boleh mengubahnya.",
@@ -2528,7 +2527,6 @@
         "toCome": "Hari ini jadual {kept} digunakan. Jadual {grade} digunakan dari {date}.",
         "inUseNow": "Digunakan kini",
         "afterSave": "Selepas Simpan",
-        "ifYouTick": "Jika anda tanda",
         "ifYouUntick": "Jika anda buang tanda",
         "days": "<n>{days}</n> hari",
         "daysThen": "<n>{days}</n>, kemudian <n>{then}</n> hari",
@@ -2555,9 +2553,9 @@
           "beforeJoining": "Tiada perbezaan: tarikh ini pada atau sebelum Tarikh Menyertai Kumpulan, {joined}, jadi jadual {grade} sudah digunakan dari hari pertama. Tahun perkhidmatan masih dikira dari Tarikh Menyertai Kumpulan.",
           "earlierGradeNotRecorded": "Gred Jawatan sebelum tarikh ini tidak direkodkan, jadi jadualnya tidak diketahui dan tiada apa berubah."
         },
+        "enterDate": "Masukkan tarikh untuk melihat perbezaannya.",
         "noComparison": "Tiada perbandingan: lihat mesej di bawah.",
         "working": "Mengira hari cuti…",
-        "notUsed": "Kotak tidak ditanda, jadi tetapan lalai digunakan.",
         "inUse": "Cuti mengikut tarikh ini sekarang. Tiada apa untuk disimpan.",
         "inUseToCome": "Disimpan. Jadual {kept} digunakan hingga {until}. Mulai {date}, jadual {grade} digunakan secara automatik.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2568,6 +2566,13 @@
         "takenStays": "Cuti yang telah diambil tidak berubah.",
         "noBalanceChange": "Menyimpan tidak mengubah sebarang baki hari ini.",
         "notGivenYet": "Sebahagian cuti tahun ini belum diberi. Cuti itu akan diberi mengikut cara ini.",
+        "clearing": {
+          "start": "Menyimpan akan mengembalikan cuti kepada peraturan biasa.",
+          "year": "{leaveType} bagi {year} berubah daripada <n>{before}</n> kepada <n>{after}</n> hari.",
+          "period": "{leaveType} bagi tahun cuti {from} hingga {to} berubah daripada <n>{before}</n> kepada <n>{after}</n> hari.",
+          "balance": "Baki tinggal berubah daripada <n>{before}</n> kepada <n>{after}</n>.",
+          "balanceOf": "{leaveType}: baki tinggal berubah daripada <n>{before}</n> kepada <n>{after}</n>."
+        },
         "minimumUsed": "Minimum undang-undang digunakan bagi {list}.",
         "notSplit": "Gred terdahulu tiada jadual bagi {list}, jadi ia kekal seperti hari ini.",
         "frozen": "Dibekukan untuk penunaian cuti, jadi tidak berubah: {list}.",
