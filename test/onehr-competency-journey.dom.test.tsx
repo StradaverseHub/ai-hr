@@ -24,7 +24,7 @@ const journey = (data: CompetencyCardData, over = {}) => ({ firstName: 'Employee
 /** The server's own copy of the part: only these stand-ins change it. */
 let saved: CompetencyCardData;
 /** What the server would say the page holds now; the redraw hands it to the view. */
-let pageNow: { partsLeft: string[] };
+let pageNow: { partsLeft: string[]; partsAfterSubmit?: string[] };
 function open(data = card(null, null), over: Partial<CompetencyJourneyProps> = {}) {
   saved = data;
   const links = { 'Career Plan': '/plan', '360 Feedback': '/feedback' };
@@ -97,6 +97,15 @@ it('offers what the redrawn page holds, not what was open when the page loaded',
   await press(/^Confirm/, within(await screen.findByRole('dialog')));
   await waitFor(() => expect(screen.getByRole('button', { name: '360 Feedback' })).toBeTruthy());
   expect(screen.queryByRole('button', { name: 'Career Plan' })).toBeNull();
+});
+
+it('names what the submit just opened in the last word, not only what was open before it', async () => {
+  open(card('yes', 'no', { overallRemark: WORDS }));
+  await press('Next');
+  await press('Save & submit');
+  pageNow = { partsLeft: [], partsAfterSubmit: ['360 Feedback'] };
+  await press(/^Confirm/, within(await screen.findByRole('dialog')));
+  await waitFor(() => expect(screen.getByRole('button', { name: '360 Feedback' })).toBeTruthy());
 });
 
 it('stays on the page they submitted from, with the last word under the card', async () => {
