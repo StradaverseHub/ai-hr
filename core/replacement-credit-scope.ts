@@ -22,7 +22,7 @@ export class ReplacementCreditAccessError extends Error {
   }
 }
 
-const ADMINISTERED_COMPANIES = sql`array(select c.id from company c, (select app.employment_admin_maps(true) -> 'a' as companies) managed
+export const ADMINISTERED_COMPANIES = sql<string[]>`array(select c.id from company c, (select app.employment_admin_maps(true) -> 'a' as companies) managed
   where managed.companies -> 'all' is not null or managed.companies -> 'ids' -> c.id::text is not null)`;
 
 /** The employees this session may see: their person record is read too, so one whose record is hidden is in no count either. */

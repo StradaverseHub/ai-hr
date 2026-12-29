@@ -13,7 +13,7 @@
  * the workflows are called. In the ordered list the workflows of a company count down to the first one for everyone; a chosen
  * workflow with conditions leaves the list to the employees it does not cover, so both are answers.
  *
- * READ COST. One read-only snapshot, no lock, eight statements at most, whatever the number of companies, employees, workflows or
+ * READ COST. One read-only snapshot, no lock, seven statements at most, whatever the number of companies, employees, workflows or
  * assignments.
  */
 import { asc, eq, isNull } from 'drizzle-orm';
@@ -30,7 +30,7 @@ import {
   type ApprovalRuleSet,
 } from './leave-approval-policy';
 import { leaveWorkflowIsForEveryone, leaveWorkflowNamesCompany } from '../lib/leave-workflow-order';
-import { leaveApprovalRulesActiveTx, leaveWorkflowOrderInUseTx } from './leave-approval-cutover';
+import { LEAVE_WORKFLOW_ORDER_IN_USE, leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import { readCurrentLeaveRulesTx, type LeaveApprovalRuleRow } from './leave-approval-rules';
 import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveTypeRecordsOtherTypes } from './leave-type-workflow';
 import { leaveWorkflowCoversEmployee } from './leave-workflow-coverage';
@@ -126,7 +126,8 @@ export async function previewLeaveTypeWorkflowChange(
 
 async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string; approvalTemplateId: string | null }): Promise<LeaveTypeWorkflowChange | null> {
   const [type] = await tx
-    .select({ chosen: leaveType.approvalTemplateId, role: leaveType.role, code: leaveType.code, balanceSourceTypeId: leaveType.balanceSourceTypeId })
+    .select({ chosen: leaveType.approvalTemplateId, role: leaveType.role, code: leaveType.code, balanceSourceTypeId: leaveType.balanceSourceTypeId,
+      orderInUse: LEAVE_WORKFLOW_ORDER_IN_USE })
     .from(leaveType)
     .where(eq(leaveType.id, p.leaveTypeId))
     .limit(1);
@@ -148,7 +149,7 @@ async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string
 
   const companies = await tx.select({ id: company.id, name: company.legalName }).from(company)
     .where(isNull(company.archivedAt)).orderBy(asc(company.legalName), asc(company.id));
-  const ordered = (await leaveWorkflowOrderInUseTx(tx)) ? await readOrderedLeaveWorkflowsTx(tx) : null;
+  const ordered = type.orderInUse ? await readOrderedLeaveWorkflowsTx(tx) : null;
   const converted = ordered === null && (await leaveApprovalRulesActiveTx(tx));
   const priorityRules = converted ? await readCurrentLeaveRulesTx(tx, { leaveTypeId: p.leaveTypeId }) : [];
   const set = ordered !== null || converted ? null : await loadApprovalRuleSet(tx);
