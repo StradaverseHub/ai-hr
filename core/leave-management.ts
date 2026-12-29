@@ -481,7 +481,7 @@ export function summariseLeaveTaken(
 export type LeaveTakenEntitlementFigure = { leaveTypeId: string; leaveType: string; taken: number; cycleStart: string; asOf: string };
 export type LeaveTakenReconciliation = {
   leaveTypeId: string; leaveType: string;
-  /** Leave Entitlement's Leave Taken, and this tab's. */
+  /** Leave Entitlement's Leave Taken, and the one of the Leave Taken rules. */
   entitlement: number; taken: number;
   /** Approved dates after today in that year, of applications Leave Entitlement already counts. */
   notYetTaken: number;
