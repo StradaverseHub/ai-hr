@@ -37,7 +37,6 @@ afterAll(async () => {
 const SCREENS = [
   ['/recruitment/settings?section=offers', 'recruitment-offers', 'shared'],
   ['/performance/leaders?tab=bu', 'performance-leaders', 'shared'],
-  ['/admin/leave-config/leave-credit', 'replacement-credit', 'shared'],
   ['/admin/attendance/settings/overtime-patterns?new=1', 'overtime-pattern', 'own'],
 ] as const;
 
@@ -117,6 +116,8 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
   for (const [path, name, there] of [
     [`/admin/leave-config/policy?leaveType=${b.annualLeaveTypeId}`, 'leave-policy', '[data-tab-save-panel="policy"]'],
     [`/admin/leave-config/entitlement-tables?leaveType=${b.annualLeaveTypeId}`, 'entitlement-table-step', '[data-testid="entitlement-table-list"]'],
+    // 939767d3: Audit History, whose table had the hidden heading, is a panel now. The list that stays has none; its page is still held.
+    ['/admin/leave-config/leave-credit', 'replacement-credit', '[data-testid="earned-leave-credits"]'],
   ] as const) {
     expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
     await page.locator(there).waitFor();
@@ -129,7 +130,7 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
     checks[name] = { path, named, fixed };
     writeFileSync(join(evidence, 'phone-width-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
     if (name === 'leave-policy') expect(named, `${path}: no table`).toBe(0);
-    else expect(named, `${path}: the table is listed`).toBeGreaterThan(0);
+    if (name === 'entitlement-table-step') expect(named, `${path}: the table is listed`).toBeGreaterThan(0);
     expect(fixed, `${path}: the page does not slide sideways`).toEqual([0, 0]);
   }
   await preview.stop();
