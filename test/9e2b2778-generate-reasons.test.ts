@@ -67,7 +67,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
 
   it('the service counts Passed with the SAME predicate the screen explains lines by', () => {
     const core = read('core/leave-generation.ts');
-    expect(core).toContain("import { generationLinePasses, notIncludedReason } from '../lib/leave-generation-results'");
+    expect(core).toContain("import { generationLinePasses, notGrantedCode, notIncludedReason } from '../lib/leave-generation-results'");
     expect(core).toContain('const passed = new Set(lines.filter(generationLinePasses).map((l) => l.employmentId));');
   });
 

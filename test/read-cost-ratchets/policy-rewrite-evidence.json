@@ -67,5 +67,6 @@
  "10760_payroll_txn_submission_cycle_by_hr.sql": "test/payroll-txn-submission-10180-timing.test.ts",
  "10780_overtime_claim_condition.sql": "test/overtime-claim-10780-timing.test.ts",
  "10890_attendance_payroll_deduction.sql": "test/attendance-deduction-10890-timing.test.ts",
- "10930_leave_type_reason.sql": "test/leave-type-reasons-10930-scale.test.ts"
+ "10930_leave_type_reason.sql": "test/leave-type-reasons-10930-scale.test.ts",
+ "11080_leave_type_schedule.sql": "test/leave-type-schedule-11080-timing.test.ts"
 }

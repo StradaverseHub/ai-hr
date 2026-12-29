@@ -624,7 +624,7 @@ export function LeaveTypeTabs({
             <AutomaticSchedulerCard
               key={[schedule.enabled, schedule.hour, schedule.existing, schedule.newJoiners, schedule.block ?? ''].join('|')}
               id={id}
-              method={rules.accrualMethod}
+              method={rules.accrualMethod ?? null}
               schedule={schedule}
             />
           ) : null}
