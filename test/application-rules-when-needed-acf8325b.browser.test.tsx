@@ -254,7 +254,8 @@ describe('acf8325b · only what stands below a choice moves', () => {
     const at = control.getBoundingClientRect().top, kept = room();
     s.scrollTop -= 30;
     await settle();
-    expect(half(control.getBoundingClientRect().top)).toBe(half(at + 30));
+    // A browser scrolls by whole pixels of the screen.
+    expect(Math.abs(control.getBoundingClientRect().top - (at + 30))).toBeLessThan(1);
     expect(room()).toBeLessThan(kept);
     s.scrollTop = 0;
     await settle();
