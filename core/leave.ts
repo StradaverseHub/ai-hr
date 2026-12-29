@@ -12958,16 +12958,7 @@ export async function accrueEarnedLeave(
     // entitlement already written would silently stop earning this year rather than go negative.
     const accrualFrom = `${Number(p.asOf.slice(0, 4)) - 1}-${p.asOf.slice(5, 7)}-01`;
     const accrualTo = `${Number(p.asOf.slice(0, 4)) + 1}-${p.asOf.slice(5, 7)}-01`;
-    // TEMPORARY (board dea9ee30, measuring kept totals by the month): a test may let the three reads of the ledger below ask them.
-    const byMonth = (globalThis as { __leaveTotals?: string }).__leaveTotals === 'b';
-    const idsOf = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
-    const accrualRows = byMonth ? (await tx.execute<{ employmentId: string; leaveTypeId: string; days: string; effectiveOn: string }>(sql`
-        select employment_id as "employmentId", leave_type_id as "leaveTypeId", (added + removed)::text as days, month::text as "effectiveOn" from leave_totals_b
-          where employment_id = any(${idsOf(empIds)}) and leave_type_id = any(${idsOf(earnedTypeIds)}) and entry_type = 'accrual' and month >= ${accrualFrom}::date and month <= ${accrualTo}::date
-        union all select employment_id, leave_type_id, days::text, effective_on::text from leave_ledger
-          where employment_id = any(${idsOf(empIds)}) and leave_type_id = any(${idsOf(earnedTypeIds)}) and entry_type = 'adjustment'
-            and (reason like 'sys:policy\_recalc:%' or reason like 'sys:profile\_recalc:%') and effective_on >= ${accrualFrom}::date and effective_on <= ${accrualTo}::date`)).map((r) => ({ ...r, createdAt: new Date(0) }))
-      : await tx
+    const accrualRows = await tx
       .select({
         employmentId: leaveLedger.employmentId,
         leaveTypeId: leaveLedger.leaveTypeId,
@@ -13029,9 +13020,7 @@ export async function accrueEarnedLeave(
     const priorBalanceBy = new Map<string, number>(); // cs|emp|type -> balance carried into that cycle window
     const forfeited = new Set<string>(); // cs|emp|type that already has a boundary forfeit at that cycle start
     for (const [cs, ids] of byCycleStart) {
-      const prior = byMonth ? await tx.execute<{ employmentId: string; leaveTypeId: string; sum: string }>(sql`select employment_id as "employmentId", leave_type_id as "leaveTypeId", sum(added + removed)::text as sum
-          from leave_totals_b where employment_id = any(${idsOf(ids)}) and leave_type_id = any(${idsOf(earnedTypeIds)}) and month < ${cs}::date group by 1, 2`)
-        : await tx
+      const prior = await tx
         .select({
           employmentId: leaveLedger.employmentId,
           leaveTypeId: leaveLedger.leaveTypeId,
@@ -13049,9 +13038,7 @@ export async function accrueEarnedLeave(
       for (const r of prior) priorBalanceBy.set(`${cs}|${r.employmentId}|${r.leaveTypeId}`, Number(r.sum));
       // A boundary forfeit is an adjustment dated exactly at the cycle start; its presence means we've
       // already rolled this (emp, type) over (idempotency — also skips if a manual adjustment lands there).
-      const adj = byMonth ? await tx.execute<{ employmentId: string; leaveTypeId: string }>(sql`select employment_id as "employmentId", leave_type_id as "leaveTypeId" from leave_ledger
-          where employment_id = any(${idsOf(ids)}) and leave_type_id = any(${idsOf(earnedTypeIds)}) and entry_type = 'adjustment' and effective_on = ${cs}::date`)
-        : await tx
+      const adj = await tx
         .select({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId })
         .from(leaveLedger)
         .where(

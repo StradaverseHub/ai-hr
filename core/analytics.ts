@@ -965,18 +965,7 @@ export async function leaveUtilisation(
   return withTenant(ctx,tx=>leaveUtilisationTx(tx,scopeIds,filters));
 }
 
-/** TEMPORARY (board dea9ee30, measuring kept totals): a test may let the two reads below ask totals kept in its own database. */
-const keptTotals=()=>{const shape=(globalThis as {__leaveTotals?:'a'|'b'}).__leaveTotals;return shape?sql.raw(`leave_totals_${shape}`):null;};
 async function leaveUtilisationTx(tx:Tx,scopeIds:string[]|undefined,filters:AnalyticsFilters):Promise<LeaveUtilisationRow[]> {
-    const kept=keptTotals();
-    if(kept){
-      const totals=await tx.execute<{name:string;granted:string;taken:string}>(sql`select leave_type.name,
-          coalesce(sum(case when t.entry_type in ('accrual','in_lieu_accrual') then t.added+t.removed when t.entry_type='adjustment' then t.added else 0 end),0)::text as granted,
-          coalesce(-sum(case when t.entry_type='debit' then t.added+t.removed else 0 end),0)::text as taken
-        from ${kept} t join leave_type on leave_type.id=t.leave_type_id join employment on employment.id=t.employment_id
-        where ${and(scopeWhere(scopeIds), filters.companyId ? eq(employment.companyId, filters.companyId) : undefined)??sql`true`} group by leave_type.name order by leave_type.name`);
-      return totals.map((r) => ({ name: r.name, granted: Number(r.granted), taken: Number(r.taken) }));
-    }
     const rows = await tx
       .select({
         name: leaveType.name,
@@ -1446,13 +1435,6 @@ export async function leaveBalancesSummary(
 }
 
 async function leaveBalancesSummaryTx(tx:Tx,scopeIds:string[]|undefined,filters:AnalyticsFilters):Promise<LeaveBalanceRow[]> {
-    const kept=keptTotals();
-    if(kept){
-      const totals=await tx.execute<{name:string;balance:string}>(sql`select leave_type.name, coalesce(sum(t.added+t.removed),0)::text as balance
-        from ${kept} t join leave_type on leave_type.id=t.leave_type_id join employment on employment.id=t.employment_id
-        where ${and(scopeWhere(scopeIds), filters.companyId ? eq(employment.companyId, filters.companyId) : undefined)??sql`true`} group by leave_type.name order by leave_type.name`);
-      return totals.map((r) => ({ name: r.name, balance: Number(r.balance) }));
-    }
     const rows = await tx
       .select({
         name: leaveType.name,
