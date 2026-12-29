@@ -40,7 +40,10 @@ function sendLeft(reviewId: string, left: LeftBehind) {
 }
 
 /** The employee's competency part: the left panel, the agent, the card and the confirm pop-up, all from one card. */
-export function CompetencyJourneyView({ reviewId, journey: given, partLinks, talk, switcher }: CompetencyJourneyProps) {
+export function CompetencyJourneyView({ reviewId, journey: given, partLinks, talk, switcher, welcome }: CompetencyJourneyProps & {
+  /** The first-time welcome, when the person lands here before anything else. */
+  welcome?: { lines: readonly AgentLine[]; links: Readonly<Record<string, string>> };
+}) {
   const router = useRouter();
   const [card, setCard] = useState(given.card);
   const [page, setPage] = useState<string>();
@@ -104,8 +107,8 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     queue: competencyQueue(onCard, page), onRow: (id) => move(id === SUBMIT_ROW ? REMARK_ROW : id),
     steps: competencySteps(card).map((s) => (s.key === 'rate' ? { ...s, ...rated } : s)),
     onStep: (key) => move(key === 'rate' ? competencyQueue(card)?.on.id ?? '' : REMARK_ROW),
-    opening: talk?.earlier.length ? switchLine(given) : openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
-    links: partLinks,
+    opening: talk?.earlier.length ? switchLine(given) : welcome?.lines ?? openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
+    links: welcome ? { ...welcome.links, ...partLinks } : partLinks,
     onChip: (words, chat) => {
       if (words !== TEAM_NOT_NOW || !given.teamLater) return false;
       chat.tell({ say: given.teamLater, chips: [] }, words);

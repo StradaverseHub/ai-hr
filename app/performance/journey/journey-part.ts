@@ -22,7 +22,7 @@ export type JourneyPart = {
   queue: JourneyQueue | null; onRow: (id: string) => void;
   steps: JourneyStep[]; onStep: (key: string) => void;
   /** The one message the part opens with, what was said before, and how words are answered (null: switched off). */
-  opening: AgentLine; earlier: readonly ChatLine[]; ask: AskAgent | null;
+  opening: AgentLine | readonly AgentLine[]; earlier: readonly ChatLine[]; ask: AskAgent | null;
   /** True when the chip was the part's to act on; anything else is said to the agent. */
   onChip?: (chip: string, chat: JourneyChat) => boolean;
   /** Chips that open another part, and where each one goes. The frame takes them there. */

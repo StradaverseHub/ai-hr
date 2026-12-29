@@ -17,8 +17,8 @@ export type JourneyChat = {
 };
 
 /** One conversation for the part on screen: what was said before, the agent's opening, then what follows, in order. */
-export function useJourneyChat(opening: AgentLine, earlier: readonly ChatLine[], ask: AskAgent | null): JourneyChat {
-  const [lines, setLines] = useState<readonly ChatLine[]>(() => [...earlier, { id: 'opening', who: 'agent', ...opening }]);
+export function useJourneyChat(opening: AgentLine | readonly AgentLine[], earlier: readonly ChatLine[], ask: AskAgent | null): JourneyChat {
+  const [lines, setLines] = useState<readonly ChatLine[]>(() => [...earlier, ...[opening].flat().map((line, i): ChatLine => ({ id: i ? `opening-${i}` : 'opening', who: 'agent', ...line }))]);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = useRef(0);
@@ -78,7 +78,7 @@ export function JourneyChatPanel({ chat, onChip, locked, foot, children }: {
   // conversation moves, never the page.
   useEffect(() => {
     const box = view.current, line = latest.current;
-    if (!box || !line || !last || last.id === 'opening') return;
+    if (!box || !line || !last || last.id.startsWith('opening')) return;
     box.scrollTo?.({ top: last.after ? box.scrollHeight : box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - 12, behavior: 'smooth' });
   }, [last]);
   const submit = async () => {

@@ -28,6 +28,8 @@ import type { ReviewMessage } from '@/packs/performance/onehr/conversation';
 import { FeedbackView } from '../onehr/feedback-view';
 import { WorkspaceRail } from './workspace-rail';
 
+import { pageGreeting } from '@/packs/performance/onehr/greeting-world';
+import { Greeting } from './greeting';
 export type WorkspaceQuery={cycle?:string;view?:string;module?:string;review?:string;feedback?:string;calibration?:string;stage?:string;record?:string;recordTab?:string;planYear?:string;error?:string};
 /**
  * The review workspace: worklist rail, module journey and the selected item's widget. /performance/workspace
@@ -96,6 +98,11 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const recordTools=<>{cycleIds.length>0&&<form className="flex items-center gap-2" action={basePath}><label className="sr-only" htmlFor="workspace-cycle">{t('workspace.cycle')}</label><select id="workspace-cycle" name="cycle" defaultValue={cycle} className={`${inputCls} w-auto`}>{cycleIds.map(id=>{const first=items.find(i=>i.cycleId===id)!;return <option key={id} value={id}>{first.cycle}</option>;})}</select><ActionButton type="submit" className="min-h-11 whitespace-nowrap rounded-md border border-border px-3 text-sm hover:bg-muted">{t('workspace.openCycle')}</ActionButton></form>}{review&&<nav aria-label={t('workspace.recordsLabel')} className="flex gap-4 text-sm"><Link href={href({stage:'record'},selected)} className="text-primary hover:underline">{t('workspace.record')}</Link>{review.policy.modules.evidence&&<Link href={href({stage:'evidence'},selected)} className="text-primary hover:underline">{t('evidence')}</Link>}{!review.self&&<Link href={scope?.tabId==='pm.team'?`/performance/team/${review.reviewId}`:`/performance/review/${review.reviewId}`} className="text-muted-foreground hover:underline">{t('workspace.fullView')}</Link>}</nav>}</>;
  const partHeader=<header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2"><div><h2 className="font-semibold">{selected?.title}</h2><p className="text-xs text-muted-foreground">{selected&&t(`workspace.stages.${selected.stage}`)}</p></div>{recordTools}</header>;
  const own=review?.self&&stage==='tm'&&selected?.stage==='competency'&&!selected.locked?await ownCompetencyPart(s,review.reviewId,inView,item=>href({module:item.module,stage:item.module==='tm'?item.stage:undefined},item),conversation&&'revision' in conversation?conversation as {revision:number|null;messages:ReviewMessage[]}:null,items.filter(i=>i.cycleId===cycle&&i.view!==view),item=>href({view:item.view,module:undefined,stage:undefined}),item=>viewNames[item.view]):null;
+ const greeting=selected&&stage!=='record'&&stage!=='evidence'?pageGreeting({items,inView,cards,selected,landing:!scope&&!query.module&&!query.stage&&!requested,
+  untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),
+  review:review&&selected.module==='pm'?{buOnly:review.kpis.length>0&&review.kpis.every(k=>!!k.hrOwned),answered:stepProgress.answered,total:stepProgress.total,remark:stepProgress.remark,submitted:review.resultsSubmitted,nextKpi:navigation.find(n=>n.id.startsWith('kpi-')&&!n.done)?.title}:null,
+  hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own?'':'#review-assistant-message'}):null;
+ const greeted=greeting?.lines.length&&!own?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
  return <JourneyProgressProvider key={own?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3">
   <h1 className="sr-only">{t('workspace.title')}</h1>
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{own&&<div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">{recordTools}</div>}{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
@@ -104,11 +111,11 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
     <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>
     <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||journeyWidget!==widget?<JourneySteps/>:undefined}/>
    </div>
-   {own?<CompetencyJourneyView key={own.reviewId} {...own} switcher={partSwitcher}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
+   {own?<CompetencyJourneyView key={own.reviewId} {...own} welcome={greeting?.welcome?greeting:undefined} switcher={partSwitcher}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
     <WorkspaceRail beside label={t('workspace.toDo')} count={navigation.length>0?navigatorItems.filter(n=>!n.done&&!['assessment-overall-remark','assessment-submit-results'].includes(n.id)).length:listGroups(cards).turn.length}>{rail}</WorkspaceRail>
     <main className="min-w-0 rounded-lg border border-border bg-card lg:overflow-hidden">
      {partHeader}
-     {conversation&&(review||feedback||calibration)?<ReviewConversation key={`${s.tenantId}.${s.userId}.${feedback?.requestId??review?.reviewId??calibration?.session.id}.${conversationStage}.${selected?.axis??''}`} reviewId={feedback?.reviewId??review?.reviewId??calibration!.session.id} contextId={feedback?.requestId??calibration?.session.id} axis={selected?.axis} stage={conversationStage} initial={conversation} aiEnabled={conversationAiEnabled} labels={conversationLabels}>{journeyWidget}</ReviewConversation>:journeyWidget}
+     {conversation&&(review||feedback||calibration)?<ReviewConversation key={`${s.tenantId}.${s.userId}.${feedback?.requestId??review?.reviewId??calibration?.session.id}.${conversationStage}.${selected?.axis??''}`} reviewId={feedback?.reviewId??review?.reviewId??calibration!.session.id} contextId={feedback?.requestId??calibration?.session.id} axis={selected?.axis} stage={conversationStage} initial={conversation} aiEnabled={conversationAiEnabled} labels={conversationLabels}>{greeted}</ReviewConversation>:greeted}
     </main>
    </div>}
   </>}
