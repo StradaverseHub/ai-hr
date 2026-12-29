@@ -107,6 +107,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
+ // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): Leave Management. acb42d8f: the leave guide links and explains
+ // it, closing its guide gap; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/leave-management',
  // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
  // ships with its guide link (admin-leave-attendance); a semantic read of it would be a new AI guidance purpose.
  'page:/admin/leave-config/leave-credit/new',
@@ -180,9 +183,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import',
- // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
- // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
- 'page:/admin/leave-config/leave-management',
  // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the Leave Policy step of Leave Configuration ships
  // beside these Leave Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose.
  // ef42c78b: Employee Assignment, listed with it, is part of Entitlement Table now, so its entry is gone.
