@@ -899,6 +899,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14270,when:1795495010870,tag:'10870_leave_submission_approvers'},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,when:1795495010880,tag:'10880_leave_type_approval_workflow'},
+ // 29 Dec 2026 (Performance Year-End, 10950, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:14350,when:1795495010950,tag:'10950_onehr_yearend_release'},
+ // 29 Dec 2026 (Performance Year-End, 10960, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:14360,when:1795495010960,tag:'10960_onehr_yearend_inputs'},
+ // 29 Dec 2026 (Performance Year-End, 10970, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:14370,when:1795495010970,tag:'10970_onehr_yearend_repin_queue'},
+ // 29 Dec 2026 (Performance Year-End, 10980, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:14380,when:1795495010980,tag:'10980_onehr_yearend_released_talent'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1079,6 +1087,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
  '10880_leave_type_approval_workflow':'991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7',
+ '10950_onehr_yearend_release':'0f3df98cf596e5e48f343c51f803d6a1b738ddfa00f7d011a0acdd90aed69597',
+ '10960_onehr_yearend_inputs':'29018a5bec8dc36aa0c053ddb53de2f5f341ee85c92d53a9becda39d2ecc380a',
+ '10970_onehr_yearend_repin_queue':'313cded5652e19d85ae96e534e183a537c699a2227e6f1a61c0ca17429074420',
+ '10980_onehr_yearend_released_talent':'32e3fcbe9dc65f5c185cb0d85735a2ae69cd8130ff53838bfee5bbd5b4e5656c',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

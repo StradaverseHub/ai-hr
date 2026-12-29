@@ -1,0 +1,828 @@
+{
+ "cases": [
+  {
+   "id": "admin-past-cycle",
+   "guards": [
+    "session",
+    "admin-viewed"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": 5,
+   "setting": "3"
+  },
+  {
+   "id": "admin-no-session",
+   "guards": [
+    "active"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "admin-stale-session",
+   "guards": [
+    "stale"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": 999,
+   "setting": "3"
+  },
+  {
+   "id": "admin-session-zero",
+   "guards": [
+    "zero-session"
+   ],
+   "cycles": [
+    {
+     "id": 0,
+     "is_active": 0,
+     "min_valid": 7,
+     "closed_at": null,
+     "archived_at": null
+    },
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": 0,
+   "setting": "3"
+  },
+  {
+   "id": "admin-session-wins",
+   "guards": [
+    "session"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": 7,
+   "setting": "3"
+  },
+  {
+   "id": "user-with-session",
+   "guards": [
+    "non-admin"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 2,
+    "role": "user"
+   },
+   "session": 5,
+   "setting": "3"
+  },
+  {
+   "id": "no-user-with-session",
+   "guards": [
+    "no-user"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": null,
+   "session": 5,
+   "setting": "3"
+  },
+  {
+   "id": "no-open-admin",
+   "guards": [
+    "last-closed",
+    "no-open"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "no-open-user",
+   "guards": [
+    "non-admin-no-open"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 2,
+    "role": "user"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "no-cycles",
+   "guards": [
+    "empty"
+   ],
+   "cycles": [],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "reopened-active",
+   "guards": [
+    "last-closed"
+   ],
+   "cycles": [
+    {
+     "id": 5,
+     "is_active": 0,
+     "min_valid": 9,
+     "closed_at": "2025-12-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 7,
+     "is_active": 0,
+     "min_valid": 6,
+     "closed_at": "2026-07-31 10:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": "2027-01-01 00:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "two-active",
+   "guards": [
+    "lowest-active"
+   ],
+   "cycles": [
+    {
+     "id": 9,
+     "is_active": 1,
+     "min_valid": 5,
+     "closed_at": null,
+     "archived_at": null
+    },
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "closed-over-archived",
+   "guards": [
+    "coalesce"
+   ],
+   "cycles": [
+    {
+     "id": 3,
+     "is_active": 0,
+     "min_valid": 4,
+     "closed_at": "2026-01-01 00:00:00",
+     "archived_at": "2026-09-01 00:00:00"
+    },
+    {
+     "id": 4,
+     "is_active": 0,
+     "min_valid": 5,
+     "closed_at": "2026-02-01 00:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "archived-only",
+   "guards": [
+    "archived"
+   ],
+   "cycles": [
+    {
+     "id": 3,
+     "is_active": 0,
+     "min_valid": 8,
+     "closed_at": null,
+     "archived_at": "2026-09-01 00:00:00"
+    },
+    {
+     "id": 4,
+     "is_active": 0,
+     "min_valid": 5,
+     "closed_at": "2026-02-01 00:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "closed-ties",
+   "guards": [
+    "tie-id"
+   ],
+   "cycles": [
+    {
+     "id": 3,
+     "is_active": 0,
+     "min_valid": 8,
+     "closed_at": "2026-02-01 00:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 4,
+     "is_active": 0,
+     "min_valid": 5,
+     "closed_at": "2026-02-01 00:00:00",
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "closed-none",
+   "guards": [
+    "null-stamps"
+   ],
+   "cycles": [
+    {
+     "id": 3,
+     "is_active": 0,
+     "min_valid": 8,
+     "closed_at": null,
+     "archived_at": null
+    },
+    {
+     "id": 4,
+     "is_active": 0,
+     "min_valid": 5,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "closed-null-loses",
+   "guards": [
+    "null-stamps"
+   ],
+   "cycles": [
+    {
+     "id": 3,
+     "is_active": 0,
+     "min_valid": 8,
+     "closed_at": "2026-02-01 00:00:00",
+     "archived_at": null
+    },
+    {
+     "id": 4,
+     "is_active": 0,
+     "min_valid": 5,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "min-zero",
+   "guards": [
+    "min-zero"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": 0,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "min-null",
+   "guards": [
+    "min-null"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "min-negative",
+   "guards": [
+    "min-negative"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": -2,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3"
+  },
+  {
+   "id": "setting-none",
+   "guards": [
+    "setting-none"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": null
+  },
+  {
+   "id": "setting-blank",
+   "guards": [
+    "setting-blank"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": ""
+  },
+  {
+   "id": "setting-spaces",
+   "guards": [
+    "setting-spaces"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": " 7 "
+  },
+  {
+   "id": "setting-underscore",
+   "guards": [
+    "setting-underscore"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "1_0"
+  },
+  {
+   "id": "setting-junk",
+   "guards": [
+    "setting-junk"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "many"
+  },
+  {
+   "id": "setting-float",
+   "guards": [
+    "setting-float"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "3.5"
+  },
+  {
+   "id": "setting-zero",
+   "guards": [
+    "setting-zero"
+   ],
+   "cycles": [
+    {
+     "id": 8,
+     "is_active": 1,
+     "min_valid": null,
+     "closed_at": null,
+     "archived_at": null
+    }
+   ],
+   "user": {
+    "id": 1,
+    "role": "admin"
+   },
+   "session": null,
+   "setting": "0"
+  },
+  {
+   "id": "next-plain",
+   "guards": [
+    "next-plain"
+   ],
+   "next": "/admin/people?x=1"
+  },
+  {
+   "id": "next-empty",
+   "guards": [
+    "next-empty"
+   ],
+   "next": ""
+  },
+  {
+   "id": "next-relative",
+   "guards": [
+    "next-relative"
+   ],
+   "next": "admin"
+  },
+  {
+   "id": "next-scheme",
+   "guards": [
+    "next-scheme"
+   ],
+   "next": "https://evil.test/a"
+  },
+  {
+   "id": "next-double",
+   "guards": [
+    "next-double"
+   ],
+   "next": "//evil.test"
+  },
+  {
+   "id": "next-backslash",
+   "guards": [
+    "next-backslash"
+   ],
+   "next": "/\\evil.test"
+  },
+  {
+   "id": "next-control",
+   "guards": [
+    "next-control"
+   ],
+   "next": "/\t/evil.test"
+  },
+  {
+   "id": "next-control-inside",
+   "guards": [
+    "next-control-inside"
+   ],
+   "next": "/ad\nmin"
+  },
+  {
+   "id": "next-path-backslash",
+   "guards": [
+    "next-path-backslash"
+   ],
+   "next": "/a\\b"
+  },
+  {
+   "id": "next-query-backslash",
+   "guards": [
+    "next-query-backslash"
+   ],
+   "next": "/a?q=\\x"
+  },
+  {
+   "id": "next-fragment-backslash",
+   "guards": [
+    "next-fragment-backslash"
+   ],
+   "next": "/a#\\x"
+  },
+  {
+   "id": "next-later-double",
+   "guards": [
+    "next-later-double"
+   ],
+   "next": "/a//b"
+  },
+  {
+   "id": "next-padded",
+   "guards": [
+    "next-padded"
+   ],
+   "next": "  /a  "
+  }
+ ]
+}

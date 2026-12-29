@@ -174,6 +174,18 @@ const ALL_TABLES = [
   'onehr_kpi_correction', 'onehr_kpi_line', 'onehr_kpi_plan', 'onehr_result_history',
   // b0cdd1da (10780) — OT Claimable Condition: the decision of each request, the templates, their versions and salary ranges.
   'overtime_claim_decision', 'overtime_claim_version_salary', 'overtime_claim_template_version', 'overtime_claim_template',
+  // 10950 to 10970 — Performance Year-End: the release, the calculation's inputs and the re-pin queue.
+  'onehr_ye_person', 'onehr_ye_cycle', 'onehr_ye_user_role', 'onehr_ye_user_role_module', 'onehr_ye_cycle_exclusion', 'onehr_ye_cycle_participant',
+  'onehr_ye_offline_result', 'onehr_ye_app_setting', 'onehr_ye_assignment', 'onehr_ye_buceo_seat', 'onehr_ye_chair_lock', 'onehr_ye_report_release',
+  'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_leader_release', 'onehr_ye_result_pin', 'onehr_ye_rating_record',
+  'onehr_ye_pm_group_member', 'onehr_ye_tb_round', 'onehr_ye_calib_unit_join', 'onehr_ye_activity_log', 'onehr_ye_pm_bg_config', 'onehr_ye_kpi_target',
+  'onehr_ye_kpi_target_approver', 'onehr_ye_kpi_approval', 'onehr_ye_kpi_result', 'onehr_ye_kpi_nr', 'onehr_ye_cycle_band', 'onehr_ye_cycle_band_rule',
+  'onehr_ye_cycle_band_rule_dept', 'onehr_ye_cycle_band_rule_person', 'onehr_ye_rating_band', 'onehr_ye_band_rule', 'onehr_ye_band_rule_dept',
+  'onehr_ye_split_year', 'onehr_ye_calib_session', 'onehr_ye_calib_adjustment', 'onehr_ye_group_lock', 'onehr_ye_bu_lock', 'onehr_ye_late_band_pin',
+  'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit', 'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left',
+  'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_bu_panel_unit', 'onehr_ye_calib_bu_panel_weight', 'onehr_ye_talent_history',
+  'onehr_ye_response', 'onehr_ye_cycle_statement', 'onehr_ye_tc_assessment', 'onehr_ye_tc_assignment', 'onehr_ye_tc_score', 'onehr_ye_tc_band_weight',
+  'onehr_ye_repin_queue',
   // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',

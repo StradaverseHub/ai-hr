@@ -1,3 +1,37 @@
+# Performance Year-End: release, inputs, re-pin queue, released talent status, 29 December 2026
+
+Reserve four migrations. PROVISIONAL: numbered on 29 December 2026 while preparing the Performance Year-End pull request, for the release
+coordinator to confirm. Built on main `0e6847f1a0`, whose journal ends at `10880_leave_type_approval_workflow` (index `14280`). `10890` to
+`10940` are claimed by open pull requests, so gaps below 10950 are expected. They were 10720 to 10750 on the branch
+`claude/onehr-performance-ready`, never merged or installed; those four numbers are given up. They need each other in this order and
+Performance Core (`10710_performance_core_record`) before them.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `10950_onehr_yearend_release` | `14350` | `1795495010950` | `0f3df98cf596e5e48f343c51f803d6a1b738ddfa00f7d011a0acdd90aed69597` |
+| `10960_onehr_yearend_inputs` | `14360` | `1795495010960` | `29018a5bec8dc36aa0c053ddb53de2f5f341ee85c92d53a9becda39d2ecc380a` |
+| `10970_onehr_yearend_repin_queue` | `14370` | `1795495010970` | `313cded5652e19d85ae96e534e183a537c699a2227e6f1a61c0ca17429074420` |
+| `10980_onehr_yearend_released_talent` | `14380` | `1795495010980` | `32e3fcbe9dc65f5c185cb0d85735a2ae69cd8130ff53838bfee5bbd5b4e5656c` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10980 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. All four apply as the
+restricted owner.
+
+- 10950: 21 new tables (who takes part, who is released, what was pinned) and `app.onehr_ye_super()`. The application reads them and writes
+  only the release, pin, freeze and activity rows.
+- 10960: 35 new tables, the calculation's inputs. The application only reads them.
+- 10970: one new table, `onehr_ye_repin_queue`, on which the application holds no privilege, and `app.onehr_ye_me()`,
+  `app.onehr_ye_seats_over()`, `app.onehr_ye_repin_ask()` and `app.onehr_ye_calc_attach()`.
+- 10980: `app.onehr_ye_released_imported_talent()`.
+
+Row security is enabled, not forced: an administrator with no company, or for anything that gives a result before release the tenant-wide
+super admin alone. No existing object or row changes and no backfill. The tables arrive empty and no page, route or job uses them.
+
+The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 10970 and
+only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
+installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-10950-timing.test.ts`. This record carries no deployment
+authority.
+
 # A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026
 
 Reserve `10880_leave_type_approval_workflow`, journal index `14280`, timestamp `1795495010880`, SQL SHA-256

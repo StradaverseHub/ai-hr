@@ -9339,6 +9339,34 @@
       "when": 1795495010880,
       "tag": "10880_leave_type_approval_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 14350,
+      "version": "7",
+      "when": 1795495010950,
+      "tag": "10950_onehr_yearend_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 14360,
+      "version": "7",
+      "when": 1795495010960,
+      "tag": "10960_onehr_yearend_inputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 14370,
+      "version": "7",
+      "when": 1795495010970,
+      "tag": "10970_onehr_yearend_repin_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 14380,
+      "version": "7",
+      "when": 1795495010980,
+      "tag": "10980_onehr_yearend_released_talent",
+      "breakpoints": true
     }
   ]
 }
