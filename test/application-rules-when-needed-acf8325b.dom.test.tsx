@@ -261,8 +261,12 @@ describe('acf8325b · what is stored changes while the page is open', () => {
     expect(entries).toEqual([['document', '1'], ['mandatoryAfterDays', '7'], ['maxFileSizeMb', '8'], ['allowedMimeType', 'image/png']]);
   });
 
-  it('switched off meanwhile: every choice is off, and nothing counts as a change', async () => {
+  it('another minimum, and then everything switched off: the page follows, and nothing counts as a change', async () => {
     const { container, redraw } = mountRules(ruleType(BASES.on));
+    redraw(ruleType(OTHERS));
+    expect(shownIn(container)).toEqual(CHOICE_KEYS);
+    expect(field(container, 'minDaysPerApplication').value).toBe('2.00');
+    await nothingToSave();
     redraw(ruleType(BASES.off));
     expect(shownIn(container)).toEqual([]);
     expect(field(container, 'minDaysPerApplication').value).toBe('');

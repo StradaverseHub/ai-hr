@@ -57,7 +57,7 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
   const ids = useId();
   const stored = formatDayInput(limits.minDaysPerApplication);
-  const [minimum, setMinimum] = useStoredChoice<string>(stored);
+  const [minimum, setMinimum, followed] = useStoredChoice<string>(stored);
   // A figure that cannot be read yet ("1.") is not a blank field, although it reads as one.
   const [unreadable, setUnreadable] = useState(false);
   const hasMinimum = unreadable || minimum.trim() !== '';
@@ -97,6 +97,7 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
         <div data-testid="limit-minimum" className={SETTING_CLS}>
           <SettingField id={`${ids}-min`} label={tRules('minDaysLabel')} more={[tRules('minDaysHelp'), tRules('minDaysMore')]}>
             <input
+              key={followed}
               id={`${ids}-min`}
               name="minDaysPerApplication"
               type="number"

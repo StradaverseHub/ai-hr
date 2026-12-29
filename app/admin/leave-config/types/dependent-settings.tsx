@@ -43,12 +43,14 @@ export function DependentSettings({
 /**
  * A choice, as stored until HR makes another one. When what is stored changes under an open page (a save, or another administrator),
  * the choice follows it, unless HR has made another one here and not saved it. So the page never shows, or saves, "off" for a setting
- * that somebody has switched on meanwhile.
+ * that somebody has switched on meanwhile. `followed` counts how often it did: the `key` of a field that keeps its own text.
  */
-export function useStoredChoice<T extends string | boolean>(stored: T): [T, (value: T) => void] {
-  const [choice, setChoice] = useState({ stored, value: stored });
-  if (choice.stored !== stored) setChoice({ stored, value: choice.value === choice.stored ? stored : choice.value });
-  return [choice.value, (value) => setChoice((now) => ({ ...now, value }))];
+export function useStoredChoice<T extends string | boolean>(stored: T): [value: T, choose: (value: T) => void, followed: number] {
+  const [choice, setChoice] = useState({ stored, value: stored, followed: 0 });
+  if (choice.stored !== stored) {
+    setChoice(choice.value === choice.stored ? { stored, value: stored, followed: choice.followed + 1 } : { ...choice, stored });
+  }
+  return [choice.value, (value) => setChoice((now) => ({ ...now, value })), choice.followed];
 }
 
 /**

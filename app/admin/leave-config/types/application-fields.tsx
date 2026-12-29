@@ -95,7 +95,7 @@ function AttachmentSetting({ leaveType, stored, action }: { leaveType: LeaveType
   return (
     <div className={SETTING_CLS}>
       {/* Opens again on what is stored, as it did before it was a card of its own: then it is no change that somebody else saved it. */}
-      <TabCardForm key={String(stored.requiresDocument)} kind="type" action={action} className="flex flex-col gap-2 rounded-lg">
+      <TabCardForm kind="type" action={action} key={String(stored.requiresDocument)} className="flex flex-col gap-2 rounded-lg">
         <OfLeaveType leaveType={leaveType} />
         {/* marker: tells the action to touch requires_document (tri-state) */}
         <input type="hidden" name="applicationFields" value="1" />
