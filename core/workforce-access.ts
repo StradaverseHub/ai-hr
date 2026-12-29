@@ -26,10 +26,19 @@ async function lockWorkforceOperationTx(tx:Tx,ctx:SessionContext,operation:Workf
  if(operation==='maintain')await joinWorkforceBarrierTx(tx,ctx.tenantId);
  else await joinAccessConfigurationTx(tx,ctx.tenantId);
 }
-export async function assertWorkforceCompanyTx(tx:Tx,ctx:SessionContext,companyId:string,operation:WorkforceOperation){
+/** The same question for a company, for a statement that asks more about it. */
+export function workforceCompanyPredicate(subject:SQL,operation:WorkforceOperation='view'){
+ return sql`app.access_workforce_company(${subject},${'workforce.'+operation})`;
+}
+/** `extra` is one more fact about the company, read in the same statement, so that a command which needs it (board 59c30760:
+ * the work email template) sends no statement of its own. It is answered only when access is allowed. */
+export async function assertWorkforceCompanyTx(tx:Tx,ctx:SessionContext,companyId:string,operation:WorkforceOperation):Promise<void>;
+export async function assertWorkforceCompanyTx<T>(tx:Tx,ctx:SessionContext,companyId:string,operation:WorkforceOperation,extra:SQL<T>):Promise<T|null>;
+export async function assertWorkforceCompanyTx<T>(tx:Tx,ctx:SessionContext,companyId:string,operation:WorkforceOperation,extra?:SQL<T>):Promise<T|null|void>{
  await lockWorkforceOperationTx(tx,ctx,operation);
- const [row]=await tx.execute<{allowed:boolean}>(sql`select app.access_workforce_company(${companyId}::uuid,${'workforce.'+operation}) as allowed`);
+ const [row]=await tx.execute<{allowed:boolean;extra?:T|null}>(sql`select ${workforceCompanyPredicate(sql`${companyId}::uuid`,operation)} as allowed${extra?sql`,${extra} as extra`:sql``}`);
  if(!row?.allowed)throw new WorkforceAccessError();
+ if(extra)return row.extra??null;
 }
 export async function assertWorkforceEmploymentTx(tx:Tx,ctx:SessionContext,employmentId:string,operation:WorkforceOperation){
  await lockWorkforceOperationTx(tx,ctx,operation);
