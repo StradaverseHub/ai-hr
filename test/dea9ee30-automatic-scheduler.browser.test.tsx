@@ -64,6 +64,8 @@ const STATES: Record<string, LeaveTypeScheduleView> = {
   'on, not heard from': scheduleOn({ last: null, next: null }),
   'turned off by the system': scheduleView({ existing: true, stopped: { reason: 'replacement_credit', at: '2026-12-28T06:35:00.000Z' }, last: { at: '2026-12-27T16:00:00.000Z', status: 'failed', added: null, failed: null } }),
   'no earning method': scheduleView({ block: 'no_method' }),
+  // D5: the longest the section gets. The leave type is Annual Leave with Daily Accrual here, and Monthly Accrual in every other state.
+  'daily accrual': scheduleOn(),
 };
 
 const frames = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
@@ -72,6 +74,7 @@ const settled = async () => {
   await frames();
 };
 async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleView, o: { dark?: boolean; save?: SaveLeaveTypeTab; height?: number } = {}) {
+  const daily = schedule === STATES['daily accrual'];
   await page.viewport(width, o.height ?? HEIGHT[width]);
   edge.locale = locale;
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -93,10 +96,11 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
                 <LeaveTypeTabs
                   stepButtons={stepButtons}
                   stepBar={stepBar}
-                  type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', role: 'annual', rules: { accrualMethod: 'earned_monthly', accrualDay: 1 } })}
+                  type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Annual Leave', code: 'ANNUAL_FIC', role: 'annual', rules: { accrualMethod: daily ? 'earned_daily' : 'earned_monthly', accrualDay: 1 } })}
                   sweep={{ leaveTypeName: 'Fictional Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   schedule={schedule}
+                  isAnnualLeave={daily}
                   updateTypeAction={() => {}}
                   setTypeRulesAction={() => {}}
                   saveTabAction={o.save ?? (async (input) => ({ ok: true, saved: input.cards.length }))}
@@ -111,6 +115,7 @@ async function mount(width: Width, locale: Locale, schedule: LeaveTypeScheduleVi
   await document.fonts.ready;
   await settled();
   const said = RAW[locale].admin.leaveTypeSchedule;
+  expect(!!screen.queryByTestId('automatic-scheduler-to-full')).toBe(daily);
   const card = screen.getByTestId('automatic-scheduler');
   const main = screen.getByTestId('main'), body = screen.getByTestId('leave-type-scroll-body');
   return {
@@ -303,6 +308,7 @@ describe('the pictures', () => {
   const pictures = [
     ['on', 1440, 'light', 'en'], ['on', 1440, 'light', 'ta'], ['on', 375, 'light', 'en'], ['on', 375, 'light', 'ta'], ['on', 1440, 'dark', 'en'],
     ['never saved', 1440, 'light', 'en'], ['never saved', 375, 'light', 'ta'], ['no earning method', 375, 'dark', 'en'],
+    ['daily accrual', 1440, 'light', 'en'], ['daily accrual', 375, 'light', 'en'], ['daily accrual', 1440, 'light', 'ta'], ['daily accrual', 375, 'light', 'ta'],
   ] as const;
   it.each(pictures)('%s at %i px, %s, %s', async (state, width, mode, locale) => {
     const { card } = await mount(width, locale, STATES[state]!, { dark: mode === 'dark', height: 2_400 });

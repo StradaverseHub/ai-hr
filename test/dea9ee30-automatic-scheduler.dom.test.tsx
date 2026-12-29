@@ -7,7 +7,8 @@
  *  §3 no employee group: nothing is sent, and the sentence is at the boxes;
  *  §4 a schedule that is on: when it ran, when it runs next, or that nobody has heard from it;
  *  §5 leave types it cannot be on, and what turned it off;
- *  §6 six languages.
+ *  §6 six languages;
+ *  §7 Daily Accrual: added at month end, and what to do before Annual Leave becomes Full Entitlement (decision D5).
  *
  * What the save stores and refuses is test/dea9ee30-schedule-settings-db.test.ts; what moves on the screen, the browser test of the
  * same name as this one. Fictional names only.
@@ -44,16 +45,17 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function mount(schedule: LeaveTypeScheduleView | null = scheduleView(), locale = 'en', messages: Messages = en, answer: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length })) {
+function mount(schedule: LeaveTypeScheduleView | null = scheduleView(), locale = 'en', messages: Messages = en, answer: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length }), own: { annual: boolean; accrualMethod: 'earned_monthly' | 'earned_daily' } = { annual: false, accrualMethod: 'earned_monthly' }) {
   const errors: string[] = [];
   const save = vi.fn<SaveLeaveTypeTab>(answer);
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never} onError={(e) => errors.push(String(e.message ?? e))}>
       <LeaveTypeTabs
-        type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, rules: { accrualMethod: 'earned_monthly', accrualDay: 1 } })}
+        type={replacementLeaveType({ id: SCHEDULED_TYPE, name: 'Fictional Study Leave', code: 'STUDY_FIC', role: own.annual ? 'annual' : null, rules: { accrualMethod: own.accrualMethod, accrualDay: 1 } })}
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         schedule={schedule}
+        isAnnualLeave={own.annual}
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={save}
@@ -280,5 +282,41 @@ describe('§6 six languages', () => {
       if (locale !== 'en') for (const key of ['title', 'monthlyRun'] as const) expect(words[key]).not.toBe(S[key]);
       cleanup();
     }
+  });
+});
+
+describe('§7 Daily Accrual', () => {
+  const daily = (annual: boolean, schedule: LeaveTypeScheduleView, locale = 'en', messages = en) => mount(schedule, locale, messages, undefined, { annual, accrualMethod: 'earned_daily' });
+  const note = () => screen.queryByTestId('automatic-scheduler-to-full');
+
+  it('says that the days are added on the last day of each month, also before it is turned on', () => {
+    for (const schedule of [scheduleView(), scheduleOn()]) {
+      const { card } = daily(false, schedule);
+      expect(card()).toHaveTextContent('Runs every day at the time below. The days are added on the last day of each month.');
+      expect(note(), 'only for Annual Leave').toBeNull();
+      cleanup();
+    }
+    expect(mount(scheduleOn()).card(), 'and for no other earning method').not.toHaveTextContent('The days are added on the last day');
+  });
+
+  it('Annual Leave that is on: run Generate Entitlement before it becomes Full Entitlement in mid-month', () => {
+    daily(true, scheduleOn());
+    expect(note()).toHaveTextContent('Before you change this leave type to Full Entitlement during a month, run Generate Entitlement first. The days earned since the last month end are not added otherwise.');
+    expect(within(note()!).getByRole('link', { name: 'Generate Entitlement' })).toHaveAttribute('href', '/admin/leave-config/generate');
+    cleanup();
+    daily(true, scheduleView());
+    expect(note(), 'nothing waits while it is off').toBeNull();
+    cleanup();
+    mount(scheduleOn(), 'en', en, undefined, { annual: true, accrualMethod: 'earned_monthly' });
+    expect(note(), 'nothing waits with another earning method').toBeNull();
+  });
+
+  it.each(LOCALES)('%s: both sentences are there', (locale, messages) => {
+    const { card, errors } = daily(true, scheduleOn(), locale, messages);
+    expect(errors).toEqual([]);
+    const words = messages.admin.leaveTypeSchedule;
+    expect(card()).toHaveTextContent(words.dailyMonthEnd);
+    expect(note()).toHaveTextContent(words.dailyToFull.replace(/<[^>]*>/g, ''));
+    if (locale !== 'en') for (const key of ['dailyMonthEnd', 'dailyToFull'] as const) expect(words[key]).not.toBe(S[key]);
   });
 });
