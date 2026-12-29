@@ -918,6 +918,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.domain_event':row=>row.event_type==='access-configuration.api-builder-administrators-granted'?['id','occurred_at','hash']:[],
     'public.notification_event_processing':row=>apiBuilderEvents.has(String(row.event_id))?['event_id']:[],
     'public.access_configuration':()=>['revision','updated_at'],
+    // 11060 (86f2a191) starts the order of an account that has nothing to convert, stamped with the time it ran.
+    'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];
