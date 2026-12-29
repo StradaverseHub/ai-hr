@@ -1,7 +1,7 @@
 # The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026
 
 Reserve `11060_leave_workflow_order`, journal index `14460`, timestamp `1795495011060`, SQL SHA-256
-`ec9537db4b02bcea538ce842e784863d3548bf8c8d530319055b6e18b487eb53`. PROVISIONAL: allocated by the release
+`9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481`. PROVISIONAL: allocated by the release
 coordinator on 29 December 2026. Built on `10920_leave_approval_levels_together` (index `14320`). `10930` to `10950` belong to
 release batch 50, `10960` to `11040` to two draft pull requests and `11050` to another item, so the gap below it is expected. A
 lower number arriving after a higher one is applied would be silently skipped, so nothing below 11060 may be installed after it. It

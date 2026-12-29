@@ -203,9 +203,7 @@ BEGIN
 END;
 $source_guard$;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION app.leave_submission_approvers(uuid,uuid[]); the form then says that the approvers cannot be shown
--- and an application can still be submitted.
-CREATE FUNCTION app.leave_submission_approvers(p_subject uuid,p_approvers uuid[])
+CREATE OR REPLACE FUNCTION app.leave_submission_approvers(p_subject uuid,p_approvers uuid[])
 RETURNS TABLE(employment_id uuid,full_name text,employee_code text,position_title text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 #variable_conflict use_column

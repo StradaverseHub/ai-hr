@@ -1090,7 +1090,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10890_attendance_payroll_deduction':'edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42',
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '10920_leave_approval_levels_together':'09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a',
- '11060_leave_workflow_order':'ec9537db4b02bcea538ce842e784863d3548bf8c8d530319055b6e18b487eb53',
+ '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
