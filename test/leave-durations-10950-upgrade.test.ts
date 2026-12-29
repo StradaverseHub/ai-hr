@@ -291,7 +291,7 @@ it('gives every leave type the minimum that stands for its durations, and change
     const asApp = <T,>(work: (tx: Tx) => Promise<T>) => db.withTenant(g.session, async (tx) => { await tx.execute(sql`set local role ai_hr_app`); return work(tx); });
     for (const durations of [null, ['half_day_am'], HALVES, EVERY]) {
       const [row] = await asApp(async (tx) => {
-        const [created] = await tx.execute<{ id: string }>(sql`insert into leave_type (tenant_id, code, name, paid) values (${tenant}::uuid, ${`NEW_${randomUUID().slice(0, 8)}`}, 'Fictional New Leave', true) returning id`);
+        const [created] = await tx.execute<{ id: string }>(sql`insert into leave_type (tenant_id, code, name, paid) values (${tenant}::uuid, ${`NEW_${randomUUID().slice(0, 8).toUpperCase()}`}, 'Fictional New Leave', true) returning id`);
         return tx.execute<{ value: Row }>(sql`update leave_type t set durations = ${durations && JSON.stringify(durations)}::text::jsonb where id = ${created!.id}::uuid returning to_jsonb(t) as value`);
       });
       expect(row!.value.min_days_per_application, JSON.stringify(durations)).toBeNull();

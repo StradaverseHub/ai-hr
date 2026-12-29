@@ -297,7 +297,7 @@ describe('54667f1a · D4 and D8: a new leave type', () => {
 
   it('takes full days only, and two applications on the same dates', async () => {
     const id = (await createLeaveType(f.hr, { category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
-    await updateLeaveType(f.hr, { id, name: 'Fictional New Leave', allowNegativeBalance: true, maxNegativeBalance: 5 });
+    await updateLeaveType(f.hr, { id, name: 'Fictional New Leave', allowNegativeBalance: true, maxNegativeBalance: 20 });
     const applications = () => owner.db.select({ days: schema.leaveRequest.days, duration: schema.leaveRequest.durationType }).from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, id));
     for (const part of [{ durationType: 'half_day_am' }, { durationType: 'half_day_pm' }, { durationType: 'hourly', fromTime: '09:00', toTime: '11:00' }] as const) {
       await expect(f.apply(f.nurul, 0, { leaveTypeId: id, endDate: MON, ...part }), part.durationType).rejects.toBeInstanceOf(LeaveDurationNotAllowedError);
