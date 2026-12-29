@@ -55,8 +55,8 @@ const places = (page: Page) => page.evaluate(() => {
   note('list card', document.querySelectorAll('[data-testid="leave-history-tab"] > [data-ui-card]')[1]!, false);
   return out;
 });
-/** How far the page and the list slide sideways, how many View Details links are not whole inside the list's card and the window, and
- *  how many of them lie over the words before them. */
+/** How far the page and the list slide sideways, how many View Details links are not whole inside the list's card and the window,
+ *  how many of them lie over the words before them, and how many references are broken into two lines. */
 const cutOff = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, doc = document.documentElement, table = main.querySelector('[data-testid="leave-history-tab"] table')!;
   const card = table.closest('[data-ui-card]')!.getBoundingClientRect(), all = [...main.querySelectorAll<HTMLElement>('[data-testid="leave-history-details-link"]')];
@@ -66,10 +66,12 @@ const cutOff = (page: Page) => page.evaluate(() => {
     words.selectNodeContents(cell.previousElementSibling!);
     return getComputedStyle(cell).position === 'sticky' && [...words.getClientRects()].some((box) => box.right > cell.getBoundingClientRect().left + 1);
   };
+  const twoLines = (el: HTMLElement) => { const words = document.createRange(); words.selectNodeContents(el); return new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size > 1; };
   return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), list: Math.max(0, table.parentElement!.scrollWidth - table.parentElement!.clientWidth),
-    beyond: all.filter((l) => !inside(l)).length, covering: all.filter(covers).length };
+    beyond: all.filter((l) => !inside(l)).length, covering: all.filter(covers).length,
+    broken: [...main.querySelectorAll<HTMLElement>('[data-testid="leave-history-reference"]')].filter(twoLines).length };
 });
-const NOTHING = { page: 0, main: 0, list: 0, beyond: 0, covering: 0 };
+const NOTHING = { page: 0, main: 0, list: 0, beyond: 0, covering: 0, broken: 0 };
 /** The panel stands in the window, does not slide sideways, and nothing in it is wider than its own place. */
 const panelFits = (page: Page) => dialog(page).evaluate((el) => {
   const box = el.getBoundingClientRect();

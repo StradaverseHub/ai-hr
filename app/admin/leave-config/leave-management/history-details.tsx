@@ -136,12 +136,13 @@ async function BalanceSection({ balance, words, retryHref }: { balance: Applicat
     ? t(balance.period.ended ? 'balanceAsAt' : 'balanceAsOf', { type, year: yearOf(balance.period), date: spacedDate(balance.period.asOf) })
     : balance.kind === 'notStarted' ? t('balanceYear', { type, year: yearOf(balance.period) }) : type;
 
+  const said = 'rounded-md bg-muted/60 px-3 py-2 text-sm';
   const body = () => {
     if (balance.kind === 'failed') return <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm"><span>{t('balanceFailed')}</span><Link href={retryHref} scroll={false} className="text-primary underline underline-offset-4">{tw('retry')}</Link></div>;
-    if (balance.kind === 'none') return <p className="text-sm">{t('balanceNone')}</p>;
-    if (balance.kind === 'notStarted') return <p className="text-sm">{t('balanceNotStarted', { year: yearOf(balance.period) })}</p>;
-    if (balance.kind === 'beforeJoining') return <p className="text-sm">{t('balanceBeforeJoining')}</p>;
-    if (balance.kind === 'shared') return <p className="text-sm">{t('balanceShared', { pool: balance.pool, available: words.amount({ unit: balance.unit, amount: balance.available }) })}</p>;
+    if (balance.kind === 'none') return <p className={said}>{t('balanceNone')}</p>;
+    if (balance.kind === 'notStarted') return <p className={said}>{t('balanceNotStarted', { year: yearOf(balance.period) })}</p>;
+    if (balance.kind === 'beforeJoining') return <p className={said}>{t('balanceBeforeJoining')}</p>;
+    if (balance.kind === 'shared') return <p className={said}>{t('balanceShared', { pool: balance.pool, available: words.amount({ unit: balance.unit, amount: balance.available }) })}</p>;
     const { row } = balance;
     const figures: { key: string; label: string; value: string; note?: string; strong?: boolean; alarm?: boolean }[] = [
       { key: 'fullEntitlement', label: tw('colAnnualEntitlement'), value: formatDays(row.fullEntitlement) },
@@ -227,7 +228,7 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
                   {lineOf(e.decided.outcome === 'closed' ? personOf(e.decided.who, e.decided.automatic) : tLeave(e.decided.outcome === 'approved' ? 'myLeave.approvedBy' : 'myLeave.rejectedBy', { name: personOf(e.decided.who, e.decided.automatic) }), e.decided.at)}
                 </p>
               )}
-              {note && <p className="whitespace-pre-line rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-part="remark" data-recorded={e.remark ? 'true' : 'false'}>{note}</p>}
+              {note && <p className={cn('whitespace-pre-line rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]', !e.remark && 'text-muted-foreground')} data-part="remark" data-recorded={e.remark ? 'true' : 'false'}>{note}</p>}
               {e.rejectedDates.length > 0 && (
                 <div className="rounded-md bg-muted/60 px-3 py-2 text-sm" data-part="rejected-dates">
                   <p className="text-xs text-muted-foreground">{t('rejectedDates')}</p>

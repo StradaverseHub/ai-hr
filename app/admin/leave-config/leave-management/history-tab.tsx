@@ -99,7 +99,8 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
                         {note && <span className="block text-xs tabular-nums text-muted-foreground" data-testid="leave-history-taken" data-taken={note.kind}>{takenText(note)}</span>}
                       </StackedTd>
                       <StackedTd label={t('colAppliedOn')}><span className={tableDateCls}>{spacedDate(line.appliedOn)}</span></StackedTd>
-                      <StackedTd label={t('colReference')}><span className="font-mono text-xs [overflow-wrap:anywhere]" data-testid="leave-history-reference">{line.reference}</span></StackedTd>
+                      {/* Our own references stay on one line; a long one from an import may still break. */}
+                      <StackedTd label={t('colReference')}><span className="inline-block min-w-[10ch] font-mono text-xs [overflow-wrap:anywhere]" data-testid="leave-history-reference">{line.reference}</span></StackedTd>
                       <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /></StackedTd>
                       <StackedTd label={t('colRemarks')}>
                         {line.hasRemark
