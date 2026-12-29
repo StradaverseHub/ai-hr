@@ -599,7 +599,7 @@ function terminationsRowsTx(tx:Tx,scopeIds:string[]|undefined,p:PeriodReportInpu
 /** Complete export, in the order of the page: people of one date by name. The page API below never limits this source. */
 export function terminations(ctx:SessionContext,scopeIds:string[]|undefined,p:PeriodReportInput):Promise<TerminationRow[]>{
   return withTenant(ctx,async tx=>{
-    const rows=await terminationsRowsTx(tx,scopeIds,p).orderBy(desc(employment.terminatedOn),person.fullName,employment.id,datedAssignment.id);
+    const rows=await terminationsRowsTx(tx,scopeIds,p).orderBy(desc(employment.terminatedOn),person.fullName,employment.id,sql`${sql.identifier('assignment_id')}`);
     return rows.map(({employmentId,assignmentId,...row})=>row);
   });
 }
