@@ -6,6 +6,8 @@ import { moduleTabs,stageOrder } from '@/packs/performance/onehr/journey-tabs-mo
 import { JourneyTabs } from '../journey/journey-tabs';
 import { JourneyList } from '../journey/journey-list';
 import { JourneyViews } from '../journey/journey-views';
+import { listGroups } from '@/packs/performance/onehr/journey-list-model';
+import { TODO_SLOT } from './workspace-rail';
 import { ItemNavigator } from './item-navigator';
 import { PersonalRecord } from './personal-record';
 import { RecordDrawer } from './record-drawer';
@@ -99,11 +101,11 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{own&&<div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">{recordTools}</div>}{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
-    <JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/>
+    <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>
     <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||journeyWidget!==widget?<JourneySteps/>:undefined}/>
    </div>
    {own?<CompetencyJourneyView key={own.reviewId} {...own} switcher={partSwitcher}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
-    <WorkspaceRail label={t('workspace.navigator')}>{rail}</WorkspaceRail>
+    <WorkspaceRail beside label={t('workspace.toDo')} count={navigation.length>0?navigatorItems.filter(n=>!n.done&&!['assessment-overall-remark','assessment-submit-results'].includes(n.id)).length:listGroups(cards).turn.length}>{rail}</WorkspaceRail>
     <main className="min-w-0 rounded-lg border border-border bg-card lg:overflow-hidden">
      {partHeader}
      {conversation&&(review||feedback||calibration)?<ReviewConversation key={`${s.tenantId}.${s.userId}.${feedback?.requestId??review?.reviewId??calibration?.session.id}.${conversationStage}.${selected?.axis??''}`} reviewId={feedback?.reviewId??review?.reviewId??calibration!.session.id} contextId={feedback?.requestId??calibration?.session.id} axis={selected?.axis} stage={conversationStage} initial={conversation} aiEnabled={conversationAiEnabled} labels={conversationLabels}>{journeyWidget}</ReviewConversation>:journeyWidget}

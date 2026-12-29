@@ -8,8 +8,8 @@ import { journeyMove } from './journey-move';
 import { partTip, TAB_TEXT, teamWords } from './journey-text';
 
 const ICONS: Record<WorkspaceModule, LucideIcon> = { pm: Target, tm: Users, idp: TrendingUp, cal: SlidersHorizontal };
-const box = 'flex min-h-11 items-center rounded-lg border text-sm';
-const active = 'min-w-0 flex-1 flex-wrap border-primary bg-card px-3 shadow-md', idle = 'border-border bg-muted px-3';
+const box = 'flex min-h-11 items-center whitespace-nowrap rounded-lg border text-sm';
+const active = 'flex-none border-primary bg-card px-3 shadow-md lg:min-w-0 lg:flex-1 lg:flex-wrap', idle = 'border-border bg-muted px-3';
 const tick = 'flex size-[1.125rem] flex-none items-center justify-center rounded-full bg-emerald-700 text-[max(10px,0.625rem)] font-bold text-white';
 
 export type JourneyTabsProps = {
@@ -35,9 +35,10 @@ function Part({ part, here, href, to }: { part: TabPart; here: boolean; href: st
 }
 
 /** One tab a module: the one on screen spelled out with its steps on the right, the others an icon and a short code.
+ * On a phone the tabs are one line that scrolls sideways.
  * Talent Management with both of its parts is a group, and each part is the tab. */
 export function JourneyTabs({ tabs, module, stage, department, names, href, steps }: JourneyTabsProps) {
-  return <nav aria-label={TAB_TEXT.parts} className="flex flex-wrap gap-2">{tabs.map((tab) => {
+  return <nav aria-label={TAB_TEXT.parts} className="flex min-w-0 gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">{tabs.map((tab) => {
     const here = tab.module === module, dept = tab.module === 'cal' && department, Icon = dept ? ClipboardCheck : ICONS[tab.module];
     const code = dept ? 'DR' : tab.module.toUpperCase(), full = names[tab.module];
     if (tab.locked) return <span key={tab.module} aria-disabled="true" title={`${full} — ${TAB_TEXT.locked}`} className={`${box} ${idle} gap-2 text-muted-foreground opacity-70`}><Icon size={16} aria-hidden /><b>{code}</b><Lock size={14} aria-hidden /></span>;
