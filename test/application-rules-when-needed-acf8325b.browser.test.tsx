@@ -96,8 +96,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
     </NextIntlClientProvider>,
   );
   await document.fonts.ready;
-  act(() => { for (const fold of body().querySelectorAll('details')) fold.open = true; });
-  await settle();
+  await unfold();
 }
 afterEach(async () => {
   cleanup();
@@ -108,6 +107,7 @@ afterEach(async () => {
 });
 
 const body = () => screen.getByTestId('leave-type-scroll-body');
+const unfold = async () => { act(() => { for (const fold of body().querySelectorAll('details')) fold.open = true; }); await settle(); };
 const main = () => screen.getByTestId('main');
 /** What scrolls: the part with the cards, and on a phone the page. */
 const scroller = () => (window.innerWidth < 640 ? main() : body());
@@ -308,6 +308,14 @@ describe('acf8325b · nothing moves while HR works in the settings', () => {
     await press(button(admin.save));
     await waitFor(() => expect(within(maximum.closest('form')!).getByText('Fictional refusal of the two figures.')).toBeTruthy());
     await settle();
+    // Where the card is longer than the screen, the page scrolls to bring it into view, as every refused card (10581fd1). Scrolled back,
+    // nothing on it has moved.
+    if (width !== 1440) {
+      const [inside, outside] = still.scrolled as [number, number];
+      Object.assign(body(), { scrollTop: inside });
+      Object.assign(main(), { scrollTop: outside });
+      await settle();
+    }
     expect(moved(start, places(), maximum.closest('form')!.getBoundingClientRect().bottom - 60), 'refused by the server').toEqual([]);
     expect(frame(), 'refused by the server').toEqual(still);
 
@@ -315,6 +323,8 @@ describe('acf8325b · nothing moves while HR works in the settings', () => {
     await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: admin.discardChanges }));
     expect(field('maxConsecutiveDays').value).toBe('14.00');
     expect(frame(), 'discarded').toEqual(still);
+    // The tab is drawn afresh, its rules folded, as before this change.
+    await unfold();
     expect([...places().values()].map((b) => b.join(' ')), 'discarded: drawn again at the same places').toEqual([...start.values()].map((b) => b.join(' ')));
   }, 60_000);
 });
