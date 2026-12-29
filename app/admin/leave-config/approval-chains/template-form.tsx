@@ -227,12 +227,14 @@ export function ApprovalTemplateForm({
             <FormSection id="template-details" number={number('template-details')} title={labels.details} help={labels.detailsHelp}>
               <div className={ordered ? 'grid items-start gap-4 sm:grid-cols-2' : undefined}>
                 {ordered && (
-                  <label className="block">
-                    <span className={typeLabelCls}>{ordered.labels.code}<span aria-hidden="true"> *</span></span>
-                    <input name="code" required maxLength={LEAVE_WORKFLOW_CODE_MAX} autoComplete="off" spellCheck={false} className={inputCls} value={form.code}
-                      aria-invalid={!codeFits || undefined} aria-describedby="template-code-help" onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
-                    <span id="template-code-help" className={`mt-1 block ${codeFits || !form.code.trim() ? typeHelpCls : 'text-xs text-destructive'}`}>{codeFits || !form.code.trim() ? ordered.labels.codeHelp : ordered.labels.codeWrong}</span>
-                  </label>
+                  <div>
+                    <label className="block">
+                      <span className={typeLabelCls}>{ordered.labels.code}<span aria-hidden="true"> *</span></span>
+                      <input name="code" required maxLength={LEAVE_WORKFLOW_CODE_MAX} autoComplete="off" spellCheck={false} className={inputCls} value={form.code}
+                        aria-invalid={!codeFits || undefined} aria-describedby="template-code-help" onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
+                    </label>
+                    <p id="template-code-help" className={`mt-1 ${codeFits || !form.code.trim() ? typeHelpCls : 'text-xs text-destructive'}`}>{codeFits || !form.code.trim() ? ordered.labels.codeHelp : ordered.labels.codeWrong}</p>
+                  </div>
                 )}
                 <label className="block">
                   <span className={typeLabelCls}>{labels.name}{ordered && <span aria-hidden="true"> *</span>}</span>
