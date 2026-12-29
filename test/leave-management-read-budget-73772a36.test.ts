@@ -105,7 +105,7 @@ beforeAll(async()=>{
   request(`${thisYear-1}-12-01`,`${thisYear-1}-12-03`,'approved')]).returning({id:schema.leaveRequest.id,startDate:schema.leaveRequest.startDate});
  leave=requests.find(r=>r.startDate===`${thisYear}-01-01`)!.id;
  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:s1,leaveTypeId:b.annualLeaveTypeId,entryType:'debit',days:'-3',effectiveOn:`${thisYear}-01-01`,sourceRequestId:leave});
- await owner.db.insert(schema.leaveApprovalStep).values({tenantId:b.tenantId,leaveRequestId:leave,subjectEmploymentId:s1,stepIndex:0,approverKind:'hr',status:'approved',decidedAt:new Date(`${thisYear-1}-11-20T02:00:00Z`)});
+ await owner.db.insert(schema.leaveApprovalStep).values({tenantId:b.tenantId,leaveRequestId:leave,subjectEmploymentId:s1,stepIndex:0,approverKind:'hr_admin',status:'approved',decidedAt:new Date(`${thisYear-1}-11-20T02:00:00Z`)});
 },600_000);
 afterAll(async()=>{console.log('LEAVE_MANAGEMENT_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
