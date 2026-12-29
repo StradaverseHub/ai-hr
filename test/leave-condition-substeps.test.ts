@@ -262,8 +262,12 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     expect(box).toContain('rounded-lg border border-border p-4');
     // …and the form inside it carries only spacing, so the fields keep the box's full width.
     const boxed = [...rules.matchAll(/<PolicyBox [^\n]*>\s*<TabCardForm kind="type" action=\{updateTypeAction\} className="([^"]+)">/g)].map((m) => m[1]);
-    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(2);
-    for (const cls of boxed) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
+    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(1);
+    // acf8325b — the forms of Application Fields and Cancel Approved Leave are in a file of their own, inside the folded sections.
+    const fields = readFileSync(resolve(here, '../app/admin/leave-config/types/application-fields.tsx'), 'utf8');
+    const folded = [...fields.matchAll(/<TabCardForm kind="type" action=\{action\}[^>]* className="([^"]+)">/g)].map((m) => m[1]);
+    expect(folded, 'the attachment, its document rules, and the cancellation').toHaveLength(3);
+    for (const cls of [...boxed, ...folded]) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);
   });
@@ -289,7 +293,7 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     const limits = readFileSync(resolve(here, '../app/admin/leave-config/types/application-limits.tsx'), 'utf8');
     expect(rules.match(/<ApplicationLimitsForm$/gm)).toHaveLength(1);
     expect(rules.indexOf('<ApplicationLimitsForm')).toBeLessThan(rules.indexOf('name="minAdvance"'));
-    expect(limits.match(/<TabCardForm /g)).toHaveLength(1);
+    expect(limits.match(/<TabCardForm$/gm)).toHaveLength(1);
     // acf8325b — Application Fields and then Cancel Approved Leave, each drawn once, after every other rule.
     const fields = readFileSync(resolve(here, '../app/admin/leave-config/types/application-fields.tsx'), 'utf8');
     const drawnAt = ['<ApplicationFields', '<CancelApprovedLeaveForm'].map((component) => {

@@ -192,7 +192,7 @@ const APPLICATION_CARDS = [
 const cardOf = (form: HTMLFormElement) =>
   [...POLICY_CARDS, ...APPLICATION_CARDS].find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`))
   ?? (form.querySelector('input[type="radio"][name="leaveReasonSetting"]') ? 'reason' : undefined);
-const APPLICATION_FORMS = [...APPLICATION_CARDS.slice(0, 7), 'reason', ...APPLICATION_CARDS.slice(7)];
+const APPLICATION_FORMS = [...APPLICATION_CARDS.slice(0, 8), 'reason', ...APPLICATION_CARDS.slice(8)];
 /** 54667f1a — the two maximums share the form of the minimum, each with its marker. */
 const WITH_THE_MINIMUM = ['minDaysDurations', 'maxConsecutive', 'applicationLimits'] as const;
 /** 54667f1a — what no page posts any more: a save that still does is refused (test/leave-policy-removed-cards-54667f1a.test.ts). */

@@ -171,13 +171,15 @@ describe('acf8325b · what is shown', () => {
     cleanup();
     const off = mountRules(ruleType(BASES.off));
     await switchOn(user, off.container, choice);
+    const opened = valuesOf(off.container, choice);
     await doStep(user, off.container, CHOICES[choice].type);
+    expect(valuesOf(off.container, choice)).not.toEqual(opened);
     await discard(user);
     expect(shownIn(off.container)).toEqual([]);
     await nothingToSave();
     // And opened again, there is nothing of what was typed.
     await switchOn(user, off.container, choice);
-    for (const value of CHOICES[choice].typed) if (typeof value === 'string' && value.length > 1 && !value.includes('_')) expect(valuesOf(off.container, choice)).not.toContain(value);
+    expect(valuesOf(off.container, choice)).toEqual(opened);
   });
 
   it('saved and opened again: what is stored, not what was typed before the choice was switched off', async () => {

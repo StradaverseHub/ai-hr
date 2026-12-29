@@ -101,15 +101,15 @@ async function stored() {
 }
 const lastEvent = async () => (await owner.db.select({ at: max(schema.domainEvent.sequence) }).from(schema.domainEvent))[0]!.at ?? 0;
 type Payload = { before?: Record<string, unknown>; after?: Record<string, unknown> };
-/** The events of the leave type since then, and what they say together. */
+/** The events of the leave type since then, and the changes they tell together. */
 async function eventsSince(at: number) {
   const rows = await owner.db.select({ type: schema.domainEvent.eventType, payload: schema.domainEvent.payload }).from(schema.domainEvent)
     .where(and(eq(schema.domainEvent.aggregateId, ID), gt(schema.domainEvent.sequence, at))).orderBy(asc(schema.domainEvent.sequence));
   const payloads = rows.map((row) => row.payload as Payload);
-  return {
-    types: rows.map((row) => row.type),
-    says: { before: Object.assign({}, ...[...payloads].reverse().map((p) => p.before ?? {})) as Record<string, unknown>, after: Object.assign({}, ...payloads.map((p) => p.after ?? {})) as Record<string, unknown> },
-  };
+  const before = Object.assign({}, ...[...payloads].reverse().map((p) => p.before ?? {})) as Record<string, unknown>, after = Object.assign({}, ...payloads.map((p) => p.after ?? {})) as Record<string, unknown>;
+  // An event also lists what its card asked for and left as it was; that is not a change.
+  const changes = Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])].sort().filter((name) => JSON.stringify(before[name]) !== JSON.stringify(after[name])).map((name) => [name, { from: before[name], to: after[name] }]));
+  return { types: rows.map((row) => row.type), changes };
 }
 const save = (sent: Sent) => saveLeaveTypeTabAction({ leaveTypeId: ID, tab: 'application', cards: sent as LeaveTypeTabCard[] });
 async function saved(row: Row, sent: Sent) {
@@ -133,7 +133,8 @@ describe('acf8325b · the page before the change and the page now store the same
     const now = await saved(rowOf(c), sent);
     expect(now.before, 'the same start').toEqual(then.before);
     expect(now.after).toEqual(then.after);
-    expect(now.events.says, 'the audit says the same change').toEqual(then.events.says);
+    expect(now.events.changes, 'the audit tells the same change').toEqual(then.events.changes);
+    if (changedIn(now).length > 0) expect(Object.keys(now.events.changes).length, 'and does tell it').toBeGreaterThan(0);
     expect(now.events.types).toEqual(sent.map(() => 'leave-type.updated'));
     // One card more only where the attachment and the reason were changed together.
     expect(now.events.types.length - then.events.types.length).toBe(name === 'attachment and reason' || name === 'everything off' ? 1 : 0);
@@ -168,7 +169,7 @@ describe('acf8325b · a setting that is not shown is neither cleared nor written
     const result = await after('attachment optional');
     expect(changedIn(result)).toEqual(['requires_document']);
     expect(result.events.types).toHaveLength(1);
-    expect(result.events.says.after.requiresDocument).toBe(false);
+    expect(result.events.changes).toEqual({ requiresDocument: { from: true, to: false } });
   });
 
   it('cancellation off keeps its three settings; no apply message removes the text and leaves the other', async () => {

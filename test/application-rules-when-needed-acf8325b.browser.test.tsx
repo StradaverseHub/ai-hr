@@ -377,15 +377,13 @@ describe('acf8325b · pictures', () => {
     expect(runsOver()).toEqual([]);
     // One browser prints them.
     if (server.browser !== 'chromium') return;
-    const s = scroller(), step = s.clientHeight - 60;
-    for (let i = 0; i < 6; i++) {
-      s.scrollTop = i * step;
-      await settle();
-      const name = `acf8325b-${state}-${width}-${locale}-${theme}${dark ? '-dark' : ''}-${i + 1}`;
-      const image = await page.screenshot({ element: main(), path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-      expect(image.base64.length).toBeGreaterThan(5_000);
-      console.info('APPLICATION_RULES ' + JSON.stringify({ name, png: image.base64 }));
-      if (s.scrollTop + s.clientHeight >= s.scrollHeight - 1) break;
-    }
+    // A window as high as the page, so that one picture holds all of it.
+    await page.viewport(width, HEIGHT[width] + scroller().scrollHeight - scroller().clientHeight);
+    await settle();
+    expect(scroller().scrollHeight - scroller().clientHeight, 'the whole page is in the picture').toBeLessThanOrEqual(1);
+    const name = `acf8325b-${state}-${width}-${locale}-${theme}${dark ? '-dark' : ''}`;
+    const image = await page.screenshot({ element: main(), path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
+    expect(image.base64.length).toBeGreaterThan(5_000);
+    console.info('APPLICATION_RULES ' + JSON.stringify({ name, png: image.base64 }));
   }, 60_000);
 });
