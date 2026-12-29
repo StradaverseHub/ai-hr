@@ -1,0 +1,31 @@
+{
+  "about": "Invented people for the side-by-side walks: the same set loads into a scratch OneHR copy and into local ai-hr.",
+  "businessGroups": [
+    { "name": "Fictional North Group", "units": ["Fictional Unit A Sdn Bhd"] },
+    { "name": "Fictional South Group", "units": ["Fictional Unit B Sdn Bhd"] }
+  ],
+  "people": [
+    { "code": "FX001", "name": "Aina Sample", "unit": "Fictional Unit A Sdn Bhd", "department": "Fictional Works", "grade": "12", "manager": "FX002", "hod": "FX003" },
+    { "code": "FX002", "name": "Ben Sample", "unit": "Fictional Unit A Sdn Bhd", "department": "Fictional Works", "grade": "15", "manager": "FX003", "hod": "FX003" },
+    { "code": "FX003", "name": "Chen Sample", "unit": "Fictional Unit A Sdn Bhd", "department": "Fictional Works", "grade": "18", "manager": "FX004", "hod": null },
+    { "code": "FX004", "name": "Dana Sample", "unit": "Fictional Unit A Sdn Bhd", "department": "Fictional Office", "grade": "22", "manager": "FX005", "hod": null },
+    { "code": "FX005", "name": "Elis Sample", "unit": "Fictional North Group", "department": "Fictional Office", "grade": "23", "manager": "FX006", "hod": null },
+    { "code": "FX006", "name": "Farid Sample", "unit": "Fictional North Group", "department": "Fictional Office", "grade": "24", "manager": null, "hod": null },
+    { "code": "fx007", "name": "Gita Sample", "unit": "Fictional Unit A Sdn Bhd", "department": "Fictional Office", "grade": "16", "manager": "FX004", "hod": "FX004" },
+    { "code": "100201", "name": "Hana Sample", "unit": "Fictional Unit B Sdn Bhd", "department": "Fictional Stores", "grade": "12", "manager": "100202", "hod": "100202" },
+    { "code": "100202", "name": "Ivan Sample", "unit": "Fictional Unit B Sdn Bhd", "department": "Fictional Stores", "grade": "17", "manager": "100203", "hod": null },
+    { "code": "100203", "name": "Jaya Sample", "unit": "Fictional Unit B Sdn Bhd", "department": "Fictional Office", "grade": "21", "manager": null, "hod": null }
+  ],
+  "buCeos": [
+    { "unit": "Fictional Unit A Sdn Bhd", "code": "FX004" },
+    { "unit": "Fictional Unit B Sdn Bhd", "code": "100203" }
+  ],
+  "bgCeos": [{ "group": "Fictional North Group", "code": "FX005" }],
+  "calibrationGroups": [{ "name": "Fictional Leaders Panel", "chief": "FX006", "members": ["FX004", "100203"] }],
+  "buCalibrators": [{ "unit": "Fictional Unit A Sdn Bhd", "name": "Fictional Calibration A", "code": "fx007" }],
+  "admins": [
+    { "code": "FX002", "scope": "unit", "unit": "Fictional Unit A Sdn Bhd" },
+    { "code": "fx007", "scope": "group", "unit": "Fictional North Group" },
+    { "code": "FX006", "scope": "tenant", "unit": null }
+  ]
+}
