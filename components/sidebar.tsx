@@ -38,6 +38,7 @@ import { usePublishNavIndex, type NavIndexEntry } from '@/components/nav-index-c
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {isSecurityDestination} from '@/lib/security-center-navigation';
 import { openCommandBar } from '@/lib/command-bar-events';
+import { LEAVE_CONFIGURATION_RAIL_COOKIE, isLeaveConfigurationPath } from '@/lib/leave-configuration-tabs';
 import { V9_SHARED_NAVIGATION } from '@/lib/lifecycle-v9-navigation';
 import { NavigationSubmenus, submenuHeading } from '@/components/navigation-submenus';
 
@@ -49,7 +50,8 @@ const REVIEW_WORKSPACE_PATH = '/performance/workspace';
 
 /** Detached rail that floats on the canvas. Collapses to an icon-only strip; expands
  *  to icon + label. The choice persists via the `rail_collapsed` cookie (read SSR-side
- *  in the layout, so there's no flash and no hydration mismatch). Modules with sub-items
+ *  in the layout, so there's no flash and no hydration mismatch). 10581fd1: Leave Configuration remembers its own
+ *  choice in a second cookie, and opens as icons until somebody widens it there. Modules with sub-items
  *  (fdc20776) open a flyout panel BESIDE the rail instead of expanding in place, so the
  *  rail keeps a constant height however many sub-items exist. */
 export function Sidebar({
@@ -96,6 +98,7 @@ export function Sidebar({
   myPayrollSubmissionAccess,
   canConfigurePeopleGeneral = false,
   defaultCollapsed,
+  defaultLeaveConfigurationCollapsed = true,
   viewerName = null,
   viewerCode = null,
 }: ShellNavigationFacts & {
@@ -110,6 +113,8 @@ export function Sidebar({
   onboardingJoinerCount?:number;
   onboardingChecklistCount?:number;
   defaultCollapsed: boolean;
+  /** 10581fd1 — the same choice for Leave Configuration's pages, from its own cookie. Not set yet: icons only. */
+  defaultLeaveConfigurationCollapsed?: boolean;
   /** r398 — the Monolith rail's user line (README §3). Display only; Classic does not render it. */
   viewerName?: string | null;
   viewerCode?: string | null;
@@ -135,7 +140,12 @@ export function Sidebar({
   // nav.appName, which does not exist — and a MISSING_MESSAGE passes tsc, the suite and `next build`
   // alike, so nothing would have told us until the screen rendered.
   const tCommon = useTranslations('common');
-  const [collapsedPref, setCollapsed] = useState(defaultCollapsed);
+  // 10581fd1 — two choices, one for Leave Configuration and one for every other page; the page on screen picks which is read
+  // and which the button changes. Both arrive from the server, so a page is drawn at its width from the first paint.
+  const [collapsedElsewhere, setCollapsedElsewhere] = useState(defaultCollapsed);
+  const [collapsedOnLeaveConfiguration, setCollapsedOnLeaveConfiguration] = useState(defaultLeaveConfigurationCollapsed);
+  const onLeaveConfiguration = isLeaveConfigurationPath(pathname);
+  const collapsedPref = onLeaveConfiguration ? collapsedOnLeaveConfiguration : collapsedElsewhere;
   // r398 — Monolith's rail is always open on desktop (README §3: "the boards assume the rail is always open
   // on desktop"), so it offers no collapse and ignores the preference. Classic reads it exactly as before;
   // the `rail_collapsed` cookie is neither read differently nor written by Monolith.
@@ -385,12 +395,11 @@ export function Sidebar({
     .filter((c) => isRowActive(c))
     .sort((a, b) => b.href.split('?')[0].length - a.href.split('?')[0].length)[0]?.href;
 
-  const toggle = () =>
-    setCollapsed((c) => {
-      const next = !c;
-      document.cookie = `rail_collapsed=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
-      return next;
-    });
+  const toggle = () => {
+    const next = !collapsedPref;
+    (onLeaveConfiguration ? setCollapsedOnLeaveConfiguration : setCollapsedElsewhere)(next);
+    document.cookie = `${onLeaveConfiguration ? LEAVE_CONFIGURATION_RAIL_COOKIE : 'rail_collapsed'}=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   const rowBase =
     'group flex items-center rounded-2xl transition duration-150 ease-snappy active:scale-[0.98]';

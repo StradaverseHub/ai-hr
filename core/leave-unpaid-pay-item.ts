@@ -1,20 +1,22 @@
 /**
  * THE PAYROLL IMPACT TAB'S PAY ITEMS — which pay item HR names for a leave type's leave in payroll, and the one writer of
- * that choice (a32e894e Stage 3; d5444f97 added the three for a resignation).
+ * that choice (a32e894e Stage 3; d5444f97 added those for a resignation and for a negative balance).
  *
  *   · Unpaid Leave: a deduction item. Payslips and reports show the unpaid-leave deduction under its code and name.
- *   · When an employee resigns, on Annual Leave only: Leave Encashment (an earning item, for unused days), Overtaken Leave (a
- *     deduction item, for days taken beyond what was earned; stored, not used yet) and Negative Leave (a deduction item, for a
- *     balance below zero). "Leavers this period" on a draft payroll shows the encashment or the negative one beside a leaver.
+ *   · When an employee resigns, on Annual Leave only: Leave Encashment (an earning item, for days earned but not taken) and
+ *     Overtaken Leave (a deduction item, for days taken beyond what was earned). "Leavers this period" on a draft payroll
+ *     shows the one that fits beside each leaver.
+ *   · Negative Leave: a deduction item for a balance that drops below zero, on a leave type that allows a negative balance.
+ *     Saved and shown; payroll does not use it yet.
  *
  * NAMES, NEVER RULES. The unpaid-leave deduction is worked out exactly as it was (core/payroll.ts: the same days, the same
  * divisor, the same amount, taken BEFORE EPF, SOCSO, EIS and PCB); naming an item only decides the code and name its share
  * prints under (core/payslip-absence-lines.ts `unpaidLeaveRows`), and the history export's column. The leaver list's days and
- * suggested amount do not depend on the three either, and payroll adds no line by itself. A pay item's own statutory flags are
+ * suggested amount do not depend on the others either, and payroll adds no line by itself. A pay item's own statutory flags are
  * not applied to any of these amounts.
  *
- * WHAT IS REQUIRED. A leave type marked as unpaid needs its pay item (D2), and the three for a resignation are chosen together
- * (D3). The same item may be chosen for two of them; the system never does that by itself (D4).
+ * WHAT IS REQUIRED. A leave type marked as unpaid needs its pay item, and the two for a resignation are chosen together.
+ * Negative Leave is optional. The same item may be chosen for two uses; the system never does that by itself.
  *
  * WHO. The Leave Configuration actions' `requireAdmin()`, the same gate as every other leave type setting, plus the tables'
  * own row security: leave_type and pay_component are tenant-scoped, so an id from another tenant is simply not found.
@@ -26,15 +28,16 @@ import { leaveType, payComponent } from '../db/schema';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { annualLeaveTypeIdTx } from './leave-encashment';
+import { leaveTypeAllowsNegativeBalance } from '../lib/leave-entitlement-type';
 import { BASIC_PAY_CODE, isStatutoryComponent } from '../packs/payroll/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The three pay items of a resignation, in the order the screen shows them. */
-export const RESIGNATION_PAY_ITEMS = ['encashment', 'overtaken', 'negative'] as const;
+/** The two pay items of a resignation, in the order the screen shows them. */
+export const RESIGNATION_PAY_ITEMS = ['encashment', 'overtaken'] as const;
 export type ResignationPayItem = (typeof RESIGNATION_PAY_ITEMS)[number];
 /** What a pay item is named for. */
-export type LeavePayItemUse = 'unpaid' | ResignationPayItem;
+export type LeavePayItemUse = 'unpaid' | ResignationPayItem | 'negative';
 
 /** The kind of pay item each use takes. `allowance` is what Payroll calls an earning item. */
 const KIND_OF: Record<LeavePayItemUse, 'deduction' | 'allowance'> = {
@@ -116,11 +119,18 @@ export class LeavePayItemError extends Error {
     this.name = 'LeavePayItemError';
   }
 }
-/** The pay items of a resignation were posted for a leave type the leaver list does not count (D1). */
+/** The pay items of a resignation were posted for a leave type the leaver list does not count. */
 export class NotAnnualLeaveError extends Error {
   constructor() {
     super('The pay items for a resignation are set on Annual Leave only.');
     this.name = 'NotAnnualLeaveError';
+  }
+}
+/** A Negative Leave pay item was posted for a leave type whose balance cannot drop below zero. */
+export class NegativeBalanceNotAllowedError extends Error {
+  constructor() {
+    super('This leave type does not allow a negative balance, so it needs no pay item for one.');
+    this.name = 'NegativeBalanceNotAllowedError';
   }
 }
 
@@ -160,7 +170,7 @@ async function checkedPayItems<U extends LeavePayItemUse>(
 
 /**
  * Name the deduction pay item of one leave type's unpaid leave. An empty choice is refused: only a type marked as unpaid has
- * this to save, and it needs one (D2). Audited with the before and after item. Moves nothing on any payslip already computed:
+ * this to save, and it needs one. Audited with the before and after item. Moves nothing on any payslip already computed:
  * a payslip records the item it was computed with (`statutory.unpaidLeave.parts`).
  */
 export async function setLeaveTypeUnpaidPayItem(
@@ -191,9 +201,19 @@ export async function setLeaveTypeUnpaidPayItem(
   });
 }
 
+/** The pay items a leave type had, by id, as an event records them: one deleted since is not named. */
+async function namedPayItems(tx: Tx, ctx: SessionContext, ids: (string | null)[]): Promise<(id: string | null) => LeavePayItemChoice | null> {
+  const wanted = [...new Set(ids.filter((id): id is string => id != null))];
+  const rows = wanted.length
+    ? await tx.select({ id: payComponent.id, code: payComponent.code, name: payComponent.name }).from(payComponent)
+        .where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, wanted)))
+    : [];
+  return (id) => rows.find((row) => row.id === id) ?? null;
+}
+
 /**
- * Name the three pay items for leave when an employee resigns, together (D3), on Annual Leave only (D1): the leave type the
- * leaver list counts, by the same answer (`annualLeaveTypeIdTx`). One event, with the names before and after.
+ * Name the two pay items for leave when an employee resigns, together, on Annual Leave only: the leave type the leaver list
+ * counts, by the same answer (`annualLeaveTypeIdTx`). One event, with the names before and after.
  */
 export async function setLeaveTypeResignationPayItems(
   ctx: SessionContext,
@@ -204,24 +224,19 @@ export async function setLeaveTypeResignationPayItems(
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     const thisType = and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, p.leaveTypeId));
     const [before] = await tx
-      .select({ encashment: leaveType.encashmentPayItemId, overtaken: leaveType.overtakenPayItemId, negative: leaveType.negativePayItemId })
+      .select({ encashment: leaveType.encashmentPayItemId, overtaken: leaveType.overtakenPayItemId })
       .from(leaveType)
       .where(thisType)
       .limit(1);
     if (!before) throw new Error('Leave type not found.');
     if ((await annualLeaveTypeIdTx(tx, ctx.tenantId)) !== p.leaveTypeId.toLowerCase()) throw new NotAnnualLeaveError();
-    const { encashment, overtaken, negative } = p.payItemIds;
-    const after = await checkedPayItems(tx, ctx, { encashment, overtaken, negative });
+    const { encashment, overtaken } = p.payItemIds;
+    const after = await checkedPayItems(tx, ctx, { encashment, overtaken });
     if (RESIGNATION_PAY_ITEMS.every((use) => before[use] === after[use].id)) return { changed: false };
-    const beforeIds = RESIGNATION_PAY_ITEMS.map((use) => before[use]).filter((id): id is string => id != null);
-    const beforeItems = beforeIds.length
-      ? await tx.select({ id: payComponent.id, code: payComponent.code, name: payComponent.name }).from(payComponent)
-          .where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, beforeIds)))
-      : [];
-    const named = (use: ResignationPayItem) => beforeItems.find((item) => item.id === before[use]) ?? null;
+    const named = await namedPayItems(tx, ctx, RESIGNATION_PAY_ITEMS.map((use) => before[use]));
     await tx
       .update(leaveType)
-      .set({ encashmentPayItemId: after.encashment.id, overtakenPayItemId: after.overtaken.id, negativePayItemId: after.negative.id })
+      .set({ encashmentPayItemId: after.encashment.id, overtakenPayItemId: after.overtaken.id })
       .where(thisType);
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
@@ -229,13 +244,49 @@ export async function setLeaveTypeResignationPayItems(
       aggregateId: p.leaveTypeId,
       eventType: 'leave-type.resignation-pay-items-set',
       actor: actorOf(ctx),
-      payload: { before: { encashment: named('encashment'), overtaken: named('overtaken'), negative: named('negative') }, after },
+      payload: { before: { encashment: named(before.encashment), overtaken: named(before.overtaken) }, after },
     });
     return { changed: true };
   });
 }
 
-/** D2, asked after a Payroll Impact save: a leave type marked as unpaid has a pay item. Reads what would be committed. */
+/**
+ * Name the pay item for a balance that drops below zero, or clear it: it is optional. Only on a leave type that allows a
+ * negative balance (`leaveTypeAllowsNegativeBalance`, set on Leave Policy). One saved before that was switched off stays as
+ * it is until the leave type allows it again. Payroll does not read it yet.
+ */
+export async function setLeaveTypeNegativePayItem(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; payItemId: string | null },
+  outerTx?: Tx,
+): Promise<{ changed: boolean }> {
+  return inTenantTransaction(ctx, outerTx, async (tx) => {
+    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    const thisType = and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, p.leaveTypeId));
+    const [type] = await tx
+      .select({ negativePayItemId: leaveType.negativePayItemId, allowNegativeBalance: leaveType.allowNegativeBalance, entitlementType: leaveType.entitlementType })
+      .from(leaveType)
+      .where(thisType)
+      .limit(1);
+    if (!type) throw new Error('Leave type not found.');
+    if (!leaveTypeAllowsNegativeBalance(type)) throw new NegativeBalanceNotAllowedError();
+    const after = p.payItemId?.trim() ? (await checkedPayItems(tx, ctx, { negative: p.payItemId })).negative : null;
+    if (type.negativePayItemId === (after?.id ?? null)) return { changed: false };
+    const named = await namedPayItems(tx, ctx, [type.negativePayItemId]);
+    await tx.update(leaveType).set({ negativePayItemId: after?.id ?? null }).where(thisType);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'leave-type',
+      aggregateId: p.leaveTypeId,
+      eventType: 'leave-type.negative-pay-item-set',
+      actor: actorOf(ctx),
+      payload: { before: { negative: named(type.negativePayItemId) }, after: { negative: after } },
+    });
+    return { changed: true };
+  });
+}
+
+/** Asked after a Payroll Impact save: a leave type marked as unpaid has a pay item. Reads what would be committed. */
 export async function assertUnpaidPayItemTx(tx: Tx, ctx: SessionContext, leaveTypeId: string): Promise<void> {
   const [type] = await tx
     .select({ paid: leaveType.paid, unpaidPayItemId: leaveType.unpaidPayItemId })

@@ -4,12 +4,13 @@
  *
  *   · "Leavers this period" on a draft payroll: with nothing chosen it says "Not set" and links to Payroll Impact of the
  *     leave type that is Annual Leave (coded AL here, with the seeded ANNUAL archived);
- *   · Payroll Impact there: the three choices of "When an employee resigns" are made with the keyboard from a list of more
- *     than a hundred, saved with the tab's one Save, and are still there after a reload; the two removed lines are gone;
- *   · back on the payroll: Leave Encashment for days left, Negative Leave below zero, "None needed" at zero, with the days
+ *   · Payroll Impact there: the two choices of "When an employee resigns" and the one of "Negative balance" are made with the
+ *     keyboard from a long list, saved with the tab's one Save, and are still there after a reload; "Send to payroll module" is gone;
+ *   · back on the payroll: Leave Encashment for days left, Overtaken Leave below zero, "None needed" at zero, with the days
  *     and amounts as they were;
  *   · both at the width of a phone, with nothing over the edge of the page;
- *   · a leave type marked as unpaid has its pay item and no resignation section.
+ *   · a leave type marked as unpaid has its pay item and no resignation section. It does not allow a negative balance, so that
+ *     choice is greyed out, and its link opens the setting on Leave Policy.
  *
  * THE PICTURES for the reviewer are `d5444f97-picture-*`: both screens on a desktop and at 375 pixels, in English and Tamil.
  * Select test/security-center-sidebar.dom.test.tsx in the same run: the runner installs the fonts for Tamil with it. Without them its
@@ -149,12 +150,16 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
 
   // Payroll Impact, with the keyboard.
   await open(impact);
-  expect(await page.locator('main').innerText()).not.toContain('Not used by payroll today');
+  expect(await page.locator('main').innerText()).not.toContain('Send to payroll module');
   const section = page.getByTestId('payroll-resignation-section');
+  const negative = page.getByTestId('payroll-negative-section');
+  type Use = 'encashment' | 'overtaken' | 'negative';
+  const fieldOf = (use: Use) => (use === 'negative' ? negative : section).getByRole('button', { name: T.use[use], exact: true });
+  expect(await section.getByRole('button', { name: T.use.negative, exact: true }).count(), 'not a pay item of a resignation').toBe(0);
   const bar = page.getByTestId('tab-save-bar');
   const saveButton = bar.getByRole('button', { name: en.admin.leave.save, exact: true });
-  const choose = async (use: 'encashment' | 'overtaken' | 'negative', code: string, name: string) => {
-    const field = section.getByRole('button', { name: T.use[use], exact: true });
+  const choose = async (use: Use, code: string, name: string) => {
+    const field = fieldOf(use);
     await field.focus();
     await page.keyboard.press('Enter');
     await page.getByRole('listbox').waitFor();
@@ -168,20 +173,19 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await choose('encashment', 'LV_ENCASH', 'Leave encashment');
   await saveButton.click();
   await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).waitFor();
-  await shot('payroll-impact-missing', section.getByRole('button', { name: T.use.negative, exact: true }));
+  await shot('payroll-impact-missing', fieldOf('overtaken'));
   await choose('overtaken', 'OVR_LV', 'Overtaken leave');
   await choose('negative', 'NEG_LV', 'Negative leave');
   await saveButton.click();
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
   await open(impact);
-  const texts = () => section.locator('button[aria-haspopup="listbox"]').allInnerTexts();
-  expect(await texts(), 'kept after a reload').toEqual(['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)', 'Negative leave (NEG_LV)']);
-  await shot('payroll-impact', section.getByRole('button', { name: T.use.negative, exact: true }));
+  const texts = () => Promise.all([section, negative].map((part) => part.locator('button[aria-haspopup="listbox"]').allInnerTexts()));
+  expect(await texts(), 'kept after a reload').toEqual([['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)'], ['Negative leave (NEG_LV)']]);
+  await shot('payroll-impact', fieldOf('negative'));
 
   // A small laptop, Tab from field to field: none is reached under the save bar, and each list is drawn whole.
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(impact);
-  const fieldOf = (use: 'encashment' | 'overtaken' | 'negative') => section.getByRole('button', { name: T.use[use], exact: true });
   await fieldOf('encashment').focus();
   for (const use of ['encashment', 'overtaken', 'negative'] as const) {
     await expect.poll(() => fieldOf(use).evaluate((el) => document.activeElement === el), { message: `Tab reaches ${use}` }).toBe(true);
@@ -203,7 +207,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   // The list again: the names, and every figure as it was.
   await open(payroll);
   const chosen = {
-    'Fictional Plus': [...figures['Fictional Plus'], 'Leave encashment (LV_ENCASH)'], 'Fictional Minus': [...figures['Fictional Minus'], 'Negative leave (NEG_LV)'],
+    'Fictional Plus': [...figures['Fictional Plus'], 'Leave encashment (LV_ENCASH)'], 'Fictional Minus': [...figures['Fictional Minus'], 'Overtaken leave (OVR_LV)'],
     'Fictional Level': [...figures['Fictional Level'], P.payItemNoneNeeded],
   };
   expect(await leavers()).toEqual(chosen);
@@ -227,7 +231,7 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   await shot('leavers-phone', table);
   await open(impact);
   expect(await sideways()).toBeLessThanOrEqual(0);
-  await section.getByRole('button', { name: T.use.negative, exact: true }).click();
+  await fieldOf('negative').click();
   await page.getByRole('listbox').waitFor();
   await expect.poll(listDrawn, { message: 'the last list, on a phone' }).toEqual([true, true, true]);
   const list = await page.getByRole('listbox').boundingBox();
@@ -269,7 +273,31 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   expect(await page.getByTestId('pay-item-unpaid').locator('button[aria-haspopup="listbox"]').innerText()).toBe('Unpaid leave (UPL)');
   expect(await page.getByTestId('payroll-unpaid-section').locator('input[name="unpaid"]').isChecked()).toBe(true);
   expect(await section.count(), 'no resignation section here').toBe(0);
+  expect(await fieldOf('negative').isDisabled(), 'greyed out').toBe(true);
+  expect((await fieldOf('negative').innerText()).trim()).toBe(T.notNeeded);
+  expect(await negative.innerText()).toContain(`${T.negativeNotAllowed} ${T.openLeavePolicy}`);
   await picture('unpaid-leave-1440-en');
+  for (const locale of ['en', 'ta'] as const) {
+    await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
+    await page.setViewportSize({ width: 375, height: 1400 });
+    await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
+    if (canDraw(locale)) expect(await sideways(), `greyed out, ${locale} at 375`).toBeLessThanOrEqual(0);
+    await picture(`unpaid-leave-375-${locale}`);
+  }
+  await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
+
+  // The link opens Leave Policy of this leave type, at the setting itself.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await open(`/admin/leave-config/types?view=payroll&leaveType=${unpaid.id}`);
+  await negative.getByRole('link', { name: T.openLeavePolicy, exact: true }).click();
+  await page.getByTestId('policy-balance').filter({ visible: true }).first().waitFor();
+  const reached = new URL(page.url());
+  expect([reached.pathname, reached.searchParams.get('leaveType'), reached.searchParams.get('openStep')]).toEqual(['/admin/leave-config/policy', unpaid.id, 'balance']);
+  await expect.poll(() => page.getByTestId('policy-balance').count()).toBe(1);
+  await expect.poll(() => page.getByTestId('policy-balance').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.top < window.innerHeight;
+  }), { message: 'the setting is on the screen' }).toBe(true);
 
   await page.close();
   await context.close();

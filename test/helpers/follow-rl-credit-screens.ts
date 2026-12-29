@@ -9,5 +9,5 @@ export const replacementLeaveType = (over: Partial<LeaveTypeTabsData> = {}): Lea
   maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null, customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day',
   yearCycleOverride: null, role: 'replacement', counting: 'working_days', perDateApproval: false,
   allowNegativeBalance: false, maxNegativeBalance: null, allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false,
-  cancelNotify: false, sendToPayroll: false, rules: {}, ...over,
+  cancelNotify: false, rules: {}, ...over,
 });

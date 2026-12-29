@@ -26,7 +26,18 @@ import { LeaveTypeAddButton, LeaveTypeList } from './leave-type-list';
  * Four reads for the whole list, none per row; whether a leave type may be deleted, and how many applications wait, is
  * asked for one leave type when its prompt opens.
  */
-export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionContext; error?: string; notFound?: boolean }) {
+export async function LeaveTypeListScreen({
+  s,
+  error,
+  notFound,
+  duplicateNow,
+}: {
+  s: SessionContext;
+  error?: string;
+  notFound?: boolean;
+  /** An older `?duplicate=` link: this leave type's Duplicate prompt is open on arrival. */
+  duplicateNow?: string;
+}) {
   const today = todayInKualaLumpur();
   const [t, tList, header, back, types, templates, rules, grades] = await Promise.all([
     getTranslations('admin.leave'),
@@ -110,7 +121,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
           />
         }
       />
-      <ErrorBanner message={notFound ? tList('notFound') : error} />
+      <ErrorBanner message={notFound || (duplicateNow && !nameOf.has(duplicateNow)) ? tList('notFound') : error} />
       <LeaveFollowUpJobs session={s} compact />
       {negativeBalanceNeedsLimit.length > 0 && (
         <CompactBanner tone="warning" summary={`${t('negativeBalanceNeedsLimitTitle')} (${negativeBalanceNeedsLimit.length})`}>
@@ -132,6 +143,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
       {/* The onboarding tour's anchor for its leave configuration step (lib/module-tours.json → leave · config). */}
       <div data-tour="leave-config">
         <LeaveTypeList
+          duplicateNow={duplicateNow}
           rows={ordered.map((type) => ({
             id: type.id,
             name: type.name,

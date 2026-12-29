@@ -9,6 +9,7 @@ import { durationsForMinimum, LEAVE_MINIMUM_ROWS, leaveMinimumRowOf, type LeaveM
 import { cn } from '@/lib/utils';
 import type { Action } from './leave-type-sub-forms';
 import { TitleWithNote, type LongHelp } from './policy-box';
+import { LIST_ROOM_CLS } from './leave-type-workspace';
 import { TabCardForm } from './tab-save';
 
 /** What the three limits store. The two maximums keep what they count: the unit, and the period. */
@@ -106,16 +107,18 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
           />
         </LimitField>
         {/* Greyed out in its place while there is no limit; disabled, it posts nothing, and the action clears the pair. */}
-        <select
-          name="maxConsecutiveUnit"
-          aria-label={`${t('conditionStep.maxConsecutiveLabel')}: ${t('conditionStep.maxConsecutiveUnitLabel')}`}
-          disabled={!consecutive}
-          defaultValue={limits.maxConsecutiveUnit ?? 'calendar_days'}
-          className={cn(inputCls, 'mb-2 w-full disabled:cursor-not-allowed disabled:opacity-50 md:mb-0')}
-        >
-          <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
-          <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
-        </select>
+        <span className={LIST_ROOM_CLS}>
+          <select
+            name="maxConsecutiveUnit"
+            aria-label={`${t('conditionStep.maxConsecutiveLabel')}: ${t('conditionStep.maxConsecutiveUnitLabel')}`}
+            disabled={!consecutive}
+            defaultValue={limits.maxConsecutiveUnit ?? 'calendar_days'}
+            className={cn(inputCls, 'mb-2 w-full disabled:cursor-not-allowed disabled:opacity-50 md:mb-0')}
+          >
+            <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
+            <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
+          </select>
+        </span>
 
         <LimitField
           id={`${ids}-year`}
@@ -135,17 +138,19 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
             className={cn(inputCls, 'w-full')}
           />
         </LimitField>
-        <select
-          name="maxDaysPeriod"
-          aria-label={`${t('conditionStep.applicationLimitYearLabel')}: ${t('conditionStep.applicationLimitPeriodLabel')}`}
-          disabled={!yearly}
-          defaultValue={limits.maxDaysPeriod ?? 'leave_year'}
-          className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
-        >
-          <option value="leave_year">{t('conditionStep.applicationLimitPeriodLeaveYear')}</option>
-          <option value="calendar_year">{t('conditionStep.applicationLimitPeriodCalendarYear')}</option>
-          <option value="employment">{t('conditionStep.applicationLimitPeriodEmployment')}</option>
-        </select>
+        <span className={LIST_ROOM_CLS}>
+          <select
+            name="maxDaysPeriod"
+            aria-label={`${t('conditionStep.applicationLimitYearLabel')}: ${t('conditionStep.applicationLimitPeriodLabel')}`}
+            disabled={!yearly}
+            defaultValue={limits.maxDaysPeriod ?? 'leave_year'}
+            className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+          >
+            <option value="leave_year">{t('conditionStep.applicationLimitPeriodLeaveYear')}</option>
+            <option value="calendar_year">{t('conditionStep.applicationLimitPeriodCalendarYear')}</option>
+            <option value="employment">{t('conditionStep.applicationLimitPeriodEmployment')}</option>
+          </select>
+        </span>
       </div>
 
       {kept ? (

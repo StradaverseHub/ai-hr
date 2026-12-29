@@ -64,6 +64,10 @@ const TAB_CONTENT_COMPONENTS = [
   'app/admin/leave-config/types/leave-type-list-screen.tsx',
   'app/admin/leave-config/types/leave-type-list.tsx',
   'app/admin/leave-config/types/leave-type-screen-header.tsx',
+  // 10581fd1 — the frame of a leave type's screen, its bar and its steps.
+  'app/admin/leave-config/types/leave-type-workspace.ts',
+  'app/admin/leave-config/types/tab-save.tsx',
+  'app/admin/leave-config/types/leave-type-steps.tsx',
   // 030d6d8d — the Add New Leave pop-up moved out of the workspace into its own file; scanned so the convention
   // follows it.
   'components/leave-type-add-dialog.tsx',

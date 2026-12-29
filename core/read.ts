@@ -1991,8 +1991,6 @@ export function listLeaveTypes(
         // df384f3d: with the line above, the Reason setting and the reasons ticked for it; handed on as `reasonRule`.
         ...leaveReasonRuleColumns,
         hrRemarkRequired: leaveType.hrRemarkRequired,
-        // Unpaid payroll-impact: gates the on-approval payroll signal — feeds the admin "Payroll impact" sub-form.
-        sendToPayroll: leaveType.sendToPayroll,
         // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (Payroll Impact tab).
         unpaidPayItemId: leaveType.unpaidPayItemId,
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"

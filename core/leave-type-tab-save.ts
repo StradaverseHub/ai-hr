@@ -34,7 +34,9 @@ import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
-import { assertUnpaidPayItemTx, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem } from './leave-unpaid-pay-item';
+import {
+  assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
+} from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
@@ -59,7 +61,9 @@ export type LeaveTypeTabCommand =
   /** d5444f97 — Payroll Impact's "Unpaid leave": the Paid setting, and the pay item it needs while it is ticked. */
   | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId: string | null }
   /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
-  | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> };
+  | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
+  /** d5444f97 — Payroll Impact's "Negative balance", on a leave type that allows one. Null clears it. */
+  | { kind: 'negativePayItem'; payItemId: string | null };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -154,6 +158,9 @@ export async function saveLeaveTypeTab(
                 return;
               case 'resignationPayItems':
                 await setLeaveTypeResignationPayItems(ctx, { leaveTypeId, payItemIds: command.payItemIds }, savepoint);
+                return;
+              case 'negativePayItem':
+                await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');

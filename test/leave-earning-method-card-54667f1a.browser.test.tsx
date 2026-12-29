@@ -140,8 +140,8 @@ describe('54667f1a · the form holds still', () => {
     expect(document.activeElement).toBe(trigger());
     const top = warning.getBoundingClientRect().top - main.getBoundingClientRect().top;
     const now = places(main);
-    // What holds the box grows with it, and the Save bar stands at the foot of the window wherever the page is.
-    const counts = (i: number) => !before[i]!.el.contains(box) && !before[i]!.el.closest('[data-testid="tab-save-bar"]');
+    // What holds the box grows with it.
+    const counts = (i: number) => !before[i]!.el.contains(box);
     const above = (list: Place[]) => list.filter((_, i) => counts(i) && before[i]!.at[1]! < top);
     expect(above(before).length).toBeGreaterThan(4);
     expect(moved(above(before), above(now)), 'above the warning').toEqual([]);

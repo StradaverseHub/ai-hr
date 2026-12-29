@@ -322,10 +322,10 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
       expect(src[k]).toContain(`back={{ href: ${k === 'import' ? "leaveConfigScreenHref('adjustments')" : 'ADJUSTMENTS_HREF'}, label: tNav('leaveAdjustments') }}`);
       return;
     }
-    // a32e894e revision 4 — the leave type's own screen draws the map in its header, on this page's three tabs.
+    // a32e894e revision 4 — the leave type's own screen draws the map as its steps, below its header, on this page's four tabs.
     if (k === 'leaveTypesScreen') {
       expect(src[k]).toContain('<LeaveTypeScreenHeader');
-      expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveTypeStepBar({ type, current })');
+      expect(src[k]).toContain('stepBar={await LeaveTypeStepBar(at)}');
       return;
     }
     expect(src[k]).toContain(`<LeaveConfigMap current="${SCREENS_BUILT[k].mapId}" />`);

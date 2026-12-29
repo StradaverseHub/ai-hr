@@ -171,8 +171,8 @@ describe('§1 a32e894e · Unpaid leave on Payroll Impact still drives payroll’
   it('a save of any other card (no paidSetting marker) never touches Paid', async () => {
     const lt = await leaveType(false);
     const { name } = await row(lt);
-    await run(() => updateLeaveTypeAction(fd([['id', lt], ['name', name], ['payrollImpact', '1'], ['sendToPayroll', 'on']])));
-    expect((await row(lt)).paid).toBe(false);
+    await run(() => updateLeaveTypeAction(fd([['id', lt], ['name', name], ['partialApproval', '1'], ['perDateApproval', 'on']])));
+    expect(await row(lt)).toMatchObject({ paid: false, perDateApproval: true });
   });
 
   it('the Basic Information save keeps a stored Description exactly as it was', async () => {

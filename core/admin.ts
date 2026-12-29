@@ -3827,7 +3827,6 @@ export async function updateLeaveType(
     // reason_shown are written, so a leave type cannot be made Required without a reason to choose.
     leaveReason?: LeaveTypeReasonChoice;
     hrRemarkRequired?: boolean; // stored only this slice; not enforced
-    sendToPayroll?: boolean; // unpaid payroll-impact gate (tri-state, like the doc fields); gates the on-approval signal only
     // Configurable backdated-leave restriction (0133): how many days back a leave of this type may be applied.
     // OWN tri-state (undefined = leave column), NOT nested under touchDoc — it is a request-validation rule,
     // not a document setting, so a doc-only save must not touch it and the audit diff must label it correctly.
@@ -3874,8 +3873,8 @@ export async function updateLeaveType(
     // of an approved leave refunds with the CURRENT counting rule (core/leave.ts countedDayWeight).
     counting?: 'calendar_days' | 'working_days';
     // Partial Leave Approval (ADR-0068): expose per_date_approval as an editable toggle. OWN tri-state
-    // (undefined = leave column untouched), mirroring sendToPayroll/backdating — its own sub-form so an
-    // unrelated rename/doc/payroll save never silently resets it. The gate (single-step company + full-day
+    // (undefined = leave column untouched), mirroring backdating — its own sub-form so an
+    // unrelated rename/doc save never silently resets it. The gate (single-step company + full-day
     // + working-days) is enforced at requestLeave time; this only stores the opt-in.
     perDateApproval?: boolean;
     // Custom validation messages (custom-messages migration): admin-authored override text keyed by the
@@ -4077,12 +4076,8 @@ export async function updateLeaveType(
     p.allowedMimeTypes !== undefined ||
     p.maxDocBytes !== undefined ||
     p.hrRemarkRequired !== undefined;
-  // Unpaid payroll-impact gate — its OWN tri-state, NOT nested in touchDoc: a payroll-only save carries no
-  // document marker, so touchDoc is false; nesting would drop the flag from the set + event diff.
-  const touchPayroll = p.sendToPayroll !== undefined;
-  // Configurable backdated-leave restriction (0133): its OWN tri-state, mirroring touchPayroll above — a
-  // doc-only save carries no backdating marker, so nesting it under touchDoc would drop it from the set and
-  // mislabel the audit diff.
+  // Configurable backdated-leave restriction (0133): its OWN tri-state, NOT nested in touchDoc — a doc-only save
+  // carries no backdating marker, so nesting it under touchDoc would drop it from the set and mislabel the audit diff.
   const touchBackdating = p.backdatingLimitDays !== undefined;
   // Minimum advance-notice rule (0159): its OWN tri-state, mirroring touchBackdating above — a save from any
   // other sub-form omits minAdvanceDays, so min_advance_days stays untouched (no silent reset).
@@ -4105,7 +4100,7 @@ export async function updateLeaveType(
   // nobody else waits for or holds the configuration lock.
   const touchApprovalWorkflow = p.approvalTemplateId !== undefined;
   if (touchApprovalWorkflow) assertMayChooseLeaveTypeWorkflow(ctx, p.approvalTemplateId ?? null);
-  // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
+  // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
   if (p.entitlementType !== undefined && !isLeaveEntitlementType(p.entitlementType)) {
@@ -4466,7 +4461,6 @@ export async function updateLeaveType(
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
         reasonShown: leaveType.reasonShown,
         hrRemarkRequired: leaveType.hrRemarkRequired,
-        sendToPayroll: leaveType.sendToPayroll,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
         paid: leaveType.paid,
         // e0a606e2: the stored AI name mark and the localized names, for the rename rule (`aiMarkRaised`) and its diff.
@@ -4846,7 +4840,6 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(partialSet);
     mergeLeaveTypeUpdateValues(descriptionSet);
     mergeLeaveTypeUpdateValues(visualSet);
-    mergeLeaveTypeUpdateValues((touchPayroll ? { sendToPayroll: p.sendToPayroll } : {}));
     mergeLeaveTypeUpdateValues(paidSet);
     if (aiMarkRaised) mergeLeaveTypeUpdateValues({ aiSensitive: true });
     mergeLeaveTypeUpdateValues(duplicatePolicySet);
@@ -4927,7 +4920,6 @@ export async function updateLeaveType(
                 hrRemarkRequired: before?.hrRemarkRequired ?? null,
               }
             : {}),
-          ...(touchPayroll ? { sendToPayroll: before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: before?.paid ?? null } : {}),
           ...(aiMarkRaised ? { aiSensitive: false } : {}),
           ...(touchDuplicatePolicy ? { duplicateApplicationPolicy: before?.duplicateApplicationPolicy ?? null } : {}),
@@ -5008,7 +5000,6 @@ export async function updateLeaveType(
                 hrRemarkRequired: p.hrRemarkRequired ?? before?.hrRemarkRequired ?? null,
               }
             : {}),
-          ...(touchPayroll ? { sendToPayroll: p.sendToPayroll ?? before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: nextPaid ?? before?.paid ?? null } : {}),
           ...(aiMarkRaised ? { aiSensitive: true } : {}),
           ...(touchDuplicatePolicy
@@ -5636,10 +5627,10 @@ export async function duplicateLeaveType(
       carryByTableConfirmedBy: _carryConfirmedBy,
       // b3a88b4c — "Follow RL Credit" belongs to the account's one Replacement Leave type, which a copy never is.
       followReplacementCredit: _followReplacementCredit,
-      // d5444f97 — the pay items for a resignation belong to the Annual Leave, which a copy never is.
+      // d5444f97 — the pay items for a resignation belong to the Annual Leave, which a copy never is. The one for a negative
+      // balance is a setting like Allow Negative Balance beside it, and is copied with it.
       encashmentPayItemId: _encashmentPayItem,
       overtakenPayItemId: _overtakenPayItem,
-      negativePayItemId: _negativePayItem,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx

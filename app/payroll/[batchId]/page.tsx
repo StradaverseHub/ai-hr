@@ -1211,7 +1211,7 @@ export default async function BatchPage({
                 <th className="px-4 py-2 font-medium">{t('colCode')}</th>
                 <th className="px-4 py-2 font-medium">{t('colEmployee')}</th>
                 <th className="px-4 py-2 font-medium">{t('colLastDay')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('colUnusedAnnual')}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('colAnnualBalance')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('colOrpPerDay')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('colSuggestedInLieu')}</th>
                 <th className="px-4 py-2 font-medium">{t('colPayItemToUse')}</th>

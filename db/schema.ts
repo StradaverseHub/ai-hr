@@ -1545,12 +1545,9 @@ export const leaveType = pgTable('leave_type', {
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
   hrRemarkRequired: boolean('hr_remark_required').notNull().default(false),
-  // Unpaid-leave payroll-impact integration: gates emission of the on-approval payroll signal (enriches the
-  // existing leave-request.approved event) — "activated once Payroll module integration is done". This column
-  // does NOT change what payroll deducts: payroll deduction itself is still driven by paid=false in
-  // core/payroll.ts (unpaidDaysByEmployment). The "Affects Payroll Deduction" flag the admin sees is derived
-  // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
-  // existing unpaid (paid=false) types so they emit the signal by default.
+  // NOT USED since d5444f97: no code reads it or sets it, and the column waits for a later clean-up. It asked for a payroll
+  // note on the leave-request.approved event, which nothing read. What payroll deducts has always followed paid=false
+  // (core/payroll.ts unpaidDaysByEmployment).
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
   // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
   // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
@@ -1559,13 +1556,15 @@ export const leaveType = pgTable('leave_type', {
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
-  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for unused days (an earning item), for days
-  // taken beyond what was earned (a deduction item; stored, not used yet) and for a balance below zero (a deduction item).
-  // Set on Annual Leave only, all three together. Names HR chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the
-  // one that fits beside a leaver, and nothing computes with them or adds a line. NULL (every row today) ⇒ "Not set".
-  // Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same ON DELETE rule as the column above.
+  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for days earned but not taken (an earning
+  // item) and for days taken beyond what was earned (a deduction item). Set on Annual Leave only, both together. Names HR
+  // chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the one that fits beside a leaver, and nothing computes with
+  // them or adds a line. NULL ⇒ "Not set". Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same
+  // ON DELETE rule as the column above.
   encashmentPayItemId: uuid('encashment_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   overtakenPayItemId: uuid('overtaken_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // The deduction item for a balance that drops below zero: optional, on any leave type that allows a negative balance, by the
+  // same writer file. Saved and shown; payroll does not use it yet. Kept when the leave type stops allowing one.
   negativePayItemId: uuid('negative_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that

@@ -1,8 +1,7 @@
 'use client';
 /**
  * a32e894e revision 4 — WHAT CAN BE DONE TO A LEAVE TYPE FROM OUTSIDE ITS TABS: the Active / Inactive switch, Duplicate and
- * Delete. One set of parts, drawn on every row of the list and in the header of the leave type's own screen, so the two
- * places look the same, ask the same and say the same.
+ * Delete, drawn on every row of the list. (They stood in the header of the leave type's own screen too, until 10581fd1.)
  *
  * SAME PLACE, SAME SIZE. The word beside the switch keeps the width of the longer of the two words, and the buttons fill
  * equal columns (`LEAVE_TYPE_ACTION_CLS`), so nothing shifts when a leave type is switched and every row lines up.
@@ -165,7 +164,7 @@ export function LeaveTypeStatusSwitch({ type }: { type: LeaveTypeControlData }) 
 
 type DeletePrompt = { kind: 'confirm' } | { kind: 'refused'; reason: string };
 
-/** `onDeleted`: what the place it stands in does next (the list draws itself again; the header goes to the list). */
+/** `onDeleted`: what the place it stands in does next (the list draws itself again). */
 export function LeaveTypeDeleteButton({ type, onDeleted }: { type: LeaveTypeControlData; onDeleted: () => void }) {
   const t = useTranslations('admin.leaveTypeList');
   const tLeave = useTranslations('admin.leave');

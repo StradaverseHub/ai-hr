@@ -8386,7 +8386,7 @@
       "leaversHint": "建议金额用于支付未使用的年假，仅供参考。如选择支付，请使用所示的薪资项目添加。",
       "colEmployee": "员工",
       "colLastDay": "最后工作日",
-      "colUnusedAnnual": "未使用年假",
+      "colAnnualBalance": "年假余额",
       "colOrpPerDay": "每天",
       "colSuggestedInLieu": "建议金额",
       "colPayItemToUse": "应使用的薪资项目",
@@ -14513,8 +14513,6 @@
       "payrollImpactSectionTitle": "薪资影响",
       "affectsPayrollDeductionLabel": "影响薪资扣减",
       "affectsPayrollDeductionHelp": "自动设定：无薪假会扣减薪资，带薪假则不会。此项反映该假期类型是否带薪，无法在此编辑。",
-      "sendToPayrollLabel": "发送至薪资模块",
-      "sendToPayrollHelp": "此类型的假期获批时向薪资模块发送通知。它从不设定金额。",
       "unpaidLeaveTitle": "无薪假",
       "unpaidLeaveLabel": "无薪假：薪资从工资中扣除所休天数",
       "unpaidLeaveHelp": "勾选：薪资将所休天数计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。这是此假期类型的“带薪”设置，原先位于基本信息；从现在起的假期适用。",
@@ -14639,7 +14637,6 @@
       "bandColCarryExpiry": "结转到期（月/日）",
       "bandColMaxBalance": "最高余额天数",
       "bandAddPlus": "+",
-      "payrollPerTypeTitle": "按假期类型的薪资影响",
       "typeMasterConfigHint": "在“额度”选项卡中编辑假期类型的完整配置。",
       "essView": {
         "sectionTitle": "员工假期视图配置",
@@ -17712,6 +17709,7 @@
       "noOtherLeaveTypes": "没有其他使用中的假期类型。",
       "openProfile": "打开员工资料",
       "onDate": "查看日期",
+      "eachTableSaves": "每个额度表都有自己的保存按钮",
       "invalidAsOf": "“{value}”不是日期。改为显示今天。",
       "rangeOpen": "{from} 年及以上",
       "rangeTo": "{from} 年至未满 {to} 年",
@@ -17804,16 +17802,15 @@
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
-        "leaveTypes": "假期详情与额度类型",
-        "leavePolicy": "政策规则与设置",
-        "leaveApplicationRules": "申请要求与限制",
-        "entitlementTables": "额度与资格配置",
-        "leavePayrollImpact": "薪资处理"
+        "leaveTypes": "定义假期类型和基本设置。",
+        "leavePolicy": "配置额度和政策规则。",
+        "leaveApplicationRules": "定义请假申请的要求与限制。",
+        "entitlementTables": "配置员工资格与假期额度。",
+        "leavePayrollImpact": "配置此假期类型对薪资的影响。"
       },
       "stepLinksLabel": "上一步和下一步",
-      "stepBack": "上一步：{step}",
-      "stepNext": "下一步：{step}",
-      "stepLinksHint": "“上一步”和“下一步”只用于切换页面。保存按钮在上方。"
+      "previousStep": "上一步",
+      "nextStep": "下一步"
     },
     "leaveConfigRecords": {
       "pageTitle": "重置记录",
@@ -17977,7 +17974,7 @@
       "duplicate": {
         "button": "复制",
         "title": "复制 {name}",
-        "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于其页面顶部将它切换为“启用”之前，不会提供给员工，也不会被处理。",
+        "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于假期类型列表中将它切换为“启用”之前，不会提供给员工，也不会被处理。",
         "code": "代码",
         "name": "名称",
         "defaultName": "{name}（副本）",
@@ -18017,9 +18014,9 @@
           "negative": "负数假期"
         },
         "hint": {
-          "encashment": "用于未使用的天数。仅限收入类薪资项目。",
-          "overtaken": "已休天数超出已赚取的天数。薪资目前尚未使用。",
-          "negative": "用于余额低于零的情况。仅限扣除类薪资项目。"
+          "encashment": "用于已赚取但未休的天数。仅限收入类薪资项目。",
+          "overtaken": "用于员工已休天数超出已赚取天数的情况。仅限扣除类薪资项目。",
+          "negative": "用于余额低于零的情况，例如 -2.0 天。仅限扣除类薪资项目。薪资不会自动扣除。"
         },
         "choose": "选择薪资项目",
         "search": "搜索薪资项目",
@@ -18028,6 +18025,11 @@
         "inactive": "{item} 已在薪资中停用。请为{use}选择其他薪资项目。",
         "notUsable": "该薪资项目不能用于{use}。请从列表中选择。",
         "annualOnly": "这些薪资项目只能在年假上设置。",
+        "negativeTitle": "负余额",
+        "negativeNotAllowed": "此假期类型不允许负余额。",
+        "negativeNoBalance": "此假期类型没有可能低于零的余额。",
+        "notNeeded": "不需要",
+        "openLeavePolicy": "打开假期政策",
         "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
         "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }

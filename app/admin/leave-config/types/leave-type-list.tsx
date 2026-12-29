@@ -55,7 +55,8 @@ export function LeaveTypeAddButton({ form }: { form: ReactNode }) {
   );
 }
 
-export function LeaveTypeList({ rows }: { rows: LeaveTypeListRow[] }) {
+/** `duplicateNow`: the leave type whose Duplicate prompt an older link asked for; it is open on arrival. */
+export function LeaveTypeList({ rows, duplicateNow }: { rows: LeaveTypeListRow[]; duplicateNow?: string }) {
   const t = useTranslations('admin.leaveTypeList');
   const tLeave = useTranslations('admin.leave');
   const router = useRouter();
@@ -128,7 +129,7 @@ export function LeaveTypeList({ rows }: { rows: LeaveTypeListRow[] }) {
             <StackedTh className="text-right @3xl:w-[22.5rem]">{t('colActions')}</StackedTh>
           </StackedHead>
           <StackedBody>
-            {shown.map((row) => <ListRow key={row.id} row={row} onDeleted={afterDelete} />)}
+            {shown.map((row) => <ListRow key={row.id} row={row} duplicateNow={row.id === duplicateNow} onDeleted={afterDelete} />)}
           </StackedBody>
         </StackedTable>
       )}
@@ -136,7 +137,7 @@ export function LeaveTypeList({ rows }: { rows: LeaveTypeListRow[] }) {
   );
 }
 
-function ListRow({ row, onDeleted }: { row: LeaveTypeListRow; onDeleted: () => void }) {
+function ListRow({ row, duplicateNow, onDeleted }: { row: LeaveTypeListRow; duplicateNow: boolean; onDeleted: () => void }) {
   const t = useTranslations('admin.leaveTypeList');
   const tLeave = useTranslations('admin.leave');
   // Not fetched ahead: a list of twenty rows would ask the server for twenty screens nobody opened.
@@ -171,7 +172,7 @@ function ListRow({ row, onDeleted }: { row: LeaveTypeListRow; onDeleted: () => v
           <Button asChild size="sm" variant="secondary" className={LEAVE_TYPE_ACTION_CLS}>
             <Link href={href} prefetch={false} aria-label={t('editNamed', { name: row.name })} data-testid={`leave-type-edit-${row.id}`}>{tLeave('edit')}</Link>
           </Button>
-          <LeaveTypeDuplicateButton type={row} />
+          <LeaveTypeDuplicateButton type={row} openNow={duplicateNow} />
           <LeaveTypeDeleteButton type={row} onDeleted={onDeleted} />
         </span>
       </StackedTd>

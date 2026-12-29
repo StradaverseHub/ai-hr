@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
-import type { LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { leaveTypeAllowsNegativeBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
-import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
+import { LEAVE_WORKSPACE_STEPS, leaveTypeSectionHref, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -31,7 +31,8 @@ import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type Re
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import { LeaveReasonSettingField, useLeaveReasonSetting, type LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
-import { ResignationPayItemsCard, UnpaidLeaveCard } from './payroll-impact-items';
+import { NegativeBalancePayItemCard, ResignationPayItemsCard, UnpaidLeaveCard, type NegativeBalanceNotNeeded } from './payroll-impact-items';
+import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
@@ -65,7 +66,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * WIPES the columns a neighbouring form owns. No form was merged with another and none was split: 24
  * sub-forms in, 24 sub-forms out, 27 markers in, 27 markers out. (Later items removed forms deliberately —
  * bcf3c0ce took out Employee Visibility, Employee Tab Placement and Employee Leave View Configuration with
- * their four markers; test/leave-config-types-tabs.test.ts keeps the current list.)
+ * their four markers, d5444f97 "Send to payroll module"; test/leave-config-types-tabs.test.ts keeps the current list.)
  *
  * ⚠️ NO SERVER ACTION CHANGED SIGNATURE AND NO NEW ACTION WAS WRITTEN. One consequence is visible and
  * is deliberate rather than overlooked: `updateLeaveTypeAction` redirects to `/admin/leave/entitlements`
@@ -73,8 +74,8 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * that constant is a Round 5 act — it would move every save on the old screen too — so the note at the
  * top of the page says so instead.
  *
- * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Every card's own Save is gone; each tab ends in a save bar
- * (tab-save.tsx) whose Save sends every changed card, each exactly as its form posts it, to ONE new action,
+ * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Every card's own Save is gone; each tab has one save bar
+ * (tab-save.tsx; above the cards since 10581fd1) whose Save sends every changed card, each exactly as its form posts it, to ONE new action,
  * `saveLeaveTypeTabAction`, which applies them through the same services in one transaction and answers without
  * redirecting. The four actions above keep their signatures and stay for their other callers; the forms still name
  * them as their `action`, but the bar is what sends them now.
@@ -184,8 +185,6 @@ export type LeaveTypeTabsData = {
   cancelNoticeDays: number;
   cancelAutoApprove: boolean;
   cancelNotify: boolean;
-  /** IA §3.1 F39 — arrives on tab 1 from the Payroll impact screen, which keeps its own copy this round. */
-  sendToPayroll: boolean;
   rules: LeaveTypeRules;
 };
 
@@ -274,6 +273,9 @@ export function LeaveTypeTabs({
   updateTypeAction,
   setTypeRulesAction,
   saveTabAction,
+  stepButtons,
+  stepBar,
+  notice,
 }: {
   type: LeaveTypeTabsData;
   /**
@@ -342,6 +344,11 @@ export function LeaveTypeTabs({
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
   saveTabAction: SaveLeaveTypeTab;
+  /** 10581fd1 — what the page draws above the part that scrolls: Previous Step and Next Step (in the save bar), the steps,
+   *  and a message the address carries. */
+  stepButtons?: ReactNode;
+  stepBar?: ReactNode;
+  notice?: ReactNode;
 }) {
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
@@ -395,7 +402,6 @@ export function LeaveTypeTabs({
     cancelNoticeDays,
     cancelAutoApprove,
     cancelNotify,
-    sendToPayroll,
     rules,
   } = type;
 
@@ -445,8 +451,10 @@ export function LeaveTypeTabs({
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
   useReportLeaveTypeUnsaved(id, Object.values(unsaved).reduce((sum, n) => sum + n, 0));
-  /** Bumped by a tab's "Discard changes": every section of the tab is drawn again from what is stored. */
+  /** Bumped by a tab's "Discard Changes": every section of the tab is drawn again from what is stored. */
   const [discards, setDiscards] = useState<Record<string, number>>({});
+  /** 10581fd1 — how far the tab is scrolled when it is drawn again: it opens where it stood. */
+  const scrolledTo = useRef<ScrolledTo | null>(null);
   // 2e1666ba — the Leave Cycle choice. Rev 4: the dropdown (DescribedSelect) is controlled by it, and it decides whether
   // the Event / Lifetime Quota numbers are asked for. A type with no cycle of its own (NULL, "Company default" before
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
@@ -464,6 +472,14 @@ export function LeaveTypeTabs({
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
   // ea12f4c1 — every day of a No Balance leave type is unpaid leave.
   const alwaysUnpaid = entitlementType === 'none';
+  // d5444f97 — Negative Leave is for a leave type that allows a negative balance. The link goes to that setting, where this
+  // leave type's Leave Policy has it.
+  const negativeNotNeeded: NegativeBalanceNotNeeded | null = leaveTypeAllowsNegativeBalance({ allowNegativeBalance, entitlementType })
+    ? null
+    : {
+        because: alwaysUnpaid ? 'noBalance' : 'notAllowed',
+        policyHref: alwaysUnpaid || !shows.negativeBalance ? null : leaveTypeSectionHref(id, 'balance'),
+      };
   // d5444f97 — the pay item cards are drawn afresh from what is stored once a save has changed it.
   const savedPayItems = [paid, entitlementType, ...Object.values(payItems.saved).map((item) => item?.id)].join();
   /*
@@ -515,6 +531,8 @@ export function LeaveTypeTabs({
     setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
   }, []);
   const discardTab = (tab: string) => {
+    const body = document.querySelector(`#type-${id} [data-testid="leave-type-scroll-body"]`);
+    scrolledTo.current = body && { cards: body.scrollTop, page: body.closest('main')?.scrollTop ?? 0 };
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
     // The choices whose state lives up here rather than in a card go back to what is stored too.
     if (tab === 'policy') setCycleChoice(storedCycle);
@@ -550,24 +568,22 @@ export function LeaveTypeTabs({
   };
 
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
+  const workspace = { stepButtons, stepBar, notice, scrolledTo };
 
   return (
-    // a32e894e revision 4 — the leave type's name, code, Status switch, Duplicate and Delete stand above the tabs, in the one
-    // header all five share (leave-type-screen-header.tsx). 5bd47b9c: on large screens that header stays and the form
-    // scrolls on its own between it and the save bar (sticky at the bottom of that scroll area).
-    <div
-      id={`type-${id}`}
-      className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0"
-    >
+    // a32e894e revision 4 — the leave type's name and code stand above, in the one header all five steps share
+    // (leave-type-screen-header.tsx). 10581fd1: below it the bar with the buttons and the steps stay, and only the cards scroll
+    // (`TabWorkspace`, leave-type-workspace.ts).
+    <div id={`type-${id}`} className={WORKSPACE_PASS_CLS}>
       {/* 3ac01b97 / a32e894e / 69d66f90 Stage 1 — EACH TAB IS ONE PAGE WITH ONE SAVE. Its sections are drawn one below the
           other, under their headings, inside ONE TabSavePanel whose bar saves every changed card on the tab in one
-          transaction. Keyed on the tab's discards, so "Discard changes" redraws every section of the tab from what is
+          transaction. Keyed on the tab's discards, so "Discard Changes" redraws every section of the tab from what is
           stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
       <TabSaveScope value={saveScope}>
-      <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
         {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Approval ── */}
         {typeTabDrawn && (
-        <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">
+        <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" className={WORKSPACE_PASS_CLS}>
+        <TabWorkspace {...workspace}>
         <div className="space-y-4">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
         {drawn('identity') && (
@@ -679,7 +695,7 @@ export function LeaveTypeTabs({
           </section>
         )}
         </div>
-        <TabSaveBar />
+        </TabWorkspace>
         </TabSavePanel>
         )}
 
@@ -687,7 +703,8 @@ export function LeaveTypeTabs({
             (69d66f90 Stage 1). 4a310717: how much leave employees receive (the tables, the default table, carry forward) is
             set on the Entitlement Table step alone. 565e61c4: the application rules are the next tab. ────────────────── */}
         {drawn('entitlement') && (
-        <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">
+        <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>
+        <TabWorkspace {...workspace}>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -736,6 +753,7 @@ export function LeaveTypeTabs({
                     required
                     showChosenDescription={false}
                     testId="leave-cycle-field"
+                    className="lg:max-w-none"
                     options={[
                       { value: 'c2c', label: t('subStep.yearTypeC2c'), description: t('subStep.yearTypeC2cHelp') },
                       { value: 'a2a', label: t('subStep.yearTypeA2a'), description: t('subStep.yearTypeA2aHelp') },
@@ -834,7 +852,7 @@ export function LeaveTypeTabs({
                     {/* marker: tells the action to touch the allow_unpaid_leave column (tri-state guard) */}
                     <input type="hidden" name="allowUpl" value="1" />
                     <Field label={t('allowUplLabel')}>
-                      <select name="allowUnpaidLeaveValue" defaultValue={allowUnpaidLeave ? 'yes' : 'no'} className={cn(inputCls, 'max-w-md')}>
+                      <select name="allowUnpaidLeaveValue" defaultValue={allowUnpaidLeave ? 'yes' : 'no'} className={cn(inputCls, 'max-w-md lg:max-w-none')}>
                         <option value="no">{tTabs('review.no')}</option>
                         <option value="yes">{tTabs('review.yes')}</option>
                       </select>
@@ -849,8 +867,8 @@ export function LeaveTypeTabs({
             </div>
           </section>
           </CardContent>
-          <TabSaveBar />
         </Card>
+        </TabWorkspace>
         </TabSavePanel>
         )}
 
@@ -858,7 +876,8 @@ export function LeaveTypeTabs({
             on Leave Policy (69d66f90); each rule keeps its own form, marker and service path. A page opened before the update
             still sends these cards under the tab name `policy`, which core/leave-type-tab-save.ts accepts. ──────────── */}
         {drawn('application') && (
-        <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application">
+        <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>
+        <TabWorkspace {...workspace}>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -1275,19 +1294,19 @@ export function LeaveTypeTabs({
             </div>
           </section>
           </CardContent>
-          <TabSaveBar />
         </Card>
+        </TabWorkspace>
         </TabSavePanel>
         )}
 
         {/* ── a32e894e Stage 1 · Payroll Impact (tab 5) ──────────────────────────────────────────────────────────
-            One Save for all its cards. F39 "Send to payroll module" (`payrollImpact=1`) arrived here from Step 1 unchanged —
-            it is still the only place it is edited. "Unpaid leave" is the leave type's Paid setting, shown the way
-            round the reporter asked for, on its own card (`paidSetting=1`): ticked ⇒ paid = false ⇒ payroll counts the
-            days taken as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment). A change still asks "Save
-            changes?" first, as the Paid switch did, and the service's payroll lock checks still run. */}
+            One Save for all its cards. "Unpaid leave" is the leave type's Paid setting, shown the way round the reporter
+            asked for, on its own card (`paidSetting=1`): ticked ⇒ paid = false ⇒ payroll counts the days taken as unpaid
+            exactly as before (core/payroll.ts unpaidDaysByEmployment). A change still asks "Save changes?" first, as the
+            Paid switch did, and the service's payroll lock checks still run. d5444f97: the pay items are the other cards. */}
         {drawn('payroll') && (
-          <TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">
+          <TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll" className={WORKSPACE_PASS_CLS}>
+          <TabWorkspace {...workspace}>
           <Card>
             <CardHeader>
               <CardTitle>{tMapItem('leavePayrollImpact')}</CardTitle>
@@ -1338,37 +1357,55 @@ export function LeaveTypeTabs({
                 </UnpaidLeaveCard>
                 <p className="text-xs text-muted-foreground">{t('unpaidLeaveHelp')}</p>
               </div>
-              <div data-testid="payroll-send-section" className="space-y-1.5">
-                <span className="text-sm font-medium text-foreground">{t('payrollPerTypeTitle')}</span>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch send_to_payroll (tri-state guard) */}
-                  <input type="hidden" name="payrollImpact" value="1" />
-                  <label className="flex items-center gap-2 text-sm text-foreground">
-                    <input
-                      type="checkbox"
-                      name="sendToPayroll"
-                      defaultChecked={sendToPayroll}
-                      className="size-4 rounded border-border"
-                    />
-                    {t('sendToPayrollLabel')}
-                  </label>
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('sendToPayrollHelp')}</p>
-              </div>
               {isAnnualLeave ? (
                 <ResignationPayItemsCard key={`resignation-${savedPayItems}`} payItems={payItems} action={updateTypeAction} />
               ) : null}
+              <NegativeBalancePayItemCard key={`negative-${savedPayItems}`} payItems={payItems} notNeeded={negativeNotNeeded} action={updateTypeAction} />
             </CardContent>
-            <TabSaveBar />
           </Card>
+          </TabWorkspace>
           </TabSavePanel>
         )}
-      </div>
       </TabSaveScope>
     </div>
+  );
+}
+
+/** How far the part with the cards and the page around it were scrolled when Discard Changes was confirmed. */
+type ScrolledTo = { cards: number; page: number };
+
+/**
+ * 10581fd1 — what stands around a tab's cards: the bar with the four buttons, the steps and a message, which stay, and the part
+ * that scrolls, which holds the cards.
+ */
+function TabWorkspace({
+  stepButtons,
+  stepBar,
+  notice,
+  scrolledTo,
+  children,
+}: {
+  stepButtons: ReactNode;
+  stepBar: ReactNode;
+  notice: ReactNode;
+  scrolledTo: { readonly current: ScrolledTo | null };
+  children: ReactNode;
+}) {
+  // Discard Changes draws the whole tab again, this part with it: it is put back before the page is painted. On a phone the page
+  // itself scrolls, and Safari moved it when the tab was drawn again.
+  const putBack = useCallback((body: HTMLDivElement | null) => {
+    if (!body || !scrolledTo.current) return;
+    body.scrollTop = scrolledTo.current.cards;
+    const page = body.closest('main');
+    if (page) page.scrollTop = scrolledTo.current.page;
+  }, [scrolledTo]);
+  return (
+    <>
+      <TabSaveBar stepButtons={stepButtons} />
+      {stepBar}
+      {notice}
+      <div ref={putBack} data-testid="leave-type-scroll-body" className={WORKSPACE_BODY_CLS}>{children}</div>
+    </>
   );
 }
 

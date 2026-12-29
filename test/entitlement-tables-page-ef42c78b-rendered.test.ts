@@ -56,7 +56,7 @@ const AT_REST = () => document.getAnimations().every((a) => a.playState !== 'run
 
 /**
  * Where everything HR can see or press on the page is, once it has drawn and no animation runs. Measured from the top of what
- * `main` scrolls, and in the pinned header from the header, so a scroll is not a move; `onScreen` measures from the window
+ * scrolls, and in the bar that stays from the bar, so a scroll is not a move; `onScreen` measures from the window
  * instead, for a panel over the page.
  */
 async function positions(page: Page, onScreen = false): Promise<Rects> {
@@ -69,12 +69,15 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
       const main = document.querySelector('main')!;
       const start = main.getBoundingClientRect();
       const content = onScreen ? { left: 0, top: 0 } : { left: start.left, top: start.top - main.scrollTop };
+      // 10581fd1 — the tables scroll in a part of their own, below the name, the bar and the steps (on a phone with the page).
+      const body = main.querySelector('[data-testid="leave-type-scroll-body"]')!;
+      const tables = onScreen ? content : { left: start.left, top: body.getBoundingClientRect().top - body.scrollTop };
       for (const el of main.querySelectorAll<HTMLElement>(':is([data-testid], input:not([type="hidden"]), select, button, a, tr, p, h1, h2, h3, h4)')) {
         if (el.matches(rows)) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
-        const pinned = onScreen ? null : el.closest('[data-page-header]');
-        const zero = pinned ? { left: start.left, top: pinned.getBoundingClientRect().top } : content;
+        const pinned = onScreen ? null : el.closest('[data-testid="tab-save-bar"]');
+        const zero = pinned ? { left: start.left, top: pinned.getBoundingClientRect().top } : body.contains(el) && el !== body ? tables : content;
         const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
         // By the part it is in, so rows that come above do not renumber it. A form's own button is itself whatever it says.
         const called = el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.getAttribute('type') === 'submit' ? 'submit' : own.slice(0, 40));
@@ -88,9 +91,9 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
     { rows: LIST_ROWS, words: WORDS, onScreen },
   );
 }
-/** How far below the pinned header a part of the page starts. */
+/** How far below the top of the part that scrolls, which ends under the steps, a part of the page starts. */
 const belowHeader = (page: Page, selector: string) =>
-  page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().top - document.querySelector('main [data-page-header]')!.getBoundingClientRect().bottom, selector);
+  page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().top - document.querySelector('[data-testid="leave-type-scroll-body"]')!.getBoundingClientRect().top, selector);
 const moved = (before: Rects, after: Rects) =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !before[key] || !after[key] || before[key].some((v, i) => Math.abs(v - after[key][i]) > 0.5));
 /** Cells of a table whose words stand outside them. */
@@ -275,7 +278,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await listed();
   const third = page.getByTestId('coverage-row').nth(2).getByRole('button');
   await third.focus();
-  const scrolled = () => page.evaluate(() => [window.scrollY, document.querySelector('main')!.scrollTop]);
+  const scrolled = () => page.evaluate(() => [window.scrollY, document.querySelector('main')!.scrollTop, document.querySelector('[data-testid="leave-type-scroll-body"]')!.scrollTop]);
   const at = await scrolled();
   const dialog = page.getByRole('dialog');
   await still('1280, an employee\'s panel opens', async () => {
@@ -305,8 +308,8 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const row = page.locator(`#table-${executives}`);
   const before = await positions(page);
   const line = await row.evaluate((el) => {
-    const main = document.querySelector('main')!;
-    return el.getBoundingClientRect().bottom - main.getBoundingClientRect().top + main.scrollTop;
+    const body = el.closest('[data-testid="leave-type-scroll-body"]')!;
+    return el.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop;
   });
   await row.getByRole('button', { name: 'Service ranges of Executives Table' }).click();
   const after = await positions(page);

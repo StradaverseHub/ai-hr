@@ -74,8 +74,10 @@ import { observeStatements } from './helpers/statement-observer';
 const BUDGETS = {
   '2 cards': { transactions: 1, statements: 13 },
   '5 cards': { transactions: 1, statements: 28 },
-  /** d5444f97 — Payroll Impact on Annual Leave: "Unpaid leave" with its pay item, and the three for a resignation. */
+  /** d5444f97 — Payroll Impact on Annual Leave: "Unpaid leave" with its pay item, and the two for a resignation. */
   'pay items': { transactions: 1, statements: 22 },
+  /** d5444f97 revision 2 — the pay item for a negative balance, one card: no more than two ordinary cards. */
+  'negative balance': { transactions: 1, statements: 13 },
 } as const;
 
 let b: Base;
@@ -226,11 +228,11 @@ describe('3ac01b97 · one name per save', () => {
       ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''],
       ['name', 'Career Break (fictional)'],
     ]);
-    // The Payroll Impact tab's card, drawn before the rename, carries the old name.
-    const payroll = typeCard([['id', id], ['name', 'Sabbatical (fictional)'], ['payrollImpact', '1'], ['sendToPayroll', 'on']]);
-    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity, payroll] });
+    // The Approval card, drawn before the rename, carries the old name.
+    const approval = typeCard([['id', id], ['name', 'Sabbatical (fictional)'], ['partialApproval', '1'], ['perDateApproval', 'on']]);
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity, approval] });
     expect(result).toEqual({ ok: true, saved: 2 });
-    expect((await row(id)).name).toBe('Career Break (fictional)');
+    expect(await row(id)).toMatchObject({ name: 'Career Break (fictional)', perDateApproval: true });
 
     // A later save of a card drawn before the rename (the page not yet redrawn) keeps the stored name.
     const stale = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [backdating(id, 'Sabbatical (fictional)', '3')] });
@@ -381,7 +383,8 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
     const annual = b.annualLeaveTypeId;
     await measure('pay items', [
       { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['unpaidPayItemId', deduction]] },
-      { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction], ['negativePayItemId', deduction]] },
+      { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction]] },
     ], annual, 'payroll');
+    await measure('negative balance', [{ kind: 'negativePayItem', entries: [['negativePayItemId', deduction]] }], annual, 'payroll');
   });
 });

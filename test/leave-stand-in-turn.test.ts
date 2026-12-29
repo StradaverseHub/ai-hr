@@ -450,15 +450,19 @@ describe('the decision', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('leaves no payroll note in the event the stand-in may read afterwards; the manager\'s decision keeps it', async () => {
+  it('leaves no payroll note in the event the stand-in may read afterwards, and none in the manager\'s', async () => {
     await f.coverFor(f.manager, sara);
+    // d5444f97: the switch behind the note is gone. A leave type that still has it stored gets no note for anybody.
     await owner.db.update(schema.leaveType).set({ sendToPayroll: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
     await f.levels(['direct_manager']);
     const [first, second] = [await f.apply(f.nurul), await f.apply(f.nurul, 1)];
     await approve(sara, first);
     await approve(f.manager, second);
-    expect(await latestEventPayload(f.b.tenantId, first, 'leave-request.approved')).not.toHaveProperty('payrollImpact');
-    expect(await latestEventPayload(f.b.tenantId, second, 'leave-request.approved')).toHaveProperty('payrollImpact');
+    for (const id of [first, second]) {
+      const payload = await latestEventPayload(f.b.tenantId, id, 'leave-request.approved');
+      expect(payload).toMatchObject({ decision: 'approved' });
+      expect(payload).not.toHaveProperty('payrollImpact');
+    }
   });
 
   it('is recorded as a stand-in\'s where Payroll may decide the same level', async () => {

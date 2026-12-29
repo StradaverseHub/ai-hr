@@ -128,7 +128,7 @@ import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@
 import { requireAdmin } from '@/lib/authz';
 import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
-import { LeavePayItemError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
+import { LeavePayItemError, NegativeBalanceNotAllowedError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
   createGradeGroup,
   updateGradeGroup,
@@ -2012,13 +2012,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = !isLeaveReasonSetting(reasonSetting)
     ? {}
     : { leaveReason: reasonSetting === 'required' ? { setting: reasonSetting, reasonIds } : { setting: reasonSetting } };
-  // Unpaid payroll-impact: the sub-form posts `payrollImpact=1` (marker) so a rename / eligibility / durations
-  // / document edit that omits it leaves send_to_payroll untouched (same tri-state guard). "Affects payroll
-  // deduction" is display-only (derived from !paid) and is NOT read/forwarded here.
-  const touchPayroll = fd.get('payrollImpact') === '1';
-  const payrollFields = touchPayroll ? { sendToPayroll: fd.get('sendToPayroll') === 'on' } : {};
   // Configurable backdated-leave restriction (0133): its own sub-form posts `backdating=1` (marker) so a
-  // rename / eligibility / durations / document / payroll edit that omits it leaves backdating_limit_days
+  // rename / eligibility / durations / document edit that omits it leaves backdating_limit_days
   // untouched (same tri-state guard). Empty input ⇒ null (clears the limit ⇒ unrestricted); a number sets it.
   const touchBackdating = fd.get('backdating') === '1';
   const backdatingRaw = String(fd.get('backdatingLimitDays') ?? '').trim();
@@ -2101,7 +2096,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
     minAdvanceDayType?: 'calendar_days' | 'working_days' | null;
   } = { ...backdatingFields, ...applicationLimitFields, ...maxConsecutiveFields, ...minAdvanceFields };
   // Partial Leave Approval (ADR-0068): its own sub-form posts `partialApproval=1` (marker) so a rename /
-  // eligibility / durations / document / payroll / backdating edit that omits it leaves per_date_approval
+  // eligibility / durations / document / backdating edit that omits it leaves per_date_approval
   // untouched (same tri-state guard). Unchecked-when-rendered ⇒ false; the marker distinguishes that from
   // "block not shown at all" ⇒ leave column.
   const touchPartial = fd.get('partialApproval') === '1';
@@ -2288,7 +2283,6 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...approvalWorkflowFields,
       ...docFields,
       ...leaveReasonFields,
-      ...payrollFields,
       ...requestRuleFields,
       ...partialFields,
       ...negativeBalanceFields,
@@ -2321,8 +2315,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
  *  read, so what is saved stays as it is; the whole save is refused and says that the page changed. Which message, or null.
  *  ea12f4c1: "Who is eligible". 54667f1a: Allowed Durations, Balance Deduction Source, Duplicate Leave Application and Override
  *  Leave Application; and a "Minimum days per application" from before it decided the durations (`minDaysDurations=1` is new):
- *  it was typed on a page that said nothing of what the figure now allows. */
-const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules'] as const;
+ *  it was typed on a page that said nothing of what the figure now allows. d5444f97: "Send to payroll module" (`payrollImpact`). */
+const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules', 'payrollImpact'] as const;
 const postsRemovedCard = (posted: (name: string) => unknown): 'eligibilityRemoved' | 'pageChanged' | null =>
   posted('eligibility') === '1'
     ? 'eligibilityRemoved'
@@ -2391,18 +2385,24 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
-export type LeaveTypeTabCard = { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] };
+export type LeaveTypeTabCard = {
+  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems' | 'negativePayItem';
+  entries: [string, string][];
+};
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
 export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
 
-/** ea12f4c1, 54667f1a — the same question about one card of a tab's save. */
-const cardPostsRemovedCard = (card: LeaveTypeTabCard) =>
-  card?.kind === 'type' && Array.isArray(card.entries)
-    ? postsRemovedCard((name) => card.entries.find((entry) => Array.isArray(entry) && entry[0] === name)?.[1])
-    : null;
+/** ea12f4c1, 54667f1a — the same question about one card of a tab's save. d5444f97: Negative Leave left "When an employee
+ *  resigns" for a card of its own, so a resignation card that still posts it comes from a page opened before that. */
+const cardPostsRemovedCard = (card: LeaveTypeTabCard) => {
+  if (!Array.isArray(card?.entries)) return null;
+  const posted = (name: string) => card.entries.find((entry) => Array.isArray(entry) && entry[0] === name)?.[1];
+  if (card.kind === 'resignationPayItems') return posted('negativePayItemId') === undefined ? null : 'pageChanged';
+  return card.kind === 'type' ? postsRemovedCard(posted) : null;
+};
 
 /** One card as the service command it asks for; null when the request is not something a card can post. */
 function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): LeaveTypeTabCommand | null {
@@ -2447,10 +2447,10 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
       payItemIds: {
         encashment: payItem('encashmentPayItemId'),
         overtaken: payItem('overtakenPayItemId'),
-        negative: payItem('negativePayItemId'),
       },
     };
   }
+  if (card.kind === 'negativePayItem') return { kind: 'negativePayItem', payItemId: payItem('negativePayItemId') };
   return null;
 }
 
@@ -2520,6 +2520,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
         return { index, error: words.join(' '), code: 'payItem' };
       }
       if (e instanceof NotAnnualLeaveError) return { index, error: payItems('annualOnly'), code: 'payItem' };
+      if (e instanceof NegativeBalanceNotAllowedError) return { index, error: payItems('negativeNotAllowed'), code: 'payItem' };
       if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
         return { index, error: payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed') };
       }

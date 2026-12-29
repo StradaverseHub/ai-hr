@@ -203,7 +203,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(await generateMetadata({searchParams:Promise.resolve({})})).toEqual({});
  },300_000);
 
- it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` and `duplicate` name the leave type',async()=>{
+ it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` names the leave type and `duplicate` opens its prompt on the list',async()=>{
   state.session=personaCtx('group');
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
@@ -237,7 +237,21 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   }
   // Already Basic Information: drawn there, not sent on.
   expect(JSON.stringify(await draw({leaveType:id,openStep:'review'}))).toContain('"leave-type-header"');
-  for(const search of [{openType:id},{duplicate:id}])expect(JSON.stringify(await draw(search))).toContain('"leave-type-header"');
+  expect(JSON.stringify(await draw({openType:id}))).toContain('"leave-type-header"');
+  // 10581fd1: Duplicate is on the list alone. Its older address opens the list with that prompt; beside a leave type or on another
+  // step it is sent there first, and reads nothing on the way.
+  const asked=(tree:unknown)=>nodesWith(tree,'duplicateNow').map(node=>node.duplicateNow);
+  const prompt=await draw({duplicate:id});
+  expect(rowsOf(prompt).length).toBeGreaterThan(0);
+  expect([...new Set(asked(prompt))]).toEqual([id]);
+  expect(JSON.stringify(prompt)).not.toContain('admin.leaveTypeList.notFound');
+  expect(JSON.stringify(await draw({duplicate:randomUUID()})),'one that is gone says so').toContain('admin.leaveTypeList.notFound');
+  expect(asked(await draw({duplicate:'../../x'})),'a malformed one opens nothing').not.toContain('../../x');
+  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'payroll'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
+   const sent=await observeStatements(()=>landing(()=>draw(search)));
+   expect(sent.result,JSON.stringify(search)).toBe(`/admin/leave-config/types?duplicate=${id}`);
+   expect(sent.statements,JSON.stringify(search)).toEqual([]);
+  }
  },300_000);
 
  it('the two prompts ask about one leave type, in one transaction, at the same cost over 71 companies as over one',async()=>{

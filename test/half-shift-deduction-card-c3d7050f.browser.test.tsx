@@ -179,8 +179,8 @@ describe('the pictures', () => {
       ['calendar-days', { counting: 'calendar_days', companies: 1 }],
     ] as const satisfies readonly (readonly [string, Card])[]) {
       const { main, card } = await mount(width, locale, state);
-      // The window as tall as the card, so that the picture is drawn at its real size. The tab's Save bar stands at the foot of
-      // the window, which is on the card here, so it is left out of the picture.
+      // The window as tall as the card, so that the picture is drawn at its real size. On a phone the tab's Save bar stays at
+      // the top of the window, which is on the card here, so it is left out of the picture.
       main.querySelector<HTMLElement>('[data-testid="tab-save-bar"]')!.style.visibility = 'hidden';
       await page.viewport(width, Math.ceil(card.getBoundingClientRect().height) + 8);
       card.scrollIntoView({ block: 'start' });

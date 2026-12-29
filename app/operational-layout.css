@@ -3,6 +3,9 @@
 [data-assistant-dock] { display: flex; flex: none; justify-content: flex-end; min-height: 3.5rem; padding: .5rem 1rem; border-top: 1px solid var(--border); background: var(--background); }
 [data-assistant-dock][data-position='bottom-left'] { justify-content: flex-start; }
 [data-assistant-dock]:empty { display: none; }
+/* 10581fd1: where the round button is not shown (Leave Configuration) there is no row to keep for it, so opening the window from
+   the search bar takes no height from the page under it. The window itself is fixed to the screen. */
+[data-assistant-dock]:has(> [data-without-button]) { display: contents; }
 [data-assistant-dock] > button[aria-haspopup='dialog'] { position: static; width: 2.5rem; height: 2.5rem; box-shadow: none; }
 textarea.ui-field:not([rows='1']) { height: auto; padding-block: .5rem; resize: vertical; }
 /* A screen that deliberately asks for a larger minimum keeps its own size. */
