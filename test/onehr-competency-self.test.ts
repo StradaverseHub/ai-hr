@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -8,8 +8,15 @@ import * as perf from '../packs/performance/service';
 import { defaultPolicy } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { getCompetencySelf, saveCompetencyAnswers, saveCompetencyRemark, submitCompetencySelf } from '../packs/performance/onehr/competency-self-service';
+import { saveAssessmentDraftTx } from '../packs/performance/onehr/service';
+import { withPerformanceTenant } from '../core/module-gate';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
+
+// What the conversation read out of the person's words is stood in for; where those answers then go is real.
+const talk = vi.hoisted(() => ({ sendReviewMessage: vi.fn() }));
+vi.mock('../packs/performance/onehr/conversation', async (actual) => ({ ...await actual<object>(), ...talk }));
+import { askCompetencyAgent } from '../packs/performance/onehr/competency-self-chat';
 
 const year = Number(todayInKualaLumpur().slice(0, 4));
 const WORDS = 'I run the weekly review and want to grow in planning.';
@@ -17,6 +24,11 @@ const WORDS = 'I run the weekly review and want to grow in planning.';
 describe("the employee's own competency self-assessment, with real row security", () => {
   let self: SessionContext, mgr: SessionContext, peer: SessionContext, cycleId: string, reviewId: string;
   const stored = async () => (await owner.db.select().from(schema.onehrReview).where(eq(schema.onehrReview.reviewId, reviewId)))[0];
+  const closeWindow = async () => {
+    const [cycle] = await owner.db.select().from(schema.onehrCycle).where(eq(schema.onehrCycle.cycleId, cycleId));
+    const policy = cycle.policy as { windows: Record<string, unknown> };
+    await owner.db.update(schema.onehrCycle).set({ policy: { ...policy, windows: { ...policy.windows, tc_self: { opensAt: null, closesAt: new Date(Date.now() - 60_000).toISOString() } } } }).where(eq(schema.onehrCycle.cycleId, cycleId));
+  };
   const events = async () => (await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId, reviewId), eq(schema.domainEvent.eventType, 'onehr.competencies-submitted')))).length;
 
   beforeEach(async () => {
@@ -88,13 +100,39 @@ describe("the employee's own competency self-assessment, with real row security"
   });
 
   it('writes nothing once the date has passed, and says when', async () => {
-    const [cycle] = await owner.db.select().from(schema.onehrCycle).where(eq(schema.onehrCycle.cycleId, cycleId));
-    const policy = cycle.policy as { windows: Record<string, unknown> };
-    await owner.db.update(schema.onehrCycle).set({ policy: { ...policy, windows: { ...policy.windows, tc_self: { opensAt: null, closesAt: new Date(Date.now() - 60_000).toISOString() } } } }).where(eq(schema.onehrCycle.cycleId, cycleId));
+    await closeWindow();
     const shut = { ok: false, error: expect.stringMatching(/^The competency self-assessment closed on /) };
     expect(await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' })).toEqual(shut);
     expect(await saveCompetencyRemark(self, reviewId, WORDS)).toEqual(shut);
     expect(await submitCompetencySelf(self, reviewId)).toEqual(shut);
     expect((await getCompetencySelf(self, reviewId))!).toMatchObject({ window: { state: 'closed' }, card: { editable: false } });
+  });
+
+  describe('what they type to the agent', () => {
+    const draft = (answers: Record<string, 'yes' | 'no' | null>, remark = '') => withPerformanceTenant(self, async (tx) => saveAssessmentDraftTx(tx, self, reviewId, (await stored()).revision, null, {
+      kind: 'competency_self', sections: {}, remark, answers: Object.fromEntries(Object.entries(answers).map(([id, answer]) => [id, { answer, remark: '' }])) }));
+    const drafts = async () => (await owner.db.select().from(schema.assessmentDraft).where(eq(schema.assessmentDraft.reviewId, reviewId))).length;
+    const reply = { revision: 1, messages: [{ id: randomUUID(), role: 'assistant', text: 'Noted.', at: new Date().toISOString(), kind: 'update' }] };
+
+    it('goes to the saved answers, the same ones the card shows, and never submits', async () => {
+      talk.sendReviewMessage.mockImplementationOnce(async () => { await draft({ 'a-now': 'yes', 'a-next': null }); return { ...reply, draftUpdated: true }; });
+      const said = await askCompetencyAgent(self, reviewId, null, 'Demonstrate for the first one');
+      expect(said).toMatchObject({ ok: true, revision: 1, card: { answered: 1, status: 'pending' }, say: expect.stringContaining('Skill A') });
+      expect([(await stored()).competencies.map((c) => c.self), await drafts()]).toEqual([['yes', null], 0]);
+    });
+    it('never brings back an older private draft over the saved answers', async () => {
+      await draft({ 'a-now': 'no', 'a-next': 'no' }, 'Old words');
+      await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' });
+      talk.sendReviewMessage.mockImplementationOnce(async () => { expect(await drafts()).toBe(0); return { ...reply, draftUpdated: false }; });
+      await askCompetencyAgent(self, reviewId, null, 'What is Skill A?');
+      expect(await stored()).toMatchObject({ competencySelfRemark: '', competencies: [{ self: 'yes' }, { self: null }] });
+    });
+    it("is not open to the manager, and sends nothing once the date has passed", async () => {
+      talk.sendReviewMessage.mockClear();
+      await expect(askCompetencyAgent(mgr, reviewId, null, 'Hello')).rejects.toThrow();
+      await closeWindow();
+      expect(await askCompetencyAgent(self, reviewId, null, 'Hello')).toEqual({ ok: false, error: expect.stringMatching(/closed on/) });
+      expect(talk.sendReviewMessage).not.toHaveBeenCalled();
+    });
   });
 });

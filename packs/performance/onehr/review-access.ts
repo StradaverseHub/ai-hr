@@ -3,7 +3,7 @@
  * review row goes through these, so the checks are the same everywhere: the row's own lock, who is asking, whether they
  * take part, whether the cycle is open and not finalized, and the step's dates. Moved out of service.ts unchanged.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';

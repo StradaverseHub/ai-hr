@@ -19,6 +19,7 @@ import { ErrorBanner, inputCls } from '@/components/ui';
 import { OnehrReviewView } from '../onehr/review-view';
 import { CompetencyJourneyView } from '../onehr/competency-journey';
 import { ownCompetencyPart } from './competency-part';
+import type { ReviewMessage } from '@/packs/performance/onehr/conversation';
 import { FeedbackView } from '../onehr/feedback-view';
 import { WorkspaceRail } from './workspace-rail';
 

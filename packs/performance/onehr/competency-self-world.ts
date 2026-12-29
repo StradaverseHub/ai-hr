@@ -45,8 +45,8 @@ export function rowOf(world: TcWorld, row: CompetencyRow): CompetencyRow {
     competencySelfRemark: assessment.overallRemark ?? '',
     competencies: row.competencies.map((c, i) => {
       const score = world.scores.find((s) => s.assignmentId === i + 1);
-      const { addedOpen: _was, ...kept } = c;
-      const open = world.assignments[i].addedOpen;
+      const kept = { ...c }, open = world.assignments[i].addedOpen;
+      delete kept.addedOpen;
       return { ...kept, self: score?.answer === 'yes' || score?.answer === 'no' ? score.answer : null, selfRemark: score?.remark ?? '', ...(open ? { addedOpen: true } : {}) };
     }),
   };

@@ -34,10 +34,12 @@ const startPage = (data: CompetencyCardData) => Math.max(0, focusPage(competency
 /** leaveSaves (journey_chat.js 1912): leaving by any way out saves the ticks and the remark. Nothing is submitted. */
 function useLeaveSave(editable: boolean, left: () => LeftBehind, onLeave: CompetencyCardProps['onLeave']) {
   const leave = useRef(() => {});
-  leave.current = () => {
-    const now = left();
-    if (editable && (Object.keys(now.answers).length || now.remark !== null)) onLeave(now);
-  };
+  useEffect(() => {
+    leave.current = () => {
+      const now = left();
+      if (editable && (Object.keys(now.answers).length || now.remark !== null)) onLeave(now);
+    };
+  });
   useEffect(() => {
     const go = () => leave.current();
     window.addEventListener('pagehide', go);
@@ -97,8 +99,12 @@ function useCompetencyCard(props: CompetencyCardProps) {
   useEffect(() => {
     if (!props.goTo) return;
     const want = props.goTo.page === REMARK_ROW ? pages.length - 1 : pages.findIndex((p) => p.key === props.goTo?.page);
-    if (want >= 0) go(want);
-    if (props.goTo.page === REMARK_ROW) requestAnimationFrame(() => document.getElementById(REMARK_FIELD)?.focus());
+    const toRemark = props.goTo.page === REMARK_ROW;
+    const turn = requestAnimationFrame(() => {
+      if (want >= 0) go(want);
+      if (toRemark) requestAnimationFrame(() => document.getElementById(REMARK_FIELD)?.focus());
+    });
+    return () => cancelAnimationFrame(turn);
     // Only a new ask moves the card; a save or a tick never does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asking]);
