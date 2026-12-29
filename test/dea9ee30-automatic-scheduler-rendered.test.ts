@@ -170,8 +170,8 @@ it('the section on Basic Information: turned on, saved with the button at the to
   expect(await stored()).toMatchObject({ enabled: true, runHour: 6, includeExisting: true, includeNewJoiners: true, savedBy: b.adminUserId });
   await expect.poll(() => page.getByTestId('automatic-scheduler-state').innerText(), soon).toBe(T.enabled);
   const status = card.getByTestId('automatic-scheduler-status');
-  // Nobody has run it yet, and no background process has been heard from in this test.
-  expect(await status.locator('dd').allInnerTexts()).toEqual([T.enabled, T.never, T.notRunning]);
+  // Nobody has run it yet. The background process has two hours to look at a schedule that was saved a moment ago.
+  expect(await status.locator('dd').allInnerTexts()).toEqual([T.enabled, T.never, expect.stringMatching(/^\d{2}-\w{3}-\d{4}, 6:00 AM$/)]);
   expect((await places(page)).scrolled, 'the page stays where it was').toEqual(before.scrolled);
 
   // ── On a phone, Save without a group from the top of the page ────────────────────────────────────────────────────
