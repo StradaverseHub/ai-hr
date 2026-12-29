@@ -127,6 +127,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/personnel','page:/admin/personnel/duplicates','page:/admin/personnel/import','page:/admin/privacy',
  'page:/admin/rewards/access','page:/admin/scheduled-actions','page:/admin/settings/email',
  'page:/admin/settings/email-templates','page:/admin/settings/employee-id','page:/admin/settings/hiring-defaults',
+ // Board 59c30760 (the owner's standing "List like siblings"): the Auto Email Address Generator ships with its guide link
+ // (admin-people-org) and waits here beside Employee ID numbering; a semantic read would be a new AI guidance purpose.
+ 'page:/admin/settings/work-email',
  // arrived via 82748f92 (Irwin combined release 2026-11-12): the People > Settings card hub; no semantic read yet
  'page:/admin/settings/people',
  'page:/admin/settings/notifications','page:/admin/settings/profile-requests','page:/admin/settings/profile-requests/rules',

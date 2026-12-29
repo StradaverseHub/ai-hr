@@ -1,6 +1,7 @@
 /**
  * 82748f92 — People › Configuration › Settings. The six People setup pages that used to be separate rows under
- * People › Configuration, now the cards on /admin/settings/people (in the order the rows had).
+ * People › Configuration, now the cards on /admin/settings/people (in the order the rows had). Board 59c30760 adds the
+ * Auto Email Address Generator beside Employee ID numbering; it never had a row.
  *
  * Dependency-free on purpose: the client shell (lib/navigation/shell-inventory.ts, components/sidebar.tsx) and the
  * server hub page (app/admin/settings/people/page.tsx) both read it. Every href is the page the row opened
@@ -17,6 +18,7 @@ export type PeopleSettingsGate = 'admin' | 'peopleGeneral';
 export const PEOPLE_SETTINGS_HREF = '/admin/settings/people';
 export const PEOPLE_SETTINGS_SECTIONS = [
   { key: 'employeeId', href: '/admin/settings/employee-id', labelKey: 'employeeIdConfig', gate: 'admin' },
+  { key: 'workEmail', href: '/admin/settings/work-email', labelKey: 'workEmailSettings', gate: 'admin' },
   { key: 'general', href: '/admin/settings/people-general', labelKey: 'peopleGeneral', gate: 'peopleGeneral' },
   { key: 'systemLabels', href: '/admin/settings/system-labels', labelKey: 'systemLabels', gate: 'admin' },
   { key: 'movement', href: '/admin/settings/movement', labelKey: 'movementSettings', gate: 'admin' },
