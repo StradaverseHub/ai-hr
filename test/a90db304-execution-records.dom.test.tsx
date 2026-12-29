@@ -145,7 +145,7 @@ describe('View Results of an automatic run', () => {
     expect(part('failures').querySelectorAll('tbody tr')).toHaveLength(23);
 
     expect([...part('types').querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([
-      ['Annual Leave', '6 employees', '8.10', '202 employees', '4 employees', '1 employee'], ['Medical Leave', '–', '–', '1212 employees', '1 employee', '–']]);
+      ['Annual Leave', '6 employees', '8.10', '202 employees', '4 employees', '1 employee'], ['Medical Leave', '–', '–', '1,212 employees', '1 employee', '–']]);
     expect([...part('reasons').querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([[R.noDays_no_entitlement, '3'], [R.noDays_not_eligible, '1']]);
     expect(part('added').textContent).toContain('Annual Leave 1.35, Medical Leave 1.00');
     expect(readAdded).toHaveBeenCalledWith({ runId: ID.night, search: '', after: null });

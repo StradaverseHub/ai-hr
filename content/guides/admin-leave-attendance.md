@@ -136,7 +136,17 @@ The Entitlement Table step of a leave type says how many days employees get and 
 3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for one employee. The first table there shows, for each leave type, what is earned to date, what the employee already has and what this run adds; the full calculation is below it. Each reason says what to fix and links to it.
 4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
 
-Recent Generation Records, below the steps, keeps every run with who made it, its figures and, when one was chosen, the month. View Results lists the employees that run did not grant, and Download Log saves the full log, with the earning method, the month and the earned days added at the end of each line.
+Recent Generation Records, below the steps, keeps every run, the ones you start and the ones the [automatic scheduler](/admin/leave-config/types) makes, in one list. Filter it by Execution Type or Status. Each run shows its month, its employee group, how many employees were processed, and how it ended:
+
+- **Successful.** The employee has the leave: added by this run, or already there.
+- **Not granted.** Nothing is due to the employee, for example because no entitlement table covers them. This is not a failure.
+- **Failed.** Something went wrong for the employee, and nothing was added for that leave type. The run is then Partially completed, and the other employees keep what they got.
+
+A run that could not process anybody is in the list as Failed, with the reason. A run you cancel is not listed. While a run is going its line says Running and fills in when it ends.
+
+View Results shows the failed employees first, each with the leave type and the reason, then what the run came to for each leave type, the employees who were not granted, and the employees with leave added. For an automatic run, the employees who were not granted are counted by reason; the Preview of Generate Entitlement shows them by name. After you correct the cause, the next automatic run adds the missing leave, or you run Generate Entitlement for those employees. The counts are the ones at the time of the run. An automatic run covers every company, so an administrator of some companies sees the employees of those companies and no totals.
+
+Download Log saves the full log. After the columns it always had, each line gives the reason of a failure, the execution type, date and time, the employee group, the status and the counts of the run.
 
 ## Requests, corrections and replacement credit
 
