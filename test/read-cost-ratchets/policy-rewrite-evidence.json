@@ -68,5 +68,6 @@
  "10780_overtime_claim_condition.sql": "test/overtime-claim-10780-timing.test.ts",
  "11010_onehr_yearend_release.sql": "test/onehr-yearend-11010-timing.test.ts",
  "11020_onehr_yearend_inputs.sql": "test/onehr-yearend-11010-timing.test.ts",
- "11030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-11010-timing.test.ts"
+ "11030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-11010-timing.test.ts",
+ "11501_onehr_group_chief_group_read.sql": "test/onehr-group-chief-11501-policy-timing.test.ts"
 }

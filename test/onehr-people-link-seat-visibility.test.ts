@@ -331,4 +331,58 @@ describe('who may run it, and as whom', () => {
       expect(await answered(tx)).toEqual([]);
     });
   });
+
+  it('reads a Group Chief’s group and members only as far as the function lists them', async () => {
+    const chief = () => eq(s.employment.id, person('FX006').employmentId);
+    const member = () => eq(s.calibrationGroupMember.employmentId, person('FX004').employmentId);
+    const left = { terminatedOn: '2020-01-01' };
+    const who = () => ({ voidedAt: new Date() });
+    const all = ['100203', 'FX004'], without = { groups: 1, members: ['100203'] }, nothing = { groups: 0, members: [] };
+    // [what is wrong, the change, what is still read]
+    const states: [string, (tx: OwnerTx) => Promise<unknown>, { groups: number; members: string[] }][] = [
+      ['membership ended', (tx) => tx.update(s.calibrationGroupMember).set({ validFrom: '2020-01-01', validTo: '2020-02-01' }).where(member()), without],
+      ['membership not started', (tx) => tx.update(s.calibrationGroupMember).set({ validFrom: '2099-01-01' }).where(member()), without],
+      ['membership closed by hand', (tx) => tx.update(s.calibrationGroupMember).set({ endedAt: new Date(), endedBy: person('FX005').userId }).where(member()), without],
+      ['member left', employmentChange('FX004', left), without],
+      ['member voided', voided('FX004'), without],
+      ['member an unreleased import', employmentChange('FX004', { importPendingAttemptId: PENDING }), without],
+      ['member’s person voided', (tx) => tx.update(s.person).set(who()).where(eq(s.person.id, person('FX004').personId)), without],
+      ['group retired', (tx) => tx.update(s.calibrationGroup).set({ retiredAt: new Date(), retiredBy: person('FX005').userId }), nothing],
+      ['chief’s employment voided', voided('FX006'), nothing],
+      ['chief left', (tx) => tx.update(s.employment).set(left).where(chief()), nothing],
+      ['chief an unreleased import', employmentChange('FX006', { importPendingAttemptId: PENDING }), nothing],
+      ['chief’s person voided', (tx) => tx.update(s.person).set(who()).where(eq(s.person.id, person('FX006').personId)), nothing],
+      // Sign-in still works on the last day, so only the seat rule's own test of the leaving date can refuse here.
+      ['chief on the last day', employmentChange('FX006', { terminatedOn: new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10) }), nothing],
+      ['chief’s seat past its end date', (tx) => tx.update(s.leaderSeat).set({ validFrom: '2020-01-01', validTo: '2020-02-01' }).where(eq(s.leaderSeat.holderEmploymentId, person('FX006').employmentId)), nothing],
+      ['chief’s sign-in blocked', employmentChange('FX006', { lastWorkingDate: '2020-03-01' }), nothing],
+      ['chief’s account archived', (tx) => tx.update(s.appUser).set({ archivedAt: new Date() }).where(eq(s.appUser.id, person('FX006').userId)), nothing],
+      ['chief’s seat ended by hand', (tx) => tx.update(s.leaderSeat).set({ endedAt: new Date(), endedBy: person('FX005').userId }).where(eq(s.leaderSeat.holderEmploymentId, person('FX006').employmentId)), nothing],
+      ['Performance off', (tx) => tx.update(s.tenantModule).set({ status: 'disabled' }).where(eq(s.tenantModule.moduleCode, 'performance')), nothing],
+      ['tenant suspended', (tx) => tx.update(s.tenant).set({ status: 'suspended' }).where(eq(s.tenant.id, here.b.tenantId)), nothing],
+    ];
+    await asInstalled(async (as, tx) => {
+      const read = async () => ({
+        groups: (await tx.select({ id: s.calibrationGroup.id }).from(s.calibrationGroup)).length,
+        members: (await tx.select({ id: s.calibrationGroupMember.employmentId }).from(s.calibrationGroupMember)).map((r) => code(r.id)).sort(),
+      });
+      const seen: Record<string, unknown> = {}, want: Record<string, unknown> = {};
+      for (const [what, change, expected] of states) {
+        await tx.execute(sql`RESET ROLE`);
+        await tx.execute(sql`SAVEPOINT state`);
+        await tx.execute(sql`set local session_replication_role = replica`);
+        await change(tx);
+        await tx.execute(sql`set local session_replication_role = origin`);
+        await as('FX006');
+        seen[what] = { ...await read(), answered: await answered(tx) };
+        want[what] = { ...expected, answered: expected.members };
+        await tx.execute(sql`ROLLBACK TO SAVEPOINT state`);
+      }
+      await tx.execute(sql`RESET ROLE`);
+      await as('FX006');
+      expect(await read()).toEqual({ groups: 1, members: all });
+      expect(seen).toEqual(want);
+      expect(await tx.update(s.calibrationGroup).set({ name: 'Fictional Renamed' }).returning({ id: s.calibrationGroup.id })).toEqual([]);
+    });
+  });
 });
