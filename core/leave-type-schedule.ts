@@ -11,6 +11,7 @@
  * WHEN THE SYSTEM TURNS IT OFF. A leave type that is made inactive, loses its earning method, or stops having a yearly
  * entitlement cannot be on a schedule. `stopLeaveTypeScheduleTx` runs at the end of every write that can do that
  * (core/admin.ts), in the same transaction, and keeps the reason, which the section shows. It never turns itself on again.
+ * Those writes hold the leave configuration lock alone, and a save of this section joins it, so neither misses the other.
  *
  * WHO. An administrator, asked here and again by the table's row security; the tab's action asks first. The leave type is read
  * with the tenant, so another tenant's is not found.
@@ -34,6 +35,7 @@ import {
 } from '../lib/leave-schedule';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveEarningColumns } from './leave';
+import { lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
 import { followsReplacementCredit, followsReplacementCreditTx } from './replacement-leave-link';
 import { inTenantTransaction } from './tenant-transaction';
 
@@ -77,6 +79,8 @@ export async function saveLeaveTypeSchedule(
   if (p.enabled && !p.existing && !p.newJoiners) throw new LeaveTypeScheduleError('group');
   const after: LeaveTypeScheduleSettings = { enabled: p.enabled, hour: p.hour, existing: p.existing, newJoiners: p.newJoiners };
   return inTenantTransaction(ctx, outerTx, async (tx) => {
+    // Shared: applications and runs go on beside it, a write that could stop the schedule does not.
+    await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
     const type = await blockOfTx(tx, ctx, p.leaveTypeId, true);
     if (!type) throw new LeaveTypeScheduleError('missing');
     // Turning it off is always possible; so is keeping the time and groups of one that is off.
@@ -114,6 +118,11 @@ export async function saveLeaveTypeSchedule(
     return { changed: true };
   });
 }
+
+/** Whether the leave type is on a schedule, as a column of the caller's own statement, so a leave type without one costs none more.
+ *  Only for a caller that already holds the leave configuration lock alone: no save of the section can then be under way. */
+export const onScheduleSql = (leaveTypeId: string): SQL<boolean> =>
+  sql<boolean>`exists (select 1 from leave_type_schedule own where own.leave_type_id = ${leaveTypeId}::uuid and own.enabled)`;
 
 /** Turns the schedule off when the leave type, as it stands now in this transaction, cannot be on one. Nothing to do otherwise. */
 export async function stopLeaveTypeScheduleTx(tx: Tx, ctx: SessionContext, leaveTypeId: string): Promise<void> {

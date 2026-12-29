@@ -43,7 +43,8 @@ Generation Records listed only runs that finished, and called an employee who is
 10. **One employee never stops the others.** A refused batch is tried employee by employee, then leave type by leave type. When 25
     employees in a row are refused and nobody has been written, the fault is not theirs, and the rest are recorded without being tried.
 11. **The system turns a schedule off, and says why,** when the leave type becomes Event / Lifetime Quota or No Balance, starts to
-    follow Replacement Credit, or is made inactive. It never turns one on.
+    follow Replacement Credit, or is made inactive. It never turns one on. Making a leave type without a schedule inactive costs no statement more
+    than before: the update itself answers whether there is one, and a save of the section shares the lock that update holds alone.
 12. **The days of Daily Accrual are added at month end, and when somebody needs them (D5, decided on 30 December 2026: see below).**
     Leave is still earned every day. The run is nightly and asks both engines as always, but for a daily type it writes only on the last
     day of a month, on an employee's last day of service, on the first run after the schedule was turned on, and where a carry is to be

@@ -219,6 +219,17 @@ describe('it stops by itself', () => {
     expect((await stopped(id)).slice(0, 2)).toEqual([true, null]);
   });
 
+  it('and a schedule saved at the same moment is not missed: the leave type stays active until that save has ended', async () => {
+    const id = await addType();
+    await withTenant(hr, async (tx) => {
+      await saveLeaveTypeSchedule(hr, { leaveTypeId: id, enabled: true, hour: 0, existing: true, newJoiners: true }, tx);
+      await expect(archiveLeaveType(hr, { id, archived: true })).rejects.toMatchObject({ name: 'LeaveDependencyUnavailable', reason: 'busy' });
+    });
+    expect([(await type(id)).archivedAt, (await stored(id))!.enabled]).toEqual([null, true]);
+    await archiveLeaveType(hr, { id, archived: true });
+    expect(await stopped(id)).toEqual([false, 'inactive', null]);
+  });
+
   it('when it no longer has a yearly entitlement, in the same save', async () => {
     const changes: [string, Partial<Parameters<typeof updateLeaveType>[1]>][] = [
       ['event', { yearCycleOverride: 'event', eventDaysPerEvent: 3 }], ['no_balance', { entitlementType: 'none' }]];
