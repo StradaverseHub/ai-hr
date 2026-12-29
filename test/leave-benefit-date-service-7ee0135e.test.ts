@@ -6,7 +6,8 @@
  *   · the save does exactly what the comparison showed, for every earning method, or it is refused with the new figures;
  *   · saving again, an accrual run, a year opening and a recalculation afterwards post nothing that takes it back;
  *   · ticking and unticking returns the balance; earlier years, leave taken, payroll and a frozen balance are untouched;
- *   · every refusal, and who may ask at all: the services themselves, whatever a screen would offer.
+ *   · every refusal, and who may ask at all: the services themselves, whatever a screen would offer;
+ *   · no date is ever chosen for HR, and what the card says as the page opens (52307561 revision 2).
  * Fictional people only. "Today" is 01-Dec-2026 for the whole file (test/helpers/leave-benefit-date-fixture.ts).
  */
 import { randomUUID } from 'node:crypto';
@@ -22,6 +23,7 @@ vi.mock('../lib/hr-date', async (importOriginal) => {
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import '../core/movement';
+import { benefitEffectivePeriodsFor } from '../core/benefit-effective';
 import { accrueEarnedLeave, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
 import { LeaveBenefitDateError, clearLeaveBenefitDate, leaveBenefitDateHistoryFor, leaveBenefitDateInUse, previewLeaveBenefitDate, setLeaveBenefitDate } from '../core/leave-benefit-date';
 import { leaveEntitlementBreakdown } from '../core/read';
@@ -88,9 +90,18 @@ describe('the plan\'s Aina: JG1 14 days, JG2 18 days since 01-Jul-2026', () => {
     expect(clock.asked).toBeGreaterThan(0);
   });
 
-  it('opened without a date, it compares with the day the grade started', async () => {
+  // 52307561 revision 2: it used to compare with the day the Job Grade started.
+  it('without a date and without one in use there is nothing to compare; the day the grade started is a date like any other', async () => {
     const id = await aina(w);
-    const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id });
+    const before = await everything(id);
+    expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({
+      gradeName: 'JG2', gradeStartedOn: '2026-07-01', keptGradeName: null, inUse: null, benefitOn: null, unavailable: null, issue: 'dateMissing',
+      notTicked: [], ticked: null, noDifference: null, notSplit: [], set: null, clear: null,
+    });
+    const save = setLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: undefined as never, reason: REASON, fingerprint: 'none' });
+    expect((await refused(id, 'dateMissing', save)).benefitOn).toBeNull();
+    expect(await everything(id)).toEqual(before);
+    const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: PROMOTED });
     expect([preview.benefitOn, preview.ticked![0].days, preview.set!.changes[0].days]).toEqual(['2026-07-01', 16, -2]);
   });
 
@@ -118,7 +129,7 @@ describe('the plan\'s Aina: JG1 14 days, JG2 18 days since 01-Jul-2026', () => {
     // The reason is on the event only: the row is readable wherever the employee's own leave is worked out.
     const [row] = await owner.db.select().from(schema.employmentLeaveBenefitDate).where(eq(schema.employmentLeaveBenefitDate.employmentId, id));
     expect(JSON.stringify(row)).not.toContain(REASON);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBe('2026-10-01');
+    expect((await leaveBenefitDateInUse(w.ctx, id))!.inUse).toBe('2026-10-01');
   });
 
   it('nothing takes it back: a second save, a recalculation, a year opening and an accrual run post nothing', async () => {
@@ -147,7 +158,7 @@ describe('the plan\'s Aina: JG1 14 days, JG2 18 days since 01-Jul-2026', () => {
     expect((await events(id)).filter((event) => event.eventType === 'employment.leave_benefit_date.ended').map((event) => event.payload)).toEqual([
       expect.objectContaining({ kind: 'unticked', benefitOn: '2026-10-01', reason: 'Fictional: entered for the wrong person', days: [{ leaveTypeId: annual, before: 15, after: 18 }] }),
     ]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+    expect((await leaveBenefitDateInUse(w.ctx, id))!.inUse).toBeNull();
     const before = await ledger(id);
     await reprojectEntitlementForEmployment(w.ctx, { employmentId: id, trigger: 'employment_changed' });
     expect(await ledger(id)).toEqual(before);
@@ -428,6 +439,17 @@ describe('every refusal, in the service', () => {
     }
   });
 
+  it('ticked without a date while one is in use: refused too, and the date in use stays', async () => {
+    const id = await aina(w);
+    await tick(w, id);
+    const before = await everything(id);
+    const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: '' });
+    expect([preview.inUse, preview.benefitOn, preview.issue, preview.ticked, preview.set]).toEqual(['2026-10-01', null, 'dateMissing', null, null]);
+    await refused(id, 'dateMissing', save(id, { benefitOn: '' }));
+    await refused(id, 'dateMissing', save(id, { benefitOn: undefined }));
+    expect(await everything(id)).toEqual(before);
+  });
+
   it('no reason, nothing to save, and a balance below zero that was not confirmed', async () => {
     const id = await aina(w, 'LOW', 17);
     const before = await everything(id);
@@ -466,6 +488,41 @@ describe('every refusal, in the service', () => {
   });
 });
 
+describe('what the card says as the page opens (52307561 revision 2)', () => {
+  const opening = (id: string) => leaveBenefitDateInUse(w.ctx, id);
+
+  it('since when the employee is in their Job Grade, as the comparison and View history say it, and the date in use', async () => {
+    const id = await aina(w);
+    const before = await everything(id);
+    expect(await opening(id)).toEqual({ inUse: null, gradeStartedOn: PROMOTED, unavailable: null });
+    expect(await everything(id)).toEqual(before);
+    expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id })).gradeStartedOn).toBe(PROMOTED);
+    expect((await benefitEffectivePeriodsFor(w.ctx, id, FIXTURE_TODAY))![0]).toMatchObject({ gradeName: 'JG2', startDate: PROMOTED });
+    await tick(w, id);
+    expect(await opening(id)).toEqual({ inUse: BENEFIT_ON, gradeStartedOn: PROMOTED, unavailable: null });
+    // One Job Grade since joining.
+    expect(await opening(await hire(w, 'ONE-GRADE'))).toEqual({ inUse: null, gradeStartedOn: '2025-01-01', unavailable: null });
+  });
+
+  it('no start where there is no Job Grade, or where Employment History does not agree with the record', async () => {
+    expect(await opening(await hire(w, 'NO-GRADE', { gradeId: null }))).toEqual({ inUse: null, gradeStartedOn: null, unavailable: null });
+    const id = await aina(w);
+    await owner.db.update(schema.employment).set({ gradeId: await grade(w, 'JG3') }).where(eq(schema.employment.id, id));
+    expect(await opening(id)).toEqual({ inUse: null, gradeStartedOn: null, unavailable: null });
+    expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({ gradeName: 'JG3', gradeStartedOn: null, reference: 'latestGradeUndated' });
+  });
+
+  it('an employee who has left, from the day after their last one, also with a date in use', async () => {
+    const id = await aina(w);
+    await tick(w, id);
+    const leave = (terminatedOn: string) => owner.db.update(schema.employment).set({ terminatedOn }).where(eq(schema.employment.id, id));
+    await leave(FIXTURE_TODAY);
+    expect((await opening(id))!.unavailable).toBeNull();
+    await leave('2026-11-30');
+    expect(await opening(id)).toEqual({ inUse: BENEFIT_ON, gradeStartedOn: PROMOTED, unavailable: 'employeeLeft' });
+  });
+});
+
 describe('who may ask', () => {
   it('an administrator of this employee\'s company only, for the comparison as for the save', async () => {
     const id = await aina(w);
@@ -485,6 +542,7 @@ describe('who may ask', () => {
       expect(await leaveBenefitDateInUse(as, id), who).toBeNull();
     }
     await expect(previewLeaveBenefitDate(w.ctx, { employmentId: randomUUID() })).rejects.toThrow(/unavailable/);
+    expect(await leaveBenefitDateInUse(w.ctx, randomUUID())).toBeNull();
     expect(await everything(id)).toEqual(before);
     // The same request from an administrator of the employee's own company is carried out.
     await setLeaveBenefitDate({ ...w.ctx, grants: [{ role: 'hr_admin', companyId: w.b.companyId }] }, { ...input, benefitOn: BENEFIT_ON });

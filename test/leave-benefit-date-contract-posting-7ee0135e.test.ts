@@ -84,7 +84,7 @@ async function renewal() {
   });
   const card = async () => {
     const { inUse, gradeName, keptGradeName, gradeStartedOn } = await previewLeaveBenefitDate(f.admin, { employmentId: id });
-    return { drawn: await leaveBenefitDateInUse(f.admin, id), inUse, gradeName, keptGradeName, gradeStartedOn };
+    return { drawn: (await leaveBenefitDateInUse(f.admin, id))!.inUse, inUse, gradeName, keptGradeName, gradeStartedOn };
   };
   const inUse = { drawn: benefitOn, inUse: benefitOn, gradeName: 'JG2', keptGradeName: 'JG1', gradeStartedOn: promotedOn };
   return { f, w, id, annual, today, benefitOn, renewedFrom, promotedOn, jg3, left, gradeEvents, employmentRow, figures, everything, card, inUse };
@@ -183,11 +183,13 @@ describe('the Job Grade for good', () => {
 
     await createMovementEvent(f.admin, { employmentId: id, kind: 'promotion', effectiveDate: addDaysIso(r.promotedOn, 10), gradeId: r.jg3, remarks: 'Fictional next grade' });
     expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, 'grade_changed']]);
-    expect(await r.card()).toMatchObject({ drawn: null, inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
+    // Without a date none is chosen, so no earlier grade is named; a new date would keep the table of JG2.
+    expect(await r.card()).toMatchObject({ drawn: null, inUse: null, gradeName: 'JG3', keptGradeName: null });
+    expect((await previewLeaveBenefitDate(f.admin, { employmentId: id, benefitOn: r.today })).keptGradeName).toBe('JG2');
     await createMovementEvent(f.admin, { employmentId: id, kind: 'demotion', effectiveDate: r.today, gradeId: r.w.jg2, remarks: 'Fictional return' });
     expect((await r.employmentRow()).gradeId).toBe(r.w.jg2);
     expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, 'grade_changed']]);
-    expect(await leaveBenefitDateInUse(f.admin, id)).toBeNull();
+    expect((await leaveBenefitDateInUse(f.admin, id))!.inUse).toBeNull();
     expect((await leaveBenefitDateHistoryFor(f.admin, id))!.map((row) => [row.benefitOn, row.endedKind])).toEqual([[r.benefitOn, 'grade_changed'], [r.benefitOn, 'grade_corrected']]);
     // JG2 for the whole year, less the two days taken; the employee is told the same.
     await reprojectEntitlementForEmployment(f.admin, { employmentId: id, trigger: 'movement_recorded' });

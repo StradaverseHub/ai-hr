@@ -1,7 +1,8 @@
 /**
  * 52307561 — the Benefit Effective card with any date, drawn by a real engine (jsdom computes no layout), on a desktop and on a
  * 375 px phone, in six languages, light and dark:
- *   · ticking and unticking, a date before the employee joined and one that is taken back move no field by half a pixel;
+ *   · ticking and unticking, a date before the employee joined, one that is cleared and one that is taken back move no field by
+ *     half a pixel;
  *   · every part that has more to show has a bar in sight, dark enough to see, and no part that does not;
  *   · Tab reaches each of those parts, with an outline, and the arrow keys scroll it; so in View history;
  *   · the approved pictures are read whole on a desktop.
@@ -32,7 +33,8 @@ import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leav
 import type { LeaveBenefitDateHistoryAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import type { LeaveBenefitDatePreview } from '../lib/leave-benefit-date';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import { beforeJoining, comparison, history, noChange, oneGrade } from './helpers/leave-benefit-date-preview';
+import { boxPlaces, cardPlaces, fixedPlaces } from './helpers/leave-benefit-date-places';
+import { beforeJoining, comparison, history, inUseNow, noChange, oneGrade } from './helpers/leave-benefit-date-preview';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -48,8 +50,9 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-/** The card on the page. `answer` gives the comparison for the date asked about (undefined = as the card opens). */
-async function mount(locale: Locale, width: Width, answer: (benefitOn: string | undefined) => LeaveBenefitDatePreview, p: { dark?: boolean; history?: LeaveBenefitDateHistoryAnswer } = {}) {
+/** The card on the page. `answer` gives the comparison for the date asked about (undefined = the date in use, as the card opens). */
+async function mount(locale: Locale, width: Width, answer: (benefitOn: string | undefined) => LeaveBenefitDatePreview,
+  p: { dark?: boolean; history?: LeaveBenefitDateHistoryAnswer; inUse?: string; gradeStartedOn?: string; left?: boolean } = {}) {
   await page.viewport(width, 1100);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.documentElement.classList.toggle('dark', !!p.dark);
@@ -58,37 +61,30 @@ async function mount(locale: Locale, width: Width, answer: (benefitOn: string | 
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <ActionFeedbackProvider><main style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
-          <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" inUse={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
+          <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" gradeStartedOn={p.gradeStartedOn ?? '2026-07-01'} inUse={p.inUse ?? null} unavailable={p.left ? 'employeeLeft' : null}
+            canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
             preview={async (input) => ({ status: 'ok', preview: answer(input.benefitOn) })} save={async () => ({ status: 'saved', message: 'Saved.' })}
             history={async () => p.history ?? history} />
         </main></ActionFeedbackProvider>
       </NextIntlClientProvider>,
     );
   });
-  await waitFor(() => expect(screen.getAllByTestId('benefit-effective-reference').length).toBe(2));
+  if (p.inUse) await answered();
 }
+const answered = () => waitFor(() => expect(document.querySelector('[data-stale]')).toHaveAttribute('data-stale', 'false'));
 const box = () => document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!;
 const date = () => document.querySelector<HTMLInputElement>('input[name="benefitEffectiveDate"]')!;
 const tick = () => act(async () => { box().click(); });
 const change = async (value: string) => {
   await act(async () => { fireEvent.change(date(), { target: { value } }); });
-  await waitFor(() => expect(document.querySelector('[data-stale]')).toHaveAttribute('data-stale', 'false'));
+  // Without a date there is nothing to wait for.
+  if (value) await answered();
 };
+/** What HR does for a new date: tick the box, then enter it. */
+const tickAndEnter = async (value = '2026-10-01') => { await tick(); await change(value); };
 const card = () => screen.getByTestId('benefit-effective-card');
 const scrolled = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('.report-scroll')];
 const wayOf = (which: 'not-ticked' | 'ticked') => screen.getByTestId(`benefit-effective-${which}`).querySelector<HTMLElement>('.report-scroll')!;
-
-/** Every place on the card that must stay where it is: fields, buttons, links, headings and boxes. */
-function places() {
-  const boxes = ['not-ticked', 'ticked', 'notes', 'area', 'date-hint'].map((name) => screen.getByTestId(`benefit-effective-${name}`));
-  const changing = boxes.slice(2, 4);
-  const fields = [...card().querySelectorAll('input, button, a, h3, form, label')].filter((el) => !changing.some((area) => area.contains(el)));
-  return Object.fromEntries([card(), ...boxes, ...fields].map((el, i) => {
-    const r = el.getBoundingClientRect();
-    const at = ['A', 'H3', 'LABEL'].includes(el.tagName) ? [r.left, r.top, r.height] : [r.left, r.top, r.width, r.height];
-    return [`${i} ${el.tagName} ${el.getAttribute('data-testid') ?? el.getAttribute('name') ?? ''}`, at.map((n) => Math.round(n * 2) / 2).join(' ')];
-  }));
-}
 
 // ── What a bar looks like ─────────────────────────────────────────────────────────────────────────────────────
 const canvas = document.createElement('canvas');
@@ -153,24 +149,32 @@ function expectBars(root: ParentNode = document) {
 }
 
 describe('the card holds still', () => {
-  it.each(CASES)('%s at %i px: ticked, any date, and unticked again', async (locale, width) => {
-    await mount(locale, width, (benefitOn) => (!benefitOn ? comparison() : benefitOn === '2015-01-01' ? beforeJoining() : noChange('earlierGradeNotRecorded', { benefitOn })));
-    const before = places();
-    expect(Object.keys(before).length).toBeGreaterThan(12);
-    const still = (when: string) => expect(places(), when).toEqual(before);
-    expect(date()).toBeDisabled();
-    await tick();
-    expect(date()).toBeEnabled();
-    still('ticked');
-    await change('2015-01-01');
-    still('a date before the employee joined');
-    await change('9999-12-31');
-    still('the last year there is');
-    await tick();
-    await waitFor(() => expect(date().value).toBe('2026-10-01'));
-    expect(date()).toBeDisabled();
-    still('unticked, and the default is back');
-  });
+  it.each(CASES.flatMap(([locale, width]) => (['light', 'dark'] as const).map((mode) => [locale, width, mode] as const)))(
+    '%s at %i px, %s: ticked, any date, cleared, and unticked again', async (locale, width, mode) => {
+      await mount(locale, width, (benefitOn) => (benefitOn === '2015-01-01' ? beforeJoining() : noChange('earlierGradeNotRecorded', { benefitOn })), { dark: mode === 'dark' });
+      const [closed, top] = [cardPlaces(), fixedPlaces()];
+      expect(date()).toBeDisabled();
+      await tick();
+      expect([date().disabled, date().value]).toEqual([false, '']);
+      const open = cardPlaces();
+      expect(Object.keys(open).length).toBeGreaterThan(12);
+      const still = (when: string) => expect([fixedPlaces(), cardPlaces()], when).toEqual([top, open]);
+      still('ticked');
+      await change('2015-01-01');
+      still('a date before the employee joined');
+      const boxes = boxPlaces();
+      await change('9999-12-31');
+      still('the last year there is');
+      expect(boxPlaces()).toEqual(boxes);
+      await change('');
+      expect(screen.getByTestId('benefit-effective-enter-date')).toBeVisible();
+      still('the date is cleared');
+      await change('2015-01-01');
+      still('and entered again');
+      await tick();
+      expect([date().disabled, date().value]).toEqual([true, '']);
+      expect([fixedPlaces(), cardPlaces()], 'unticked, and nothing is left below').toEqual([top, closed]);
+    });
 });
 
 describe('the parts that scroll', () => {
@@ -178,8 +182,7 @@ describe('the parts that scroll', () => {
     '%s at %i px, %s: a bar in sight wherever there is more, and nowhere else', async (locale, width, mode) => {
       // Eight leave types in each box: more than either box shows on a phone.
       await mount(locale, width, () => noChange('earlierGradeNotRecorded', { frozen: ['Birthday Leave', 'Examination Leave', 'Compassionate Leave'], notSplit: ['Family Care Leave', 'Hospitalisation Leave', 'Marriage Leave'] }), { dark: mode === 'dark' });
-      expectBars();
-      await tick();
+      await tickAndEnter();
       expectBars();
       const edge = card().getBoundingClientRect().right + 0.5;
       expect([...card().querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
@@ -189,10 +192,12 @@ describe('the parts that scroll', () => {
     // Twelve more leave types, so that both boxes have more to show on a desktop as well.
     const same = Array.from({ length: 20 }, (_, i) => ({ leaveTypeId: `type-${i}`, leaveType: `Fictional Leave ${i + 1}`, days: i + 1 }));
     await mount('en', width, () => noChange('oneGrade', { same, notSplit: same.map((row) => row.leaveType) }));
+    await tickAndEnter();
     const boxes = expectBars();
     expect(boxes).toEqual(expect.arrayContaining([wayOf('not-ticked'), wayOf('ticked'), screen.getByTestId('benefit-effective-notes')]));
     const reached = new Set<Element>();
-    for (let i = 0; i < 15 && reached.size < boxes.length; i++) {
+    // The date takes a stop for its day, its month, its year and its calendar.
+    for (let i = 0; i < 25 && reached.size < boxes.length; i++) {
       await userEvent.tab();
       const at = document.activeElement as HTMLElement;
       if (!boxes.includes(at)) continue;
@@ -251,7 +256,7 @@ describe('the parts that scroll', () => {
 describe('it fits', () => {
   it.each(LOCALES)('%s on a desktop: the approved date before she joined is read without scrolling', async (locale) => {
     await mount(locale, 1360, () => beforeJoining());
-    await tick();
+    await tickAndEnter('2015-01-01');
     for (const el of [wayOf('not-ticked'), wayOf('ticked'), screen.getByTestId('benefit-effective-notes')]) {
       expect(more(el), el.getAttribute('aria-label') ?? 'notes').toEqual({ down: false, across: false });
     }
@@ -269,11 +274,30 @@ describe('the pictures', () => {
     console.info('BENEFIT_EFFECTIVE_PREVIEW ' + JSON.stringify({ name: `52307561-${name}`, png: image.base64 }));
   };
   it.each([[375, 'light', 'en'], [1360, 'light', 'en'], [1360, 'dark', 'en'], [375, 'light', 'ta']] as const)('at %i px, %s, %s', async (width, mode, locale) => {
-    for (const [name, preview, ticked] of [['before-joining', beforeJoining(), true], ['one-grade', oneGrade(), false], ['one-grade-ticked', oneGrade(), true]] as const) {
-      await mount(locale, width, () => preview, { dark: mode === 'dark' });
-      if (ticked) await tick();
-      await shot(`${name}-${width}-${mode}-${locale}`, card());
-      cleanup();
-    }
+    const dark = mode === 'dark';
+    const taken = async (name: string) => { await shot(`${name}-${width}-${mode}-${locale}`, card()); cleanup(); };
+    // Revision 2: as it opens, ticked without a date, in use, unticked and not saved, and an employee who has left.
+    await mount(locale, width, () => comparison(), { dark });
+    await taken('not-ticked');
+    await mount(locale, width, () => comparison(), { dark });
+    await tick();
+    await taken('no-date');
+    await mount(locale, width, () => comparison(), { dark });
+    await tickAndEnter();
+    await taken('ticked');
+    await mount(locale, width, () => inUseNow(), { dark, inUse: '2026-10-01' });
+    await taken('in-use');
+    await mount(locale, width, () => inUseNow(), { dark, inUse: '2026-10-01' });
+    await tick();
+    await taken('in-use-unticked');
+    await mount(locale, width, () => comparison(), { dark, left: true });
+    await taken('left');
+    // Revision 1: a date before she joined, and one Job Grade since joining.
+    await mount(locale, width, () => beforeJoining(), { dark });
+    await tickAndEnter('2015-01-01');
+    await taken('before-joining');
+    await mount(locale, width, () => oneGrade(), { dark, gradeStartedOn: '2024-01-15' });
+    await tickAndEnter('2024-01-15');
+    await taken('one-grade-ticked');
   });
 });

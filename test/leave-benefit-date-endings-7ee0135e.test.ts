@@ -32,7 +32,7 @@ import { setEmploymentGrade } from '../core/org';
 import { toCsv } from '../lib/csv';
 import { closeAll, ledgerBalance, migrateTestDb, owner, resetDb } from './harness';
 import { checkHistorical, keysOf, line, recorded, resolve, save as saveHistorical } from './helpers/movement-historical-fixture';
-import { BENEFIT_ON, JOINED, PROMOTED, aina, dateRows, dates, events, grade, hire, promote, recalculations, seedWorld, table, tick, type World } from './helpers/leave-benefit-date-fixture';
+import { BENEFIT_ON, FIXTURE_TODAY, JOINED, PROMOTED, aina, dateRows, dates, events, grade, hire, promote, recalculations, seedWorld, table, tick, type World } from './helpers/leave-benefit-date-fixture';
 
 let w: World;
 let jg3: string;
@@ -70,10 +70,11 @@ async function importRows(rows: string[][]) {
     fingerprints: Object.fromEntries(preview.employees.map((row) => [row.employeeCode, row.fingerprint!])), acknowledgeExcluded: false,
   });
 }
+const inUse = async (id: string) => (await leaveBenefitDateInUse(w.ctx, id))!.inUse;
 /** Ended, and the new grade starts unticked: the leave of that grade's own table for the whole year. */
 async function expectEnded(id: string, kind: string, balance: number) {
   expect(await dates(id)).toEqual([[BENEFIT_ON, kind]]);
-  expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+  expect(await inUse(id)).toBeNull();
   await recalculate(id);
   expect(await left(id)).toBe(balance);
   const ended = (await events(id)).filter((event) => event.eventType === 'employment.leave_benefit_date.ended');
@@ -136,7 +137,7 @@ describe('a new Job Grade ends it', () => {
     expect(await gradeOf(id)).toBe(w.jg2);
     await expectEnded(id, 'grade_changed', 12);
     // The grade before today's is JG3 now, and it is that table a new date would keep.
-    expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id })).keptGradeName).toBe('JG3');
+    expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: FIXTURE_TODAY })).keptGradeName).toBe('JG3');
   });
 
   it('a movement that changes something else ends nothing', async () => {
@@ -151,7 +152,7 @@ describe('a new Job Grade ends it', () => {
     const id = await ticked();
     await owner.db.update(schema.employment).set({ gradeId: jg3 }).where(eq(schema.employment.id, id));
     expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+    expect(await inUse(id)).toBeNull();
     await recalculate(id);
     expect(await left(id)).toBe(15);
   });
@@ -165,8 +166,8 @@ describe('a new Job Grade ends it', () => {
       await promote(w, id, { on, gradeId: jg3 });
       await owner.db.update(schema.employmentLeaveBenefitDate).set({ endedAt: null, endedBy: null, endedKind: null }).where(eq(schema.employmentLeaveBenefitDate.employmentId, id));
       expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
-      expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
-      expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({ inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
+      expect(await inUse(id)).toBeNull();
+      expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: FIXTURE_TODAY })).toMatchObject({ inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
       await recalculate(id);
       expect(await left(id)).toBe(15);
       return id;
@@ -178,7 +179,7 @@ describe('a new Job Grade ends it', () => {
       await promote(w, id, { on, gradeId: w.jg2, kind: 'demotion' });
       expect(await gradeOf(id)).toBe(w.jg2);
       expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_changed']]);
-      expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+      expect(await inUse(id)).toBeNull();
       await recalculate(id);
       expect(await left(id)).toBe(12);
     });
@@ -318,9 +319,9 @@ describe('a movement recorded late, before the promotion', () => {
     const live = (await movementHistory(w.ctx, id)).filter((row) => !row.reversed && row.kind !== 'hired').map((row) => [row.kind, row.effectiveDate]).sort();
     expect(live).toEqual([['promotion', PROMOTED], ['transfer', '2026-03-01']]);
     expect(await gradeOf(id)).toBe(w.jg2);
-    const inUse = (await dateRows(id)).filter((row) => row.endedAt === null);
-    expect(inUse.map((row) => [row.benefitOn, row.gradeId, row.keptGradeId, row.gradeStartedOn])).toEqual([[BENEFIT_ON, w.jg2, w.jg1, PROMOTED]]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBe(BENEFIT_ON);
+    const counting = (await dateRows(id)).filter((row) => row.endedAt === null);
+    expect(counting.map((row) => [row.benefitOn, row.gradeId, row.keptGradeId, row.gradeStartedOn])).toEqual([[BENEFIT_ON, w.jg2, w.jg1, PROMOTED]]);
+    expect(await inUse(id)).toBe(BENEFIT_ON);
     await recalculate(id);
     expect(await left(id)).toBe(9);
   });
@@ -335,7 +336,7 @@ describe('records imported for reference only (Movement import, "Historical reco
     expect(await saveHistorical(w.ctx, checked)).toMatchObject({ imported: 2, failed: 0 });
     expect((await recorded(w.ctx, id)).map((row) => [row.kind, row.effectiveDate])).toEqual([['promotion', '2025-06-01']]);
     expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBe(BENEFIT_ON);
+    expect(await inUse(id)).toBe(BENEFIT_ON);
     expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id })).keptGradeName).toBe('JG1');
     // No earlier grade, so nothing is kept for any date (52307561: it can be entered all the same).
     expect(await previewLeaveBenefitDate(w.ctx, { employmentId: only, benefitOn: BENEFIT_ON })).toMatchObject({ unavailable: null, noDifference: 'oneGrade', keptGradeName: null });
