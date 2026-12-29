@@ -61,7 +61,8 @@ export function WorkEmailSwitch({ on, canChange, setEnabled }: {
           className="inline-flex shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60">
           {/* The track is a part of its own: on a phone the button grows to a finger's size, the track does not. */}
           <span aria-hidden="true" data-switch-track className={`relative h-6 w-11 rounded-full transition-colors ${shown ? 'bg-primary' : 'bg-muted-foreground/50'}`}>
-            <span className={`absolute left-1 top-1 size-4 rounded-full bg-white transition-transform ${shown ? 'translate-x-5' : ''}`} />
+            {/* The ring shows the knob where a theme's track is as light as the knob. */}
+            <span className={`absolute left-1 top-1 size-4 rounded-full bg-white ring-1 ring-black/25 transition-transform ${shown ? 'translate-x-5' : ''}`} />
           </span>
         </button>
         <span aria-hidden="true" className="text-sm font-medium"><SameSpace show={shown ? 'on' : 'off'} options={[{ key: 'on', text: t('switchOn') }, { key: 'off', text: t('switchOff') }]} /></span>

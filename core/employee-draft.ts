@@ -515,9 +515,9 @@ function queueDraftWrite<T>(tenantId:string,write:()=>Promise<T>){return withTen
 export async function saveEmployeeDraft(
   ctx: SessionContext,
   p: { id?: string; data: EmployeeDraftData; currentStep: number;
-    /** Board 59c30760: the form says the work email is the one it filled in. The template and the name decide whether it is. */
+    // Board 59c30760: the form says the work email is the one it filled in. The template and the name decide whether it is.
     workEmailGenerated?: boolean;
-    /** Activation asks for itself, after the attempted draft is saved. */
+    // Activation asks for itself, after the attempted draft is saved.
     workEmailChecked?: boolean },
   outerTx?:Tx,
 ): Promise<{ id: string }> {

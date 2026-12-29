@@ -106,7 +106,7 @@ export default async function WorkEmailSettingsPage({ searchParams }: {
                   </td>
                   <td className="min-w-36 px-3 py-2">{ruleName[row.rule]}</td>
                   <td className="min-w-32 px-3 py-2">{takenName[row.whenTaken]}</td>
-                  <td className="min-w-32 px-3 py-2 [overflow-wrap:anywhere]">{row.domain}</td>
+                  <td className="min-w-42 px-3 py-2 [overflow-wrap:anywhere]">{row.domain}</td>
                   <td className="px-3 py-2"><SameSpace show={row.active ? 'active' : 'inactive'} options={statusWords} /></td>
                   <td className="px-3 py-2">
                     <WorkEmailTemplateRowActions template={{ id: row.id, name: row.name, active: row.active, editable: row.editable }} place={place} open={form?.id === row.id}
