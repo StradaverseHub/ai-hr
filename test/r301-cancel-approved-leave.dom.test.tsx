@@ -121,15 +121,16 @@ const cardFor = (loc: Locale) => {
 const sent = (card: HTMLElement) => [...new FormData(card.querySelector('form')!).keys()];
 
 describe('THE CARD on "How it is applied for", in every locale', () => {
-  it.each(LOCALES)('%s — off, then ticked: the three settings can be used; no message is missing', async (loc) => {
+  it.each(LOCALES)('%s — off, then ticked: the three settings are there; no message is missing', async (loc) => {
     const { errors, view } = mountTabs(loc, typeData());
     const card = cardFor(loc);
     const L = adminLeave(loc);
     const allow = within(card).getByRole('checkbox', { name: L.cancelApprovedAllowLabel });
     expect((allow as HTMLInputElement).checked).toBe(false);
-    // 4a310717 — off, the three settings keep their place, greyed out, and none of them is sent.
+    // acf8325b — off, the three settings are not shown, cannot be used, and none of them is sent.
     const settings = card.querySelector('fieldset') as HTMLFieldSetElement;
-    expect(settings.disabled).toBe(true);
+    expect([settings.hidden, settings.disabled]).toEqual([true, true]);
+    for (const field of ['cancelNoticeDays', 'cancelApproval', 'cancelNotify']) expect(settings.querySelector(`[name="${field}"]`), field).not.toBeNull();
     expect(sent(card)).toEqual(['id', 'name', 'cancelApproved']);
     // Its own form, with the marker, the id and the name it must never lose.
     const form = card.querySelector('form')!;
@@ -138,7 +139,7 @@ describe('THE CARD on "How it is applied for", in every locale', () => {
     expect((form.querySelector('input[name="name"]') as HTMLInputElement).value).toBe('Annual Leave');
 
     await userEvent.click(allow);
-    expect(settings.disabled).toBe(false);
+    expect([settings.hidden, settings.disabled]).toEqual([false, false]);
     expect(sent(card)).toEqual(['id', 'name', 'cancelApproved', 'employeeCancelApproved', 'cancelNoticeDays', 'cancelApproval']);
     const select = card.querySelector('select[name="cancelApproval"]') as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual([L.cancelApprovedApprovalReapprove, L.cancelApprovedApprovalAuto]);
@@ -147,7 +148,7 @@ describe('THE CARD on "How it is applied for", in every locale', () => {
     const noticeLabel = card.querySelector('input[name="cancelNoticeDays"]')!.closest('label')!;
     expect(noticeLabel.textContent).toContain(L.cancelApprovedNoticeBefore);
     expect(noticeLabel.textContent).toContain(L.cancelApprovedNoticeAfter);
-    // What happens while it is off is behind the "i" beside the card's one sentence.
+    // What the card is for, and what happens while it is off, is behind the first "i", beside the switch.
     await userEvent.click(within(card).getAllByRole('button')[0]);
     expect(await screen.findByText(L.cancelApprovedOffNote)).toBeTruthy();
     // No MISSING_MESSAGE / FORMATTING_ERROR anywhere on the tab.

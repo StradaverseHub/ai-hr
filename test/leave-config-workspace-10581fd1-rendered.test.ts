@@ -302,6 +302,9 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await expect.poll(async () => { await field.fill('9'); await field.fill(value); await page.waitForTimeout(100); return save.isEnabled(); }, soon).toBe(true);
     expect(await field.inputValue()).toBe(value);
   };
+  // acf8325b — a maximum is asked for once it is Limited.
+  const consecutive = page.getByTestId('limit-consecutive');
+  await expect.poll(async () => { await consecutive.locator('input[type="radio"][value="limited"]').check(); return maximum.isVisible(); }, soon).toBe(true);
   await type(maximum, '7');
   const here = address();
   const question = page.getByRole('alertdialog');
@@ -334,8 +337,10 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   // ── A change, a refusal and a save hold still ────────────────────────────────────────────────────────────────────
   // The page itself scrolls on a phone; that case is measured in the browser test.
   for (const [width, height] of [[1280, 900], [768, 1024]] as const) {
-    // With the durations "no minimum" stands for: a leave type that kept other ones says so in the card until its next save.
-    await owner.db.update(s.leaveType).set({ minDaysPerApplication: null, durations: storedDurationsFor(null), maxConsecutiveDays: null, maxConsecutiveUnit: null }).where(eq(s.leaveType.id, study));
+    // With the durations its minimum stands for: a leave type that kept other ones says so in the card until its next save.
+    // acf8325b — both limits are set already, so what belongs to them is shown and only their figures change here.
+    await owner.db.update(s.leaveType).set({ minDaysPerApplication: '1.00', durations: storedDurationsFor(1), maxConsecutiveDays: '4.00', maxConsecutiveUnit: 'calendar_days' }).where(eq(s.leaveType.id, study));
+    const stored = await limits();
     await page.setViewportSize({ width, height });
     await openStep('leaveApplicationRules');
     // The whole card with the room of a message under it is on the screen, so a refusal has nothing to bring into view.
@@ -360,7 +365,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect(await saveBar.getByRole('alert').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.failed);
     expect(await places(), `${width}: refused`).toEqual(before);
     expect([Number(await minimum.inputValue()), Number(await maximum.inputValue())], 'what HR entered is still there').toEqual([5, 2]);
-    expect(await limits()).toEqual(nothingStored);
+    expect(await limits()).toEqual(stored);
     await picture(`refused-${width}`);
 
     await type(maximum, '7');
@@ -368,8 +373,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
     await page.waitForLoadState('networkidle');
     expect(await places(), `${width}: saved`).toEqual(before);
-    const stored = await limits();
-    expect([Number(stored.min), Number(stored.max)]).toEqual([5, 7]);
+    const now = await limits();
+    expect([Number(now.min), Number(now.max)]).toEqual([5, 7]);
     await picture(`saved-${width}`);
 
     // Discard Changes shows what is saved again, at the same place.
