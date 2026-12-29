@@ -44,13 +44,13 @@ const statusOf=async(id:string)=>(await owner.db.select({status:schema.attendanc
 
 describe('ending a request that waited on a day already worked',()=>{
  /** A worker on the Auto Pre-Planned shift with a waiting auto plan, and one on a plain shift with a request of their own; both have worked the day. */
- async function twoWaiting(date:string,p:{departmentId?:string;beforeWork?:()=>Promise<unknown>}={}){
-  const {departmentId}=p;
+ async function twoWaiting(date:string,p:{departmentId?:string;beforeWork?:()=>Promise<unknown>;offset?:number}={}){
+  const {departmentId,offset=2}=p;
   const planned=await payableWorker(b,ctx,shiftId,'Fictional A Auto Plan',departmentId),asked=await payableWorker(b,ctx,await weekShiftIn(b,ruleId),'Fictional B Own Request',departmentId);
   await switchOn(ctx,shiftId,'18:00','20:00',day(1));await drain(b);
   const waiting=[{who:planned,id:planOn(await autoPlansOf(planned.employmentId),date,'pending').id},{who:asked,id:await requestOvertime(b,asked,date)}];
-  onDay(1);await p.beforeWork?.();for(const {who} of waiting)await clocked(who.employmentId,date);
-  onDay(3);return waiting;
+  onDay(offset-1);await p.beforeWork?.();for(const {who} of waiting)await clocked(who.employmentId,date);
+  onDay(offset+1);return waiting;
  }
  const marks=(waiting:{who:{employmentId:string}}[],date:string)=>Promise.all(waiting.map(({who})=>markOf(who.employmentId,date)));
  const enders:[string,(id:string,who:{personId:string})=>Promise<unknown>][]=[
@@ -118,9 +118,11 @@ describe('ending a request that waited on a day already worked',()=>{
   expect((await owner.db.select({at:schema.payrollBatch.needsRecalcAt}).from(schema.payrollBatch).where(eq(schema.payrollBatch.id,batch)))[0].at).toBeNull();
  },300_000);
 
+ // The run below is the earlier company's. Moved on the 1st of a month, nobody would have a day with it in that month, and the run
+ // would rightly hold nothing; so the day after is used then.
  it('a day clocked under the earlier company, before a backdated transfer was entered, stays as it is until the transfer is rolled back',async()=>{
   await intersect();
-  const date=day(2),waiting=await twoWaiting(date);
+  const offset=day(2).endsWith('-01')?3:2,date=day(offset),waiting=await twoWaiting(date,{offset});
   for(const {who} of waiting)await createMovementEvent(ctx,{employmentId:who.employmentId,kind:'entityTransfer',effectiveDate:date,companyId:next.companyId,departmentId:next.departmentId});
   await rejectBy(approver,waiting[0].id);await withdraw(waiting[1].id);
   expect(await Promise.all(waiting.map(({id})=>statusOf(id)))).toEqual(['rejected','cancelled']);
