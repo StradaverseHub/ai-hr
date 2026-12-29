@@ -37,6 +37,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { archiveLeaveWorkflowAction, checkLeaveWorkflowArchiveAction, deleteLeaveWorkflowAction, restoreLeaveWorkflowAction, saveLeaveWorkflowOrderAction, searchLeaveWorkflowEmployeesAction } from './actions';
 import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref } from './navigation';
+import { reachNote } from './reach-words';
 import { RowMenu, type RowMenuItem } from './workflow-row-menu';
 
 export type WorkflowRow = {
@@ -170,12 +171,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
     const asked = order.map((id) => { const row = byId.get(id)!; return { id, name: row.name, allCompanies: row.reach!.allCompanies, companyIds: row.reach!.companyIds, eligibility: row.reach!.everyone ? {} : SOMEBODY }; });
     return new Map([...unreachedLeaveWorkflows(asked)].map(([id, above]) => [id, above.map((one) => one.name)]));
   }, [changed, active, order, byId]);
-  const note = (row: WorkflowRow): string | null => {
-    const above = behind.get(row.id);
-    if (!above) return null;
-    const values = { names: above.join(', '), count: above.length };
-    return row.chosenBy ? t('reachedByTypes', { ...values, types: row.chosenBy }) : t('notReached', values);
-  };
+  const note = (row: WorkflowRow) => reachNote(t, behind.get(row.id) ?? [], row.chosenBy);
 
   // ── Archive, Restore, Delete.
   const [acting, startActing] = useTransition();

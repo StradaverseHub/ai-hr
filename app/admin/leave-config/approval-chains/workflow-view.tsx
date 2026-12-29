@@ -12,6 +12,7 @@ import { searchEmployeePicksAction } from '../employee-picker-actions';
 import { approvalTemplateLabels } from './labels';
 import { approvalTemplatesRoot, copyTemplateHref, editTemplateHref } from './navigation';
 import { choosingLeaveTypeWords, levelsSummary, namedInTemplates } from './page-data';
+import { reachNote } from './reach-words';
 import { TemplatePreviewPanel } from './template-preview';
 import { WHO_MAIN_FIELDS, WHO_MORE_FIELDS } from './who-fields';
 
@@ -21,7 +22,7 @@ export async function WorkflowView({ s, detail, workflow, notice }: { s: Session
   const w = await getTranslations('leaveApprovalTemplates.workflows');
   const field = await getTranslations('attendanceWorkflow');
   const types = await getTranslations('org.types');
-  const [people, shared, { nameOf }] = await Promise.all([readEmployeePicks(s, namedInTemplates([workflow])), approvalTemplateLabels(), choosingLeaveTypeWords()]);
+  const [people, shared, { nameOf, namesOf }] = await Promise.all([readEmployeePicks(s, namedInTemplates([workflow])), approvalTemplateLabels(), choosingLeaveTypeWords()]);
   const employeeName = new Map(people.map((e) => [e.id, e.name]));
   const ccNames = workflow.cc.map((c) => (c.kind === 'direct_manager' ? p('list.ccSuperior') : (employeeName.get(c.employmentId) ?? p('view.unavailableEmployee'))));
   const valueName = (key: string, value: string) => {
@@ -32,6 +33,7 @@ export async function WorkflowView({ s, detail, workflow, notice }: { s: Session
   };
   const groups = leaveWorkflowGroups(workflow.eligibility).filter((group) => !leaveWorkflowGroupIsEmpty(group));
   const companies = workflow.companies.map((company) => company.name);
+  const unreached = reachNote(w, workflow.behind, workflow.chosenBy.length ? namesOf(workflow.chosenBy) : null);
   const row = (label: string, value: ReactNode) => (
     <div className="grid gap-1 py-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -59,7 +61,7 @@ export async function WorkflowView({ s, detail, workflow, notice }: { s: Session
           {row(w('column.priority'), workflow.place === null ? w('notUsed') : (
             <>
               {workflow.place}
-              {workflow.behind.length > 0 && <span className="block text-xs text-muted-foreground">{w('notReached', { names: workflow.behind.join(', '), count: workflow.behind.length })}</span>}
+              {unreached && <span className="block text-xs text-muted-foreground">{unreached}</span>}
             </>
           ))}
           {row(w('column.company'), (
