@@ -302,7 +302,8 @@ the bottom of a tab.
 - **One bar on every step** (`TopBar` in `types/tab-save.tsx`): Previous Step, Next Step, what there is to say, Discard Changes,
   Save. The tab's Save is the same Save; only its bar moved. On Entitlement Table each table is saved in its own form, so the two
   stand greyed out with "Each table has its own Save". What the bar says stands in a place of fixed height, so no message moves a
-  button; `test/leave-config-workspace-10581fd1.browser.test.tsx` measures that.
+  button; `test/leave-config-workspace-10581fd1.browser.test.tsx` measures that. A refused Save scrolls to the card only when it is
+  not wholly on the screen.
 - **The steps are boxes** with a description; the states and where they come from are unchanged (`leave-type-steps.tsx`). Steps
   without a description (Generate, Leave Adjustments) are drawn as before.
 - **Status, Duplicate and Delete are on the list alone.** An older `?duplicate=<id>` address opens the list with that prompt

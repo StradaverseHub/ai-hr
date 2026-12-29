@@ -183,7 +183,7 @@ const cards = (width: number) => {
 const runsOver = () => {
   const main = screen.getByTestId('main');
   const right = main.getBoundingClientRect().right + 0.5;
-  return [main.scrollWidth > main.clientWidth ? `the page is ${main.scrollWidth} wide in ${main.clientWidth}` : null,
+  return [...[main, body()!].map((el) => (el.scrollWidth > el.clientWidth ? `${el.dataset.testid} is ${el.scrollWidth} wide in ${el.clientWidth}` : null)),
     ...[...main.querySelectorAll('*')].filter((el) => seen(el) && !el.closest('.sr-only') && el.getBoundingClientRect().right > right)
       .map((el) => `${el.tagName.toLowerCase()} ${el.textContent?.trim().slice(0, 40)}`)].filter(Boolean);
 };

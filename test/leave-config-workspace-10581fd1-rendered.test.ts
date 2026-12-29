@@ -60,7 +60,7 @@ const frame = (page: Page) => page.evaluate(() => {
   const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2); };
   const the = (id: string) => document.querySelector(`main [data-testid="${id}"]`)!;
   const main = document.querySelector('main')!, root = document.documentElement;
-  const body = box(the('leave-type-scroll-body'));
+  const cards = the('leave-type-scroll-body'), body = box(cards);
   return {
     name: box(document.querySelector('main h1')!),
     buttons: [...the('tab-save-bar').querySelectorAll('a,button')].map(box),
@@ -70,7 +70,7 @@ const frame = (page: Page) => page.evaluate(() => {
     steps: [...the('step-progress').querySelectorAll('li')].map(box),
     // On a phone the cards are as long as they are and the page scrolls.
     body: window.innerWidth < 640 ? body.slice(0, 3) : body,
-    sideways: Math.max(0, main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth),
+    sideways: Math.max(0, cards.scrollWidth - cards.clientWidth, main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth),
   };
 });
 /** Every field of the card that holds `name`, and how far the page is scrolled. */
