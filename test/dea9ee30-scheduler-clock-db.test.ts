@@ -6,6 +6,7 @@
  *    night decides nothing about who is covered.
  *  - Clock: 12:00 AM on 31 December and on 1 January, a missed night, an hour changed after and before today's run, two workers,
  *    and a crash in the middle, which is taken over and finished, not repeated.
+ *  - Daily Accrual is added on the first run and then at month end (D5; more in test/dea9ee30-daily-month-end-db.test.ts).
  *  - Owner decision D4: nothing is switched on by itself. A leave type never saved keeps the monthly run; one saved as Disabled gets
  *    nothing; off and on again adds only what is due. A suspended account is stepped over.
  * All names are invented; no figure depends on the day the test runs.
@@ -19,6 +20,7 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { monthlyRunScope } from '../packs/leave/service';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, setTenantStatus, type Base } from './harness';
+import { sumIn } from './helpers/leave-earning-world';
 import { moment, scheduleWorld, type ScheduleWorld } from './helpers/leave-schedule-world';
 
 let b: Base;
@@ -79,11 +81,17 @@ describe('the two groups of employees', () => {
       const { december, january, today } = await people();
       await w.schedule(id, '2026-12-30T09:00', { existing: true, newJoiners: false });
       for (const at of looks) await w.look(at);
-      expect(await accruals(december, id)).toEqual(['36.5 on 2026-12-31 accrual', '0.1 on 2027-01-01 accrual']);
-      for (const joiner of [january, today]) expect(await accruals(joiner, id)).toEqual(['0.1 on 2027-01-01 accrual']);
+      const lastYear = async (employmentId: string) => (await accruals(employmentId, id)).filter((r) => r.includes(' on 2026-'));
+      expect(await lastYear(december)).toEqual(['36.5 on 2026-12-31 accrual']);
+      for (const joiner of [january, today]) expect(await lastYear(joiner)).toEqual([]);
+      const before = await w.ledger();
       await w.look('2027-01-02T00:01');
-      expect((await accruals(december, id)).slice(2)).toEqual(['0.1 on 2027-01-02 accrual']);
-      expect((await accruals(today, id)).slice(1)).toEqual(['0.1 on 2027-01-02 accrual']);
+      expect(await w.ledger(), 'Daily Accrual waits for the month end').toEqual(before);
+      await w.look('2027-01-31T00:01');
+      for (const one of [december, january, today]) {
+        expect(sumIn(await accruals(one, id), 2027)).toBe(3.1);
+        expect((await accruals(one, id)).at(-1)).toMatch(/ on 2027-01-31 accrual$/);
+      }
     }, 120_000);
 
     it('New Joiners alone: only the joiners of the year get it, and nothing of the new year', async () => {
@@ -118,14 +126,14 @@ describe('the clock', () => {
     expect(await accruals(aina, yearEnd)).toEqual(['12 on 2026-12-31 accrual']);
   }, 120_000);
 
-  it('a missed night is made up by one run, for the latest hour, as soon as the scheduler is back', async () => {
+  it('missed nights are made up by one run, for the latest hour, as soon as the scheduler is back', async () => {
     const id = await dailyLeave();
     const aina = await w.hire('Fictional Aina');
     await w.schedule(id, '2026-11-15T09:00', { newJoiners: false });
     await w.look('2026-11-16T00:01');
-    await w.look('2026-11-19T14:20');
-    expect(await accruals(aina, id)).toEqual(['32 on 2026-11-16 accrual', '0.3 on 2026-11-19 accrual']);
-    expect(await w.records()).toEqual(['2026-11-15T16:00:00.000Z existing completed 1/0/0', '2026-11-18T16:00:00.000Z existing completed 1/0/0']);
+    await w.look('2026-12-02T14:20');
+    expect(await accruals(aina, id), 'the month end among them, on its own date').toEqual(['32 on 2026-11-16 accrual', '1.4 on 2026-11-30 accrual']);
+    expect(await w.records()).toEqual(['2026-11-15T16:00:00.000Z existing completed 1/0/0', '2026-12-01T16:00:00.000Z existing completed 1/0/0']);
   }, 120_000);
 
   it('an hour chosen after it has passed waits for tomorrow; one still to come runs today and finds nothing twice', async () => {
@@ -139,8 +147,10 @@ describe('the clock', () => {
     expect((await w.look('2026-11-16T14:59')).runs).toEqual([]);
     expect((await w.look('2026-11-16T15:00')).runs.map((r) => [r.status, r.added])).toEqual([['completed', 0]]);
     expect(await accruals(aina, id)).toEqual(['32 on 2026-11-16 accrual']);
-    await w.look('2026-11-17T15:00');
-    expect(await accruals(aina, id)).toEqual(['32 on 2026-11-16 accrual', '0.1 on 2026-11-17 accrual']);
+    await w.look('2026-11-30T14:59');
+    expect(await accruals(aina, id)).toEqual(['32 on 2026-11-16 accrual']);
+    await w.look('2026-11-30T15:00');
+    expect(await accruals(aina, id)).toEqual(['32 on 2026-11-16 accrual', '1.4 on 2026-11-30 accrual']);
   }, 120_000);
 
   it('two workers at the same moment run a slot once; a run another worker holds is left to it', async () => {

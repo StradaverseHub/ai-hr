@@ -82,7 +82,8 @@ describe('one employee fails', () => {
 
     await allow();
     await w.look('2026-11-17T00:01');
-    expect(await w.rows(people[2], id)).toEqual(['32.1 on 2026-11-17 accrual']);
+    expect(await w.rows(people[2], id), 'the next night, not the next month end').toEqual(['32.1 on 2026-11-17 accrual']);
+    for (const other of people.filter((p) => p !== people[2])) expect(await w.rows(other, id)).toEqual(['32 on 2026-11-16 accrual']);
     expect((await results(1))).toMatchObject({ status: 'completed', employeesPassed: 5, employeesErrored: 0, failures: [] });
   }, 120_000);
 
@@ -103,12 +104,15 @@ describe('one employee fails', () => {
 
     await allow();
     await w.look('2027-01-02T00:01');
-    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual', '0.2 on 2027-01-02 accrual']);
+    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual']);
     await w.look('2027-01-03T00:01');
-    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual', '0.2 on 2027-01-02 accrual', '0.1 on 2027-01-03 accrual']);
-    const newYear = ['4.5 on 2026-12-31 accrual', '0.1 on 2027-01-01 accrual', '0.1 on 2027-01-02 accrual', '0.1 on 2027-01-03 accrual'];
-    expect([await w.rows(aina, id), await w.rows(badrul, id)]).toEqual([['32 on 2026-11-16 accrual', ...newYear], ['28.8 on 2026-11-16 accrual', ...newYear]]);
-    expect((await w.records()).slice(6).filter((r) => r.includes('existing'))).toEqual(['2027-01-01T16:00:00.000Z existing completed 3/0/0', '2027-01-02T16:00:00.000Z existing completed 3/0/0']);
+    await w.look('2027-01-31T00:01');
+    expect(await w.rows(chitra, id)).toEqual(['4.6 on 2026-12-31 accrual', '3.1 on 2027-01-31 accrual']);
+    // The night of 30 November was missed too: its days are dated on it.
+    const later = ['1.4 on 2026-11-30 accrual', '3.1 on 2026-12-31 accrual', '3.1 on 2027-01-31 accrual'];
+    expect([await w.rows(aina, id), await w.rows(badrul, id)]).toEqual([['32 on 2026-11-16 accrual', ...later], ['28.8 on 2026-11-16 accrual', ...later]]);
+    expect((await w.records()).slice(6).filter((r) => r.includes('existing'))).toEqual(['2027-01-01T16:00:00.000Z existing completed 3/0/0', '2027-01-02T16:00:00.000Z existing completed 3/0/0',
+      '2027-01-30T16:00:00.000Z existing completed 3/0/0']);
   }, 180_000);
 
   it('for one leave type of three: the other two are given to the same employee', async () => {

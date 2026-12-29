@@ -19,12 +19,17 @@ export function scheduleWorld(b: Base) {
     .orderBy(asc(schema.leaveGenerationRun.slotAt), asc(schema.leaveGenerationRun.employeeGroup));
   return {
     ...w,
-    /** HR saves the section, both groups on at 12:00 AM unless said otherwise. The settings count from `since`. */
+    /** HR saves the section, both groups on at 12:00 AM unless said otherwise. The settings count from `since`; a group that stays on
+     *  keeps the moment it was turned on. */
     schedule: async (leaveTypeId: string, since: string, over: Partial<LeaveTypeScheduleSettings> = {}) => {
+      const [was] = await owner.client<{ existing: string | null; joiners: string | null }[]>`select existing_since::text as existing, new_joiners_since::text as joiners
+        from leave_type_schedule where leave_type_id = ${leaveTypeId}::uuid`;
       await saveLeaveTypeSchedule(w.ctx, { leaveTypeId, enabled: true, hour: 0, existing: true, newJoiners: true, ...over });
       const at = moment(since).toISOString();
-      await owner.client`update leave_type_schedule set saved_at = ${at}::timestamptz, existing_since = case when existing_since is not null then ${at}::timestamptz end,
-        new_joiners_since = case when new_joiners_since is not null then ${at}::timestamptz end where leave_type_id = ${leaveTypeId}::uuid`;
+      await owner.client`update leave_type_schedule set saved_at = ${at}::timestamptz,
+        existing_since = case when existing_since is null then null when existing_since::text = ${was?.existing ?? ''} then existing_since else ${at}::timestamptz end,
+        new_joiners_since = case when new_joiners_since is null then null when new_joiners_since::text = ${was?.joiners ?? ''} then new_joiners_since else ${at}::timestamptz end
+        where leave_type_id = ${leaveTypeId}::uuid`;
     },
     /** The scheduler looks, once. A look answers for every tenant; a tenant whose run could not be made fails the test. */
     look: (at: string): Promise<ScheduledRunsSummary> => w.on(at.slice(0, 10), async () => {

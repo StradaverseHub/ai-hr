@@ -7,6 +7,8 @@
  *  - A missed year end is what two runs by hand, on 31 December and on 1 January, would have given.
  *  - Days are given once: twice in a row, by hand before it, by hand after it, and at the same moment.
  *  - A leave type on a joining-anniversary year that is given up front is opened on 1 January, as Generate Entitlement opens it.
+ *  - One row differs on purpose: the Daily Accrual of somebody who left. The scheduler adds it up to their last day of service, a run
+ *    by hand up to its own day (as before this item).
  * All names are invented; no figure depends on the day the test runs.
  */
 import { eq } from 'drizzle-orm';
@@ -55,6 +57,12 @@ async function scene(): Promise<{ types: string[] }> {
 }
 /** Saved for every leave type, the morning before. */
 const scheduleAll = async (types: readonly string[], since: string) => { for (const id of types) await w.schedule(id, since); };
+/** The leaver's Daily Accrual apart from everything else: 18 days a year since 5 years of service, up to 20 August, day 232 of 365. */
+const LEAVER_DAILY = '11.44 on 2026-08-20';
+const isLeaverDaily = (row: string) => row.startsWith('Fictional Leaver |') && row.includes('| DAILY |');
+const butLeaver = (rows: readonly string[]) => rows.filter((r) => !isLeaverDaily(r));
+const leaverDaily = (rows: readonly string[]) => rows.filter(isLeaverDaily).map((r) => r.split(' | ').slice(4, 6).map((x, i) => (i === 0 ? String(Number(x)) : x)).join(' on '));
+const daysIn = (rows: readonly string[]) => Math.round(rows.reduce((sum, r) => sum + Number(r.split(' ')[0]), 0) * 100) / 100;
 const codesOf = (rows: readonly string[]) => new Set(rows.map((r) => r.split(' | ')[2]));
 
 describe('the same employees, leave types and date', () => {
@@ -74,11 +82,12 @@ describe('the same employees, leave types and date', () => {
     await scheduleAll(types, since);
     const { runs } = await w.look(`${day}T00:01`);
     expect(runs.map((r) => [r.status, r.failed])).toEqual([['completed', 0], ['completed', 0]]);
-    expect(await w.ledger()).toEqual(byHand);
+    expect(butLeaver(await w.ledger())).toEqual(butLeaver(byHand));
+    expect(leaverDaily(await w.ledger())).toEqual([LEAVER_DAILY]);
   }, 240_000);
 
   it('a missed 31 December: what a run by hand on that day and one on 1 January give', async () => {
-    const mine = (rows: readonly string[]) => rows.filter((r) => !r.includes('| ANNIV |'));
+    const mine = (rows: readonly string[]) => butLeaver(rows).filter((r) => !r.includes('| ANNIV |'));
     const total = (rows: readonly string[]) => rows.filter((r) => r.includes('| ANNIV |')).reduce((sum, r) => sum + Number(r.split(' | ')[4]), 0);
     await scene();
     await w.generate('2026-12-30');
@@ -115,7 +124,8 @@ describe('days are given once', () => {
     expect(await w.look(`${day}T00:02`)).toMatchObject({ ran: 0, runs: [], errors: [] });
     for (const id of types) await w.schedule(id, '2026-11-16T04:00', { hour: 5 });
     expect((await w.look(`${day}T05:01`)).runs.map((r) => [r.status, r.added, r.failed])).toEqual([['completed', 0, 0], ['completed', 0, 0]]);
-    expect(await w.ledger()).toEqual(expected);
+    expect(butLeaver(await w.ledger())).toEqual(butLeaver(expected));
+    expect(leaverDaily(await w.ledger())).toEqual([LEAVER_DAILY]);
     const [first, , again] = await w.runs();
     expect([again.employeesPassed, again.employeesFailed, again.employeesErrored]).toEqual([first.employeesPassed, first.employeesFailed, first.employeesErrored]);
     expect(again).toMatchObject({ granted: 0 });
@@ -133,7 +143,9 @@ describe('days are given once', () => {
     await scheduleAll(again.types, since);
     await w.look(`${day}T00:01`);
     await w.generate(day);
-    expect(await w.ledger()).toEqual(expected);
+    expect(butLeaver(await w.ledger())).toEqual(butLeaver(expected));
+    expect(leaverDaily(await w.ledger())[0]).toBe(LEAVER_DAILY);
+    expect(daysIn(leaverDaily(await w.ledger())), 'the same total').toBe(daysIn(leaverDaily(expected)));
   }, 240_000);
 
   it('at the same moment: two workers and a run by hand', async () => {
@@ -150,7 +162,8 @@ describe('days are given once', () => {
       expect(one.runs.length + two.runs.length, 'each group of employees once').toBe(2);
     });
     await w.generate(day);
-    expect(await w.ledger()).toEqual(expected);
+    expect(butLeaver(await w.ledger())).toEqual(butLeaver(expected));
+    expect(daysIn(leaverDaily(await w.ledger()))).toBe(daysIn(leaverDaily(expected)));
   }, 240_000);
 });
 
@@ -183,8 +196,10 @@ it('a joining-anniversary year that ended in a missed night is finished first', 
   await w.schedule(joinersOnly, '2026-05-27T09:00', { existing: false });
   await w.look('2026-05-28T00:01');
   await w.look('2026-06-03T00:01');
-  expect((await w.rows(june, id)).filter((r) => r.endsWith('accrual'))).toEqual(['36.2 on 2026-05-28 accrual', '0.3 on 2026-05-31 accrual', '0.3 on 2026-06-03 accrual']);
-  expect((await w.rows(lastYear, id)).slice(-2)).toEqual(['0.3 on 2026-05-31 accrual', '0.3 on 2026-06-03 accrual']);
+  expect((await w.rows(june, id)).filter((r) => r.endsWith('accrual'))).toEqual(['36.2 on 2026-05-28 accrual', '0.3 on 2026-05-31 accrual']);
+  await w.look('2026-06-30T00:01');
+  expect((await w.rows(june, id)).at(-1)).toBe('3 on 2026-06-30 accrual');
+  expect((await w.rows(lastYear, id)).slice(-2)).toEqual(['0.3 on 2026-05-31 accrual', '3 on 2026-06-30 accrual']);
   expect([await w.rows(june, joinersOnly), await w.rows(lastYear, joinersOnly)]).toEqual([[], []]);
 }, 120_000);
 

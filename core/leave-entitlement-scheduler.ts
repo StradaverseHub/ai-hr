@@ -419,7 +419,8 @@ type MissedLastDay = { day: string; typesOf: ByGroup<string[]>; wholeMonth: ByGr
  *  · THE LAST DAY OF A LEAVE YEAR, for every leave type that earns over the year: 31 December for a calendar leave year; a month end
  *    where a leave type or a company uses joining anniversaries. The pairs whose leave year ends on that day are picked by the
  *    engine's own answer (`cycleEnd`). A run that ended with a failure completes nothing, so whoever failed is made up here.
- *  · EVERY MONTH END, for Daily Accrual, since the last run that gave leave. Whoever failed in it is tried on the run's own date.
+ *  · EVERY MONTH END, for Daily Accrual, since the last run that gave leave. Whoever failed in it is tried on the run's own date. The
+ *    first run after the schedule was turned on makes up no month end: it adds everything on its own date.
  *
  * WHO WAS COVERED ON THAT DAY (D3). Last year's joiners were New Joiners until 31 December and are Existing Employees now. Their last
  * day is asked of the New Joiners setting: since when it is on, and how its runs went. Runs of this year say nothing about them,
@@ -437,7 +438,7 @@ function missedLastDays(claim: RunClaim, types: readonly ScheduledType[], past: 
     const start = addCalendarDays(dayOf(since), -1);
     let years = runs.completed ? later(start, dayOf(runs.completed)) : start;
     if (runs.finished) years = later(years, addCalendarDays(dayOf(runs.finished), -LOOK_BACK_DAYS));
-    const months = new Set(type.daily ? monthEndsBetween(runs.done ? later(start, dayOf(runs.done)) : start, before) : []);
+    const months = new Set(type.daily && runs.done && new Date(runs.done) >= new Date(since) ? monthEndsBetween(dayOf(runs.done), before) : []);
     for (const day of new Set([...monthEndsBetween(years, before), ...months])) add(type, group, day, months.has(day));
   };
   const add = (type: ScheduledType, group: GenerationEmployeeGroup, day: string, wholeMonth: boolean) => {
@@ -454,10 +455,9 @@ function missedLastDays(claim: RunClaim, types: readonly ScheduledType[], past: 
       missed(type, 'existing', runs.existing, claim.slot.day);
       missed(type, 'new_joiner', runs.lastYearsJoiners, thisYear);
     }
-    const since = type.since.new_joiner;
-    if (!type.daily || claim.group !== 'new_joiner' || since === null) continue;
-    const from = [thisYear, dayOf(since), ...(runs.own.done ? [addCalendarDays(dayOf(runs.own.done), 1)] : [])].reduce(later);
-    for (const day of monthEndsBetween(addCalendarDays(from, -1), claim.slot.day)) add(type, 'new_joiner', day, true);
+    if (!type.daily || claim.group !== 'new_joiner' || runs.own.done === null || past.firstRunOf.has(type.id)) continue;
+    const from = later(addCalendarDays(thisYear, -1), dayOf(runs.own.done));
+    for (const day of monthEndsBetween(from, claim.slot.day)) add(type, 'new_joiner', day, true);
   }
   return [...out.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
