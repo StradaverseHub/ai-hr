@@ -90,6 +90,8 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
       type={replacementLeaveType({
         id: ID, name: type.name, code: type.code, role: 'annual', yearCycleOverride: 'c2c', offersEmergencyLeave: false,
         allowNegativeBalance: true, maxNegativeBalance: 5, rules: { accrualMethod: 'grant_on_hire_prorated' },
+        // acf8325b — a list under a choice is there while the choice needs it.
+        maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year',
       })}
       sweep={{
         leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [],

@@ -139,7 +139,8 @@ const things = () => [...body().querySelectorAll('[data-ui-card],section,details
 type Places = Map<Element, [number, number, number, number]>;
 const places = (): Places => new Map(things().map((el) => [el, box(el)]));
 /** What stood above `line` and is somewhere else now, or has another size; of what stood below it, only up and down is allowed.
- *  Boxes that hold the settings grow and shrink with them: of those the top left corner and the width are asked for. */
+ *  Boxes that hold the settings grow and shrink with them: of those the top left corner and the width are asked for. The title of the
+ *  card gets the mark of unsaved changes after its words: of a title the top left corner and the height are asked for. */
 function moved(before: Places, after: Places, line: number): string[] {
   const said: string[] = [];
   for (const [el, [left, top, width, height]] of before) {
@@ -147,7 +148,7 @@ function moved(before: Places, after: Places, line: number): string[] {
     if (!now) { if (top < line - 0.5 && !el.closest('[data-dependent-settings],[data-testid="attachment-optional"]')) said.push(`${nameOf(el)} is gone`); continue; }
     const [atLeft, atTop, atWidth, atHeight] = now;
     const above = top < line - 0.5, holds = el.matches('[data-ui-card],section,details');
-    if (Math.abs(left - atLeft) > 0.5 || Math.abs(width - atWidth) > 0.5 || (above && Math.abs(top - atTop) > 0.5) || (!holds && Math.abs(height - atHeight) > 0.5)) {
+    if (Math.abs(left - atLeft) > 0.5 || (!el.matches('h3') && Math.abs(width - atWidth) > 0.5) || (above && Math.abs(top - atTop) > 0.5) || (!holds && Math.abs(height - atHeight) > 0.5)) {
       said.push(`${nameOf(el)}: ${[left, top, width, height].join(' ')} → ${now.join(' ')}`);
     }
   }
@@ -377,13 +378,28 @@ describe('acf8325b · pictures', () => {
     expect(runsOver()).toEqual([]);
     // One browser prints them.
     if (server.browser !== 'chromium') return;
-    // A window as high as the page, so that one picture holds all of it.
+    // A window as high as the page, so that one picture holds all of it. The runner draws a window that is larger than its own
+    // smaller; not for a picture (as in test/approved-payroll-display.browser.test.tsx).
     await page.viewport(width, HEIGHT[width] + scroller().scrollHeight - scroller().clientHeight);
     await settle();
     expect(scroller().scrollHeight - scroller().clientHeight, 'the whole page is in the picture').toBeLessThanOrEqual(1);
     const name = `acf8325b-${state}-${width}-${locale}-${theme}${dark ? '-dark' : ''}`;
-    const image = await page.screenshot({ element: main(), path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-    expect(image.base64.length).toBeGreaterThan(5_000);
-    console.info('APPLICATION_RULES ' + JSON.stringify({ name, png: image.base64 }));
+    const drawn = window.frameElement?.parentElement, [style, scale] = [drawn?.getAttribute('style'), drawn?.getAttribute('data-scale')];
+    drawn?.style.setProperty('transform', 'none', 'important');
+    drawn?.setAttribute('data-scale', '1');
+    try {
+      const image = await page.screenshot({
+        element: main(), path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true,
+        style: '#vitest-tester [data-scale], #tester-ui [data-scale] { transform: none !important; }',
+      });
+      const png = new DataView(Uint8Array.from(atob(image.base64), (char) => char.charCodeAt(0)).buffer);
+      expect(png.getUint32(16), 'as wide as the page').toBe(Math.round(main().getBoundingClientRect().width));
+      console.info('APPLICATION_RULES ' + JSON.stringify({ name, png: image.base64 }));
+    } finally {
+      for (const [attribute, value] of [['style', style], ['data-scale', scale]] as const) {
+        if (value == null) drawn?.removeAttribute(attribute);
+        else drawn?.setAttribute(attribute, value);
+      }
+    }
   }, 60_000);
 });
