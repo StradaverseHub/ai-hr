@@ -28,9 +28,9 @@ function Part({ part, here, href, to }: { part: TabPart; here: boolean; href: st
   const name = TAB_TEXT.part[part.stage] ?? { short: part.stage, full: part.stage };
   return <Link href={href} {...(here ? {} : journeyMove(to))} title={partTip(name.full, part)} aria-current={here ? 'page' : undefined}
     className={`flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[0.8125rem] ${here ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted'}`}>
+    {part.complete && <><span aria-hidden="true" className={tick}>✓</span><span className="sr-only">{TAB_TEXT.submitted}</span></>}
     {name.short}
-    {part.complete ? <><span aria-hidden="true" className={tick}>✓</span><span className="sr-only">{TAB_TEXT.submitted}</span></>
-      : <span className="tabular-nums text-xs font-semibold">{part.done}/{part.total}</span>}
+    <span className="tabular-nums text-xs font-semibold">{part.done}/{part.total}</span>
   </Link>;
 }
 

@@ -98,7 +98,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     onStep: (key) => move(key === 'rate' ? competencyQueue(card)?.on.id ?? '' : REMARK_ROW),
     opening: talk?.earlier.length ? switchLine(given) : openingLine(given), earlier: talk?.earlier ?? [], ask: talk && ask,
     links: partLinks,
-    onChip: (words) => {
+    onChip: (words, chat) => {
       if (words !== TEAM_NOT_NOW || !given.teamLater) return false;
       chat.tell({ say: given.teamLater, chips: [] }, words);
       return true;

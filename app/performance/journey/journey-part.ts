@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AgentLine, JourneyQueue, QueueRow } from '@/packs/performance/onehr/competency-journey-model';
 import type { LeaveReady } from '@/packs/performance/onehr/journey-reminder-model';
-import type { AskAgent, ChatLine } from './journey-chat';
+import type { AskAgent, ChatLine, JourneyChat } from './journey-chat';
 
 /**
  * What an area hands the journey frame for its part. The frame draws the left list, the chat and the numbered
@@ -24,7 +24,7 @@ export type JourneyPart = {
   /** The one message the part opens with, what was said before, and how words are answered (null: switched off). */
   opening: AgentLine; earlier: readonly ChatLine[]; ask: AskAgent | null;
   /** True when the chip was the part's to act on; anything else is said to the agent. */
-  onChip?: (chip: string) => boolean;
+  onChip?: (chip: string, chat: JourneyChat) => boolean;
   /** Chips that open another part, and where each one goes. The frame takes them there. */
   links?: Readonly<Record<string, string>>;
   /** Set while everything is filled in and not submitted: the frame reminds them before they go to another part.

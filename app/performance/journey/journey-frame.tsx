@@ -18,7 +18,7 @@ export function JourneyFrame({ frame, part, popUp, children }: {
   const onChip = (words: string) => {
     const to = part.links?.[words];
     if (to) { reminder.move(to, words); return; }
-    if (!part.onChip?.(words)) void chat.send(words);
+    if (!part.onChip?.(words, chat)) void chat.send(words);
   };
   usePartSteps({ short: part.shortTitle, full: part.title }, part.steps, part.onStep);
   const toDo = part.queue?.toDo;
