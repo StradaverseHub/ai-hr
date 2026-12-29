@@ -14,6 +14,7 @@ export const DRAFT_ACTIVATION_MESSAGE_KEYS = {
   "reference_invalid": "people.wizard.activationValidation.reference_invalid",
   "employee_code_invalid": "people.wizard.activationValidation.employee_code_invalid",
   "employee_code_not_allowed": "people.wizard.activationValidation.employee_code_not_allowed",
+  "work_email_taken": "people.wizard.activationValidation.work_email_taken",
   "profile_invalid": "people.wizard.activationValidation.profile_invalid",
   "statutory_invalid": "people.wizard.activationValidation.statutory_invalid",
   "payroll_invalid": "people.wizard.activationValidation.payroll_invalid",

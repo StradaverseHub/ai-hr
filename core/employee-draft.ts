@@ -132,12 +132,14 @@ import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { assertValidPhoto, setPersonPhotoTx } from './person-photo';
 import { DraftPhotoError, draftPhotoForActivationTx } from './employee-draft-photo';
 import { assertWorkforcePersonTx } from './workforce-access';
+import { claimWorkEmailTx, workEmailTemplateSql, WorkEmailTakenError, type WorkEmailTemplateInForce } from './work-email-generator';
+import { normalizeWorkEmail } from '../lib/work-email-rule';
 import { ProfileOptionValueError } from './profile-options';
 import { payComponent } from '../db/schema';
 import { z } from 'zod';
 
 /** Safe action boundary: finite reasons and schema field tokens, never captured input values. */
-export const DRAFT_ACTIVATION_CODES=['draft_unavailable','permission','required_fields','invalid_data','company_changed','company_unavailable','reference_invalid','employee_code_invalid','employee_code_not_allowed','profile_invalid','statutory_invalid','payroll_invalid','family_invalid','qualification_invalid'] as const;
+export const DRAFT_ACTIVATION_CODES=['draft_unavailable','permission','required_fields','invalid_data','company_changed','company_unavailable','reference_invalid','employee_code_invalid','employee_code_not_allowed','work_email_taken','profile_invalid','statutory_invalid','payroll_invalid','family_invalid','qualification_invalid'] as const;
 export type DraftActivationValidationCode=typeof DRAFT_ACTIVATION_CODES[number];
 export const DRAFT_ACTIVATION_FIELDS_BY_TAB={
   profile:['employeeCode','fullName','primaryEmail','dateOfBirth','passport','icNumber','nationality','salutation','religion','race','gender','maritalStatus','personalEmail','permanentState','permanentCountry','correspondenceState','correspondenceCountry','emergencyContacts','photo'],
@@ -167,6 +169,8 @@ export function draftActivationValidation(error:unknown):DraftActivationProblem|
     return (DRAFT_ACTIVATION_FIELDS_BY_TAB.profile as readonly string[]).includes(field)?activationProblem('profile_invalid','profile',field as DraftActivationField):null;
   }
   if(error instanceof DraftActivationValidationError)return {code:error.code,fields:error.fields.map(field=>({...field}))};
+  // Board 59c30760: somebody took the address since the draft was saved. Which address and who has it stay here.
+  if(error instanceof WorkEmailTakenError)return activationProblem('work_email_taken','profile','primaryEmail');
   if(error instanceof DraftPayrollSetupError)return activationProblem('payroll_invalid','payroll',error.reason==='payment_method_invalid'?'paymentMethod':'payrollPolicyId');
   if(error instanceof DraftStatutorySetupError)return activationProblem('statutory_invalid','bankStatutory','taxResidency');
   if(error instanceof MissingBankForTransferError)return activationProblem('payroll_invalid','payroll','paymentMethodBank');
@@ -510,7 +514,11 @@ function queueDraftWrite<T>(tenantId:string,write:()=>Promise<T>){return withTen
 
 export async function saveEmployeeDraft(
   ctx: SessionContext,
-  p: { id?: string; data: EmployeeDraftData; currentStep: number },
+  p: { id?: string; data: EmployeeDraftData; currentStep: number;
+    // Board 59c30760: the form says the work email is the one it filled in. The template and the name decide whether it is.
+    workEmailGenerated?: boolean;
+    // Activation asks for itself, after the attempted draft is saved.
+    workEmailChecked?: boolean },
   outerTx?:Tx,
 ): Promise<{ id: string }> {
   assertAdmin(ctx);
@@ -519,7 +527,11 @@ export async function saveEmployeeDraft(
     // One draft's values: shared Access (an activation holding the exclusive lock keeps it). The draft row lock
     // serialises two saves of the same draft; a new draft is an insert. A held Employee ID is pinned, never claimed.
     await lockAccessConfigurationTx(tx,ctx.tenantId);
-    const [existing]=p.id?await tx.select({id:employeeDraft.id,companyId:employeeDraft.companyId,reservedEmployeeCode:employeeDraft.reservedEmployeeCode,data:employeeDraft.data}).from(employeeDraft).where(and(eq(employeeDraft.id,p.id),eq(employeeDraft.tenantId,ctx.tenantId))).for('update'):[];
+    // Board 59c30760: the work email template of the company this save is for (a held Employee ID pins the stored one) comes with the row.
+    const posted=str(p.data.employment?.companyId),savedCompany=posted&&UUID_RE.test(posted)?posted:null;
+    const asksWorkEmail=!p.workEmailChecked&&normalizeWorkEmail(p.data.profile?.primaryEmail)!=='';
+    const [existing]=p.id?await tx.select({id:employeeDraft.id,companyId:employeeDraft.companyId,reservedEmployeeCode:employeeDraft.reservedEmployeeCode,data:employeeDraft.data,
+      workEmailTemplate:asksWorkEmail?workEmailTemplateSql(sql`case when employee_draft.reserved_employee_code is not null then employee_draft.company_id else ${savedCompany}::uuid end`):sql<WorkEmailTemplateInForce|null>`null::jsonb`}).from(employeeDraft).where(and(eq(employeeDraft.id,p.id),eq(employeeDraft.tenantId,ctx.tenantId))).for('update'):[];
     if(p.id&&!existing)throw new DraftActivationValidationError('draft_unavailable',[]);
     let data =
       existing?.reservedEmployeeCode
@@ -532,6 +544,13 @@ export async function saveEmployeeDraft(
     data=await draftCreationDefaultsTx(tx,ctx,data,existing?asData(existing.data):undefined);
     const label = draftLabel(data);
     const companyId = str(data.employment?.companyId) ?? null;
+    // Only a new or changed address: a draft that shares one from before keeps it, and the rest of the draft is saved.
+    let workEmail: { workEmailTemplateId: string } | null = null;
+    if (asksWorkEmail && normalizeWorkEmail(data.profile?.primaryEmail) !== normalizeWorkEmail(existing ? asData(existing.data).profile?.primaryEmail : undefined)) {
+      const template = existing ? existing.workEmailTemplate
+        : savedCompany ? (await tx.execute<{ template: WorkEmailTemplateInForce | null }>(sql`select ${workEmailTemplateSql(sql`${savedCompany}::uuid`)} as template`))[0]?.template : null;
+      workEmail = await claimWorkEmailTx(tx, ctx, { template, email: data.profile?.primaryEmail, fullName: data.profile?.fullName, generated: p.workEmailGenerated, except: { draftId: p.id } });
+    }
     let id = p.id;
     if (id) {
       // RLS decides whether this row is even visible; `returning` tells us whether it applied.
@@ -563,7 +582,7 @@ export async function saveEmployeeDraft(
       aggregateId: id,
       eventType: p.id ? 'employee-draft.updated' : 'employee-draft.created',
       actor: actorOf(ctx),
-      payload: { currentStep, step: stepKey(currentStep), companyId, hasLabel: label !== '' },
+      payload: { currentStep, step: stepKey(currentStep), companyId, hasLabel: label !== '', ...workEmail },
     });
     await onboardingSyncDraftTx(ctx,tx,id,'save');
     return { id };
@@ -635,6 +654,8 @@ export async function createEmployeeDraftWithReservedCode(
     employeeCode?: string;
     /** Board 85115f2d — the Hiring Default Template to fill the draft in from. Absent: exactly the path without templates. */
     hiringTemplateId?: string;
+    /** Board 59c30760: the form says the work email is the one it filled in. The template and the name decide whether it is. */
+    workEmailGenerated?: boolean;
   },
 ): Promise<{ id: string; employeeCode: string }> {
   assertAdmin(ctx);
@@ -675,7 +696,10 @@ export async function createEmployeeDraftWithReservedCode(
     // waits, then sees this draft's reservation and gets the same refusal. A running number is issued under its
     // counter row lock, so two creates never take the same number, and employee_draft_reserved_code_uq remains.
     await lockAccessConfigurationTx(tx,ctx.tenantId);
-    await assertWorkforceCompanyTx(tx,ctx,companyId,'maintain');
+    // Board 59c30760: the company's work email template, or null, comes with the permission. Then the address, before a number
+    // is taken: a refusal leaves the counter alone, and without a template nothing more is asked.
+    const workEmailTemplate = await assertWorkforceCompanyTx(tx,ctx,companyId,'maintain',workEmailTemplateSql(sql`${companyId}::uuid`));
+    const workEmail = await claimWorkEmailTx(tx, ctx, { template: workEmailTemplate, email: data.profile?.primaryEmail, fullName: data.profile?.fullName, generated: p.workEmailGenerated });
     // Board 85115f2d — the template is judged and copied here, BEFORE a number is taken: a refused one leaves the
     // counter alone. What HR typed on this form is laid over the template's values.
     const template = p.hiringTemplateId ? await applyHiringTemplateTx(tx, ctx, { templateId: p.hiringTemplateId, companyId, typed: data }) : null;
@@ -772,7 +796,7 @@ export async function createEmployeeDraftWithReservedCode(
       actor: actorOf(ctx),
       // The reserved code IS on the audit trail, unlike the rest of the payload: an Employee ID that
       // exists but belongs to nobody yet is exactly the thing somebody will later have to account for.
-      payload: { companyId, reservedEmployeeCode: code, mode: decision.mode, hasLabel: true, ...(template ? { templateId: template.id } : {}) },
+      payload: { companyId, reservedEmployeeCode: code, mode: decision.mode, hasLabel: true, ...(template ? { templateId: template.id } : {}), ...workEmail },
     });
     if (template) await recordHiringTemplateUseTx(tx, ctx, { template, companyId, draftId: row.id });
     await onboardingSyncDraftTx(ctx,tx,row.id,'save');
@@ -934,8 +958,9 @@ async function releaseReservedNumber(
 /** Save exactly this caller's input under the Draft lock, then activate in an inner savepoint.
  * Business failure rolls back all activation owners while committing the attempted Draft for reopening.
  * Throw only AFTER the outer save commits; a failed savepoint rollback aborts the outer transaction. */
-export async function saveAndCompleteEmployeeDraft(ctx:SessionContext,p:{id?:string;data:EmployeeDraftData;currentStep:number},outerTx?:Tx):Promise<{employmentId:string}> {
-  p=structuredClone(p);ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
+export async function saveAndCompleteEmployeeDraft(ctx:SessionContext,p:{id?:string;data:EmployeeDraftData;currentStep:number;workEmailChecked?:boolean},outerTx?:Tx):Promise<{employmentId:string}> {
+  // The work email is judged once, by the activation below, so a taken one keeps the attempted Draft like any other refusal.
+  p={...structuredClone(p),workEmailChecked:true};ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   if(!(ctx.roles??[]).some(role=>role==='super_admin'||role==='hr_admin'))throw new DraftActivationValidationError('permission',[]);
   if(p.id&&!UUID_RE.test(p.id))throw new DraftActivationValidationError('draft_unavailable',[]);
   const run=async(tx:Tx)=>{
@@ -1075,9 +1100,11 @@ async function completeEmployeeDraftTx(tx:Tx,ctx:SessionContext,id:string):Promi
   if(draft.companyId && draft.companyId!==companyId)throw new DraftActivationValidationError('company_changed',[{tab:'job',field:'company'}]);
   // Join the Criteria owner before company/reference locks; hireEmployee reuses this transaction.
   await lockLabelCriteriaTx(tx,ctx.tenantId);
-  const [companyRow]=await tx.select({country:company.country,archivedAt:company.archivedAt}).from(company)
+  const [companyRow]=await tx.select({country:company.country,archivedAt:company.archivedAt,workEmailTemplate:workEmailTemplateSql(sql`${companyId}::uuid`)}).from(company)
     .where(and(eq(company.id,companyId),sql`app.is_admin_for(${company.id})`)).for('share');
   if(!companyRow || companyRow.archivedAt)throw new DraftActivationValidationError('company_unavailable',[{tab:'job',field:'company'}]);
+  // Board 59c30760: a new employee gets an address nobody has, however long ago the draft was saved. The draft itself holds it.
+  await claimWorkEmailTx(tx,ctx,{template:companyRow.workEmailTemplate,email:p.primaryEmail,fullName:p.fullName,except:{draftId:id}});
 
   // r393 (685d2380 step 2) — THE PAYROLL POLICY, judged before anything is created (see
   // DraftPayrollSetupError). ONLY WHERE PAYROLL IS SWITCHED ON for this company: the Payroll tab does not

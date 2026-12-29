@@ -1749,6 +1749,16 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/settings/employee-id'],
   },
   {
+    // Auto Email Address Generator (board 59c30760). scopedAdmin like its siblings: a company administrator manages the
+    // templates of their own companies; the switch and the templates for all companies need a group administrator, which
+    // core/work-email-generator.ts and row security decide.
+    screenKey: 'workEmailSettings',
+    href: '/admin/settings/work-email',
+    labelKey: 'nav.workEmailSettings',
+    guard: 'scopedAdmin',
+    routes: ['/admin/settings/work-email'],
+  },
+  {
     // HR-Admin Dashboard Card Master (feedback 1586d2f5) — the tenant-scoped catalog of dashboard cards HR
     // maintains (foundation for the employee dashboard customizer 578a2fcf). scopedAdmin like its siblings.
     screenKey: 'dashboardCardConfig',

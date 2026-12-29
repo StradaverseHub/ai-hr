@@ -23,6 +23,8 @@ import {
 } from '@/core/employee-draft';
 import { normalizeEmployeeCode } from '@/lib/employee-code';
 import { HiringTemplateError } from '@/core/hiring-templates';
+import { suggestWorkEmail, WorkEmailTakenError, type WorkEmailSuggestion } from '@/core/work-email-generator';
+import type { WorkEmailRefusal } from '@/lib/work-email-rule';
 import { hireHandoffPrefill, linkHireDraft } from '@/packs/recruitment/service';
 import { getTranslations } from 'next-intl/server';
 import type { EmployeeDraftData } from '@/lib/employee-draft-schema';
@@ -49,7 +51,9 @@ export async function createDraftAction(p: {
   recruitmentApplicationId?: string;
   /** Board 85115f2d — the Hiring Default Template to fill the draft in from. Absent = none, as before. */
   hiringTemplateId?: string;
-}): Promise<{ id: string; employeeCode: string } | { refused: string }> {
+  /** Board 59c30760 — the form filled in the work email. The server decides from the template and the name whether it did. */
+  workEmailGenerated?: boolean;
+}): Promise<{ id: string; employeeCode: string } | { refused: string } | { workEmail: WorkEmailRefusal }> {
   const s = await requireAdmin();
   const { recruitmentApplicationId, ...draft } = p;
   if (recruitmentApplicationId) {
@@ -65,6 +69,8 @@ export async function createDraftAction(p: {
   try {
     out = await createEmployeeDraftWithReservedCode(s, draft);
   } catch (error) {
+    // 59c30760 — somebody has the address. Nothing was created; the form shows the next free one, or says so under a typed one.
+    if (error instanceof WorkEmailTakenError) return { workEmail: { email: error.email, suggestion: error.suggestion } };
     if (!(error instanceof HiringTemplateError)) throw error;
     return { refused: (await getTranslations('hiringDefaults.templates'))(`problem.${error.problem}`) };
   }
@@ -86,9 +92,17 @@ export async function saveDraftAction(
   id: string | undefined,
   data: EmployeeDraftData,
   currentStep: number,
-): Promise<{ id: string }> {
+  /** Board 59c30760 — as on the create form above. */
+  workEmailGenerated?: boolean,
+): Promise<{ id: string } | { workEmail: WorkEmailRefusal }> {
   const s = await requireAdmin();
-  const out = await saveEmployeeDraft(s, { id: id || undefined, data, currentStep });
+  let out: { id: string };
+  try {
+    out = await saveEmployeeDraft(s, { id: id || undefined, data, currentStep, workEmailGenerated: workEmailGenerated === true });
+  } catch (error) {
+    if (!(error instanceof WorkEmailTakenError)) throw error;
+    return { workEmail: { email: error.email, suggestion: error.suggestion } };
+  }
   revalidatePath('/admin/personnel/new');
   return out;
 }
@@ -105,6 +119,19 @@ export async function checkEmployeeCodeAction(code: string): Promise<{ code: str
   const s = await requireAdmin();
   const normalized = normalizeEmployeeCode(code);
   return { code: normalized, taken: normalized === '' ? false : await isEmployeeCodeTaken(s, normalized) };
+}
+
+/**
+ * Board 59c30760 — the address the Work email field fills in, on this form, on a draft and on an existing employee. It reads
+ * only. The service judges the right to edit the work email of that company or employee, chooses the template from the company
+ * and answers every refusal as a value. The address is not held: the save asks again.
+ */
+export async function suggestWorkEmailAction(p: { companyId?: string; employmentId?: string; fullName?: string; draftId?: string }): Promise<WorkEmailSuggestion> {
+  const s = await requireAdmin();
+  const fullName = typeof p?.fullName === 'string' ? p.fullName : '';
+  // Only what the service needs is passed on, so nothing else a browser adds can reach it.
+  if (typeof p?.employmentId === 'string') return suggestWorkEmail(s, { employmentId: p.employmentId, fullName });
+  return suggestWorkEmail(s, { companyId: String(p?.companyId ?? ''), fullName, draftId: typeof p?.draftId === 'string' ? p.draftId : undefined });
 }
 
 /** Unknown failures are private server diagnostics; the browser receives only a reportable reference. */

@@ -1,3 +1,28 @@
+# Auto Email Address Generator (board 59c30760, revision 1), 29 December 2026
+
+Reserve `11050_work_email_generator`, journal index `14450`, timestamp `1795495011050`, SQL SHA-256
+`2b49aa76d77d72652262974b5432ee485f7e0a4b84463f8942826913a71ce1d9`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on release batch 49, whose journal ends at `10910_leave_entitlement_type` (index `14310`).
+`10920` to `10950` belong to release batch 50 and must reach an installation before this one; `10960` to `11040` are held for two
+draft pull requests. None of them is in this branch, so gaps below it are expected. A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 11050 may be installed after it. It needs none of its neighbours. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Three tables: `work_email_template` (how a work email is formed), `work_email_template_company` (the companies a template names; its
+`active` follows the template through the foreign key, so one unique index holds "one active template for each company") and
+`work_email_setting` (the switch; no row means off). Forced row security: an administrator reads the templates that name one of
+their companies and every all-companies template, and changes one only when they administer every company it names; an all-companies
+template and the switch belong to group administrators; never an agent. The access rules are timed by
+`test/work-email-generator-11050-timing.test.ts`. Two functions: `app.work_email_shared_templates(uuid[])`, asked once for a statement
+by those rules, and `app.work_emails_taken(text[], uuid, uuid)`, SECURITY DEFINER, EXECUTE for `ai_hr_app` and nobody else: it checks
+that the caller may edit work emails, looks in the caller's tenant only and answers with the taken addresses and nothing else.
+
+Two plain indexes, `person_tenant_work_email_idx` and `employee_draft_tenant_work_email_idx`, on the lowercase trimmed address. NOT
+unique: people who share an address keep it. Each goes through `online_migration.index_or_defer`: built in the migration below 8 MB,
+otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` before the new version starts, with an ANALYZE of the table. `person` and
+`employee_draft` get no column, rule or trigger. No backfill, no data script, no existing row changes and nothing is switched on. The
+previous build ignores the tables and never calls the functions. This record carries no deployment authority.
+
 # The minimum days per application decides a leave type's durations (board 54667f1a, revision 1), 29 December 2026
 
 Reserve `10950_leave_minimum_decides_durations`, journal index `14350`, timestamp `1795495010950`, SQL SHA-256

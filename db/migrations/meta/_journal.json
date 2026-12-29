@@ -9381,6 +9381,13 @@
       "when": 1795495010950,
       "tag": "10950_leave_minimum_decides_durations",
       "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_work_email_generator",
+      "breakpoints": true
     }
   ]
 }
