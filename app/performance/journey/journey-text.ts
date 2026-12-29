@@ -35,3 +35,12 @@ export function teamWords(s: { kind: 'done' | 'turn' | 'wait' | 'none'; n: numbe
   if (s.kind === 'turn') return `${s.n} waiting on you`;
   return s.kind === 'wait' ? `Waiting on ${s.n}` : 'No one to review';
 }
+
+/** The left list (_journey_nav.html). */
+export const LIST_TEXT = {
+  turn: { feedback: 'Pending to assess', idp: 'Pending to fill in', team: 'To review', mine: 'To do' },
+  matrixReport: 'Matrix report', waiting: 'Waiting on them', later: 'Later', done: 'Done',
+  line: { submitted: 'Submitted', done: 'Done', waiting: 'Waiting on them', locked: 'Not open yet', review: 'To review', fill: 'To fill in' },
+} as const;
+export const listProgress = (done: number, total: number, mine: boolean) => mine ? `${done} of ${total} done` : `${done} of ${total} reviewed`;
+export const countLine = (kind: 'answered' | 'filled', answered: number, total: number) => `${answered} of ${total} ${kind === 'filled' ? 'filled in' : 'answered'}`;

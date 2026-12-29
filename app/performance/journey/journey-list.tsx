@@ -1,0 +1,50 @@
+import { Check, ChevronDown } from 'lucide-react';
+import Link from 'next/link';
+import { initials, isPersonRow, listGroups, listLine, type ListItem, type ListLine } from '@/packs/performance/onehr/journey-list-model';
+import { countLine, FRAME_TEXT, LIST_TEXT, listProgress } from './journey-text';
+
+/** Past this many, one mark a card would be thinner than a line: the bar shows two lengths instead. */
+const MARKS = 24;
+
+/** The left list of a part, as OneHR draws it: what is left first with its status, what is done folded below. */
+export function JourneyList<T extends ListItem>({ title, items, current, href, relationships }: {
+  title: string; items: T[]; current?: string; href: (item: T) => string; relationships: Record<string, string>;
+}) {
+  const g = listGroups(items), first = items[0], mine = first?.view === 'mine';
+  const turn = !mine ? LIST_TEXT.turn.team : first?.stage === 'feedback' ? LIST_TEXT.turn.feedback : first?.module === 'idp' ? LIST_TEXT.turn.idp : LIST_TEXT.turn.mine;
+  const words = (l: ListLine) => 'total' in l ? countLine(l.kind, l.answered, l.total) : l.kind === 'relationship' ? relationships[l.value] ?? LIST_TEXT.matrixReport : LIST_TEXT.line[l.kind];
+  const row = (item: T) => {
+    const here = item.key === current, done = item.state === 'done';
+    return <li key={item.key}><Link href={href(item)} title={item.title} aria-current={here ? 'page' : undefined}
+      className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left ${here ? 'bg-primary/10' : 'hover:bg-muted'}`}>
+      {isPersonRow(item)
+        ? <span aria-hidden="true" className={`grid size-7 flex-none place-items-center rounded-full text-[max(10px,0.6875rem)] font-semibold ${done ? 'bg-emerald-600 text-white' : 'bg-muted text-foreground'}`}>{done ? <Check className="size-3.5"/> : initials(item.title)}</span>
+        : <span aria-hidden="true" className={`size-2 flex-none rounded-full ${done ? 'bg-emerald-600' : 'bg-amber-500'}`}/>}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-[0.8125rem] leading-[1.3] [overflow-wrap:anywhere]">{item.title}</span>
+        <span className="line-clamp-2 text-[max(10px,0.6875rem)] leading-[1.3] text-muted-foreground">{words(listLine(item))}</span>
+      </span></Link></li>;
+  };
+  const group = (label: string, rows: T[]) => rows.length > 0 && <section><p className="mb-1.5 text-[max(10px,0.71875rem)] text-muted-foreground">{label}</p><ul className="space-y-0.5">{rows.map(row)}</ul></section>;
+  const progress = listProgress(g.done, g.total, mine), left = g.total - g.done;
+  const mark = (done: boolean, key: number, grow = 1) => <i key={key} style={{ flexGrow: grow }} className={`h-1.5 min-w-0.5 basis-0 rounded-sm ${done ? 'bg-emerald-600' : 'bg-amber-500'}`}/>;
+  return <div className="flex min-h-full flex-col gap-3.5 p-3">
+    <div>
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <p className="text-[0.78rem] text-muted-foreground">{progress}</p>
+      {g.total > 0 && <span role="img" aria-label={progress} className="mt-1.5 flex h-2.5 items-center gap-0.5">
+        {g.total <= MARKS ? [...items].sort((a, b) => Number(b.state === 'done') - Number(a.state === 'done')).map((i, n) => mark(i.state === 'done', n))
+          : [g.done, left].map((n, k) => n > 0 && mark(k === 0, k, n))}
+      </span>}
+      {g.total > 0 && <p className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[max(10px,0.6875rem)] text-muted-foreground">
+        {left > 0 && <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-amber-500"/>{left} {FRAME_TEXT.toDoKey}</span>}
+        {g.done > 0 && <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-emerald-600"/>{g.done} {FRAME_TEXT.doneKey}</span>}
+      </p>}
+    </div>
+    {group(turn, g.turn)}{group(LIST_TEXT.waiting, g.waiting)}{group(LIST_TEXT.later, g.later)}
+    {g.done > 0 && <details open={left === 0} className="group mt-auto border-t border-border">
+      <summary className="flex min-h-[38px] cursor-pointer list-none items-center gap-2 px-1 text-[0.78125rem]"><Check aria-hidden="true" className="size-3.5 text-emerald-600"/><span className="flex-1">{LIST_TEXT.done} <span className="tabular-nums">{g.done}</span></span><ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180"/></summary>
+      <ul className="space-y-0.5 pb-1">{g.finished.map(row)}</ul>
+    </details>}
+  </div>;
+}

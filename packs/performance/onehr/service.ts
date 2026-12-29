@@ -17,6 +17,7 @@ import { emptyHeldCalibration,heldCalibrationSchema } from './calibration-comman
 import { defaultLibraryScoring,settingNumberSource,spreadScoring } from './setting-default-model';
 import { hasLibrarySpread } from './setting-suggestion-model';
 import { assessmentWorkWindowOpen,calibrationPredecessorOpen,leaderPendingEntries,leaderWorkspaceParts,ownPlanLocked,reviewWorkspaceParts,workspaceNavigationOffer,type CalibrationWorkEntry, type WorkspaceAxis, type WorkspaceNavigationOffer } from './workspace-model';
+import { competencyCount,kpiCount,workspaceStatusTx,type PartCount } from './journey-status';
 import { evidenceFileLimit, validateEvidenceFile } from './evidence-file-model';
 import { personalPlan } from './personal-record-model';
 import { evidenceCitationSchema, evidenceDetailsSchema, evidenceFieldsSchema, evidenceLinkSchema, patchEvidenceFields, standingResponses, upsertEvidenceResponse } from './evidence-model';
@@ -1590,7 +1591,7 @@ export async function linkAssessmentAttachmentTx(tx:Tx,ctx:SessionContext,review
   await audit(tx,ctx,reviewId,'kpi-evidence-linked',{attachmentId,kpiId});
 }
 
-export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;cell?:WindowCell};
+export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;cell?:WindowCell;count?:PartCount;relationship?:string};
 /** Current pending graph, read under the dispatcher's real tenant scope; no event-supplied recipients. */
 export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,task:'setting'|'results'|'competencies'|'plan'){
  uuid.parse(reviewId);z.enum(['setting','results','competencies','plan']).parse(task);
@@ -1627,7 +1628,7 @@ export async function performanceWorkspace(ctx:SessionContext) {return withPerfo
 /** Same native projection in the actual caller transaction; the caller owns fresh module authority. */
 export async function performanceWorkspaceTx(tx:Tx,ctx:SessionContext) {
   const sessions=await workspaceSessionsTx(tx);
-  const items=[...await reviewWorkspaceItemsTx(tx,true),...await feedbackWorkspaceItemsTx(tx),...await calibrationWorkspaceItemsTx(tx,ctx,sessions)];
+  const items=[...await reviewWorkspaceItemsTx(tx,ctx),...await feedbackWorkspaceItemsTx(tx),...await calibrationWorkspaceItemsTx(tx,ctx,sessions)];
   return visibleWorkspaceItems(items,await bgLeaderCyclesTx(tx,ctx,sessions));
 }
 /**
@@ -1644,30 +1645,32 @@ export async function performanceNavigationOffer(ctx:SessionContext):Promise<Wor
  if(!ctx.userId||!isModuleEnabled(ctx,'performance'))return {tm:false,idp:'none'};
  return withPerformanceTenant(ctx,async tx=>{
   const bgLeaderCycles=await bgLeaderCyclesTx(tx,ctx,await workspaceSessionsTx(tx));
-  const reviews=visibleWorkspaceItems(await reviewWorkspaceItemsTx(tx,false),bgLeaderCycles),fromReviews=workspaceNavigationOffer(reviews);
+  const reviews=visibleWorkspaceItems(await reviewWorkspaceItemsTx(tx,null),bgLeaderCycles),fromReviews=workspaceNavigationOffer(reviews);
   // Feedback cards are TM items only: read them only when the reviews have not already offered Talent.
   return fromReviews.tm?fromReviews:workspaceNavigationOffer(visibleWorkspaceItems([...reviews,...await feedbackWorkspaceItemsTx(tx)],bgLeaderCycles));
  });
 }
-async function reviewWorkspaceItemsTx(tx:Tx,withPlans:boolean) {
+/** `statusFor` null: only which parts exist (the menu's question), so no plan and no draft is read. */
+async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
   const items:PerformanceWorkspaceItem[]=[];
   const reviews=await tx.select({row:onehrReview,cycle:reviewCycle,policy:onehrCycle.policy,header:sql<{name:string;ownEmploymentIds:string[]}>`app.onehr_review_header(${onehrReview.reviewId})`,self:sql<boolean>`exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id))`,manager:sql<boolean>`app.onehr_effective_reviewer(${onehrReview.reviewId})`})
    .from(onehrReview).innerJoin(reviewCycle,eq(reviewCycle.id,onehrReview.cycleId)).innerJoin(onehrCycle,eq(onehrCycle.cycleId,onehrReview.cycleId))
    .where(sql`${reviewCycle.status}<>'closed' and app.assessment_review_participates(${onehrReview.reviewId}) and (app.onehr_effective_reviewer(${onehrReview.reviewId}) or app.onehr_moderator(${onehrReview.reviewId}) or exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id)))`).orderBy(desc(reviewCycle.periodEnd),asc(onehrReview.reviewId));
+  const planYear=(policy:z.infer<typeof policySchema>,periodEnd:string)=>policy.modules.idp&&policy.kind==='year_end'?Number(periodEnd.slice(0,4))+1:null;
+  const status=statusFor&&await workspaceStatusTx(tx,statusFor,reviews.map(r=>({reviewId:r.row.reviewId,employmentId:r.row.employmentId,self:r.self,planYear:planYear(policySchema.parse(r.policy),r.cycle.periodEnd)})));
   for(const {row,cycle,policy:raw,header,self,manager} of reviews){
-   const policy=policySchema.parse(raw),kpis=kpiSchema.array().parse(row.kpis),closed=cycle.status==='closed';
+   const policy=policySchema.parse(raw),competencies=competencySchema.array().parse(row.competencies),kpis=kpiSchema.array().parse(row.kpis),closed=cycle.status==='closed';
    const base={id:row.reviewId,kind:'review' as const,cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:self?'mine' as const:'team' as const,title:header.name,locked:false};
-   const year=Number(cycle.periodEnd.slice(0,4))+1;
-   const [plan]=withPlans&&policy.modules.idp&&policy.kind==='year_end'?await tx.select({status:onehrPlan.status}).from(onehrPlan).where(and(eq(onehrPlan.employmentId,row.employmentId),eq(onehrPlan.planYear,year))):[];
-   const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencySchema.array().parse(row.competencies).length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:plan?.status??null},{self,manager,employmentIds:header.ownEmploymentIds});
-   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state});
+   const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
+   const count=(part:{module:string;stage:string})=>!status||!self?undefined:part.stage==='competency'?competencyCount(competencies,status.draft(row.reviewId,'competency_self')):part.module==='pm'&&part.stage!=='setting'?kpiCount(kpis,!!row.resultsSubmittedAt,status.draft(row.reviewId,'results')):undefined;
+   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part)});
   }
   return items;
 }
 async function feedbackWorkspaceItemsTx(tx:Tx) {
   const items:PerformanceWorkspaceItem[]=[];
   const feedback=await tx.select({panel:onehrPanel,subject:peerFeedbackRequest.subjectName,cycle:reviewCycle}).from(onehrPanel).innerJoin(peerFeedbackRequest,eq(peerFeedbackRequest.id,onehrPanel.requestId)).innerJoin(reviewCycle,eq(reviewCycle.id,sql`(app.onehr_feedback_card(${onehrPanel.requestId})->>'cycleId')::uuid`)).where(and(isNull(onehrPanel.archivedAt),sql`${reviewCycle.status}<>'closed' and app.onehr_feedback_card(${onehrPanel.requestId}) is not null`));
-  for(const {panel,subject,cycle} of feedback)items.push({key:panel.requestId,id:panel.requestId,kind:'feedback',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:'mine',module:'tm',state:panel.submittedAt?'done':'open',title:subject,stage:'feedback',locked:false});
+  for(const {panel,subject,cycle} of feedback)items.push({key:panel.requestId,id:panel.requestId,kind:'feedback',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:'mine',module:'tm',state:panel.submittedAt?'done':'open',title:subject,stage:'feedback',locked:false,relationship:panel.relationship});
   return items;
 }
 function workspaceSessionsTx(tx:Tx) {
