@@ -1,8 +1,10 @@
 import { ActionButton } from '@/components/ui/action-button';
 import {PerformanceGuide} from './performance-guide';
 import { settingNumbersComplete } from '@/packs/performance/onehr/setting-default-model';
-import { resolveWorkspaceSelection } from '@/packs/performance/onehr/workspace-model';
-import { Lock } from 'lucide-react';
+import { resolveWorkspaceSelection,workspaceModules,workspaceViews,type WorkspaceModule,type WorkspaceView } from '@/packs/performance/onehr/workspace-model';
+import { moduleTabs,stageOrder } from '@/packs/performance/onehr/journey-tabs-model';
+import { JourneyTabs } from '../journey/journey-tabs';
+import { JourneyViews } from '../journey/journey-views';
 import { ItemNavigator } from './item-navigator';
 import { PersonalRecord } from './personal-record';
 import { RecordDrawer } from './record-drawer';
@@ -35,12 +37,11 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const [worklist,t,department]=await Promise.all([performanceWorkspace(s),getTranslations('onehr'),hasDepartmentView(s)]);
  const items=scope?workspaceTabItems(worklist,scope):worklist,basePath=scope?.path??'/performance/workspace';
  // One resolver for cycle, view and module: a locked plan or a module the viewer does not hold is never selected.
- const {cycleIds,cycle,availableViews,view,availableModules,lockedModules,module}=resolveWorkspaceSelection(items,scope?{...query,view:scope.view,module:scope.module}:query);
+ const {cycleIds,cycle,availableViews,view,module}=resolveWorkspaceSelection(items,scope?{...query,view:scope.view,module:scope.module}:query);
  const inView=items.filter(i=>i.cycleId===cycle&&i.view===view);
  const order={open:0,waiting:1,later:2,done:3};
  const moduleItems=inView.filter(i=>i.module===module);
- const partOrder=['feedback','competency','department_review','calibration','department_potential_review','potential_calibration','talent_box','group_calibration'];
- const parts=[...new Set(moduleItems.map(i=>i.stage))].sort((a,b)=>partOrder.indexOf(a)-partOrder.indexOf(b));
+ const parts=[...new Set(moduleItems.map(i=>i.stage))].sort(stageOrder);
  const part=module==='tm'||module==='cal'?(parts.find(p=>p===query.stage)??(parts.includes('feedback')?'feedback':parts[0])):undefined;
  const cards=moduleItems.filter(i=>!part||i.stage===part).sort((a,b)=>order[a.state]-order[b.state]||a.title.localeCompare(b.title));
  const requested=query.review??query.feedback??query.calibration;
@@ -76,7 +77,7 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const navigation=review?.self?(module==='pm'?review.kpis.map(k=>({id:`kpi-${k.id}`,title:k.title,meta:`${k.weightBp/100}%`,done:selected?.stage==='setting'?settingNumbersComplete(k.scoring):!!k.hrOwned||review.resultsSubmitted||!!k.checkIn||(privateResults?.kind==='results'&&privateResults.lines.some(l=>l.id===k.id&&l.actual!=null))})):module==='tm'?[...new Set(review.competencies.map(c=>c.principle))].map((p,i)=>({id:`competency-category-${i}`,title:p,meta:'',done:review.competencies.filter(c=>c.principle===p).every(c=>!!c.self||privateCompetencies?.kind==='competency_self'&&!!privateCompetencies.answers[c.id]?.answer)})):[{id:'career-aspiration',title:t('aspiration'),meta:'',done:[review.careerProfile?.career.aspiration,review.careerProfile?.career.aspirationNow,review.careerProfile?.career.aspirationLong].some(s=>!!s?.trim())},{id:'career-mobility',title:t('mobility'),meta:'',done:!!review.careerProfile?.career.mobility},...review.plans.flatMap(p=>(p.goals as {id:string;area:string}[]).map(g=>({id:`goal-${g.id}`,title:g.area,meta:'',done:p.status!=='draft'})))]):[];
  if(calibration)navigation.push(...calibration.rows.map(r=>({id:`assessment-${r.entry.reviewId}`,title:r.name,meta:r.grade,done:!!(selected?.axis==='performance'?r.entry.performanceLockedAt:selected?.axis==='potential'?r.entry.potentialLockedAt:r.entry.lockedAt)})));
  if(review?.self&&module==='pm'&&selected?.stage!=='setting'&&review.policy.kind!=='quarterly')navigation.push({id:'assessment-overall-remark',title:t('overallRemark'),meta:'',done:!!(privateResults?.remark??review.selfRemark)},{id:'assessment-submit-results',title:t('submitResults'),meta:'',done:review.resultsSubmitted});
- const partSwitcher=(module==='tm'||module==='cal')&&parts.length>1?<nav aria-label={t('workspace.parts')} className="flex gap-1 border-b border-border p-2">{parts.map(p=><Link key={p} href={href({stage:p})} className={`flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-xs ${part===p?'bg-primary/10 font-semibold text-primary':'hover:bg-muted'}`}>{t(`workspace.stages.${p}`)}</Link>)}</nav>:null;
+ const partSwitcher=module==='cal'&&parts.length>1?<nav aria-label={t('workspace.parts')} className="flex gap-1 border-b border-border p-2">{parts.map(p=><Link key={p} href={href({stage:p})} className={`flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-xs ${part===p?'bg-primary/10 font-semibold text-primary':'hover:bg-muted'}`}>{t(`workspace.stages.${p}`)}</Link>)}</nav>:null;
  const activeDraft=review?.drafts.find(d=>d.kind===(module==='tm'?(review.manager||review.reviewer?'competency_manager':'competency_self'):review.manager||review.moderator?'moderation':'results'))?.payload??feedback?.draft?.payload;
  const activeStatements=feedback?.statements??review?.competencies??[];
  const activeKpis=review?.kpis.filter(k=>!k.hrOwned&&(review.self||review.canModerateIds.includes(k.id)))??[];
@@ -85,6 +86,9 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const stepProgress={answered,total,remark:!!(activeDraft?.remark??(feedback?.remark??(module==='tm'?review?.competencySelfRemark:review?.selfRemark))),submitted:feedback?.submitted??(module==='tm'?review?.competencyStatus!=='pending':review?.self?!!review.resultsSubmitted:!!review?.managerPerformance)};
  const widget=selected?.locked?<p className="p-6 text-sm text-muted-foreground">{t('workspace.planLocked')}</p>:review?<OnehrReviewView key={`${review.reviewId}.${module}.${stage}.${review.revision}.${review.drafts.map(d=>`${d.kind}:${d.revision}`).join(".")}`} v={review} section={stage==='cal'?'admin':personalRecord&&module!=='cal'?module:stage} returnTo={returnTo}/>:feedback?<FeedbackView key={feedback.requestId} v={feedback} returnTo={returnTo}/>:calibration?<AssessmentCalibrationView v={calibration} embedded axis={selected?.axis??'both'} returnTo={returnTo}/>:null;
  const journeyLabels:[string,string,string]=[t(module==='tm'?'workspace.steps.rate':'workspace.steps.results'),t(module==='tm'?'workspace.steps.remark':'workspace.steps.justification'),t('workspace.steps.confirm')];
+ const tabs=moduleTabs(inView.map(i=>i===selected&&i.view==='mine'&&i.stage==='competency'&&review?{...i,count:{answered,total}}:i));
+ const viewNames=Object.fromEntries(workspaceViews.map(v=>[v,t(`workspace.views.${v}`)])) as Record<WorkspaceView,string>;
+ const moduleNames=Object.fromEntries(workspaceModules.map(m=>[m,t(m==='cal'&&view==='dept'?'workspace.departmentReview':`workspace.modules.${m}`)])) as Record<WorkspaceModule,string>;
  const journeyWidget=(review?.self||feedback)&&['pm','tm'].includes(stage)&&selected?.stage!=='setting'&&review?.policy.kind!=='quarterly'?<JourneyPanel key={`${selected?.key}.${stage}.${review?.drafts.map(d=>`${d.kind}:${d.revision}`).join(".")}`} initial={stepProgress} labels={journeyLabels}>{widget}</JourneyPanel>:widget;
  const navigatorItems=navigation.map(n=>({...n,setting:selected?.stage==='setting'&&module==='pm'&&n.id.startsWith('kpi-'),fields:module==='pm'?(n.id.startsWith('kpi-')?review?.kpis.find(k=>`kpi-${k.id}`===n.id)?.hrOwned?[]:[`${n.id.slice(4)}.actual`]:n.id==='assessment-overall-remark'?['overallRemark']:[]):module==='tm'&&review?review.competencies.filter(c=>c.principle===n.title).map(c=>`answer.${c.id}`):[]}));
  const rail=<>{partSwitcher}{navigation.length>0?<ItemNavigator key={`${review?.reviewId}.${module}`} title={selected?t(`workspace.stages.${selected.stage}`):''} items={navigatorItems}/>:listRail}</>;
@@ -97,8 +101,8 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
   <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{own&&<div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">{recordTools}</div>}{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
-    <nav aria-label={t('workspace.viewsLabel')} className="flex gap-1 rounded-lg border border-border p-1">{availableViews.map(v=><Link key={v} href={href({view:v,module:undefined,stage:undefined})} aria-current={view===v?'page':undefined} className={`flex min-h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-md px-1 text-xs ${view===v?'bg-foreground text-background':'hover:bg-muted'}`}>{t(`workspace.views.${v}`)}</Link>)}</nav>
-    <nav aria-label={t('workspace.modulesLabel')} className="flex flex-wrap gap-2">{availableModules.map(m=>{const locked=lockedModules.includes(m);return <div key={m} className={`flex min-h-11 flex-wrap items-center gap-x-3 rounded-lg border px-3 text-sm ${module===m?'flex-1 border-primary bg-primary/5':'border-border hover:bg-muted'}`}>{locked?<span aria-disabled="true" title={t('workspace.planLocked')} className="flex min-h-11 items-center gap-2 text-muted-foreground"><b>{m.toUpperCase()}</b><Lock size={14} aria-hidden/></span>:<Link href={href({module:m,stage:undefined})} aria-current={module===m?'page':undefined} className="flex min-h-11 items-center gap-2"><b>{m==='cal'&&view==='dept'?'DR':m.toUpperCase()}</b>{module===m&&<span>{t(m==='cal'&&view==='dept'?'workspace.departmentReview':`workspace.modules.${m}`)}</span>}</Link>}{module===m&&(own||journeyWidget!==widget)&&<div className="ml-auto"><JourneySteps/></div>}</div>;})}</nav>
+    <JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/>
+    <JourneyTabs tabs={tabs} module={module} stage={part} department={view==='dept'} names={moduleNames} href={(m,stage)=>href({module:m,stage:m==='tm'||m==='cal'?stage:undefined})} steps={own||journeyWidget!==widget?<JourneySteps/>:undefined}/>
    </div>
    {own?<CompetencyJourneyView key={own.reviewId} {...own} switcher={partSwitcher}/>:<div className="grid items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
     <WorkspaceRail label={t('workspace.navigator')}>{rail}</WorkspaceRail>

@@ -16,3 +16,22 @@ export const POPUP_TEXT = {
   final: 'Once confirmed, you will not be able to make changes.',
   offline: "Couldn't reach OneHR — check your connection and try again.", refused: "Couldn't submit — please try again.",
 } as const;
+
+/** The tabs across the top (_journey_modtabs.html) and the Mine / Team switch (_review_viewtabs.html). */
+export const TAB_TEXT = {
+  views: 'Review view', parts: 'Parts of your review',
+  viewFull: { mine: 'My Review', team: 'Team Review' } as Record<string, string>,
+  part: { feedback: { short: '360 Feedback', full: '360 Feedback' }, competency: { short: 'Competency', full: 'Competency Assessment' } } as Record<string, { short: string; full: string }>,
+  submitted: 'Submitted', locked: 'opens once your KPI check-in and competency assessment are done',
+} as const;
+/** "360 Feedback — 1 of 2 colleagues submitted". */
+export function partTip(full: string, part: { done: number; total: number; complete: boolean; unit: 'colleagues' | 'answers' | 'people' }): string {
+  if (part.unit === 'colleagues') return `${full} — ${part.done} of ${part.total} colleague${part.total === 1 ? '' : 's'} submitted`;
+  if (part.unit === 'people') return `${full} — ${part.done} of ${part.total} reviewed`;
+  return `${full} — ${part.done} of ${part.total} answered${part.complete ? ', submitted' : ''}`;
+}
+export function teamWords(s: { kind: 'done' | 'turn' | 'wait' | 'none'; n: number }): string {
+  if (s.kind === 'done') return `All ${s.n} done`;
+  if (s.kind === 'turn') return `${s.n} waiting on you`;
+  return s.kind === 'wait' ? `Waiting on ${s.n}` : 'No one to review';
+}
