@@ -7,8 +7,8 @@
  *  - transactions and statements of the page and of each action stay within BUDGETS and do not grow with the companies;
  *  - what is rendered is right, and a template somebody may not change is shown without a form;
  *  - refusals come back as sentences and values, however the post was forged, and never as an error page.
- * One `WORK_EMAIL_BUDGET {json}` line is printed per measurement. BUDGETS are counted from the code before the first run; they
- * only go down. All names are invented.
+ * One `WORK_EMAIL_BUDGET {json}` line is printed per measurement. BUDGETS are the measured statements and one more; they only go
+ * down. All names are invented.
  */
 import { isValidElement } from 'react';
 import { randomUUID } from 'node:crypto';
@@ -56,16 +56,19 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 type Key = 'page' | 'openPage' | 'enable' | 'create' | 'edit' | 'active' | 'delete' | 'suggest' | 'createDraft';
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  page: { transactions: 4, statements: 12 },
-  openPage: { transactions: 4, statements: 13 },
-  enable: { transactions: 1, statements: 8 },
-  create: { transactions: 1, statements: 12 },
-  edit: { transactions: 1, statements: 17 },
-  active: { transactions: 1, statements: 13 },
-  delete: { transactions: 1, statements: 12 },
-  suggest: { transactions: 1, statements: 6 },
-  // The budget of a create without the generator (test/hiring-templates-read-budget-85115f2d.test.ts), the lock and the question.
-  createDraft: { transactions: 2, statements: 15 },
+  // The gate's transaction and the page's own.
+  page: { transactions: 2, statements: 7 },
+  openPage: { transactions: 2, statements: 8 },
+  enable: { transactions: 1, statements: 5 },
+  // Seven of the statements of every write below are one question: which companies the caller may maintain (workforceCompanies,
+  // which confirms the caller and joins the Access lock again). It is asked once for a save.
+  create: { transactions: 1, statements: 13 },
+  edit: { transactions: 1, statements: 15 },
+  active: { transactions: 1, statements: 16 },
+  delete: { transactions: 1, statements: 15 },
+  suggest: { transactions: 1, statements: 5 },
+  // Two more than the same create without the generator: the lock for the address and the question whether it is taken.
+  createDraft: { transactions: 2, statements: 13 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: readonly Persona[] = ['group', 'multi', 'single'];

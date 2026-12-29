@@ -317,14 +317,19 @@ function accepted(input: WorkEmailTemplateInput): Accepted {
 }
 
 /** Live authority for who a template is for: the group administrator for all companies, and Workforce maintain in EVERY company
- *  named. One read for any number of companies. Row security (11050) holds the same rule. */
-async function assertMayWriteTx(tx: Tx, ctx: SessionContext, allCompanies: boolean, companyIds: readonly string[]): Promise<void> {
-  if (allCompanies) {
-    if (!isGroupAdmin(ctx)) throw new WorkEmailTemplateError('group_admin_required');
-    return;
-  }
-  const mine = new Set(await workforceCompanies(ctx, 'maintain', tx));
-  if (companyIds.some((id) => !mine.has(id))) throw new WorkEmailTemplateError('other_company');
+ *  named. The caller's companies are read once for a save, however many it names and however often it asks: nobody's access
+ *  changes while the save holds the Access lock. Row security (11050) holds the same rule. */
+type AssertMayWrite = (allCompanies: boolean, companyIds: readonly string[]) => Promise<void>;
+function mayWriteTx(tx: Tx, ctx: SessionContext): AssertMayWrite {
+  let mine: ReadonlySet<string> | undefined;
+  return async (allCompanies, companyIds) => {
+    if (allCompanies) {
+      if (!isGroupAdmin(ctx)) throw new WorkEmailTemplateError('group_admin_required');
+      return;
+    }
+    mine ??= new Set(await workforceCompanies(ctx, 'maintain', tx));
+    for (const id of companyIds) if (!mine.has(id)) throw new WorkEmailTemplateError('other_company');
+  };
 }
 
 /** The friendly half of "one active template for each company": it names what is in the way. The unique indexes are the other. */
@@ -354,7 +359,7 @@ export async function createWorkEmailTemplate(ctx: SessionContext, input: WorkEm
   const { companyIds, ...row } = accepted(input);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
-    await assertMayWriteTx(tx, ctx, row.allCompanies, companyIds);
+    await mayWriteTx(tx, ctx)(row.allCompanies, companyIds);
     // The id is made here: until the companies are written the new row is nobody's to read, so it could not be returned.
     const id = randomUUID();
     if (row.active) await assertNoOtherActiveTx(tx, { id, allCompanies: row.allCompanies, companyIds });
@@ -366,11 +371,11 @@ export async function createWorkEmailTemplate(ctx: SessionContext, input: WorkEm
 }
 
 /** The template to change, locked. A template the caller may read but not change is told apart from one that is gone. */
-async function templateToChangeTx(tx: Tx, ctx: SessionContext, id: string) {
+async function templateToChangeTx(tx: Tx, assertMayWrite: AssertMayWrite, id: string) {
   if (!UUID.test(id)) throw new WorkEmailTemplateError('not_found');
   const [seen] = Array.from(await tx.execute<{ all_companies: boolean; company_ids: string[] }>(sql`select x.all_companies, ${COMPANY_IDS} as company_ids from work_email_template x where x.id = ${id}::uuid and x.tenant_id = ${TENANT}`));
   if (!seen) throw new WorkEmailTemplateError('not_found');
-  await assertMayWriteTx(tx, ctx, seen.all_companies, seen.company_ids);
+  await assertMayWrite(seen.all_companies, seen.company_ids);
   const [row] = await tx.select({
     id: workEmailTemplate.id, name: workEmailTemplate.name, allCompanies: workEmailTemplate.allCompanies, usernameRule: workEmailTemplate.usernameRule,
     whenTaken: workEmailTemplate.whenTaken, domain: workEmailTemplate.domain, active: workEmailTemplate.active, version: workEmailTemplate.version,
@@ -390,9 +395,10 @@ export async function updateWorkEmailTemplate(ctx: SessionContext, p: { id: stri
   const { companyIds, ...after } = accepted(p);
   await withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
-    const before = await templateToChangeTx(tx, ctx, p.id);
+    const assertMayWrite = mayWriteTx(tx, ctx);
+    const before = await templateToChangeTx(tx, assertMayWrite, p.id);
     if (before.version !== p.version) throw new WorkEmailTemplateError('stale');
-    await assertMayWriteTx(tx, ctx, after.allCompanies, [...companyIds, ...before.companyIds]);
+    await assertMayWrite(after.allCompanies, companyIds);
     const added = companyIds.filter((id) => !before.companyIds.includes(id));
     const removed = before.companyIds.filter((id) => !companyIds.includes(id));
     const fields = [
@@ -423,7 +429,7 @@ export async function setWorkEmailTemplateActive(ctx: SessionContext, p: { id: s
   if (!isAdmin(ctx)) throw new WorkEmailTemplateError('admin_required');
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
-    const row = await templateToChangeTx(tx, ctx, p.id);
+    const row = await templateToChangeTx(tx, mayWriteTx(tx, ctx), p.id);
     if (row.active !== p.active) {
       if (p.active) await assertNoOtherActiveTx(tx, row);
       await tx.update(workEmailTemplate).set({ active: p.active, version: row.version + 1, updatedByUserId: ctx.userId ?? null, updatedAt: sql`now()` }).where(eq(workEmailTemplate.id, row.id)).catch(writeRefusal);
@@ -438,7 +444,7 @@ export async function deleteWorkEmailTemplate(ctx: SessionContext, p: { id: stri
   if (!isAdmin(ctx)) throw new WorkEmailTemplateError('admin_required');
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationTx(tx, ctx.tenantId);
-    const row = await templateToChangeTx(tx, ctx, p.id);
+    const row = await templateToChangeTx(tx, mayWriteTx(tx, ctx), p.id);
     if (row.active) throw new WorkEmailTemplateError('active');
     await tx.delete(workEmailTemplate).where(eq(workEmailTemplate.id, row.id));
     await event(tx, ctx, 'deleted', row.id, { name: row.name, allCompanies: row.allCompanies, companyIds: row.companyIds });

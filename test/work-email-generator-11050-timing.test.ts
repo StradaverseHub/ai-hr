@@ -1,7 +1,8 @@
 /**
  * ADR 0181 timing evidence for migration 11050 (db/migrations/11050_work_email_generator.sql, board 59c30760): the rules of its
  * three new tables and app.work_emails_taken, timed with EXPLAIN (ANALYZE, BUFFERS) on the fictional 71-company group fixture
- * (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts) with 60,000 more people and 3,000 drafts.
+ * (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts) with 60,000 more people and as many drafts: with a few thousand
+ * drafts reading the whole table is the cheaper plan, and the index would not be tried.
  *
  * THE RULES (the tables are new, so there is no old text). Every one asks `tenant_id = (SELECT app.current_tenant_id())` and:
  *  - work_email_template, read: `(SELECT app.is_group_admin())`, an all-companies row and `(SELECT app.is_admin())`, or its id is
@@ -44,13 +45,17 @@ const MIGRATION = '11050_work_email_generator.sql';
 const PER_COMPANY = 10;
 const FOR_ALL = 30;
 const PEOPLE = 60_000;
-const DRAFTS = 3000;
-/** Ceilings per statement on the CI runner, EXPLAIN ANALYZE overhead included; buffers are of the whole statement. */
+const DRAFTS = 60_000;
+/** Ceilings per statement on the CI runner, EXPLAIN ANALYZE overhead included; buffers are of the whole statement. Set from the
+ *  first run (29 December 2026): the most of any administrator was 12.9 ms and 1,063 buffers for a list, 16.8 ms and 1,889 for one
+ *  template, 43.1 ms and 4,211 for a write, 8.1 ms and 1,453 for the lookup, planning below 0.6 ms. Nearly all of it is the
+ *  caller's own companies being worked out, once for a statement. Buffers do not vary from run to run and get a little room; a
+ *  shared runner's clock does and gets more. */
 const PLAN_LIMITS = {
-  list: { executionMs: 300, planningMs: 300, buffers: 30_000 },
-  one: { executionMs: 100, planningMs: 300, buffers: 5_000 },
-  write: { executionMs: 100, planningMs: 300, buffers: 5_000 },
-  taken: { executionMs: 100, planningMs: 100, buffers: 5_000 },
+  list: { executionMs: 60, planningMs: 25, buffers: 1_300 },
+  one: { executionMs: 80, planningMs: 25, buffers: 2_300 },
+  write: { executionMs: 150, planningMs: 25, buffers: 5_000 },
+  taken: { executionMs: 50, planningMs: 25, buffers: 1_900 },
 } as const;
 
 let b: Base;
@@ -209,7 +214,7 @@ describe(`${MIGRATION}: rules and lookup at group scale (71 companies, 740 templ
       expect(observed.result.list.total).toEqual({ count: readable, capped: false });
       expect(observed.result.template).toMatchObject({ id: templateId, companyIds: [companyId], editable: true });
       expectBounded(`list | ${label}`, 'list', await explainWarm(statementOf(observed, /as company_names/)));
-      expectBounded(`count | ${label}`, 'list', await explainWarm(statementOf(observed, /as n, .* as enabled/s)));
+      expectBounded(`count | ${label}`, 'list', await explainWarm(statementOf(observed, /as n, [\s\S]* as enabled/)));
       expectBounded(`one | ${label}`, 'one', await explainWarm(statementOf(observed, /x\.version/)));
     }
   }, 300_000);
@@ -217,7 +222,7 @@ describe(`${MIGRATION}: rules and lookup at group scale (71 companies, 740 templ
   it('the template of a company with the permission of a create, and the question before a template becomes active', async () => {
     for (const [n, [label, ctx, , companyId]] of personas().entries()) {
       const made = await observeStatements(() => createEmployeeDraftWithReservedCode(ctx, { companyId, fullName: 'Fictional Timed Hire', primaryEmail: `timed.${n}@example.com`, employeeIdMode: 'manual', employeeCode: `TIMED${n}` }));
-      expectBounded(`permission and template | ${label}`, 'one', await explainWarm(statementOf(made, /as allowed,.* as extra/s)));
+      expectBounded(`permission and template | ${label}`, 'one', await explainWarm(statementOf(made, /as allowed,[\s\S]* as extra/)));
       const refused = await observeStatements(async () => { try { await createWorkEmailTemplate(ctx, input({ companyIds: [companyId], active: true })); return 'saved'; } catch (e) { return (e as { problem?: string }).problem; } });
       expect(refused.result).toBe('company_has_template');
       expectBounded(`which company has one | ${label}`, 'one', await explainWarm(statementOf(refused, /as company, x\.name as template/)));
