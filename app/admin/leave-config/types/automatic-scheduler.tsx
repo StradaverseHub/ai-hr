@@ -29,8 +29,10 @@ import { TabCardForm } from './tab-save';
 const HOURS = SCHEDULE_HOURS.map((hour) => ({ value: String(hour), label: scheduleHourLabel(hour) }));
 const strong = (chunks: ReactNode) => <strong className="font-semibold text-foreground">{chunks}</strong>;
 
-/** `method`: the leave type's earning method as stored. */
-export function AutomaticSchedulerCard({ id, method, schedule }: { id: string; method: string | null; schedule: LeaveTypeScheduleView }) {
+const generateLink = (chunks: ReactNode) => <Link href={GENERATE_HREF} className="font-medium text-primary underline underline-offset-4">{chunks}</Link>;
+
+/** `method`: the leave type's earning method as stored. `annualLeave`: it is the leave type that counts as Annual Leave. */
+export function AutomaticSchedulerCard({ id, method, annualLeave, schedule }: { id: string; method: string | null; annualLeave: boolean; schedule: LeaveTypeScheduleView }) {
   const t = useTranslations('admin.leaveTypeSchedule');
   const tLeave = useTranslations('admin.leave');
   // It cannot be turned on as the leave type stands. One that is still on can always be turned off.
@@ -60,21 +62,25 @@ export function AutomaticSchedulerCard({ id, method, schedule }: { id: string; m
             </p>
           </>
         ) : (
-          <ScheduleFields id={id} schedule={schedule} />
+          <ScheduleFields id={id} daily={method === 'earned_daily'} schedule={schedule} />
         )}
         {schedule.enabled || blocked ? null : (
           <p data-testid="automatic-scheduler-first-run" className="rounded-md bg-muted px-3 py-2 text-xs text-foreground">
-            {t.rich('firstRun', { link: (chunks) => <Link href={GENERATE_HREF} className="font-medium text-primary underline underline-offset-4">{chunks}</Link> })}
+            {t.rich('firstRun', { link: generateLink })}
             {schedule.monthlyRun ? ` ${t('monthlyRun')}` : null}
           </p>
         )}
+        {/* D5: Annual Leave with Full Entitlement counts a leave year that has days as opened, so days that wait for the month end would be lost. */}
+        {schedule.enabled && annualLeave && method === 'earned_daily' ? (
+          <p data-testid="automatic-scheduler-to-full" className="rounded-md bg-muted px-3 py-2 text-xs text-foreground">{t.rich('dailyToFull', { link: generateLink })}</p>
+        ) : null}
         {schedule.enabled || schedule.last ? <ScheduleState id={id} schedule={schedule} /> : null}
       </CardContent>
     </Card>
   );
 }
 
-function ScheduleFields({ id, schedule }: { id: string; schedule: LeaveTypeScheduleView }) {
+function ScheduleFields({ id, daily, schedule }: { id: string; daily: boolean; schedule: LeaveTypeScheduleView }) {
   const t = useTranslations('admin.leaveTypeSchedule');
   const own = useId();
   const [enabled, setEnabled] = useState(schedule.enabled);
@@ -115,7 +121,7 @@ function ScheduleFields({ id, schedule }: { id: string; schedule: LeaveTypeSched
         label={
           <>
             <span id={`${own}-enable`} className="block font-medium text-foreground">{t('enable')}</span>
-            <span id={`${own}-daily`} className="block text-xs text-muted-foreground">{t('daily')}</span>
+            <span id={`${own}-daily`} className="block text-xs text-muted-foreground">{t('daily')}{daily ? ` ${t('dailyMonthEnd')}` : null}</span>
           </>
         }
       />

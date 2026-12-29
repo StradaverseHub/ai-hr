@@ -107,9 +107,6 @@ export type LeaveSummaryDerivation = {
      *  they make up — they used to be listed under Adjustments, beside a grid that counted them nowhere. */
     credits: {
       effectiveOn: string;
-      /** dea9ee30 D5 — set on the one line that stands for a month of Daily Accrual: its first day (`effectiveOn` is the last).
-       *  lib/leave-credit-lines.ts. */
-      from?: string;
       days: number;
       kind: 'grant' | 'leave_credit' | 'a2c_correction' | 'policy_recalc' | 'profile_recalc';
     }[];
@@ -127,8 +124,11 @@ export type LeaveSummaryDerivation = {
       raw: number;
       /** Earned by the rule on `asOf`, rounded as the engine rounds it, before any Maximum Balance cap. */
       figure: number;
-      /** The next date the rule's figure grows this leave year; null ⇒ it does not grow again. */
+      /** The next date days are credited this leave year: when the rule's figure grows, or, for Daily Accrual on a schedule
+       *  (dea9ee30), when the schedule adds what was earned. null ⇒ no more. */
       nextChangeOn: string | null;
+      /** dea9ee30 — Daily Accrual on a schedule: the days earned by `asOf` and not added yet, and when they are added. */
+      waiting?: { days: number; addedOn: string };
       maxBalanceDays: number | null;
       /** 7ee0135e — the working when the year is on two tables; the one-table workings below then do not apply. */
       benefitDate?: ExplainBenefitDate;
@@ -290,8 +290,6 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'earnedNone',
   'earnedCreditsIntro',
   'creditItem',
-  // dea9ee30 D5 — a month of Daily Accrual, on one line.
-  'creditMonthItem',
   'earnedActualOnly',
   // Brought Forward
   'bfAmount',
@@ -574,10 +572,7 @@ export function explainLeaveSummary(
       ...guarded(sum(earned.credits), f.currentYearEntitlement, [
         { key: 'earnedCreditsIntro', args: { start: date(f.cycleStart), asOf: date(f.asOf) } },
         ...earned.credits.map(
-          (c): ExplainStep =>
-            c.from
-              ? { key: 'creditMonthItem', args: { start: date(c.from), end: date(c.effectiveOn), days: signed(c.days) }, item: true }
-              : { key: 'creditItem', args: { date: date(c.effectiveOn), days: signed(c.days), kind: choice(c.kind) }, item: true },
+          (c): ExplainStep => ({ key: 'creditItem', args: { date: date(c.effectiveOn), days: signed(c.days), kind: choice(c.kind) }, item: true }),
         ),
         { key: 'addsUpTo', args: { total: days(f.currentYearEntitlement) } },
         { key: 'earnedActualOnly' },

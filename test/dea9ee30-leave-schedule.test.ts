@@ -1,11 +1,11 @@
 /**
  * Board dea9ee30: the rules of the Automatic Entitlement Scheduler that need no database: the 24 hours, the hour a run stands for,
  * who is a New Joiner, which leave types can be on a schedule, when the next execution may be shown, the last days of leave years
- * that were missed, and one line for each month of Daily Accrual (owner decision D5).
+ * that were missed, and when Daily Accrual days are added next (owner decision D5).
  */
 import { describe, expect, it } from 'vitest';
+import { dailyScheduleSince, nextDailyCreditOn, type DailyLeaveSchedule } from '../core/leave-daily-schedule';
 import { monthEndsBetween } from '../core/leave-entitlement-scheduler';
-import { oneLinePerMonth } from '../lib/leave-credit-lines';
 import {
   DEFAULT_SCHEDULE_HOUR,
   employeeGroupOf,
@@ -97,19 +97,37 @@ it('the last days of months that were missed: after the last run, before this on
   expect(monthEndsBetween('2020-01-01', '2026-06-15')).toHaveLength(12);
 });
 
-describe('one line for each month of Daily Accrual (D5)', () => {
-  const row = (effectiveOn: string, days: number, daily = true) => ({ effectiveOn, days, daily });
-  const lines = (rows: ReturnType<typeof row>[]) => oneLinePerMonth(rows, (r) => r.daily);
-  it('with the first and the last of its days and their total; months and years stay apart', () => {
-    const rows = [row('2025-12-30', 0.1), row('2025-12-31', 0.1), ...Array.from({ length: 31 }, (_, i) => row(`2026-01-${String(i + 1).padStart(2, '0')}`, 0.1)), row('2026-12-01', 0.1), row('2026-12-02', 0.2)];
-    expect(lines(rows)).toEqual([
-      { from: '2025-12-30', effectiveOn: '2025-12-31', days: 0.2, daily: true },
-      { from: '2026-01-01', effectiveOn: '2026-01-31', days: 3.1, daily: true },
-      { from: '2026-12-01', effectiveOn: '2026-12-02', days: 0.3, daily: true }]);
+describe('Daily Accrual on a schedule: added at month end, and when somebody needs the days (D5)', () => {
+  const on = (over: Partial<DailyLeaveSchedule> = {}): DailyLeaveSchedule =>
+    ({ leaveTypeId: 'al', hour: 0, existingSince: '2026-03-10T09:00:00+08:00', newJoinersSince: '2026-04-20T09:00:00+08:00', ...over });
+  const next = (day: string, over: Partial<Parameters<typeof nextDailyCreditOn>[1]> = {}, schedule = on()) =>
+    nextDailyCreditOn(schedule, { hiredOn: '2020-01-06', lastDay: null, day, waiting: true, ...over });
+
+  it('an employee is covered by the schedule of the group they are in on that day', () => {
+    expect(dailyScheduleSince(on(), '2020-01-06', '2026-07-10')?.toISOString()).toBe('2026-03-10T01:00:00.000Z');
+    expect(dailyScheduleSince(on(), '2026-02-02', '2026-07-10')?.toISOString()).toBe('2026-04-20T01:00:00.000Z');
+    expect(dailyScheduleSince(on(), '2026-02-02', '2027-01-01')?.toISOString(), 'an Existing Employee from the next 1 January').toBe('2026-03-10T01:00:00.000Z');
+    expect(dailyScheduleSince(on({ newJoinersSince: null }), '2026-02-02', '2026-07-10')).toBeNull();
   });
-  it('leaves a single row, and every row that is no Daily Accrual, as it is, in its place', () => {
-    const rows = [row('2026-02-01', 1.17), row('2026-03-01', 0.1), row('2026-03-02', 5, false), row('2026-03-03', 0.1)];
-    expect(lines(rows)).toEqual([row('2026-02-01', 1.17), row('2026-03-02', 5, false), { from: '2026-03-01', effectiveOn: '2026-03-03', days: 0.2, daily: true }]);
-    expect(lines([])).toEqual([]);
+  it('the next date is the last day of the month, the day itself while days wait', () => {
+    expect(['2026-07-10', '2026-07-31', '2026-08-01', '2028-02-03', '2026-12-31'].map((day) => next(day)))
+      .toEqual(['2026-07-31', '2026-07-31', '2026-08-31', '2028-02-29', '2026-12-31']);
+    expect(['2026-07-30', '2026-07-31', '2026-12-31'].map((day) => next(day, { waiting: false }))).toEqual(['2026-07-31', '2026-08-31', '2027-01-31']);
+  });
+  it('after switching on, the first run adds everything', () => {
+    expect(next('2026-03-10'), 'saved at 9 in the morning, runs at midnight').toBe('2026-03-11');
+    expect(next('2026-03-10', {}, on({ hour: 15 }))).toBe('2026-03-10');
+    expect(next('2026-03-11')).toBe('2026-03-11');
+    expect(next('2026-03-12')).toBe('2026-03-31');
+  });
+  it('a last day of service comes before the month end, and nothing after it', () => {
+    expect(next('2026-07-10', { lastDay: '2026-07-20' })).toBe('2026-07-20');
+    expect(next('2026-07-10', { lastDay: '2026-08-20' })).toBe('2026-07-31');
+    expect(next('2026-07-20', { lastDay: '2026-07-20', waiting: false })).toBeNull();
+    expect(next('2026-07-21', { lastDay: '2026-07-20' })).toBeNull();
+  });
+  it('says nothing for a group that is off, or for a day before the schedule was on', () => {
+    expect(next('2026-07-10', {}, on({ existingSince: null }))).toBeUndefined();
+    expect(next('2026-03-09')).toBeUndefined();
   });
 });

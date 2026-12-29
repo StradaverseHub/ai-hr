@@ -21,6 +21,7 @@
  "assertInformationLeavePeriodTx",
  "assertMinDaysPerApplication",
  "assertNoDependentAttendanceCreditTx",
+ "assertLeaveDependenciesOwnedTx",
  "assertReplacementLeaveRestorableTx",
  "assignedCondition",
  "audienceCondition",

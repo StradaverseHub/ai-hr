@@ -8,6 +8,13 @@
  * WITHOUT writing who has something due, in set reads, and then writes for those employees only, five at a time, each batch in its
  * own short transaction. On most nights nobody has anything due and nothing is written but the record.
  *
+ * ── DAILY ACCRUAL IS ADDED ONCE A MONTH (D5) ─────────────────────────────────────────────────────────────────────────────────
+ * Leave is earned every day and added together: on the last day of a month, on somebody's last day of service, on the first run after
+ * the schedule was turned on, and with a carry that is cut to its limit. On the other nights the engines are asked as always, the days
+ * wait, and the record says the employee has their leave. Whoever needs the days earlier gets them with their application
+ * (`daysNotAddedTx`, core/leave.ts). The engine adds what is earned to a date less what the leave year holds, so however often and
+ * whenever it is asked, the year comes to the same. Nobody is given Daily Accrual days for a date after their last day of service.
+ *
  * ── A SLOT RUNS ONCE ─────────────────────────────────────────────────────────────────────────────────────────────────────────
  * A slot is one hour of one Malaysian day. The record of a run (`leave_generation_run`, board a90db304) is its claim: it is
  * inserted first, as Running, and the database takes one for each tenant, slot and employee group. Every batch checks, in its own
@@ -20,6 +27,8 @@
  * into the new year is worked out on it. An employee that day fails for is not taken further in the same run.
  * Whose last day it is, is judged as of that day (D3): who had joined that year by the New Joiners setting and its runs, the others
  * by the Existing Employees setting and its runs. So a missed night gives nobody more, or less, than the night itself would have.
+ * A missed month end is made up in the same way for Daily Accrual, dated that month end, and a last day of service that HR recorded
+ * late (or a night missed) is made up for that employee, dated their last day.
  *
  * ── ONE EMPLOYEE NEVER STOPS THE OTHERS ──────────────────────────────────────────────────────────────────────────────────────
  * A batch that fails is tried again employee by employee, then leave type by leave type, and only what still fails is recorded,
@@ -50,7 +59,7 @@ import {
   type GenerationPairResult,
   type GenerationRunStatus,
 } from '../lib/leave-generation-status';
-import { SCHEDULER_CHECK_MINUTES, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
+import { SCHEDULER_CHECK_MINUTES, employeeGroupOf, latestSlot, newJoinersFrom, slotOn, type ScheduleSlot } from '../lib/leave-schedule';
 import {
   accrueEarnedLeave,
   informationLeaveReviewEmploymentIdsTx,
@@ -263,6 +272,8 @@ type RunState = {
   rows: LeaveYearGrantRow[];
   reached: Set<string>;
   failures: Map<string, GenerationFailureReason>;
+  /** Pairs this run has brought up to an earlier date. */
+  madeUp: Set<string>;
   written: boolean;
   /** Employees refused while nobody has been written at all. At `GIVE_UP_AFTER`, `refusal` answers for everyone who is left. */
   refusedInARow: number;
@@ -272,7 +283,7 @@ type RunState = {
 
 /** Runs a claimed slot to its end and records it. Null when another worker holds it now. */
 async function runClaimed(ctx: SessionContext, claim: RunClaim, today: string): Promise<ScheduledRunResult | null> {
-  const state: RunState = { ctx, claim, selected: 0, rows: [], reached: new Set(), failures: new Map(), written: false, refusedInARow: 0, refusal: null, logged: 0 };
+  const state: RunState = { ctx, claim, selected: 0, rows: [], reached: new Set(), failures: new Map(), madeUp: new Set(), written: false, refusedInARow: 0, refusal: null, logged: 0 };
   let stopped: unknown = null;
   let types: ScheduledType[] = [];
   try {
@@ -297,8 +308,8 @@ async function runClaimed(ctx: SessionContext, claim: RunClaim, today: string): 
   }
 }
 
-/** `since`: from when each employee group is on without a break; null for one that is off. */
-type ScheduledType = { id: string; accrualMethod: string | null; yearCycleOverride: string | null; earns: boolean; since: ByGroup<string | null> };
+/** `daily`: its days wait for the month end. `since`: from when each employee group is on without a break; null for one that is off. */
+type ScheduledType = { id: string; accrualMethod: string | null; yearCycleOverride: string | null; earns: boolean; daily: boolean; since: ByGroup<string | null> };
 type ByGroup<T> = Record<GenerationEmployeeGroup, T>;
 
 /** The run's leave types as they are now. One that was turned off, or made inactive, since the slot was claimed is left out. */
@@ -315,80 +326,140 @@ function readScheduledTypes(ctx: SessionContext, claim: RunClaim): Promise<Sched
       .from(leaveType)
       .where(and(eq(leaveType.tenantId, ctx.tenantId), inArray(leaveType.id, on.map((r) => r.id)), isNull(leaveType.archivedAt), isNull(leaveType.accrualUnconfigured)))
       .orderBy(leaveType.id);
-    return types.map((t) => ({ id: t.id, accrualMethod: t.accrualMethod, yearCycleOverride: t.yearCycleOverride, earns: earnsOverYear(t), since: since.get(t.id)! }));
+    return types.map((t) => ({ id: t.id, accrualMethod: t.accrualMethod, yearCycleOverride: t.yearCycleOverride, earns: earnsOverYear(t), daily: earnsOverYear(t) && t.accrualMethod === 'earned_daily', since: since.get(t.id)! }));
   });
 }
 
-/** The leave years that ended since the last complete run, then the run's own date. */
+/** The last days missed since the last run, then the run's own date, then whoever left before it. */
 async function runDates(state: RunState, types: readonly ScheduledType[], today: string): Promise<void> {
   const { claim } = state;
   const all = types.map((t) => t.id);
-  for (const { day, typesOf } of await missedYearEnds(state, types.filter((t) => t.earns))) {
-    await writeAccrual(state, day, await readDue(state, { day, typesOf, today, yearEndOnly: true }));
+  const daily = new Set(types.filter((t) => t.daily).map((t) => t.id));
+  const past = await readPastRuns(state, types.filter((t) => t.earns));
+  for (const missed of missedLastDays(claim, types, past)) {
+    const due = await readDue(state, { ...missed, today, daily, waits: null });
+    await writeAccrual(state, missed.day, due);
+    for (const key of due.accrual) state.madeUp.add(key);
   }
-  const due = await readDue(state, { day: claim.slot.day, typesOf: { existing: [], new_joiner: [], [claim.group]: all }, today, yearEndOnly: false });
+  const waits = isMonthEnd(claim.slot.day) ? null : { firstRunOf: past.firstRunOf, failedBefore: past.failedBefore };
+  const due = await readDue(state, { day: claim.slot.day, typesOf: { existing: [], new_joiner: [], [claim.group]: all }, today, daily, waits });
   state.selected = due.selected;
   state.rows = due.rows;
   state.reached = due.reached;
   await writeYearOpening(state, Number(claim.slot.day.slice(0, 4)), due);
   await writeAccrual(state, claim.slot.day, due);
+  for (const left of await readLeavers(state, types.filter((t) => t.daily), past.firstRunOf)) {
+    await writeAccrual(state, left.day, await readDue(state, { ...left, today, daily, waits: null }));
+  }
 }
 
-/** The last day of a leave year, and the leave types it was missed for: for each employee group AS IT WAS ON THAT DAY. */
-type YearEnd = { day: string; typesOf: ByGroup<string[]> };
+const isMonthEnd = (day: string): boolean => addCalendarDays(day, 1).endsWith('-01');
+const dayOf = (at: string): string => todayInKualaLumpur(new Date(at));
+/** The run that speaks for a leave type's last year: the hour's Existing Employees run, or the New Joiners run where that group is off. */
+const speaksForLastYear = (type: ScheduledType, claim: RunClaim): boolean => (type.since.existing !== null ? 'existing' : 'new_joiner') === claim.group;
+
+/** When the last run of an employee group ended: `completed` without a failure, `finished` in any way, `done` with leave for somebody. */
+type LastRuns = { completed: string | null; finished: string | null; done: string | null };
+type PastRuns = {
+  /** Every leave year in use follows the calendar, by leave type. */
+  calendarOnly: ReadonlySet<string>;
+  /** By leave type: the runs of the Existing Employees, those that spoke for last year's joiners, and this run's own group's. */
+  last: ReadonlyMap<string, { existing: LastRuns; lastYearsJoiners: LastRuns; own: LastRuns }>;
+  /** Leave types this group has had no run for since it was turned on. */
+  firstRunOf: ReadonlySet<string>;
+  /** Pairs of the group that the last run could not give their leave. */
+  failedBefore: ReadonlySet<string>;
+};
+
+/** What earlier runs did for these leave types. Nothing is read when none of them earns over the year. */
+async function readPastRuns(state: RunState, types: readonly ScheduledType[]): Promise<PastRuns> {
+  const { ctx, claim } = state;
+  if (types.length === 0) return { calendarOnly: new Set(), last: new Map(), firstRunOf: new Set(), failedBefore: new Set() };
+  const thisYear = slotOn(newJoinersFrom(claim.slot.day), 0).at.toISOString();
+  return withTenant(ctx, async (tx) => {
+    const holdsType = (run: SQL) => sql`${run}.tenant_id = ${ctx.tenantId}::uuid and ${run}.execution_type = 'scheduler' and ${run}.leave_type_ids @> jsonb_build_array(t.id::text)`;
+    const ended = (statuses: string, held: SQL) => sql`(select ${iso(sql`r.slot_at`)} from leave_generation_run r where ${holdsType(sql`r`)}
+      and r.slot_at < ${claim.slot.at.toISOString()}::timestamptz and r.status = any(${statuses}::text[]) and ${held} order by r.slot_at desc limit 1)`;
+    const lastRuns = (held: SQL) => sql`json_build_object('completed', ${ended('{completed}', held)}, 'finished', ${ended('{completed,partial,failed}', held)}, 'done', ${ended('{completed,partial}', held)})`;
+    // Last year's joiners were New Joiners until 31 December; this year the Existing Employees run speaks for them, where there is one.
+    const lastYearsJoiners = sql`case when r.slot_at < ${thisYear}::timestamptz then r.employee_group = 'new_joiner'
+      else r.employee_group = 'existing' or not exists (select 1 from leave_generation_run e where ${holdsType(sql`e`)} and e.slot_at = r.slot_at and e.employee_group = 'existing') end`;
+    const found = await tx.execute<{ id: string; existing: LastRuns; last_years_joiners: LastRuns; own: LastRuns }>(sql`select t.id,
+        ${lastRuns(sql`r.employee_group = 'existing'`)} as existing, ${lastRuns(lastYearsJoiners)} as last_years_joiners, ${lastRuns(sql`r.employee_group = ${claim.group}`)} as own
+      from unnest(${uuidArrayParam(types.map((t) => t.id))}) as t(id)`);
+    const last = new Map([...found].map((r) => [r.id, { existing: r.existing, lastYearsJoiners: r.last_years_joiners, own: r.own }]));
+    const companies = await tx.selectDistinct({ cycle: company.leaveCycle }).from(company);
+    const cycles = companies.length > 0 ? companies.map((c) => c.cycle) : [null];
+    const doneOf = new Map<string, string>();
+    for (const type of types) {
+      const since = type.since[claim.group];
+      const done = last.get(type.id)?.own.done ?? null;
+      if (type.daily && done !== null && since !== null && new Date(done) >= new Date(since)) doneOf.set(type.id, done);
+    }
+    const failed = doneOf.size === 0 ? [] : await tx.execute<{ employment_id: string; leave_type_id: string; slot_at: string }>(sql`select i.employment_id, i.leave_type_id, ${iso(sql`r.slot_at`)} as slot_at
+      from leave_generation_run r join leave_generation_run_item i on i.run_id = r.id and i.tenant_id = r.tenant_id
+      where r.tenant_id = ${ctx.tenantId}::uuid and r.execution_type = 'scheduler' and r.employee_group = ${claim.group} and i.outcome = 'failed' and i.leave_type_id = any(${uuidArrayParam([...doneOf.keys()])})
+        and r.slot_at >= ${[...doneOf.values()].sort()[0]}::timestamptz and r.slot_at < ${claim.slot.at.toISOString()}::timestamptz`);
+    return {
+      calendarOnly: new Set(types.filter((t) => !cycles.some((cycle) => resolveLeaveYearCycle(t.yearCycleOverride, cycle) === 'anniversary')).map((t) => t.id)),
+      last,
+      firstRunOf: new Set(types.filter((t) => t.daily && !doneOf.has(t.id)).map((t) => t.id)),
+      failedBefore: new Set([...failed].filter((f) => new Date(f.slot_at) >= new Date(doneOf.get(f.leave_type_id)!)).map((f) => keyOf({ employmentId: f.employment_id, leaveTypeId: f.leave_type_id }))),
+    };
+  });
+}
+
+/** A last day to make up, and the leave types it was missed for: for each employee group AS IT WAS ON THAT DAY. `wholeMonth`: the leave
+ *  types whose every pair is made up, for Daily Accrual. For the others only a leave year that ended on that day counts. */
+type MissedLastDay = { day: string; typesOf: ByGroup<string[]>; wholeMonth: ByGroup<string[]> };
 
 /**
- * The last days of leave years between the last complete run and this one, oldest first, each with the leave types it matters to.
- * 31 December for a calendar leave year; a month end where a leave type or a company uses joining anniversaries. The pairs whose
- * leave year ends on that day are picked by the engine's own answer (`cycleEnd`).
+ * The last days between the earlier runs and this one, oldest first, each with the leave types it matters to.
+ *
+ *  · THE LAST DAY OF A LEAVE YEAR, for every leave type that earns over the year: 31 December for a calendar leave year; a month end
+ *    where a leave type or a company uses joining anniversaries. The pairs whose leave year ends on that day are picked by the
+ *    engine's own answer (`cycleEnd`). A run that ended with a failure completes nothing, so whoever failed is made up here.
+ *  · EVERY MONTH END, for Daily Accrual, since the last run that gave leave. Whoever failed in it is tried on the run's own date.
  *
  * WHO WAS COVERED ON THAT DAY (D3). Last year's joiners were New Joiners until 31 December and are Existing Employees now. Their last
  * day is asked of the New Joiners setting: since when it is on, and how its runs went. Runs of this year say nothing about them,
  * except the one that makes such days up: the hour's Existing Employees run, before it opens the new year for the same people, or
- * the New Joiners run where Existing Employees is off. This year's joiners have no leave year that ended yet.
+ * the New Joiners run where Existing Employees is off. This year's joiners have no leave year that ended yet; their month ends are
+ * the New Joiners run's.
  */
-async function missedYearEnds(state: RunState, types: readonly ScheduledType[]): Promise<YearEnd[]> {
-  const { ctx, claim } = state;
-  const mine = types.filter((t) => (t.since.existing !== null ? 'existing' : 'new_joiner') === claim.group);
-  if (mine.length === 0) return [];
+function missedLastDays(claim: RunClaim, types: readonly ScheduledType[], past: PastRuns): MissedLastDay[] {
   const thisYear = newJoinersFrom(claim.slot.day);
-  const { last, cycles } = await withTenant(ctx, async (tx) => {
-    const holdsType = (run: SQL) => sql`${run}.tenant_id = ${ctx.tenantId}::uuid and ${run}.execution_type = 'scheduler' and ${run}.leave_type_ids @> jsonb_build_array(t.id::text)`;
-    const ended = (statuses: string, held: SQL) => sql`(select ${iso(sql`r.slot_at`)} from leave_generation_run r where ${holdsType(sql`r`)}
-      and r.slot_at < ${claim.slot.at.toISOString()}::timestamptz and r.status = any(${statuses}::text[]) and ${held} order by r.slot_at desc limit 1)`;
-    const existing = sql`r.employee_group = 'existing'`;
-    const lastYearsJoiners = sql`case when r.slot_at < ${slotOn(thisYear, 0).at.toISOString()}::timestamptz then r.employee_group = 'new_joiner'
-      else r.employee_group = 'existing' or not exists (select 1 from leave_generation_run e where ${holdsType(sql`e`)} and e.slot_at = r.slot_at and e.employee_group = 'existing') end`;
-    const found = await tx.execute<{ id: string; existing_completed: string | null; existing_finished: string | null; joiners_completed: string | null; joiners_finished: string | null }>(sql`select t.id,
-        ${ended('{completed}', existing)} as existing_completed, ${ended('{completed,partial,failed}', existing)} as existing_finished,
-        ${ended('{completed}', lastYearsJoiners)} as joiners_completed, ${ended('{completed,partial,failed}', lastYearsJoiners)} as joiners_finished
-      from unnest(${uuidArrayParam(mine.map((t) => t.id))}) as t(id)`);
-    const companies = await tx.selectDistinct({ cycle: company.leaveCycle }).from(company);
-    return { last: new Map([...found].map((r) => [r.id, r])), cycles: companies.map((c) => c.cycle) };
-  });
-  const dayOf = (at: string) => todayInKualaLumpur(new Date(at));
-  const out = new Map<string, ByGroup<string[]>>();
-  for (const type of mine) {
-    const runs = last.get(type.id);
-    const byAnniversary = (cycles.length ? cycles : [null]).some((cycle) => resolveLeaveYearCycle(type.yearCycleOverride, cycle) === 'anniversary');
-    const missed = (group: GenerationEmployeeGroup, finished: string | null | undefined, completed: string | null | undefined, before: string) => {
-      const since = type.since[group];
-      if (since === null) return;
-      // Up to which day this group's earned leave is complete. A run that ended with a failure completes nothing.
-      let covered = addCalendarDays(dayOf(since), -1);
-      if (finished) covered = later(covered, addCalendarDays(dayOf(finished), -LOOK_BACK_DAYS));
-      if (completed) covered = later(covered, dayOf(completed));
-      for (const day of monthEndsBetween(covered, before)) {
-        if (!byAnniversary && !day.endsWith('-12-31')) continue;
-        const typesOf = out.get(day) ?? { existing: [], new_joiner: [] };
-        typesOf[group].push(type.id);
-        out.set(day, typesOf);
-      }
-    };
-    missed('existing', runs?.existing_finished, runs?.existing_completed, claim.slot.day);
-    missed('new_joiner', runs?.joiners_finished, runs?.joiners_completed, thisYear);
+  const out = new Map<string, MissedLastDay>();
+  const missed = (type: ScheduledType, group: GenerationEmployeeGroup, runs: LastRuns, before: string) => {
+    const since = type.since[group];
+    if (since === null) return;
+    // Up to which day this group's earned leave is complete: for the leave years that ended, and for the months of Daily Accrual.
+    const start = addCalendarDays(dayOf(since), -1);
+    let years = runs.completed ? later(start, dayOf(runs.completed)) : start;
+    if (runs.finished) years = later(years, addCalendarDays(dayOf(runs.finished), -LOOK_BACK_DAYS));
+    const months = new Set(type.daily ? monthEndsBetween(runs.done ? later(start, dayOf(runs.done)) : start, before) : []);
+    for (const day of new Set([...monthEndsBetween(years, before), ...months])) add(type, group, day, months.has(day));
+  };
+  const add = (type: ScheduledType, group: GenerationEmployeeGroup, day: string, wholeMonth: boolean) => {
+    if (!wholeMonth && past.calendarOnly.has(type.id) && !day.endsWith('-12-31')) return;
+    const found = out.get(day) ?? { day, typesOf: { existing: [], new_joiner: [] }, wholeMonth: { existing: [], new_joiner: [] } };
+    found.typesOf[group].push(type.id);
+    if (wholeMonth) found.wholeMonth[group].push(type.id);
+    out.set(day, found);
+  };
+  for (const type of types) {
+    const runs = past.last.get(type.id);
+    if (!runs) continue;
+    if (speaksForLastYear(type, claim)) {
+      missed(type, 'existing', runs.existing, claim.slot.day);
+      missed(type, 'new_joiner', runs.lastYearsJoiners, thisYear);
+    }
+    const since = type.since.new_joiner;
+    if (!type.daily || claim.group !== 'new_joiner' || since === null) continue;
+    const from = [thisYear, dayOf(since), ...(runs.own.done ? [addCalendarDays(dayOf(runs.own.done), 1)] : [])].reduce(later);
+    for (const day of monthEndsBetween(addCalendarDays(from, -1), claim.slot.day)) add(type, 'new_joiner', day, true);
   }
-  return [...out].sort(([a], [b]) => a.localeCompare(b)).map(([day, typesOf]) => ({ day, typesOf }));
+  return [...out.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 const later = (a: string, b: string): string => (a > b ? a : b);
 
@@ -412,17 +483,31 @@ type Due = {
   pairByPair: boolean;
 };
 
-/** `typesOf`: the leave types to look at for the employees who are in each group on `day`. */
-async function readDue(state: RunState, p: { day: string; typesOf: ByGroup<string[]>; today: string; yearEndOnly: boolean }): Promise<Due> {
+type DueQuestion = {
+  day: string;
+  /** The leave types to look at for the employees who are in each group on `day`. */
+  typesOf: ByGroup<string[]>;
+  /** A day before the run's own: no year is opened, and of a leave type that is not among these only a leave year that ends on `day` counts. */
+  wholeMonth?: ByGroup<string[]>;
+  /** Only these employees, for a last day of service. */
+  employmentIds?: string[];
+  today: string;
+  /** Daily Accrual: nothing for a date after somebody's last day of service, and `waits`, on a night that is not a month end. */
+  daily: ReadonlySet<string>;
+  waits: Pick<PastRuns, 'firstRunOf' | 'failedBefore'> | null;
+};
+
+async function readDue(state: RunState, p: DueQuestion): Promise<Due> {
   const { ctx, claim } = state;
   const year = Number(p.day.slice(0, 4));
   const leaveTypeIds = [...new Set([...p.typesOf.existing, ...p.typesOf.new_joiner])];
   const due: Due = { selected: 0, rows: [], reached: new Set(), opening: new Set(), accrual: new Set(), pairByPair: false };
   await holdClaim(ctx, claim);
-  const planned = await planLeaveGeneration(ctx, { year, leaveTypeIds, targetMode: 'criteria', criteria: {} }, p.day);
+  const planned = await planLeaveGeneration(ctx, { year, leaveTypeIds, ...(p.employmentIds ? { targetMode: 'individual' as const, employmentIds: p.employmentIds } : { targetMode: 'criteria' as const, criteria: {} }) }, p.day);
   if (planned.empty) return due;
-  const joiners = await joinedInYearOf(ctx, planned.plan.targets, p.day);
-  const typesFor = (employmentId: string) => p.typesOf[joiners.has(employmentId) ? 'new_joiner' : 'existing'];
+  const { joiners, lastDays } = await readGroupsOf(ctx, planned.plan.targets, p.day);
+  const groupOf = (employmentId: string): GenerationEmployeeGroup => (joiners.has(employmentId) ? 'new_joiner' : 'existing');
+  const typesFor = (employmentId: string) => p.typesOf[groupOf(employmentId)];
   const targets = planned.plan.targets.filter((id) => typesFor(id).length > 0);
   due.selected = targets.length;
   if (targets.length === 0) return due;
@@ -463,15 +548,31 @@ async function readDue(state: RunState, p: { day: string; typesOf: ByGroup<strin
   };
   await askAll(targets);
 
-  // Some pairs are left alone: their next leave year has started, their year end failed a moment ago, it is not their year end, or
-  // the leave type did not cover their group on that day.
-  due.pairByPair = p.yearEndOnly || started.size > 0 || state.failures.size > 0;
-  for (const a of answers) {
+  /** Daily Accrual days that stay where they are: earned after the last day of service, or not to be added before the month end. */
+  const waiting = (a: (typeof answers)[number]): Set<string> => {
+    const cut = new Set(a.forfeits.map(keyOf));
+    return new Set([...a.pairs.filter((x) => x.days > 0), ...a.forfeits].filter((x) => {
+      if (!p.daily.has(x.leaveTypeId)) return false;
+      const key = keyOf(x), lastDay = lastDays.get(x.employmentId);
+      if (lastDay !== undefined && lastDay < p.day) return true;
+      if (p.waits === null || cut.has(key) || lastDay === p.day || p.waits.firstRunOf.has(x.leaveTypeId) || ('working' in x && x.working?.firstYearAtOnce)) return false;
+      return !p.waits.failedBefore.has(key) || state.madeUp.has(key);
+    }).map(keyOf));
+  };
+  const left = answers.map(waiting);
+  // Some pairs are left alone: their next leave year has started, their year end failed a moment ago, it is not their year end, the
+  // leave type did not cover their group on that day, or their days wait.
+  due.pairByPair = p.wholeMonth !== undefined || started.size > 0 || state.failures.size > 0 || left.some((keys) => keys.size > 0);
+  for (const [at, a] of answers.entries()) {
     due.rows.push(...a.rows);
     // A year that has ended is not opened here: only its last day of earning is added.
-    if (!p.yearEndOnly) for (const r of a.rows) if (r.outcome === 'granted' && !state.failures.has(keyOf(r))) due.opening.add(keyOf(r));
+    if (!p.wholeMonth) for (const r of a.rows) if (r.outcome === 'granted' && !state.failures.has(keyOf(r))) due.opening.add(keyOf(r));
     const endsToday = new Set(a.pairs.filter((x) => x.cycleEnd === p.day).map(keyOf));
-    const wanted = (key: string) => !state.failures.has(key) && (!due.pairByPair || a.handed.has(key)) && (!p.yearEndOnly || (endsToday.has(key) && typesFor(pairOf(key).employmentId).includes(pairOf(key).leaveTypeId)));
+    const isMadeUp = (key: string): boolean => {
+      const { employmentId, leaveTypeId } = pairOf(key);
+      return typesFor(employmentId).includes(leaveTypeId) && (p.wholeMonth![groupOf(employmentId)].includes(leaveTypeId) || endsToday.has(key));
+    };
+    const wanted = (key: string) => !state.failures.has(key) && !left[at].has(key) && (!due.pairByPair || a.handed.has(key)) && (!p.wholeMonth || isMadeUp(key));
     for (const x of a.pairs) {
       if (a.handed.has(keyOf(x))) due.reached.add(keyOf(x));
       if (x.days > 0 && wanted(keyOf(x))) due.accrual.add(keyOf(x));
@@ -495,12 +596,47 @@ async function leaveOutReviewed(state: RunState, due: Set<string>, asOf: string)
   }
 }
 
-/** New Joiners on `day` among these employees: who joined on 1 January of its year or later. The others are Existing Employees (D3). */
-async function joinedInYearOf(ctx: SessionContext, employmentIds: string[], day: string): Promise<Set<string>> {
-  if (employmentIds.length === 0) return new Set();
-  const joined = await withTenant(ctx, (tx) =>
-    tx.select({ id: employment.id }).from(employment).where(sql`${employment.id} = any(${uuidArrayParam(employmentIds)}) and ${employment.hiredOn} >= ${newJoinersFrom(day)}`));
-  return new Set(joined.map((e) => e.id));
+/** Among these employees, the New Joiners on `day`: who joined on 1 January of its year or later. The others are Existing Employees (D3).
+ *  And the last day of service of whoever has one up to `day`. */
+async function readGroupsOf(ctx: SessionContext, employmentIds: string[], day: string): Promise<{ joiners: Set<string>; lastDays: Map<string, string> }> {
+  const found = employmentIds.length === 0 ? [] : await withTenant(ctx, (tx) =>
+    tx.select({ id: employment.id, hiredOn: employment.hiredOn, lastDay: employment.terminatedOn }).from(employment)
+      .where(sql`${employment.id} = any(${uuidArrayParam(employmentIds)}) and (${employment.hiredOn} >= ${newJoinersFrom(day)} or ${employment.terminatedOn} <= ${day})`));
+  return {
+    joiners: new Set(found.filter((e) => e.hiredOn >= newJoinersFrom(day)).map((e) => e.id)),
+    lastDays: new Map(found.flatMap((e) => (e.lastDay !== null && e.lastDay <= day ? [[e.id, e.lastDay] as const] : []))),
+  };
+}
+
+/**
+ * Daily Accrual for whoever left before the run's date and has no leave up to their last day yet: HR recorded the last day late, or
+ * that night was missed. Asked as of that day, which is as far as they earned. After the first run only the last weeks are looked at.
+ * The first one looks at everybody who left this year, as Generate Entitlement does.
+ */
+async function readLeavers(state: RunState, types: readonly ScheduledType[], firstRunOf: ReadonlySet<string>): Promise<Pick<DueQuestion, 'day' | 'typesOf' | 'employmentIds'>[]> {
+  const { ctx, claim } = state;
+  if (types.length === 0) return [];
+  const { day } = claim.slot, thisYear = newJoinersFrom(day), lately = addCalendarDays(day, -LOOK_BACK_DAYS);
+  const found = await withTenant(ctx, (tx) => tx.execute<{ id: string; hired_on: string; last_day: string; leave_type_id: string }>(sql`select e.id, e.hired_on::text as hired_on, e.terminated_on::text as last_day, t.id as leave_type_id
+    from employment e cross join unnest(${uuidArrayParam(types.map((t) => t.id))}) as t(id)
+    where e.tenant_id = ${ctx.tenantId}::uuid and e.terminated_on < ${day}::date and e.terminated_on >= ${lately < thisYear ? lately : thisYear}::date
+      and not exists (select 1 from leave_ledger l where l.tenant_id = e.tenant_id and l.employment_id = e.id and l.leave_type_id = t.id and l.entry_type = 'accrual' and l.effective_on >= e.terminated_on)
+    order by e.terminated_on, e.id`));
+  const typeOf = new Map(types.map((t) => [t.id, t]));
+  const byDay = new Map<string, { typesOf: ByGroup<Set<string>>; employmentIds: Set<string> }>();
+  for (const e of found) {
+    const type = typeOf.get(e.leave_type_id)!;
+    const group = employeeGroupOf(e.hired_on, e.last_day), since = type.since[group];
+    // This year's by their own group's run. Last year's as their year end is made up, and only while the schedule was on.
+    const covered = e.last_day >= thisYear ? group === claim.group && (firstRunOf.has(type.id) || e.last_day >= lately)
+      : speaksForLastYear(type, claim) && since !== null && dayOf(since) <= e.last_day;
+    if (!covered) continue;
+    const at = byDay.get(e.last_day) ?? { typesOf: { existing: new Set(), new_joiner: new Set() }, employmentIds: new Set() };
+    at.typesOf[group].add(type.id);
+    at.employmentIds.add(e.id);
+    byDay.set(e.last_day, at);
+  }
+  return [...byDay].map(([lastDay, at]) => ({ day: lastDay, typesOf: { existing: [...at.typesOf.existing], new_joiner: [...at.typesOf.new_joiner] }, employmentIds: [...at.employmentIds] }));
 }
 
 // ── The writes: five employees at a time ─────────────────────────────────────────────────────────────────────────────────────

@@ -105,7 +105,7 @@ The Earning Method, on Leave Policy, says how employees get the days of a leave 
 
 - **Full Entitlement.** All days at the start of the leave year.
 - **Monthly Accrual.** One twelfth each month, on the 1st or the last day of the month (Credit on). A joiner earns from the month they join.
-- **Daily Accrual.** A part of the days every day, from the day an employee joins.
+- **Daily Accrual.** A part of the days every day, from the day an employee joins. The earned days are added to the balance together, once a month.
 - **Yearly Accrual.** All days on the 1st day of the leave year, which is the same as Full Entitlement and is shown as Full Entitlement when you open the page again, or on the last day, once the leave year is completed.
 
 Monthly, Daily and last-day Yearly Accrual cannot be chosen where days are not earned over a year: Event / Lifetime Quota, No Balance, leave that follows Replacement Credit, and leave that uses another leave type's balance. For Medical, Hospitalization, Maternity and Paternity Leave the page shows a warning first: earning month by month gives fewer days early in the year. Check the legal minimum with your employment law adviser, then tick the box to confirm.
@@ -165,7 +165,9 @@ Under Status you see the last execution with its result, and the next one. "The 
 
 The section is not shown for Event / Lifetime Quota, for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
 
-With Daily Accrual, the lists of leave given show each month as one line with its first and last day. The balance is always the total of all days.
+**With Daily Accrual,** employees earn every day, and the scheduler adds the earned days together: on the last day of each month and on an employee's last day of service. When an employee applies earlier and needs days already earned, they are added at once, so a month can have more than one line in the lists of leave given. The total for the year stays the same. The details of an employee show what is earned and when it is added next; lists and reports show the days added so far.
+
+When you import a balance or make a manual adjustment during a month, count the days not added yet: what was earned since the last month end is not in the balance, and is added on top later. Before you change Annual Leave from Daily Accrual to Full Entitlement during a month, run Generate Entitlement first, or those days are not added.
 
 ## Requests, corrections and replacement credit
 

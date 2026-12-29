@@ -1,6 +1,6 @@
 # A leave type can add its entitlement by itself, and every run of Generate Entitlement is recorded one way
 
-Date: 29 December 2026. Status: built on branch `claude/entitlement-scheduler-dea9ee30` for review (board a90db304, approved
+Date: 29 December 2026, D5 decided on 30 December 2026. Status: built on branch `claude/entitlement-scheduler-dea9ee30` for review (board a90db304, approved
 revision 1, decisions D1 to D7; board dea9ee30, approved revision 1, decisions D1 to D10). Migrations 11070 and 11080. They are
 released together. Not installed, and nothing is switched on by an installation. This record grants no deployment authority.
 
@@ -44,8 +44,11 @@ Generation Records listed only runs that finished, and called an employee who is
     employees in a row are refused and nobody has been written, the fault is not theirs, and the rest are recorded without being tried.
 11. **The system turns a schedule off, and says why,** when the leave type becomes Event / Lifetime Quota or No Balance, starts to
     follow Replacement Credit, or is made inactive. It never turns one on.
-12. **A month of Daily Accrual is one line in the lists (D5, open: see below),** through `lib/leave-credit-lines.ts`. As built, the ledger
-    keeps a row for each day, and every figure is added up from those rows.
+12. **The days of Daily Accrual are added at month end, and when somebody needs them (D5, decided on 30 December 2026: see below).**
+    Leave is still earned every day. The run is nightly and asks both engines as always, but for a daily type it writes only on the last
+    day of a month, on an employee's last day of service, on the first run after the schedule was turned on, and where a carry is to be
+    cut to its limit. Missed month ends are made up like missed year ends, dated that month end. Somebody whose last day was recorded
+    late is asked for as of that day, and nothing is added for a date after it.
 13. **An administrator of some companies sees no totals of an automatic run,** which covers every company, and only the lines of the
     employees they manage.
 
@@ -55,16 +58,17 @@ The job is in the resident scheduler (`scripts/scheduled-jobs.ts`, key `leave-en
 `--job leave-entitlement=every-minute` to that service. No unit, timer or installation changes with this release. While it is not
 running, the section says so and shows no next execution. An account that uses it also keeps the monthly run for its other leave types.
 
-## Open: how the days of Daily Accrual are added (D5)
+## How the days of Daily Accrual are added (D5)
 
-As built, Daily Accrual writes a ledger row for each employee and day, about 1.1 million a year for 3,000 employees. The plan keeps this
-only while the balance reads stay inside the read budget (1,000 ms for a page, 50 ms for a statement). They do not, so **D5 is open and
-goes back to the reporter.** None of the three ways out below is built.
+**Decided on 30 December 2026: at month end, and when someone needs them for an application, instead of every day.** The approved plan
+kept a ledger row for each day only while the balance reads stay inside the read budget (1,000 ms for a page, 50 ms for a statement),
+and named adding once a month as the way out if they do not. They did not, so the plan's own fallback is used. The owner agreed to it,
+also for the reporter.
 
-**Measured on 29 Dec 2026** in two runs (52549338947 and 52557206460): 3,000 employees, one daily type, three years, 3.3 million rows
-(924 MB), beside the same three years with monthly rows (108,000 rows). HR's own rights, with row security. Large scans ran about 1.6
-times slower in the second run than in the first, so compare figures inside one run only.
-Bold: over 1,000 ms. The scheduler has no page budget; it works in the background.
+**What was measured** on 29 Dec 2026, in two runs (52549338947 and 52557206460): 3,000 employees, one daily type, three years, 3.3 million
+daily rows (924 MB, 1.1 million more each year), beside the same three years with monthly rows (108,000 rows). HR's own rights, with
+row security. Large scans ran about 1.6 times slower in the second run than in the first, so compare figures inside one run only. Bold:
+over 1,000 ms. The scheduler has no page budget; it works in the background.
 
 | Read | Monthly rows | Daily rows |
 | --- | --- | --- |
@@ -88,35 +92,44 @@ Bold: over 1,000 ms. The scheduler has no page budget; it works in the backgroun
 | Generate Entitlement, release check of 3,000 employees | 196 ms | **10,486 ms** |
 | Scheduler, who has something due (background, first run) | 1.0 to 1.2 s | 7.1 to 8.3 s |
 
-So not only Analytics misses the budget. HR's screens for one employee hold it in the tabs listed first, but not in Leave History, and
-the list of Employee Balances does not. With monthly rows the export (1,083 ms) and the Analytics page (1,005 ms) already sit at the
-limit, and the preview for 3,000 employees is over it; that is how they are today.
+HR's screens for one employee hold the budget in the tabs listed first. Leave History, the list of Employee Balances and Analytics do
+not. The Analytics export and page sit at the limit with monthly rows already, and the preview for 3,000 employees is over it; that is
+how they are today.
 
-A night on which 2,943 employees get a row takes about 83 s in short batches (median 114 ms), measured with three years of daily rows.
+**Rejected**
 
-**The three ways out**
+- **A ledger row for each day,** as first built: the figures above.
+- **Daily rows and a table of totals beside the ledger.** Totals for each employee and leave type help only reads of today's balance.
+  Totals for each month (117,146 rows) answer more, but the Analytics page still takes **1,153 ms** and leave liability **2,350 ms**. And
+  they are a second place for a figure that has one owner: two writers that do not hold the employee's lock wait for each other, and one
+  of them is refused when they touch two employees in opposite order.
+- **Daily rows and an index that also holds the days** (100 MB a year), with the two Analytics reads written better. The page passes 1,000
+  ms after about 9 months with the index and about 4 months without (calculated), and the other reads of the table stay as slow.
 
-- **A. Add the days once a month** (recommended to the owner, not decided): on the last day of each month and of the leave year, on an
-  employee's last day of service, and at once when an application needs them. This is the fallback that the plan named. The ledger stays
-  the size it has with Monthly Accrual, so every read stays about where it is with monthly rows. It changes D5: between two month
-  ends a balance shows the
-  days added so far.
-- **B. Keep daily rows and a table of totals beside the ledger.** Not recommended.
-  - *Totals for each employee and leave type* (6,021 rows, 1 MB) bring the balances to 40 ms and the Analytics page to 516 ms. They help
-    only reads of today's balance. Every read above that needs a date, a year or the rows themselves stays as slow as it is.
-  - *Totals for each month* (117,146 rows, 20 MB) answer more of them (balances 345 ms, carry forward 70 ms, the scheduler's question
-    1,337 ms), but the Analytics page takes **1,153 ms** and leave liability **2,350 ms**, both over the budget.
-  - Keeping them costs little: a night 85.0 and 85.5 s against 83.0 and 84.8 s without, an approval 202 and 199 ms against 199 and 202
-    ms, and no difference from the ledger after all writes. But they are a second place for a figure that has one owner. Two writers
-    that do not hold the employee's lock wait for each other, and one of them is refused when they touch two employees in opposite
-    order.
-- **C. Keep daily rows and only write the two Analytics reads better.** Not recommended: it puts the problem off. Added up for each
-  employee before the joins, the two reads take 824 and 893 ms after one year, 1,629 and 1,750 ms after two. With an index that also
-  holds the days (100 MB for each year) they take 361 and 400 ms, then 688 and 810 ms.
-  After three years the first run gave 2.5 s for each read, and 1.0 s with the index. The rest of the page takes about 440 ms, so the
-  page passes 1,000 ms after about 9 months with the index and about 4 months without (calculated). The other reads of the table stay.
+**What follows from it**
 
-`test/dea9ee30-daily-rows-balance-scale.test.ts` holds the balance reads to the budget. It fails on Analytics until D5 is decided.
+- **An application that needs the days gets them.** `daysNotAddedTx` (core/leave.ts) is asked by the submission, an edited application,
+  Emergency Leave, the final approval and, without writing, by the preview. It runs only when the balance does not cover the days and the
+  type is daily with its schedule on: the engine, for this employee and type, as of today. It stands before days beyond the balance become
+  unpaid. A refused application takes its row with it. Everybody else pays nothing: whether the schedule is on is a column of the
+  statement that reads the leave type anyway.
+- **The engine can run inside its caller's locks,** for this one question. The accrual takes the exclusive Access lock; an application
+  holds the shared one, and two applications asking for more would wait for each other. The option is not exported, and before it writes the
+  engine checks that this very transaction took the employee's lock (`assertLeaveDependenciesOwnedTx`).
+- **Reading never writes.** Every balance and list shows the days added so far, up to one month's share low. HR's details of an employee
+  name the next credit date, and the employee's own view of a leave type says how much was earned since and when it is added.
+- **Generate Entitlement is as it was** and adds up to its own day. The engine adds what is earned to a date less what the leave year
+  holds, so the year comes to the same whoever adds, and however often: with 16 days a year 7.93 on 30 June and 9.29 on 31 July, with or
+  without Generate or an application in between. On a day the scheduler adds something, it adds what Generate would.
+- **A table or grade change** brings the employee up to that day through the recalculation of today. **Annual Leave moved to Full
+  Entitlement during a month** counts as opened, so the days since the last month end would be lost: the card tells HR to run Generate
+  Entitlement first. **A balance import or a manual adjustment** adds what HR types: during a month HR counts the days not added yet.
+
+**Known gap, not part of this item:** the unused leave that payroll suggests for a month's leavers is read from the balance. A draft made
+before somebody's last day is up to one month's share low, as it is with the monthly run today.
+
+`test/dea9ee30-daily-rows-balance-scale.test.ts` holds the balance reads to the budget with monthly rows and the parts added for
+applications.
 
 **Found on the way, not part of this item:** an approval looks up ledger rows by leave application without an index. With 3.3 million rows
 it takes 202 ms, and 91 ms with one.

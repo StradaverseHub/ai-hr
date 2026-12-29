@@ -641,6 +641,7 @@ export function LeaveTypeTabs({
               key={[schedule.enabled, schedule.hour, schedule.existing, schedule.newJoiners, schedule.block ?? ''].join('|')}
               id={id}
               method={rules.accrualMethod ?? null}
+              annualLeave={isAnnualLeave}
               schedule={schedule}
             />
           ) : null}
