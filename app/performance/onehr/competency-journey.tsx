@@ -12,6 +12,7 @@ import type { ChatLine, JourneyChat } from '../journey/journey-chat';
 import { JourneyFrame } from '../journey/journey-frame';
 import type { JourneyPart } from '../journey/journey-part';
 import { JourneySignOff } from '../journey/journey-popup';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { CompetencyCard, type LeftBehind } from './competency-card';
 import { CompetencySummary } from './competency-summary';
 import { askCompetencyAgentAction, readCompetencySelfAction, saveCompetencyAnswersAction, saveCompetencyRemarkAction, submitCompetencySelfAction } from './competency-self-actions';
@@ -75,7 +76,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
     const locked = now?.ok && now.journey ? now.journey.card : { ...card, editable: false, addedOnly: false, status: 'submitted' as const };
     setCard(locked); setStartOn(page); setRound((n) => n + 1); setPopUp(null);
     chat.close(afterSubmitLine(given));
-    router.refresh();
+    redrawPageKeepingFrame(router);
     return null;
   };
   const goGap = (go: SignOffGap['go']) => {

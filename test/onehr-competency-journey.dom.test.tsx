@@ -7,7 +7,7 @@ const server = vi.hoisted(() => ({
   askCompetencyAgentAction: vi.fn(), readCompetencySelfAction: vi.fn(), saveCompetencyAnswersAction: vi.fn(),
   saveCompetencyRemarkAction: vi.fn(), submitCompetencySelfAction: vi.fn(),
 }));
-const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('../app/performance/onehr/competency-self-actions', () => server);
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../app/performance/workspace/workspace-rail', () => ({ WorkspaceRail: ({ children }: { children: React.ReactNode }) => <aside aria-label="Your review">{children}</aside> }));
@@ -76,6 +76,7 @@ it('submits on Confirm alone, then locks the card and offers the next part', asy
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(server.submitCompetencySelfAction).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).toContain('Submitted to your manager — locked in.');
+  expect(router.replace).toHaveBeenCalledTimes(1); // the page is drawn again, the frame around it is not
   expect(screen.queryByRole('button', { name: 'Save & submit' })).toBeNull();
   await press('Career Plan');
   expect(router.push).toHaveBeenCalledWith('/plan');

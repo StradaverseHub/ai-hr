@@ -413,6 +413,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14430,version:'7',when:1795495011030,tag:'11030_onehr_yearend_repin_queue',breakpoints:true},
  // 29 Dec 2026 (Performance Year-End, 11040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
  {idx:14440,version:'7',when:1795495011040,tag:'11040_onehr_yearend_released_talent',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 11045, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
+ {idx:14445,version:'7',when:1795495011045,tag:'11045_onehr_yearend_kpi_approval_guard',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

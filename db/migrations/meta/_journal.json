@@ -9369,6 +9369,13 @@
       "breakpoints": true
     },
     {
+      "idx": 14445,
+      "version": "7",
+      "when": 1795495011045,
+      "tag": "11045_onehr_yearend_kpi_approval_guard",
+      "breakpoints": true
+    },
+    {
       "idx": 14450,
       "version": "7",
       "when": 1795495011050,
