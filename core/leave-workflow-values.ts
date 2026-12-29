@@ -4,8 +4,9 @@
  * whole list, and a company or an employee outside the administrator's own companies is never listed.
  *
  * TWO QUESTIONS, ON PURPOSE. The lists offer what somebody who works there now, or is about to, has. `foreignLeaveWorkflowValuesTx` is
- * the check of a save (D5): a value is refused when nobody of the chosen companies has or had it. So a workflow for a department
- * whose last employee has just left is still saved, and one that names another company's department is not.
+ * the check of a save (D5): a value is refused when no chosen company has it, that is when nobody of them has or had it and it is not
+ * their own department, business unit or position. So a workflow for a department whose last employee has just left is still saved,
+ * and one that names another company's department is not.
  *
  * Every read is one statement, whatever the number of companies, employees or values.
  */
@@ -18,6 +19,7 @@ import {
   LEAVE_WORKFLOW_FIELDS,
   LEAVE_WORKFLOW_SEARCH_MAX,
   LeaveWorkflowError,
+  cleanLeaveWorkflowEligibility,
   isLeaveWorkflowId,
   leaveWorkflowGroups,
   type LeaveWorkflowEligibility,
@@ -144,7 +146,8 @@ export async function searchLeaveWorkflowCompanies(ctx: SessionContext, input: {
 }
 
 /**
- * D5 — the chosen values that no chosen company has: nobody of theirs has it, or ever had. Empty when all of them belong.
+ * D5 — the chosen values that no chosen company has. Empty when all of them belong. `eligibility` is checked before
+ * (cleanLeaveWorkflowEligibility), so an id is an id.
  */
 export async function foreignLeaveWorkflowValuesTx(
   tx: Tx,
@@ -154,13 +157,13 @@ export async function foreignLeaveWorkflowValuesTx(
     LEAVE_WORKFLOW_FIELDS.flatMap((field) => (group[field] ?? []).map((value): LeaveWorkflowForeignValue => ({ group: index, field, value }))));
   if (!chosen.length) return [];
   const asked = [...new Map(chosen.map(({ field, value }) => [`${field}:${value}`, { field, value }])).values()];
+  const theirs = p.allCompanies ? sql`true` : sql`own.company_id = any(${uuidArrayParam(checkedCompanies(p))})`;
   const has = sql.join([
-    sql`when 'departmentIds' then exists (select 1 from placed where placed.department_id::text = lower(asked.value))`,
-    sql`when 'businessUnitIds' then exists (select 1 from placed where placed.business_unit_id::text = lower(asked.value))`,
-    sql`when 'positionIds' then exists (select 1 from placed where placed.position_id::text = lower(asked.value))`,
+    ...Object.entries(PLACED_COLUMN).map(([field, column]) => sql`when ${sql.raw(`'${field}'`)} then exists (select 1 from placed where ${sql.raw(`placed.${column}`)} = asked.value::uuid)
+      or exists (select 1 from ${LABELS[field as LabelField].table} own where own.id = asked.value::uuid and ${theirs})`),
     sql`when 'employmentTypes' then exists (select 1 from placed where placed.employment_type = asked.value)`,
-    sql`when 'gradeIds' then exists (select 1 from people where people.grade_id::text = lower(asked.value))`,
-    sql`when 'employeeIds' then exists (select 1 from people where people.id::text = lower(asked.value))`,
+    sql`when 'gradeIds' then exists (select 1 from people where people.grade_id = asked.value::uuid)`,
+    sql`when 'employeeIds' then exists (select 1 from people where people.id = asked.value::uuid)`,
     ...Object.entries(ORG_COLUMN).map(([field, [column]]) => sql`when ${sql.raw(`'${field}'`)} then exists (select 1 from people where ${sql.raw(`people.${column}`)} = asked.value)`),
   ], sql` `);
   const missing = Array.from(await tx.execute<{ field: string; value: string }>(sql`with ${peopleOf(p, false)}, ${placementsOf(false)}
@@ -171,8 +174,9 @@ export async function foreignLeaveWorkflowValuesTx(
 }
 
 /** The same question for the form, asked when HR changes the companies. */
-export async function foreignLeaveWorkflowValues(ctx: SessionContext, p: LeaveWorkflowCompanies & { eligibility: LeaveWorkflowEligibility }): Promise<LeaveWorkflowForeignValue[]> {
-  return withTenant(ctx, (tx) => foreignLeaveWorkflowValuesTx(tx, p), { readOnlySnapshot: true });
+export async function foreignLeaveWorkflowValues(ctx: SessionContext, p: LeaveWorkflowCompanies & { eligibility: unknown }): Promise<LeaveWorkflowForeignValue[]> {
+  const eligibility = cleanLeaveWorkflowEligibility(p.eligibility);
+  return withTenant(ctx, (tx) => foreignLeaveWorkflowValuesTx(tx, { ...p, eligibility }), { readOnlySnapshot: true });
 }
 
 /** The names behind the values a workflow holds, by `field:value`, as far as this administrator may read them. One statement. */

@@ -127,7 +127,7 @@ async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'cr
 
 /** One group as an org-criteria resolution, or null when the group can match nobody (an empty grade intersection, or
  *  named employees outside the restriction). Employee ids are an intersected restriction, exactly as in Attendance. */
-function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly string[], grades: Map<string, string[]>,
+export function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly string[], grades: Map<string, string[]>,
   asOf: string, employmentIds?: readonly string[]): OrgCriteriaResolution | null {
   const { employeeIds = [], gradeGroupIds = [], groups: _groups, ...rest } = group as LeaveRuleCriteriaGroup & { groups?: unknown };
   const criteria = { ...rest, companyIds: [...companyIds] } as OrgCriteria;

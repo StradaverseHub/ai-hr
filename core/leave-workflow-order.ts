@@ -15,16 +15,17 @@
  * READS ARE SETS. One statement for the workflows of the companies asked about, with their companies. One for whom the workflows
  * with conditions cover, however many workflows, groups or employees; none when no workflow has a condition.
  */
-import { asc, sql, type SQL } from 'drizzle-orm';
+import { asc, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { leaveApprovalTemplate } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { sanitizeApprovalLevels, type ApprovalLevel } from '../lib/leave-approval-kinds';
-import { leaveWorkflowIsForEveryone, leaveWorkflowNamesCompany, type LeaveWorkflowEligibility } from '../lib/leave-workflow-order';
+import { leaveWorkflowGroups, leaveWorkflowIsForEveryone, leaveWorkflowNamesCompany, type LeaveWorkflowEligibility } from '../lib/leave-workflow-order';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, approvalDecisionOf, type ApprovalDecision } from './leave-approval-policy';
-import { leaveRuleTargetsTx } from './leave-approval-rules';
+import { groupResolution, leaveRuleTargetsTx } from './leave-approval-rules';
 import { leaveTypeWorkflowDecision, type StoredLeaveTypeWorkflow } from './leave-type-workflow';
 import type { LeaveWorkflowEmployee } from './leave-workflow-coverage';
+import { orgCriteriaPredicate } from './org-criteria';
 
 /** An active workflow of the list, as the resolver needs it. */
 export type OrderedLeaveWorkflow = {
@@ -90,6 +91,17 @@ export async function leaveWorkflowsCoveringTx(
     .filter((workflow) => leaveWorkflowNamesCompany(workflow, companyId)
       && (leaveWorkflowIsForEveryone(workflow.eligibility) || reached.get(workflow.id)?.has(employmentId)))
     .map((workflow) => workflow.id))]));
+}
+
+/** The same coverage as a condition over the table `employment`, for a statement that counts employees instead of asking about some. */
+export function leaveWorkflowReachPredicate(workflow: Pick<OrderedLeaveWorkflow, 'allCompanies' | 'companyIds' | 'eligibility'>, asOf: string): SQL {
+  // No company at all covers nobody. To the criteria an empty company list means every company.
+  if (!workflow.allCompanies && workflow.companyIds.length === 0) return sql`false`;
+  const groups = leaveWorkflowGroups(workflow.eligibility).flatMap((group) => {
+    const resolution = groupResolution(group, workflow.allCompanies ? [] : workflow.companyIds, new Map(), asOf);
+    return resolution ? [orgCriteriaPredicate(resolution)] : [];
+  });
+  return sql`(${or(...groups) ?? sql`false`})`;
 }
 
 /** The list's own answer: the first workflow that covers the employee, else the built-in steps. */

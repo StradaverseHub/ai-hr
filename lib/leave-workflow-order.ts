@@ -22,6 +22,8 @@ export type LeaveWorkflowGroup = AttendanceCriteriaGroup;
 export type LeaveWorkflowEligibility = AttendanceWorkflowCriteria;
 export type LeaveWorkflowField = (typeof ATTENDANCE_CRITERIA_KEYS)[number];
 export const LEAVE_WORKFLOW_FIELDS = ATTENDANCE_CRITERIA_KEYS;
+/** The fields that hold ids; the others hold the value kept on the employment. */
+export const LEAVE_WORKFLOW_ID_FIELDS = ['departmentIds', 'businessUnitIds', 'gradeIds', 'positionIds', 'employeeIds'] as const;
 export const LEAVE_WORKFLOW_GROUP_LIMIT = ATTENDANCE_CRITERIA_GROUP_LIMIT;
 export const LEAVE_WORKFLOW_COMPANY_LIMIT = 1000;
 export const LEAVE_WORKFLOW_CODE_MAX = 40;
@@ -105,7 +107,12 @@ export function cleanLeaveWorkflowEligibility(raw: unknown): LeaveWorkflowEligib
   }
   const groups = leaveWorkflowGroups(checked).map((group) => {
     const filled: LeaveWorkflowGroup = {};
-    for (const field of LEAVE_WORKFLOW_FIELDS) if (group[field]?.length) filled[field] = [...group[field]!];
+    for (const field of LEAVE_WORKFLOW_FIELDS) {
+      const values = group[field];
+      if (!values?.length) continue;
+      // Ids are compared as the database writes them.
+      filled[field] = [...new Set((LEAVE_WORKFLOW_ID_FIELDS as readonly string[]).includes(field) ? values.map((id) => id.toLowerCase()) : values)];
+    }
     return filled;
   });
   if (groups.length > 1 && groups.some(leaveWorkflowGroupIsEmpty)) throw new LeaveWorkflowError('emptyGroup');

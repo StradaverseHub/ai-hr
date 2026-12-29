@@ -25,7 +25,13 @@ export async function leaveWorkflowOrderInUseTx(tx: Tx): Promise<boolean> {
 
 /** The old assignment writers stop once the leave types, or the ordered list, own the routing: their rows are history then. */
 export const ASSIGNMENTS_MOVED_MESSAGE = 'Approval assignments are now set on each leave type, under Approval.';
-export const WORKFLOW_ORDER_MESSAGE = 'Each approval workflow now says who it applies to. Change it on the workflow itself.';
+export const WORKFLOW_ORDER_MESSAGE = 'Each approval workflow now says who it applies to. Reload this page and change it on the workflow itself.';
+export class LeaveWorkflowOrderInUseError extends Error {
+  constructor() {
+    super(WORKFLOW_ORDER_MESSAGE);
+    this.name = 'LeaveWorkflowOrderInUseError';
+  }
+}
 export async function refuseOldAssignmentWriteTx(tx: Tx): Promise<void> {
   await refuseBesideWorkflowOrderTx(tx);
   if (await leaveApprovalRulesActiveTx(tx)) throw new Error(ASSIGNMENTS_MOVED_MESSAGE);
@@ -33,5 +39,5 @@ export async function refuseOldAssignmentWriteTx(tx: Tx): Promise<void> {
 /** The writers that know neither the companies nor the place of a workflow: in an ordered list they would leave one that covers
  *  nobody, or take one out without telling anyone. core/leave-workflow-list.ts writes there. */
 export async function refuseBesideWorkflowOrderTx(tx: Tx): Promise<void> {
-  if (await leaveWorkflowOrderInUseTx(tx)) throw new Error(WORKFLOW_ORDER_MESSAGE);
+  if (await leaveWorkflowOrderInUseTx(tx)) throw new LeaveWorkflowOrderInUseError();
 }
