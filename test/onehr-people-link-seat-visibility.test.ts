@@ -123,7 +123,7 @@ describe('reading outside the seat answers nothing', () => {
   });
   it('an archived account', async () => {
     const ctx = await session('FX005');
-    await unchecked((tx) => tx.update(s.appUser).set({ archivedAt: new Date() }).where(eq(s.appUser.id, ctx.userId)));
+    await unchecked((tx) => tx.update(s.appUser).set({ archivedAt: new Date() }).where(eq(s.appUser.id, ctx.userId!)));
     expect(await rows(ctx)).toBe(0);
   });
   it('a Group Chief of a membership that ended, then of a retired group', async () => {
