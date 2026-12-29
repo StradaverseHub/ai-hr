@@ -89,6 +89,8 @@ function places(main: HTMLElement, card: HTMLElement) {
     return `${nameOf(el)}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')}`;
   });
 }
+/** The places alone: what a line of the card says may change, where it stands may not. */
+const whereabouts = (list: string[]) => list.map((line) => line.slice(line.lastIndexOf(': ') + 2));
 const overruns = (inside: HTMLElement) =>
   [...inside.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > inside.getBoundingClientRect().right + 0.5).map(nameOf);
 
@@ -123,7 +125,7 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
     expect(places(main, card), 'ticked').toEqual(before);
     await click(box);
     expect(places(main, card), 'unticked').toEqual(before);
-    // 54667f1a: the choice that greys it out is in the same card now, and follows the pointer: nothing moves either.
+    // 54667f1a: the choice that greys it out is in the same card now. The help line gives the reason instead, and nothing moves.
     for (const choice of ['calendar_days', 'working_days']) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(count, choice);
@@ -131,8 +133,9 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
         await new Promise((done) => setTimeout(done, 5));
       });
       expect(box.disabled, choice).toBe(choice === 'calendar_days');
-      expect(places(main, card), choice).toEqual(before);
+      expect(whereabouts(places(main, card)), choice).toEqual(whereabouts(before));
     }
+    expect(places(main, card), 'the first choice again').toEqual(before);
     await click(box);
     const save = [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!;
     await waitFor(() => expect(save.disabled).toBe(false));

@@ -195,7 +195,8 @@ describe('Leave Policy and Application Rules hold still', () => {
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 3);
+    // Leave Policy has three left beside its lists, since Balance Deduction Source is off the screen (54667f1a).
+    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 2);
     expect(jumps).toEqual([]);
 
     // One Save: while it saves, and once it has.
