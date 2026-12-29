@@ -662,7 +662,7 @@ async function generate(
   // ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so when every selected
   // employee needs review the engine is not called at all.
   const res = engineTargets.length
-    ? await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, dryRun, generationRunId })
+    ? await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, generationRunId, dryRun })
     : { rows: [] as LeaveYearGrantRow[], granted: 0, skipped: 0, forfeits: 0 };
   const engineRows = res.rows;
   const counts = { granted: res.granted, skipped: res.skipped, forfeits: res.forfeits };
@@ -678,7 +678,7 @@ async function generate(
     startGenerationAccrual(accrual, plan, handover.calls);
     for (const call of handover.calls) {
       try {
-        const acc = await accrueEarnedLeave(ctx, { asOf: call.asOf, leaveTypeIds: call.leaveTypeIds, employmentIds: call.employmentIds, dryRun, generationRunId });
+        const acc = await accrueEarnedLeave(ctx, { asOf: call.asOf, leaveTypeIds: call.leaveTypeIds, employmentIds: call.employmentIds, generationRunId, dryRun });
         accrued = [...accrued, ...applyGenerationAccrual(accrual, handover, acc)];
         counts.forfeits += acc.forfeits;
       } catch (e) {

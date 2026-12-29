@@ -13424,7 +13424,8 @@ export async function accrueEarnedLeave(
       }
       archivedHint = await archivedHintFor(scopedTypeNames);
     }
-    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs, ...(prePass ? { forfeitPairs } : {}) };
+    const asked = prePass ? { forfeitPairs } : {};
+    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs, ...asked };
   }, snapshot);
 }
 
