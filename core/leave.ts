@@ -10568,12 +10568,20 @@ function yearOpenMarkerCond(yearStart: string, yearEnd: string) {
  */
 export async function openLeaveYear(
   ctx: SessionContext,
-  p: { year: number; leaveTypeIds?: string[]; employmentIds?: string[]; dryRun?: boolean },
+  p: {
+    year: number;
+    leaveTypeIds?: string[];
+    employmentIds?: string[];
+    dryRun?: boolean;
+    /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
+    generationRunId?: string;
+  },
   run?: LeaveCohortStepRun,
 ): Promise<OpenLeaveYearResult> {
   const scopeTypeIds = (p.leaveTypeIds ?? []).filter(Boolean);
   const scopeEmpIds = (p.employmentIds ?? []).filter(Boolean);
   const dryRun = p.dryRun === true;
+  const generationRunId = p.generationRunId ?? null;
   p = { ...p, leaveTypeIds: p.leaveTypeIds?.slice(), employmentIds: p.employmentIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   const snapshot = dryRun && !run?.tx;
@@ -11104,6 +11112,7 @@ export async function openLeaveYear(
               entryType: 'accrual',
               days: rest.toFixed(2),
               effectiveOn: movedOn > effectiveOn ? movedOn : effectiveOn,
+              generationRunId,
             });
           }
           granted += 1;
@@ -11138,6 +11147,7 @@ export async function openLeaveYear(
               // their carry for seven months before the replacement days arrived.
               effectiveOn,
               reason: CARRY_FORFEIT_REASON_CAP,
+              generationRunId,
             });
           }
           forfeits += 1;
@@ -11157,6 +11167,7 @@ export async function openLeaveYear(
             // (`yearOpenMarkerCond`). Moving this line without moving those double-grants entitlement.
             days: grantDays.toFixed(2),
             effectiveOn,
+            generationRunId,
           });
         }
         granted += 1;
@@ -12631,6 +12642,8 @@ export async function accrueEarnedLeave(
     /** r301 — `undefined` ⇒ every employment; `[]` ⇒ NONE. See the header. */
     employmentIds?: string[];
     dryRun?: boolean;
+    /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
+    generationRunId?: string;
   },
   run?: LeaveCohortStepRun,
 ): Promise<EarnedAccrualResult> {
@@ -12641,6 +12654,7 @@ export async function accrueEarnedLeave(
   // blanks can empty a list that was not empty, and that too must stay "nobody", never become "everyone".
   const scopeEmpIds: string[] | null = p.employmentIds === undefined ? null : p.employmentIds.filter(Boolean);
   const dryRun = p.dryRun === true;
+  const generationRunId = p.generationRunId ?? null;
   const accrualPeriod = Number(p.asOf.slice(0, 4));
   p = { ...p, companyIds: p.companyIds?.slice(), gradeIds: p.gradeIds?.slice(), leaveTypeIds: p.leaveTypeIds?.slice(), employmentIds: p.employmentIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
@@ -13153,6 +13167,7 @@ export async function accrueEarnedLeave(
                 days: (-forfeit).toFixed(2),
                 effectiveOn: cycleStart,
                 reason: CARRY_FORFEIT_REASON_CAP,
+                generationRunId,
               });
             }
             forfeited.add(carryKey);
@@ -13297,6 +13312,7 @@ export async function accrueEarnedLeave(
               entryType: 'accrual',
               days: toGrant.toFixed(2),
               effectiveOn: earnedUntil,
+              generationRunId,
             });
           }
           granted += 1;

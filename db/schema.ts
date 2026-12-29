@@ -2682,9 +2682,15 @@ export const leaveLedger = pgTable(
     // whose rows are not yet released. NULL for every ordinary row; stamped by trigger from app.leave_stage,
     // never written by a writer directly.
     stageId: uuid('stage_id'),
+    /** a90db304 (11070): the Generate Entitlement run, manual or automatic, that wrote this row. NULL for every other writer and
+     *  for every row before it. No foreign key: a manual run's record is written after its leave. */
+    generationRunId: uuid('generation_run_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_ledger_employment_idx').on(t.employmentId, t.leaveTypeId)],
+  (t) => [
+    index('leave_ledger_employment_idx').on(t.employmentId, t.leaveTypeId),
+    index('leave_ledger_generation_run_idx').on(t.tenantId, t.generationRunId).where(sql`generation_run_id is not null`),
+  ],
 );
 
 /**
@@ -10082,12 +10088,35 @@ export const leaveGenerationRun = pgTable(
     /** The reporter's "235 Successful / 3 Failed", counted in EMPLOYMENTS. PASSED = the employee ended
      *  the run holding entitlement for at least one selected type — `granted` OR `already_open`, because
      *  the sweep is idempotent and a re-run that reported the whole company as "failed" would be worse
-     *  than useless. FAILED = reached by the run and holding nothing for any of them. */
+     *  than useless. */
     employeesPassed: integer('employees_passed').notNull().default(0),
+    /** NOT GRANTED on the screen (a90db304): reached, holds no entitlement, and nothing went wrong. */
     employeesFailed: integer('employees_failed').notNull().default(0),
+    /** a90db304 (11070): 'manual' | 'scheduler'. The row of an automatic run is its claim: one for each `slot_at` and group. */
+    executionType: text('execution_type').notNull().default('manual'),
+    /** 'existing' | 'new_joiner', on an automatic run only. */
+    employeeGroup: text('employee_group'),
+    /** 'running' (an automatic run only) | 'completed' | 'partial' | 'failed': lib/leave-generation-status.ts decides it. */
+    status: text('status').notNull().default('completed'),
+    /** The hour an automatic run stands for, whenever it really ran. */
+    slotAt: timestamp('slot_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** FAILED on the screen: something went wrong for the employee. Never counted in the two columns above as well. */
+    employeesErrored: integer('employees_errored').notNull().default(0),
+    /** Why the run stopped, as a code (`GenerationFailureReason`), never the error's own text. */
+    failureReason: text('failure_reason'),
+    /** `LeaveGenerationRunTotals`: what each leave type came to. NULL on a run before 11070. */
+    summary: jsonb('summary'),
+    /** What holds a running automatic run: the last sign of life, and the worker's own token. */
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+    claimToken: uuid('claim_token'),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_generation_run_tenant_idx').on(t.tenantId, t.createdAt)],
+  (t) => [
+    index('leave_generation_run_tenant_idx').on(t.tenantId, t.createdAt),
+    uniqueIndex('leave_generation_run_slot_uq').on(t.tenantId, t.slotAt, t.employeeGroup).where(sql`execution_type = 'scheduler'`),
+  ],
 );
 export type LeaveGenerationRunRow = typeof leaveGenerationRun.$inferSelect;
 
@@ -10124,6 +10153,9 @@ export const leaveGenerationRunItem = pgTable(
     /** 790f6fbc (10860): the earned days this run added, 0 when the accrual reached the line and had nothing to add. NULL = the
      *  accrual did not reach it, or a run before 10860. `days` stays what the year opening granted. */
     earnedDays: numeric('earned_days', { precision: 6, scale: 2 }),
+    /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
+     *  line for a failure only, with the outcome 'failed'. */
+    failureReason: text('failure_reason'),
     createdAt: createdAt(),
   },
   (t) => [

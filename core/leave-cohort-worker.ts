@@ -8,10 +8,12 @@ import {randomUUID} from 'node:crypto';
 import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {publicErrorMessage} from '../lib/public-error';
+import type {GenerationFailureReason} from '../lib/leave-generation-status';
 import {applyGenerationAccrual, assertInformationLeavePeriodTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
-  startGenerationAccrual, type EarnedAccrualResult, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
+  startGenerationAccrual, type EarnedAccrualResult, type FailedAccrualCall, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
 import {isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused, type BulkJobStepOutcome, type BulkJobUnit} from './bulk-job-worker';
 import type {BulkJobRow} from './bulk-job';
+import {generationFailureReasonOf, LeaveGenerationAccessLost, LeaveGenerationKeptChanging, logGenerationFailure} from './leave-generation-failure';
 import {LEAVE_ACCRUAL_JOB_KIND, LEAVE_GENERATION_JOB_KIND, leaveGenerationRequestOf} from './leave-cohort-job';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockLeaveDependencyReadConfigurationTx} from './leave-dependency-lock';
@@ -31,9 +33,9 @@ const notAdmin = 'Your access changed, so leave processing was stopped. Employee
 const label = (tx: Tx, kind: string, phase: string) => tx.execute(sql`select set_config('application_name',${`aihr-bulk:${kind}:${phase}`},true)`);
 
 /** A whole-run refusal decided before anything is written (the synchronous run refused the same way). */
-async function refusal(run: () => Promise<unknown>): Promise<string | null> {
+async function refusal(run: () => Promise<unknown>, onRefused?: (error: unknown) => void): Promise<string | null> {
   try { await run(); return null; }
-  catch (error) { if (isTransientBulkJobError(error)) throw error; return publicErrorMessage(error); }
+  catch (error) { if (isTransientBulkJobError(error)) throw error; onRefused?.(error); return publicErrorMessage(error); }
 }
 const appliedResults = async <R>(tx: Tx, job: BulkJobRow, kind?: string) =>
   (await tx.execute<{result: R}>(sql`select result from bulk_job_step where job_id=${job.id}::uuid and state='applied' ${kind ? sql`and kind=${kind}` : sql``} order by seq`)).map(r => r.result);
@@ -50,7 +52,7 @@ async function onceTx(ctx: SessionContext, job: BulkJobRow, unit: Pick<BulkJobUn
   await withTenant(ctx, async tx => {
     await label(tx, job.kind, 'finalize');
     if (unit) await unit.fenceTx(tx);
-    if (!isAdmin(ctx)) throw new Error(notAdmin);
+    if (!isAdmin(ctx)) throw new LeaveGenerationAccessLost(notAdmin);
     const [row] = await tx.execute<{done: boolean}>(sql`select coalesce((plan->>${marker})::boolean,false) as done from bulk_job where id=${job.id}::uuid`);
     if (!row || row.done) return;
     await write(tx);
@@ -162,11 +164,13 @@ type AccrualPart = {part: LeaveGenerationAccrualCall['part']; kind: 'accrue' | '
 const accrualPartsOf = (s: GenerationStage): AccrualPart[] => [{part: 'rest', kind: 'accrue', stage: s.accrue},
   ...(s.accrueMonth ? [{part: 'monthly', kind: 'accrue_month', stage: s.accrueMonth} as const] : [])];
 type GenerationStoredPlan = {generation?: LeaveGenerationPlan; empty?: LeaveGenerationResult; finalized?: boolean;
-  stage?: GenerationStage; released?: boolean; settled?: boolean; restage?: number[]; releaseAttempts?: number};
+  stage?: GenerationStage; released?: boolean; settled?: boolean; restage?: number[]; releaseAttempts?: number;
+  /** a90db304 — why the job failed, as the run's record keeps it. */
+  failure?: GenerationFailureReason};
 type OpenStepResult = {rows: LeaveYearGrantRow[]; summary: LeaveCohortSummary | null; granted: number; skipped: number; forfeits: number;
   /** What the batch read (core/leave-stage.ts), compared at release. */
   fp?: Record<string, string>; configFp?: string};
-type AccrueStepResult = {skip: true; error?: undefined} | {skip?: undefined; error: string} | (AccrualBatchOutcome & {skip?: undefined; error?: undefined});
+type AccrueStepResult = {skip: true; error?: undefined} | {skip?: undefined; error: string; reason?: GenerationFailureReason} | (AccrualBatchOutcome & {skip?: undefined; error?: undefined});
 const isAccrued = (r: AccrueStepResult): r is AccrualBatchOutcome & {skip?: undefined; error?: undefined} => !r.skip && !r.error;
 const generationPlanOf = (job: BulkJobRow) => (job.plan ?? {}) as GenerationStoredPlan;
 /** Release attempts before the job gives up because the selected employees keep changing (then nothing is kept). */
@@ -188,17 +192,17 @@ async function accrualFailedTx(tx: Tx, job: BulkJobRow, kind: AccrualPart['kind'
 }
 const handoverKey = ({calls}: Pick<ReturnType<typeof leaveGenerationHandover>, 'calls'>) => JSON.stringify(calls.map(call => [call.part, call.asOf, [...call.leaveTypeIds].sort()]));
 
-/** One year-open batch, staged, with what it read. */
-async function openBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, stage: GenerationStage, employmentIds: string[]): Promise<OpenStepResult> {
+/** One year-open batch, staged, with what it read. Its rows carry the job's id, which is also the id of the run's record. */
+async function openBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: LeaveGenerationPlan, stage: GenerationStage, employmentIds: string[]): Promise<OpenStepResult> {
   await useLeaveStageTx(tx, stage.open, stagesOf(stage));
   let summary: LeaveCohortSummary | null = null;
-  const res = await openLeaveYear(ctx, {year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds}, {tx, onSummary: p => { summary = p; }});
+  const res = await openLeaveYear(ctx, {year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds, generationRunId: job.id}, {tx, onSummary: p => { summary = p; }});
   const fp = await leaveStageFingerprintsTx(tx, employmentIds, stagesOf(stage));
   return {rows: res.rows, summary, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits, fp, configFp: await leaveConfigFingerprintTx(tx)};
 }
 /** One earned batch of one part, staged: the batch's own handed employees across the part's handed leave types. A
  * refusal is returned (its writes rolled back by the savepoint), never thrown: it fails that earned part only. */
-async function accrueBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, stage: GenerationStage, part: AccrualPart, opens: OpenStepResult[], batch: string[]): Promise<AccrueStepResult> {
+async function accrueBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: LeaveGenerationPlan, stage: GenerationStage, part: AccrualPart, opens: OpenStepResult[], batch: string[]): Promise<AccrueStepResult> {
   // The hand-over is decided on the WHOLE run's year-open lines, as in the synchronous run.
   const call = leaveGenerationHandover(plan, opens.flatMap(o => o.rows)).calls.find(c => c.part === part.part);
   const mine = new Set(batch);
@@ -206,11 +210,12 @@ async function accrueBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationP
   if (!call || !employmentIds.length) return {skip: true};
   await useLeaveStageTx(tx, part.stage, stagesOf(stage));
   try {
-    return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: call.asOf}, employmentIds, {leaveTypeIds: call.leaveTypeIds}));
+    return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: call.asOf}, employmentIds, {leaveTypeIds: call.leaveTypeIds, generationRunId: job.id}));
   } catch (error) {
     if (isTransientBulkJobError(error)) throw error;
     // As in the synchronous run, a failed earned part is reported and never undoes the entitlement.
-    return {error: (error as Error).message || 'Earned accrual failed.'};
+    logGenerationFailure(job.id, error);
+    return {error: (error as Error).message || 'Earned accrual failed.', reason: generationFailureReasonOf(error)};
   }
 }
 const stepRowsTx = async <R>(tx: Tx, job: BulkJobRow, kind: string) =>
@@ -224,14 +229,14 @@ async function restageUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
   await withTenant(ctx, async tx => {
     await label(tx, job.kind, 'restage');
     await unit.fenceTx(tx);
-    if (!isAdmin(ctx)) throw new Error(notAdmin);
+    if (!isAdmin(ctx)) throw new LeaveGenerationAccessLost(notAdmin);
     await useLeaveStageTx(tx, null, stagesOf(stage));
     const opens = await stepRowsTx<OpenStepResult>(tx, job, 'open');
     const index = opens.findIndex(o => o.seq === seq);
     const batch = opens[index].payload.employmentIds;
     const before = handoverKey(leaveGenerationHandover(plan, opens.flatMap(o => o.result.rows)));
     await dropLeaveStageRowsTx(tx, stagesOf(stage), batch);
-    const fresh = await openBatchTx(tx, ctx, plan, stage, batch);
+    const fresh = await openBatchTx(tx, ctx, job, plan, stage, batch);
     await unit.step(tx, seq, {result: fresh});
     opens[index] = {...opens[index], result: fresh};
     const results = opens.map(o => o.result);
@@ -243,7 +248,7 @@ async function restageUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
     // Each part's steps follow the year-open's, in the same order of batches (see `prepare`).
     for (const [i, part] of accrualPartsOf(stage).entries()) {
       if (await accrualFailedTx(tx, job, part.kind)) continue;
-      const acc = await accrueBatchTx(tx, ctx, plan, stage, part, results, batch);
+      const acc = await accrueBatchTx(tx, ctx, job, plan, stage, part, results, batch);
       await unit.step(tx, opens.length * (i + 1) + index, {result: acc});
     }
     await setPlanTx(tx, unit, {restage});
@@ -257,7 +262,7 @@ async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
   await withTenant(ctx, async tx => {
     await label(tx, job.kind, 'release');
     await unit.fenceTx(tx);
-    if (!isAdmin(ctx)) throw new Error(notAdmin);
+    if (!isAdmin(ctx)) throw new LeaveGenerationAccessLost(notAdmin);
     await useLeaveStageTx(tx, null, stagesOf(stage));
     await lockLeaveStageSubjectsTx(tx, ctx, plan.targets);
     const opens = await stepRowsTx<OpenStepResult>(tx, job, 'open');
@@ -268,7 +273,7 @@ async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
     const restage = opens.filter(o => o.result.configFp !== configFp || o.payload.employmentIds.some(id => changed.has(id))).map(o => o.seq);
     if (restage.length) {
       const attempts = (stored.releaseAttempts ?? 0) + 1;
-      if (attempts > LEAVE_STAGE_RELEASE_ATTEMPTS) throw new Error('Leave generation was stopped because the selected employees kept changing while it ran. Nothing was changed; run it again.');
+      if (attempts > LEAVE_STAGE_RELEASE_ATTEMPTS) throw new LeaveGenerationKeptChanging('Leave generation was stopped because the selected employees kept changing while it ran. Nothing was changed; run it again.');
       await setPlanTx(tx, unit, {restage, releaseAttempts: attempts});
       return;
     }
@@ -305,15 +310,15 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
   finalizeOwner: true,
   /** ③ once, with no write transaction: who is selected, and the facts the earned hand-over needs. */
   async prepare(ctx, job): Promise<BulkJobPrepared | BulkJobRefused> {
-    if (!isAdmin(ctx)) return {refused: notAdmin};
-    const holder: {planned?: Awaited<ReturnType<typeof planLeaveGeneration>>} = {};
+    if (!isAdmin(ctx)) return {refused: notAdmin, plan: {failure: 'access_lost'} satisfies GenerationStoredPlan};
+    const holder: {planned?: Awaited<ReturnType<typeof planLeaveGeneration>>; failure?: GenerationFailureReason} = {};
     const refused = await refusal(async () => {
       const planned = holder.planned = await planLeaveGeneration(ctx, leaveGenerationRequestOf(job.input));
       const plan = planned.plan;
       // The year-open's whole-scope check, made before anything is written (it refused the whole run).
       if (plan) await withTenant(ctx, tx => assertInformationLeavePeriodTx(tx, `${plan.year}-01-01`, {employmentIds: plan.targets}));
-    });
-    if (refused || !holder.planned) return {refused: refused ?? 'Leave generation could not be prepared.'};
+    }, error => { holder.failure = generationFailureReasonOf(error); logGenerationFailure(job.id, error); });
+    if (refused || !holder.planned) return {refused: refused ?? 'Leave generation could not be prepared.', plan: {failure: holder.failure ?? 'engine_error'} satisfies GenerationStoredPlan};
     const {plan, empty} = holder.planned;
     if (empty) return {steps: [], counters: {employees: 0}, plan: {empty} satisfies GenerationStoredPlan};
     const batches = batchesOf(plan.targets);
@@ -327,14 +332,14 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
   async applyStepTx(tx, ctx, job, step, cache): Promise<BulkJobStepOutcome> {
     const stored = generationPlanOf(job), plan = stored.generation!, stage = stored.stage!;
     if (step.kind === 'open') {
-      const result = await openBatchTx(tx, ctx, plan, stage, step.payload.employmentIds);
+      const result = await openBatchTx(tx, ctx, job, plan, stage, step.payload.employmentIds);
       return {result, counters: {granted: result.granted, skipped: result.skipped, forfeits: result.forfeits}};
     }
     const part = accrualPartsOf(stage).find(p => p.kind === step.kind);
     if (!part) throw new Error(`Leave generation has no "${step.kind}" step.`);
     const failed = `${part.kind}Failed`;
     if (cache.get(failed) || await accrualFailedTx(tx, job, part.kind)) { cache.set(failed, true); return {result: {skip: true} satisfies AccrueStepResult}; }
-    const result = await accrueBatchTx(tx, ctx, plan, stage, part, await openRowsTx(tx, job, cache), step.payload.employmentIds);
+    const result = await accrueBatchTx(tx, ctx, job, plan, stage, part, await openRowsTx(tx, job, cache), step.payload.employmentIds);
     if (result.error) cache.set(failed, true);
     return {result, counters: isAccrued(result) ? {forfeits: result.forfeits} : {}};
   },
@@ -376,12 +381,12 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
     // As in the synchronous run: the accrual half from what the engine wrote, or its failure (and nothing of that part).
     const accrual = handover.accrualStart();
     let accrued: EarnedAccrualResult['pairs'] = [];
-    const failed: LeaveGenerationAccrualCall[] = [];
+    const failed: FailedAccrualCall[] = [];
     if (accrual) startGenerationAccrual(accrual, plan, handover.calls);
     for (const call of accrual ? handover.calls : []) {
       const results = accrues.get(call.part) ?? [];
       const failure = results.find(r => Boolean(r.error));
-      if (failure) { accrual!.error = accrual!.error ?? failure.error!; failed.push(call); continue; }
+      if (failure) { accrual!.error = accrual!.error ?? failure.error!; failed.push({...call, reason: 'reason' in failure ? failure.reason : undefined}); continue; }
       const written = results.filter(isAccrued);
       const acc = {pairs: written.flatMap(r => r.pairs) as EarnedAccrualResult['pairs'], forfeits: written.reduce((n, r) => n + r.forfeits, 0),
         breakdown: [...new Map(written.flatMap(r => r.typeNames)).entries()].map(([leaveTypeId, leaveTypeName]) => ({leaveTypeId, leaveTypeName}))};
@@ -389,13 +394,44 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       counts.forfeits += acc.forfeits;
     }
     let result: unknown = null;
-    await completeLeaveGeneration(ctx, plan, engineRows, counts, {accrual, accrued, failed}, false, async (tx, runId, done) => {
+    await completeLeaveGeneration(ctx, plan, engineRows, counts, {accrual, accrued, failed}, false, {runId: job.id, startedAt: new Date(job.created_at)}, async (tx, runId, done) => {
       await unit.fenceTx(tx);
-      if (!isAdmin(ctx)) throw new Error(notAdmin);
+      if (!isAdmin(ctx)) throw new LeaveGenerationAccessLost(notAdmin);
       result = {...done, runId};
       await unit.set(tx, {result, planMerge: {finalized: true}});
     });
     return {result, counters: {failedEmployees: 0}};
+  },
+  /** The message everybody else's failure gets, with the reason beside it for the run's record (`settle`). */
+  async describeFailure(job, error) {
+    logGenerationFailure(job.id, error);
+    return {error: publicErrorMessage(error), planMerge: {failure: generationFailureReasonOf(error)} satisfies GenerationStoredPlan};
+  },
+  /**
+   * a90db304 — A RUN THAT FAILED IS IN THE LIST TOO. The record of a run that finished is written with its result (`finalize`);
+   * this one is written after the failure is final, in its own transaction, under the job's id, so it exists once however often the
+   * kernel asks. A cancelled run is not a failure and leaves no record, nor does one whose year nobody can choose.
+   */
+  async settle(ctx, job, unit) {
+    const request = leaveGenerationRequestOf(job.input);
+    if (job.state !== 'failed' || !Number.isInteger(request.year) || request.year < 2020 || request.year > 2100) return;
+    const stored = generationPlanOf(job);
+    // The kernel's own two endings name no reason: the creator's access could not be confirmed, and other work in the way.
+    const reason: GenerationFailureReason = stored.failure ?? (/kept the system busy/.test(job.error ?? '') ? 'timeout' : ctx === null ? 'access_lost' : 'engine_error');
+    const criteria = request.targetMode !== 'individual';
+    await unit.ownerTx(async owner => {
+      // Only the record was refused after the leave was released: the days are the employees', and the ledger says whose.
+      const [held] = stored.released
+        ? await owner<{employees: number}[]>`select count(distinct employment_id)::int as employees from leave_ledger where tenant_id=${job.tenant_id}::uuid and generation_run_id=${job.id}::uuid`
+        : [{employees: 0}];
+      await owner`insert into leave_generation_run (id, tenant_id, actor_user_id, leave_year, until_month, leave_type_ids, target_mode, criteria, employment_ids,
+          employees_selected, employees_passed, status, failure_reason, started_at, finished_at)
+        values (${job.id}::uuid, ${job.tenant_id}::uuid, (select u.id from app_user u where u.id=${job.created_by}::uuid), ${request.year}, ${stored.generation?.month?.untilMonth ?? null},
+          ${JSON.stringify([...new Set(request.leaveTypeIds ?? [])])}::text::jsonb, ${criteria ? 'criteria' : 'individual'},
+          ${JSON.stringify(criteria ? request.criteria ?? {} : {})}::text::jsonb, ${JSON.stringify(criteria ? [] : [...new Set(request.employmentIds ?? [])])}::text::jsonb,
+          ${stored.generation?.targets.length ?? 0}, ${held.employees}, ${held.employees > 0 ? 'partial' : 'failed'}, ${reason}, ${new Date(job.created_at).toISOString()}::timestamptz, now())
+        on conflict (id) do nothing`;
+    });
   },
   /** Failed or stopped before release: the staged rows are deleted (nobody saw them). After a release (the log
    * failed), the released stages are only settled. */
