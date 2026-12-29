@@ -424,6 +424,8 @@ describe('d5444f97 · "Leavers this period" and the run itself', () => {
     };
     const leaveTypeId = b.annualLeaveTypeId;
     const before = await read();
+    // One line, to be compared with the same line of the code before revision 2.
+    console.info(`LEAVERS_D5444F97 ${JSON.stringify(before.figures.map(({ employmentId: _id, ...row }) => row))}`);
     // The figures revision 1 showed: RM 2,600 / 26 = RM 100 a day, paid for days left and never for a balance below zero.
     expect(before.figures.map((r) => [r.name, r.terminatedOn, r.basic, r.annualBalance, r.suggested, r.encashmentSource])).toEqual([
       ['Fictional Adjusted', '2026-07-15', 2600, -1, 0, 'frozen_snapshot'],
