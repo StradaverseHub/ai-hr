@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
-const ORIGIN = 'http://127.0.0.1:3181';
+const ORIGIN = 'http://127.0.0.1:3219';
 let folder = '', preview: OwnedVisualPreview | undefined;
 afterEach(async () => {
   await preview?.close();
