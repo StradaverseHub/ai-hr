@@ -127,6 +127,16 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
   const open = async (screen: Screen, employmentId: string, viewport: Size, gate: Gate) => {
     const context = await browser!.newContext({ viewport });
     await context.addInitScript(() => localStorage.setItem('theme', 'light'));
+    // How far down the form its foot stands, on every frame from the first one that shows it: also before the page can be used.
+    await context.addInitScript((form) => {
+      const stood: number[] = ((window as unknown as { footStood: number[] }).footStood = []);
+      const look = () => {
+        const card = document.querySelector<HTMLElement>(form), foot = card?.querySelector<HTMLElement>(':scope > details')?.getBoundingClientRect();
+        if (foot?.height) { const at = Math.round(foot.top - card!.getBoundingClientRect().top); if (stood.at(-1) !== at) stood.push(at); }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, FORM);
     await context.addCookies([{ name: 'dev_user', value: b.adminUserId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
@@ -155,9 +165,8 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
     await page.waitForLoadState('load');
     await page.waitForTimeout(1_000); // the shell's own entrance
     if (screen === 'history') {
-      // Ticked from a script. A mouse press on this box is lost today, whatever Group structure answers: the form draws
-      // itself again between the two halves of a press (onClickCapture). That fault is older than this test and not its subject.
-      await page.locator(`${FORM} input[name="recordHistory"]`).evaluate((el: HTMLInputElement) => el.click());
+      // A real press, while Group structure has not answered. It used to be lost: test/movement-history-editor.browser.test.tsx.
+      await page.locator(`${FORM} input[name="recordHistory"]`).click();
       await page.locator(`${FORM} [name="history.locationId"]`).waitFor();
       await page.waitForTimeout(300);
     }
@@ -267,6 +276,32 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
   };
 
   try {
+    // ── The record-only choice: there from the first paint, and in its place when a choice takes it away and gives it back ──
+    for (const viewport of SIZES) {
+      const label = `${viewport.width} record only`, gate: Gate = { now: hold() };
+      const page = await open('new', nadia, viewport, gate);
+      gate.now.letGo();
+      await settled(page, gate);
+      const foot = await page.evaluate(() => (window as unknown as { footStood: number[] }).footStood);
+      checks[`${label}: the foot of the form since the first paint`] = foot;
+      write();
+      expect.soft(foot, `${label}: the form is as long as it was first drawn`).toHaveLength(1);
+      const tick = page.locator(`${FORM} input[name="recordOnly"]`), saveIt = page.locator(FORM).getByRole('button', { name: F.save, exact: true });
+      const department = (value: string) => page.locator(`${FORM} select[name="departmentId"]`).evaluate((el: HTMLSelectElement, next) => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, next);
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, value);
+      await tick.click();
+      expect.soft([await tick.isChecked(), await saveIt.isEnabled()], `${label}: one press ticks it, and Save is there`).toEqual([true, true]);
+      await picture(page, 'record-only-1-ticked');
+      stands(`${label}, a department is chosen`, await record(page, () => department(b.deptA)));
+      expect.soft([await tick.isDisabled(), await tick.isChecked(), await saveIt.isEnabled()], `${label}: nothing to tick for a change`).toEqual([true, false, true]);
+      await picture(page, 'record-only-2-a-change');
+      stands(`${label}, the recorded department again`, await record(page, () => department(b.deptB)));
+      expect.soft(await tick.isEnabled(), label).toBe(true);
+      await page.context().close();
+    }
+
     // ── 1. Nothing published: HR chooses, then changes the date, which asks the same questions for another day ───────
     await everywhere('none', 'choose', nadia, {}, async (page, screen, gate, label) => {
       const field = screen === 'history' ? 'history.businessUnitId' : 'businessUnitId', group = page.locator(`${screen === 'history' ? HISTORY : COMPARISON} select`);
@@ -365,6 +400,6 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
   } finally {
     write();
   }
-  expect(pictures).toHaveLength(54);
+  expect(pictures).toHaveLength(58);
   await server.stop();
 }, 1_200_000);
