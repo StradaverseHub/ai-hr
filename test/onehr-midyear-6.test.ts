@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import * as m from '../packs/performance/onehr/midyear-outbox-model';
 import { MIDYEAR_PERMISSIONS, midyearCan, midyearScopesFor } from '../packs/performance/onehr/midyear-permissions';
 import casesDoc from '../scripts/onehr-parity/cases-midyear-6.json';
-import fixture from '../scripts/onehr-parity/fixtures/midyear-6-cc994df2.json';
+import fixture from '../scripts/onehr-parity/fixtures/midyear-6-1be8eeee.json';
 
 // Mid-Year slice 6: the email outbox. The parity block's expected values come from scripts/onehr-parity/slice_midyear_6.py
-// running OneHR's own code at cc994df2 (and, for the closed-admin rule, at 8f104590, which production runs) on these
+// running OneHR's own code at 1be8eeee (and, for the closed-admin rule's before, at cc994df2) on these
 // synthetic rows; never hand-edited. No email is sent: every send is a recorded hook.
 type Obj = Record<string, unknown>;
 type Case = Obj & { id: string; kind: string; guards: string[]; world?: Obj };
@@ -170,7 +170,7 @@ describe('Mid-Year slice 6: the outbox matches OneHR case by case', () => {
   for (const c of doc.cases) {
     it(`${c.id} (${c.guards.join(', ')})`, () => {
       const want = expected.get(c.id);
-      // the closed-admin rule follows production (8f104590); the baseline lacked it
+      // the closed-admin rule follows production; the baseline lacked it
       expect(run(c)).toEqual(c.kind === 'adminTask' ? (want as { live: unknown }).live : want);
     });
   }
@@ -181,7 +181,7 @@ describe('Mid-Year slice 6: the outbox matches OneHR case by case', () => {
     });
     expect(diff.length).toBeGreaterThan(0);
   });
-  it('the renamed old defaults match production, word for word (5c004c29)', () => {
+  it('the renamed old defaults match production, word for word', () => {
     expect(m.EMAIL_TPL_RENAMED).toEqual(fx.emailTplRenamed);
   });
   it('EMAIL_TPL_KINDS matches the source, one row per email, every key unique', () => {

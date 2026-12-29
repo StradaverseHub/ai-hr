@@ -155,6 +155,15 @@ export function whenDisp(raw: string | null | undefined): string {
   const w = parseWhen(raw);
   return w ? `${p2(w.d)} ${MON[w.mo - 1]} ${w.y}, ${p2(w.h)}:${p2(w.mi)}` : '';
 }
+/** _myt (app.py 9068): a stored UTC time shown in Malaysia (+8h) as 'YYYY-MM-DD HH:MM'; a date alone, or anything that does
+ * not parse, passes through. */
+export function myt(ts: string): string;
+export function myt(ts: string | null | undefined): string | null | undefined;
+export function myt(ts: string | null | undefined): string | null | undefined {
+  const w = parseWhen(ts);
+  if (!ts || !w || RE_FORMATS[2].test(ts.trim())) return ts;
+  return new Date(Date.UTC(w.y, w.mo - 1, w.d, w.h + 8, w.mi)).toISOString().slice(0, 16).replace('T', ' ');
+}
 /** window_state (app.py 17074). */
 export function windowState(w: CheckInWindow): 'not_open' | 'open' | 'closed' {
   const now = parseWhen(w.now);

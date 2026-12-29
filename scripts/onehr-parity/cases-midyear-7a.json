@@ -1255,6 +1255,100 @@
    "guards": [
     "cards"
    ]
+  },
+  {
+   "id": "talent.on",
+   "kind": "message",
+   "msg": "who are my top talents",
+   "gates": {
+    "talent": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "talent.off",
+   "kind": "message",
+   "msg": "who are my top talents",
+   "gates": {},
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "talent.pool",
+   "kind": "message",
+   "msg": "open my talent pool",
+   "gates": {
+    "talent": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "pastbox.on",
+   "kind": "message",
+   "msg": "show the talent box from 2024",
+   "gates": {
+    "pastbox": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "pastbox.off",
+   "kind": "message",
+   "msg": "show the talent box from 2024",
+   "gates": {},
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "pastbox.moved",
+   "kind": "message",
+   "msg": "how did my people move in the talent box",
+   "gates": {
+    "pastbox": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "pastbox.before.talent",
+   "kind": "message",
+   "msg": "the past talent box of my best people",
+   "gates": {
+    "pastbox": true,
+    "talent": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "academy.on",
+   "kind": "message",
+   "msg": "open the academy",
+   "gates": {
+    "learning": true
+   },
+   "guards": [
+    "key"
+   ]
+  },
+  {
+   "id": "academy.off",
+   "kind": "message",
+   "msg": "open the academy",
+   "gates": {},
+   "guards": [
+    "key"
+   ]
   }
  ]
 }

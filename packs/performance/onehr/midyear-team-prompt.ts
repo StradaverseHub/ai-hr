@@ -1,4 +1,5 @@
-// Mid-Year slice 9a: the line manager's and the leader's TEAM chat system prompt, ported from OneHR at cc994df2.
+// Mid-Year slice 9a: the line manager's and the leader's TEAM chat system prompt, ported from OneHR at cc994df2, level with 1be8eeee.
+// Line numbers below are cc994df2's; the words file is written from 1be8eeee.
 //   `_journey_team_agent_system`  app.py 86747-86876  (every branch: department review, calibration lead, manager)
 //   `_journey_team_stage_task`    app.py 86352-86559  (the current part's task text; pure text logic over typed facts)
 //   `_journey_team_next_stage`    app.py 85664        (the part after this one)
@@ -21,7 +22,7 @@
 // it shows), so no number is printed through a float path.
 import { AGENT_SCOPE_GUARD, CALIB_OPEN_PERSON_LINE, LIST_REPLY_RULE, MGR_BEHALF_RULE, STAR_COACH } from './midyear-agent-text';
 import { jsonDumps, pyFmt } from './midyear-journey-prompt';
-import { pySplit } from './midyear-kpi-import-model';
+import { pySplit, pyStrip } from './midyear-kpi-import-model';
 import journeySource from './midyear-journey-prompt-source.json';
 import source from './midyear-team-prompt-source.json';
 
@@ -37,6 +38,20 @@ export function dumpsAscii(s: string): string {
 
 /** Python's `x or y` for text. */
 const or = (v: string | null | undefined, d: string): string => (v ? v : d);
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** `_plan_day` over `_plan_target_str`: an ISO target date reads "30 Jun 2027"; words typed as a date stay whole; "" for none. */
+export function planDay(v: Json | undefined): string {
+  const s = pyStrip(v ? String(v) : '');
+  const m = /^(\d{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\d|0[1-9]|[1-9]| [1-9])$/.exec(s);
+  if (!m) return s;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const last = new Date(Date.UTC(2000, mo, 0)).getUTCDate(); // February by its own year below
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  if (y === 0 || d > (mo === 2 && !leap ? 28 : last)) return s;
+  return `${d} ${MON[mo - 1]} ${m[1]}`;
+}
 
 /** Python's `str.title()` on one word: a run of CASED letters starts upper case (an uncased letter, a digit or a mark ends a run). */
 function pyTitle(w: string): string {
@@ -82,6 +97,9 @@ export interface PmData {
   overallModBand: string | null;
   aiSummary: string | null;
   submittedRemark: string | null; // `_pm_submitted_remark(db, report_id)`
+  /** How many of this person's KPIs the viewer approves when another approver holds the rest; 0 = all of them. Their figures
+   *  are then "Your KPI", never the person's Overall. */
+  ownKpis: number;
 }
 export interface TmItem { id: Json; title: Json; report_answer_label: Json; mod_answer_label: Json; actionable: Json }
 export interface TmData {
@@ -143,16 +161,18 @@ function pmStage(rname: string, d: PmData): string {
     ...(l.nr ? { not_counted: T.notCounted + or(l.nr.reason, '').slice(0, 300) } : {}),
   }));
   const remark = d.managerRemark;
+  // `%d`: both of OneHR's texts carry it, open or locked
+  const ownRule = d.ownKpis ? T.pmOwnKpis.replace('%d', String(d.ownKpis)) : '';
   const ratingRule = d.lines.some((l) => l.rating_line) ? RATING_LINE_MGR_RULE : '';
   if (d.myLocked) {
     const final = d.lines.map((l) => ({
       kpi: l.kpi, their_result: l.report_value, unit: l.unit, their_rating: l.report_band, what_stands: l.mod_band,
     }));
-    return pyFmt(T.pmLocked, rname, rname, dumpsAscii(or(remark, T.none)), jsonDumps(final as Json), rname,
+    return pyFmt(T.pmLocked, rname, rname, ownRule, dumpsAscii(or(remark, T.none)), jsonDumps(final as Json), rname,
       dumpsAscii(or(d.submittedRemark, T.noneWritten)), dumpsAscii(or(d.aiSummary, T.notGenerated))) + NR_MGR_RULE;
   }
   return pyFmt(T.pmModerate, rname, or(d.overallSelfBand, T.na), or(d.overallModBand, T.na),
-    d.remarkRequired ? T.required : T.optional, '', dumpsAscii(or(remark, '')), jsonDumps(lines as Json), rname,
+    d.remarkRequired ? T.required : T.optional, ownRule, dumpsAscii(or(remark, '')), jsonDumps(lines as Json), rname,
     dumpsAscii(or(d.submittedRemark, T.noneWritten)), dumpsAscii(or(d.aiSummary, T.notGenerated))) + ratingRule + NR_MGR_RULE;
 }
 
@@ -185,7 +205,7 @@ export function teamFirstName(rawName: string | null | undefined): string {
 function planStage(rname: string, rawName: string, d: PlanData, fit: FitFallback | null | undefined): string {
   const first = teamFirstName(rawName);
   const goals = d.goals.map((g) => ({
-    area: g.area, by: g.target_date, on_the_job: g.experience, from_others: g.exposure, formal: g.education,
+    area: g.area, by: planDay(g.target_date), on_the_job: g.experience, from_others: g.exposure, formal: g.education,
   }));
   let summary = d.aiSummary;
   let ins: PlanInsight | null = d.summaryData && Object.keys(d.summaryData).length ? d.summaryData : null;

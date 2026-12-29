@@ -1,5 +1,5 @@
-// Mid-Year slice 7b: the dashboard tour's stops, a port of OneHR static/onboarding.js at cc994df2 (STOPS, line 145, and the
-// filter that picks the stops this page can show, line 235). The words are midyear-tour-source.json, generated from the
+// Mid-Year slice 7b: the dashboard tour's stops, a port of OneHR static/onboarding.js at 1be8eeee (STOPS and the
+// filter that picks the stops this page can show). The words are midyear-tour-source.json, generated from the
 // JS itself by gen_midyear_tour.py; this file is the pure filter. A page is a count of nodes per selector; nothing here
 // touches a DOM or a database.
 import source from './midyear-tour-source.json';
@@ -7,8 +7,10 @@ import source from './midyear-tour-source.json';
 type Stop = { sel: string[]; only?: string; not?: string; all?: boolean; phone?: string[]; title?: string; text?: string;
   variants?: [string, string][]; variantBy?: Record<string, number> };
 
-/** The four things the words depend on: the pill's signing-only mark, a running cycle, data-flow27 (null / "0" / "1"), chat history. */
-export type TourParams = { csfSigningOnly: boolean; running: boolean; flow27: string | null; chatHistory: boolean };
+/** What the words depend on: the pill's signing-only mark, a running cycle, data-flow27 (null / "0" / "1"), chat history,
+ *  the IDP check-in emails being on, and a screen so small that the Ask panel starts folded. */
+export type TourParams = { csfSigningOnly: boolean; running: boolean; flow27: string | null; chatHistory: boolean;
+  idpMail: boolean; askTight: boolean };
 
 /** What the page draws: nodes per selector, and which of them have no client rects (hidden). */
 export type TourPage = { present: Record<string, number>; hidden?: Record<string, boolean>; phone?: boolean };
@@ -17,9 +19,9 @@ export type TourStop = { title: string; text: string; nodes: string[] };
 
 const STOPS = source.stops as unknown as Stop[];
 
-/** onboarding.js: the variant key is csfSigningOnly, running, flow27 (- for none), chatHistory. */
+/** onboarding.js: the variant key is csfSigningOnly, running, flow27 (- for none), chatHistory, idpMail, askTight. */
 export function tourKey(p: TourParams): string {
-  return `${p.csfSigningOnly ? 1 : 0}${p.running ? 1 : 0}${p.flow27 || '-'}${p.chatHistory ? 1 : 0}`;
+  return `${p.csfSigningOnly ? 1 : 0}${p.running ? 1 : 0}${p.flow27 || '-'}${p.chatHistory ? 1 : 0}${p.idpMail ? 1 : 0}${p.askTight ? 1 : 0}`;
 }
 
 /** The stops a page can show, in order: `only` / `not` read the page, only drawn nodes count, a stop with none drops out. */

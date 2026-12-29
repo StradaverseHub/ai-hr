@@ -1,4 +1,4 @@
-// Mid-Year slice 7a: Ask OneHR guide. The TS port equals the fixture OneHR's own Python produced (cc994df2), and each guard
+// Mid-Year slice 7a: Ask OneHR guide. The TS port equals the fixture OneHR's own Python produced (1be8eeee), and each guard
 // is shown to bite both ways (blocks the bad input, lets the clean one through).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import {
 } from '../packs/performance/onehr/midyear-ask-model';
 import type { AskIn, ModelResult } from '../packs/performance/onehr/midyear-ask-model';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-7a-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-7a-1be8eeee.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-7a.json', 'utf8'));
 type Row = Record<string, unknown> & { id: string; kind: string };
 const want = new Map<string, unknown>((fx.results as { id: string; expected: unknown }[]).map((r) => [r.id, r.expected]));
@@ -130,7 +130,8 @@ describe('askTurn pipeline order', () => {
   });
   it('where-results: team and own-view branches', () => {
     expect(askWhereResults({ mode: 'running', standing: true, own_view: true }).mark).toBe('own');
-    expect(askWhereResults({ rec: { led: true } }, true).where).toBe('What you led');
+    expect(askWhereResults({ rec: { led: { open: true } } }, true).where).toBe('What you led');
+    expect(askWhereResults({ rec: { led: { open: false } } }, true).where).not.toBe('What you led');
     expect(askWhereResults({}, false).where).toBe('your history, below');
   });
 });

@@ -1,4 +1,4 @@
-// Mid-Year slice 7a: Ask OneHR, the dashboard guide (OneHR cc994df2 app.py 38040-38930, 39161-39192, 39347, 39681-39795).
+// Mid-Year slice 7a: Ask OneHR, the dashboard guide (OneHR 1be8eeee app.py).
 // Ask OneHR is a GUIDE, never a report: the typed FACTS lines below hold no result (`_ask_facts`, 38228-38836, is ported in
 // midyear-ask-facts.ts; `factsLeak` refuses any fact line that reads like a band or a talent status). The model never submits: the model
 // call is an injected hook. Patterns come from the generated midyear-ask-regex.ts (never hand-edited).
@@ -21,7 +21,7 @@ export const ASK_DECLINE: Readonly<Record<ScreenVerdict, string>> = {
     "That isn't something I can do. I only answer questions about your own OneHR record and where to find things; changes happen in your AI check-in.",
   offtopic: "That's outside what I can help with. Ask me about your review, your record or where something is in OneHR.",
 };
-export const ASK_MARKS = ['here', 'rail', 'stand', 'own', 'res', 'led', 'hist', 'tools', 'plan', 'report', 'learning', 'csf', 'subs', 'gradeh', 'chairye', 'chairins', 'chairbg'] as const;
+export const ASK_MARKS = ['here', 'rail', 'stand', 'own', 'res', 'led', 'hist', 'tools', 'talent', 'plan', 'report', 'learning', 'csf', 'subs', 'gradeh', 'chairye', 'chairins', 'chairbg'] as const;
 
 const pat = (name: string, g = false): RegExp => {
   const p = ASK_PATTERNS[name];
@@ -75,7 +75,8 @@ export const goAsk = (msg: string): boolean => GO.test(msg);
 /** The `_ask_how27` trigger (39291). */
 export const how27Ask = (msg: string): boolean => HOW27.test(msg) && !HOW27_NOT.test(msg);
 
-export interface IntentGates { learning?: boolean; history?: boolean; twostep?: boolean; gradeh?: boolean }
+/** `talent`: they hold a talent pool row. `pastbox`: they hold past Talent Boxes and every year asked for is before this cycle's. */
+export interface IntentGates { learning?: boolean; history?: boolean; talent?: boolean; pastbox?: boolean; twostep?: boolean; gradeh?: boolean }
 
 /** app.py 39347: the first intent row that matches with its gate open. */
 export function intentKey(msg: string, gates: IntentGates = {}): string | null {
@@ -83,6 +84,8 @@ export function intentKey(msg: string, gates: IntentGates = {}): string | null {
     if (!rx.test(msg)) continue;
     if (k === 'learning' && !gates.learning) continue;
     if (k === 'history' && !gates.history) continue;
+    if (k === 'talent' && !gates.talent) continue;
+    if (k === 'pastbox' && !gates.pastbox) continue;
     if (k === 'twostep' && !gates.twostep) continue;
     if (k === 'gradeh' && !gates.gradeh) continue;
     return k;
@@ -90,7 +93,7 @@ export function intentKey(msg: string, gates: IntentGates = {}): string | null {
   return null;
 }
 
-const GO_FREE = new Set(['pending', 'settings', 'help', 'notice', 'missed', 'textsize', 'theme', 'subs', 'whatsnew', 'twostep']);
+const GO_FREE = new Set(['pending', 'settings', 'help', 'notice', 'missed', 'textsize', 'theme', 'subs', 'whatsnew', 'twostep', 'pastbox']);
 /** app.py go-gate in `_ask_intent`: a key that is not a "where is" ask answers only a go-word or a short message. */
 export function goGateOpen(key: string, msg: string, heldSay = false): boolean {
   if (GO_FREE.has(key) || heldSay) return true;
@@ -128,10 +131,11 @@ export function askCards(say: string, links: Readonly<Record<string, AskLink>>, 
 
 export interface AskCtx {
   record_all?: boolean; mode?: string; standing?: boolean; own_view?: boolean;
-  rec?: { led?: boolean; last?: { own?: boolean; name?: string } };
+  one_page?: boolean; // the one-page dashboard: no BU | Own switch
+  rec?: { led?: { open: boolean } | null; last?: { own?: boolean; name?: string } };
   team?: { url?: string | null }; bu_status?: boolean; bg_status?: boolean;
 }
-/** `_ask_where_results` (39161-39192): where their results are, in words, with the card to mark. */
+/** `_ask_where_results`: where their results are, in words, with the card to mark. */
 export function askWhereResults(ctx: AskCtx, team = false): { where: string; mark: string | null; cards: AskCard[] } {
   const rec = ctx.rec ?? {};
   const last = rec.last ?? {};
@@ -139,13 +143,13 @@ export function askWhereResults(ctx: AskCtx, team = false): { where: string; mar
     ? [{ type: 'link', label: 'Open my full record', source: 'Your record', panel: 'records', href: null, arg: null, mark: 'hist', title: 'My full record', sub: 'Opens beside the dashboard' }]
     : [];
   if (team) {
-    if (rec.led) return { where: 'What you led', mark: 'led', cards: [{ type: 'link', label: 'Open What you led', source: 'Your record', panel: 'led', href: null, arg: null, mark: 'led', title: 'What you led', sub: 'Opens beside the dashboard' }] };
+    if (rec.led?.open) return { where: 'What you led', mark: 'led', cards: [{ type: 'link', label: 'Open What you led', source: 'Your record', panel: 'led', href: null, arg: null, mark: 'led', title: 'What you led', sub: 'Opens beside the dashboard' }] };
     if (ctx.team) return { where: 'your Team review', mark: null, cards: [{ type: 'link', label: 'Take me to my Team review', source: 'Your team', href: ctx.team.url ?? null, panel: null, arg: null, mark: null, title: 'Team review', sub: 'In your AI check-in', ai: true }] };
     if (ctx.bu_status || ctx.bg_status) return { where: 'the card on the right', mark: 'stand', cards: [] };
     return { where: 'your leader view, once results are released to you', mark: null, cards: [] };
   }
   if (ctx.mode === 'running' && ctx.standing) {
-    if (ctx.own_view) return { where: 'the card on the right, switched to Own', mark: 'own', cards: hist };
+    if (ctx.own_view) return { where: ctx.one_page ? 'Where you stand, under See all' : 'the card on the right, switched to Own', mark: 'own', cards: hist };
     return { where: 'Where you stand, on the right', mark: 'stand', cards: hist };
   }
   if (last.own) return { where: `your ${last.name || "last cycle's"} results card`, mark: 'res', cards: hist };
@@ -154,7 +158,7 @@ export function askWhereResults(ctx: AskCtx, team = false): { where: string; mar
 
 const resultSay = (where: string, mark: string | null): string => `I don't read results out here. They're in ${where}${mark ? ", and I've marked it" : ''}.`;
 
-/** `_ask_system` (38862-38900): the model's prompt. `today` is an ISO date (MYT). */
+/** `_ask_system`: the model's prompt. `today` is an ISO date (MYT). */
 export function askSystem(facts: readonly string[], links: Readonly<Record<string, { label: string }>>, guide: readonly GuideEntry[], today: string): string {
   const parts = [
     "You are Ask OneHR, the guide in the left panel of the personal dashboard of OneHR, Example Group's people platform. You help the person find their way: what is waiting on them and where to do it, where something is on their dashboard, which panel to open, which view of their AI check-in to go to. You take them there with a link.",

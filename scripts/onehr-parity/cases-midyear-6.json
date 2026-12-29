@@ -1,5 +1,5 @@
 {
- "comment":"Mid-Year slice 6 (outbox) inputs, synthetic only; expected values: fixtures/midyear-6-cc994df2.json",
+ "comment":"Mid-Year slice 6 (outbox) inputs, synthetic only; expected values: fixtures/midyear-6-1be8eeee.json",
  "defaults":{"world":{"settings":{},"cycles":[{"id":5,"name":"2026 Mid-Year"},{"id":4,"name":"2026 Year-End"}],"activeCycle":5,"users":[],"outbox":[],"templates":[],"copies":[],"targets":[],"results":[],"sessions":[],"tcAssignments":[],"tcAssessments":[],"tcScores":[],"notifyEmails":[],"optouts":[],"fail":{},"mail":true,"dropKinds":[],"skipped":[],"items":{},"cc":{},"locked":[],"out":{"pm":[],"competency":[]},"bu":{},"released":[]}},
  "cases":[
   {"id":"rules-default","kind":"waveRules","guards":["wave.default"]},
@@ -174,6 +174,24 @@
   {"id":"tpl-renamed-edited","kind":"tplWords","guards":["tpl.renamed"],"key":"redo_notice","world":{"templates":[{"id":1,"email":"redo_notice","usual":1,"words":{"instruction":"Open OneHR, fill in the new item and submit it. Everything else you have already entered or submitted stays as it is. Thanks.","button":"Go to OneHR"}}]}},
   {"id":"tpl-renamed-other-field","kind":"tplWords","guards":["tpl.renamed"],"key":"redo_notice","world":{"templates":[{"id":1,"email":"redo_notice","usual":1,"words":{"heading":"Open OneHR","button":"Open OneHR, fill in the new item and submit it. Everything else you have already entered or submitted stays as it is."}}]}},
   {"id":"tpl-renamed-not-the-default","kind":"tplWords","guards":["tpl.renamed"],"key":"reminder","world":{"templates":[{"id":1,"email":"reminder","usual":1,"words":{"button":"Open OneHR","heading":"OneHR is back"}}]}},
-  {"id":"tpl-renamed-own","kind":"tplWords","guards":["tpl.renamed"],"key":"own:1","world":{"templates":[{"id":1,"email":"own:1","usual":1,"words":{"button":"Open OneHR"}}]}}
+  {"id":"tpl-renamed-own","kind":"tplWords","guards":["tpl.renamed"],"key":"own:1","world":{"templates":[{"id":1,"email":"own:1","usual":1,"words":{"button":"Open OneHR"}}]}},
+  {"id":"rc-route-lms-interest","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-announce-7-a"}]},"row":1},
+  {"id":"rc-route-lms-interest-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-announce-7-a"}],"dropKinds":["lms"]},"row":1},
+  {"id":"rc-route-lms-acreq","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-acreq-7-a"}]},"row":1},
+  {"id":"rc-route-lms-acreq-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-acreq-7-a"}],"dropKinds":["lms"]},"row":1},
+  {"id":"rc-route-lms-prework","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-pw-7-a"}]},"row":1},
+  {"id":"rc-route-lms-prework-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-pw-7-a"}],"dropKinds":["lms"]},"row":1},
+  {"id":"rc-route-lms-other","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1,"batch":"lms-other-7"}],"dropKinds":["lms"]},"row":1},
+  {"id":"rc-route-lms-nobatch","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"lms","user_id":1}],"dropKinds":["lms"]},"row":1},
+  {"id":"rc-route-csf_sign_remind","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_sign_remind","user_id":1}]},"row":1},
+  {"id":"rc-route-csf_sign_remind-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_sign_remind","user_id":1}],"dropKinds":["csf_sign_remind"]},"row":1},
+  {"id":"rc-route-csf_sign_progress","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_sign_progress","user_id":1}]},"row":1},
+  {"id":"rc-route-csf_sign_progress-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_sign_progress","user_id":1}],"dropKinds":["csf_sign_progress"]},"row":1},
+  {"id":"rc-route-idp27_ck_open","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"idp27_ck_open","user_id":1}]},"row":1},
+  {"id":"rc-route-idp27_ck_open-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"idp27_ck_open","user_id":1}],"dropKinds":["idp27_ck_open"]},"row":1},
+  {"id":"rc-route-idp27_ck_missed","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"idp27_ck_missed","user_id":1}]},"row":1},
+  {"id":"rc-route-idp27_ck_missed-drop","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"idp27_ck_missed","user_id":1}],"dropKinds":["idp27_ck_missed"]},"row":1},
+  {"id":"rc-route-csf_sign_remind-optout-is-its-own-check","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_sign_remind","user_id":1}],"optouts":[{"user":1,"kind":"leader_progress"}]},"row":1},
+  {"id":"rc-lp-csf_commit_ready-signed-since","kind":"recheck","guards":["rc.route"],"world":{"outbox":[{"id":1,"kind":"csf_commit_ready","user_id":1}],"dropKinds":["csf_commit_ready"]},"row":1}
  ]
 }

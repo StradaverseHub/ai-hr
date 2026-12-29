@@ -7,7 +7,7 @@ import { helpAnswers, helpOnewayFirst, type HelpFacts, type HelpUser } from '../
 
 const dir = join(__dirname, '..', 'scripts', 'onehr-parity');
 const cases = JSON.parse(readFileSync(join(dir, 'cases-midyear-7b.json'), 'utf8'));
-const fixture = JSON.parse(readFileSync(join(dir, 'fixtures', 'midyear-7b-cc994df2.json'), 'utf8'));
+const fixture = JSON.parse(readFileSync(join(dir, 'fixtures', 'midyear-7b-05db05ec.json'), 'utf8'));
 const expectedOf = new Map<string, unknown>(fixture.results.map((r: { id: string; expected: unknown }) => [r.id, r.expected]));
 
 function run(c: { id: string; ep: string; view?: string; stage?: string; kind?: string; world?: object; user?: object }) {
@@ -16,7 +16,7 @@ function run(c: { id: string; ep: string; view?: string; stage?: string; kind?: 
   return c.kind === 'oneway' ? helpOnewayFirst(f) : helpAnswers(f, u, c.ep, c.view ?? '', c.stage ?? '');
 }
 
-describe('Help quick answers equal OneHR at cc994df2', () => {
+describe('Help quick answers equal OneHR at 05db05ec', () => {
   it('has every case in the fixture', () => {
     expect(cases.cases.length).toBe(fixture.results.length);
     expect(cases.cases.length).toBeGreaterThan(100);
