@@ -116,7 +116,10 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
   const changed = order !== stored.ids && order !== read && order.some((id, i) => id !== stored.ids[i]);
   useUnsavedChangesGuard(changed && !saving, t('leaveUnsaved'));
 
-  const cancelOrder = () => { setDraft(null); setOrderError(null); };
+  // The bar goes when nothing is left to save, and its buttons with it: whoever used one is then at the heading of the list.
+  const heading = useRef<HTMLHeadingElement>(null), saveButton = useRef<HTMLButtonElement>(null);
+  const toHeading = () => heading.current?.focus({ preventScroll: true });
+  const cancelOrder = () => { setDraft(null); setOrderError(null); toHeading(); };
   const reload = () => { cancelOrder(); setSavedHere(null); redrawPageKeepingFrame(router); };
   const saveOrder = () => startSaving(async () => {
     setOrderError(null);
@@ -125,12 +128,16 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
       if (!result.ok) { setOrderError({ text: errorText(result.error), stale: result.stale }); return; }
       setSavedHere({ version: result.version, ids: order });
       setDraft(null);
+      toHeading();
       toast.success(t('orderSaved'));
       redrawPageKeepingFrame(router);
     } catch {
       setOrderError({ text: t('requestFailed'), stale: false });
     }
   });
+
+  // The button was off while it saved, and a button that is off loses the focus.
+  useEffect(() => { if (orderError && !saving) saveButton.current?.focus({ preventScroll: true }); }, [orderError, saving]);
 
   // ── Search.
   const [search, setSearch] = useState('');
@@ -175,7 +182,6 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
   const [busyRow, setBusyRow] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ row: WorkflowRow; act: 'archive' | 'delete'; uncovered: number } | null>(null);
   const [notice, setNotice] = useState<{ row: WorkflowRow; title: string; text: string } | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   const backTo = useRef<HTMLElement | null>(null);
   const act = (row: WorkflowRow, work: () => Promise<void>) => {
     if (acting) return;
@@ -197,7 +203,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
     if (!done.ok) { toast.error(errorText(done.error)); return; }
     toast.success(t(kind === 'archive' ? 'archivedDone' : kind === 'restore' ? 'restoredDone' : 'deletedDone', { name: done.value.name }));
     // The row it was asked on leaves this part of the page.
-    heading.current?.focus();
+    toHeading();
     redrawPageKeepingFrame(router);
   });
   const orderFirst = changed || saving ? t('orderFirst') : null;
@@ -208,18 +214,24 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
     ...(row.mine && row.deletable ? [{ key: 'delete', label: t('delete'), danger: true, off: orderFirst, onSelect: () => setAsking({ row, act: 'delete', uncovered: 0 }) }] : []),
   ];
   const menuId = useCallback((id: string) => `${root}more-${id}`, [root]);
-  const giveFocusBack = (id: string) => (e: Event) => { e.preventDefault(); (backTo.current ?? document.getElementById(menuId(id)))?.focus(); backTo.current = null; };
+  const giveFocusBack = (id: string) => (e: Event) => { e.preventDefault(); (backTo.current ?? document.getElementById(menuId(id)))?.focus({ preventScroll: true }); backTo.current = null; };
 
   // ── Dragging.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const nameOf = (id: unknown) => byId.get(String(id))?.name ?? '';
   const placeOf = (id: unknown) => order.indexOf(String(id)) + 1;
   const total = order.length;
+  // The drag library reports the row's own place right after it is picked up; saying that too would cut off "picked up".
+  const justPicked = useRef(false);
   const accessibility = {
     screenReaderInstructions: { draggable: t('dragHelp') },
     announcements: {
-      onDragStart: ({ active: row }: { active: { id: unknown } }) => t('picked', { name: nameOf(row.id), place: placeOf(row.id), total }),
-      onDragOver: ({ active: row, over }: { active: { id: unknown }; over: { id: unknown } | null }) => (over ? t('moved', { name: nameOf(row.id), place: placeOf(over.id), total }) : undefined),
+      onDragStart: ({ active: row }: { active: { id: unknown } }) => { justPicked.current = true; return t('picked', { name: nameOf(row.id), place: placeOf(row.id), total }); },
+      onDragOver: ({ active: row, over }: { active: { id: unknown }; over: { id: unknown } | null }) => {
+        const first = justPicked.current;
+        justPicked.current = false;
+        return over && !(first && over.id === row.id) ? t('moved', { name: nameOf(row.id), place: placeOf(over.id), total }) : undefined;
+      },
       onDragEnd: ({ active: row, over }: { active: { id: unknown }; over: { id: unknown } | null }) => t('dropped', { name: nameOf(row.id), place: placeOf(over?.id ?? row.id), total }),
       onDragCancel: ({ active: row }: { active: { id: unknown } }) => t('putBack', { name: nameOf(row.id), place: placeOf(row.id) }),
     },
@@ -252,7 +264,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
               : <p className="min-w-0 flex-1 basis-60"><strong>{t('orderChanged')}</strong> {t('orderChangedHelp')}</p>}
             <span className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="min-h-11 bg-background text-foreground" disabled={saving} onClick={cancelOrder}>{t('cancel')}</Button>
-              <Button type="button" className="min-h-11" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
+              <Button ref={saveButton} type="button" className="min-h-11" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
                 <SameSpace center show={saving ? 'saving' : orderError?.stale ? 'reload' : 'save'} options={[{ key: 'save', text: t('saveOrder') }, { key: 'saving', text: t('saving') }, { key: 'reload', text: t('reload') }]} />
               </Button>
             </span>

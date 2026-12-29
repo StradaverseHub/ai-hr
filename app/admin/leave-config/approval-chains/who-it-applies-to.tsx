@@ -12,11 +12,12 @@
  *
  * Until a company is chosen the fields stand in their place, greyed.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch, type SearchAnswer } from '@/components/paged-search';
+import { visibleHorizontalBounds } from '@/components/ui/anchored-panel';
 import { useFitToView } from '@/components/ui/fit-to-view';
 import { typeHelpCls, typeLabelCls } from '@/components/ui/section-card';
 import type { LeaveWorkflowValue, LeaveWorkflowValueKey, LeaveWorkflowValuePage } from '@/core/leave-workflow-values';
@@ -179,6 +180,22 @@ function FieldPicker({ field, searchValues, reach, ...rest }: {
   return <ValuePicker {...rest} field={field} names={reach.names} learn={reach.learn} foreign={reach.foreign} empty={t('all')} search={search} />;
 }
 
+/** The list is wider than a narrow field. Under a field at the right it moves left, so that it ends inside the page. */
+function useInsideSideways(open: boolean, panel: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    const place = () => {
+      el.style.left = '';
+      const box = el.getBoundingClientRect(), seen = visibleHorizontalBounds(el), over = Math.min(box.right - seen.right + 8, box.left - seen.left - 8);
+      if (over > 0) el.style.left = `${-over}px`;
+    };
+    place();
+    window.addEventListener('resize', place, { passive: true });
+    return () => window.removeEventListener('resize', place);
+  }, [open, panel]);
+}
+
 /**
  * Several values, as chips in a box, and the list they come from under it. The list is a page of the server's search. Choosing keeps the
  * list open; Escape, a press elsewhere or the arrow closes it, and the focus is back on the box.
@@ -201,6 +218,7 @@ function ValuePicker({ field, label, required = false, value, names, learn, fore
   const open = wanted && off === null;
   const list = usePagedSearch<LeaveWorkflowValue, LeaveWorkflowValueKey>(search, open);
   useFitToView(open, panel, list.rows.length);
+  useInsideSideways(open, panel);
   useEffect(() => {
     if (!open) return;
     document.getElementById(`${id}search`)?.focus();

@@ -40,6 +40,8 @@ const barHidden = () => bar().hasAttribute('inert') && bar().classList.contains(
 const status = () => document.querySelector('p[role="status"]')!.textContent;
 /** The whole text at once, as a paste: what is asked of the server does not hang on how fast the test types. */
 const enter = (text: string) => fireEvent.change(box(), { target: { value: text } });
+/** Where the focus goes when the control that was used is gone. */
+const headingFocused = () => document.activeElement === screen.getByRole('heading', { name: W.listTitle });
 const more = async (user: ReturnType<typeof userEvent.setup>, name: string) => { await user.click(button(`${W.more}: ${name}`)); return screen.findByRole('menu', { name: `${W.more}: ${name}` }); };
 const item = (menu: HTMLElement, name: string) => within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
 const items = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((one) => one.firstElementChild!.textContent);
@@ -133,7 +135,7 @@ describe('a new order', () => {
       'Not reached: Standard Leave Approval above covers everyone.', 'Used only for Annual Leave: Standard Leave Approval above covers everyone.', 'Not reached: Standard Leave Approval above covers everyone.']);
     await user.click(button(W.cancel));
     expect(orderShown()).toEqual([RETAIL, MANAGEMENT, STANDARD, BRANCH]);
-    expect([barHidden(), box().disabled]).toEqual([true, false]);
+    expect([barHidden(), box().disabled, headingFocused()]).toEqual([true, false, true]);
     expect(actions.saveOrder).not.toHaveBeenCalled();
   });
 
@@ -155,6 +157,7 @@ describe('a new order', () => {
     await waitFor(() => expect(barHidden()).toBe(true));
     expect(actions.saveOrder.mock.calls).toEqual([[{ version: 7, ids: [RETAIL, MANAGEMENT, BRANCH, STANDARD] }]]);
     expect(toast.success).toHaveBeenCalledWith(W.orderSaved);
+    expect(headingFocused()).toBe(true);
     expect(router.replace).toHaveBeenCalledWith('/admin/leave-config/approval-chains', { scroll: false });
     expect(router.refresh).not.toHaveBeenCalled();
     // Before the page has read the list again: the saved order stands, and a second one is based on it.
@@ -191,6 +194,7 @@ describe('a new order', () => {
     await drop(BRANCH, RETAIL);
     await user.click(button(W.saveOrder));
     await waitFor(() => expect(within(bar()).getByRole('alert').textContent).toBe(W.requestFailed));
+    await waitFor(() => expect(document.activeElement).toBe(button(W.saveOrder)));
     expect(orderShown()[0]).toBe(BRANCH);
     await user.click(button(W.saveOrder));
     await waitFor(() => expect(barHidden()).toBe(true));
@@ -218,7 +222,9 @@ describe('a new order', () => {
     expect(screenReaderInstructions!.draggable).toBe(W.dragHelp);
     const [moved, over] = [{ id: STANDARD }, { id: RETAIL }];
     expect(announcements!.onDragStart({ active: moved } as never)).toBe('Standard Leave Approval picked up, place 3 of 4.');
+    expect(announcements!.onDragOver({ active: moved, over: moved } as never), 'its own place would cut off the words before').toBeUndefined();
     expect(announcements!.onDragOver({ active: moved, over } as never)).toBe('Standard Leave Approval, place 1 of 4.');
+    expect(announcements!.onDragOver({ active: moved, over: moved } as never)).toBe('Standard Leave Approval, place 3 of 4.');
     expect(announcements!.onDragEnd({ active: moved, over } as never)).toBe('Standard Leave Approval put down at place 1 of 4. Save Order to keep it.');
     expect(announcements!.onDragCancel({ active: moved, over } as never)).toBe('Standard Leave Approval put back at place 3.');
     const leave = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -346,6 +352,7 @@ describe('Archive, Restore and Delete', () => {
     await user.click(item(await more(user, 'Standard Leave Approval'), W.archive));
     await user.click(button(W.archive, await screen.findByRole('alertdialog')));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Standard Leave Approval archived.'));
+    expect(headingFocused()).toBe(true);
     expect(actions.archive.mock.calls).toEqual([[STANDARD]]);
     expect(router.replace).toHaveBeenCalledTimes(1);
     reread([ROWS[0], ROWS[1], { ...ROWS[3], behind: [] }, ROWS[4], { ...ROWS[2], active: false, reach: null }], 8);

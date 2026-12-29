@@ -4,6 +4,7 @@
  * that answer as the services do (core/leave-workflow-values.ts). A test file that uses it must mock `next/navigation`. Used by a rendered
  * test in a real browser too, so it does not import @testing-library/user-event. All names are invented.
  */
+import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import type { OrderedWorkflowForm } from '../../app/admin/leave-config/approval-chains/template-form';
 import type { LeaveWorkflowValue, LeaveWorkflowValuePage } from '../../core/leave-workflow-values';
@@ -38,7 +39,7 @@ const used = (o: { allCompanies: boolean; companyIds: readonly string[] }) => [o
 
 export function mountWorkflowForm(o: {
   id?: string | null; code?: string; name?: string; reach?: Partial<OrderedWorkflowForm['reach']>; names?: OrderedWorkflowForm['names']; everyCompany?: boolean; checkFirst?: boolean;
-  save?: OrderedWorkflowForm['save']; locale?: Locale; affected?: string; copyBanner?: string; frame?: (form: React.ReactNode) => React.ReactNode;
+  save?: OrderedWorkflowForm['save']; locale?: Locale; affected?: string; copyBanner?: string; frame?: (form: ReactNode) => ReactNode;
 } = {}) {
   const locale = o.locale ?? 'en', messages = CATALOGUES[locale], w = messages.leaveApprovalTemplates.workflows.form;
   const reach = { allCompanies: false, companyIds: [], eligibility: {} as LeaveWorkflowEligibility, ...o.reach };
