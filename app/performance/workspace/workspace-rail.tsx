@@ -22,7 +22,7 @@ export function WorkspaceRail({children,label,fill,count,beside,foot}:{children:
  },[]);
  const trigger=<Dialog.Trigger className="flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] border border-border bg-card px-3 text-sm font-semibold text-primary lg:hidden"><span aria-hidden="true">☰</span>{label}{!!count&&<span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[max(10px,0.6875rem)] tabular-nums leading-5 text-primary-foreground">{count}</span>}</Dialog.Trigger>;
  return <>
-  <aside className={`${fill?'h-full min-h-0':'sticky top-4 max-h-[75vh]'} hidden min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card lg:flex`}><div className="min-h-0 flex-1 overflow-y-auto">{children}</div>{foot&&<div className="border-t border-border p-3">{foot}</div>}</aside>
+  <aside className={`${fill?'h-full min-h-0':'sticky top-4 h-[max(420px,calc(100dvh-16.75rem))]'} hidden min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card lg:flex`}><div className="min-h-0 flex-1 overflow-y-auto">{children}</div>{foot&&<div className="border-t border-border p-3">{foot}</div>}</aside>
   <Dialog.Root open={open} onOpenChange={setOpen}>
    {slot?createPortal(trigger,slot):trigger}
    <Dialog.Portal>

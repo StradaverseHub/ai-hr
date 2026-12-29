@@ -77,3 +77,13 @@ describe('the record tools at the foot of the left list', () => {
     reachable(within(list()).getByRole('link', { name: 'Record' }));
   });
 });
+describe('the way back', () => {
+  it('is one round button named Dashboard', async () => {
+    await draw(PerformanceWorkspaceScreen({ s, query: { view: 'mine', module: 'tm', feedback: 'f1' } }));
+    const back = screen.getByRole('link', { name: messages.onehr.workspace.dashboard });
+    expect(back.getAttribute('href')).toBe('/');
+    expect(back.className).toContain('rounded-full');
+    expect(back.className).toContain('size-9');
+    expect(back.textContent).toBe('←');
+  });
+});

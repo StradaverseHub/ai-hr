@@ -34,7 +34,8 @@ function Row({ row, here, person, ...move }: Move & { row: QueueRow; here: boole
   );
 }
 
-function Bar({ queue }: { queue: JourneyQueue }) {
+/** The coloured progress marks and their legend, for every left list. */
+export function Bar({ queue }: { queue: Pick<JourneyQueue, 'toDo' | 'waiting' | 'later' | 'done' | 'turnKey' | 'segs' | 'on'> }) {
   const keys = [
     { n: queue.toDo, label: queue.turnKey ?? FRAME_TEXT.toDoKey, tone: TONE.turn },
     { n: queue.waiting?.length ?? 0, label: FRAME_TEXT.waitingKey, tone: TONE.waiting },

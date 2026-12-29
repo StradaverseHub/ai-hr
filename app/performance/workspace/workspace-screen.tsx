@@ -119,6 +119,6 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
    </div>}
   </>}
   {personalRecord&&<RecordDrawer title={t('workspace.record')} closeLabel={t('personalRecord.close')} returnTo={href({stage:module},selected)}><PersonalRecord v={personalRecord} tab={query.recordTab} baseHref={href({stage:'record'},selected)}/></RecordDrawer>}
-  {own?<Link href="/" title={t('workspace.dashboard')} aria-label={t('workspace.dashboard')} className="fixed bottom-2.5 left-2.5 z-20 inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-sm"><span aria-hidden="true">←</span></Link>:<Link href="/" className="fixed bottom-5 left-5 z-20 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm shadow-sm"><span aria-hidden="true">←</span>{t('workspace.dashboard')}</Link>}
+  <Link href="/" title={t('workspace.dashboard')} aria-label={t('workspace.dashboard')} className="fixed bottom-2.5 left-2.5 z-20 inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-sm"><span aria-hidden="true">←</span></Link>
  </div></JourneyProgressProvider>;
 }
