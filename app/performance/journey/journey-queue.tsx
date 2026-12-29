@@ -65,7 +65,7 @@ export function JourneyQueuePanel({ title, queue, onGo, switcher }: { title: str
       {switcher}
       <div>
         <p className={kicker}>{FRAME_TEXT.onScreen}</p>
-        <div className="flex flex-col gap-2.5 rounded-[10px] bg-primary/10 p-2.5">
+        <div className="flex flex-col gap-2.5 rounded-[10px] bg-accent p-2.5">
           <span className="flex min-w-0 flex-col">
             <span title={queue.on.name} className="text-sm font-semibold leading-[1.3] text-primary [overflow-wrap:anywhere]">{queue.on.name}</span>
             <span className="text-[max(10px,0.71875rem)] text-muted-foreground">{queue.on.line}</span>
