@@ -9353,6 +9353,13 @@
       "when": 1795495010910,
       "tag": "10910_leave_entitlement_type",
       "breakpoints": true
+    },
+    {
+      "idx": 14320,
+      "version": "7",
+      "when": 1795495010920,
+      "tag": "10920_leave_approval_levels_together",
+      "breakpoints": true
     }
   ]
 }

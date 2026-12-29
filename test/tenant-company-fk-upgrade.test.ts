@@ -620,6 +620,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14290,version:'7',when:1795495010890,tag:'10890_attendance_payroll_deduction',breakpoints:true},
  // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
  {idx:14310,version:'7',when:1795495010910,tag:'10910_leave_entitlement_type',breakpoints:true},
+ // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
+ {idx:14320,version:'7',when:1795495010920,tag:'10920_leave_approval_levels_together',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2270,6 +2272,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_superior_kinds()',app:false},
    {fn:'app.leave_superiors(uuid[])',app:true},
    {fn:'app.leave_superior_reach(uuid[],uuid)',app:false},
+   // 10920 (board bf9cab9e stage 2): whose turn it is, asked by the application with its own rights.
+   {fn:'app.leave_open_steps(uuid)',app:true},
+   {fn:'app.leave_cancellation_open_steps(uuid)',app:true},
    // 10870 (board 4ba2e127): the names shown on the leave form; the function itself decides who is answered.
    {fn:'app.leave_submission_approvers(uuid,uuid[])',app:true},
    // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.

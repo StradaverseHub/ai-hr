@@ -45,6 +45,18 @@ Basic Information has one Approval Workflow field under Approval. Select it, sea
 
 Per-date approval is below the field and works as before.
 
+## Several approvers in one approval level
+
+In [Approval workflow](/admin/leave-config/approval-chains), each level has an Approval Mode and, below its approver sources, the Sequential Approval box.
+
+- **Any One Approver.** One approval is enough. With Sequential Approval ticked, the sources are asked one by one in the order shown, and one person of each source approves.
+- **Everyone Needs to Approve, box not ticked.** Everyone in the level is asked at once and can approve in any order. The request moves on when all have approved.
+- **Everyone Needs to Approve, box ticked.** The approvers are asked one after another, in the order shown. The next one is asked when the one before has approved.
+
+One rejection ends the request, also when others in the level have already approved. The others are no longer asked. A person who appears more than once in a level decides once. Somebody who stands in for one approver decides for that approver only; if they are also an approver themselves, they decide twice, once for each.
+
+A workflow saved earlier with Everyone Needs to Approve keeps asking one after another, and the box is ticked when you open it. Untick it and save to ask everyone at once. The change applies to new applications; those already submitted keep the way they were sent. Editing an application starts its approval again from the first level.
+
 ## Leave Policy
 
 The Leave Policy step says how a leave type works: its leave cycle, earning method, entitlement rounding, the balance it deducts from, negative balance and unpaid leave (UPL). One Save, at the bottom, saves every change on the page. The small "i" beside a setting explains it further.
@@ -99,7 +111,7 @@ Recent Generation Records, below the steps, keeps every run with who made it, it
 
 Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. The form shows Approval Flow, below the dates: the approvers of that application, by the workflow set for the leave type. Under Request on Behalf it shows the chosen employee's approvers, not yours. If it says a level is skipped, nobody is recorded for that level: add the employee's Direct Superior, or the head of the department, in their records. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
 
-[Application Status](/leave/application-status), under Leave › HR, shows where every leave application stands and who it is waiting for. It opens on the applications waiting for approval, oldest first. The four boxes at the top count what is waiting, not started, in progress, and waiting for a cancellation decision; select one to list only those. Search by name or employee code, or filter by department, leave type, current approver, status and dates, then choose Apply. The current approver filter finds everything one person, or one role such as HR, still has to decide. View Details opens one application beside the list, with each approval level, who decided it and when. The screen is for viewing only: decide an application in [Approvals](/approvals), or for an absent approver on Leave › HR › Approve on Behalf. It lists only the employees of the companies you look after. Employees follow their own applications on Leave › Mine › Approval Status, which is a different screen.
+[Application Status](/leave/application-status), under Leave › HR, shows where every leave application stands and who it is waiting for. It opens on the applications waiting for approval, oldest first. The four boxes at the top count what is waiting, not started, in progress, and waiting for a cancellation decision; select one to list only those. Search by name or employee code, or filter by department, leave type, current approver, status and dates, then choose Apply. The current approver filter finds everything one person, or one role such as HR, still has to decide. View Details opens one application beside the list, with each approval level, who decided it and when. A level that asks everyone at once shows each of its approvers with their own answer. The screen is for viewing only: decide an application in [Approvals](/approvals), or for an absent approver on Leave › HR › Approve on Behalf. It lists only the employees of the companies you look after. Employees follow their own applications on Leave › Mine › Approval Status, which is a different screen.
 
 Use [Leave Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. The page lists the adjustments of the last 12 months: narrow them by company, leave type, adjustment type, date or employee. View Details shows one adjustment and each employee's balance before and after it. Reverse takes an adjustment back for every employee it changed. It is refused when the adjustment also covers employees outside your access; an administrator of every company can reverse it. [View History](/admin/leave-config/adjustments/history) has every adjustment, older ones included.
 

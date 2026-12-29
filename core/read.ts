@@ -157,6 +157,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 // renderer is a pure client-safe module and this read builds its input from the locals behind each figure.
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
+import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
@@ -2660,6 +2661,21 @@ export async function employeeAssignmentOverviewTx(
     });
 }
 
+type ListedStep = LeaveStepState & { kind: string };
+const listedStepsSql = (from: SQL) => sql<ListedStep[] | null>`(select jsonb_agg(jsonb_build_object('stepIndex', s.step_index, 'status', s.status, 'kind', s.approver_kind,
+  'levelIndex', s.level_index, 'openTogether', s.open_together) order by s.step_index) from ${from})`;
+/** The approval steps of a listed request, and of a listed cancellation, as one value of its row. */
+const REQUEST_STEPS = listedStepsSql(sql`leave_approval_step s where s.leave_request_id = leave_request.id`);
+const CANCELLATION_STEPS = listedStepsSql(sql`leave_cancellation_step s where s.cancellation_request_id = leave_cancellation_request.id`);
+/** Where a listed request stands (bf9cab9e: lib/leave-open-steps.ts decides which steps are open). `currentStepKind` and
+ *  `currentStepIndex` are the first open step, null when no step is pending; `openStepKinds` are the kinds of all of them;
+ *  `openLevel` is how far a level that asks everybody at once has got, null for a step that is asked alone. */
+function withOpenSteps<T extends { approvalSteps: ListedStep[] | null }>({ approvalSteps, ...row }: T) {
+  const steps = approvalSteps ?? [], open = openLeaveSteps(steps), first = open.at(0);
+  return { ...row, stepCount: steps.length, currentStepKind: first?.kind ?? null, currentStepIndex: first?.stepIndex ?? null,
+    openStepKinds: [...new Set(open.map((step) => step.kind))], openLevel: openLevelProgress(steps) };
+}
+
 /**
  * Shared leave-request history projection — used by BOTH the flat `listLeaveRequests` (approvals inbox,
  * the /leave non-admin self-view) AND the paginated/filtered `listLeaveRequestsPage` (the /leave admin
@@ -2714,8 +2730,8 @@ const leaveRequestSelection = {
   confinementDate: leaveRequest.confinementDate,
   maternityReason: sql<string | null>`(select (e.payload #>> '{maternityAllowance,reason}') from domain_event e where e.aggregate_id = leave_request.id and e.event_type = 'leave-request.submitted' order by e.sequence desc limit 1)`,
   hasDocument: sql<boolean>`exists (select 1 from leave_request_attachment lra where lra.leave_request_id = leave_request.id)`,
-  currentStepKind: sql<string | null>`(select approver_kind from leave_approval_step s where s.leave_request_id = leave_request.id and s.status = 'pending' order by s.step_index limit 1)`,
-  currentStepIndex: sql<number | null>`(select step_index from leave_approval_step s where s.leave_request_id = leave_request.id and s.status = 'pending' order by s.step_index limit 1)`,
+  // Where it stands: withOpenSteps turns this into the current step, the number of steps and the open level.
+  approvalSteps: REQUEST_STEPS,
   // WHO the request is currently sitting with (feedback 567333b7). The panel could say "Pending" but not
   // with whom, so an employee had no way to know who to chase.
   //
@@ -2730,21 +2746,19 @@ const leaveRequestSelection = {
   // Reads the SAME edge reportingLinesFor uses (administrative, still open) rather than inventing a second
   // notion of "manager" that could drift from the one the rest of the app shows.
   currentApproverName: sql<string | null>`(
-    select mp.full_name from leave_approval_step s
+    select mp.full_name from app.leave_open_steps(leave_request.id) s
     join reporting_line rl on rl.subordinate_employment_id = leave_request.employment_id
       and rl.line_type = 'administrative' and rl.valid_to is null
     join employment me on me.id = rl.manager_employment_id
     join person mp on mp.id = me.person_id
-    where s.leave_request_id = leave_request.id and s.status = 'pending'
-      and s.approver_kind = 'direct_manager'
+    where s.approver_kind = 'direct_manager'
     order by s.step_index limit 1)`,
   currentApproverPersonId: sql<string | null>`(
-    select me.person_id from leave_approval_step s
+    select me.person_id from app.leave_open_steps(leave_request.id) s
     join reporting_line rl on rl.subordinate_employment_id = leave_request.employment_id
       and rl.line_type = 'administrative' and rl.valid_to is null
     join employment me on me.id = rl.manager_employment_id
-    where s.leave_request_id = leave_request.id and s.status = 'pending'
-      and s.approver_kind = 'direct_manager'
+    where s.approver_kind = 'direct_manager'
     order by s.step_index limit 1)`,
   // Approval Information (feedback 0773bda9): the final decider's employment id + name, so the admin
   // history table can show "Approved by" and the advanced filter can narrow by approver. NULL until a
@@ -2761,7 +2775,6 @@ const leaveRequestSelection = {
   // "Final Approval Date" column. Stamped alongside decided_by, so a row that has a decider has a date;
   // NULL while pending. In the SHARED projection so the flat and paginated reads agree.
   decidedAt: leaveRequest.decidedAt,
-  stepCount: sql<number>`(select count(*)::int from leave_approval_step s where s.leave_request_id = leave_request.id)`,
   // R23 (2F-3): the applicant's current balance for THIS leave type — the key context an approver
   // needs ("do they have the days?"). Ledger sum (accrual + − debit −).
   // r80: no table RENDERS this any more — the reporter asked for the "13.5d left" sub-line under the
@@ -2867,7 +2880,7 @@ export function listLeaveRequests(
     // R51 (baf56348): keep delegation-routed rows whose subject sits OUTSIDE the delegation's org coverage
     // out of the approver-facing list (row visibility itself is unchanged — see filterDelegationOrgScopeTx).
     const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return resolveLeaveWorkingDates(tx, scoped);
+    return resolveLeaveWorkingDates(tx, scoped.map(withOpenSteps));
   });
 }
 
@@ -2961,11 +2974,11 @@ function leaveRequestPageWhere(p: LeaveRequestPageFilter) {
     validStatuses.length ? inArray(leaveRequest.status, validStatuses) : undefined,
     // Approval Information — "Approved by" is the stored final decider (exact match on a named person).
     p.approvedBy ? eq(leaveRequest.decidedByEmploymentId, p.approvedBy) : undefined,
-    // "Pending with" narrows to rows whose CURRENT (first) pending approval step awaits this role. The
+    // "Pending with" narrows to rows with an OPEN approval step (app.leave_open_steps) that awaits this role. The
     // value is whitelisted against the two approver kinds; an unknown value matches nothing rather than
     // interpolating raw input. NB: only pending rows have a pending step, so this implicitly scopes to them.
     p.pendingWith && (p.pendingWith === 'direct_manager' || p.pendingWith === 'hr_admin')
-      ? sql`(select approver_kind from leave_approval_step s where s.leave_request_id = leave_request.id and s.status = 'pending' order by s.step_index limit 1) = ${p.pendingWith}`
+      ? sql`exists (select 1 from app.leave_open_steps(leave_request.id) s where s.approver_kind = ${p.pendingWith})`
       : undefined,
     // Leave-date window uses OVERLAP semantics so "July 2026" catches leave spanning a month boundary:
     // startDate <= to AND endDate >= from.
@@ -3103,7 +3116,7 @@ export async function listLeaveRequestsPageTx(tx: Tx, ctx: SessionContext, p: Le
       .leftJoin(assignment, currentAssignment)
       .leftJoin(department, eq(department.id, assignment.departmentId))
       .where(where);
-    const withDates = await resolveLeaveWorkingDates(tx, rows);
+    const withDates = await resolveLeaveWorkingDates(tx, rows.map(withOpenSteps));
     return { rows: withDates, total: Number(count) };
 }
 
@@ -3186,7 +3199,7 @@ export async function listLeaveRequestsKeysetPageTx(
     .where(where);
   const counted = (q.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
   const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
-  const rows = await resolveLeaveWorkingDates(tx, page.rows);
+  const rows = await resolveLeaveWorkingDates(tx, page.rows.map(withOpenSteps));
   return { rows, total: cappedTotal(Number(count), cap, q.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
 }
 
@@ -3308,12 +3321,9 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
         requestedDays: leaveCancellationRequest.requestedDays,
         reason: leaveCancellationRequest.reason,
         createdAt: leaveCancellationRequest.createdAt,
-        // r301 (83511d3b) — WHERE the cancellation is in its copied approval chain, the same three facts the
-        // leave-request projection carries: the current level's kind and index, and how many levels there
-        // are. stepCount 0 ⇒ a single-level chain (decided as a cancellation always was).
-        currentStepKind: sql<string | null>`(select approver_kind from leave_cancellation_step s where s.cancellation_request_id = leave_cancellation_request.id and s.status = 'pending' order by s.step_index limit 1)`,
-        currentStepIndex: sql<number | null>`(select step_index from leave_cancellation_step s where s.cancellation_request_id = leave_cancellation_request.id and s.status = 'pending' order by s.step_index limit 1)`,
-        stepCount: sql<number>`(select count(*)::int from leave_cancellation_step s where s.cancellation_request_id = leave_cancellation_request.id)`,
+        // r301 (83511d3b) — WHERE the cancellation is in its copied approval chain, the same facts the
+        // leave-request projection carries (withOpenSteps). stepCount 0 ⇒ a single-level chain (decided as a cancellation always was).
+        approvalSteps: CANCELLATION_STEPS,
       })
       .from(leaveCancellationRequest)
       .innerJoin(leaveRequest, eq(leaveRequest.id, leaveCancellationRequest.leaveRequestId))
@@ -3330,7 +3340,7 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
       .orderBy(desc(leaveCancellationRequest.createdAt));
     // R51 (baf56348): same org-coverage trim as listLeaveRequests (a cancellation is a leave pending item).
     const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return scoped.map(({ i18n, cancelDates, ...r }) => {
+    return scoped.map(withOpenSteps).map(({ i18n, cancelDates, ...r }) => {
       const cancel = (cancelDates as string[]) ?? [];
       const cancelSet = new Set(cancel);
       // The original full date span (every calendar day inclusive); remaining = original minus cancelled.
@@ -3422,8 +3432,8 @@ export type PendingCancellationProgress = {
   cancellationRequestId: string;
   requestedAt: Date;
   cancelDates: string[];
-  /** In level order. Empty for a single-level chain. */
-  levels: { stepIndex: number; status: string }[];
+  /** In level order, one for each step. Empty for a single-level chain. */
+  levels: LeaveStepState[];
 };
 
 /**
@@ -3453,6 +3463,8 @@ export function pendingCancellationProgress(
         cancellationRequestId: leaveCancellationStep.cancellationRequestId,
         stepIndex: leaveCancellationStep.stepIndex,
         status: leaveCancellationStep.status,
+        levelIndex: leaveCancellationStep.levelIndex,
+        openTogether: leaveCancellationStep.openTogether,
       })
       .from(leaveCancellationStep)
       .where(inArray(leaveCancellationStep.cancellationRequestId, ids))
@@ -3464,7 +3476,7 @@ export function pendingCancellationProgress(
         cancelDates: ((cr.cancelDates as string[]) ?? []).slice().sort(),
         levels: steps
           .filter((st) => st.cancellationRequestId === cr.id)
-          .map((st) => ({ stepIndex: st.stepIndex, status: st.status })),
+          .map((st) => ({ stepIndex: st.stepIndex, status: st.status, ...(st.openTogether ? { levelIndex: st.levelIndex, openTogether: true } : {}) })),
       });
     }
     return out;
@@ -6627,9 +6639,7 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
         parentGroupId: leaveRequest.parentGroupId,
         isEmergencyGroup: emergencyLeaveGroupOriginSql,
         hasDocument: LEAVE_REQUEST_HAS_DOCUMENT,
-        currentStepKind: sql<string | null>`(select approver_kind from leave_approval_step s where s.leave_request_id = leave_request.id and s.status = 'pending' order by s.step_index limit 1)`,
-        currentStepIndex: sql<number | null>`(select step_index from leave_approval_step s where s.leave_request_id = leave_request.id and s.status = 'pending' order by s.step_index limit 1)`,
-        stepCount: sql<number>`(select count(*)::int from leave_approval_step s where s.leave_request_id = leave_request.id)`,
+        approvalSteps: REQUEST_STEPS,
         // Edit/cancel-by-status: an open give-back already on this approved row suppresses a second cancel click.
         pendingCancellationId: sql<string | null>`(select id from leave_cancellation_request c where c.leave_request_id = leave_request.id and c.status = 'pending' order by c.created_at desc limit 1)`,
         // R5 Build #2: TRUE when this row is a SURVIVOR of a prior cancellation split (still cancellable).
@@ -6645,7 +6655,7 @@ export function leaveRequestsFor(ctx: SessionContext, employmentId: string, loca
     // Edit/cancel-by-status: resolve each approved full-day plain/split row's counted dates (the give-back
     // candidate set), calendar or roster/inclusion aware, exactly as the /leave page does — so the /me approved-cancel dialog offers
     // the same dates the service will accept.
-    const withDates = await resolveLeaveWorkingDates(tx, rows);
+    const withDates = await resolveLeaveWorkingDates(tx, rows.map(withOpenSteps));
     return withDates.map(({ i18n, ...r }) => ({ ...r, leaveType: pickName(r.leaveType, i18n, locale) }));
   });
 }

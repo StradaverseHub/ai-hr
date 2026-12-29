@@ -8,6 +8,7 @@
  *   leave      listLeaveRequests {status:'pending', requestId} · leaveRequestDateBreakdown · decideLeave (whole) or
  *              decideLeaveDates (a per-date request), with expectedStepIndex, in the receipt's transaction
  *   cancel     listPendingLeaveCancellations {requestId} · decideLeaveCancellation, expectedStepIndex, same tx
+ *              Either one in a level that asks everybody at once: callerOpenLeaveStep names the approver's own step
  *   attendance listAttendanceCorrections {status:'pending', requestId} (canDecide, workflow stage/slot) ·
  *              dayTypesForPairs (overtime) · decideAttendanceCorrection, expectedStageIndex/ParticipantSlot, same tx.
  *              OVERTIME IS AN ATTENDANCE APPLICATION: a self-overtime / Plan OT request is an attendance_correction
@@ -274,13 +275,16 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
     const [r] = await listLeaveRequests(ctx, undefined, 1, { status: 'pending', requestId: id });
     if (!r) return await outsideLeaveDetail(ctx, id, locale) ?? gone();
     const breakdown = await leaveRequestDateBreakdown(ctx, r.id);
+    // bf9cab9e: a level that asks everybody at once has several open steps, and the approver answers for their own.
+    const ownStep = r.openLevel ? await leave.callerOpenLeaveStep(ctx, { of: 'application', requestId: r.id }) : null;
+    if (r.openLevel && ownStep === null) return gone();
     return { outcome: 'found', task: {
       kind, id: r.id, subject: { name: r.employee, code: r.employeeCode ?? null }, createdAt: iso(r.appliedOn), reasonRequiredToReject: true,
       leaveType: r.leaveType, startDate: r.startDate, endDate: r.endDate, days: num(r.days), durationType: durationOf(r.durationType),
       fromTime: r.durationType === 'hourly' ? hhmm(r.fromTime) : null, toTime: r.durationType === 'hourly' ? hhmm(r.toTime) : null,
       hours: r.hours == null ? null : Number(r.hours), employeeReason: r.reason ?? null, hasDocument: !!r.hasDocument,
       dates: breakdown.map((d) => ({ date: d.leaveDate, days: num(d.days), status: dateStatusOf(d.status) })),
-      expected: { stepIndex: r.currentStepIndex ?? null },
+      expected: { stepIndex: r.openLevel ? ownStep : r.currentStepIndex ?? null },
       teamCover: await teamCover(ctx, r.employmentId, r.startDate, r.endDate),
     } };
   }
@@ -310,12 +314,14 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
   if (kind === 'leaveCancellation') {
     const [c] = await listPendingLeaveCancellations(ctx, undefined, locale, id);
     if (!c) return await outsideCancellationDetail(ctx, id, locale) ?? gone();
+    const ownStep = c.openLevel ? await leave.callerOpenLeaveStep(ctx, { of: 'cancellation', requestId: c.id }) : null;
+    if (c.openLevel && ownStep === null) return gone();
     return { outcome: 'found', task: {
       kind, id: c.id, subject: { name: c.employee, code: c.employeeCode ?? null }, createdAt: iso(c.createdAt),
       // decideLeaveCancellation records no rejection reason (the web asks none); the app does not invent one.
       reasonRequiredToReject: false,
       leaveType: c.leaveType, originalStart: c.originalStart, originalEnd: c.originalEnd, cancelDates: c.cancelDates,
-      requestedDays: num(c.requestedDays), employeeReason: c.reason ?? null, expected: { stepIndex: c.currentStepIndex ?? null },
+      requestedDays: num(c.requestedDays), employeeReason: c.reason ?? null, expected: { stepIndex: c.openLevel ? ownStep : c.currentStepIndex ?? null },
     } };
   }
   const [a] = await listAttendanceCorrections(ctx, { status: 'pending', requestId: id });

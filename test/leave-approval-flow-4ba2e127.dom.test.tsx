@@ -93,6 +93,7 @@ describe('what it says', () => {
 
   it.each([
     ['any one of several', EXAMPLES.anyOne, [['Level 1', 'Farid Osman · CHCE0103 or', 'Operations Manager', 'Nur Ainaa · CHCE0080', 'Finance Manager', 'Any one of them can approve'], ['Level 2', 'HR administrators']]],
+    ['everyone in a level at once', EXAMPLES.everyone, [['Level 1', 'Farid Osman · CHCE0103 and', 'Operations Manager', 'Nur Ainaa · CHCE0080', 'Finance Manager', 'All of them are asked at once, and every one must approve'], ['Level 2', 'HR administrators']]],
     ['somebody who cannot act', EXAMPLES.unavailable, [['Level 1', 'Farid Osman · CHCE0103', 'Operations Manager'], ['Level 2', 'This approver is not available. Contact HR.']]],
     ['HR alone', EXAMPLES.hrDecides, [['Level 1', 'HR administrators']]],
   ] as [string, LeaveApprovalFlow, string[][]][])('%s', async (_name, answer, shown) => {

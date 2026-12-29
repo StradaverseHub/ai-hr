@@ -23,6 +23,7 @@ const say = wording(messages.leaveApplicationStatus);
 const deps: StatusTextDeps = {
   t: say, tLeave: wording(messages.leave),
   either: (names) => new Intl.ListFormat('en', { type: 'disjunction' }).format(names),
+  every: (names) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names),
 };
 
 describe('what an address asks for', () => {

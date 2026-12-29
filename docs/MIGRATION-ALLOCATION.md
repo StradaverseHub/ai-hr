@@ -1,3 +1,28 @@
+# A leave level that asks everyone at once (board bf9cab9e, revision 2, stage 2), 29 December 2026
+
+Reserve `10920_leave_approval_levels_together`, journal index `14320`, timestamp `1795495010920`, SQL SHA-256
+`09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on batch 49, whose journal ends at `10890_attendance_payroll_deduction`
+(index `14290`) and `10910_leave_entitlement_type` (index `14310`). `10900` is held for another item, so that gap is expected. A lower number arriving after a higher one is applied would be
+silently skipped, so nothing below 10920 may be installed after it. It needs `10420`, `10430`, `10580` and `10830`, whose functions
+it replaces after checking that their bodies are the ones it was written from. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two nullable columns on `leave_approval_step` and on `leave_cancellation_step`: `level_index` and `open_together`. No default and no
+backfill: a step that has neither is asked one at a time, as before. Two new functions say whose turn it is,
+`app.leave_open_steps(uuid)` and `app.leave_cancellation_open_steps(uuid)`: SQL, with the caller's own rights and row security,
+EXECUTE for `ai_hr_app`. Seven functions ask them instead of finding the lowest pending step: `app.leave_request_outside_targets`,
+`app.leave_cancellation_outside_targets` (10420), `app.leave_stand_in_targets`, `app.own_leave_request_approvals` (10830),
+`app.leave_requests_waiting_outside` (10580), `app.leave_cancellations_waiting_outside` (10430) and
+`app.assistant_leave_decision_review_complete` (0622). The three readers that return new fields are dropped and created again with
+the grants they had. No policy, table grant, index or trigger changes, and no data script. `lock_timeout` is 5 seconds.
+
+The previous build never names the columns. It asks the people of a level that is asked at once one after another and approves a
+request only when no step is pending, so it cannot approve one that still waits for somebody. Evidence:
+`test/leave-approval-together-bf9cab9e-db.test.ts`; time and pages read: `test/leave-outside-approver-timing.test.ts`,
+`test/leave-stand-in-timing.test.ts` and `test/leave-approval-levels-10830-timing.test.ts`. This record carries no deployment
+authority.
+
 # Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
 
 Reserve `10910_leave_entitlement_type`, journal index `14310`, timestamp `1795495010910`, SQL SHA-256
@@ -5120,7 +5145,6 @@ when up to 1793330005424), none on 5725–5799 or when 1793330005425–179333000
 `claude/bulkjob-*` heads are already integrated under 50xx/51xx tags. If the recruitment lane is installed first this
 entry still sorts above it. The installed ledgers were not read by this session; recheck installed watermarks and peer
 claims at admission. This allocation grants no installation authority.
-
 
 # Board 4604dccc revision 4: the latest saved correction controls the SQL readers — 16 November 2026 MYT (unapplied, allocated)
 

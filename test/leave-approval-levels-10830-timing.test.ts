@@ -27,6 +27,10 @@ const parent = (i: number) => Math.floor((i - 1) / WIDTH);
 /** The places on the way up from a node, itself first, the top last. */
 const way = (i: number): number[] => (i === 0 ? [0] : [i, ...way(parent(i))]);
 const leaves = () => tree.map((_, i) => i).filter((i) => way(i).length === 5);
+const login = async (node: Node): Promise<SessionContext> => {
+  const userId = await createAppUser(b.tenantId, node.person_id, 'employee');
+  return { tenantId: b.tenantId, userId, personId: node.person_id, roles: ['employee'], entitlements: harnessSnapshot(b.tenantId) };
+};
 const uuids = (ids: string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 
 beforeAll(async () => {
@@ -45,10 +49,6 @@ beforeAll(async () => {
   for (const node of homely) node.company_id = home;
   await owner.db.execute(sql`insert into reporting_line(tenant_id,subordinate_employment_id,manager_employment_id,line_type,valid_from)
     select ${b.tenantId}::uuid,sub,mgr,'administrative',date '2024-01-01' from unnest(${uuids(tree.slice(1).map((n) => n.id))},${uuids(tree.slice(1).map((_, i) => tree[parent(i + 1)]!.id))}) as t(sub,mgr)`);
-  const login = async (node: Node): Promise<SessionContext> => {
-    const userId = await createAppUser(b.tenantId, node.person_id, 'employee');
-    return { tenantId: b.tenantId, userId, personId: node.person_id, roles: ['employee'], entitlements: harnessSnapshot(b.tenantId) };
-  };
   top = await login(tree[0]!); middle = await login(tree[1]!); standIn = await login(cover!); nobody = await login(ordinary!);
   await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: tree[0]!.id, managerEmploymentId: cover!.id, lineType: 'delegate', validFrom: '2024-01-01', reason: 'Fictional cover' });
   await owner.db.execute(sql`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,created_at)
@@ -127,5 +127,29 @@ describe('what waits for a superior', () => {
     const opened = await measure('top, one request', top, sql`select * from app.leave_requests_waiting_outside(${request!.id}::uuid,1)`);
     expect(opened.rows).toBe(1);
     expect(opened.executionMs).toBeLessThan(1_500);
+  }, 120_000);
+
+  // Board bf9cab9e, stage 2 (migration 10920): several steps of one request are open, so each request is looked at for each of them.
+  it('a level that asks three superiors at once: each request once for each of them, within the same limits', async () => {
+    const four = leaves();
+    await owner.db.execute(sql`delete from leave_approval_step where tenant_id=${b.tenantId}::uuid`);
+    await owner.db.execute(sql`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status,level_index,open_together)
+      select q.tenant_id,q.id,q.employment_id,k.n-1,k.kind,'pending',0,true from leave_request q cross join unnest(array['direct_manager','third_level_manager','fourth_level_manager']) with ordinality k(kind,n)
+      where q.status='pending' and q.employment_id=any(${uuids(four.map((i) => tree[i]!.id))})`);
+    await owner.client.unsafe('analyze leave_approval_step');
+    // The people below `place` whom its holder does not see in the ordinary way: somebody on the way up to it works in another company.
+    const unseen = (place: number) => four.filter((i) => way(i).includes(place)
+      && way(i).slice(0, way(i).indexOf(place)).some((on) => tree[on]!.company_id !== tree[place]!.company_id));
+    // The fourth of the five below the top: the third person above 125 employees, who all work across the group.
+    const third = await login(tree[4]!);
+    expect([unseen(0).length > 200, unseen(1).length, unseen(4).length > 100]).toEqual([true, 0, true]);
+    for (const [label, ctx, rows] of [['top, at once', top, unseen(0).length], ['middle, at once', middle, 0], ['third above, at once', third, unseen(4).length]] as const) {
+      const waiting = await measure(label, ctx, requests);
+      expect([label, waiting.rows, waiting.executionMs < 1_500]).toEqual([label, rows, true]);
+    }
+    const listed = await measure('top, at once, the list', top, sql`select * from app.leave_requests_waiting_outside(null::uuid,200)`);
+    expect([listed.rows, listed.executionMs < 3_000]).toEqual([200, true]);
+    const idle = await measure('nobody, at once', nobody, requests);
+    expect([idle.rows, idle.buffers < 400, idle.executionMs < 25]).toEqual([0, true, true]);
   }, 120_000);
 });

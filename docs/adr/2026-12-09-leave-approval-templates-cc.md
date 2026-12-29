@@ -145,7 +145,8 @@ sources one after another.
 Board bf9cab9e, stage 1. Leave Approval Workflow follows the attendance one: Direct Superior is one approver source with a
 level, first to fifth. This replaces D3 of the addendum of 22 December ("superiors stop at Manager's Manager"). It also
 replaces its decision 3 ("no any order") as a direction: the owner approved asking everyone at the same time as **stage 2**.
-Until stage 2 is built, decision 3 still describes what the program does, and the screen says so.
+Until stage 2 was built, decision 3 described what the program did, and the screen said so. Stage 2 is the addendum of 29
+December 2026 below.
 
 ### Decisions
 
@@ -234,3 +235,62 @@ with the approver's name, Employee ID and position.
   statement count: `test/leave-approval-flow-4ba2e127-db.test.ts`.
 - The applications Emergency Leave is split into, before and after the change: `test/leave-emergency-split-baseline-4ba2e127.test.ts`.
 - The form: `test/leave-approval-flow-4ba2e127.dom.test.tsx` and `test/leave-approval-flow-4ba2e127.browser.test.tsx`.
+
+## Addendum: asking everyone in a level at the same time (29 December 2026)
+
+Board bf9cab9e, stage 2. **This replaces decision 3 of the addendum of 22 December 2026** ("No 'All Approvers in any order' for
+leave"). Whether the approvers of a level are asked one after another is now the Sequential Approval box and nothing else, with
+either approval mode, as it is for attendance:
+
+| Approval mode | Sequential Approval | Who is asked |
+| --- | --- | --- |
+| Any One Approver | off | everyone, and the first answer decides |
+| Any One Approver | on | one source at a time, in the order shown |
+| Everyone Needs to Approve | off | everyone at once, in any order; the level closes when all have approved |
+| Everyone Needs to Approve | on | one approver at a time, in the order shown |
+
+### Decisions
+
+1. **The unticked box is what is stored.** `askTogether: true` stands beside `sequentialSources` and `mode: 'all_required'` on the
+   level. A workflow saved before has no such key, keeps asking one after another and opens with the box ticked, until HR unticks
+   it and saves (D4). With the box ticked the stored bytes are exactly those of before.
+2. **One row for each approver, as before, and two new facts on it.** `leave_approval_step` and `leave_cancellation_step` gain
+   `level_index` and `open_together` (migration 10920). Both are null on every row written before, which reads as one at a time.
+3. **One definition of the open steps.** The first pending step and, when its level is asked at once, the other pending steps of
+   that level. `openLeaveSteps` (lib/leave-open-steps.ts) for the application, `app.leave_open_steps` and
+   `app.leave_cancellation_open_steps` for the database. Deciding, waiting lists, counts, escalation, stand-ins, turn access,
+   Approve on Behalf, cancellations, the phone and every screen ask one of these; the same cases are put to all three.
+4. **One decision is one person's answer.** It closes every open step that asks that person, however often the level names them,
+   and never the step of somebody else. A person who is an approver and also stands in for another one answers for themselves
+   first and is then asked again for the other. HR closes one approver's steps, or one role's step, at a time.
+5. **One rejection ends the request at once (D3)**, whoever has already approved. The steps nobody decided stay as they were, and
+   the request is no longer waiting, so nobody is asked.
+6. **Two decisions at the same moment both count.** A decision holds the request's row before it reads the steps, as every leave
+   decision already did, so the second one sees what the first wrote. The last approval closes the level, and the final effects
+   (balance, dates, payroll, messages) run once.
+7. **A person sees the request only while an open step waits for them**, as ADR 2026-12-22-leave-approver-turn-access says. In a
+   level asked at once that is until they have decided; the others in the level do not keep it open for them.
+8. **Each open step is late on its own.** Escalation counts from when the level opened and goes to the next level, once for each
+   approver who has not answered.
+9. **Approval date by date stays for requests with a single approver.** A level that needs everyone has more than one.
+
+### Consequences
+
+- A level that needs everyone and names one person twice has two rows. Lists count rows ("1 of 3 approved"), so one approval can
+  move the count by two.
+- A release before this one reads a level asked at once as one after another: it asks the first pending row, refuses the others
+  until it is their turn, and approves the request only when no row is pending. It cannot approve a request that still waits for
+  somebody. A workflow opened and saved in such a release loses `askTogether` and asks one after another again.
+- A review an assistant prepared before the migration is prepared again: it carries a digest of the whole step row.
+- There is still no message to an approver when a leave request reaches them; the waiting lists and counts show it. A cancellation
+  request does send one, and a first level asked at once sends it to each of its approvers.
+
+### Verification
+
+- The definition, deciding in every order, two decisions at once, one person twice, stand-ins, rejection, withdrawal, edit,
+  cancellation, turn access and row security: `test/leave-approval-together-bf9cab9e-db.test.ts`.
+- Rules, words and the form: `test/leave-approval-together-bf9cab9e.test.ts`, `test/leave-approval-level-cards-fda51b37.dom.test.tsx`
+  and `test/leave-approval-levels-bf9cab9e.browser.test.tsx`.
+- The real pages in a browser, with the keyboard, at three widths in English and Tamil:
+  `test/leave-approval-together-bf9cab9e-rendered.test.ts`.
+- Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, untouched.

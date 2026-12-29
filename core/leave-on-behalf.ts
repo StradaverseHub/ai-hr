@@ -9,7 +9,7 @@
  *     someone else, active and visible to the caller under row security. The application itself is filed by the
  *     unchanged requestLeave (same checks, balance and approval chain; never auto-approved).
  *   - Approve on Behalf: the caller holds `leave.approve_on_behalf` (new; default HR Admin and Super Admin) for the
- *     application's company; the chosen approver is a named approver of the application's CURRENT step. The decision
+ *     application's company; the chosen approver is a named approver of one of the application's OPEN steps. The decision
  *     itself goes through decideLeaveOnBehalf in core/leave.ts, which writes through the one decision path.
  * Company-scoped override rows win over tenant rows, which win over the defaults in lib/payroll-permissions.ts.
  *
@@ -165,10 +165,10 @@ export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfP
 }
 
 /**
- * THE NAMED APPROVERS OF EACH PENDING REQUEST'S CURRENT STEP, as rows (leave_request_id, step_index, ord, kind,
+ * THE NAMED APPROVERS OF EACH PENDING REQUEST'S OPEN STEPS, as rows (leave_request_id, step_index, ord, kind,
  * approver_employment_id). `requests` is a SQL predicate over `lr` (leave_request) that narrows which requests are
- * resolved. The current step is the lowest-index pending step; a request without one routes to its direct manager
- * (the single-level path). Each approver of the step (the primary, ord 0, and every any-one alternate) is resolved
+ * resolved. The open steps are app.leave_open_steps' answer (migration 10920): one step, or every step of a level whose
+ * people are all asked at once; a request without one routes to its direct manager (the single-level path). Each approver of the step (the primary, ord 0, and every any-one alternate) is resolved
  * the way the decision gate resolves it: the snapshot employment for a named employee, the subject's current
  * administrative manager(s), the second to the fifth person above them through app.leave_superiors (walked once for every
  * request in the statement), and the department / business unit head through app.subject_head. Role steps (HR, payroll,
@@ -181,26 +181,26 @@ export function currentLeaveApproversSql(requests: SQL): SQL {
 
 /** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */
 const STEP_TABLES = {
-  application: { request: sql.raw('leave_request'), step: sql.raw('leave_approval_step'), key: sql.raw('leave_request_id') },
-  cancellation: { request: sql.raw('leave_cancellation_request'), step: sql.raw('leave_cancellation_step'), key: sql.raw('cancellation_request_id') },
+  application: { request: sql.raw('leave_request'), step: sql.raw('leave_approval_step'), key: sql.raw('leave_request_id'), open: sql.raw('app.leave_open_steps') },
+  cancellation: { request: sql.raw('leave_cancellation_request'), step: sql.raw('leave_cancellation_step'), key: sql.raw('cancellation_request_id'), open: sql.raw('app.leave_cancellation_open_steps') },
 } as const;
 
 /**
  * 40efe4ea — the rule above for either kind of request, so HR's Application Status and the decision screens cannot disagree
  * on who an approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that
  * row's own id.
- *   levels 'current' (default): the level the request waits at. 'waiting': every level still to come, for a progress view.
+ *   levels 'current' (default): the steps that are open now. 'waiting': every step still to come, for a progress view.
  *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.
  */
 export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; requests: SQL; levels?: 'current' | 'waiting'; roles?: boolean }): SQL {
-  const { request, step, key } = STEP_TABLES[p.of];
+  const { request, step, key, open } = STEP_TABLES[p.of];
   return sql`with req as (
       select lr.id,lr.employment_id as subject from ${request} lr where lr.status='pending' and ${p.requests}
     ), cur as (
       select r.id,r.subject,s.step_index,coalesce(s.approver_kind,'direct_manager') as kind,s.approver_employment_id as emp_id,
         case when jsonb_typeof(s.approver_alternates)='array' then s.approver_alternates else '[]'::jsonb end as alts
       from req r left join lateral (select st.step_index,st.approver_kind,st.approver_employment_id,st.approver_alternates
-        from ${step} st where st.${key}=r.id and st.status='pending' order by st.step_index${p.levels === 'waiting' ? sql`` : sql` limit 1`}) s on true
+        from ${p.levels === 'waiting' ? sql`${step} st where st.${key}=r.id and st.status='pending'` : sql`${open}(r.id) st`}) s on true
     ), ap as (
       select c.id,c.step_index,0::bigint as ord,c.kind,c.emp_id,c.subject from cur c
       union all
@@ -229,22 +229,22 @@ export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; request
 
 export type CurrentLeaveApprover = { approverEmploymentId: string; personId: string; kind: string; ord: number; stepIndex: number | null };
 
-/** The current step's named approvers of ONE request, with each approver's person (one statement). */
+/** The open steps' named approvers of ONE request, with each approver's person (one statement), in the order of the steps. */
 export async function currentLeaveApproversTx(tx: Tx, leaveRequestId: string): Promise<CurrentLeaveApprover[]> {
   const rows = await tx.execute<CurrentLeaveApprover>(sql`select a.approver_employment_id as "approverEmploymentId",e.person_id as "personId",a.kind,a.ord::int as ord,a.step_index as "stepIndex"
     from (${currentLeaveApproversSql(sql`lr.id=${leaveRequestId}::uuid`)}) a join employment e on e.id=a.approver_employment_id
-    order by a.ord,a.approver_employment_id`);
+    order by a.step_index,a.ord,a.approver_employment_id`);
   return [...rows];
 }
 
-/** The current step's approver kinds of ONE request (role kinds included), for the acting-mode label. */
-export async function currentLeaveStepKindsTx(tx: Tx, leaveRequestId: string): Promise<string[]> {
-  const rows = await tx.execute<{ kind: string }>(sql`select coalesce(s.approver_kind,'direct_manager') as kind,s.approver_alternates as alts
-    from leave_request lr left join lateral (select st.approver_kind,st.approver_alternates from leave_approval_step st
-      where st.leave_request_id=lr.id and st.status='pending' order by st.step_index limit 1) s on true
-    where lr.id=${leaveRequestId}::uuid`);
+/** The open steps' approver kinds of ONE request (role kinds included), for the acting-mode label. `steps`: only these. */
+export async function currentLeaveStepKindsTx(tx: Tx, leaveRequestId: string, steps?: readonly number[]): Promise<string[]> {
+  const rows = await tx.execute<{ kind: string; stepIndex: number | null }>(sql`select coalesce(s.approver_kind,'direct_manager') as kind,s.approver_alternates as alts,s.step_index as "stepIndex"
+    from leave_request lr left join lateral app.leave_open_steps(lr.id) s on true
+    where lr.id=${leaveRequestId}::uuid order by s.step_index`);
   const kinds = new Set<string>();
-  for (const row of rows as unknown as { kind: string; alts: unknown }[]) {
+  for (const row of rows as unknown as { kind: string; alts: unknown; stepIndex: number | null }[]) {
+    if (steps && row.stepIndex !== null && !steps.includes(row.stepIndex)) continue;
     kinds.add(row.kind);
     if (Array.isArray(row.alts)) for (const el of row.alts) {
       const kind = typeof el === 'string' ? el : (el && typeof el === 'object' ? (el as { kind?: unknown }).kind : null);
@@ -271,15 +271,16 @@ async function administersLeaveSubjectTx(tx: Tx, ctx: SessionContext, leaveReque
  *   - administrator: otherwise, an HR Admin / Super Admin deciding for the named approver (today's HR-from-Approvals);
  *   - delegate: otherwise (the only remaining authority is an approval delegation), and always in a stand-in's turn
  *     (10430), where a role held for another company or a Payroll alternate on the level is not why they may decide.
- * Approvers and kinds are read in one statement each.
+ * Approvers and kinds are read in one statement each. `steps` are the steps this decision closes: in a level that asks
+ * everybody at once, the other open steps belong to other people and say nothing about it.
  */
-export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRequestId: string): Promise<LeaveActing> {
-  const approvers = await currentLeaveApproversTx(tx, leaveRequestId);
+export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRequestId: string, steps?: readonly number[]): Promise<LeaveActing> {
+  const approvers = (await currentLeaveApproversTx(tx, leaveRequestId)).filter((a) => !steps || a.stepIndex === null || steps.includes(a.stepIndex));
   const userId = ctx.userId ?? null;
   if (ctx.personId && approvers.some((a) => a.personId === ctx.personId)) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
   if (inStandInTurn(tx)) return { mode: 'delegate', onBehalfOfEmploymentId: approvers[0]?.approverEmploymentId ?? null, userId };
   const admin = isAdminRole(ctx) && await administersLeaveSubjectTx(tx, ctx, leaveRequestId);
-  const kinds = await currentLeaveStepKindsTx(tx, leaveRequestId);
+  const kinds = await currentLeaveStepKindsTx(tx, leaveRequestId, steps);
   const roleStep = kinds.some((k) => k === 'hr_admin' || k === 'hr_manager' || k === 'custom_role');
   if ((admin && roleStep) || (!admin && kinds.includes('payroll'))) return { mode: 'assigned', onBehalfOfEmploymentId: null, userId };
   const first = approvers[0]?.approverEmploymentId ?? null;
@@ -299,6 +300,7 @@ export type LeaveOnBehalfQueueRow = {
   days: string;
   reason: string | null;
   createdAt: string;
+  /** The first open step that names the chosen approver; null for a request without steps. */
   stepIndex: number | null;
   submittedByUserId: string | null;
   /** Who filed it on the employee's behalf, when someone did. */
@@ -306,8 +308,8 @@ export type LeaveOnBehalfQueueRow = {
 };
 
 /**
- * Approve on Behalf: the pending applications, in the caller's permitted companies, whose CURRENT step names the
- * chosen approver. One statement (the approver resolution above, narrowed to the permitted companies), keyset by
+ * Approve on Behalf: the pending applications, in the caller's permitted companies, one of whose OPEN steps names the
+ * chosen approver, each once. One statement (the approver resolution above, narrowed to the permitted companies), keyset by
  * (submitted at, id), one page. `after` is the last application shown.
  */
 export async function leaveOnBehalfQueue(ctx: SessionContext, approverEmploymentId: string, after?: string | null) {
@@ -324,8 +326,8 @@ export async function leaveOnBehalfQueue(ctx: SessionContext, approverEmployment
         e.employee_code as "employeeCode",c.legal_name as company,lt.name as "leaveType",lr.start_date::text as "startDate",lr.end_date::text as "endDate",
         lr.days::text as days,lr.reason,lr.created_at::text as "createdAt",a.step_index as "stepIndex",lr.submitted_by_user_id as "submittedByUserId",
         coalesce(sp.full_name,case when lr.submitted_by_employment_id is not null and sp.id is null then ${actorDisplayNameSql(sql`lr.submitted_by_user_id`)} end) as "submittedByName"
-      from (select distinct q.leave_request_id,q.step_index from (${currentLeaveApproversSql(sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))`)}) q
-        where q.approver_employment_id=${approver.employmentId}::uuid) a
+      from (select q.leave_request_id,min(q.step_index) as step_index from (${currentLeaveApproversSql(sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))`)}) q
+        where q.approver_employment_id=${approver.employmentId}::uuid group by q.leave_request_id) a
       join leave_request lr on lr.id=a.leave_request_id
       join employment e on e.id=lr.employment_id and e.tenant_id=lr.tenant_id
       join person p on p.id=e.person_id and p.tenant_id=e.tenant_id

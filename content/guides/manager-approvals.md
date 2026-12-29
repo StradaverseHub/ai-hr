@@ -9,6 +9,8 @@ Open [Approvals](/approvals) for requests assigned to you and [Approval history]
 5. For profile changes, review the exact fields requested. Use the authorized HR route when the item is outside your responsibility.
 6. Choose an offered decision, enter the required reason and verify the resulting status.
 
+A leave request can ask several people at once. The line under the leave type then says so and counts the approvals, for example "1 of 3 approved". Your approval counts straight away, in any order, and the request leaves your list; it is approved when everyone has approved. One rejection ends it for everyone.
+
 A multi-step workflow may remain pending after your approval because another approver still needs to act. Do not describe your decision as final unless the record shows the completed state.
 
 ## Resignation decisions and retention offers

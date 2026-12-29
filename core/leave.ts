@@ -42,7 +42,7 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
-import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, superiorDepthOf } from '../lib/leave-approval-kinds';
+import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, isAskedTogether, placeApprovalSteps, superiorDepthOf, type ApprovalStepPlace } from '../lib/leave-approval-kinds';
 // bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
 import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
@@ -50,9 +50,11 @@ import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-workflow';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { decidesUnseenEmployee, inLeaveDecisionTurnTx, inStandInTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
-import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, leaveStepApproversSql, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+// bf9cab9e — whose turn it is, and which of the open steps one decision closes: the application's one definition of both.
+import { leaveStepLevels, openLeaveSteps, stepsOfOneDecision, type LeaveStepState, type OpenStepApprover } from '../lib/leave-open-steps';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
 // derives from; a fixed-approver warning that used its own rule would disagree with the profile it points at.
 import { isEmploymentEnded } from './employment-status';
@@ -5939,14 +5941,17 @@ export function applyChainDropRules(
  *
  * fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for Everyone
  * Needs to Approve, one approver) that resolves to nobody and keeps the others.
+ *
+ * bf9cab9e — `places[i]` is the level step i belongs to, and whether that level asks all its people at once.
  */
 async function resolveChainStepsTx(
   tx: Tx,
   employmentId: string,
   resolved: NonNullable<Awaited<ReturnType<typeof resolveRequestApprovalChain>>>,
-): Promise<{ levels: ResolvedChainLevel[]; facts: ChainResolutionFacts }> {
-  const facts = await resolveChainFacts(tx, employmentId, resolved.attr, resolved.decision.resolvedLevels);
-  return { levels: applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts), facts };
+): Promise<{ levels: ResolvedChainLevel[]; places: ApprovalStepPlace[]; facts: ChainResolutionFacts }> {
+  const { resolvedLevels } = resolved.decision;
+  const facts = await resolveChainFacts(tx, employmentId, resolved.attr, resolvedLevels);
+  return { levels: applyChainDropRules(expandApprovalChain(resolvedLevels), facts), places: placeApprovalSteps(resolvedLevels), facts };
 }
 
 /** r293 — what the Approval Workflow builder's PREVIEW shows: the chain a real employee's request would
@@ -6069,7 +6074,7 @@ async function previewApprovalTemplateTx(
           ...l,
           approvers: approversOf(level).map(previewed),
           mode: level.mode ?? 'any_one',
-          sequential: !!level.sequentialSources,
+          sequential: !!level.sequentialSources && !isAskedTogether(level),
           sources: approvalSourcesOf(level).map((source) => source.map(previewed)),
           steps: applyChainDropRules(expandLevelToSteps(level), facts).filter((step) => step.kept).length,
         };
@@ -6152,34 +6157,39 @@ export async function leaveSubmissionApprovalFlow(
     if (applications === null) return null;
     if (!applications.length) return { state: 'dates_needed' };
 
-    const planned: { application: SubmissionApplication; levels: SubmissionLevel[]; skipped: string[] }[] = [];
+    const planned: { application: SubmissionApplication; levels: SubmissionStep[][]; skipped: string[] }[] = [];
     for (const application of applications) { // one, or the two or three of a split Emergency Leave
       const resolved = await resolveRequestApprovalChain(tx, employmentId, application.leaveTypeId, application.days);
       if (!resolved) return null;
-      const { levels, facts } = await resolveChainStepsTx(tx, employmentId, resolved);
+      const { levels, places, facts } = await resolveChainStepsTx(tx, employmentId, resolved);
       // The gate prepareApprovalSteps applies, before the drop rule.
-      const written = requiresApprovalSteps(resolved.decision.resolvedLevels) ? levels.filter((level) => level.kept) : [];
+      const written = requiresApprovalSteps(resolved.decision.resolvedLevels)
+        ? levels.flatMap((level, i) => (level.kept ? [{ level, stepIndex: i, status: 'pending', ...places[i] }] : [])) : [];
       planned.push({
         application,
         levels: written.length
-          ? written.map((level) => approversOf(level as ApprovalLevel)
+          // bf9cab9e — the steps of a level that asks everybody at once are one level on the form.
+          ? leaveStepLevels(written).map((steps) => steps.map(({ level }) => approversOf(level as ApprovalLevel)
               .filter((approver) => approverResolves(approver, facts) === null)
-              .map((approver) => ({ kind: approver.kind, person: approverPerson(approver, facts) })))
+              .map((approver) => ({ kind: approver.kind, person: approverPerson(approver, facts) }))))
           // An application without steps is decided by the employee's superior or by HR (core/approvals.ts assertCanDecide).
           // Where nobody is recorded as the superior, HR decides it.
-          : [[facts.manager ? { kind: 'direct_manager', person: facts.manager } : { kind: 'hr_admin', person: null }]],
+          : [[[facts.manager ? { kind: 'direct_manager', person: facts.manager } : { kind: 'hr_admin', person: null }]]],
         skipped: [...new Set(levels.filter((level) => !level.kept)
           .flatMap((level) => approversOf(level as ApprovalLevel).map((approver) => approver.kind as string)))],
       });
     }
 
     const people = await leaveSubmissionApproversTx(tx, employmentId,
-      planned.flatMap((part) => part.levels.flatMap((level) => level.flatMap((approver) => approver.person ?? []))));
+      planned.flatMap((part) => part.levels.flat(2).flatMap((approver) => approver.person ?? [])));
     const parts = planned.map(({ application, levels, skipped }): LeaveSubmissionFlowPart => ({
       leaveTypeName: application.name,
       leaveTypeI18n: application.i18n,
       days: application.days,
-      levels: levels.map((level) => ({ approvers: shownApprovers(level, people) })),
+      levels: levels.map((steps) => {
+        const approvers = shownApprovers(steps, people);
+        return steps.length > 1 && approvers.length > 1 ? { approvers, everyone: true } : { approvers };
+      }),
       skipped,
     }));
     // The applications of one Emergency Leave usually have the same approvers, and are then shown once.
@@ -6188,8 +6198,8 @@ export async function leaveSubmissionApprovalFlow(
   }, { readOnlySnapshot: true });
 }
 
-/** The approvers of one level who exist for this employee, each with the employment it is (null: a role). */
-type SubmissionLevel = { kind: ApprovalApprover['kind']; person: string | null }[];
+/** The approvers of one step who exist for this employee, each with the employment it is (null: a role). */
+type SubmissionStep = { kind: ApprovalApprover['kind']; person: string | null }[];
 type SubmissionApplication = { leaveTypeId: string; name: string; i18n: Record<string, { name: string }> | null; days: number };
 
 /**
@@ -6270,18 +6280,22 @@ async function leaveSubmissionApproversTx(tx: Tx, employmentId: string, ids: str
 }
 
 /** What the form shows for one level: each person or role once. Somebody who cannot act is left out while another approver
- *  of the level can; when nobody else can, the level says that its approver is not available. */
-function shownApprovers(level: SubmissionLevel, people: ReadonlyMap<string, SubmissionApprover>): LeaveFlowApprover[] {
+ *  of their step can; when nobody else can, the level says that its approver is not available. A level has one step, or,
+ *  where everybody in it is asked at once, one step for each of them. */
+function shownApprovers(steps: readonly SubmissionStep[], people: ReadonlyMap<string, SubmissionApprover>): LeaveFlowApprover[] {
   const shown = new Map<string, LeaveFlowApprover>();
-  for (const approver of level) {
-    if (approver.person === null) {
-      shown.set(approver.kind, { type: 'role', role: approver.kind as LeaveFlowRole });
-      continue;
+  for (const step of steps) {
+    let somebody = false;
+    for (const approver of step) {
+      const found = approver.person === null ? null : people.get(approver.person);
+      if (approver.person === null) shown.set(approver.kind, { type: 'role', role: approver.kind as LeaveFlowRole });
+      else if (found?.full_name) shown.set(approver.person, { type: 'person', name: found.full_name, employeeCode: found.employee_code, position: found.position_title });
+      else continue;
+      somebody = true;
     }
-    const found = people.get(approver.person);
-    if (found?.full_name) shown.set(approver.person, { type: 'person', name: found.full_name, employeeCode: found.employee_code, position: found.position_title });
+    if (!somebody) shown.set('unavailable', { type: 'unavailable' });
   }
-  return shown.size ? [...shown.values()] : [{ type: 'unavailable' }];
+  return [...shown.values()];
 }
 
 /** Generate the approval chain for a new request whose resolved chain is multi-step (r79 0322 — the
@@ -6312,15 +6326,20 @@ async function prepareApprovalSteps(
   // chain that is one level BY CONFIGURATION collapses to the single-approver path.
   if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return { steps: [], cc };
 
-  const kept = (await resolveChainStepsTx(tx, employmentId, resolved)).levels.filter((l) => l.kept);
+  const { levels, places } = await resolveChainStepsTx(tx, employmentId, resolved);
+  const kept = levels.flatMap((level, i) => (level.kept ? [{ level, place: places[i] }] : []));
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
   // this is the single writer it is enforced in.
-  return { cc, steps: kept.map((level, stepIndex) => ({
+  return { cc, steps: kept.map(({ level, place }, stepIndex) => ({
     tenantId,
     leaveRequestId,
     subjectEmploymentId: employmentId,
     stepIndex,
+    // bf9cab9e — the level the step belongs to, and whether that level asks all its people at once. Snapshotted here like
+    // the approver, so a later change of the workflow does not touch a request that already waits.
+    levelIndex: place.levelIndex,
+    openTogether: place.openTogether,
     approverKind: level.kind,
     approverEmploymentId: level.employmentId,
     // r293 phase 4 — NULL, not [], when the level has one approver: "no alternates" and "an empty list
@@ -6536,12 +6555,101 @@ async function assertCanDecideLeaveStep(
       await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType, standing);
       return;
     } catch (e) {
-      const normalized=e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e;
-      if(!isLeaveDecisionRefusal(normalized))throw e;
+      if(!isLeaveStepRefusal(e,label))throw e;
       refusals.push(e);
     }
   }
   throw refusals[0];
+}
+
+/** Whether a step's gate refused this caller, whichever record (`label`) it was asked about; any other error is a fault. */
+function isLeaveStepRefusal(e: unknown, label: string): boolean {
+  return isLeaveDecisionRefusal(e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e);
+}
+
+/**
+ * bf9cab9e — THE OPEN STEPS THIS CALLER'S DECISION CLOSES, in order: the first is the step it is recorded under. Refuses
+ * with the gate's own words when none of the open steps is theirs to decide. Empty when no step is pending.
+ *
+ * One open step: that step, through the same gate as before and without another read. A level that asks everybody at once:
+ * every open step is put to the gate, and of those the caller may decide, `stepsOfOneDecision` (lib/leave-open-steps.ts)
+ * takes one person's. The decision, the reviewed decision of the assistant, the waiting lists and the native approver's
+ * card all ask here, so what a person is shown is what their decision closes.
+ */
+async function chooseOpenLeaveStepsTx<S extends ChainStepRow>(tx: Tx, ctx: SessionContext, p: {
+  of: 'application' | 'cancellation'; requestId: string; steps: readonly S[]; subjectEmploymentId: string; label: string;
+  taskType: LeaveDecisionTaskType;
+  /** The caller's standing for this employee, when a list has read it already for all its rows. */
+  known?: AdminStanding;
+}): Promise<S[]> {
+  const open = openLeaveSteps(p.steps);
+  const may = (step: S, known?: AdminStanding) => assertCanDecideLeaveStep(tx, ctx, p.subjectEmploymentId, step.approverKind, p.label,
+    step.approverEmploymentId, step.approverAlternates, p.taskType, known);
+  if (open.length < 2) {
+    for (const step of open) await may(step, p.known);
+    return open;
+  }
+  const standing = p.known ?? await adminStandingTx(tx, ctx, p.subjectEmploymentId);
+  const allowed: S[] = [];
+  let refused: unknown;
+  for (const step of open) {
+    try {
+      await may(step, standing);
+      allowed.push(step);
+    } catch (e) {
+      if (!isLeaveStepRefusal(e, p.label)) throw e;
+      refused ??= e;
+    }
+  }
+  if (!allowed.length) throw refused;
+  const approvers = await tx.execute<OpenStepApprover>(sql`select a.step_index as "stepIndex",a.kind,coalesce(e.person_id,a.approver_employment_id) as who
+    from (${leaveStepApproversSql({ of: p.of, requests: sql`lr.id=${p.requestId}::uuid`, roles: true })}) a left join employment e on e.id=a.approver_employment_id
+    order by a.step_index,a.ord,a.approver_employment_id`);
+  return stepsOfOneDecision({ allowed, approvers: [...approvers], me: ctx.personId ?? null, standIn: inStandInTurn(tx), administers: standing.admin });
+}
+
+/** Whether a pending request waits for the caller, for a list that only asks yes or no: through one of its open steps, or,
+ *  when it has no steps, through assertCanDecide. A refusal is a no; any other error is a fault and is thrown. */
+async function waitsForCallerTx(tx: Tx, ctx: SessionContext, open: readonly ChainStepRow[],
+  p: { employmentId: string; label: string; taskType: LeaveDecisionTaskType; standing: AdminStanding }): Promise<boolean> {
+  const { employmentId, label, taskType, standing } = p;
+  for (const step of open.length ? open : [null]) {
+    try {
+      if (step) await assertCanDecideLeaveStep(tx, ctx, employmentId, step.approverKind, label, step.approverEmploymentId, step.approverAlternates, taskType, standing);
+      else await assertCanDecide(tx, ctx, employmentId, label, scopeOf(taskType), standing);
+      return true;
+    } catch (e) {
+      if (!isLeaveStepRefusal(e, label)) throw e;
+    }
+  }
+  return false;
+}
+
+/**
+ * bf9cab9e — the step this caller's decision would be recorded under, for a level that asks everybody at once: what the
+ * phone sends back as the step its approver was shown. Null when none of the open steps is theirs to decide, when no step
+ * is pending, and for a request they cannot see. A read: it changes nothing, and the decision works it out again.
+ */
+export function callerOpenLeaveStep(ctx: SessionContext, p: { of: 'application' | 'cancellation'; requestId: string }): Promise<number | null> {
+  return withTenant(ctx, async (tx) => {
+    const cancelling = p.of === 'cancellation';
+    const [request] = cancelling
+      ? await tx.select({ employmentId: leaveCancellationRequest.employmentId, status: leaveCancellationRequest.status }).from(leaveCancellationRequest).where(eq(leaveCancellationRequest.id, p.requestId))
+      : await tx.select({ employmentId: leaveRequest.employmentId, status: leaveRequest.status }).from(leaveRequest).where(eq(leaveRequest.id, p.requestId));
+    if (request?.status !== 'pending') return null;
+    const steps: ChainStepRow[] = cancelling
+      ? await tx.select().from(leaveCancellationStep).where(eq(leaveCancellationStep.cancellationRequestId, p.requestId))
+      : await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, p.requestId));
+    const label = cancelling ? 'leave cancellation' : 'leave request';
+    try {
+      const [own] = await chooseOpenLeaveStepsTx(tx, ctx, { ...p, steps, subjectEmploymentId: request.employmentId, label,
+        taskType: cancelling ? 'leave.cancellation' : 'leave.application' });
+      return own?.stepIndex ?? null;
+    } catch (e) {
+      if (isLeaveStepRefusal(e, label)) return null;
+      throw e;
+    }
+  });
 }
 
 /** d2736b4c — who may decide a per-date request. Per-date rows exist only for one-level chains. A plain
@@ -7040,16 +7148,19 @@ async function finalizeLeaveRejection(
  * r301 (board 83511d3b) — THE STEP-ADVANCE RULE, extracted out of decideLeave so a cancellation of approved
  * leave walks the ORIGINAL request's levels by the same rule, not by a copy of it.
  *
- * Given a chain's step rows (ordered by step_index), it decides the CURRENT step — the lowest-index pending
- * one — and says what happens next. Unchanged from decideLeave's inline version:
- *   · the current step is authorised through assertCanDecideLeaveStep (the per-kind decider gate, the
- *     any-one alternates, the self-approval ban on every kind, HR admins able to clear any step so a departed
+ * Given a chain's step rows (ordered by step_index), it decides the CALLER'S OPEN step — the lowest-index pending
+ * one, or, in a level that asks everybody at once (bf9cab9e), theirs — and says what happens next:
+ *   · it is chosen and authorised through chooseOpenLeaveStepsTx and assertCanDecideLeaveStep (the per-kind decider
+ *     gate, the any-one alternates, the self-approval ban on every kind, HR admins able to clear any step so a departed
  *     approver never strands a chain) — under the caller's delegation `taskType`;
- *   · the decision is written onto that step (by the caller's writer: the two chains live in two tables);
- *   · a rejection at ANY level is terminal; an approval advances to the next pending step, and only the LAST
- *     one is final.
+ *   · the decision is written onto that step (by the caller's writer: the two chains live in two tables), and onto
+ *     every other open step that asks the same person, who decides once;
+ *   · a rejection at ANY level is terminal, whatever the others in the level have said; an approval leaves the request
+ *     pending while any step is, and only the LAST one is final.
+ * The caller holds the request row FOR UPDATE and read the steps after that, so two decisions at the same moment come
+ * here one after the other and the second sees what the first closed.
  * Returns null when there is no chain to walk (no rows, or none pending) — the caller's single-step path,
- * exactly as before. It writes nothing but the step: finalising the request is the caller's business.
+ * exactly as before. It writes nothing but the steps: finalising the request is the caller's business.
  */
 type ChainStepRow = {
   id: string;
@@ -7058,51 +7169,63 @@ type ChainStepRow = {
   approverEmploymentId: string | null;
   approverAlternates: unknown;
   status: string;
+  /** bf9cab9e — the level the step belongs to, and whether it asks everybody at once; null before migration 10920. */
+  levelIndex: number | null;
+  openTogether: boolean | null;
 };
-type ChainStepOutcome<S extends ChainStepRow> =
-  | { outcome: 'rejected'; current: S }
-  | { outcome: 'advanced'; current: S; next: S }
-  | { outcome: 'final'; current: S };
+/** What deciding a step reads of its row, for a request's steps. */
+const chainStepColumns = {
+  id: leaveApprovalStep.id, stepIndex: leaveApprovalStep.stepIndex, status: leaveApprovalStep.status, approverKind: leaveApprovalStep.approverKind,
+  approverEmploymentId: leaveApprovalStep.approverEmploymentId, approverAlternates: leaveApprovalStep.approverAlternates,
+  levelIndex: leaveApprovalStep.levelIndex, openTogether: leaveApprovalStep.openTogether,
+};
+/** `current` is the step the decision is recorded under; `closed` has it first, then the same person's other open steps. */
+type ChainStepOutcome<S extends ChainStepRow> = { current: S; closed: S[] } & (
+  | { outcome: 'rejected' | 'final' }
+  | { outcome: 'advanced'; next: S });
+/** The steps a decision closed, for its event: named only when there was more than the one the event already names. */
+const closedStepsPayload = (closed: readonly ChainStepRow[]) => (closed.length > 1 ? { steps: closed.map((step) => step.stepIndex) } : {});
 
 async function decideCurrentChainStep<S extends ChainStepRow>(
   tx: Tx,
   ctx: SessionContext,
   p: {
+    of: 'application' | 'cancellation';
+    requestId: string;
     steps: readonly S[];
     subjectEmploymentId: string;
     label: string;
     taskType: LeaveDecisionTaskType;
     decision: 'approved' | 'rejected';
-    writeStepDecision: (stepId: string) => Promise<void>;
-    /** 60c7dca0 — Approve on Behalf only: the caller's authority was already proved for THIS step (the
-     *  leave.approve_on_behalf key for the company and the named approver of the current step), so the per-kind gate
-     *  below, which asks whether the CALLER is an approver, is not asked again. Every other caller leaves it unset. */
-    authorizedOnBehalf?: boolean;
+    writeStepDecision: (steps: readonly S[]) => Promise<void>;
+    /** The step the caller saw, where they said so (assertExpectedLeaveStep). */
+    expectedStepIndex?: number | null;
+    /** 60c7dca0 — Approve on Behalf only: the open steps of the approver it is decided for. The caller's authority was
+     *  already proved for them (the leave.approve_on_behalf key for the company and the named approver of an open step),
+     *  so the per-kind gate, which asks whether the CALLER is an approver, is not asked again. Every other caller leaves
+     *  it unset. */
+    stepsOnBehalf?: readonly (number | null)[];
   },
 ): Promise<ChainStepOutcome<S> | null> {
-  const current = p.steps.find((s) => s.status === 'pending');
-  if (p.steps.length === 0 || !current) return null;
   // 6fadb036 (gap-close): dispatch to the right decider-authority for the step's kind. r293 added
   // manager_manager (a second hop up the reporting line; since bf9cab9e also the third to the fifth) and specific_employee (the one FIXED kind);
   // each kind's resolver lives in assertCanDecideLeaveStep, and the step's OWN `approverEmploymentId`
   // — the snapshot, not the template — is what a fixed step routes on.
-  if (!p.authorizedOnBehalf) {
-    await assertCanDecideLeaveStep(
-      tx,
-      ctx,
-      p.subjectEmploymentId,
-      current.approverKind,
-      p.label,
-      current.approverEmploymentId,
-      current.approverAlternates,
-      p.taskType,
-    );
+  const closed = p.stepsOnBehalf
+    ? openLeaveSteps(p.steps).filter((step) => p.stepsOnBehalf!.includes(step.stepIndex))
+    : await chooseOpenLeaveStepsTx(tx, ctx, p);
+  const [current] = closed;
+  if (!current) {
+    // Only a request without a pending step is decided as a whole by the caller: never one that still asks somebody.
+    if (openLeaveSteps(p.steps).length) throw new LeaveStaleStepError();
+    return null;
   }
-  await p.writeStepDecision(current.id);
-  if (p.decision === 'rejected') return { outcome: 'rejected', current };
-  const next = p.steps.find((s) => s.stepIndex > current.stepIndex && s.status === 'pending');
-  if (next) return { outcome: 'advanced', current, next };
-  return { outcome: 'final', current };
+  // Somebody asked twice in different roles answers for one step at a time: never for another than the one they saw.
+  if (p.expectedStepIndex != null && !closed.some((step) => step.stepIndex === p.expectedStepIndex)) throw new LeaveStaleStepError();
+  await p.writeStepDecision(closed);
+  if (p.decision === 'rejected') return { outcome: 'rejected', current, closed };
+  const [next] = openLeaveSteps(p.steps.filter((step) => !closed.includes(step)));
+  return next ? { outcome: 'advanced', current, closed, next } : { outcome: 'final', current, closed };
 }
 
 /**
@@ -7117,18 +7240,19 @@ export class LeaveStaleStepError extends Error {
   }
 }
 /**
- * The expected-step check. `expected` undefined ⇒ not checked. Otherwise it is the `stepIndex` of the lowest
- * pending step the caller saw, or null for "no pending step row" (a single-level chain). A request that is no
- * longer pending, or whose current step differs, is stale.
+ * The expected-step check. `expected` undefined ⇒ not checked. Otherwise it is the `stepIndex` of the open step the
+ * caller saw, or null for "no pending step row" (a single-level chain). A request that is no longer pending, or
+ * where that step is no longer open, is stale. In a level that asks everybody at once (bf9cab9e) somebody else's
+ * decision does not make the caller's own step stale.
  */
 function assertExpectedLeaveStep(
   status: string,
-  steps: readonly { stepIndex: number; status: string }[],
+  steps: readonly LeaveStepState[],
   expected: number | null | undefined,
 ): void {
   if (expected === undefined) return;
-  const current = [...steps].sort((a, b) => a.stepIndex - b.stepIndex).find((st) => st.status === 'pending')?.stepIndex ?? null;
-  if (status !== 'pending' || current !== expected) throw new LeaveStaleStepError();
+  const open = openLeaveSteps(steps);
+  if (status !== 'pending' || (expected === null ? open.length > 0 : !open.some((step) => step.stepIndex === expected))) throw new LeaveStaleStepError();
 }
 /**
  * A leave cohort writer (year-open, earned accrual, carry expiry) run for ONE BATCH of employees by a background
@@ -7337,38 +7461,41 @@ export async function decideLeave(
 /** One canonical effect owner for ordinary and human-reviewed decisions. Supplied rows are locked by
  * the caller in this SAME transaction; this is not an exported callback or generic effect executor. */
 async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
- p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string }, rejectReason: string | null,
+ p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string; expectedStepIndex?: number | null }, rejectReason: string | null,
  req: typeof leaveRequest.$inferSelect, steps: (typeof leaveApprovalStep.$inferSelect)[], returnEventId = false,
  /** 60c7dca0 — Approve on Behalf: the acting record of a decision whose authority decideLeaveOnBehalf already proved.
   *  Absent for every ordinary decision, whose authority is asked here as before and then labelled. */
- onBehalf?: LeaveActing) {
+ onBehalf?: { acting: LeaveActing; steps: readonly (number | null)[] }) {
     // 60c7dca0 — how this decision is being taken, recorded on the step (or the request) and on the events. Read
     // while the step is still pending (inside the writer, after its authority passed), so it labels THIS step.
-    let acting: LeaveActing | undefined = onBehalf;
+    let acting: LeaveActing | undefined = onBehalf?.acting;
     // Multi-step chain: decide the current step. r301 — the rule for WHICH step, WHO may clear it and WHAT
     // happens next lives in decideCurrentChainStep, shared with decideLeaveCancellation's copied chain, so
     // a cancellation walks its levels by this exact rule rather than a second copy of it.
     const stepOutcome = await decideCurrentChainStep(tx, ctx, {
+      of: 'application',
+      requestId: req.id,
       steps,
       subjectEmploymentId: req.employmentId,
       label: 'leave request',
       taskType: 'leave.application',
       decision: p.decision,
-      authorizedOnBehalf: onBehalf !== undefined,
-      writeStepDecision: async (stepId) => {
-        acting ??= await ordinaryLeaveActingTx(tx, ctx, req.id);
+      expectedStepIndex: p.expectedStepIndex,
+      stepsOnBehalf: onBehalf?.steps,
+      writeStepDecision: async (closed) => {
+        acting ??= await ordinaryLeaveActingTx(tx, ctx, req.id, closed.map((step) => step.stepIndex));
         await tx
           .update(leaveApprovalStep)
           .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()`,
             actingMode: acting.mode, onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId })
-          .where(eq(leaveApprovalStep.id, stepId));
+          .where(inArray(leaveApprovalStep.id, closed.map((step) => step.id)));
       },
     });
     if (stepOutcome) {
-      const { current } = stepOutcome;
+      const { current, closed } = stepOutcome;
       if (stepOutcome.outcome === 'rejected') {
         // Partial Leave Approval (0131): stamp the mandatory reject reason onto the rejected event payload.
-        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, kind: current.approverKind, rejectReason }, returnEventId, acting);
+        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, ...closedStepsPayload(closed), kind: current.approverKind, rejectReason }, returnEventId, acting);
         return { status: 'rejected' as const, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
       if (stepOutcome.outcome === 'advanced') {
@@ -7380,7 +7507,7 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
           eventType: 'leave-request.step.approved',
           actor: actorOf(ctx),
           subjectEmploymentId: req.employmentId,
-          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
+          payload: { step: current.stepIndex, ...closedStepsPayload(closed), kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
         }, { returnId: returnEventId });
         return { status: 'pending' as const, advancedTo: next.approverKind, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
@@ -7406,17 +7533,18 @@ function actingColumnsOfRequest(acting: LeaveActing | undefined) {
 
 /**
  * Board 60c7dca0 — APPROVE ON BEHALF. An HR holder of `leave.approve_on_behalf` decides the CURRENT step of a pending
- * application for its unavailable named approver, through the one decision path above (decideLeaveEffectTx →
+ * application for its unavailable named approver (bf9cab9e: in a level that asks everybody at once, that approver's steps
+ * and nobody else's), through the one decision path above (decideLeaveEffectTx →
  * decideCurrentChainStep → finalize). Human decisions still govern: this records a person's decision, named as such.
  *
  * Refused, writing nothing (typed, so each screen can say why):
  *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without a reason (both before any read);
  *   - notFound: the application is invisible, does not exist, or is in a company where the caller lacks the key
  *     (one answer, so a company the caller may not act for is not revealed);
- *   - notPending: it is no longer pending; LeaveStaleStepError: its current step is not the one the caller saw;
+ *   - notPending: it is no longer pending; LeaveStaleStepError: the step the caller saw is no longer open;
  *   - self: the caller is the employee (Super Admin included);
  *   - submitter: the caller filed it on the employee's behalf (one person may not both file and approve it);
- *   - notApprover: the named employment is not an approver of the current step;
+ *   - notApprover: the named employment is not an approver of an open step;
  *   - isApprover: the caller is that approver (decide it from Approvals as yourself).
  * The step (or the request, without steps) records acting_mode 'on_behalf', the approver it was decided for and the
  * acting user; the decision events carry the same and the note; the approver gets an information-only notice.
@@ -7474,7 +7602,8 @@ export async function decideLeaveOnBehalf(
         .orderBy(sql`(${employment.companyId}=${subject.companyId}::uuid) desc`, sql`(${employment.terminatedOn} is null) desc`, desc(employment.hiredOn), asc(employment.id)).limit(1)
       : [];
     const acting: LeaveActing = { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null, note };
-    const result = await decideLeaveEffectTx(tx, ctx, { decision: p.decision, ...(me ? { deciderEmploymentId: me.id } : {}) }, rejectReason, req, steps, false, acting);
+    const result = await decideLeaveEffectTx(tx, ctx, { decision: p.decision, expectedStepIndex: p.expectedStepIndex, ...(me ? { deciderEmploymentId: me.id } : {}) }, rejectReason, req, steps, false,
+      { acting, steps: approvers.filter((a) => a.personId === named.personId).map((a) => a.stepIndex) });
     // Information only: the approver it was decided for learns that it was, by whom and why. The employee's own
     // notices (approved / rejected) are the ordinary ones, unchanged.
     await appendEvent(tx, {
@@ -7503,11 +7632,14 @@ export async function decideLeaveOnBehalf(
 
 /** UNMOUNTED reviewed assigned-work source. IDs nominate only; canonical authority is checked
  * BEFORE private request facts or subject/row ownership. The enclosing human command owns this Tx. */
-export type ReviewedLeaveDecisionSelection = { leaveRequestId: string; currentStepId: string | null;
+export type ReviewedLeaveDecisionSelection = { leaveRequestId: string;
+ /** The step the person decides (null: a request without steps). Left out by a caller that did not choose one: the review
+  * then names the step this person's decision closes, and the decision itself must name it. */
+ currentStepId?: string | null;
  decision: 'approved' | 'rejected'; rejectReason: string | null };
 const captureLeaveDecisionContext = (ctx: SessionContext): SessionContext => ({ ...ctx,
  roles: ctx.roles?.slice(), grants: ctx.grants?.map(g => ({ ...g })) });
-export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: SessionContext, selection: {leaveRequestId:string;currentStepId:string|null}, mode:'pending'|'recorded') {
+export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: SessionContext, selection: {leaveRequestId:string;currentStepId?:string|null}, mode:'pending'|'recorded') {
  const ctx = captureLeaveDecisionContext(supplied), p = structuredClone(selection);
  await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
  await assertAssignedWorkPrincipalTx(tx, ctx);
@@ -7516,13 +7648,17 @@ export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: Sessio
   const [row] = await tx.select({ id: leaveRequest.id, employmentId: leaveRequest.employmentId, status: leaveRequest.status })
    .from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1);
   if (!row || mode==='pending' && row.status !== 'pending') throw new Error('Leave decision source unavailable');
-  const steps = await tx.select({ id: leaveApprovalStep.id, status: leaveApprovalStep.status, stepIndex: leaveApprovalStep.stepIndex, approverKind: leaveApprovalStep.approverKind, approverEmploymentId: leaveApprovalStep.approverEmploymentId, approverAlternates: leaveApprovalStep.approverAlternates }).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
-  const current = mode==='pending'?steps.find(step => step.status === 'pending'):steps.find(step=>step.id===p.currentStepId);
-  if (steps.length && !current || (current?.id ?? null) !== p.currentStepId || mode==='recorded' && current?.status==='pending') throw new Error('Leave decision source changed');
+  const steps = await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
+  // bf9cab9e — the steps a pending decision closes. It names the first of them, as pendingLeaveDecisionChoiceMetadataTx gives it.
+  const open = mode==='pending' ? openLeaveSteps(steps) : [];
+  const closing = open.length < 2 ? open : await chooseOpenLeaveStepsTx(tx, ctx, { of: 'application', requestId: row.id, steps,
+   subjectEmploymentId: row.employmentId, label: 'leave request', taskType: 'leave.application' });
+  const current = mode==='pending'?closing[0]:steps.find(step=>step.id===p.currentStepId);
+  if (steps.length && !current || p.currentStepId !== undefined && (current?.id ?? null) !== p.currentStepId || mode==='recorded' && current?.status==='pending') throw new Error('Leave decision source changed');
   if (current) await assertCanDecideLeaveStep(tx, ctx, row.employmentId, current.approverKind, 'leave request', current.approverEmploymentId, current.approverAlternates);
   else await assertCanDecide(tx, ctx, row.employmentId, 'leave request', scopeOf('leave.application'));
   const permittedSteps = await tx.select().from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
-  return { row, steps: permittedSteps };
+  return { row, steps: permittedSteps, closes: closing.map(step => step.id) };
  };
  const before = await nominate();
  await lockLeaveDependenciesTx(tx, ctx.tenantId, [before.row.employmentId]);
@@ -7534,10 +7670,12 @@ export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: Sessio
  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Leave decision source changed');
  const [subject]=await tx.execute<{personId:string;companyId:string}>(sql`select person_id as "personId",company_id as "companyId" from app.delegated_approval_subject(${req.employmentId}::uuid,'leave','leave.application')`);
  if(!subject)throw new Error('Leave decision subject unavailable');
- return {ctx,req,steps:after.steps,subject};
+ return {ctx,req,steps:after.steps,closes:after.closes,subject};
 }
 async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext, selection: ReviewedLeaveDecisionSelection) {
- const p=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,p,'pending'),{ctx,req}=owned,after={steps:owned.steps};
+ const asked=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,asked,'pending'),{ctx,req,closes}=owned,after={steps:owned.steps};
+ // The step is named here when the caller left it out, and the digest reads the same either way.
+ const p={leaveRequestId:asked.leaveRequestId,currentStepId:closes[0]??null,decision:asked.decision,rejectReason:asked.rejectReason};
  if (p.decision === 'rejected' && !p.rejectReason?.trim() || p.decision === 'approved' && p.rejectReason !== null) throw new MissingRejectReasonError();
  const [type] = await tx.select({ id: leaveType.id, name: leaveType.name, balanceSourceTypeId: leaveType.balanceSourceTypeId }).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
  if (!type) throw new Error('Leave decision type unavailable');
@@ -7545,14 +7683,14 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
  const versions = await tx.execute(sql`select q.xmin::text as request_version, t.xmin::text as type_version,
   (select jsonb_agg(jsonb_build_array(s.id,s.xmin::text) order by s.step_index,s.id) from public.leave_approval_step s where s.leave_request_id=q.id) as step_versions
   from public.leave_request q join public.leave_type t on t.id=q.leave_type_id where q.id=${req.id}::uuid`);
- const current = after.steps.find(step => step.status === 'pending');
+ const current = after.steps.find(step => step.id === p.currentStepId);
  const review = { leaveRequestId: req.id, employmentId: req.employmentId, leaveTypeId: req.leaveTypeId,
   leaveTypeName: type.name, startDate: req.startDate, endDate: req.endDate, days: req.days,
   durationType: req.durationType, hours: req.hours, fromTime: req.fromTime, toTime: req.toTime,
   applicantReason: req.reason, employeeRemark: req.employeeRemark,
   currentStepId: current?.id ?? null, stepIndex: current?.stepIndex ?? null,
   decision: p.decision, rejectReason: p.rejectReason,
-  outcome: p.decision === 'rejected' ? 'rejection_if_confirmed' as const : after.steps.some(step => step.status === 'pending' && step.stepIndex > (current?.stepIndex ?? -1)) ? 'step_decision_if_confirmed' as const : 'approval_if_native_checks_pass' as const };
+  outcome: p.decision === 'rejected' ? 'rejection_if_confirmed' as const : after.steps.some(step => step.status === 'pending' && !closes.includes(step.id)) ? 'step_decision_if_confirmed' as const : 'approval_if_native_checks_pass' as const };
  const reviewedDigest = createHash('sha256').update(JSON.stringify(['reviewed-leave-decision:v1',
   { tenantId: ctx.tenantId, userId: ctx.userId, personId: ctx.personId ?? null }, p, req, after.steps, versions, balance, review])).digest('hex');
  return { ctx, p, req, steps: after.steps, review: { ...review, reviewedDigest } };
@@ -7590,7 +7728,8 @@ export async function readReviewedLeaveDecisionReferenceTx(tx: Tx, supplied: Ses
    and d.occurred_at=coalesce(s.decided_at,q.decided_at)
    and (s.id is null or s.status=case when d.event_type='leave-request.rejected' then 'rejected'::public.leave_request_status else 'approved'::public.leave_request_status end)
    and (d.event_type not in ('leave-request.step.approved','leave-request.rejected') or s.id is null or (d.payload->>'step')::integer=s.step_index)
-   and (d.event_type<>'leave-request.approved' or s.id is null or not exists(select 1 from public.leave_approval_step later where later.leave_request_id=q.id and later.step_index>s.step_index))`);
+   and (d.event_type<>'leave-request.approved' or s.id is null or not exists(select 1 from public.leave_approval_step later where later.leave_request_id=q.id
+    and (later.status='pending' or later.step_index>s.step_index and (later.open_together and s.open_together and later.level_index=s.level_index) is not true)))`);
  if (!event) return null;
  return { leaveRequestId: p.leaveRequestId, employmentId: row.employmentId, decisionEventId: p.decisionEventId,
   decisionStepId: p.decisionStepId, stepIndex: step?.stepIndex ?? null,
@@ -8506,7 +8645,8 @@ export async function requestLeaveCancellation(
     // is a NEW row with no steps of its own: consumptionRootRequestIdTx follows its leave-request.split
     // lineage (splitFromRequestId, 3fb1a611) back to the request that was approved, which holds them.
     // An automatic approval copies nothing: there is nobody to walk.
-    type CopiedStep = { stepIndex: number; approverKind: string; approverEmploymentId: string | null; approverAlternates: unknown };
+    // bf9cab9e — the level and whether it asks everybody at once are copied too, so a cancellation asks as the leave did.
+    type CopiedStep = Pick<ChainStepRow, 'stepIndex' | 'approverKind' | 'approverEmploymentId' | 'approverAlternates' | 'levelIndex' | 'openTogether'>;
     let copiedSteps: CopiedStep[] = [];
     if (!setting.autoApprove) {
       const root = await consumptionRootRequestIdTx(tx, ctx, req.id);
@@ -8516,6 +8656,8 @@ export async function requestLeaveCancellation(
           approverKind: leaveApprovalStep.approverKind,
           approverEmploymentId: leaveApprovalStep.approverEmploymentId,
           approverAlternates: leaveApprovalStep.approverAlternates,
+          levelIndex: leaveApprovalStep.levelIndex,
+          openTogether: leaveApprovalStep.openTogether,
         })
         .from(leaveApprovalStep)
         .where(eq(leaveApprovalStep.leaveRequestId, root))
@@ -8531,12 +8673,16 @@ export async function requestLeaveCancellation(
             approverEmploymentId: s.approverEmploymentId,
             // NULL, not [], exactly as generateApprovalSteps writes it (r293 phase 4).
             approverAlternates: s.approverAlternates ?? null,
+            levelIndex: s.levelIndex,
+            openTogether: s.openTogether,
           })),
         );
       }
     }
 
-    const firstStep = copiedSteps[0];
+    // Who is asked first: one step, or (bf9cab9e) every step of a first level that asks everybody at once.
+    const [firstStep, ...askedToo] = openLeaveSteps(copiedSteps.map((s) => ({ ...s, status: 'pending' })))
+      .map((s) => ({ kind: s.approverKind, employmentId: s.approverEmploymentId, alternates: s.approverAlternates ?? null }));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'leave-cancellation-request',
@@ -8555,13 +8701,8 @@ export async function requestLeaveCancellation(
         autoApproved: setting.autoApprove,
         notify: setting.notify,
         stepCount: copiedSteps.length,
-        firstStep: firstStep
-          ? {
-              kind: firstStep.approverKind,
-              employmentId: firstStep.approverEmploymentId,
-              alternates: firstStep.approverAlternates ?? null,
-            }
-          : null,
+        firstStep: firstStep ?? null,
+        ...(askedToo.length ? { alsoAskedFirst: askedToo } : {}),
       },
     });
 
@@ -8584,7 +8725,7 @@ export async function requestLeaveCancellation(
  * Decision on a cancellation request.
  *
  * r301 (board 83511d3b) — the decision walks the cancellation's COPY of the original request's approval chain
- * (leave_cancellation_step), level by level, through decideCurrentChainStep: the same step-advance rule and the
+ * (leave_cancellation_step), level by level (bf9cab9e: all at once where the level asked so), through decideCurrentChainStep: the same step-advance rule and the
  * same per-kind decider gate decideLeave uses, under the 'leave.cancellation' delegation scope. A rejection at
  * any level is terminal and leaves the leave exactly as it was (approved); an approval advances, and only the
  * last level applies the cancellation. No steps (a single-level chain) ⇒ today's single decision: the
@@ -8638,16 +8779,19 @@ export async function decideLeaveCancellation(
       .orderBy(asc(leaveCancellationStep.stepIndex));
     assertExpectedLeaveStep(cr.status, steps, p.expectedStepIndex);
     const stepOutcome = await decideCurrentChainStep(tx, ctx, {
+      of: 'cancellation',
+      requestId: cr.id,
       steps,
       subjectEmploymentId: cr.employmentId,
       label: 'leave cancellation',
       taskType: 'leave.cancellation',
       decision: p.decision,
-      writeStepDecision: async (stepId) => {
+      expectedStepIndex: p.expectedStepIndex,
+      writeStepDecision: async (closed) => {
         await tx
           .update(leaveCancellationStep)
           .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()` })
-          .where(eq(leaveCancellationStep.id, stepId));
+          .where(inArray(leaveCancellationStep.id, closed.map((step) => step.id)));
       },
     });
     // Single-level chain: self-approval ban + manager/admin authorization — service-layer (RLS is symmetric,
@@ -8672,7 +8816,7 @@ export async function decideLeaveCancellation(
           leaveRequestId: cr.leaveRequestId,
           cancelDates: cr.cancelDates,
           // r301 — which level said no, and the type's name for the employee's notification.
-          ...(stepOutcome ? { step: stepOutcome.current.stepIndex, kind: stepOutcome.current.approverKind } : {}),
+          ...(stepOutcome ? { step: stepOutcome.current.stepIndex, ...closedStepsPayload(stepOutcome.closed), kind: stepOutcome.current.approverKind } : {}),
           leaveTypeName: await leaveTypeNameForRequest(tx, cr.leaveRequestId),
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
@@ -8691,6 +8835,7 @@ export async function decideLeaveCancellation(
         payload: {
           leaveRequestId: cr.leaveRequestId,
           step: stepOutcome.current.stepIndex,
+          ...closedStepsPayload(stepOutcome.closed),
           kind: stepOutcome.current.approverKind,
           nextKind: stepOutcome.next.approverKind,
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
@@ -14873,12 +15018,9 @@ export function actionableLeaveRequests(ctx:SessionContext,{employmentIds,reques
     ]);
     const standing=await adminStandingsTx(tx,ctx,requests.map(r=>r.request.employmentId)),result=[];
     for(const {request:req,leaveTypeName} of requests){
-      const current=steps.find(s=>s.leaveRequestId===req.id&&s.status==='pending');
-      if(steps.some(s=>s.leaveRequestId===req.id)&&!current)continue;
-      try {
-        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates,'leave.application',standing(req.employmentId));
-        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'),standing(req.employmentId));
-      }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+      const chain=steps.filter(s=>s.leaveRequestId===req.id),open=openLeaveSteps(chain);
+      if(chain.length&&!open.length)continue;
+      if(!await waitsForCallerTx(tx,ctx,open,{employmentId:req.employmentId,label:'leave request',taskType:'leave.application',standing:standing(req.employmentId)}))continue;
       const requestedDates=dates.filter(d=>d.requestId===req.id);
       result.push({requestId:req.id,employmentId:req.employmentId,leaveTypeId:req.leaveTypeId,leaveType:leaveTypeName,startDate:req.startDate,
         endDate:req.endDate,days:Number(req.days),appliedAt:req.createdAt,
@@ -14991,15 +15133,10 @@ export async function allowanceLeaveTypesTx(tx:Tx,companyId:string,includeArchiv
 }
 
 
-/** Shared canonical assignment gate for the inbox and the bounded Assistant chooser. Names or
- * private request bodies do not establish assignment; the CURRENT native step owner does. */
-async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined,standing:AdminStanding){
- if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates,'leave.application',standing);
- else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'),standing);
-}
 /** Bounded metadata-only chooser. At most1000 visible request nominations are examined and at most100
  * assigned choices returned. An unknown scan remainder REFUSES; only an additional permitted task
- * marks a truncated result. No unassigned candidate count or existence escapes the owner.
+ * marks a truncated result. No unassigned candidate count or existence escapes the owner. Names or private request
+ * bodies do not establish assignment; the open native steps do, and the step named is the one the caller's decision closes.
  * Applicant labels are selected ONLY AFTER the same native assignment check as pendingLeaveTaskMetadata. */
 export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionContext){
  await assertAssignedWorkPrincipalTx(tx,ctx);
@@ -15010,10 +15147,13 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
  const tasks:{leaveRequestId:string;currentStepId:string|null;stepIndex:number|null;applicantLabel:string|null;createdAt:Date}[]=[];if(nominations.length>1000)throw Error('Assigned choices unavailable');let truncated=false;
  const standing=await adminStandingsTx(tx,ctx,nominations.map(row=>row.employmentId));
  for(const row of nominations.slice(0,1000)){
-  const steps=await tx.select({id:leaveApprovalStep.id,status:leaveApprovalStep.status,stepIndex:leaveApprovalStep.stepIndex,kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
-   .from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
-  const current=steps.find(step=>step.status==='pending');if(steps.length&&!current)continue;
-  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+  const steps=await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
+  if(steps.length&&!openLeaveSteps(steps).length)continue;
+  let current:ChainStepRow|undefined;
+  try{
+   if(steps.length)[current]=await chooseOpenLeaveStepsTx(tx,ctx,{of:'application',requestId:row.id,steps,subjectEmploymentId:row.employmentId,label:'leave request',taskType:'leave.application',known:standing(row.employmentId)});
+   else await assertCanDecide(tx,ctx,row.employmentId,'leave request',scopeOf('leave.application'),standing(row.employmentId));
+  }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
   if(tasks.length>=100){truncated=true;break;}
   const [applicant]=await tx.execute<{name:string}>(sql`select employee as name from app.delegated_approval_subject(${row.employmentId}::uuid,'leave','leave.application')`);
   tasks.push({leaveRequestId:row.id,currentStepId:current?.id??null,stepIndex:current?.stepIndex??null,applicantLabel:applicant?.name??null,createdAt:row.createdAt});
@@ -15047,7 +15187,7 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
  return withTenant(ctx,async tx=>{
   await assertAssignedWorkPrincipalTx(tx,ctx);
   // Resolve each native subject once per bounded batch, rather than once for every
-  // pending request. These are candidates only: all live current-step/alternate and
+  // pending request. These are candidates only: all live open-step/alternate and
   // decision checks below remain unchanged, including when the queue exceeds1000.
   const source=pendingLeaveCandidateSource(ctx);
   const id=sql<string>`pending_leave.id`,createdAt=sql<Date>`pending_leave.created_at`.mapWith(leaveRequest.createdAt);
@@ -15058,8 +15198,7 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
   const result:AssignedApprovalMetadata[]=[];
   for(let offset=0;offset<candidates.length;offset+=1000){
    const batch=candidates.slice(offset,offset+1000);
-   const steps=await tx.select({requestId:leaveApprovalStep.leaveRequestId,status:leaveApprovalStep.status,
-    kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
+   const steps=await tx.select({requestId:leaveApprovalStep.leaveRequestId,...chainStepColumns})
     .from(leaveApprovalStep).where(inArray(leaveApprovalStep.leaveRequestId,batch.map(row=>row.id))).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
    const chains=new Map<string,typeof steps>();for(const step of steps){const chain=chains.get(step.requestId)??[];chain.push(step);chains.set(step.requestId,chain);}
    // Review H4: a request with no step chain is decided by assertCanDecide, whose subject lookup is made here once
@@ -15069,12 +15208,9 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
    const standing=await adminStandingsTx(tx,ctx,batch.filter(row=>!row.outside).map(row=>row.employmentId));
    for(const {outside,...row} of batch){
     if(outside){result.push(row);continue;}
-    const chain=chains.get(row.id)??[],current=chain.find(step=>step.status==='pending');if(chain.length&&!current)continue;
-    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
-    try{
-     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));
-    }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
-    result.push(row);
+    const chain=chains.get(row.id)??[],open=openLeaveSteps(chain);if(chain.length&&!open.length)continue;
+    if(!open.length){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
+    if(await waitsForCallerTx(tx,ctx,open,{employmentId:row.employmentId,label:'leave request',taskType:'leave.application',standing:standing(row.employmentId)}))result.push(row);
    }
   }
   return result;
@@ -15164,64 +15300,73 @@ function leaveStepAlternatesSql(alternates:SQL):SQL{
      where raw.kind=any(${known})) entry
     where not entry.fixed or (entry.shape='object' and entry.named is not null and entry.named<>'')`;
 }
-/** assertCanDecideLeaveStep for one current step as SQL: its primary approver, then its alternates, tried in order. The
+/** assertCanDecideLeaveStep for one step as SQL: its primary approver, then its alternates, tried in order. The
  * first approver that allows decides 'allow', a non-refusal error decides 'error' and refusals are skipped ('refuse' when
  * all refuse). An unsupported alternate reached first is 'defer'. An ambiguous approver (allow or refuse) is exact only
  * when every way it can resolve gives one answer, which is when the first later approver that does not refuse allows;
  * otherwise the step is 'defer'. A 'defer' or 'error' step is never answered here: the owner reads and decides (or
  * throws) itself. */
-export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
+function oneLeaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
   return sql`(select case
      when folded.ambiguous_ord is not null and (folded.definite_ord is null or folded.ambiguous_ord<folded.definite_ord)
       then case when folded.definite='allow' then 'allow' else 'defer' end
      when folded.definite='unsupported' then 'defer'
      else coalesce(folded.definite,'refuse') end
-    from (select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
-      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
-      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
-     from (select approver.ord,case when approver.unsupported then 'unsupported'
+    from (with outcome as materialized (select approver.ord,case when approver.unsupported then 'unsupported'
        else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,caller)} end as decision
       from (select 0::bigint as ord,${step.kind}::text as kind,${step.approver}::uuid as employment_id,false as unsupported
-       union all ${leaveStepAlternatesSql(step.alternates)}) approver) outcome) folded)`;
+       union all ${leaveStepAlternatesSql(step.alternates)}) approver)
+     select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
+      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
+      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
+     from outcome) folded)`;
+}
+/** waitsForCallerTx for a request's OPEN steps as SQL. `open` is the from-item that yields them (app.leave_open_steps or
+ * its twin for cancellations, migration 10920): 'allow' when one of them is the caller's to decide, 'refuse' when none
+ * is, 'skip' when no step is open. When any of them is 'defer' or 'error' the whole answer is, and the owner decides. */
+export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,open:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
+  // PostgreSQL plans a sub-select's column again for every place that names it. So the answers are collected once here, and
+  // `outcome` above and `request_decision` below are materialized: one plan and one evaluation for each row.
+  return sql`(select case when turns.decisions is null then 'skip' when 'error'=any(turns.decisions) then 'error' when 'defer'=any(turns.decisions) then 'defer'
+     when 'allow'=any(turns.decisions) then 'allow' else 'refuse' end
+    from (select array_agg(${oneLeaveStepDecisionSql(ctx,facts,subject,{kind:sql`open_step.approver_kind`,approver:sql`open_step.approver_employment_id`,
+      alternates:sql`open_step.approver_alternates`},taskType,caller)}) as decisions from ${open} open_step) turns)`;
 }
 
 /** pendingLeaveTaskMetadata(ctx, companyIds) and pendingLeaveCancellationTaskMetadata(ctx, companyIds) in one sub-select
  * for the account task read (core/account-task-bundle.ts), each with the owner's own company filter: the leave owner's
  * candidates and the cancellation owner's unchanged header query (actionableLeaveCancellationIds decides the same
- * pending requests under the same RLS), each with its chain's current step, decided by one leaveStepDecisionSql with the
+ * pending requests under the same RLS), each with its chain's open steps, decided by one leaveStepDecisionSql with the
  * candidate's own task type. A chain without a pending step is skipped; no chain is assertCanDecide in that task's
  * scope, as in the owners. jsonb {leave, cancellations}, each {defer, rows}: `rows` are the owner's result in its order;
  * `defer` is true when any of that owner's candidates is 'defer' or 'error', and then that owner itself runs (and
  * throws its own error). */
 /** pendingLeaveDecisionTasksBundleSql's decided candidates: `from` text yielding decision_candidate (section, id,
- * employment_id, person_id, employee, created_at, task_type, step kind) and decided.decision. */
+ * employment_id, person_id, employee, created_at, task_type) and decided.decision. */
 export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`,subject=sql`${candidate}.employment_id`;
   const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decision_subject`,subject,sql`${candidate}.company_id`,sql`${candidate}.task_type`,caller);
   const decision=sql`case
     when ${candidate}.outside then 'allow'
-    when ${candidate}.step_id is null and ${candidate}.present then 'skip'
-    when ${candidate}.step_id is null then case when ${facts.canDecide} then 'allow' else 'refuse' end
-    else ${leaveStepDecisionSql(ctx,facts,subject,{kind:sql`${candidate}.approver_kind`,approver:sql`${candidate}.approver_employment_id`,
-      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,caller)} end`;
+    when not ${candidate}.present then case when ${facts.canDecide} then 'allow' else 'refuse' end
+    else ${leaveStepDecisionSql(ctx,facts,subject,sql`(select leave_turn.approver_kind,leave_turn.approver_employment_id,leave_turn.approver_alternates
+       from app.leave_open_steps(${candidate}.id) leave_turn where ${candidate}.section='leave'
+      union all select cancel_turn.approver_kind,cancel_turn.approver_employment_id,cancel_turn.approver_alternates
+       from app.leave_cancellation_open_steps(${candidate}.id) cancel_turn where ${candidate}.section='cancellations')`,sql`${candidate}.task_type`,caller)} end`;
   return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.company_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,pending_leave.outside,
-      'leave.application'::text as task_type,leave_chain.present,leave_current.id as step_id,leave_current.approver_kind,leave_current.approver_employment_id,leave_current.approver_alternates
+      'leave.application'::text as task_type,leave_chain.present
      from ${pendingLeaveCandidateSource(ctx)}
      cross join lateral (select exists(select 1 from public.leave_approval_step chain where chain.leave_request_id=pending_leave.id) as present) leave_chain
-     left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_approval_step step
-       where step.leave_request_id=pending_leave.id and step.status='pending' order by step.step_index,step.id limit 1) leave_current on true
      where not app.is_self_person(pending_leave.person_id)
       ${companyIds===undefined?sql``:sql`and (pending_leave.outside or pending_leave.company_id=ANY(${uuidArrayParam(companyIds)}))`}
     union all
     select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.company_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,cancel_header.outside,
-      'leave.cancellation'::text,cancel_chain.present,cancel_current.id,cancel_current.approver_kind,cancel_current.approver_employment_id,cancel_current.approver_alternates
+      'leave.cancellation'::text,cancel_chain.present
      from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at,outside,company_id)
      cross join lateral (select exists(select 1 from public.leave_cancellation_step chain where chain.cancellation_request_id=cancel_header.id) as present) cancel_chain
-     left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_cancellation_step step
-       where step.cancellation_request_id=cancel_header.id and step.status='pending' order by step.step_index,step.id limit 1) cancel_current on true
    ) ${candidate}
    cross join lateral ${lateral}
-   cross join lateral (select ${decision} as decision) decided`;
+   cross join lateral (with request_decision as materialized (select ${decision} as decision) select request_decision.decision from request_decision) decided`;
 }
 export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`;
@@ -15279,20 +15424,13 @@ export function actionableLeaveCancellationIds(ctx:SessionContext,requestIds:rea
     .from(leaveCancellationRequest).where(and(inArray(leaveCancellationRequest.id,ids.slice(offset,offset+1000)),eq(leaveCancellationRequest.status,'pending')))
     .orderBy(leaveCancellationRequest.id);
    if(!requests.length)continue;
-   const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
+   const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates,levelIndex:leaveCancellationStep.levelIndex,openTogether:leaveCancellationStep.openTogether}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
     .orderBy(asc(leaveCancellationStep.stepIndex),asc(leaveCancellationStep.id));
    const standing=await adminStandingsTx(tx,ctx,requests.map(row=>row.employmentId));
    for(const row of requests){
-    const chain=steps.filter(step=>step.cancellationRequestId===row.id),current=chain.find(step=>step.status==='pending');
-    if(chain.length&&!current)continue;
-    try{
-     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation',standing(row.employmentId));
-     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'),standing(row.employmentId));
-     result.push(row.id);
-    }catch(error){
-     const normalized=error instanceof Error&&error.constructor===Error?new Error(error.message.replaceAll('leave cancellation','leave request')):error;
-     if(!isLeaveDecisionRefusal(normalized))throw error;
-    }
+    const chain=steps.filter(step=>step.cancellationRequestId===row.id),open=openLeaveSteps(chain);
+    if(chain.length&&!open.length)continue;
+    if(await waitsForCallerTx(tx,ctx,open,{employmentId:row.employmentId,label:'leave cancellation',taskType:'leave.cancellation',standing:standing(row.employmentId)}))result.push(row.id);
    }
   }
   return result.sort();

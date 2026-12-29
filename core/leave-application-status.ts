@@ -13,9 +13,10 @@
  *
  * WHAT WAITS. A pending application, and an approved one with a pending request to cancel (some of) it: one row each.
  *   not_started  pending, no level approved yet (an application without level rows is a single level: not started);
- *   in_progress  pending, at least one level approved;
+ *   in_progress  pending, at least one approval given;
  *   cancellation approved leave the employee asked to cancel.
- * WHO IT WAITS FOR is core/leave-on-behalf.ts leaveStepApproversSql, the rule the decision screens use. An approver who works
+ * WHO IT WAITS FOR is core/leave-on-behalf.ts leaveStepApproversSql, the rule the decision screens use: everybody whose step is
+ * open, so in a level that asks all its people at once, each of them who has not decided (bf9cab9e). An approver who works
  * only in another company is named by app.leave_request_approver_names (10840): their name and Employee ID and nothing else.
  *
  * Rows are stored applications, as Employee Leave Record lists them: the parts of an emergency leave, and the parts left by
@@ -60,6 +61,8 @@ export type ApplicationStatusRow = {
   approvedLevels: number;
   /** Who it is waiting for now. Empty when it is not waiting. */
   approvers: StatusApprover[];
+  /** Every one of them has to approve, not any one: a level that asks everybody at once, with two or more still to decide. */
+  everyone: boolean;
 };
 
 export type ApplicationStatusDetails = {
@@ -129,8 +132,8 @@ const lineNow = (l: string) => sql.raw(`${l}.line_type='administrative' and ${l}
  * `waiting_for`: the applications that wait for this approver now, whichever kind of request is waiting.
  *
  * A person: starts from the pending levels that name them (the partial indexes of 10420) and the pending requests of the
- * people they answer for (everybody up to five levels below them, the units they head), and keeps those whose CURRENT level
- * the shared approver rule resolves to them. A role: the pending requests whose current level names that role.
+ * people they answer for (everybody up to five levels below them, the units they head), and keeps those with an OPEN step
+ * the shared approver rule resolves to them. A role: the pending requests with an open step that names that role.
  *
  * The way down only finds candidates, as app.leave_superior_reach (10830) does for the approver's own screens: no further than
  * the deepest level a waiting step asks for, so it ends at a loop as well. Who is above an employee is decided by the one walk
@@ -139,13 +142,11 @@ const lineNow = (l: string) => sql.raw(`${l}.line_type='administrative' and ${l}
 function waitingForSql(approver: ApproverFilter): SQL {
   if ('role' in approver) {
     const asString = JSON.stringify([approver.role]), asObject = JSON.stringify([{ kind: approver.role }]);
-    const currentLevelNames = sql`(s.approver_kind=${approver.role} or s.approver_alternates @> ${asString}::jsonb or s.approver_alternates @> ${asObject}::jsonb)`;
+    const stepNames = sql`(s.approver_kind=${approver.role} or s.approver_alternates @> ${asString}::jsonb or s.approver_alternates @> ${asObject}::jsonb)`;
     return sql`waiting_for as materialized (
-      select r.id from leave_request r cross join lateral (select st.approver_kind,st.approver_alternates from leave_approval_step st
-        where st.leave_request_id=r.id and st.status='pending' order by st.step_index limit 1) s where r.status='pending' and ${currentLevelNames}
+      select r.id from leave_request r cross join lateral app.leave_open_steps(r.id) s where r.status='pending' and ${stepNames}
       union
-      select c.leave_request_id from leave_cancellation_request c cross join lateral (select st.approver_kind,st.approver_alternates from leave_cancellation_step st
-        where st.cancellation_request_id=c.id and st.status='pending' order by st.step_index limit 1) s where c.status='pending' and ${currentLevelNames}
+      select c.leave_request_id from leave_cancellation_request c cross join lateral app.leave_cancellation_open_steps(c.id) s where c.status='pending' and ${stepNames}
     )`;
   }
   const person = sql`${approver.employmentId}::uuid`;
@@ -232,7 +233,7 @@ async function totalsTx(tx: Tx, companyIds: readonly string[], query: Applicatio
   return { cards, list: isWaitingChoice(status) ? cards[status] : total(row!.decided ?? 0) };
 }
 
-type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers'>
+type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone'>
   & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
 type Catalogue = { companies: ReadonlyMap<string, string>; leaveTypes: ReadonlyMap<string, string> };
 
@@ -259,16 +260,19 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     const byRoot = await applicationPerDateOutcomesTx(tx, ctx, [...new Set([...roots.values()].filter((id): id is string => id !== null))]);
     for (const [id, root] of roots) { const outcome = root === null ? undefined : byRoot.get(root); if (outcome) outcomes.set(id, outcome); }
   }
-  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, ...r }) => [r.id, {
+  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, ...r }) => {
+   const waitsFor = approvers.filter((a) => a.requestId === r.id && a.part === (r.cancelling ? 'cancellation' : 'application'));
+   return [r.id, {
     ...r, company: names.companies.get(companyId) ?? '', leaveType: names.leaveTypes.get(leaveTypeId) ?? '—', appliedAt: new Date(appliedAt),
     partial: isPartiallyApproved({ status: r.status, hasRejectedDates: rejectedDates }, { perDateOutcome: outcomes.get(r.id) ?? null }),
-    approvers: approvers.filter((a) => a.requestId === r.id && a.part === (r.cancelling ? 'cancellation' : 'application')).map(({ kind, name, code }) => ({ kind, name, code })),
-  } satisfies ApplicationStatusRow]));
+    approvers: waitsFor.map(({ kind, name, code }) => ({ kind, name, code })), everyone: new Set(waitsFor.map((a) => a.stepIndex)).size > 1,
+   } satisfies ApplicationStatusRow] as const;
+  }));
   return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))) };
 }
 
 type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null; approver: string | null };
-/** Who each of these applications waits for: at the level it is at, or at every level still to come. One statement. */
+/** Who each of these applications waits for: at the steps that are open, or at every step still to come. One statement. */
 async function approversTx(tx: Tx, requestIds: readonly string[], levels: 'current' | 'waiting'): Promise<ResolvedApprover[]> {
   const applications = leaveStepApproversSql({ of: 'application', requests: anyUuid(sql`lr.id`, requestIds), levels, roles: true });
   const cancellations = leaveStepApproversSql({ of: 'cancellation', requests: anyUuid(sql`lr.leave_request_id`, requestIds), levels, roles: true });
@@ -308,11 +312,11 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([...new Set([origin, requestId])])}) n)
     select l.part,l.step_index as "stepIndex",l.kind,l.status,l.decided_at::text as "decidedAt",l.acting_mode as "actingMode",
       coalesce((select n.full_name from named n where n.employment_id=l.decider limit 1),${actorDisplayNameSql(sql`l.decider_login`)}) as "decidedByName",
-      (select n.full_name from named n where n.employment_id=l.decided_for limit 1) as "onBehalfOfName"
-    from (select 'application' as part,s.step_index,s.approver_kind as kind,s.status::text as status,s.decided_at,s.acting_mode,s.decided_by_employment_id as decider,
+      (select n.full_name from named n where n.employment_id=l.decided_for limit 1) as "onBehalfOfName",l.level_index as "levelIndex",l.open_together as "openTogether"
+    from (select 'application' as part,s.level_index,s.open_together,s.step_index,s.approver_kind as kind,s.status::text as status,s.decided_at,s.acting_mode,s.decided_by_employment_id as decider,
         s.decided_by_user_id as decider_login,s.on_behalf_of_employment_id as decided_for from leave_approval_step s where s.leave_request_id=${origin}::uuid
       union all
-      select 'cancellation',s.step_index,s.approver_kind,s.status::text,s.decided_at,null,s.decided_by_employment_id,null,null
+      select 'cancellation',s.level_index,s.open_together,s.step_index,s.approver_kind,s.status::text,s.decided_at,null,s.decided_by_employment_id,null,null
         from leave_cancellation_step s join leave_cancellation_request c on c.id=s.cancellation_request_id where c.leave_request_id=${requestId}::uuid and c.status='pending') l
     order by l.part,l.step_index`);
   const waiting = row.status === 'pending' || row.cancelling ? await approversTx(tx, [requestId], 'waiting') : [];
@@ -321,8 +325,8 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     const at = (stepIndex: number | null) => waiting.filter((a) => a.part === part && a.stepIndex === stepIndex).map(({ kind, name, code }) => ({ kind, name, code }));
     const stored = levels.filter((l) => l.part === part);
     if (stored.length === 0) return pending ? [{ kind: 'direct_manager', status: 'pending', approvers: at(null), decidedByName: null, decidedAt: null, actingMode: null, onBehalfOfName: null }] : [];
-    return stored.map(({ kind, status, decidedByName, decidedAt, actingMode, onBehalfOfName, stepIndex }) =>
-      ({ kind, status, decidedByName, decidedAt: instant(decidedAt), actingMode, onBehalfOfName, approvers: status === 'pending' ? at(stepIndex) : [] }));
+    return stored.map(({ kind, status, decidedByName, decidedAt, actingMode, onBehalfOfName, levelIndex, openTogether, stepIndex }) =>
+      ({ kind, status, decidedByName, decidedAt: instant(decidedAt), actingMode, onBehalfOfName, levelIndex, openTogether, approvers: status === 'pending' ? at(stepIndex) : [] }));
   };
   const approval = levelsOf('application', row.status === 'pending');
   const rejection = row.status === 'rejected' ? (await leaveRejectionsTx(tx, [requestId])).get(requestId) ?? null : null;
