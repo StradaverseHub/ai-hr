@@ -12,6 +12,7 @@ import type { ChatLine, JourneyChat } from '../journey/journey-chat';
 import { JourneyFrame } from '../journey/journey-frame';
 import type { JourneyPart } from '../journey/journey-part';
 import { JourneySignOff } from '../journey/journey-popup';
+import type { AgentLine } from '@/packs/performance/onehr/competency-journey-model';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { CompetencyCard, type LeftBehind } from './competency-card';
 import { CompetencySummary } from './competency-summary';
