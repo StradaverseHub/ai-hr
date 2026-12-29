@@ -39,6 +39,7 @@ export function teamWords(s: { kind: 'done' | 'turn' | 'wait' | 'none'; n: numbe
 /** The left list (_journey_nav.html). */
 export const LIST_TEXT = {
   turn: { feedback: 'Pending to assess', idp: 'Pending to fill in', team: 'To review', mine: 'To do' },
+  waitingKey: 'waiting', laterKey: 'later',
   matrixReport: 'Matrix report', waiting: 'Waiting on them', later: 'Later', done: 'Done',
   line: { submitted: 'Submitted', done: 'Done', waiting: 'Waiting on them', locked: 'Not open yet', review: 'To review', fill: 'To fill in' },
 } as const;

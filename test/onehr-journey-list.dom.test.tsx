@@ -18,6 +18,14 @@ describe('the left list',()=>{
     expect(within(document.querySelector('details')!).getByText('Badrul Hisham')).toBeTruthy();
     expect(document.querySelectorAll('a')).toHaveLength(3);
   });
+  it('counts only the reader\'s own turn as to do, and what waits on others as waiting',()=>{
+    show([item('a','Aisyah Rahman'),item('b','Badrul Hisham',{state:'done'}),item('c','Chong Wei',{state:'waiting'}),item('d','Devi Nair',{state:'later'})]);
+    for(const words of ['1 done','1 to do','1 waiting','1 later'])expect(screen.getByText(words)).toBeTruthy();
+    expect([...screen.getByRole('img',{name:'1 of 4 reviewed'}).children].filter(i=>i.className.includes('amber'))).toHaveLength(1);
+    cleanup();show([item('c','Chong Wei',{state:'waiting'})]);
+    expect(screen.getByText('1 waiting')).toBeTruthy();expect(screen.queryByText(/to do$/)).toBeNull();
+    expect(document.querySelector('[class*=amber]')).toBeNull();
+  });
   it('opens the done list once nothing is left',()=>{
     show([item('b','Badrul Hisham',{state:'done',view:'mine'})]);
     expect(document.querySelector('details')!.open).toBe(true);expect(screen.getByText('Submitted')).toBeTruthy();
