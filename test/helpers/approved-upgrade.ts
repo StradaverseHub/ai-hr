@@ -1703,7 +1703,7 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  // The types the migration does mark are proved in test/leave-entitlement-type-10910-upgrade.test.ts.
  {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'},
  // 10930 (df384f3d): every leave type that predates it keeps its Reason field.
- {tag:'10930_leave_type_reason',table:'leave_type',column:'reason_shown',value:true}] as const);
+ {tag:'10930_leave_type_reason',table:'leave_type',column:'reason_shown',value:true},
  // 86f2a191 (11060): no workflow that predates it names its companies.
  {tag:'11060_leave_workflow_order',table:'leave_approval_template',column:'all_companies',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
