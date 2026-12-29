@@ -60,6 +60,27 @@ Replaces decision 6, and adds a requirement to decision 5. The owner approved th
 - Whether leave may be deducted from final pay is a question for the contract and employment law. No rule decides it, and
   the Help guide tells HR to ask.
 
+## Amendment, 29 December 2026: two pay items for a resignation, one for a negative balance (board d5444f97, revision 2)
+
+Replaces "three more names" above. The owner approved the plan and its decisions D1 to D4. No migration: the three columns stay.
+
+- **When an employee resigns has two items**, Leave Encashment and Overtaken Leave, on Annual Leave only and saved together.
+  "Leavers this period" shows Leave Encashment above zero and Overtaken Leave below it. A leaver's balance is what was earned
+  less what was taken, so below zero is leave taken beyond what was earned. No figure on the list changes. Where the whole
+  year is given on the first day, the list does not cut it back to the last day, as before.
+- **Negative Leave is a setting of its own**, for a balance that drops below zero while the employee stays. It is optional, and
+  taken only on a leave type that allows a negative balance (`leaveTypeAllowsNegativeBalance`, the one reading of Allow Negative
+  Balance that leaves out a No Balance type). It has its own writer, `setLeaveTypeNegativePayItem`, audited as
+  `leave-type.negative-pay-item-set`. A saved one is kept, greyed out, when the leave type stops allowing a negative balance,
+  and holds nothing else back. A copy of the leave type keeps it, like Allow Negative Balance itself. Payroll does not use it.
+- **"Send to payroll module" is gone, with the payroll note on `leave-request.approved`.** No code read the note, and no
+  published contract carries it (the API Builder sends the employees dataset and refuses leave fields). Payroll reads the
+  approved leave itself, and its follow-up on a processed run is a separate, transactional step. This also settles the rule
+  that the note is left out for an approver who cannot see the employee (2026-12-22, outside approvers and stand-ins): nobody
+  has one. Events already written keep theirs. `leave_type.send_to_payroll` stays, unread and unset, for a later clean-up.
+- A page opened before the change that still posts the removed box, or three items for a resignation, is refused with "This page
+  has changed since you opened it", and nothing is saved.
+
 ## Consequences
 
 - A payslip whose unpaid leave is itemised counts as a part month in payroll learning history (`isPartMonth`), as an

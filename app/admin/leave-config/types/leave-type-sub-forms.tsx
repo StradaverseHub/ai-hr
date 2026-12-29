@@ -37,6 +37,7 @@ import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel'
 import { DescribedSelect } from '@/components/ui/described-select';
 import { OneOf, PolicyBox, TitleWithNote } from './policy-box';
 // 3ac01b97 — every card here takes part in its tab's one Save (tab-save.tsx).
+import { LIST_ROOM_CLS } from './leave-type-workspace';
 import { TabCardForm } from './tab-save';
 
 /**
@@ -534,7 +535,7 @@ export function EarningMethodForm({
             {/* A SPAN, not a read-only <input>: a disabled control still reads as a control, and would be
                 the second element here carrying the earning-method label. */}
             <Field label={t('subStep.earningMethodLabel')}>
-              <span className={cn(inputCls, 'max-w-md bg-muted text-muted-foreground')}>{storedMethod}</span>
+              <span className={cn(inputCls, 'max-w-md bg-muted text-muted-foreground lg:max-w-none')}>{storedMethod}</span>
             </Field>
             <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningLegacyMethodNote')}</p>
           </>
@@ -554,6 +555,7 @@ export function EarningMethodForm({
               placeholder={t('subStep.earningNotConfigured')}
               showChosenDescription={false}
               testId="earning-method-field"
+              className="lg:max-w-none"
               options={[
                 // The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled: someone who
                 // opens the dropdown and thinks better of it must be able to leave the type unconfigured.
@@ -638,6 +640,7 @@ export function EarningMethodForm({
                 onValueChange={(v) => setMonthCredit(v as CreditOn)}
                 showChosenDescription={false}
                 testId="credit-on-month"
+                className="lg:max-w-none"
                 options={[
                   { value: 'start', label: t('subStep.monthStart'), description: t('subStep.monthStartHelp') },
                   { value: 'end', label: t('subStep.monthEnd'), description: t('subStep.monthEndHelp') },
@@ -659,6 +662,7 @@ export function EarningMethodForm({
                 onValueChange={(v) => setYearCredit(v as CreditOn)}
                 showChosenDescription={false}
                 testId={creditsOn ? 'credit-on-year' : undefined}
+                className="lg:max-w-none"
                 options={[
                   { value: 'start', label: t('subStep.yearStart'), description: t('subStep.yearStartHelp') },
                   { value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: refusal !== null },
@@ -703,14 +707,13 @@ export function EarningMethodForm({
       >
         <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
         <Field label={t('subStep.entitlementRoundingMethodLabel')}>
-          {/* Safari lets a choice longer than the field widen a phone's page: kept inside, with room for the focus ring. */}
-          <span className="-m-1 block overflow-hidden p-1">
+          <span className={LIST_ROOM_CLS}>
             <select
               name="entitlementRoundingMethod"
               value={entRounding}
               onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
               aria-label={t('subStep.entitlementRoundingMethodLabel')}
-              className={cn(inputCls, 'max-w-md')}
+              className={cn(inputCls, 'max-w-md lg:max-w-none')}
             >
               <option value="none">{t('subStep.roundingNone')}</option>
               <option value="custom">{t('subStep.roundingCustom')}</option>
@@ -1079,7 +1082,7 @@ export function NegativeBalanceForm({
           disabled={!allowed}
           defaultValue={formatDayInput(maxNegativeBalance)}
           onBlur={normalizeDayFieldOnBlur}
-          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50')}
+          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50 lg:max-w-none')}
         />
       </Field>
       <p className="text-xs text-muted-foreground">{t('maxNegativeBalanceHelp')}</p>

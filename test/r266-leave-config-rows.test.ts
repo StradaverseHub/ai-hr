@@ -395,16 +395,17 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
   });
 
   it('every page mounts the map exactly once with its own id, and the id\'s group is the page\'s row', () => {
-    // a32e894e revision 4 — the leave type's header draws the row once, with the id it is given. ef42c78b — the row is the
-    // numbered step bar, whose steps and addresses are this map's (leave-type-steps.tsx).
+    // a32e894e revision 4 — a leave type's screen draws the row once, with its own id. ef42c78b — the row is the numbered step
+    // bar, whose steps and addresses are this map's (leave-type-steps.tsx). 10581fd1 — each page draws it below the one header.
     const header = stripComments(read(LEAVE_TYPE_HEADER));
-    expect(header.match(/LeaveTypeStepBar\(\{ type, current \}\)/g) ?? []).toHaveLength(1);
+    expect(header).not.toContain('LeaveTypeStepBar');
     expect(stripComments(read('app/admin/leave-config/types/leave-type-steps.tsx'))).toContain("LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items");
-    expect(header).not.toContain('<nav ');
+    expect(header.match(/<nav /g) ?? [], 'the way back is its one navigation').toHaveLength(1);
     const types = stripComments(read(OF_ONE_LEAVE_TYPE[0]));
     expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the four tabs the page draws').toHaveLength(1);
     // 565e61c4 — each view's tab, written once.
-    expect(types).toContain('current={STEP_OF_VIEW[view]}');
+    expect(types).toContain('const at = { type, current: STEP_OF_VIEW[view] };');
+    expect(types.match(/LeaveTypeStepBar\(at\)/g) ?? []).toHaveLength(1);
     expect(types).toMatch(/STEP_OF_VIEW[^=]*= \{\s*type: 'leaveTypes',\s*policy: 'leavePolicy',\s*application: 'leaveApplicationRules',\s*payroll: 'leavePayrollImpact',?\s*\}/);
     expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy is that page, on its own tab').toContain('return LeaveTypesPage({');
     for (const rel of [...OF_ONE_LEAVE_TYPE, LEAVE_TYPE_LIST]) {
@@ -415,7 +416,8 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
       const mounts = [...src.matchAll(/<LeaveConfigMap current="([a-zA-Z]+)" \/>/g)];
       expect(mounts, `${rel} must mount the tab row exactly once`).toHaveLength(1);
       // The other arm, with a leave type in the address, is the same tab.
-      const ofOneType = [...src.matchAll(/<LeaveTypeScreenHeader type=\{screenType\} current="([a-zA-Z]+)" \/>/g)].map((m) => m[1]);
+      const ofOneType = [...src.matchAll(/const at = \{ type: screenType, current: '([a-zA-Z]+)' \} as const;/g)].map((m) => m[1]);
+      expect(src.match(/LeaveTypeStepBar\(at\)/g) ?? [], rel).toHaveLength(ofOneType.length);
       expect(ofOneType, rel).toEqual(EITHER_WAY.includes(rel) ? [mounts[0][1]] : []);
       const id = mounts[0][1] as MappedLeaveConfigScreenId;
       const own = rel.replace(/^app/, '').replace(/\/page\.tsx$/, '');

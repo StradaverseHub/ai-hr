@@ -111,7 +111,7 @@ describe('THE CARD AND ITS ACTION', () => {
     const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
     const applicationTab = tabs.indexOf("{drawn('application') && (");
     // 69d66f90 — the application rules are a section of the Leave Policy page; 4a310717 — the last one.
-    const applicationEnd = tabs.indexOf('<TabSaveBar />', applicationTab);
+    const applicationEnd = tabs.indexOf('</TabWorkspace>', applicationTab);
     expect(applicationTab).toBeGreaterThan(-1);
     expect(markerAt).toBeGreaterThan(applicationTab);
     expect(markerAt).toBeLessThan(applicationEnd);

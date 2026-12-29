@@ -128,7 +128,7 @@ function ScheduleFields({ id, schedule }: { id: string; schedule: LeaveTypeSched
           onChange={setHour}
           disabled={!enabled}
           aria-describedby={`${own}-hour-hint`}
-          className={cn(inputCls, 'w-full scroll-mb-36')}
+          className={cn(inputCls, 'w-full')}
         />
         <p id={`${own}-hour-hint`} className="mt-1 text-xs text-muted-foreground">
           {t('timeHint', { first: scheduleHourLabel(0), last: scheduleHourLabel(23) })}
@@ -150,7 +150,7 @@ function ScheduleFields({ id, schedule }: { id: string; schedule: LeaveTypeSched
                   group.set(event.target.checked);
                   if (!event.target.checked) setAsked(true);
                 }}
-                className="mt-0.5 size-4 shrink-0 scroll-mb-36 rounded border-border"
+                className="mt-0.5 size-4 shrink-0 rounded border-border"
               />
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-foreground">{group.name}</span>

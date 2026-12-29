@@ -13618,38 +13618,39 @@ export type LeaverAdvisoryRow = {
   encashmentSource: 'frozen_snapshot' | 'live_balance';
   frozenAsOf?: string;
   overridden?: boolean;
-  /** d5444f97 — which pay item HR named on Annual Leave for a balance like this one: Leave Encashment above zero, Negative
-   *  Leave below it, none at zero. A name to key the amount in with; no figure above depends on it. */
+  /** d5444f97 — which pay item HR named on Annual Leave for a balance like this one: Leave Encashment above zero (days earned
+   *  but not taken), Overtaken Leave below it (days taken beyond what was earned), none at zero. A name to key the amount in
+   *  with; no figure above depends on it. */
   payItem: LeaverPayItem;
 };
 
 export type LeaverPayItem =
   | { use: 'none' }
   /** `item` null: HR has not named one. `active` false: it was switched off in Payroll since. `leaveTypeId`: where to set it. */
-  | { use: 'encashment' | 'negative'; leaveTypeId: string | null; item: { code: string; name: string; active: boolean } | null };
+  | { use: 'encashment' | 'overtaken'; leaveTypeId: string | null; item: { code: string; name: string; active: boolean } | null };
 
 /** d5444f97 — the two pay items the leaver list shows, as HR named them on that leave type. One read for the whole list. */
 async function leaverPayItemsTx(tx: Tx, tenantId: string, leaveTypeId: string | null) {
   const encash = alias(payComponent, 'leaver_encashment_item');
-  const minus = alias(payComponent, 'leaver_negative_item');
+  const over = alias(payComponent, 'leaver_overtaken_item');
   const [row] = leaveTypeId
     ? await tx
         .select({
           encashment: { code: encash.code, name: encash.name, archivedAt: encash.archivedAt },
-          negative: { code: minus.code, name: minus.name, archivedAt: minus.archivedAt },
+          overtaken: { code: over.code, name: over.name, archivedAt: over.archivedAt },
         })
         .from(leaveType)
         .leftJoin(encash, and(eq(encash.id, leaveType.encashmentPayItemId), eq(encash.tenantId, tenantId)))
-        .leftJoin(minus, and(eq(minus.id, leaveType.negativePayItemId), eq(minus.tenantId, tenantId)))
+        .leftJoin(over, and(eq(over.id, leaveType.overtakenPayItemId), eq(over.tenantId, tenantId)))
         .where(and(eq(leaveType.tenantId, tenantId), eq(leaveType.id, leaveTypeId)))
         .limit(1)
     : [];
   const named = (item: { code: string; name: string; archivedAt: Date | null } | null | undefined) =>
     item ? { code: item.code, name: item.name, active: item.archivedAt == null } : null;
-  const items = { encashment: named(row?.encashment), negative: named(row?.negative) };
+  const items = { encashment: named(row?.encashment), overtaken: named(row?.overtaken) };
   return (balance: number): LeaverPayItem => {
     if (balance === 0) return { use: 'none' };
-    const use = balance > 0 ? 'encashment' : 'negative';
+    const use = balance > 0 ? 'encashment' : 'overtaken';
     return { use, leaveTypeId, item: items[use] };
   };
 }

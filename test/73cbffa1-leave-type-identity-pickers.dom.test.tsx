@@ -86,7 +86,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     cancelNoticeDays: 0,
     cancelAutoApprove: false,
     cancelNotify: false,
-    sendToPayroll: false,
     rules: {},
     ...over,
   };
@@ -122,7 +121,7 @@ const identityForm = (container: HTMLElement) =>
   container.querySelector('input[name="identity"][value="1"]')!.closest('form') as HTMLFormElement;
 const hidden = (form: HTMLFormElement, name: string) =>
   (form.querySelector(`input[type="hidden"][name="${name}"]`) as HTMLInputElement | null)?.value;
-/** 3ac01b97 — the tab's one Save and Discard changes, in the bar at the bottom of the tab. */
+/** 3ac01b97 — the tab's one Save and Discard Changes, in its bar. */
 const bar = () => screen.getByTestId('tab-save-bar');
 const saveBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).save }) as HTMLButtonElement;
 const discardBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).discardChanges }) as HTMLButtonElement;

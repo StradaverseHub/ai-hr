@@ -53,7 +53,7 @@ import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-wo
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 import { leaveReasonSettingOf } from '../lib/leave-reason-choice';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
 import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
@@ -6761,10 +6761,8 @@ async function finalizeLeaveApproval(
   /** 60c7dca0 — how the final decision was taken; absent on the per-date path (unlabelled). */
   acting?: LeaveActing,
 ) {
-  // Unpaid-leave payroll-impact: fetch the type's code + payroll-signal gate once — plus (cdf9ca48) the
-  // balance source, which the gate and the debit below both need. Both approval paths (multi-step final
-  // clearance and single-step) funnel through this function, so the enrichment fires exactly once at terminal
-  // approval and never at intermediate leave-request.step.approved.
+  // What the balance gate and the debit below need of the leave type, read once: its role and code, and (cdf9ca48) its
+  // balance source. Both approval paths (multi-step final clearance and single-step) funnel through this function.
   const [lt] = await tx
     .select({
       code: leaveType.code,
@@ -6774,7 +6772,6 @@ async function finalizeLeaveApproval(
       // register, leaving every credit 'active' for the expiry sweep to convert or lapse a second time.
       role: leaveType.role,
       paid: leaveType.paid,
-      sendToPayroll: leaveType.sendToPayroll,
       balanceSourceTypeId: leaveType.balanceSourceTypeId,
       // ea12f4c1 — No Balance: nothing is measured or taken below, and every approved day is unpaid.
       entitlementType: leaveType.entitlementType,
@@ -6995,25 +6992,6 @@ async function finalizeLeaveApproval(
       // the notification renderer emits a self-contained body listing the approved + rejected dates and the
       // rejection reason — the reporter's ask #5. Only spread when present ⇒ byte-identical for every other caller.
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
-      // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
-      // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
-      // and a login may read the events of its own decisions, so an approver who cannot see the employee leaves none
-      // (10420), a stand-in included.
-      ...(lt?.sendToPayroll && !decidesUnseenEmployee(tx)
-        ? {
-            payrollImpact: {
-              employmentId: req.employmentId,
-              leaveTypeId: req.leaveTypeId,
-              leaveTypeCode: lt.code,
-              // ADR-0068 §4E: for a per-date request the payroll-impact advisory reflects the APPROVED days,
-              // not the raw request span (approvedDays === sum of approved dates when daysOverride is passed).
-              days: daysOverride !== undefined ? approvedDays : req.days,
-              startDate: req.startDate,
-              endDate: req.endDate,
-              approvalStatus: 'approved' as const,
-            },
-          }
-        : {}),
     },
   }, { returnId: returnEventId });
 }

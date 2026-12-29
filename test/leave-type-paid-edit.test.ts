@@ -90,8 +90,8 @@ describe('Edit Paid/Unpaid on rename (75953777)', () => {
 
   it('tri-state regression: a save that omits `paid` leaves the column untouched', async () => {
     const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Keep Paid', paid: false });
-    // Simulate a payroll-only sub-form save (no identity marker ⇒ paid undefined).
-    await updateLeaveType(adminCtx(b), { id, name: 'Keep Paid', sendToPayroll: true });
+    // Simulate another sub-form's save (no Unpaid leave marker ⇒ paid undefined).
+    await updateLeaveType(adminCtx(b), { id, name: 'Keep Paid', perDateApproval: true });
     expect(await paidOf(id)).toBe(false); // unchanged
 
     // And a save that omits paid must NOT put paid into the audit diff.

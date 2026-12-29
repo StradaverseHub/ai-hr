@@ -447,7 +447,7 @@ describe('what stays in Approval History', () => {
   });
 
   it('the record of the decision itself, which a login may read, names no leave type and no reason', async () => {
-    // The advisory payroll note of an ordinary approval names the leave type.
+    // d5444f97: the payroll note that named the leave type is gone from every approval, also where its switch is still stored.
     await owner.db.update(schema.leaveType).set({ sendToPayroll: true }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
     await f.levels([f.named(f.daniel)]);
     const id = await f.apply(f.nurul), ordinary = await f.apply(f.nurul, 1);
@@ -457,7 +457,9 @@ describe('what stays in Approval History', () => {
     expect(own).toHaveLength(1);
     expect(own[0]!.payload).toMatchObject({ decision: 'approved', outsideReportingLine: { startDate: MON, endDate: addDays(MON, 2) } });
     expect(JSON.stringify(own)).not.toMatch(/leaveType|ANNUAL|Annual|wedding/);
-    expect(await latestEventPayload(f.b.tenantId, ordinary, 'leave-request.approved')).toMatchObject({ payrollImpact: { leaveTypeCode: 'ANNUAL' } });
+    const ordinaryPayload = await latestEventPayload(f.b.tenantId, ordinary, 'leave-request.approved');
+    expect(ordinaryPayload).toMatchObject({ decision: 'approved' });
+    expect(ordinaryPayload).not.toHaveProperty('payrollImpact');
   });
 
   it('an approver who later manages the employee reads the ordinary record, once', async () => {

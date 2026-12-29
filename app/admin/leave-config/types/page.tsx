@@ -29,6 +29,7 @@ import {
   entitlementSelectionHref,
   leaveConfigTabHref,
   leaveReviewMovedHref,
+  leaveTypeDuplicateHref,
   leaveTypeIdFrom,
   leaveTypeScreenHref,
   leaveTypeSetupMovedHref,
@@ -49,7 +50,8 @@ import { checkFollowReplacementCreditAction, checkLeaveTypeWorkflowAction, check
 import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { noBalanceRefusalText } from './leave-type-refusals';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
-import { LeaveTypeStepLinks } from './leave-type-steps';
+import { LeaveTypeStepBar, LeaveTypeStepLinks } from './leave-type-steps';
+import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from './leave-type-workspace';
 import { approvalWorkflowOf } from './approval-workflow-data';
 import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
 import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
@@ -75,11 +77,9 @@ import {
  *
  * WHAT IS DIFFERENT, and it is the whole item: the four steps and six sub-steps of the old panel are
  * FIVE TABS in the order the decisions are made — what the leave type is · who is eligible · what they
- * are entitled to · how it is applied for · who approves it (IA §2). Two settings move onto the type
- * because that is what they are: *Send to payroll module* from Payroll impact (tab 1) and *Per-date
- * approval* from General setting (tab 5). Both were editable in two places through Rounds 2–4, which was
- * the deliberate price of "something works at every point"; the cutover closes that window — *Per-date
- * approval* with this commit, *Send to payroll module* with Payroll impact's own.
+ * are entitled to · how it is applied for · who approves it (IA §2). *Per-date approval* moved onto the type
+ * from General setting, because that is what it is. (*Send to payroll module* moved with it, and is gone since
+ * d5444f97: nothing read the notice it sent.)
  *
  * a32e894e revision 4 — TWO SCREENS, ONE ADDRESS. Without a leave type in the address this page is the LIST
  * (leave-type-list-screen.tsx), and nothing of the tabs is read. `?leaveType=<id>` is that leave type's own screen, on
@@ -135,7 +135,7 @@ export default async function LeaveConfigTypesPage({
     edit?: string;
     /** a32e894e revision 4 — the leave type whose screen this is; without one the page is the list of leave types. */
     leaveType?: string;
-    /** 9fc1a7ab — an older link that opens the Duplicate prompt of this leave type. */
+    /** 9fc1a7ab — an older link that opens the Duplicate prompt of this leave type; over the list since 10581fd1. */
     duplicate?: string;
     /** 9fc1a7ab — open this section of this leave type: older saved addresses. */
     openStep?: string;
@@ -183,9 +183,13 @@ export default async function LeaveConfigTypesPage({
   // same screens. An address of the old set-up opens the screen that holds its step now.
   const setupMoved = view === 'type' ? leaveTypeSetupMovedHref(sp) : null;
   if (setupMoved) redirect(setupMoved);
-  // a32e894e revision 4 — WHICH LEAVE TYPE. `openType` and `duplicate` name one on older links. Asked for before anything
-  // else is read: an address that names none, or one that no longer exists, is the list, which reads its own rows only.
-  const asked = [sp.leaveType, sp.openType, sp.duplicate].find((value) => leaveTypeIdFrom(value));
+  // a32e894e revision 4 — WHICH LEAVE TYPE. `openType` names one on older links. Asked for before anything else is read: an
+  // address that names none, or one that no longer exists, is the list, which reads its own rows only.
+  const asked = [sp.leaveType, sp.openType].find((value) => leaveTypeIdFrom(value));
+  // 10581fd1 — Duplicate is on the list alone: an older `?duplicate=` link opens it there, with that leave type's prompt.
+  const duplicate = leaveTypeIdFrom(sp.duplicate);
+  if (duplicate && (asked || view !== 'type')) redirect(leaveTypeDuplicateHref(duplicate));
+  if (duplicate) return <LeaveTypeListScreen s={s} error={sp.error} duplicateNow={duplicate} />;
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
   // ea12f4c1 — a No Balance leave type has no Leave Policy: the address opens Basic Information.
@@ -369,7 +373,6 @@ export default async function LeaveConfigTypesPage({
     cancelNoticeDays: lt.cancelNoticeDays ?? 0,
     cancelAutoApprove: lt.cancelAutoApprove ?? false,
     cancelNotify: lt.cancelNotify ?? false,
-    sendToPayroll: lt.sendToPayroll ?? false,
     rules: {
       accrualMethod: lt.accrualMethod ?? null,
       accrualDay: lt.accrualDay ?? null,
@@ -400,67 +403,55 @@ export default async function LeaveConfigTypesPage({
     },
   };
 
-  // 5bd47b9c stage 1 — on large screens the page is a column the height of the window's content area: the header and its
-  // tabs stay, and the leave type's tab fills the rest and scrolls on its own above its save bar. Narrower screens scroll
-  // as one page. a32e894e revision 4 — the guard wraps all of it, so the back link, the tabs, the header's controls and
-  // the browser's Back button all ask before unsaved changes are lost.
+  // 10581fd1 — one frame on every step (leave-type-workspace.ts): the name, the bar with the four buttons and the steps stay,
+  // and only the cards scroll. a32e894e revision 4 — the guard wraps all of it, so the way back, the steps, Previous Step, Next
+  // Step and the browser's Back button all ask before unsaved changes are lost.
+  const at = { type, current: STEP_OF_VIEW[view] };
   return (
     <LeaveTypeUnsavedGuard key={`${view}-${lt.id}`}>
-      <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:pb-3">
-        <LeaveTypeScreenHeader
-          type={type}
-          current={STEP_OF_VIEW[view]}
-          duplicateNow={sp.duplicate === lt.id}
-          fill
+      <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
+        <LeaveTypeScreenHeader type={type} />
+        <LeaveTypeTabs
+          stepButtons={await LeaveTypeStepLinks(at)}
+          stepBar={await LeaveTypeStepBar(at)}
+          notice={error ? <ErrorBanner message={error} /> : null}
+          type={data}
+          /* r288 → r299 — a plain object of strings and string arrays, every field decided here by the
+             engine's own predicate. Serialisable, so it may cross into the client island
+             (test/server-client-boundary.test.ts). */
+          sweep={{
+            leaveTypeName: lt.name,
+            annualSwitch: annualLeaveSwitchState(lt),
+            otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
+            earnedMethods,
+            refusal: earningRefusedFor(lt),
+            needsConfirming: earningNeedsConfirming(lt),
+            notInUse: earningNotInUse(lt),
+          }}
+          /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
+          view={view}
+          /* The section an older saved address named. */
+          openTab={openStep}
+          accrualPointer={accrualPointer}
+          approvalWorkflow={approvalWorkflow}
+          checkWorkflowAction={checkLeaveTypeWorkflowAction}
+          leaveReasonsHref={leaveConfigScreenHref('leaveReasons')}
+          halfDayCompanies={view === 'application'
+            ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
+            : undefined}
+          saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
+          payItems={payItems}
+          isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
+          replacement={replacement}
+          schedule={schedule}
+          checkFollowAction={checkFollowReplacementCreditAction}
+          conditionsLine={conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null}
+          checkNoBalanceAction={checkNoBalanceAction}
+          updateTypeAction={updateLeaveTypeAction}
+          setTypeRulesAction={setLeaveTypeRulesAction}
+          saveTabAction={saveLeaveTypeTabAction}
         />
-        <ErrorBanner message={error} />
-        <LeaveFollowUpJobs session={s} compact />
-        <div className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-          <LeaveTypeTabs
-            type={data}
-            /* r288 → r299 — a plain object of strings and string arrays, every field decided here by the
-               engine's own predicate. Serialisable, so it may cross into the client island
-               (test/server-client-boundary.test.ts). */
-            sweep={{
-              leaveTypeName: lt.name,
-              annualSwitch: annualLeaveSwitchState(lt),
-              otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
-              earnedMethods,
-              refusal: earningRefusedFor(lt),
-              needsConfirming: earningNeedsConfirming(lt),
-              notInUse: earningNotInUse(lt),
-            }}
-            /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
-            view={view}
-            /* The section an older saved address named. */
-            openTab={openStep}
-            accrualPointer={accrualPointer}
-            approvalWorkflow={approvalWorkflow}
-            checkWorkflowAction={checkLeaveTypeWorkflowAction}
-            leaveReasonsHref={leaveConfigScreenHref('leaveReasons')}
-            halfDayCompanies={view === 'application'
-              ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
-              : undefined}
-            saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
-            payItems={payItems}
-            isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
-            replacement={replacement}
-            schedule={schedule}
-            checkFollowAction={checkFollowReplacementCreditAction}
-            conditionsLine={conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null}
-            checkNoBalanceAction={checkNoBalanceAction}
-            updateTypeAction={updateLeaveTypeAction}
-            setTypeRulesAction={setLeaveTypeRulesAction}
-            saveTabAction={saveLeaveTypeTabAction}
-          />
-        </div>
-        {/* ef42c78b — Back and Next, at the foot of every step. */}
-        <LeaveTypeStepLinks
-          type={type}
-          current={STEP_OF_VIEW[view]}
-          hint={view === 'policy'}
-          className="lg:shrink-0"
-        />
+        <div className={WORKSPACE_FOOT_CLS}><LeaveFollowUpJobs session={s} compact /></div>
       </div>
     </LeaveTypeUnsavedGuard>
   );

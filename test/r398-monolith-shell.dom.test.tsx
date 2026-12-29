@@ -73,6 +73,8 @@ const adminRail = () =>
       approvalCount={3}
       enabledModules={null}
       defaultCollapsed={false}
+      // 10581fd1 — widened on Leave Configuration too, whose pages are used below; not set, the menu is icons only there.
+      defaultLeaveConfigurationCollapsed={false}
       viewerName="Aisyah Rahman"
       viewerCode="EMP-0001"
     />,

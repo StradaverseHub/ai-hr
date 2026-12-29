@@ -16,6 +16,7 @@ vi.mock('next/navigation',()=>({usePathname:()=>state.path}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('../app/assistant/launcher-actions',()=>({askFromLauncherAction:state.ask}));
 import {AssistantLauncher} from '../components/assistant/assistant-launcher';
+import {askAiCentre} from '../lib/command-bar-events';
 // AI centre (2 Nov 2026): the launcher reads the configured product name (lib/ai-centre/brand.ts).
 // Owner, 3 November 2026: the chat is the AI Centre's; "Noveri" appears only on How it works.
 const copy={...en.assistant.launcher,open:enWithAiCentre.aiCentre.launcher.open.replace('{name}',enWithAiCentre.aiCentre.genericName),title:enWithAiCentre.aiCentre.genericName};
@@ -86,6 +87,21 @@ describe('floating Assistant',()=>{
  });
  it('is absent on the Assistant itself, in a hidden area and on an unknown area',()=>{
   for(const [path,hidden] of [['/assistant',[]],['/assistant/leave',[]],['/payroll',['payroll']],['/somewhere-else',[]]] as const){state.path=path;const view=show([...hidden]);expect(screen.queryByRole('button',{name:copy.open}),path).toBeNull();view.unmount();}
+ });
+ // 10581fd1: nothing floats over the form there; the search bar at the top still opens the window.
+ it.each(['/admin/leave-config/types','/admin/leave-config/policy','/admin/leave-config/entitlement-tables'])('shows no round button on %s, and a question from the search bar opens the window there',async path=>{
+  state.path=path;state.ask.mockResolvedValue({ok:true,exchangeId:'from-the-bar',answer:<p>ANSWER CARD</p>});const view=show();
+  expect(screen.queryByRole('button')).toBeNull();
+  let taken='';act(()=>{taken=askAiCentre('How is unpaid leave paid?');});expect(taken).toBe('sent');
+  const dialog=screen.getByRole('dialog',{name:copy.title});expect(dialog).toHaveTextContent('About this page: Leave');
+  expect(dialog,'the page keeps the height a row for the button would take').toHaveAttribute('data-without-button');
+  await waitFor(()=>expect(screen.getByText('ANSWER CARD')).toBeInTheDocument());
+  expect(state.ask).toHaveBeenCalledWith({question:'How is unpaid leave paid?',path});
+  fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'});
+  expect(screen.queryByRole('dialog')).toBeNull();expect(screen.queryByRole('button')).toBeNull();
+  // The other Leave Settings pages keep it.
+  state.path='/admin/leave-config/adjustments';view.unmount();show();
+  fireEvent.click(screen.getByRole('button',{name:copy.open}));expect(screen.getByRole('dialog')).not.toHaveAttribute('data-without-button');
  });
  it('opens with the page area, docks as a side panel and back, and closes with Escape returning focus',()=>{
   state.path='/leave/history';show();

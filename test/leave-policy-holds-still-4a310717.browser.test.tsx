@@ -90,7 +90,7 @@ const isHeading = (what: string) => /^h[34] /.test(what);
 const nameOf = (el: Element) =>
   `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
 /** Every box, heading, field and button, from the top left corner of the page. The page is measured from its top: a field
- *  that takes the focus scrolls it, and the Save bar stands at the foot of the window wherever the page is. */
+ *  that takes the focus scrolls it, and on a phone the Save bar stays at the top of the window wherever the page is. */
 function places(main: HTMLElement): Place[] {
   window.scrollTo(0, 0);
   const from = main.getBoundingClientRect();

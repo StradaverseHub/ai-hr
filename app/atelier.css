@@ -125,6 +125,11 @@
     :root[data-ui-theme='atelier'] [data-app-header] > div:last-child { max-width: 100%; }
     :root[data-ui-theme='atelier'] [data-app-content] > main { padding: 1rem; }
   }
+  /* 10581fd1 — a leave type's screen (app/admin/leave-config/types/leave-type-workspace.ts) is given the room the page keeps
+     free at its sides and below; its last part scrolls down to the window's edge. */
+  @media (min-width: 640px) {
+    :root[data-ui-theme='atelier'] [data-app-content] > main:has([data-leave-type-workspace]) { padding: .75rem .75rem 0; }
+  }
   :root[data-ui-theme='atelier'] main h1 { letter-spacing: -.015em; }
 
   /* ── Cards, form focus, the company switcher ──────────────────────────────────────────────────── */

@@ -8380,7 +8380,7 @@
       "leaversHint": "Jumlah yang dicadangkan membayar cuti tahunan yang tidak digunakan. Ini sebagai panduan sahaja. Tambahkannya dengan item gaji yang dipaparkan jika anda memilih untuk membayarnya.",
       "colEmployee": "Pekerja",
       "colLastDay": "Hari terakhir",
-      "colUnusedAnnual": "Cuti tahunan tidak digunakan",
+      "colAnnualBalance": "Baki cuti tahunan",
       "colOrpPerDay": "Sehari",
       "colSuggestedInLieu": "Jumlah dicadangkan",
       "colPayItemToUse": "Item gaji untuk digunakan",
@@ -14507,8 +14507,6 @@
       "payrollImpactSectionTitle": "Kesan gaji",
       "affectsPayrollDeductionLabel": "Menjejaskan potongan gaji",
       "affectsPayrollDeductionHelp": "Ditetapkan secara automatik: cuti tanpa gaji mengurangkan gaji, jenis cuti bergaji tidak. Ini mencerminkan sama ada jenis cuti itu bergaji dan tidak boleh disunting di sini.",
-      "sendToPayrollLabel": "Hantar ke modul gaji",
-      "sendToPayrollHelp": "Menghantar notis kepada modul gaji apabila cuti jenis ini diluluskan. Ia tidak pernah menetapkan amaun.",
       "unpaidLeaveTitle": "Cuti tanpa gaji",
       "unpaidLeaveLabel": "Cuti tanpa gaji: modul gaji menolak hari yang diambil daripada gaji",
       "unpaidLeaveHelp": "Ditanda: modul gaji mengira hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Ini ialah tetapan Bergaji jenis cuti ini, yang dahulunya dalam Maklumat Asas; ia terpakai kepada cuti mulai sekarang.",
@@ -14633,7 +14631,6 @@
       "bandColCarryExpiry": "Tamat bawa ke hadapan (B/H)",
       "bandColMaxBalance": "Baki maksimum (hari)",
       "bandAddPlus": "+",
-      "payrollPerTypeTitle": "Kesan gaji mengikut jenis cuti",
       "typeMasterConfigHint": "Sunting konfigurasi penuh jenis cuti di tab Kelayakan.",
       "essView": {
         "sectionTitle": "Konfigurasi Paparan Cuti Pekerja",
@@ -17705,6 +17702,7 @@
       "noOtherLeaveTypes": "Tiada jenis cuti lain yang digunakan.",
       "openProfile": "Buka profil pekerja",
       "onDate": "Pada tarikh",
+      "eachTableSaves": "Setiap jadual mempunyai butang Simpan sendiri",
       "invalidAsOf": "“{value}” bukan tarikh. Menunjukkan hari ini sebagai ganti.",
       "rangeOpen": "{from} tahun dan ke atas",
       "rangeTo": "{from} hingga kurang daripada {to} tahun",
@@ -17797,16 +17795,15 @@
       },
       "stepsLabel": "Langkah bagi jenis cuti ini",
       "stepDescription": {
-        "leaveTypes": "Butiran cuti dan jenis kelayakan",
-        "leavePolicy": "Peraturan dan tetapan polisi",
-        "leaveApplicationRules": "Keperluan dan sekatan permohonan",
-        "entitlementTables": "Konfigurasi kelayakan dan syarat",
-        "leavePayrollImpact": "Layanan gaji"
+        "leaveTypes": "Tentukan jenis cuti dan tetapan asas.",
+        "leavePolicy": "Konfigurasikan kelayakan dan peraturan polisi.",
+        "leaveApplicationRules": "Tentukan keperluan dan sekatan permohonan cuti.",
+        "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti.",
+        "leavePayrollImpact": "Konfigurasikan kesan jenis cuti ini pada gaji."
       },
       "stepLinksLabel": "Langkah sebelumnya dan seterusnya",
-      "stepBack": "Kembali: {step}",
-      "stepNext": "Seterusnya: {step}",
-      "stepLinksHint": "Kembali dan Seterusnya hanya memindahkan anda. Simpan kekal di atas."
+      "previousStep": "Langkah Sebelumnya",
+      "nextStep": "Langkah Seterusnya"
     },
     "leaveConfigRecords": {
       "pageTitle": "Rekod set semula",
@@ -17970,7 +17967,7 @@
       "duplicate": {
         "button": "Buat salinan",
         "title": "Buat salinan {name}",
-        "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda menukarnya kepada Aktif di bahagian atas halamannya.",
+        "intro": "Beri jenis cuti baharu kod dan nama sendiri. Ia bermula tidak aktif, jadi tidak ditawarkan kepada pekerja atau diproses sehingga anda menukarnya kepada Aktif dalam senarai jenis cuti.",
         "code": "Kod",
         "name": "Nama",
         "defaultName": "{name} (salinan)",
@@ -18010,9 +18007,9 @@
           "negative": "Cuti Negatif"
         },
         "hint": {
-          "encashment": "Untuk hari yang tidak digunakan. Item gaji pendapatan sahaja.",
-          "overtaken": "Cuti yang diambil melebihi yang diperoleh. Belum digunakan oleh gaji.",
-          "negative": "Untuk baki di bawah sifar. Item gaji potongan sahaja."
+          "encashment": "Untuk hari yang diperoleh tetapi tidak diambil. Item gaji pendapatan sahaja.",
+          "overtaken": "Untuk hari yang diambil melebihi yang telah diperoleh pekerja. Item gaji potongan sahaja.",
+          "negative": "Untuk baki yang jatuh di bawah sifar, contohnya -2.0 hari. Item gaji potongan sahaja. Gaji tidak memotongnya secara automatik."
         },
         "choose": "Pilih item gaji",
         "search": "Cari item gaji",
@@ -18021,6 +18018,11 @@
         "inactive": "{item} tidak aktif dalam Gaji. Pilih item gaji lain untuk {use}.",
         "notUsable": "Item gaji itu tidak boleh digunakan untuk {use}. Pilih satu daripada senarai.",
         "annualOnly": "Item gaji ini ditetapkan pada Cuti Tahunan sahaja.",
+        "negativeTitle": "Baki negatif",
+        "negativeNotAllowed": "Jenis cuti ini tidak membenarkan baki negatif.",
+        "negativeNoBalance": "Jenis cuti ini tidak mempunyai baki yang boleh jatuh di bawah sifar.",
+        "notNeeded": "Tidak diperlukan",
+        "openLeavePolicy": "Buka Polisi Cuti",
         "noEarnings": "Belum ada item gaji pendapatan. Tambah satu dalam Gaji terlebih dahulu.",
         "noDeductions": "Belum ada item gaji potongan. Tambah satu dalam Gaji terlebih dahulu."
       }

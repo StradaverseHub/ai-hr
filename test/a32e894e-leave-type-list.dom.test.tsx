@@ -13,7 +13,7 @@
  *  §D Delete: the server's verdict first, "This can't be undone." or the reason; focus after it;
  *  §E Duplicate: its own name and code, a refusal shown in the dialog, then the new leave type's screen;
  *  §F "+ Add Leave" opens the create form, which asks for no category;
- *  §G an older `#type-<id>` link opens the leave type's own address;
+ *  §G an older `#type-<id>` link opens the leave type's own address, and an older `?duplicate=` one that row's prompt (10581fd1);
  *  §H a page the Back button restores is drawn again;
  *  §I all six languages.
  */
@@ -33,7 +33,6 @@ import zh from '../messages/zh.json';
 import { foldForSearch, matchesLeaveTypeSearch } from '../lib/leave-type-search';
 import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS } from '../lib/leave-category';
 import { AddLeaveTypeCancel } from '../components/leave-type-add-dialog';
-import { LeaveTypeHeaderControls } from '../app/admin/leave-config/types/leave-type-header-controls';
 import { LeaveTypeAddButton, LeaveTypeList, type LeaveTypeListRow } from '../app/admin/leave-config/types/leave-type-list';
 
 const edge = vi.hoisted(() => ({
@@ -241,22 +240,19 @@ describe('§C the Active / Inactive switch', () => {
   });
 
   // 565e61c4 — nothing else says it since the Review & Activate page is gone.
-  it('switching on what cannot work is refused with the reason, on the list and at the top of the leave type\'s own page', async () => {
+  it('switching on what cannot work is refused with the reason', async () => {
     const user = userEvent.setup();
     const error = fill(LIST.reason.notReady, { checks: en.admin.leaveConfigTypes.review.checkText.minDaysAboveMaxConsecutive });
     edge.archive.mockResolvedValue({ ok: false, error });
     const inactive = ROWS()[4]!;
-    for (const draw of [view(ROWS()), <NextIntlClientProvider key="header" locale="en" messages={en}><LeaveTypeHeaderControls type={inactive} /></NextIntlClientProvider>]) {
-      render(draw);
-      const control = screen.getAllByRole('switch').find((el) => !(el as HTMLInputElement).checked) as HTMLInputElement;
-      await user.click(control);
-      const notice = within(await screen.findByRole('alertdialog', { name: fill(LIST.switchRefusedTitle, { name: inactive.name }) }));
-      expect(notice.getByText(error)).toBeVisible();
-      await user.click(notice.getByRole('button', { name: LIST.close }));
-      expect(control.checked, 'still inactive').toBe(false);
-      cleanup();
-    }
-    expect(edge.archive.mock.calls.map(([fd]) => [(fd as FormData).get('id'), (fd as FormData).get('archived')])).toEqual([[inactive.id, 'false'], [inactive.id, 'false']]);
+    render(view(ROWS()));
+    const control = screen.getAllByRole('switch').find((el) => !(el as HTMLInputElement).checked) as HTMLInputElement;
+    await user.click(control);
+    const notice = within(await screen.findByRole('alertdialog', { name: fill(LIST.switchRefusedTitle, { name: inactive.name }) }));
+    expect(notice.getByText(error)).toBeVisible();
+    await user.click(notice.getByRole('button', { name: LIST.close }));
+    expect(control.checked, 'still inactive').toBe(false);
+    expect(edge.archive.mock.calls.map(([fd]) => [(fd as FormData).get('id'), (fd as FormData).get('archived')])).toEqual([[inactive.id, 'false']]);
   });
 
   it('a lost connection is a message, not silence, and the switch can be tried again', async () => {
@@ -412,11 +408,31 @@ describe('§G an older link', () => {
   it.each([
     ['', `#type-${idOf(3)}`, `${ADDRESS}?leaveType=${idOf(3)}`],
     ['?view=payroll', `#type-${idOf(3)}`, `${ADDRESS}?view=payroll&leaveType=${idOf(3)}`],
-    [`?duplicate=${idOf(5)}`, `#type-${idOf(5)}`, `${ADDRESS}?duplicate=${idOf(5)}&leaveType=${idOf(5)}`],
   ])('%s%s opens %s', (search, hash, expected) => {
     window.history.replaceState(null, '', `${ADDRESS}${search}${hash}`);
     render(view(ROWS()));
     expect(edge.router.replace).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  // 10581fd1 — Duplicate is on the list alone, so this address stays on it, also with the fragment such a link once carried.
+  it.each(['', `#type-${idOf(5)}`])('?duplicate=…%s stays on the list, with that leave type\'s Duplicate prompt open and no other', async (hash) => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', `${ADDRESS}?duplicate=${idOf(5)}${hash}`);
+    render(<NextIntlClientProvider locale="en" messages={en}><LeaveTypeList rows={ROWS()} duplicateNow={idOf(5)} /></NextIntlClientProvider>);
+    expect(edge.router.replace).not.toHaveBeenCalled();
+    const name = ROWS().find((row) => row.id === idOf(5))!.name;
+    expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('data-testid'))).toEqual(['leave-type-duplicate-dialog']);
+    await user.click(within(screen.getByRole('dialog', { name: `Duplicate ${name}` })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(edge.duplicate).not.toHaveBeenCalled();
+  });
+
+  it('an address that asks for no prompt opens none, and one for a leave type that is gone opens none either', () => {
+    for (const duplicateNow of [undefined, '00000000-0000-4000-8000-00000000ffff']) {
+      render(<NextIntlClientProvider locale="en" messages={en}><LeaveTypeList rows={ROWS()} duplicateNow={duplicateNow} /></NextIntlClientProvider>);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      cleanup();
+    }
   });
 
   it('the fragment may also arrive while the list is open', () => {

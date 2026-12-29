@@ -61,7 +61,7 @@ const typeData = (over: Partial<LeaveTypeTabsData>): LeaveTypeTabsData => ({
   maxDocBytes: 10 * 1024 * 1024, employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null, maxDaysPeriod: null, maxConsecutiveDays: null,
   maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null, customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day', yearCycleOverride: null, role: null,
   counting: 'working_days', perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
-  allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false, sendToPayroll: false, rules: {}, ...over,
+  allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false, rules: {}, ...over,
 });
 type Setting = 'required' | 'optional' | 'hidden';
 /** The Application Rules tab with the Reason setting stored as given. */

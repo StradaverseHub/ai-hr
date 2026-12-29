@@ -1,9 +1,10 @@
 /**
- * d5444f97 · PAYROLL IMPACT'S PAY ITEMS HOLD STILL, measured in a real engine (jsdom computes no layout), at 1280 and 390
+ * d5444f97 · PAYROLL IMPACT'S PAY ITEMS HOLD STILL, measured in a real engine (jsdom computes no layout), at 1280 and 375
  * pixels, in six languages, with a long list and a long pay item name:
  *   · opening a list, choosing from it and ticking Unpaid leave move nothing on the page;
  *   · the list of the last field on the page is on the screen, with its search box and its choices;
  *   · the message of a missing pay item is directly under its field, and choosing one afterwards moves nothing;
+ *   · greyed out, "Negative balance" says why and shows the way to Leave Policy directly under its field;
  *   · nothing runs over the edge of the screen.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,22 +34,22 @@ import { payItems, PayrollImpactTab } from './helpers/leave-pay-item-screens';
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
-const WIDTHS = [1280, 390] as const;
+const WIDTHS = [1280, 375] as const;
 const LONG = { id: '0ddddddd-0000-4000-8000-0000d5444f97', code: 'FICTIONAL_LONG_CODE_01', name: 'Fictional pay item with a name that is far too long for one line of a phone' };
 const longList = (): LeaveTypePayItems => {
   const items = payItems();
   return { ...items, earnings: [LONG, ...items.earnings], deductions: [LONG, ...items.deductions] };
 };
 
-async function mount(width: (typeof WIDTHS)[number], locale: Locale, saveTab: SaveLeaveTypeTab) {
+async function mount(width: (typeof WIDTHS)[number], locale: Locale, saveTab: SaveLeaveTypeTab, negative = true) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
       {/* The room the application's frame leaves: beside the side menu on a desktop, the whole width on a phone. */}
-      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : 1016, padding: width === 390 ? '0 16px' : '0 32px' }}>
-        <PayrollImpactTab annual items={longList()} saveTab={saveTab} />
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1016, padding: width === 375 ? '0 16px' : '0 32px' }}>
+        <PayrollImpactTab annual negative={negative} items={longList()} saveTab={saveTab} />
       </main>
     </NextIntlClientProvider>,
   );
@@ -124,16 +125,15 @@ describe('the pay items hold still', () => {
     expect(moved(start, places(main)), 'two chosen, with a long name').toEqual([]);
     expect(runsOver(main), 'a long name').toEqual([]);
 
-    // Save with two missing: "Save changes?" first, because Unpaid leave was ticked.
+    // Save with one missing: "Save changes?" first, because Unpaid leave was ticked.
     act(() => [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!.click());
     const dialog = await screen.findByRole('alertdialog');
     act(() => within(dialog).getByRole('button', { name: RAW[locale].admin.leave.saveConfirmConfirm }).click());
-    for (const use of ['overtaken', 'negative'] as const) {
-      const message = await within(screen.getByTestId(`pay-item-${use}`)).findByText(words.chooseFor.replace('{use}', words.use[use]));
-      const gap = message.getBoundingClientRect().top - trigger(use).getBoundingClientRect().bottom;
-      expect(gap, `${use}: directly under its field`).toBeGreaterThanOrEqual(0);
-      expect(gap, `${use}: directly under its field`).toBeLessThan(12);
-    }
+    const message = await within(screen.getByTestId('pay-item-overtaken')).findByText(words.chooseFor.replace('{use}', words.use.overtaken));
+    const gap = message.getBoundingClientRect().top - trigger('overtaken').getBoundingClientRect().bottom;
+    expect(gap, 'directly under its field').toBeGreaterThanOrEqual(0);
+    expect(gap, 'directly under its field').toBeLessThan(12);
+    expect(screen.queryByText(words.chooseFor.replace('{use}', words.use.negative)), 'Negative Leave is optional').toBeNull();
     expect(saveTab).not.toHaveBeenCalled();
     expect(runsOver(main), 'with the messages').toEqual([]);
     await waitFor(() => expect(document.activeElement).toBe(trigger('overtaken')));
@@ -141,6 +141,24 @@ describe('the pay items hold still', () => {
     const asked = places(main);
     await choose('overtaken', 'OVR_LV');
     await choose('negative', 'NEG_LV');
-    expect(moved(asked, places(main)), 'the messages answered').toEqual([]);
+    expect(moved(asked, places(main)), 'the message answered').toEqual([]);
+  });
+
+  it.each(cases)('%s at %i pixels: a leave type that does not allow a negative balance has the choice greyed out, with the reason and the link under it', async (locale, width) => {
+    const words = RAW[locale].admin.leaveConfigTypes.payrollItems;
+    const main = await mount(width, locale, vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 0 })), false);
+    expect(trigger('negative').disabled).toBe(true);
+    expect(trigger('negative').textContent).toContain(words.notNeeded);
+    const box = trigger('negative').getBoundingClientRect();
+    const link = screen.getByRole('link', { name: words.openLeavePolicy });
+    const reason = link.parentElement!;
+    expect(reason.textContent).toBe(`${words.negativeNotAllowed} ${words.openLeavePolicy}`);
+    const line = reason.getBoundingClientRect();
+    expect(line.top - box.bottom, 'directly under the field').toBeGreaterThanOrEqual(0);
+    expect(line.top - box.bottom, 'directly under the field').toBeLessThan(12);
+    // As wide as the field, or narrower: the sentence and the link wrap inside it.
+    expect(line.right).toBeLessThanOrEqual(box.right + 0.5);
+    expect(link.getBoundingClientRect().height, 'there to be pressed').toBeGreaterThan(0);
+    expect(runsOver(main)).toEqual([]);
   });
 });

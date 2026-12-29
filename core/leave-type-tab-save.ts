@@ -35,7 +35,9 @@ import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
-import { assertUnpaidPayItemTx, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem } from './leave-unpaid-pay-item';
+import {
+  assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
+} from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
@@ -61,6 +63,8 @@ export type LeaveTypeTabCommand =
   | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId: string | null }
   /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
+  /** d5444f97 — Payroll Impact's "Negative balance", on a leave type that allows one. Null clears it. */
+  | { kind: 'negativePayItem'; payItemId: string | null }
   /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
   | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
 
@@ -157,6 +161,9 @@ export async function saveLeaveTypeTab(
                 return;
               case 'resignationPayItems':
                 await setLeaveTypeResignationPayItems(ctx, { leaveTypeId, payItemIds: command.payItemIds }, savepoint);
+                return;
+              case 'negativePayItem':
+                await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
                 return;
               // After the details card, so it is judged against the Entitlement Type this same Save leaves.
               case 'schedule':

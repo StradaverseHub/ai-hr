@@ -27,6 +27,14 @@ export function leaveTypeHasNoBalance(lt: { entitlementType?: string | null } | 
   return lt?.entitlementType === 'none';
 }
 
+/** Whether an employee's balance of this leave type may drop below zero: Allow Negative Balance, set on Leave Policy. A No
+ *  Balance type keeps the stored setting unread, as above: it has no balance that could. */
+export function leaveTypeAllowsNegativeBalance(
+  lt: { allowNegativeBalance?: boolean | null; entitlementType?: string | null } | null | undefined,
+): boolean {
+  return lt?.allowNegativeBalance === true && !leaveTypeHasNoBalance(lt);
+}
+
 /** Owner decision D5: the leave types whose days the law, a balance or a credit gives. No Balance is refused for them. */
 export const NO_BALANCE_REFUSED_ROLES = [
   'annual', 'sick', 'hospitalization', 'maternity', 'paternity', 'emergency', 'replacement',
