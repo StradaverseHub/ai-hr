@@ -4,6 +4,7 @@
  *  - THE YEAR is the year of the leave. Every application of Aina was made in December 2025, for leave in 2026 but two.
  *  - TAKEN is the figure of the Leave Taken read for the same year: half day, hours, unpaid part, shared balance, imported,
  *    partly cancelled, Emergency Leave, working days changed since, leave under way and leave still to come.
+ *  - THE PANEL has the days of the whole application, also of the parts with no day in the chosen year.
  *  - THE BALANCE is the Leave Entitlement row of the same employee, leave type and leave year, field by field, or a sentence.
  *  - Only the open application reads a balance, and the number of statements does not grow with the lines.
  *  - Another company's employee, a manager and an employee get nothing: not the list, not the panel, not the document.
@@ -239,6 +240,17 @@ describe('the leave type', () => {
     expect(await tab('Aina', { type: type.FFO }).then((data) => [listed(data), data.page.applications])).toEqual([[], 0]);
     await expect(tab('Aina', { type: 'annual' })).rejects.toBeInstanceOf(InquiryQueryError);
   });
+
+  it('is one or all of them, as in its box: several in a link from before are all of them', async () => {
+    const several = await tab('Aina', { type: [type.AN!, type.FUL!] });
+    expect([several.typeId, listed(several), several.page.applications]).toEqual([null, IN_2026, 17]);
+    // The same one twice, or next to an empty choice, is still one.
+    for (const asked of [[type.AN!, type.AN!], ['', type.AN!]]) {
+      const one = await tab('Aina', { type: asked });
+      expect([one.typeId, one.page.applications], String(asked)).toEqual([type.AN, 12]);
+    }
+    for (const asked of [[type.AN!, 'annual'], ['annual', type.AN!, type.FUL!]]) await expect(tab('Aina', { type: asked }), String(asked)).rejects.toBeInstanceOf(InquiryQueryError);
+  });
 });
 
 describe('what was taken', () => {
@@ -288,6 +300,70 @@ describe('what was taken', () => {
     expect([listed(data)[0], unread, data.page.applications]).toEqual(['beyondTheRead', { kind: 'notWorkedOut' }, 1001]);
     expect([...data.taken.values()].filter((note) => note.kind === 'taken')).toHaveLength(24);
     expect(opened(await tab('Elan', { open: id.beyondTheRead })).days.taken).toBe('notWorkedOut');
+  });
+});
+
+describe('leave with no day in the chosen year', () => {
+  /** How often the approved leave of a period was read for one opening of the tab. */
+  const readsOfTaken = async (employee: string, sp: Record<string, string | undefined>) => (await observeStatements(() => tab(employee, sp))).statements.filter((s) => s.sql.includes('as "perDates"')).length;
+  const days = (amount: number, ...dates: string[]) => ({ amounts: [{ unit: 'day', amount }], dates });
+  const off = (amount: number) => [{ leaveType: 'Fictional Carried Leave', unit: 'day', amount }];
+
+  beforeAll(async () => {
+    await hire('Hafiz');
+    const own = { employee: 'Hafiz', type: 'FCA' };
+    /** One application over the end of a year, 28 December to 5 January, whose 31 December was cancelled. Calendar days. */
+    const overTheEnd = async (key: string, y: number) => {
+      const parts = { ...own, parentGroupId: randomUUID(), createdAt: new Date(Date.UTC(2025, 11, 7, 0, y - 2000)) };
+      await leave(key, { ...parts, from: `${y}-12-28`, to: `${y}-12-30`, days: 3, deduct: 3 });
+      await leave(`${key}Cancelled`, { ...parts, from: `${y}-12-31`, days: 1, status: 'cancelled' });
+      await leave(`${key}InJanuary`, { ...parts, from: `${y + 1}-01-01`, to: `${y + 1}-01-05`, days: 5, deduct: 5 });
+    };
+    await credit('Hafiz', 'FCA', 20, '2025-01-01');
+    await credit('Hafiz', 'FCA', 20, '2026-01-01');
+    await leave('lastJuly', { ...own, from: '2025-07-01', to: '2025-07-03', days: 3, deduct: 3 });
+    await overTheEnd('gap', 2025);
+    await leave('hisUnderWay', { ...own, from: '2026-06-15', to: '2026-06-17', days: 3, deduct: 3 });
+    await overTheEnd('gapToCome', 2026);
+  }, 60_000);
+
+  it('is counted whole in the panel, from either year, when a cancelled day divides it at the year end', async () => {
+    const wanted = { taken: days(8, '2025-12-28', '2025-12-29', '2025-12-30', '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'), notYetTaken: null,
+      cancelled: { amounts: [{ unit: 'day', amount: 1 }], periods: [{ from: '2025-12-31', to: '2025-12-31' }] }, deductedFrom: off(8), notSplit: false, imported: false };
+    for (const [year, line] of [['2025', day(3, 2025)], ['2026', day(5, 2026)]] as const) {
+      const data = await tab('Hafiz', { year, open: id.gap });
+      expect(notes(data).gap, `the line in ${year}`).toEqual(line);
+      expect(opened(data).days, `the panel in ${year}`).toEqual(wanted);
+    }
+  });
+
+  it('is counted when the address opens an application of another year', async () => {
+    const july = { taken: days(3, '2025-07-01', '2025-07-02', '2025-07-03'), notYetTaken: null, cancelled: null, deductedFrom: off(3) };
+    // The second is a link from before, whose period went by the day of the application.
+    for (const sp of [{ year: '2026' }, { period: 'thisYear', basis: 'applied' }, { year: '2025' }]) {
+      const data = await tab('Hafiz', { ...sp, open: id.lastJuly });
+      expect([data.year, listed(data).includes('lastJuly')], JSON.stringify(sp)).toEqual(sp.year === '2025' ? [2025, true] : [2026, false]);
+      expect(opened(data).days, JSON.stringify(sp)).toMatchObject(july);
+    }
+    for (const year of ['2025', '2026']) expect(opened(await tab('Hafiz', { year, open: id.hisUnderWay })).days, year)
+      .toMatchObject({ taken: days(1, '2026-06-15'), notYetTaken: days(2, '2026-06-16', '2026-06-17'), deductedFrom: off(3) });
+  });
+
+  it('leaves the balance with the leave of the chosen year', async () => {
+    for (const year of ['2026', '2027']) {
+      const found = opened(await tab('Hafiz', { year, open: id.gapToCome }));
+      expect(found.days, year).toMatchObject({ taken: days(0), notYetTaken: days(8, '2026-12-28', '2026-12-29', '2026-12-30', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'), deductedFrom: off(8) });
+      // The two days still to come of the leave under way in June: another application, which the read of 2026 has and that
+      // of this application's own dates does not. The read of 2027 cannot say it of the leave year 2026.
+      expect(found.balance, year).toMatchObject({ kind: 'row', period: { cycleStart: '2026-01-01', cycleEnd: '2026-12-31' }, notYetTaken: year === '2026' ? 2 : null });
+    }
+  });
+
+  it('asks for one more read then, and only then', async () => {
+    expect([await readsOfTaken('Hafiz', { year: '2026' }), await readsOfTaken('Hafiz', { year: '2026', open: id.hisUnderWay })], 'closed, or all of it in the year').toEqual([1, 1]);
+    expect([await readsOfTaken('Hafiz', { year: '2026', open: id.gap }), await readsOfTaken('Hafiz', { year: '2026', open: id.lastJuly })]).toEqual([2, 2]);
+    // A read that was cut is not repeated: its panel says Not worked out.
+    expect(await readsOfTaken('Elan', { open: id.beyondTheRead })).toBe(1);
   });
 });
 

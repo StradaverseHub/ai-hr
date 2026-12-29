@@ -19244,6 +19244,7 @@
         "notRecorded": "未记录",
         "automatic": "自动",
         "noRemark": "没有备注记录",
+        "actingNote": "备注（代为审批）",
         "sectionApplication": "申请详情",
         "reason": "原因",
         "remark": "员工备注",

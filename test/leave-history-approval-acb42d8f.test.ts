@@ -6,6 +6,8 @@
  *
  *  - each level with who decided it and their own remark, also when the approver works in another company, when somebody
  *    decided for the approver, and when only the event knows who it was; a name nobody recorded is not made up;
+ *  - the note of whoever decided on behalf of the approver: as the remark of an approval, at the last level too, and next to
+ *    the reason of a rejection; an approver's own approval has no remark;
  *  - dates decided one by one, with the reason of each;
  *  - an application that was changed, withdrawn, cancelled in part, cancelled by HR, and a refused or closed cancellation.
  * The rules alone: test/leave-history-view-acb42d8f.test.ts. Expected values are written here, not read back. */
@@ -43,7 +45,7 @@ beforeAll(async () => {
   f = await outsideApproverFixture();
   firstHr = await hr('Hana First HR', f.b.companyId, 'first');
   secondHr = await hr('Sulaiman Second HR', f.secondCompanyId, 'second');
-  const [aina, ben, chen] = [await f.hire('Aina Contoh'), await f.hire('Ben Contoh'), await f.hire('Chen Contoh')], siva = await f.hire('Siva Standin');
+  const [aina, ben, chen] = [await f.hire('Aina Contoh'), await f.hire('Ben Contoh'), await f.hire('Chen Contoh')], siva = await f.hire('Siva Standin'), priya = await f.hire('Priya Contoh', 'manager');
   for (const who of [aina, ben, chen]) await f.line(who, f.manager);
   const apply = async (key: string, who: Person, week: number) => { owners[key] = who; return (id[key] = await f.apply(who, week)); };
   const yes = (who: SessionContext, leaveRequestId: string) => decideLeave(who, { leaveRequestId, decision: 'approved' });
@@ -54,6 +56,10 @@ beforeAll(async () => {
   await decideLeave(f.daniel.ctx, { leaveRequestId: id.rejectedAtTwo!, decision: 'rejected', rejectReason: 'Year-end closing' });
   await yes(f.manager.ctx, await apply('approvedByBoth', f.nurul, 1));
   await yes(f.daniel.ctx, id.approvedByBoth!);
+  await f.levels(['direct_manager', f.named(priya)]);
+  await yes(f.manager.ctx, await apply('onBehalfAtLast', f.nurul, 2));
+  await decideLeaveOnBehalf(firstHr, { leaveRequestId: id.onBehalfAtLast!, onBehalfOfEmploymentId: priya.employmentId, decision: 'approved', note: 'Priya is on a flight', expectedStepIndex: 1 });
+  await decideLeaveOnBehalf(firstHr, { leaveRequestId: await apply('rejectedOnBehalf', f.nurul, 3), onBehalfOfEmploymentId: f.manager.employmentId, decision: 'rejected', rejectReason: 'Stock count that week', note: 'Marcus asked me by telephone', expectedStepIndex: 0 });
 
   await f.levels(['direct_manager', 'hr_admin']);
   await decideLeaveOnBehalf(firstHr, { leaveRequestId: await apply('onBehalf', aina, 1), onBehalfOfEmploymentId: f.manager.employmentId, decision: 'approved', note: 'Marcus is travelling', expectedStepIndex: 0 });
@@ -115,8 +121,21 @@ describe('the levels', () => {
 
   it('say for whom somebody else decided', async () => {
     expect(await told('standIn')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Siva Standin | Marcus Manager | -', 'level | 2 | pending | - | - | -']);
-    expect(await told('onBehalf')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Hana First HR | Marcus Manager | -', 'level | 2 | pending | - | - | -']);
+    expect(await told('onBehalf')).toEqual(['submitted | - | - | Aina Contoh | - | -', 'level | 1 | approved | Hana First HR | Marcus Manager | Marcus is travelling', 'level | 2 | pending | - | - | -']);
     expect([(await history('standIn'))[1]!.actingMode, (await history('onBehalf'))[1]!.actingMode]).toEqual(['delegate', 'on_behalf']);
+  });
+
+  it('have the note of whoever decided on behalf of the approver, also at the last level, and next to the reason of a rejection', async () => {
+    // The last level has no approval event of its own: its note is on the approval of the whole application.
+    const approvals = await owner.db.execute<{ type: string; note: string | null }>(sql`select event_type as type, payload ->> 'actingNote' as note from domain_event
+      where aggregate_id = ${id.onBehalfAtLast!}::uuid and event_type in ('leave-request.step.approved', 'leave-request.approved') order by sequence`);
+    expect([...approvals]).toEqual([{ type: 'leave-request.step.approved', note: null }, { type: 'leave-request.approved', note: 'Priya is on a flight' }]);
+    expect(await told('onBehalfAtLast')).toEqual(['submitted | - | - | Nurul Aina | - | -', 'level | 1 | approved | Marcus Manager | - | -', 'level | 2 | approved | Hana First HR | Priya Contoh | Priya is on a flight']);
+    expect(await told('rejectedOnBehalf')).toEqual(['submitted | - | - | Nurul Aina | - | -', 'level | 1 | rejected | Hana First HR | Marcus Manager | Stock count that week', 'level | 2 | notReached | - | - | -']);
+    // Two texts, never joined. On an approval the note is the remark itself, so it is not said twice.
+    const second = async (key: string) => (await history(key)).map((e) => e.actingNote);
+    expect([await second('rejectedOnBehalf'), await second('onBehalfAtLast'), await second('onBehalf'), await second('rejectedAtTwo')])
+      .toEqual([[null, 'Marcus asked me by telephone', null], [null, null, null], [null, null, null], [null, null, null]]);
   });
 
   it('take the name from their own event when they do not have it, and none when nobody recorded it', async () => {
@@ -160,9 +179,9 @@ describe('what happened after', () => {
   it('shows as the status of its one line, and in the days of the panel', async () => {
     const lines = async (key: string) => (await tab(key, false)).page.lines.map((line) => [Object.keys(id).find((k) => id[k] === line.requestId), line.status, line.hasRemark]);
     expect(await lines('partlyCancelled')).toEqual([['cancellationClosed', 'cancelled', false], ['cancellationRefused', 'approved', false], ['cancelledByHr', 'cancelled', false], ['partlyCancelled', 'partiallyCancelled', false]]);
-    expect(await lines('withdrawn')).toEqual([['standIn', 'pending', false], ['changed', 'pending', false], ['withdrawn', 'withdrawn', false], ['onBehalf', 'pending', false]]);
-    // A remark is offered where a decision has one, and only there.
-    expect(await lines('rejectedAtTwo')).toEqual([['approvedByBoth', 'approved', false], ['rejectedAtTwo', 'rejected', true]]);
+    expect(await lines('withdrawn')).toEqual([['standIn', 'pending', false], ['changed', 'pending', false], ['withdrawn', 'withdrawn', false], ['onBehalf', 'pending', true]]);
+    // A remark is offered where a decision has one, the note of a decision on behalf included, and only there.
+    expect(await lines('rejectedAtTwo')).toEqual([['rejectedOnBehalf', 'rejected', true], ['onBehalfAtLast', 'approved', true], ['approvedByBoth', 'approved', false], ['rejectedAtTwo', 'rejected', true]]);
     expect(await lines('someDates')).toEqual([['noDates', 'rejected', true], ['someDates', 'approved', true], ['nameNowhere', 'approved', false], ['nameOnTheEvent', 'approved', false]]);
     expect((await details('partlyCancelled')).days).toMatchObject({ taken: { dates: [] }, notYetTaken: { amounts: [{ unit: 'day', amount: 2 }], dates: [day(0), day(0, 1)] },
       cancelled: { amounts: [{ unit: 'day', amount: 1 }], periods: [{ from: day(0, 2), to: day(0, 2) }] }, deductedFrom: [{ leaveType: 'Annual Leave', unit: 'day', amount: 2 }] });

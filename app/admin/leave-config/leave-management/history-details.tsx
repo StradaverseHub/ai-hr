@@ -213,7 +213,7 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
         // Nobody has decided a level that is waiting or was never reached.
         const open = e.outcome === 'pending' || e.outcome === 'notReached';
         const decided = (e.kind === 'level' || e.kind === 'decision' || e.kind === 'earlierLevel') && !open;
-        const note = e.remark ?? (decided && e.rejectedDates.length === 0 ? t('noRemark') : null);
+        const note = e.remark ?? (decided && e.rejectedDates.length === 0 && e.actingNote === null ? t('noRemark') : null);
         return (
           <li key={i} data-entry={e.kind} data-outcome={e.outcome ?? undefined} data-level={e.level ?? undefined} className="relative flex gap-3 pb-4 last:pb-0">
             {i < entries.length - 1 && <span aria-hidden className="absolute bottom-0 left-[0.3125rem] top-4 w-0.5 bg-border" />}
@@ -232,6 +232,12 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
                 <div className="rounded-md bg-muted/60 px-3 py-2 text-sm" data-part="rejected-dates">
                   <p className="text-xs text-muted-foreground">{t('rejectedDates')}</p>
                   <ul>{e.rejectedDates.map((d) => <li key={d.date} className="whitespace-pre-line [overflow-wrap:anywhere]">{d.reason ? t('rejectedDate', { date: spacedDate(d.date), reason: d.reason }) : spacedDate(d.date)}</li>)}</ul>
+                </div>
+              )}
+              {e.actingNote && (
+                <div className="rounded-md bg-muted/60 px-3 py-2 text-sm" data-part="acting-note">
+                  <p className="text-xs text-muted-foreground">{t('actingNote')}</p>
+                  <p className="whitespace-pre-line [overflow-wrap:anywhere]">{e.actingNote}</p>
                 </div>
               )}
             </div>

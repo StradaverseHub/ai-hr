@@ -143,8 +143,15 @@ describe('the days in the panel', () => {
     expect(applicationDays([part({ status: 'pending', charged: false, decidedAt: null })], [], inYear([]))).toMatchObject(none);
     expect(applicationDays([part({ status: 'cancelled', charged: false, decidedAt: null })], [], inYear([]))).toMatchObject(none);
     expect(applicationDays([part({ status: 'cancelled' })], [], inYear([]))).toMatchObject({ ...none, cancelled: { amounts: [{ unit: 'day', amount: 3 }], periods: [{ from: '2026-08-10', to: '2026-08-12' }] } });
-    // Part of the application was not among the ones read: no figure at all, never a part of one.
-    expect(applicationDays([part()], [], inYear([], 2026, true))).toMatchObject({ taken: 'notWorkedOut', notYetTaken: null });
+  });
+
+  it('is not worked out only when the read was cut before a part of the application: no figure at all, never a part of one', () => {
+    const kept = part({ days: 2, startDate: '2026-08-10', endDate: '2026-08-11' }), late = part({ requestId: 'r2', days: 1, startDate: '2026-08-21', endDate: '2026-08-21' });
+    const both = [source(kept, ['2026-08-10', '2026-08-11']), source(late, ['2026-08-21'])];
+    expect(applicationDays([kept, late], own(both.slice(0, 1)), inYear(both.slice(0, 1), 2026, true))).toMatchObject({ taken: 'notWorkedOut', notYetTaken: null });
+    // Cut, but after both of its parts; and not cut at all.
+    for (const more of [true, false]) expect(applicationDays([kept, late], own(both), inYear(both, 2026, more)), String(more))
+      .toMatchObject({ taken: { amounts: [{ unit: 'day', amount: 2 }] }, notYetTaken: { amounts: [{ unit: 'day', amount: 1 }], dates: ['2026-08-21'] } });
   });
 });
 
@@ -167,7 +174,7 @@ const step = (stepIndex: number, over: Partial<LeaveHistoryStep> = {}): LeaveHis
   stepIndex, approverKind: stepIndex === 0 ? 'direct_manager' : 'hr_admin', status: 'approved', decidedBy: null, decidedAt: `2026-07-2${1 + stepIndex}T01:05:00.000Z`, actingMode: null, onBehalfOf: null, ...over,
 });
 const event = (type: string, at: string, over: Partial<LeaveHistoryEvent> = {}): LeaveHistoryEvent => ({
-  subjectId: 'r1', type: `leave-request.${type}`, at, actor: null, automatic: false, stepIndex: null, approverKind: null, remark: null, reason: null, dateReasons: [], cancelDate: null,
+  subjectId: 'r1', type: `leave-request.${type}`, at, actor: null, automatic: false, stepIndex: null, approverKind: null, remark: null, actingNote: null, reason: null, dateReasons: [], cancelDate: null,
   cancelledIds: [], splitFromId: null, superseded: false, ...over,
 });
 const cancellation = (over: Partial<LeaveHistoryCancellation> = {}): LeaveHistoryCancellation => ({
@@ -208,6 +215,25 @@ describe('the approval history', () => {
       [submitted, event('approved', '2026-07-22T01:05:00.000Z', { automatic: true })]);
     expect(entries[1]).toMatchObject({ who: 'Siti Rahman', actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong', automatic: false });
     expect(entries[2]).toMatchObject({ who: null, automatic: true });
+  });
+
+  it('has the note of a decision taken on behalf: the remark of an approval, a text of its own next to the reason of a rejection', () => {
+    const texts = (entries: HistoryEntry[]) => entries.slice(1).map((e) => [e.kind, e.outcome, e.remark, e.actingNote]);
+    const behalf = { actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong', decidedBy: 'Siti Rahman' }, at = ['2026-07-21T01:05:00.000Z', '2026-07-22T01:05:00.000Z'] as const;
+    const first = event('step.approved', at[0], { stepIndex: 0, actingNote: 'Daniel is travelling' }), last = event('approved', at[1], { actingNote: 'Mei Ling is on leave' });
+    expect(texts(history([part({ steps: [step(0, behalf), step(1, behalf)] })], [submitted, first, last]))).toEqual([['level', 'approved', 'Daniel is travelling', null], ['level', 'approved', 'Mei Ling is on leave', null]]);
+    // Only the level it was written for has it, also when the levels were decided at the same moment.
+    expect(texts(history([part({ steps: [step(0, { decidedAt: at[1] }), step(1, behalf)] })], [submitted, event('step.approved', at[1], { stepIndex: 0 }), last]))).toEqual([['level', 'approved', null, null], ['level', 'approved', 'Mei Ling is on leave', null]]);
+    const rejection = { remark: 'Year-end closing', actingNote: 'Daniel asked me by telephone' };
+    expect(texts(history([part({ status: 'rejected', steps: [step(0, { ...behalf, status: 'rejected' })] })], [submitted, event('rejected', at[0], { stepIndex: 0, ...rejection })]))).toEqual([['level', 'rejected', 'Year-end closing', 'Daniel asked me by telephone']]);
+    // An application without recorded levels, and a level approved before the application was changed.
+    const decision = { by: 'Siti Rahman', at: at[1], actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong' };
+    expect(texts(history([part({ decision })], [submitted, last]))).toEqual([['decision', 'approved', 'Mei Ling is on leave', null]]);
+    expect(texts(history([part({ status: 'rejected', decision })], [submitted, event('rejected', at[1], rejection)]))).toEqual([['decision', 'rejected', 'Year-end closing', 'Daniel asked me by telephone']]);
+    expect(texts(history([part({ status: 'pending', decidedAt: null, steps: [step(0, { status: 'pending', decidedAt: null })] })], [submitted, first, event('edited', '2026-07-23T01:00:00.000Z')])))
+      .toEqual([['earlierLevel', 'approved', 'Daniel is travelling', null], ['edited', null, null, null], ['level', 'pending', null, null]]);
+    // The notice to the approver repeats the note: it is not an entry, and not where the note comes from.
+    expect(texts(history([part({ steps: [step(0, behalf)] })], [submitted, event('on-behalf-decided', at[0], { stepIndex: 0, actingNote: 'Daniel is travelling' })]))).toEqual([['level', 'approved', null, null]]);
   });
 
   it('lists dates rejected one by one with their reasons under the decision, and no reason twice', () => {
@@ -318,7 +344,7 @@ describe('the words', () => {
   });
   it('cover every outcome, entry and note the rules can give', () => {
     const words = en.admin.leaveManagement.history as Record<string, string>;
-    for (const key of ['approved', 'rejected', 'pending', 'notReached'].map((o) => `outcome_${o}`)
+    for (const key of ['noRemark', 'actingNote'].concat(['approved', 'rejected', 'pending', 'notReached'].map((o) => `outcome_${o}`))
       .concat(['submitted', 'edited', 'document', 'cancelledByHr', 'datesCorrected', 'reminder', 'other'].map((k) => `entry_${k}`))
       .concat(['pending', 'rejected', 'closed'].map((k) => `entryCancel_${k}`)).concat(['taken', 'takenInYear', 'notYetTaken', 'notCounted', 'notWorkedOut'].map((k) => `note_${k}`))
       .concat(['pending', 'approved', 'rejected', 'withdrawn', 'cancelled', 'partiallyCancelled'].map((k) => `status_${k}`))) expect(words[key], key).toBeTruthy();

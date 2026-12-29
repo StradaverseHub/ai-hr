@@ -724,9 +724,14 @@ type MemberRow = {
   emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string;
 };
 
-/** What a decision's event may say besides the decision: the reason of a rejection. (No screen writes a remark on an approval.) */
+/** What a decision's event may say besides the decision: the reason of a rejection. An approver's own approval has no remark:
+ *  no screen asks for one. */
 const decisionRemarkSql = (payload: SQL) =>
   sql`coalesce(nullif(btrim(${payload} ->> 'rejectReason'), ''), nullif(btrim(${payload} ->> 'comment'), ''), nullif(btrim(${payload} ->> 'remark'), ''))`;
+
+/** The note of the person who decided on behalf of the approver. Approve on Behalf requires it and records it on the decision's
+ *  own event: the level's, or the approval of the whole application at the last level (leaveActingPayload, core/leave-on-behalf.ts). */
+const actingNoteSql = (payload: SQL) => sql`nullif(btrim(${payload} ->> 'actingNote'), '')`;
 
 /** One part of an application (`r` leave_request, `lt` its leave type), as the list and the open application read it. Every
  *  check is by the part's own id on an index, inside the one statement: never a read for each line. */
@@ -740,7 +745,7 @@ const memberColumns = sql`
       (exists (select 1 from leave_request_date rd where rd.leave_request_id = r.id and nullif(btrim(rd.reject_reason), '') is not null)
         or exists (select 1 from domain_event er where er.tenant_id = r.tenant_id and er.aggregate_type = 'leave-request' and er.aggregate_id = r.id
           and er.event_type in ('leave-request.rejected', 'leave-request.date.decided', 'leave-request.step.approved', 'leave-request.approved')
-          and ${decisionRemarkSql(sql`er.payload`)} is not null)) as "hasRemark",
+          and coalesce(${decisionRemarkSql(sql`er.payload`)}, ${actingNoteSql(sql`er.payload`)}) is not null)) as "hasRemark",
       (r.parent_group_id is not null and exists (select 1 from domain_event eo where eo.tenant_id = r.tenant_id
         and eo.subject_employment_id = r.employment_id and eo.aggregate_type = 'leave-request' and eo.aggregate_id = r.parent_group_id
         and eo.event_type = 'leave-request.emergency.submitted')) as emergency,
@@ -906,6 +911,8 @@ export type LeaveHistoryEvent = {
   stepIndex: number | null;
   approverKind: string | null;
   remark: string | null;
+  /** The note of the person who took the decision on behalf of the approver. */
+  actingNote: string | null;
   reason: string | null;
   /** Reasons given date by date when every date was rejected. */
   dateReasons: { date: string; reason: string | null }[];
@@ -1000,7 +1007,7 @@ export async function leaveManagementHistoryDetailsTx(
     select ev.aggregate_id as "subjectId", ev.event_type as type, ${instantSql(sql`ev.occurred_at`)} as at,
       case when ev.actor_type = 'user' then ${actorDisplayNameSql(sql`ev.actor_id`)} end as actor, ev.actor_type = 'system' as automatic,
       case when jsonb_typeof(ev.payload -> 'step') = 'number' then (ev.payload ->> 'step')::int end as "stepIndex", ev.payload ->> 'kind' as "approverKind",
-      ${decisionRemarkSql(sql`ev.payload`)} as remark, nullif(btrim(ev.payload ->> 'reason'), '') as reason, ev.payload -> 'perDate' as "dateReasons",
+      ${decisionRemarkSql(sql`ev.payload`)} as remark, ${actingNoteSql(sql`ev.payload`)} as "actingNote", nullif(btrim(ev.payload ->> 'reason'), '') as reason, ev.payload -> 'perDate' as "dateReasons",
       ev.payload ->> 'cancelDate' as "cancelDate", ev.payload -> 'cancelledRowIds' as "cancelledIds", ev.payload ->> 'splitFromRequestId' as "splitFromId",
       coalesce(ev.payload ->> 'supersededByAdminCancellation' = 'true', false) as superseded
     from domain_event ev

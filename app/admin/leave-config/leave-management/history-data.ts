@@ -51,7 +51,7 @@ export type HistoryTabData = {
   /** The Year filter's choices, latest first. */
   years: number[];
   currentYear: number;
-  /** The leave type filtered by. Null: all of them. */
+  /** The one leave type filtered by. Null: all of them. */
   typeId: string | null;
   keyset: KeysetPageQuery;
   page: LeaveHistoryPage;
@@ -69,12 +69,14 @@ export type HistoryTabData = {
  *  - the years with leave (one statement), then the list of the chosen year with Employee Leave Record's own reader;
  *  - one Leave Taken read for that year. What each line says was taken is that read's figure (summariseLeaveTaken), never a
  *    second calculation;
- *  - only when an application is open: its record, its days (the same figures over its own dates) and one balance.
+ *  - only when an application is open: its record, its days (the same figures over its own dates) and one balance. When an
+ *    approved part of it has no day in the chosen year, that read is asked once more, for the application's own dates.
  *
  * So the number of statements does not grow with the lines, and no balance is read while the panel is closed.
  *
  * THE ADDRESS: `year`, `type`, the page and `open`. A year that is not offered, or not a year, is the current one. A link
  * from before (`period`, `from`, `to`) opens the year its period starts in; its date basis, status and search are ignored (D2).
+ * The Leave Type box holds one leave type or all of them, and so does the list: several in an address are all of them.
  */
 export async function readHistoryTabTx(
   tx: Tx,
@@ -89,8 +91,9 @@ export async function readHistoryTabTx(
   const year = selectedHistoryYear(sp, years, today);
   const period = { from: `${year}-01-01`, to: `${year}-12-31` };
   // A form sent without a choice has an empty value. A leave type that is not an id refuses, as everywhere in Leave Inquiry.
-  const asked = [sp.type].flat().filter((v): v is string => Boolean(v?.trim()));
-  const records = parseInquiryQuery({ emp: query.emp, ...period, dateMode: 'leave', type: asked, sort: 'applied', dir: 'desc' }, 'records');
+  const asked = parseInquiryQuery({ emp: query.emp, ...period, dateMode: 'leave', type: [sp.type].flat().filter((v): v is string => Boolean(v?.trim())), sort: 'applied', dir: 'desc' }, 'records');
+  const typeId = asked.typeIds.length === 1 ? asked.typeIds[0] : null;
+  const records: InquiryQuery = { ...asked, typeIds: typeId === null ? [] : [typeId] };
   const keyset = parseKeysetPageQuery({ page: one(sp, 'page'), after: one(sp, 'after'), before: one(sp, 'before') });
   const page = await leaveManagementHistoryTx(tx, session, scope, query, { records, page: keyset });
 
@@ -108,13 +111,19 @@ export async function readHistoryTabTx(
     const details = await leaveManagementHistoryDetailsTx(tx, session, scope, query, openId);
     if (!details) open = { requestId: openId, details: null };
     else {
-      const parts = new Set(details.parts.map((p) => p.requestId));
-      const own = summariseLeaveTaken(sources.filter((s) => parts.has(s.requestId)), { from: details.line.startDate, to: details.line.endDate, today }).records;
+      const parts = new Set(details.parts.map((p) => p.requestId)), dates = { from: details.line.startDate, to: details.line.endDate };
+      // A whole read of the year still lacks an approved part that has no day in it: leave over the end of a year with the days
+      // between its parts cancelled, or an address that opens an application of another year. A read that was cut is not repeated.
+      const elsewhere = !more && details.parts.some((p) => p.status === 'approved' && !inYear.read.has(p.requestId));
+      const read = elsewhere ? await leaveManagementTakenTx(tx, session, scope, query, dates) : { sources, more };
+      const own = summariseLeaveTaken(read.sources.filter((s) => parts.has(s.requestId)), { ...dates, today }).records;
+      const days = applicationDays(details.parts, own, { read: new Set(read.sources.map((s) => s.requestId)), more: read.more });
+      // Always the chosen year's read: the balance compares a whole leave year, not this one application.
       const balance = await applicationBalance(tx, session, scope, query, details.line, { today, locale, year, sources: more ? null : sources });
-      open = { requestId: details.line.requestId, details: { ...details, days: applicationDays(details.parts, own, inYear), history: approvalHistory(details), balance } };
+      open = { requestId: details.line.requestId, details: { ...details, days, history: approvalHistory(details), balance } };
     }
   }
-  return { kind: 'history', year, years, currentYear, typeId: records.typeIds[0] ?? null, keyset, page, taken, open };
+  return { kind: 'history', year, years, currentYear, typeId, keyset, page, taken, open };
 }
 
 /**

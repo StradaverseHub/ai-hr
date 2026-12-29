@@ -91,7 +91,7 @@ export function takenNote(members: readonly LeaveHistoryMember[], taken: TakenIn
 /** Days with the dates they fall on. `dates` is null when the working days have changed and the leave is not split by date. */
 export type DatedAmount = { amounts: LeaveQuantity[]; dates: string[] | null };
 export type ApplicationDays = {
-  /** What was taken up to today, over the whole application. */
+  /** What was taken up to today, over the whole application. Not worked out: the read was cut before a part of it. */
   taken: DatedAmount | 'notCounted' | 'notWorkedOut';
   /** Approved dates still to come. */
   notYetTaken: DatedAmount | null;
@@ -102,7 +102,8 @@ export type ApplicationDays = {
   imported: boolean;
 };
 
-/** The open application's days: `records` are its own, over all of its dates (it can run over the end of a year). */
+/** The open application's days: `records` are its own, over all of its dates (it can run over the end of a year), and `read`
+ *  says which applications the read they come from had, and whether it was cut. */
 export function applicationDays(parts: readonly LeaveHistoryPart[], records: readonly LeaveTakenRecord[], read: Pick<TakenInYear, 'read' | 'more'>): ApplicationDays {
   const approved = parts.filter((p) => p.status === 'approved'), cancelled = parts.filter((p) => p.status === 'cancelled');
   const notSplit = records.some((r) => r.source.notSplit);
@@ -110,7 +111,7 @@ export function applicationDays(parts: readonly LeaveHistoryPart[], records: rea
     amounts: addLeaveQuantities(records.map((r) => ({ unit: r.source.unit, amount: r[amount] }))),
     dates: notSplit ? null : [...new Set(records.flatMap((r) => r[days].map((d) => d.date)))].sort(),
   });
-  const missing = approved.some((p) => !read.read.has(p.requestId));
+  const missing = read.more && approved.some((p) => !read.read.has(p.requestId));
   const future = records.some((r) => r.future > 0);
   const deducted = new Map<string, LeaveQuantity & { leaveType: string }>();
   for (const { source } of records) for (const b of source.balances) {
@@ -188,7 +189,10 @@ export type HistoryEntry = {
   onBehalfOf: string | null;
   /** Set only when the parts of an Emergency Leave application did not go the same way. */
   leaveType: string | null;
+  /** What the decision says: the reason of a rejection or, on an approval on behalf of the approver, the note of whoever took it. */
   remark: string | null;
+  /** The note of whoever decided on behalf of the approver, when the decision has a reason of its own next to it. */
+  actingNote: string | null;
   /** Dates rejected one by one, with their reasons, under the decision they belong to. */
   rejectedDates: { date: string; reason: string | null }[];
   /** The dates a cancellation is about. */
@@ -213,7 +217,7 @@ const EVENT_KIND: Record<string, HistoryEntryKind> = {
 
 const entry = (kind: HistoryEntryKind, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
   kind, at: null, outcome: null, level: null, approverKind: null, who: null, automatic: false, actingMode: null, onBehalfOf: null, leaveType: null,
-  remark: null, rejectedDates: [], dates: [], decided: null, ...over,
+  remark: null, actingNote: null, rejectedDates: [], dates: [], decided: null, ...over,
 });
 
 /** Where an entry stands: its time, then the order things happen in within one instant. */
@@ -254,6 +258,15 @@ function rejectedDates(chain: Chain, event: LeaveHistoryEvent | undefined): Hist
   return all.sort((a, b) => inOrder(a.date, b.date));
 }
 
+/**
+ * The words of a decision, from its own event. An approver's own approval has none. Approve on Behalf asks for a note: on an
+ * approval it is the remark; next to the reason of a rejection, or to dates with their own reasons, it stays a text of its own.
+ */
+function wordsOf(event: LeaveHistoryEvent | undefined, approved: boolean, byDate = false): Pick<HistoryEntry, 'remark' | 'actingNote'> {
+  const remark = byDate ? null : event?.remark ?? null, note = event?.actingNote ?? null;
+  return approved && !byDate && remark === null ? { remark: note, actingNote: null } : { remark, actingNote: note };
+}
+
 /** A chain's levels, or its one decision when no level was recorded, in order; and the earlier levels an edit replaced. */
 function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submittedAt: string): Placed[] {
   const { root } = chain, own = events.filter((e) => e.subjectId === root.requestId);
@@ -285,7 +298,7 @@ function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submitt
       entry: entry('level', {
         at: decided ? when : null, level: s.stepIndex + 1, approverKind: s.approverKind, who: decided ? who : null, automatic: decided && who === null && event?.automatic === true,
         outcome: decided ? (s.status as 'approved' | 'rejected') : pending ? 'pending' : 'notReached',
-        actingMode: s.actingMode, onBehalfOf: s.onBehalfOf, remark: dates.length ? null : event?.remark ?? null, rejectedDates: dates,
+        actingMode: s.actingMode, onBehalfOf: s.onBehalfOf, ...wordsOf(event, s.status === 'approved', dates.length > 0), rejectedDates: dates,
       }),
     });
   }
@@ -303,7 +316,7 @@ function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submitt
         entry: entry('decision', {
           // The previous system passed on the day it was decided, not the hour.
           at: root.importedHistory && when !== null ? todayInKualaLumpur(new Date(when)) : when, outcome, who: pending ? null : who, automatic: !pending && who === null && event?.automatic === true, actingMode: decision.actingMode, onBehalfOf: decision.onBehalfOf,
-          remark: dates.length ? null : event?.remark ?? null, rejectedDates: dates,
+          ...wordsOf(event, outcome === 'approved', dates.length > 0), rejectedDates: dates,
         }),
       });
     }
@@ -314,7 +327,7 @@ function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submitt
       at: e.at, rank: 2,
       entry: entry(i < edited ? 'earlierLevel' : 'level', {
         at: e.at, level: e.stepIndex! + 1, approverKind: e.approverKind, who: e.actor, automatic: e.automatic,
-        outcome: e.type === `${REQUEST}rejected` ? 'rejected' : 'approved', remark: e.remark,
+        outcome: e.type === `${REQUEST}rejected` ? 'rejected' : 'approved', ...wordsOf(e, e.type !== `${REQUEST}rejected`),
       }),
     });
   });
@@ -341,7 +354,7 @@ const signature = (e: HistoryEntry) =>
 
 /**
  * The approval history of one application, oldest first: when it was submitted, one entry for each approval level with who
- * decided it and their own remark, and every later change. A level that nobody reached on a finished application says so.
+ * decided it and what they wrote, and every later change. A level that nobody reached on a finished application says so.
  *
  * WHO: the approver recorded on the level, then the login recorded on it, then the login of the level's own event. That event is
  * found by the application and the level it names, after the last change of the application (a change starts the levels again).

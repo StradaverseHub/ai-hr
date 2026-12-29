@@ -53,7 +53,7 @@ const LINES: [LeaveHistoryLine, TakenNote][] = [
 ];
 type Open = NonNullable<NonNullable<HistoryTabData['open']>['details']>;
 const entry = (over: Partial<HistoryEntry>): HistoryEntry => ({ kind: 'level', at: '2026-07-21T01:05:00.000Z', outcome: null, level: null, approverKind: null, who: null, automatic: false, actingMode: null, onBehalfOf: null, leaveType: null,
-  remark: null, rejectedDates: [], dates: [], decided: null, ...over });
+  remark: null, actingNote: null, rejectedDates: [], dates: [], decided: null, ...over });
 const details = (over: Partial<Open> = {}): Open => ({
   line: LINES[0]![0], reason: 'A cousin\'s wedding', remark: null, parts: [], events: [], cancellations: [], documents: [],
   days: { taken: { amounts: [{ unit: 'day', amount: 2 }], dates: ['2026-08-10', '2026-08-11'] }, notYetTaken: null, cancelled: null, deductedFrom: [{ leaveType: 'Annual Leave', unit: 'day', amount: 2 }], notSplit: false, imported: false },
@@ -286,7 +286,8 @@ const EVERY: HistoryEntry[] = [
   entry({ level: 4, approverKind: null, outcome: 'notReached', at: null }),
   entry({ level: 1, approverKind: 'direct_manager', outcome: 'approved' }),
   entry({ level: 1, approverKind: 'direct_manager', outcome: 'approved', automatic: true }),
-  entry({ level: 1, approverKind: 'direct_manager', outcome: 'approved', who: 'Siti Aminah', actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong', leaveType: 'Unpaid Leave' }),
+  entry({ level: 1, approverKind: 'direct_manager', outcome: 'approved', who: 'Siti Aminah', actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong', leaveType: 'Unpaid Leave', remark: 'Daniel is travelling' }),
+  entry({ level: 1, approverKind: 'direct_manager', outcome: 'rejected', who: 'Siti Aminah', actingMode: 'on_behalf', onBehalfOf: 'Daniel Wong', remark: 'Stock count that week', actingNote: 'Daniel asked me by telephone' }),
   entry({ level: 1, approverKind: 'direct_manager', outcome: 'approved', who: 'Siti Aminah', actingMode: 'delegate', onBehalfOf: 'Daniel Wong', rejectedDates: [{ date: '2026-08-11', reason: 'Audit day' }, { date: '2026-08-12', reason: null }] }),
   entry({ kind: 'earlierLevel', level: 1, approverKind: 'direct_manager', outcome: 'approved', who: 'Daniel Wong' }),
   entry({ kind: 'decision', at: '2026-07-22', outcome: 'approved', who: 'Mei Ling' }),
@@ -311,7 +312,9 @@ describe('the approval history', () => {
       ['Level 4, Approver: Not reached'],
       ['Level 1, Direct Superior: Approved', `Not recorded · ${at}`, 'No remark recorded'],
       ['Level 1, Direct Superior: Approved', `Automatic · ${at}`, 'No remark recorded'],
-      ['Level 1, Direct Superior: Approved (Unpaid Leave)', `Siti Aminah, on behalf of Daniel Wong (Approve on Behalf) · ${at}`, 'No remark recorded'],
+      ['Level 1, Direct Superior: Approved (Unpaid Leave)', `Siti Aminah, on behalf of Daniel Wong (Approve on Behalf) · ${at}`, 'Daniel is travelling'],
+      // The reason and the note are two texts, and the note says which it is.
+      ['Level 1, Direct Superior: Rejected', `Siti Aminah, on behalf of Daniel Wong (Approve on Behalf) · ${at}`, 'Stock count that week', 'Note (on behalf)Daniel asked me by telephone'],
       ['Level 1, Direct Superior: Approved', `Siti Aminah (stand-in for Daniel Wong) · ${at}`, 'Rejected dates11 Aug 2026: Audit day12 Aug 2026'],
       ['Level 1, Direct Superior: Approved, before the application was changed', `Daniel Wong · ${at}`, 'No remark recorded'],
       ['Approved', 'Mei Ling · 22 Jul 2026', 'No remark recorded'],
@@ -335,9 +338,9 @@ describe('the approval history', () => {
     speak(locale);
     const own = await draw();
     // Every sentence was found and had its values (a missing one throws); none still speaks English.
-    for (const sentence of ['Waiting for approval', 'Not reached', 'No remark recorded', 'Not recorded', 'Not yet taken', 'Not counted as taken', 'Not worked out', 'Available Balance', 'Approval History', 'Leave Details', 'View remark', 'Other change'])
+    for (const sentence of ['Waiting for approval', 'Not reached', 'No remark recorded', 'Note (on behalf)', 'Not recorded', 'Not yet taken', 'Not counted as taken', 'Not worked out', 'Available Balance', 'Approval History', 'Leave Details', 'View remark', 'Other change'])
       expect([english.includes(sentence), own.includes(sentence)], sentence).toEqual([true, false]);
     expect(own).not.toMatch(/admin\.leaveManagement|leaveApplicationStatus|\{[a-z]+\}/i);
-    expect(own).toContain('Year-end closing');
+    for (const written of ['Year-end closing', 'Daniel is travelling', 'Daniel asked me by telephone']) expect(own).toContain(written);
   });
 });
