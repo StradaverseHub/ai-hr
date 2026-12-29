@@ -164,6 +164,13 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   const saveBar = page.getByTestId('tab-save-bar');
   const save = saveBar.getByRole('button', { name: en.admin.leave.save, exact: true });
   const discard = saveBar.getByRole('button', { name: en.admin.leave.discardChanges, exact: true });
+  /** By how much the window itself could be scrolled by a program (its frame has no scroll bar), and what stands below its edge. */
+  const belowTheWindow = () => page.evaluate(() => {
+    const root = document.documentElement, by = root.scrollHeight - root.clientHeight;
+    const out = by <= 0 ? [] : [...document.body.querySelectorAll('*')].filter((el) => !el.closest('main, aside, header') && el.getBoundingClientRect().bottom + window.scrollY > root.clientHeight)
+      .map((el) => `${el.tagName.toLowerCase()} ${el.id} ${el.getAttribute('class')?.slice(0, 60) ?? ''} ${Math.round(el.getBoundingClientRect().bottom + window.scrollY)}`).slice(0, 8);
+    return { by, out };
+  });
   /** The product opens dark; the pictures are light, as the approved ones, but for those that say so. */
   const shade = (dark: boolean) => page.evaluate((on) => {
     document.documentElement.classList.toggle('dark', on);
@@ -193,7 +200,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         await settled();
         const { sideways, ...places } = await frame(page);
         expect([places.buttons.length, places.steps.length], where).toEqual([4, 5]);
-        checks[where] = { ...places, sideways, judged };
+        checks[where] = { ...places, sideways, judged, belowTheWindow: await belowTheWindow() };
         first[width] ??= places;
         if (judged) {
           expect.soft(sideways, `${where}: nothing slides sideways`).toBe(0);
