@@ -79,7 +79,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     cancelNoticeDays: 0,
     cancelAutoApprove: false,
     cancelNotify: false,
-    sendToPayroll: false,
     rules: {},
     ...over,
   };

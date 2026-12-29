@@ -1,26 +1,27 @@
 /**
- * Unpaid Leave Payroll Impact Integration.
+ * Leave approval and payroll after "Send to payroll module" was removed (board d5444f97, revision 2).
  *
- * One new stored column — leave_type.send_to_payroll — gates an ADVISORY payroll signal that enriches the
- * existing leave-request.approved domain event (it does NOT change what payroll deducts: deduction stays keyed
- * on paid=false in core/payroll.ts). This suite asserts:
- *   - updateLeaveType round-trips send_to_payroll and surfaces it in the leave-type.updated event diff (both
- *     before + after) when ONLY the payroll marker is touched — the regression guard for the un-nested gate.
- *   - leave-request.approved carries the payrollImpact contract when the type opts in (sendToPayroll=true),
- *     and omits it for an opted-out / paid type, and never leaks on rejection.
- *   - payrollImpact appears exactly once at terminal approval (final HR step) — never on an intermediate
- *     leave-request.step.approved.
- *   - the migration backfill invariant: every paid=false type has send_to_payroll=true.
+ * The switch (leave_type.send_to_payroll) used to add an advisory `payrollImpact` note to leave-request.approved, which no code
+ * read. The switch is gone from the screen and the service, and the note from the event. The column stays, unread and unset, for a
+ * later clean-up. This suite proves that nothing else followed the switch:
+ *   - approving leave writes the same request, the same ledger rows and the same event whichever way the switch was stored, and
+ *     no note; payroll counts the same unpaid days and prints the same payslip;
+ *   - a chain still ends in exactly one leave-request.approved, and a rejection leaves none;
+ *   - no list gives the stored switch out, and the Malaysian leave pack no longer sets it.
+ * Fictional data only.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { type SessionContext } from '../db/client';
+import { setCompensation } from '../core/comp';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { decideLeave, requestLeave } from '../core/leave';
-import { updateLeaveType } from '../core/admin';
+import { createBatch, generatePayslips } from '../core/payroll';
 import { listLeaveTypes } from '../core/read';
+import { MY_LEAVE_TYPES } from '../localization/my/leave';
+import { setStatutoryProfileMY } from '../localization/my/statutory';
 import {
   adminCtx,
   closeAll,
@@ -45,8 +46,8 @@ const hire = (name: string) =>
     hiredOn: '2024-01-01',
   });
 
-/** Insert a leave type with a given paid/sendToPayroll, returning its id. */
-async function leaveType(code: string, opts: { paid: boolean; sendToPayroll?: boolean }) {
+/** Insert a leave type as an installation may hold it, with the switch as it was last saved, returning its id. */
+async function leaveType(code: string, opts: { paid: boolean; sendToPayroll: boolean }) {
   const [row] = await owner.db
     .insert(schema.leaveType)
     .values({
@@ -56,7 +57,7 @@ async function leaveType(code: string, opts: { paid: boolean; sendToPayroll?: bo
       name: code,
       paid: opts.paid,
       counting: 'calendar_days',
-      sendToPayroll: opts.sendToPayroll ?? false,
+      sendToPayroll: opts.sendToPayroll,
     })
     .returning({ id: schema.leaveType.id });
   return row.id;
@@ -85,107 +86,69 @@ afterAll(async () => {
   await closeAll();
 });
 
-describe('Unpaid Leave Payroll Impact — service round-trip', () => {
-  it('updateLeaveType round-trips send_to_payroll and lists it', async () => {
-    const id = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
-    await updateLeaveType(adminCtx(b), { id, name: 'Unpaid Leave', sendToPayroll: false });
-    const types = await listLeaveTypes(adminCtx(b));
-    expect(types.find((t) => t.code === 'UNPAID')?.sendToPayroll).toBe(false);
+describe('d5444f97 · what the switch was stored as changes nothing', () => {
+  it.each([{ paid: false }, { paid: true }])('paid=$paid: the same request, ledger rows, event and payslip, and no payroll note', async ({ paid }) => {
+    const hr = adminCtx(b);
+    /** One employee who takes three days of a leave type whose switch was stored as `sendToPayroll`. */
+    const takeLeave = async (sendToPayroll: boolean, icNumber: string) => {
+      const leaveTypeId = await leaveType(sendToPayroll ? 'FIC_ON' : 'FIC_OFF', { paid, sendToPayroll });
+      const emp = await hire('Fictional Subject');
+      await setCompensation(hr, { employmentId: emp.employmentId, basicSalary: 2600, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
+      await setStatutoryProfileMY(hr, { personId: emp.personId, icNumber });
+      await grant(emp.employmentId, leaveTypeId);
+      const { leaveRequestId } = await requestLeave(hr, {
+        employmentId: emp.employmentId, leaveTypeId, startDate: '2026-07-01', endDate: '2026-07-03', today: '2026-06-01',
+      });
+      await decideLeave(hr, { leaveRequestId, decision: 'approved' });
+      return { employmentId: emp.employmentId, leaveTypeId, leaveRequestId };
+    };
+    const [on, off] = [await takeLeave(true, '900101015201'), await takeLeave(false, '900101015203')];
+    const employmentIds = [on.employmentId, off.employmentId];
+    const { batchId } = await createBatch(hr, { companyId: b.companyId, payPeriod: '2026-07', scope: { employmentIds } });
+    await generatePayslips(hr, { batchId });
+    const slips = await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId));
+    expect(slips).toHaveLength(2);
 
-    await updateLeaveType(adminCtx(b), { id, name: 'Unpaid Leave', sendToPayroll: true });
-    const after = await listLeaveTypes(adminCtx(b));
-    expect(after.find((t) => t.code === 'UNPAID')?.sendToPayroll).toBe(true);
+    const resultOf = async ({ employmentId, leaveTypeId, leaveRequestId }: typeof on) => {
+      const [request] = await owner.db
+        .select({ status: schema.leaveRequest.status, days: schema.leaveRequest.days, startDate: schema.leaveRequest.startDate, endDate: schema.leaveRequest.endDate })
+        .from(schema.leaveRequest)
+        .where(eq(schema.leaveRequest.id, leaveRequestId));
+      const ledger = await owner.db
+        .select({ entryType: schema.leaveLedger.entryType, days: schema.leaveLedger.days, effectiveOn: schema.leaveLedger.effectiveOn })
+        .from(schema.leaveLedger)
+        .where(and(eq(schema.leaveLedger.employmentId, employmentId), eq(schema.leaveLedger.leaveTypeId, leaveTypeId)))
+        .orderBy(asc(schema.leaveLedger.effectiveOn), asc(schema.leaveLedger.days));
+      const payload = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved');
+      expect(payload).toMatchObject({ decision: 'approved' });
+      expect(payload).not.toHaveProperty('payrollImpact');
+      const slip = slips.find((row) => row.employmentId === employmentId)!;
+      const { unpaidLeave } = slip.statutory as unknown as { unpaidLeave?: { days?: number } };
+      return { request, ledger, eventKeys: Object.keys(payload!).sort(), unpaidDays: unpaidLeave?.days ?? 0, grossPay: slip.grossPay, netPay: slip.netPay };
+    };
+    const stored = await resultOf(on);
+    expect(stored.request).toEqual({ status: 'approved', days: '3.00', startDate: '2026-07-01', endDate: '2026-07-03' });
+    expect(stored.ledger.reduce((sum, row) => sum + Number(row.days), 0), '20 days less 3').toBe(17);
+    expect(stored.unpaidDays, 'payroll reads the approved leave itself').toBe(paid ? 0 : 3);
+    expect(Number(stored.netPay)).toBeGreaterThan(0);
+    expect(await resultOf(off), 'the switch was off').toEqual(stored);
   });
 
-  it('the leave-type.updated event diff carries sendToPayroll in before AND after when only the payroll marker is touched', async () => {
-    const id = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
-    await updateLeaveType(adminCtx(b), { id, name: 'Unpaid Leave', sendToPayroll: false });
-    const payload = await latestEventPayload(b.tenantId, id, 'leave-type.updated');
-    const before = payload?.before as Record<string, unknown>;
-    const after = payload?.after as Record<string, unknown>;
-    expect(before).toHaveProperty('sendToPayroll', true);
-    expect(after).toHaveProperty('sendToPayroll', false);
-    // A payroll-only save carries no document marker → the doc fields must NOT appear in the diff.
-    expect(before).not.toHaveProperty('requiresDocument');
-    expect(after).not.toHaveProperty('requiresDocument');
+  it('no list of leave types gives the stored switch out', async () => {
+    await leaveType('FIC_ON', { paid: false, sendToPayroll: true });
+    const listed = (await listLeaveTypes(adminCtx(b))).find((t) => t.code === 'FIC_ON');
+    expect(listed).toMatchObject({ code: 'FIC_ON', paid: false });
+    expect(listed).not.toHaveProperty('sendToPayroll');
   });
 
-  it('a name-only update (no payroll marker) leaves send_to_payroll untouched and out of the diff', async () => {
-    const id = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
-    await updateLeaveType(adminCtx(b), { id, name: 'Renamed' });
-    const types = await listLeaveTypes(adminCtx(b));
-    expect(types.find((t) => t.code === 'UNPAID')?.sendToPayroll).toBe(true);
-    const payload = await latestEventPayload(b.tenantId, id, 'leave-type.updated');
-    expect(payload?.before as Record<string, unknown>).not.toHaveProperty('sendToPayroll');
-    expect(payload?.after as Record<string, unknown>).not.toHaveProperty('sendToPayroll');
+  it('the Malaysian leave pack no longer sets it', () => {
+    expect(MY_LEAVE_TYPES.some((t) => !t.paid), 'it still holds unpaid leave types').toBe(true);
+    for (const type of MY_LEAVE_TYPES) expect(type, type.code).not.toHaveProperty('sendToPayroll');
   });
 });
 
-describe('Unpaid Leave Payroll Impact — on-approval signal', () => {
-  it('approving a sendToPayroll=true type enriches leave-request.approved with the payrollImpact contract', async () => {
-    const ltId = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
-    const emp = await hire('Unpaid Subject');
-    await grant(emp.employmentId, ltId);
-    const { leaveRequestId } = await requestLeave(adminCtx(b), {
-      employmentId: emp.employmentId,
-      leaveTypeId: ltId,
-      startDate: '2026-07-01',
-      endDate: '2026-07-03',
-    });
-    await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
-
-    const payload = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved');
-    expect(payload).toMatchObject({ decision: 'approved' });
-    const impact = payload?.payrollImpact as Record<string, unknown>;
-    expect(impact).toMatchObject({
-      employmentId: emp.employmentId,
-      leaveTypeId: ltId,
-      leaveTypeCode: 'UNPAID',
-      days: '3.00',
-      startDate: '2026-07-01',
-      endDate: '2026-07-03',
-      approvalStatus: 'approved',
-    });
-    // No naive period derivation is emitted — the consumer derives it with its own cutoff rule.
-    expect(impact).not.toHaveProperty('payPeriod');
-  });
-
-  it('omits payrollImpact for a sendToPayroll=false (paid) type', async () => {
-    const ltId = await leaveType('ANNUAL2', { paid: true, sendToPayroll: false });
-    const emp = await hire('Paid Subject');
-    await grant(emp.employmentId, ltId);
-    const { leaveRequestId } = await requestLeave(adminCtx(b), {
-      employmentId: emp.employmentId,
-      leaveTypeId: ltId,
-      startDate: '2026-07-01',
-      endDate: '2026-07-01',
-    });
-    await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
-    const payload = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved');
-    expect(payload).toMatchObject({ decision: 'approved' });
-    expect(payload).not.toHaveProperty('payrollImpact');
-  });
-
-  it('does not leak payroll fields on rejection', async () => {
-    const ltId = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
-    const emp = await hire('Reject Subject');
-    await grant(emp.employmentId, ltId);
-    const { leaveRequestId } = await requestLeave(adminCtx(b), {
-      employmentId: emp.employmentId,
-      leaveTypeId: ltId,
-      startDate: '2026-07-10',
-      endDate: '2026-07-10',
-    });
-    // Partial Leave Approval (0131): a reject now requires a reason.
-    await decideLeave(adminCtx(b), { leaveRequestId, decision: 'rejected', rejectReason: 'not approved' });
-    const approved = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved');
-    expect(approved).toBeNull();
-    const rejected = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.rejected');
-    expect(rejected).toMatchObject({ decision: 'rejected' });
-    expect(rejected).not.toHaveProperty('payrollImpact');
-  });
-
-  it('emits payrollImpact exactly once at terminal approval in a multi-step chain (not at step.approved)', async () => {
+describe('d5444f97 · the approval event', () => {
+  it('is written once, when the last level of a chain approves, and carries no note at any level', async () => {
     // r79 0322 — the chain, not a company flag, decides. No rule is configured for this company, so the
     // built-in direct_manager → hr_admin fallback resolves: two levels ⇒ a real multi-step chain.
     const ltId = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
@@ -208,40 +171,35 @@ describe('Unpaid Leave Payroll Impact — on-approval signal', () => {
       endDate: '2026-08-05',
     });
 
-    // Manager clears step 1 → advances (step.approved), NOT terminal: no payrollImpact yet.
     await decideLeave(mgrCtx, { leaveRequestId, decision: 'approved' });
     const stepPayload = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.step.approved');
     expect(stepPayload).not.toBeNull();
     expect(stepPayload).not.toHaveProperty('payrollImpact');
     expect(await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved')).toBeNull();
 
-    // HR clears the final step → terminal approval carries payrollImpact exactly once.
     await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });
     const finalPayload = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved');
-    expect((finalPayload?.payrollImpact as Record<string, unknown>)?.leaveTypeCode).toBe('UNPAID');
+    expect(finalPayload).toMatchObject({ decision: 'approved' });
+    expect(finalPayload).not.toHaveProperty('payrollImpact');
     const approvedEvents = (await eventTypesFor(b.tenantId, leaveRequestId)).filter((t) => t === 'leave-request.approved');
     expect(approvedEvents).toHaveLength(1);
   });
-});
 
-describe('Unpaid Leave Payroll Impact — migration backfill invariant', () => {
-  it('every paid=false leave type has send_to_payroll=true after migration + seed', async () => {
-    // Mix of paid/unpaid types in a fresh tenant; the seed defaults unpaid → send_to_payroll true, the
-    // migration backfills any pre-existing paid=false rows. Insert one unpaid via the pack-style default.
-    await owner.db.insert(schema.leaveType).values({
-      allowNegativeBalance: true, // 0ef0defd: test type opts out of the submit-time balance gate (test not about balance)
-      tenantId: b.tenantId,
-      code: 'UNPAID_SEED',
-      name: 'Unpaid (seed default)',
-      paid: false,
-      counting: 'calendar_days',
-      sendToPayroll: true, // mirrors seed.ts: lt.sendToPayroll ?? !lt.paid
+  it('a rejection writes no approval, and no note', async () => {
+    const ltId = await leaveType('UNPAID', { paid: false, sendToPayroll: true });
+    const emp = await hire('Reject Subject');
+    await grant(emp.employmentId, ltId);
+    const { leaveRequestId } = await requestLeave(adminCtx(b), {
+      employmentId: emp.employmentId,
+      leaveTypeId: ltId,
+      startDate: '2026-07-10',
+      endDate: '2026-07-10',
     });
-    const rows = await owner.db
-      .select({ paid: schema.leaveType.paid, send: schema.leaveType.sendToPayroll })
-      .from(schema.leaveType)
-      .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.paid, false)));
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect(r.send).toBe(true);
+    // Partial Leave Approval (0131): a reject now requires a reason.
+    await decideLeave(adminCtx(b), { leaveRequestId, decision: 'rejected', rejectReason: 'not approved' });
+    expect(await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.approved')).toBeNull();
+    const rejected = await latestEventPayload(b.tenantId, leaveRequestId, 'leave-request.rejected');
+    expect(rejected).toMatchObject({ decision: 'rejected' });
+    expect(rejected).not.toHaveProperty('payrollImpact');
   });
 });

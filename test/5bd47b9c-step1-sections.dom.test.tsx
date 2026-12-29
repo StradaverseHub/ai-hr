@@ -93,7 +93,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     cancelNoticeDays: 0,
     cancelAutoApprove: false,
     cancelNotify: false,
-    sendToPayroll: false,
     rules: {},
     ...over,
   };
@@ -199,7 +198,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     expect(byId(policy.view.container, 'step1-leave-cycle').tagName).not.toBe('DETAILS');
     cleanup();
     const { view } = mount('en', 'application', saveSpy(), {
-      data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),
+      data: typeData({ backdatingLimitDays: 3, requiresDocument: true, minDaysPerApplication: 1.5 }),
     });
     for (const id of OPEN) {
       expect(byId(view.container, id).tagName, id).not.toBe('DETAILS');

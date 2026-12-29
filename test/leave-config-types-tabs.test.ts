@@ -156,7 +156,8 @@ const MARKERS = [
   // e0a606e2 — `aiSensitivity` is DELIBERATELY GONE with "Keep this type's name from the AI": the box, its line under
   // Name and its card form left the screen, and the action no longer reads the marker (pinned below), so a stale
   // post from an old tab keeps the stored mark.
-  'payrollImpact',
+  // d5444f97 revision 2 — `payrollImpact` is DELIBERATELY GONE with "Send to payroll module": nothing read the notice it sent. The
+  // action does not read it and refuses a page that still posts it (pinned below).
   // a32e894e Stage 1 — Paid left Basic Information for the Payroll Impact tab as "Unpaid leave". Its OWN marker:
   // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
   // Unpaid leave card (which always draws the box) may write it.
@@ -216,7 +217,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift, ea12f4c1 removed eligibility, 54667f1a added earningChosen, minDaysDurations and offerEmergencyShown and removed durations, balanceSource, overrideRules and duplicatePolicy, d5444f97 removed payrollImpact)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -309,7 +310,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   identity: [posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
-  payrollImpact: [posted('sendToPayroll')],
   paidSetting: [posted('unpaid')],
   // setLeaveTypeRulesAction — the earning half and the rounding half ride two markers on ONE form.
   // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
@@ -527,19 +527,20 @@ describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this p
   });
 });
 
-describe('a6fe37fc R2 · the two settings that move onto the leave type', () => {
-  // a32e894e Stage 1 — Send to payroll module moved from tab 1 to the Payroll Impact tab, beside "Unpaid leave".
-  it('Send to payroll module is on the Payroll Impact tab, with its marker and its field (and Unpaid leave beside it)', () => {
-    const tab1 = tabsSrc.slice(
-      tabsSrc.indexOf("{drawn('identity') && ("),
-      tabsSrc.indexOf("{drawn('approvers') && ("),
-    );
-    expect(tab1).not.toContain('name="payrollImpact"');
+describe('a6fe37fc R2 · the setting that moves onto the leave type', () => {
+  // d5444f97 revision 2 — Send to payroll module, the other one, is removed. Unpaid leave and the pay items are what is left.
+  it('Send to payroll module is on no screen, no code writes or reads it, and Unpaid leave is on the Payroll Impact tab', () => {
+    for (const [file, src] of [[TABS, newScreen], [PAGE, pageSrc], ['app/admin/leave/payroll/page.tsx', payrollPageSrc]] as const) {
+      for (const gone of ['name="payrollImpact"', 'name="sendToPayroll"', 'sendToPayroll', 'payroll-send-section']) expect(src, `${file}: ${gone}`).not.toContain(gone);
+    }
+    // The column stays for a later clean-up: declared in the schema, and named by no action, service or list.
+    expect(read('db/schema.ts')).toContain("sendToPayroll: boolean('send_to_payroll')");
+    for (const file of ['app/admin/actions.ts', 'core/admin.ts', 'core/read.ts', 'core/leave.ts', 'localization/my/leave.ts', 'localization/my/provision.ts']) {
+      expect(read(file), file).not.toContain('sendToPayroll');
+    }
     // 69d66f90 — Payroll Impact is the last section in the source (after Application Rules).
     const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("));
     expect(payroll.length).toBeGreaterThan(500);
-    expect(payroll).toContain('name="payrollImpact" value="1"');
-    expect(payroll).toContain('name="sendToPayroll"');
     expect(payroll).toContain('name="paidSetting" value="1"');
     // ea12f4c1 — ticked and locked for a No Balance leave type; a locked box posts nothing, so the value has a field of its own.
     expect(payroll).toContain('name="unpaid" defaultChecked={!paid || alwaysUnpaid}');
@@ -552,23 +553,16 @@ describe('a6fe37fc R2 · the two settings that move onto the leave type', () => 
     expect(tab5).toContain('name="perDateApproval"');
   });
 
-  it('each of the two settings now has exactly ONE editor, and it is on this screen', () => {
+  it('Per-date approval has exactly ONE editor, and it is on this screen', () => {
     // ROUND 2: "NEITHER old screen loses its copy this round" — a setting editable in two places for one
     // round was the deliberate price of "something works at every point". ROUND 5 closes that window, and
     // the case is inverted rather than deleted, because the property that matters is the one it was
     // buying time against: ONE marker, ONE column, ONE editor. Per-date approval's other copy went with
-    // the leave type panel; Send to payroll module's goes with the Payroll impact screen's own commit,
-    // so that half follows the same CUTOVER switch the round-3 file uses.
+    // the leave type panel. The old Payroll impact screen holds no setting at all: it only sends a bookmark on.
     expect(OLD_PANEL_DELETED).toBe(true);
     expect(newScreen.match(/name="partialApproval" value="1"/g)).toHaveLength(1);
-    const payrollIsStub = payrollPageSrc.includes('redirect(');
-    if (payrollIsStub) {
-      expect(payrollPageSrc).not.toContain('name="sendToPayroll"');
-      expect(newScreen.match(/name="payrollImpact" value="1"/g)).toHaveLength(1);
-    } else {
-      expect(payrollPageSrc).toContain('name="payrollImpact" value="1"');
-      expect(payrollPageSrc).toContain('name="sendToPayroll"');
-    }
+    expect(payrollPageSrc).toContain('redirect(');
+    expect(payrollPageSrc).not.toContain('<form');
   });
 });
 
@@ -829,8 +823,7 @@ describe('5dce39eb → 808b50ea → e0a606e2 · tab 1 — no Reason, no Leave Un
     for (const gone of ['name="placement"', 'name="placementValue"', 'name="visibility"', 'name="employeeCanApply"', 'ViewConfigSection', 'essView_', 'formula_']) {
       expect(newScreen, gone).not.toContain(gone);
     }
-    // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above). 69d66f90 — the Leave Cycle
-    // (yearCycle) left it for Leave Policy, where it keeps its own form.
+    // 69d66f90 — the Leave Cycle (yearCycle) left it for Leave Policy, where it keeps its own form.
     expect(outside).not.toContain('name="yearCycle"');
     const policy = tabsSrc.slice(tabsSrc.indexOf("{drawn('entitlement') && ("), tabsSrc.indexOf("{drawn('application') && ("));
     expect(policy).toContain('<input type="hidden" name="yearCycle" value="1" />');
@@ -862,7 +855,8 @@ describe('5dce39eb → 808b50ea → e0a606e2 · tab 1 — no Reason, no Leave Un
       expect(reader, gone).not.toContain(gone);
     }
     // Both doors ask the same question before anything is read into a command: the one card's action, and the tab's Save.
-    expect(actionsSrc).toContain("const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules'] as const;");
+    // d5444f97 revision 2 — "Send to payroll module" is one more removed card, refused by the same question.
+    expect(actionsSrc).toContain("const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules', 'payrollImpact'] as const;");
     const single = actionsSrc.slice(actionsSrc.indexOf('export async function updateLeaveTypeAction('));
     expect(single.indexOf('postsRemovedCard((name) => fd.get(name))')).toBeGreaterThan(-1);
     expect(single.indexOf('postsRemovedCard((name) => fd.get(name))')).toBeLessThan(single.indexOf('await updateLeaveType(s, params)'));

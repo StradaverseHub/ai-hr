@@ -51,7 +51,7 @@ const typeData = (over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData => (
   customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day', yearCycleOverride: 'c2c', role: null, counting: 'working_days',
   perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
   allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
-  sendToPayroll: false, rules: {}, ...over,
+  rules: {}, ...over,
 });
 
 function mount(over: Partial<LeaveTypeTabsData> = {}, extra: Partial<ComponentProps<typeof LeaveTypeTabs>> = {}, locale: Locale = 'en') {

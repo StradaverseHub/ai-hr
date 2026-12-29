@@ -60,7 +60,7 @@ function leaveType(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: null, counting: 'working_days', perDateApproval: false,
     allowNegativeBalance: false, maxNegativeBalance: null,
     allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false,
-    cancelNotify: false, sendToPayroll: false, rules: {},
+    cancelNotify: false, rules: {},
     ...over,
   };
 }
