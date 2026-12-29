@@ -23,7 +23,7 @@ export type CompetencyJourneyProps = {
   /** Where each part still to do is, by the name the agent calls it. */
   partLinks: Readonly<Record<string, string>>;
   /** The saved conversation, null while the part has none (the review conversation is switched off). */
-  talk: { revision: number | null; earlier: readonly ChatLine[] } | null; switcher: ReactNode;
+  talk: { revision: number | null; earlier: readonly ChatLine[] } | null; switcher: ReactNode; foot?: ReactNode;
 };
 const PART = { short: 'Competency', full: 'Competency Assessment' }, OFF = 'The assistant is switched off for this cycle.';
 type PopUp = { check: SignOffCheck | null; card: CompetencyCardData | null };
@@ -41,7 +41,7 @@ function sendLeft(reviewId: string, left: LeftBehind) {
 }
 
 /** The employee's competency part: the left panel, the agent, the card and the confirm pop-up, all from one card. */
-export function CompetencyJourneyView({ reviewId, journey: given, partLinks, talk, switcher, welcome }: CompetencyJourneyProps & {
+export function CompetencyJourneyView({ reviewId, journey: given, partLinks, talk, switcher, foot, welcome }: CompetencyJourneyProps & {
   /** The first-time welcome, when the person lands here before anything else. */
   welcome?: { lines: readonly AgentLine[]; links: Readonly<Record<string, string>> };
 }) {
@@ -122,7 +122,7 @@ export function CompetencyJourneyView({ reviewId, journey: given, partLinks, tal
 
   return (
     <JourneyFrame
-      frame={{ switcher }} part={part}
+      frame={{ switcher, foot }} part={part}
       popUp={(chat) => popUp && <JourneySignOff check={popUp.check} summary={popUp.card && <CompetencySummary card={popUp.card} />} onClose={() => setPopUp(null)} onGo={goGap} onConfirm={() => confirm(chat)} />}
     >
       {(chat) => (

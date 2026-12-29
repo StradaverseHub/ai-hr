@@ -35,4 +35,4 @@ export type JourneyPart = {
 };
 
 /** What the frame brings to every part. */
-export type JourneyFrameData = { switcher: ReactNode };
+export type JourneyFrameData = { switcher: ReactNode; foot?: ReactNode };
