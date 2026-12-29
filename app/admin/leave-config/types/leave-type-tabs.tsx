@@ -14,8 +14,10 @@ import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken,
 import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { DescribedSelect } from '@/components/ui/described-select';
+import { ApplicationFields, CancelApprovedLeaveForm } from './application-fields';
 import { ApplicationLimitsForm } from './application-limits';
 import { AutomaticSchedulerCard } from './automatic-scheduler';
+import { HoldStill } from './dependent-settings';
 import {
   EarningMethodForm,
   LeaveColourPicker,
@@ -30,7 +32,7 @@ import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveT
 import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
-import { LeaveReasonSettingField, useLeaveReasonSetting, type LeaveReasonSettingData } from './leave-reason-setting';
+import type { LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
 import { NegativeBalancePayItemCard, ResignationPayItemsCard, UnpaidLeaveCard, type NegativeBalanceNotNeeded } from './payroll-impact-items';
 import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
@@ -100,6 +102,10 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * Emergency Leave offer is a tick box in Minimum Advance Notice, and the half-day shift settings stand in Leave Duration
  * Calculation. Those three cards are open, as the approved picture draws them; the other rules stay folded beside them. What a
  * leave type has saved in a card that left stays in force.
+ *
+ * acf8325b (owner-approved plan) — ON APPLICATION RULES A SETTING IS SHOWN WHEN A CHOICE NEEDS IT (dependent-settings.tsx), in
+ * Application Limits, Application Fields and Cancel Approved Leave (application-limits.tsx, application-fields.tsx). Supporting
+ * Document is no longer a section: its settings stand under Attachment, the choice they belong to. Nothing is stored differently.
  */
 
 /** The sections with a key of their own, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule); ea12f4c1
@@ -109,13 +115,6 @@ export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] 
 const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
 /** a32e894e — plus `payroll`, the Payroll Impact tab, which is not one of the storage-keyed TAB_KEYS. */
 export type TabKey = (typeof TAB_KEYS)[number] | 'payroll';
-
-/** Supporting-document config: the closed set of allowed mime types (PDF / JPG / PNG). */
-const DOC_MIME_OPTIONS = [
-  { mime: 'application/pdf', label: 'fileTypePdf' as const },
-  { mime: 'image/jpeg', label: 'fileTypeJpg' as const },
-  { mime: 'image/png', label: 'fileTypePng' as const },
-] as const;
 
 /** The five day types, in the order the reporter listed them; mirrors core/leave.ts. */
 const DAY_TYPE_INCLUSION_OPTIONS = ['offDay', 'restDay', 'publicHoliday', 'companyHoliday', 'shutdownDay'] as const;
@@ -417,18 +416,17 @@ export function LeaveTypeTabs({
   const countsWorkingDays = countingChoice === 'working_days';
   const includedDayTypes = DAY_TYPE_INCLUSION_OPTIONS.filter((k) => dayTypeInclusion?.[k] === true);
   const backdatingSummary = backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays });
-  const documentSummary = !requiresDocument
-    ? tTabs('review.notRequired')
-    : mandatoryAfterDays == null
-      ? tTabs('review.required')
-      : tTabs('step1Layout.documentAfter', { n: mandatoryAfterDays });
   const reasonSetting: LeaveReasonSettingData = {
     setting: leaveReasonSettingOf({ employeeRemarkRequired, reasonShown }),
     options: reasonOptions ?? [],
   };
   const reasonsTicked = reasonSetting.options.filter((option) => option.active && option.ticked).length;
   const fieldsSummary = tTabs('step1Layout.fieldsSummary', {
-    attachment: requiresDocument ? tTabs('step1Rules.required') : tTabs('step1Rules.optional'),
+    attachment: !requiresDocument
+      ? tTabs('step1Rules.optional')
+      : mandatoryAfterDays == null
+        ? tTabs('step1Rules.required')
+        : tTabs('step1Layout.documentAfter', { n: mandatoryAfterDays }),
     reason:
       reasonSetting.setting === 'hidden'
         ? tReason('notShown')
@@ -466,9 +464,6 @@ export function LeaveTypeTabs({
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
   const storedCycle = yearCycleOverride != null && (LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride : '';
   const [cycleChoice, setCycleChoice] = useState<string>(storedCycle);
-  const [applyNoticeEnabled, setApplyNoticeEnabled] = useState<boolean>(!!customMessages?.applyNotice);
-  // r301 (83511d3b) — the Cancel Approved Leave switch: its three settings are greyed out until it is ticked.
-  const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
   /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
@@ -542,11 +537,7 @@ export function LeaveTypeTabs({
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
     // The choices whose state lives up here rather than in a card go back to what is stored too.
     if (tab === 'policy') setCycleChoice(storedCycle);
-    if (tab === 'application') {
-      setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
-      setApplyNoticeEnabled(!!customMessages?.applyNotice);
-      setCancelApprovedOn(employeeCancelApproved);
-    }
+    if (tab === 'application') setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
   };
   /** 9fc1a7ab — a section's name. Leave Policy and Application Rules are one section each, named as their tab is; the Leave
    *  Type sections keep their names. */
@@ -894,6 +885,8 @@ export function LeaveTypeTabs({
         {drawn('application') && (
         <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>
         <TabWorkspace {...workspace}>
+        {/* acf8325b — a choice stays where it is when the settings under it close at the end of the page. */}
+        <HoldStill>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -908,7 +901,7 @@ export function LeaveTypeTabs({
                 folded (4a310717): each says what is saved, and opens by itself when a card inside changes or reports a problem,
                 and when a link names it. Opening one moves only the folds under it. */}
             <div id={`tab-application-${id}`} className="space-y-3">
-              <PolicyBox testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')} hint={tTabs('step1Rules.limitsHint')}>
+              <PolicyBox testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')}>
                 <ApplicationLimitsForm
                   id={id}
                   name={name}
@@ -1127,182 +1120,30 @@ export function LeaveTypeTabs({
               )}
 
               <Step1Fold testId="step1-application-fields" title={tTabs('step1Rules.fieldsTitle')} summary={fieldsSummary}>
-                <ApplicationFieldsForm
-                  // Opens again on what is stored after a save, as the other cards that hold a choice do.
-                  key={[requiresDocument, reasonSetting.setting, ...reasonSetting.options.filter((option) => option.ticked).map((option) => option.id)].join('\u0001')}
+                <ApplicationFields
                   leaveType={{ id, name }}
-                  requiresDocument={requiresDocument}
+                  documentRules={{ requiresDocument, mandatoryAfterDays, allowedMimeTypes, maxDocBytes, hrRemarkRequired }}
                   reason={reasonSetting}
                   reasonsHref={leaveReasonsHref}
-                  updateTypeAction={updateTypeAction}
+                  applyMessage={customMessages?.applyNotice ?? ''}
+                  action={updateTypeAction}
                 />
-                <p className="text-xs text-muted-foreground">{tTabs('step1Rules.fieldsHelp', { place: t('documentSectionTitle') })}</p>
-                {/* F29 — the message an employee sees on the apply form. `applyNotice=1`. */}
-                <PolicyBox title={t('applyNoticeSectionTitle')} hint={t('applyNoticeHelp')}>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the applyNotice custom-message key (tri-state) */}
-                    <input type="hidden" name="applyNotice" value="1" />
-                    <label className="flex items-center gap-2 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        name="enableApplyNotice"
-                        checked={applyNoticeEnabled}
-                        onChange={(e) => setApplyNoticeEnabled(e.target.checked)}
-                        className="size-3.5 rounded border-border"
-                      />
-                      {t('applyNoticeEnableLabel')}
-                    </label>
-                    {/* Greyed out while the message is off: a disabled box posts nothing, as when it was not drawn. */}
-                    <textarea
-                      name="customMessageApplyNotice"
-                      maxLength={500}
-                      rows={3}
-                      defaultValue={customMessages?.applyNotice ?? ''}
-                      placeholder={t('applyNoticePlaceholder')}
-                      aria-label={t('applyNoticeSectionTitle')}
-                      disabled={!applyNoticeEnabled}
-                      className={cn(inputCls, 'disabled:cursor-not-allowed disabled:opacity-50')}
-                    />
-                  </TabCardForm>
-                </PolicyBox>
               </Step1Fold>
 
-              {/* F15 — supporting document. `document=1`. */}
-              <Step1Fold testId="step1-supporting-document" title={t('documentSectionTitle')} summary={documentSummary}>
-                <p className="text-xs text-muted-foreground">{t('documentSectionHelp')}</p>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the document columns (tri-state guard) */}
-                  <input type="hidden" name="document" value="1" />
-                  {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason are set in Application Fields (69d66f90:
-                      the read-only copies that stood here are gone). These details apply when the attachment is Required there. */}
-                  <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                    <Field label={t('mandatoryAfterDaysLabel')}>
-                      <input
-                        name="mandatoryAfterDays"
-                        type="number"
-                        min="0"
-                        step="1"
-                        defaultValue={mandatoryAfterDays ?? ''}
-                        className={`${inputCls} w-full`}
-                      />
-                    </Field>
-                    <Field label={t('maxFileSizeLabel')}>
-                      <input
-                        name="maxFileSizeMb"
-                        type="number"
-                        min="1"
-                        max="10"
-                        step="1"
-                        defaultValue={Math.round(maxDocBytes / (1024 * 1024))}
-                        className={`${inputCls} w-full`}
-                      />
-                    </Field>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-muted-foreground">{t('allowedFileTypesLabel')}</span>
-                    <div className="flex flex-wrap gap-3">
-                      {DOC_MIME_OPTIONS.map((o) => (
-                        <label key={o.mime} className="flex items-center gap-1.5 text-xs text-foreground">
-                          <input
-                            type="checkbox"
-                            name="allowedMimeType"
-                            value={o.mime}
-                            defaultChecked={allowedMimeTypes?.includes(o.mime) ?? false}
-                            className="size-3.5 rounded border-border"
-                          />
-                          {t(o.label)}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-foreground">
-                    <input
-                      type="checkbox"
-                      name="hrRemarkRequired"
-                      defaultChecked={hrRemarkRequired}
-                      className="size-3.5 rounded border-border"
-                    />
-                    {t('hrRemarkRequiredLabel')}
-                  </label>
-                </TabCardForm>
-              </Step1Fold>
-
-              {/* r301 (board 83511d3b) — Cancel Approved Leave. `cancelApproved=1`, its own card like every card
-                  here. Hidden for Emergency Leave, as backdating and advance notice are: the service reads
-                  today's behaviour for it whatever is stored (cancelApprovedSettingOf). The three settings
-                  under the switch post ONLY while it is ticked (a disabled fieldset posts nothing), so switching
-                  it off leaves them as they were (dormant) and switching it back on restores them. */}
+              {/* r301 (board 83511d3b) — Cancel Approved Leave. Hidden for Emergency Leave, as backdating and advance notice are: the
+                  service reads today's behaviour for it whatever is stored (cancelApprovedSettingOf). */}
               {!isEmergencyType && (
                 <Step1Fold
                   testId="step1-cancellation"
                   title={t('cancelApprovedSectionTitle')}
                   summary={employeeCancelApproved ? tTabs('step1Layout.cancelOn') : tTabs('step1Layout.cancelOff')}
                 >
-                  <HintWithNote about={t('cancelApprovedSectionTitle')} hint={t('cancelApprovedSectionHelp')} more={[t('cancelApprovedOffNote')]} />
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the four cancel-approved columns (tri-state guard) */}
-                    <input type="hidden" name="cancelApproved" value="1" />
-                    <label className="flex items-center gap-2 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        name="employeeCancelApproved"
-                        checked={cancelApprovedOn}
-                        onChange={(e) => setCancelApprovedOn(e.target.checked)}
-                        className="size-3.5 rounded border-border"
-                      />
-                      {t('cancelApprovedAllowLabel')}
-                    </label>
-                    <fieldset disabled={!cancelApprovedOn} className={cn('space-y-2 border-l-2 border-border pl-3', !cancelApprovedOn && 'opacity-50')}>
-                      <label className="flex flex-wrap items-center gap-2 text-xs text-foreground">
-                        {t('cancelApprovedNoticeBefore')}
-                        <input
-                          name="cancelNoticeDays"
-                          type="number"
-                          min="0"
-                          max="365"
-                          step="1"
-                          defaultValue={cancelNoticeDays}
-                          className={cn(inputCls, 'w-20')}
-                        />
-                        {t('cancelApprovedNoticeAfter')}
-                      </label>
-                      <p className="text-xs text-muted-foreground">{t('cancelApprovedNoticeHelp')}</p>
-                      <Field label={t('cancelApprovedApprovalLabel')}>
-                        <select
-                          name="cancelApproval"
-                          defaultValue={cancelAutoApprove && !isReplacementType ? 'auto' : 'reapproval'}
-                          className={`${inputCls} w-full`}
-                        >
-                          <option value="reapproval">{t('cancelApprovedApprovalReapprove')}</option>
-                          {/* Replacement Leave refuses automatic approval (core/admin.ts updateLeaveType) —
-                              said here instead of offered and then refused after Save. */}
-                          {!isReplacementType && <option value="auto">{t('cancelApprovedApprovalAuto')}</option>}
-                        </select>
-                      </Field>
-                      <p className="text-xs text-muted-foreground">
-                        {isReplacementType ? t('cancelApprovedReplacementNote') : t('cancelApprovedApprovalHelp')}
-                      </p>
-                      <label className="flex items-center gap-2 text-xs text-foreground">
-                        <input
-                          type="checkbox"
-                          name="cancelNotify"
-                          defaultChecked={cancelNotify}
-                          className="size-3.5 rounded border-border"
-                        />
-                        {t('cancelApprovedNotifyLabel')}
-                      </label>
-                      <p className="text-xs text-muted-foreground">{t('cancelApprovedNotifyHelp')}</p>
-                    </fieldset>
-                  </TabCardForm>
+                  <CancelApprovedLeaveForm
+                    leaveType={{ id, name }}
+                    stored={{ allowed: employeeCancelApproved, noticeDays: cancelNoticeDays, autoApprove: cancelAutoApprove, notify: cancelNotify }}
+                    replacement={isReplacementType}
+                    action={updateTypeAction}
+                  />
                 </Step1Fold>
               )}
               </div>
@@ -1311,6 +1152,7 @@ export function LeaveTypeTabs({
           </section>
           </CardContent>
         </Card>
+        </HoldStill>
         </TabWorkspace>
         </TabSavePanel>
         )}
@@ -1439,55 +1281,6 @@ const asIconKey = (v: string | null): LeaveIconKey | '' =>
   v && (LEAVE_ICON_KEYS as readonly string[]).includes(v) ? (v as LeaveIconKey) : '';
 const asColorToken = (v: string | null): LeaveColorToken | '' =>
   v && (LEAVE_COLOR_TOKENS as readonly string[]).includes(v) ? (v as LeaveColorToken) : '';
-
-/**
- * 0a9934e0, df384f3d — APPLICATION FIELDS: whether the attachment is Required or Optional, and the Reason setting with the
- * reasons employees can choose (leave-reason-setting.tsx). One card, one marker: the action reads the Reason setting only from
- * a form that posts it. The card asks for a reason to be ticked before the tab is saved.
- */
-function ApplicationFieldsForm({
-  leaveType,
-  requiresDocument,
-  reason: storedReason,
-  reasonsHref,
-  updateTypeAction,
-}: {
-  leaveType: { id: string; name: string };
-  requiresDocument: boolean;
-  reason: LeaveReasonSettingData;
-  reasonsHref: string;
-  updateTypeAction: Action;
-}) {
-  const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
-  const reason = useLeaveReasonSetting(storedReason);
-  return (
-    <TabCardForm kind="type" action={updateTypeAction} check={reason.check} className="space-y-3 rounded-lg border border-border bg-background p-3">
-      <input type="hidden" name="id" value={leaveType.id} />
-      {/* preserve the name — this form does not edit it */}
-      <input type="hidden" name="name" value={leaveType.name} />
-      {/* marker: tells the action to touch requires_document (tri-state); the Reason setting is its own marker */}
-      <input type="hidden" name="applicationFields" value="1" />
-      <fieldset className="space-y-1">
-        <legend className="text-xs font-medium text-foreground">{tRules('attachmentLabel')}</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {(['required', 'optional'] as const).map((opt) => (
-            <label key={opt} className="flex items-center gap-1.5 text-xs text-foreground">
-              <input
-                type="radio"
-                name="requiresDocumentValue"
-                value={opt}
-                defaultChecked={(requiresDocument ? 'required' : 'optional') === opt}
-                className="size-3.5 border-border"
-              />
-              {tRules(opt)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <LeaveReasonSettingField state={reason} reasonsHref={reasonsHref} />
-    </TabCardForm>
-  );
-}
 
 /**
  * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. TWO markers, one submit: `identity=1` (name / code; a32e894e: no

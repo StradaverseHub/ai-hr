@@ -108,7 +108,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   // Leave Policy tab.
   const RULES = [
     'step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation', 'step1-backdated-leave', 'step1-application-fields',
-    'step1-supporting-document', 'step1-cancellation',
+    'step1-cancellation',
   ];
   const POLICY = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-negative-balance', 'policy-unpaid-leave'];
   // 54667f1a — the four sections that left, and no field of theirs either.
@@ -150,7 +150,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
     return at != null && at.height > 0 && at.top >= 0 && at.top < window.innerHeight;
   });
   // Open as drawn, and folded below them.
-  expect(await page.locator('[data-tab-save-panel="application"] details').evaluateAll((els) => els.map((el) => (el as HTMLDetailsElement).open))).toEqual([false, false, false, false]);
+  expect(await page.locator('[data-tab-save-panel="application"] details').evaluateAll((els) => els.map((el) => (el as HTMLDetailsElement).open))).toEqual([false, false, false]);
   await page.screenshot({ path: join(evidence, '565e61c4-application-rules-limits.png'), fullPage: true });
   checks.applicationRules = await sectionsOf(page);
 

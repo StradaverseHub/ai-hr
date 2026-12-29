@@ -42,9 +42,9 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
  * The most cards one tab holds. 54667f1a: Leave Policy holds 4 card forms (Leave Cycle, Earning Method with rounding,
- * Negative Balance, Unpaid Leave) and Application Rules 10 (Application Limits, Minimum Advance Notice, how days are counted,
- * Half-day shifts, the day types also counted, Backdated leave, Application Fields, Apply Notice, Supporting Document and Cancel
- * Approved Leave); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
+ * Negative Balance, Unpaid Leave) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
+ * Half-day shifts, the day types also counted, Backdated leave, Attachment, Supporting Document, Reason, Apply Notice and Cancel
+ * Approved Leave; acf8325b made Attachment and Reason two cards); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
  * them were on Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page
  * opened before either still sends them together under `policy`, so the bound stays at 20. It refuses a hand-made request;
  * it never trims one.
