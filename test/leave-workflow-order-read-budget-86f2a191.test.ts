@@ -59,15 +59,18 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { explainSteady } from './helpers/steady-explain';
 
 type Kind = 'list' | 'form' | 'question' | 'write' | 'preview';
+/** What the first CI measurement counted (focused run 52505422925), and one statement of room. */
 const BUDGETS: Record<Kind, { transactions: number; statements: number }> = {
-  list: { transactions: 10, statements: 24 },
-  form: { transactions: 10, statements: 40 },
-  question: { transactions: 3, statements: 12 },
-  write: { transactions: 4, statements: 30 },
-  preview: { transactions: 3, statements: 20 },
+  list: { transactions: 2, statements: 6 },
+  form: { transactions: 2, statements: 7 },
+  question: { transactions: 1, statements: 7 },
+  write: { transactions: 1, statements: 10 },
+  preview: { transactions: 1, statements: 7 },
 };
-/** The one statement that asks whom the workflows cover: as planned and run for its own user, warm. */
-const COVERAGE = { executionMs: 150, planningMs: 300, buffers: 3000 };
+/** The one statement that asks whom the workflows cover: as planned and run for its own user, warm. For the few people of a search or an
+ * application (measured: 27 ms, 8 ms, 366 buffers), and for everybody of the group (113 ms, 7 ms, 21,693 buffers for 3,000 employments,
+ * about seven for each), which is asked only when HR archives a workflow that is for all of them. */
+const COVERAGE = { few: { executionMs: 150, planningMs: 50, buffers: 1000 }, everybody: { executionMs: 500, planningMs: 50, buffers: 30_000 } };
 const ACTIVE = 50, ARCHIVED = 20;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
@@ -190,7 +193,7 @@ describe('86f2a191: the questions of the list and the form', () => {
       expect(five[persona].count, persona).toBe(one[persona].count);
       expect((await measure('question', 'employee search, more than five', persona, () => searchLeaveWorkflowEmployeesAction(manyAlike))).result).toMatchObject({ value: { tooMany: true, employees: [] } });
     }
-    await coverageCost('employee search, five matches', five.group.statements);
+    await coverageCost('employee search, five matches', five.group.statements, COVERAGE.few);
   }, 300_000);
 
   it('the companies, the values of a field, the check of the values, and the question before Archive', async () => {
@@ -210,7 +213,7 @@ describe('86f2a191: the questions of the list and the form', () => {
     expect(value(archive.result).uncovered).toBeGreaterThan(2500);
     const own = await measure('question', 'archive check, one company', 'single', () => checkLeaveWorkflowArchiveAction(workflowIds[1]));
     expect(value(own.result)).toEqual({ uncovered: 0 });
-    await coverageCost('archive check, everybody', archive.statements);
+    await coverageCost('archive check, everybody', archive.statements, COVERAGE.everybody);
   }, 300_000);
 });
 
@@ -253,7 +256,7 @@ describe('86f2a191: an application finds its workflow among fifty', () => {
     await preview();
     const fifty = await measure('preview', 'approvers among fifty workflows', 'group', preview);
     expect(fifty.result).toMatchObject({ source: 'workflow' });
-    await coverageCost('approvers among fifty workflows', fifty.statements);
+    await coverageCost('approvers among fifty workflows', fifty.statements, COVERAGE.few);
     // One eligible workflow above the one for everybody.
     const [kept] = await owner.db.insert(schema.leaveApprovalTemplate).values({ tenantId: b.tenantId, name: `Fictional ${randomUUID()}`, levels: ['hr_admin'], code: 'ONE', priority: 0.5, allCompanies: true,
       eligibility: { groups: [{ departmentIds: [department] }] } }).returning({ id: schema.leaveApprovalTemplate.id });
@@ -267,7 +270,7 @@ describe('86f2a191: an application finds its workflow among fifty', () => {
 });
 
 /** The one statement of `statements` that matches employees against the groups of the workflows. */
-async function coverageCost(label: string, statements: readonly Captured[]) {
+async function coverageCost(label: string, statements: readonly Captured[], limits: { executionMs: number; planningMs: number; buffers: number }) {
   const asked = statements.filter((s) => /employment as materialized/i.test(s.sql) && /assignment as materialized/i.test(s.sql));
   expect(asked, `${label}: one coverage statement`).toHaveLength(1);
   const [statement] = asked;
@@ -280,7 +283,7 @@ async function coverageCost(label: string, statements: readonly Captured[]) {
   console.log('WORKFLOW_ORDER_COVERAGE ' + JSON.stringify(row));
   measured[`coverage|${label}`] = row;
   expect(explained.profile).toEqual({ role: 'ai_hr_app', bypass: false, rowSecurity: 'on', jit: 'off' });
-  expect(row.planningMs, `${label}: planning ms`).toBeLessThanOrEqual(COVERAGE.planningMs);
-  expect(row.executionMs, `${label}: execution ms`).toBeLessThanOrEqual(COVERAGE.executionMs);
-  expect(row.buffers, `${label}: shared buffers`).toBeLessThanOrEqual(COVERAGE.buffers);
+  expect(row.planningMs, `${label}: planning ms`).toBeLessThanOrEqual(limits.planningMs);
+  expect(row.executionMs, `${label}: execution ms`).toBeLessThanOrEqual(limits.executionMs);
+  expect(row.buffers, `${label}: shared buffers`).toBeLessThanOrEqual(limits.buffers);
 }

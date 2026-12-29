@@ -127,6 +127,18 @@ export const leaveWorkflowNamesCompany = (workflow: Pick<LeaveWorkflowReach, 'al
   workflow.allCompanies || workflow.companyIds.includes(companyId);
 
 /**
+ * D5 is about a company that is taken away. While every company the workflow had is still chosen, a value it already holds stays as it
+ * is: a grade or a branch is stored only as it is today, so after the last employee who had it is promoted or moved nobody has it, and
+ * HR could not even rename the workflow. A new workflow, a copy too, holds nothing yet (`held` null).
+ */
+export function foreignValuesToRemove(foreign: readonly LeaveWorkflowForeignValue[], held: LeaveWorkflowReach | null, now: Pick<LeaveWorkflowReach, 'allCompanies' | 'companyIds'>): LeaveWorkflowForeignValue[] {
+  const allStay = held !== null && (now.allCompanies || (!held.allCompanies && held.companyIds.every((companyId) => now.companyIds.includes(companyId))));
+  if (!allStay) return [...foreign];
+  const groups = leaveWorkflowGroups(held.eligibility);
+  return foreign.filter(({ field, value }) => !groups.some((group) => group[field]?.includes(value)));
+}
+
+/**
  * WHICH WORKFLOWS CAN NEVER BE REACHED (D4), over the active ones in their order: each with the workflows above it that already cover
  * everyone it could cover. One that is for all companies covers everybody; several can do it together, each for its own companies.
  * A workflow for all companies is held back only by another one for all companies, because a company can be added at any time.

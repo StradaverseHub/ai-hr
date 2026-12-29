@@ -60,6 +60,7 @@ describe('a workflow is added, edited and read', () => {
     expect(await readLeaveWorkflowPage(f.hr)).toEqual({ inUse: true, version: 0, everyCompany: true, workflows: [] });
     expect(await readLeaveWorkflowDetail(f.hr, null)).toMatchObject({ inUse: true, nextCode: 'WF-001', workflow: null, onlyCompany: null });
     const grade = await f.grade('JG1');
+    await f.employ(f.nurul, { gradeId: grade });
     const one = await f.add('Retail Approval', { code: 'RT-01', companyIds: [f.b.companyId], eligibility: { gradeIds: [grade], employeeIds: [f.nurul.employmentId], employmentTypes: ['full_time'] }, cc: [f.named(f.daniel)], description: ' For the shops ' });
     const two = await f.add('Standard Leave Approval', { code: 'WF-001' });
     const { workflows, version: now } = await f.page();
@@ -445,6 +446,27 @@ describe('what "Who it applies to" offers and accepts (D5)', () => {
     expect(await ask('departmentIds', [f.b.companyId])).not.toContain(empty);
     await f.add('Empty department', { companyIds: [f.b.companyId], eligibility: { departmentIds: [empty] } });
     expect(await refusalOf(() => f.add('Elsewhere', { companyIds: [f.secondCompanyId], eligibility: { departmentIds: [empty] } }))).toBe('valuesNotInCompanies');
+  });
+
+  it('what a workflow already holds stays while all its companies do: HR can rename it after the last employee with the grade was promoted', async () => {
+    const first = f.b.companyId, second = f.secondCompanyId;
+    const [held, unused] = [await f.grade('G-HELD'), await f.grade('G-UNUSED')];
+    const eligibility = { gradeIds: [held], orgBranch: ['Fictional Old Branch'] };
+    await f.employ(f.nurul, { gradeId: held, orgBranch: 'Fictional Old Branch' });
+    const id = await f.add('Held', { companyIds: [first, second], eligibility });
+    await f.employ(f.nurul, { gradeId: null, orgBranch: null });
+    expect((await foreignLeaveWorkflowValues(f.hr, { allCompanies: false, companyIds: [first, second], eligibility })).map((v) => v.value), 'nobody has them now').toEqual([held, 'Fictional Old Branch']);
+    const save = (name: string, over: Parameters<typeof f.input>[1]) => saveLeaveWorkflow(f.hr, id, f.input(name, over));
+    const before = await everything();
+    await expect(save('Another grade', { companyIds: [first, second], eligibility: { ...eligibility, gradeIds: [held, unused] } }))
+      .rejects.toMatchObject({ code: 'valuesNotInCompanies', values: [{ group: 0, field: 'gradeIds', value: unused }] });
+    expect(await refusalOf(() => save('A company away', { companyIds: [first], eligibility }))).toBe('valuesNotInCompanies');
+    expect(await refusalOf(() => f.add('A copy', { companyIds: [first, second], eligibility }))).toBe('valuesNotInCompanies');
+    expect(await everything()).toEqual(before);
+    await save('Renamed', { companyIds: [first, second], eligibility });
+    await save('For everybody', { eligibility });
+    expect(await f.row(id)).toMatchObject({ name: 'For everybody', allCompanies: true, eligibility });
+    expect(await refusalOf(() => save('Back to two', { companyIds: [first, second], eligibility }))).toBe('valuesNotInCompanies');
   });
 
   it('searches on the server by part of a name or a code, a page at a time, and employees who left are not offered', async () => {

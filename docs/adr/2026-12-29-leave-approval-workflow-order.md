@@ -38,7 +38,9 @@ workflow an employee follows without knowing both. Attendance already has one li
 7. **Permission.** The service checks that every company of a workflow is the administrator's own; restrictive row policies on the
    workflow and its companies refuse the same writes that go round the service. `All companies` needs an administrator of every
    company.
-8. **A value no chosen company has is refused, never dropped**, because an empty field means everyone.
+8. **A value no chosen company has is refused, never dropped**, because an empty field means everyone. What a workflow already
+   holds stays while every company it had is still chosen: a grade or a branch is stored only as it is today, so one promotion
+   would otherwise stop HR from renaming the workflow.
 9. **Archive replaces inactive.** The stored `active` flag stays. A workflow that an application followed
    (`leave_workflow_use`), or that an assignment or a rule names, cannot be deleted.
 10. **Dragging, by pointer, touch or keyboard, is the only way to change the order** (owner, plan revision 3). WCAG 2.2 success

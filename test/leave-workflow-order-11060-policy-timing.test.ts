@@ -25,12 +25,15 @@ import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-
 import { isIdentityStatement, observeStatements, type Captured } from './helpers/statement-observer';
 import { explainSteady } from './helpers/steady-explain';
 
-/** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement), set for the
- * first CI measurement and to be lowered to the measured values with room for variance. */
-const PLAN_LIMITS = { executionMs: 150, planningMs: 300, buffers: 3000 };
+/** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement), from the first
+ * CI measurement (focused run 52505422925) with room for variance: 38 ms, 0.8 ms and 2,325 buffers at most, and 4,904 for Save Order.
+ * Save Order is the one that asks for the administrator's companies four times, of the old row and of the new one, each for "all
+ * companies" and for named ones. Each is answered once per statement, in about 850 buffers for an administrator with 71 grants. */
+const PLAN_LIMITS = { executionMs: 150, planningMs: 50, buffers: 3000 };
+const ORDER_SAVE_BUFFERS = 6000;
 const ACTIVE = 50, ARCHIVED = 20;
 
-type Workflow = { id: string; active: boolean; allCompanies: boolean; companyIds: string[] };
+type Workflow = { id: string; active: boolean; allCompanies: boolean; companyIds: readonly string[] };
 let b: Base, fixture: ScaleFixture, workflows: Workflow[], blank: string;
 
 beforeAll(async () => {
@@ -38,7 +41,7 @@ beforeAll(async () => {
   fixture = await buildScaleFixture(b, { employments: 1000, events: 200 });
   const { companyIds: all, singleCompanyId: single } = fixture, others = all.filter((id) => id !== single);
   // 0–9 all companies, 10–14 all 71 by name, 15–17 the one company, then one or two of the others; the archived ones the same way.
-  const companiesOf = (i: number): string[] => i < 10 ? [] : i < 15 ? all : i < 18 ? [single] : i % 5 === 0 ? [single, others[i]] : i % 2 ? [others[i]] : [others[i], others[i + 1]];
+  const companiesOf = (i: number): readonly string[] => i < 10 ? [] : i < 15 ? all : i < 18 ? [single] : i % 5 === 0 ? [single, others[i]] : i % 2 ? [others[i]] : [others[i], others[i + 1]];
   const plan = [...Array.from({ length: ACTIVE }, (_, i) => ({ active: true, i })), ...Array.from({ length: ARCHIVED }, (_, i) => ({ active: false, i }))];
   workflows = plan.map(({ active, i }) => ({ id: randomUUID(), active, allCompanies: i < 10, companyIds: companiesOf(i) }));
   await owner.db.insert(schema.leaveApprovalTemplate).values(workflows.map((w, n) => ({
@@ -81,7 +84,7 @@ async function sent(ctx: SessionContext, statement: SQL): Promise<{ rows: Record
   expect(isIdentityStatement(last.sql)).toBe(false);
   return { rows, identity: identity!, statement: last };
 }
-async function timed(label: string, p: Persona, statement: SQL, expected: { table: string; rows: number; initPlans: number }) {
+async function timed(label: string, p: Persona, statement: SQL, expected: { table: string; rows: number; initPlans: number; buffers?: number }) {
   const one = await sent(p.ctx, statement);
   expect(one.rows.length, `${label} | ${p.label}: exactly the authorised rows`).toBe(expected.rows);
   const explained = await explainSteady<PlanNode>(one.identity, one.statement);
@@ -99,7 +102,7 @@ async function timed(label: string, p: Persona, statement: SQL, expected: { tabl
   expect(loops(all), `${name}: at most one lookup per row`).toBeLessThanOrEqual(Math.max(1, ACTIVE + ARCHIVED + 1, fixture.companyIds.length));
   expect(explained.executionMs, `${name}: execution ms`).toBeLessThanOrEqual(PLAN_LIMITS.executionMs);
   expect(explained.planningMs, `${name}: planning ms`).toBeLessThanOrEqual(PLAN_LIMITS.planningMs);
-  expect(buffers, `${name}: shared buffers`).toBeLessThanOrEqual(PLAN_LIMITS.buffers);
+  expect(buffers, `${name}: shared buffers`).toBeLessThanOrEqual(expected.buffers ?? PLAN_LIMITS.buffers);
   return one.rows;
 }
 const idsOf = (rows: Record<string, unknown>[]) => rows.map((row) => String(row.id)).sort();
@@ -122,7 +125,7 @@ describe('11060 rules of the ordered workflows at group scale (71 companies, 70 
       const rows = await timed('order save', p, sql`update public.leave_approval_template set priority = moved.priority
         from (values ${sql.join(workflows.filter((w) => w.active).map((w, i) => sql`(${w.id}::uuid, ${ACTIVE - i + 0.5}::double precision)`), sql`, `)}) as moved(id, priority)
         where leave_approval_template.id = moved.id and leave_approval_template.active returning leave_approval_template.id::text`,
-        { table: 'leave_approval_template', rows: mine.length, initPlans: 1 });
+        { table: 'leave_approval_template', rows: mine.length, initPlans: 1, buffers: ORDER_SAVE_BUFFERS });
       expect(idsOf(rows), p.label).toEqual([...mine].sort());
       await timed('order version', p, sql`update public.leave_approval_workflow_order set version = version + 1, changed_at = now() returning tenant_id::text as id`, { table: 'leave_approval_workflow_order', rows: 1, initPlans: 1 });
     }

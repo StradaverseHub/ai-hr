@@ -164,7 +164,8 @@ export function ApprovalTemplateForm({
   const inFlight = useRef(false);
   const dirty = key(form) !== key(opened);
   const levels = levelsFromDrafts(form.drafts);
-  const reach = useReach(form.reach, ordered?.names ?? NO_NAMES, ordered?.companies ?? NO_COMPANIES, ordered?.actions.check ?? nothingToCheck, ordered?.checkFirst ?? false);
+  const reach = useReach(form.reach, ordered?.names ?? NO_NAMES, ordered?.companies ?? NO_COMPANIES, ordered?.actions.check ?? nothingToCheck, ordered?.checkFirst ?? false,
+    templateId === null ? null : ordered?.reach ?? null);
   const codeFits = !ordered || leaveWorkflowCodeFits(form.code);
   const canSave = form.name.trim() !== '' && codeFits && reach.ready && form.drafts.length > 0 && !form.drafts.some(levelIssue) && tooManySteps(form.drafts) === null;
   useEffect(() => { if (savedTo) router.push(savedTo); }, [savedTo, router]);

@@ -21,7 +21,7 @@ import { visibleHorizontalBounds } from '@/components/ui/anchored-panel';
 import { useFitToView } from '@/components/ui/fit-to-view';
 import { typeHelpCls, typeLabelCls } from '@/components/ui/section-card';
 import type { LeaveWorkflowValue, LeaveWorkflowValueKey, LeaveWorkflowValuePage } from '@/core/leave-workflow-values';
-import { LEAVE_WORKFLOW_GROUP_LIMIT, leaveWorkflowEligibilityOf, leaveWorkflowGroupIsEmpty, leaveWorkflowGroups, type LeaveWorkflowEligibility, type LeaveWorkflowField, type LeaveWorkflowGroup } from '@/lib/leave-workflow-order';
+import { LEAVE_WORKFLOW_GROUP_LIMIT, foreignValuesToRemove, leaveWorkflowEligibilityOf, leaveWorkflowGroupIsEmpty, leaveWorkflowGroups, type LeaveWorkflowEligibility, type LeaveWorkflowField, type LeaveWorkflowGroup, type LeaveWorkflowReach } from '@/lib/leave-workflow-order';
 import { cn } from '@/lib/utils';
 import type { checkLeaveWorkflowValuesAction, searchLeaveWorkflowCompaniesAction, searchLeaveWorkflowValuesAction } from './actions';
 import { WHO_MAIN_FIELDS, WHO_MORE_FIELDS } from './who-fields';
@@ -45,9 +45,9 @@ const chosenValues = (draft: ReachDraft): string[] =>
 
 /**
  * Everything the section needs beside the draft: names learnt from the lists, and the values that no chosen company has. `checkFirst`:
- * the form opened with other companies than its values were chosen for, as a copy can.
+ * the form opened with other companies than its values were chosen for, as a copy can. `held`: what the workflow being edited has stored.
  */
-export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflowValue>, companies: readonly { id: string; name: string }[], check: ReachActions['check'], checkFirst: boolean) {
+export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflowValue>, companies: readonly { id: string; name: string }[], check: ReachActions['check'], checkFirst: boolean, held: LeaveWorkflowReach | null) {
   const [names, setNames] = useState<ReadonlyMap<string, NamedValue>>(() => new Map<string, NamedValue>([
     ...Object.entries(loaded), ...companies.map(({ id, name }) => [valueKey(COMPANY, id), { label: name, code: null }] as const),
   ]));
@@ -60,6 +60,7 @@ export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflow
   const latest = useRef(draft);
   useEffect(() => { latest.current = draft; });
   const asOpened = useRef(!checkFirst);
+  const stored = useRef(held);
   useEffect(() => {
     if (asOpened.current) { asOpened.current = false; return; }
     const now = latest.current;
@@ -68,7 +69,7 @@ export function useReach(draft: ReachDraft, loaded: Record<string, LeaveWorkflow
     void (async () => {
       try {
         const answer = await check(reachOf({ ...now, groups: now.groups.filter((group) => !leaveWorkflowGroupIsEmpty(group.values)) }));
-        if (current && answer.ok) mark(answer.value);
+        if (current && answer.ok) mark(foreignValuesToRemove(answer.value, stored.current, now));
       } catch { /* The save asks the same question. */ }
     })();
     return () => { current = false; };

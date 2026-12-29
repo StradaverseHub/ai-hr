@@ -131,6 +131,9 @@ describe('whom a workflow covers', () => {
       { departmentIds: [hrDept, f.b.deptA], gradeIds: [jg1, jg2], employmentTypes: ['full_time'] },
       { departmentIds: [it_], gradeIds: [jg3], employmentTypes: ['contract'] },
     ] };
+    // A grade and an employment type are chosen from what the employees have.
+    await f.employ(f.nurul, { gradeId: jg1 }); await f.employ(f.manager, { gradeId: jg2 }); await f.employ(f.daniel, { gradeId: jg3 });
+    await f.place(f.daniel, { employmentType: 'contract' });
     await f.add('Two groups', { eligibility: groups, levels: HEAD_FIRST });
     const people: [string, string, string, 'full_time' | 'contract', boolean][] = [
       ['HR, JG1, permanent', hrDept, jg1, 'full_time', true], ['HR, JG2, permanent', hrDept, jg2, 'full_time', true],
@@ -164,6 +167,7 @@ describe('whom a workflow covers', () => {
 
   it('as the employee is placed today: a move changes the next application and not the one before; an ended placement has no department', async () => {
     const jg = await f.grade('JG5');
+    await f.employ(f.manager, { gradeId: jg });
     await f.add('Finance', { companyIds: [f.b.companyId], eligibility: { departmentIds: [f.b.deptA] }, levels: HEAD_FIRST });
     await f.add('Grade five', { eligibility: { gradeIds: [jg] }, levels: ['payroll', 'hr_admin'] });
     await f.add('Logistics', { companyIds: [f.secondCompanyId], levels: ['hr_manager', 'hr_admin'] });

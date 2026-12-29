@@ -132,7 +132,7 @@ describe('who it applies to', () => {
     expect(screen.queryByText(en.leaveApprovalTemplates.form.unsaved)).toBeNull();
   });
 
-  it('two groups with "or" between them; an empty one beside another is said and cannot be saved; ten at most', async () => {
+  it('two groups with "or" between them; an empty one beside another is said and cannot be saved', async () => {
     const user = userEvent.setup();
     const { save } = mountWorkflowForm({ id: ID, name: 'Retail Approval', reach: { companyIds: [RETAIL_CO, FOODS_CO], eligibility: { departmentIds: [VALUES.departmentIds[0].value] } } });
     expect(within(who()).queryByText(WHO.or)).toBeNull();
@@ -148,14 +148,17 @@ describe('who it applies to', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/leave-config/approval-chains/${ID}?notice=saved`));
     expect(save.mock.calls[0][0]).toBe(ID);
     expect(save.mock.calls[0][1].eligibility).toEqual({ groups: [{ departmentIds: [VALUES.departmentIds[0].value] }, { positionIds: [VALUES.positionIds[1].value] }] });
+  });
 
-    cleanup();
+  it('ten groups at most, and one taken away makes room again', async () => {
+    const user = userEvent.setup();
     mountWorkflowForm({ id: ID, name: 'Retail Approval', reach: { companyIds: [RETAIL_CO] } });
-    const add = () => screen.getByRole<HTMLButtonElement>('button', { name: WHO.addGroup });
-    for (let number = 2; number <= 10; number++) { expect(add().disabled).toBe(false); await user.click(add()); }
-    expect(add().disabled, 'ten groups').toBe(true);
+    // Found once: a search by name reads every button of up to ten groups.
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: WHO.addGroup });
+    for (let number = 2; number <= 10; number++) { expect(add.disabled).toBe(false); await user.click(add); }
+    expect(add.disabled, 'ten groups').toBe(true);
     await user.click(screen.getByRole('button', { name: fill(WHO.removeGroupNumber, { number: 10 }) }));
-    expect([add().disabled, document.activeElement === add()]).toEqual([false, true]);
+    expect([add.isConnected, add.disabled, document.activeElement === add]).toEqual([true, false, true]);
     expect(within(who()).getAllByText(WHO.or)).toHaveLength(8);
   });
 
@@ -228,6 +231,25 @@ describe('D5: a company is taken away', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(W.refused.valuesNotInCompanies);
     expect(marked()).toEqual(['Job Grade of Retail']);
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it('what the workflow already holds is not marked while all its companies stay, although nobody has it any more; a copy holds nothing yet', async () => {
+    const user = userEvent.setup();
+    const nobodys = '0bbbbbbb-0000-4000-8999-0086f2a19199', label = 'Job Grade of nobody';
+    const names = { ...NAMES, [`gradeIds:${nobodys}`]: { value: nobodys, label, code: null } }, reach = { companyIds: [RETAIL_CO], eligibility: { gradeIds: [nobodys] } };
+    const { check } = mountWorkflowForm({ id: ID, name: 'Retail Approval', names, reach });
+    await choose(user, field('Company'), 'Cendana Foods');
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    await act(async () => { expect(await check.mock.results[0].value).toMatchObject({ value: [{ field: 'gradeIds', value: nobodys }] }); });
+    expect([marked(), saveButton().disabled]).toEqual([[], false]);
+    await user.click(remove('Cendana Retail'));
+    await waitFor(() => expect(marked()).toEqual([label]));
+    expect(saveButton().disabled).toBe(true);
+
+    cleanup();
+    mountWorkflowForm({ name: 'Copy', names, reach });
+    await choose(user, field('Company'), 'Cendana Foods');
+    await waitFor(() => expect(marked()).toEqual([label]));
   });
 
   it('a copy that opens with fewer companies than its choices were made for asks at once', async () => {
