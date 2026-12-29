@@ -9,14 +9,14 @@
  *     discards; what HR typed is still there after a refusal;
  *   · a card that the server refuses is brought into view only when it is not on the screen already;
  *   · Discard Changes leaves the page scrolled to where it was;
- *   · nothing runs over the edge of the screen.
+ *   · nothing runs over the edge of the screen, whatever a list shows, in the six languages.
  *
  * The Entitlement Table step's own content is drawn by the server, so a card stands in for it here. The real pages are in
  * test/leave-config-workspace-10581fd1-rendered.test.ts. Fictional values only.
  */
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, server } from 'vitest/browser';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, createTranslator } from 'next-intl';
 
@@ -36,7 +36,11 @@ import '../app/globals.css';
 import '../app/atelier.css';
 import '../app/operational-layout.css';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
 import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
@@ -48,7 +52,7 @@ import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/orga
 import { ENCASH, NEGATIVE, OVERTAKEN, UNPAID, payItems } from './helpers/leave-pay-item-screens';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
 
-const RAW = { en, ta } as const;
+const RAW = { en, ms, zh, ta, th, vi: vi_ } as const;
 type Locale = keyof typeof RAW;
 const words = (locale: Locale) => fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]);
 const noop = () => {};
@@ -250,6 +254,34 @@ describe('10581fd1 · the same place on every step', () => {
   }, 60_000);
 });
 
+/** WebKit counts the words of a choice that is longer than its list as part of the page, which then slides sideways. */
+describe('10581fd1 · no choice in a list makes the page wider', () => {
+  const cases = ([[375, 812, 'atelier'], [768, 1024, 'atelier'], [1024, 768, 'monolith']] as const)
+    .flatMap(([width, height, theme]) => (Object.keys(RAW) as Locale[]).map((locale) => [width, locale, theme, height] as const));
+  it.each(cases)('at %i pixels, %s, %s: every choice of every list', async (width, locale, theme, height) => {
+    let choices = 0;
+    const wider: string[] = [];
+    for (const step of SAVING) {
+      await mount(step, [width, height], { locale, theme });
+      for (const list of [...screen.getByTestId('main').querySelectorAll('select')].filter(seen)) {
+        const shown = list.selectedIndex;
+        for (let i = 0; i < list.options.length; i++) {
+          list.selectedIndex = i;
+          choices++;
+          for (const el of [screen.getByTestId('main'), body()!, document.documentElement]) {
+            const by = el.scrollWidth - el.clientWidth;
+            if (by > 0) wider.push(`${step}, ${list.name || list.id}, "${list.options[i]!.text}": ${el.dataset.testid ?? 'the document'} by ${by}`);
+          }
+        }
+        list.selectedIndex = shown;
+      }
+      cleanup();
+    }
+    expect(choices, 'lists were found').toBeGreaterThan(10);
+    expect(wider).toEqual([]);
+  }, 60_000);
+});
+
 const field = <T extends HTMLElement>(selector: string) => [...body()!.querySelectorAll<T>(selector)].find(seen)!;
 /** The setting each step's test changes: what is stored, then two other values. */
 const SETTING: Partial<Record<Step, { selector: string; values: [string, string, string] }>> = {
@@ -383,18 +415,23 @@ describe('10581fd1 · nothing moves while HR works on a step', () => {
 /** The approved pictures (r1-1-workspace, r1-2-buttons) as the build draws them, for the person who compares them. */
 describe('10581fd1 · pictures', () => {
   const pictures = [
-    ...STEPS.map((step) => [step, 1280, 'en', false] as const),
-    ['leavePolicy', 1280, 'en', true] as const,
-    ['leaveTypes', 1280, 'ta', false] as const,
-    ['leaveTypes', 768, 'en', false] as const,
-    ['leaveTypes', 375, 'en', false] as const,
-    ['entitlementTables', 375, 'ta', false] as const,
+    ...STEPS.map((step) => [step, 1280, 'en', false, 'atelier'] as const),
+    ['leavePolicy', 1280, 'en', true, 'atelier'] as const,
+    ['leaveTypes', 1280, 'ta', false, 'atelier'] as const,
+    ['leaveTypes', 768, 'en', false, 'atelier'] as const,
+    ['leaveTypes', 375, 'en', false, 'atelier'] as const,
+    ['entitlementTables', 375, 'ta', false, 'atelier'] as const,
+    ['leavePolicy', 768, 'ta', false, 'monolith'] as const,
+    ['leaveTypes', 768, 'en', false, 'monolith'] as const,
   ];
-  it.each(pictures)('%s at %i pixels, %s, dark %s', async (step, width, locale, dark) => {
+  it.each(pictures)('%s at %i pixels, %s, dark %s, %s', async (step, width, locale, dark, theme) => {
     if (dark) document.documentElement.classList.add('dark');
-    await mount(step, SIZES.find(([w]) => w === width)!, { locale, type: identity({ completedSteps: { ...NONE, basic: true, policy: true } }) });
+    await mount(step, SIZES.find(([w]) => w === width)!, { locale, theme, type: identity({ completedSteps: { ...NONE, basic: true, policy: true } }) });
+    expect(runsOver()).toEqual([]);
+    // One browser prints them.
+    if (server.browser !== 'chromium') return;
     if (VIEW[step] && locale === 'en' && !dark) await change(step, SETTING[step]!.values[1]);
-    const file = `10581fd1-${step}-${width}-${locale}${dark ? '-dark' : ''}`;
+    const file = `10581fd1-${step}-${width}-${locale}${dark ? '-dark' : ''}${theme === 'atelier' ? '' : `-${theme}`}`;
     const image = await page.screenshot({ element: screen.getByTestId('main'), path: `../.vitest-attachments/${file}.png`, animations: 'disabled', scale: 'css', base64: true });
     expect(image.base64.length).toBeGreaterThan(5_000);
     console.info('LEAVE_CONFIG_WORKSPACE ' + JSON.stringify({ name: file, png: image.base64 }));

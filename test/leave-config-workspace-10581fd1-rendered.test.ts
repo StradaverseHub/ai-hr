@@ -4,6 +4,7 @@
  *
  *   · Previous Step, Next Step, Discard Changes, Save, the steps and the part with the cards stand at the same place on all five
  *     steps, at 1920, 1440, 1280, 1024, 768 and 375 pixels, in English and Tamil; nothing slides sideways.
+ *   · In Monolith, whose left menu cannot be narrowed, the same at 768 pixels in Tamil.
  *   · How wide the cards are, beside the room a page has with the menu open and its usual margins, as these pages had.
  *   · By mouse and by keyboard, Previous Step and Next Step go through every step, first to last and back; Replacement Leave has
  *     four and a No Balance leave type three.
@@ -27,6 +28,7 @@ import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { LEAVE_CONFIGURATION_RAIL_COOKIE } from '../lib/leave-configuration-tabs';
+import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
@@ -210,6 +212,26 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   }
   checks.widths = widths;
   console.info('LEAVE_CONFIG_WORKSPACE_WIDTHS ' + JSON.stringify(widths));
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // ── Monolith: the menu stays open, so its narrowest wide screen has the least room, and Tamil the longest words ─────
+  await cookie(UI_THEME_COOKIE, 'monolith');
+  await cookie(LOCALE_COOKIE, 'ta');
+  await page.setViewportSize({ width: 768, height: 1024 });
+  let monolith: unknown = null;
+  for (const step of FIVE) {
+    await openStep(step);
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe('monolith');
+    const { sideways, ...places } = await frame(page);
+    checks[`monolith ta 768 ${step}`] = { ...places, sideways, judged: canDraw('ta') };
+    await picture(`${step}-768-ta-monolith`);
+    if (!canDraw('ta')) continue;
+    monolith ??= places;
+    expect.soft(sideways, `Monolith, ${step}: nothing slides sideways`).toBe(0);
+    expect.soft(places, `Monolith, ${step}: the same place as on the first step`).toEqual(monolith);
+  }
+  await context.clearCookies({ name: UI_THEME_COOKIE });
+  await cookie(LOCALE_COOKIE, 'en');
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // ── Previous Step and Next Step ──────────────────────────────────────────────────────────────────────────────────
