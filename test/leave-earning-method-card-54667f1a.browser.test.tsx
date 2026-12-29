@@ -10,7 +10,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', () => ({
@@ -112,7 +112,8 @@ describe('54667f1a · the form holds still', () => {
     expect(before.length).toBeGreaterThan(8);
     expect(trigger().getBoundingClientRect().width, 'the field is really drawn').toBeGreaterThan(200);
     await click(trigger());
-    expect(screen.getAllByRole('option')).toHaveLength(4);
+    // Of this list: the ordinary Yes/No fields of the page have options of their own.
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(4);
     expect(moved(before, places(main)), 'the list is open').toEqual([]);
     expect(overruns(main), 'the list is open').toEqual([]);
     await click(trigger());

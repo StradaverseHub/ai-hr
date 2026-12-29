@@ -4,12 +4,15 @@ import {join} from 'node:path';
 import {describe,expect,it} from 'vitest';
 import {aiBoundaryViolations} from '../scripts/ai-caller-drift';
 function walk(directory:string):string[]{return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(join(directory,entry.name)):/\.[cm]?[jt]sx?$/.test(entry.name)?[join(directory,entry.name)]:[]);}
+/** Every application source with what the guard says of it. Both closures below judge the same files, so they are parsed once. */
+let scanned:{file:string;source:string;errors:string[]}[]|undefined;
+const applicationSources=()=>scanned??=['app','core','lib','packs','scripts'].flatMap(walk).map(file=>{const source=readFileSync(file,'utf8');return {file,source,errors:aiBoundaryViolations(file,source)};});
 describe('provider egress issuer import closure',()=>{
  it('keeps the actual production issuer import at lib/ai/index.ts and guards every other application source',()=>{
-  const files=['app','core','lib','packs','scripts'].flatMap(walk),owners:string[]=[];
-  for(const file of files){const source=readFileSync(file,'utf8');
-   const errors=aiBoundaryViolations(file,source).filter(message=>message.startsWith('provider egress issuer'));
-   expect(errors,file).toEqual([]);
+  const files=applicationSources(),owners:string[]=[];
+  expect(files.length).toBeGreaterThan(1000);
+  for(const {file,source,errors} of files){
+   expect(errors.filter(message=>message.startsWith('provider egress issuer')),file).toEqual([]);
    if(file!=='lib/ai/provider-egress.ts'&&/import\s*\{[^}]*\bwithProviderEgressDispatch\b[^}]*\}\s*from\s*['"][^'"]*provider-egress['"]/.test(source))owners.push(file);
   }
   expect(owners).toEqual(['lib/ai/index.ts']);
@@ -44,7 +47,7 @@ describe('provider egress issuer import closure',()=>{
 describe('privacy request issuer import closure',()=>{
  const owners={bindProviderPrivacyRequest:['core/ai-governance.ts'],transferProviderPrivacyRequest:['core/ai-governance.ts','lib/ai/governance.ts'],consumeProviderPrivacyRequest:['lib/ai/index.ts'],revokeProviderPrivacyRequest:['core/ai-governance.ts']} as const;
  it('keeps every privacy request issuer in its exact production owner',()=>{
-  for(const file of ['app','core','lib','packs','scripts'].flatMap(walk))expect(aiBoundaryViolations(file,readFileSync(file,'utf8')).filter(error=>error.startsWith('provider privacy issuer')),file).toEqual([]);
+  for(const {file,errors} of applicationSources())expect(errors.filter(error=>error.startsWith('provider privacy issuer')),file).toEqual([]);
  });
  it.each(Object.keys(owners) as (keyof typeof owners)[])('rejects named and aliased %s imports/calls outside its owner',name=>{
   const source=`import {${name} as bypass} from '../lib/ai/provider-privacy-request'; bypass(value);`;

@@ -70,7 +70,23 @@ export class OwnedVisualPreview{
  private group(pid:number,signal:0|'SIGTERM'|'SIGKILL'){
   try{process.kill(-pid,signal);return true;}catch(error){if((error as NodeJS.ErrnoException).code==='ESRCH')return false;throw error;}
  }
+ /** Starts this file's server and waits until it answers. A server that ends by itself before it has answered anything is started
+  * once more: no page was opened yet, so nothing is measured twice. Gate 52423422852 lost one that way and kept no log; the same
+  * files passed again on the same SHA (focused 52468392146). How the first one ended is printed; a second end fails with it. */
  async start(){
+  try{await this.startOnce();}
+  catch(error){
+   if(!(error instanceof Error)||!error.message.startsWith('Visual preview stopped before readiness')||!this.closed)throw error;
+   console.warn(`${error.message}\nStarting it once more.`);
+   const pid=this.child?.pid;if(pid&&this.group(pid,0))throw error;
+   await this.startOnce();
+  }
+ }
+ private stopped(){
+  let tail='';try{tail=readFileSync(this.logPath,'utf8').slice(-4000);}catch{}
+  return Error(`Visual preview stopped before readiness (code ${this.child?.exitCode}, signal ${this.child?.signalCode}). Its log ends:\n${tail}`);
+ }
+ private async startOnce(){
   this.signal.throwIfAborted();
   if(this.child&&!this.closed)throw Error('Previous visual preview is still running');
   this.closed=false;this.failed=false;this.startTicks=undefined;
@@ -84,13 +100,13 @@ export class OwnedVisualPreview{
   child.stdout?.pipe(this.log,{end:false});child.stderr?.pipe(this.log,{end:false});
   const deadline=performance.now()+120000;
   while(performance.now()<deadline){
-   this.signal.throwIfAborted();if(this.failed||this.closed)throw Error('Visual preview stopped before readiness');
+   this.signal.throwIfAborted();if(this.failed||this.closed)throw this.stopped();
    // One patient request, inside the same overall deadline. The first request compiles the page; cut off every 2 s, a runner
    // that needs longer than that for one answer is asked again and again and never counts as ready.
    try{const response=await fetch(this.origin+'/login',{signal:AbortSignal.timeout(Math.max(1000,Math.min(30000,deadline-performance.now())))});
     // Ready only while this file's own server is still running: a 200 from any other server is not readiness.
-    if(response.ok){if(this.failed||this.closed||child.exitCode!==null||child.signalCode!==null)throw Error('Visual preview stopped before readiness');return;}}
-   catch(error){if(error instanceof Error&&error.message==='Visual preview stopped before readiness')throw error;}
+    if(response.ok){if(this.failed||this.closed||child.exitCode!==null||child.signalCode!==null)throw this.stopped();return;}}
+   catch(error){if(error instanceof Error&&error.message.startsWith('Visual preview stopped before readiness'))throw error;}
    await delay(500);
   }
   throw Error('Visual preview readiness deadline exceeded');
