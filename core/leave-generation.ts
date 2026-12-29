@@ -740,8 +740,9 @@ export async function completeLeaveGeneration(
   counts: { granted: number; skipped: number; forfeits: number },
   { accrual, accrued, failed }: LeaveGenerationAccrualOutcome,
   dryRun: boolean,
-  /** The id the run's ledger rows already carry, and when it started. */
-  record: { runId: string; startedAt: Date },
+  /** The id the run's ledger rows already carry, and when it started. A start the database wrote needs an end by the database's own
+   *  clock: two clocks can disagree by enough to end a short run before it began. */
+  record: { runId: string; startedAt: Date; finishedAt?: SQL },
   logTx?: (tx: Tx, runId: string, result: LeaveGenerationResult) => Promise<void>,
 ): Promise<LeaveGenerationResult> {
   const { year, leaveTypeIds, targetMode, criteria, givenIds, targets, asOf, today, month } = plan;
@@ -861,7 +862,7 @@ export async function completeLeaveGeneration(
         status: generationRunStatus({ processed: ended.processed, error: ended.counts.failed > 0 || failed.length > 0 }),
         failureReason: failed[0]?.reason ?? (failed.length ? 'engine_error' : null),
         startedAt: record.startedAt,
-        finishedAt: new Date(),
+        finishedAt: record.finishedAt ?? new Date(),
         summary: ended.totals,
       })
       .returning({ id: leaveGenerationRun.id });

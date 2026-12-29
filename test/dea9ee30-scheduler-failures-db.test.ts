@@ -14,16 +14,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** Stops the run before its first employee. The defining module, which the leave service exports it from. */
-const plan = vi.hoisted(() => ({ fails: null as string | null }));
-vi.mock('../core/leave-generation', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../core/leave-generation')>();
-  return { ...actual, planLeaveGeneration: async (...args: Parameters<typeof actual.planLeaveGeneration>) => {
-    if (plan.fails) throw new Error(plan.fails);
-    return actual.planLeaveGeneration(...args);
-  } };
-});
-
 import { leaveGenerationRunResults } from '../core/leave-generation';
 import { runLeaveSchedulePass } from '../scripts/leave-entitlement-schedule';
 import * as schema from '../db/schema';
@@ -39,12 +29,12 @@ beforeEach(async () => {
   await resetDb();
   b = await seedBase();
   w = scheduleWorld(b);
-  plan.fails = null;
   vi.setSystemTime(moment('2026-01-02T09:00'));
   logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(async () => {
-  await owner.client.unsafe('drop trigger if exists test_refuse on leave_ledger; drop function if exists public.test_refuse()');
+  await owner.client.unsafe(`drop trigger if exists test_refuse on leave_ledger; drop function if exists public.test_refuse();
+    drop trigger if exists test_refuse_start on leave_generation_run; drop function if exists public.test_refuse_start(); drop sequence if exists public.test_starts`);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -56,6 +46,12 @@ const refuse = async (when: string) => {
     if ${when} then raise exception '${SECRET}'; end if; return new; end $$`);
   await owner.client.unsafe('drop trigger if exists test_refuse on leave_ledger; create trigger test_refuse before insert on leave_ledger for each row execute function public.test_refuse()');
 };
+/** The first time a run says that it is alive, before it has read one employee, the database refuses. Only that once: a sequence
+ *  keeps its count when the transaction is rolled back. */
+const refuseTheStart = () => owner.client.unsafe(`create sequence public.test_starts;
+  create function public.test_refuse_start() returns trigger language plpgsql security definer as $$ begin
+    if new.status = 'running' and nextval('public.test_starts') = 1 then raise exception '${SECRET}'; end if; return new; end $$;
+  create trigger test_refuse_start before update on leave_generation_run for each row execute function public.test_refuse_start()`);
 const allow = () => owner.client.unsafe('drop trigger if exists test_refuse on leave_ledger');
 async function dailyLeave(code = 'DAILY') {
   const id = await w.addType(code, `Fictional ${code} Leave`, { role: 'annual', accrualMethod: 'earned_daily', carryForwardMax: '50' });
@@ -184,14 +180,13 @@ describe('the run as a whole', () => {
     const id = await dailyLeave();
     const [aina] = await five();
     await w.schedule(id, '2026-11-15T09:00', { newJoiners: false });
-    plan.fails = SECRET;
+    await refuseTheStart();
     await w.look('2026-11-16T00:01');
     const run = await results(0);
     expect(run).toMatchObject({ status: 'failed', stopped: true, failureReason: 'engine_error', failures: [], totals: null });
     expect(run.reference).toBe((await w.runs())[0].id.slice(0, 8).toUpperCase());
     nothingLeaked(run);
     expect((await w.look('2026-11-16T00:02')).runs, 'the hour is not tried again and again').toEqual([]);
-    plan.fails = null;
     await w.look('2026-11-17T00:01');
     expect(await w.rows(aina, id)).toEqual(['32.1 on 2026-11-17 accrual']);
   }, 120_000);

@@ -394,7 +394,7 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       counts.forfeits += acc.forfeits;
     }
     let result: unknown = null;
-    await completeLeaveGeneration(ctx, plan, engineRows, counts, {accrual, accrued, failed}, false, {runId: job.id, startedAt: new Date(job.created_at)}, async (tx, runId, done) => {
+    await completeLeaveGeneration(ctx, plan, engineRows, counts, {accrual, accrued, failed}, false, {runId: job.id, startedAt: new Date(job.created_at), finishedAt: sql`now()`}, async (tx, runId, done) => {
       await unit.fenceTx(tx);
       if (!isAdmin(ctx)) throw new LeaveGenerationAccessLost(notAdmin);
       result = {...done, runId};

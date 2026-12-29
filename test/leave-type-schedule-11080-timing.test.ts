@@ -52,7 +52,7 @@ async function seedSchedules(tenantId:string):Promise<Seeded>{
  await owner.db.insert(schema.leaveTypeSchedule).values(types.slice(0,SAVED).map(type=>({leaveTypeId:type.id,tenantId,enabled:true,runHour:0,includeExisting:true,
   includeNewJoiners:true,existingSince:since,newJoinersSince:since,savedAt:since,checkedAt:since})));
  await owner.client`insert into leave_generation_run (tenant_id, leave_year, target_mode, leave_type_ids, execution_type, employee_group, status, slot_at, started_at, finished_at, created_at)
-  select ${tenantId}::uuid, extract(year from at)::int, 'criteria', ${owner.client.json(types.slice(0,20).map(type=>type.id))}, 'scheduler',
+  select ${tenantId}::uuid, extract(year from at)::int, 'criteria', ${JSON.stringify(types.slice(0,20).map(type=>type.id))}::text::jsonb, 'scheduler',
    case when i % 2 = 0 then 'existing' else 'new_joiner' end, 'completed', at, at, at + interval '40 seconds', at
   from (select i, timestamptz '2026-12-27T16:00:00Z' - (i / 2) * interval '1 day' as at from generate_series(0, ${RUNS-1}::int) i) made`;
  return types;
