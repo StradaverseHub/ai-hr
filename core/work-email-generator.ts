@@ -113,6 +113,12 @@ export type WorkEmailCompanies = { all: boolean; companyIds: string[] };
 export const workEmailCompaniesSql: SQL<WorkEmailCompanies | null> = sql<WorkEmailCompanies | null>`(case when ${ENABLED} then jsonb_build_object(
   'all', exists (select 1 from work_email_template wt where wt.tenant_id = ${TENANT} and wt.active and wt.all_companies),
   'companyIds', coalesce((select jsonb_agg(wc.company_id) from work_email_template_company wc where wc.tenant_id = ${TENANT} and wc.active), '[]'::jsonb)) end)`;
+/** Which of a form's companies the generator fills in for. Null: none, and the form is then what it was. The ids of companies
+ *  that are not on the form stay here. */
+export function workEmailCompanyIds(covered: WorkEmailCompanies | null | undefined, companyIds: readonly string[]): string[] | null {
+  const ids = covered ? companyIds.filter((id) => covered.all || covered.companyIds.includes(id)) : [];
+  return ids.length ? ids : null;
+}
 export async function workEmailCompanies(ctx: SessionContext): Promise<WorkEmailCompanies | null> {
   if (!isAdmin(ctx)) return null;
   return withTenant(ctx, async (tx) => {

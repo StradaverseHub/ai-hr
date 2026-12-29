@@ -62,6 +62,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type Dis
 import { useRouter } from 'next/navigation';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type {DraftActivateActionResult,DraftDeleteActionResult} from '@/lib/draft-action-result';
+import type { WorkEmailRefusal } from '@/lib/work-email-rule';
 import {draftActivationMessageKey,draftActivationFieldLabels,draftFailureReference} from '@/lib/draft-activation-presentation';
 import { useTranslations } from 'next-intl';
 import { Badge, Button, Card, EmployeeCode, SectionHeader, inputCls } from '@/components/ui';
@@ -187,7 +188,8 @@ import { DraftQualifications } from './draft-qualifications';
 import { DraftPayItems, type DraftPayComponentOption } from './draft-pay-items';
 import { DraftCostAllocations } from './draft-cost-allocations';
 import { DraftPhoto } from './draft-photo';
-import { saveDraftAction, discardDraftAction, createEmployeeAction } from './actions';
+import { saveDraftAction, discardDraftAction, createEmployeeAction, suggestWorkEmailAction } from './actions';
+import { useWorkEmail, WorkEmailRow, type WorkEmail, type WorkEmailInputProps } from '@/components/work-email-field';
 
 type Option = { id: string; label: string; companies?: string; businessUnitId?: string; buCompanies?: string };
 type CatalogOption = { value: string; label: string };
@@ -237,6 +239,7 @@ export function EmployeeWizard({
   qualificationLevelOptions = [],
   payComponents = [],
   hasPhoto = false,
+  workEmailOffered = false,
   hiringTemplate = null,
 }: {
   today: string;
@@ -294,6 +297,8 @@ export function EmployeeWizard({
   hasPhoto?: boolean;
   /** Board 85115f2d — the Hiring Default Template this draft was filled in from, and the fields it could not fill in. */
   hiringTemplate?: { name: string; unfilled: string[] } | null;
+  /** Board 59c30760 — an email address template covers the draft's company: the field has its Generate Email button. */
+  workEmailOffered?: boolean;
 }) {
   const t = useTranslations('people.wizard');
   const tRoot=useTranslations();
@@ -348,13 +353,28 @@ export function EmployeeWizard({
   const missing = useMemo(() => missingByTab(data, statutoryRules), [data, statutoryRules]);
   const outstanding = useMemo(() => missingForCreation(data, statutoryRules), [data, statutoryRules]);
 
+  // Board 59c30760 — a draft has an address already, so it changes only when HR presses Generate Email. A save that finds the
+  // address taken writes nothing: the next free one is on the form, or the typed one is marked, and the banner leads there.
+  const workEmail=useWorkEmail({
+    about:()=>data.profile?.fullName?.trim()??'',
+    ask:()=>suggestWorkEmailAction({companyId,fullName:data.profile?.fullName,draftId:id}),
+    fill:primaryEmail=>{setData(d=>({...d,profile:{...d.profile,primaryEmail}}));setSaved(false);},
+    typedAtFirst:true,
+  });
+  const refuseWorkEmail=(refusal:WorkEmailRefusal,button:string)=>{
+    workEmail.refused(refusal,button);
+    setError(refusal.suggestion?tRoot('people.workEmail.replaced',{email:refusal.email,button}):tRoot('people.workEmail.taken'));
+    setActivationFields(draftActivationFieldLabels([{tab:'profile',field:'primaryEmail'}],(key,fallback)=>tRoot.has(key)?tRoot(key):fallback,employmentType));
+  };
+
   /** SAVE. Deliberately unvalidated, from whichever tab is open — that is the whole of what a draft is. */
   const saveDraft = () => {
     if(deleteTarget||!beginMutation('save'))return;
     startTransition(async()=>{
       try {
-        await saveDraftAction(id,data,stepNumber(tab));
+        const result=workEmail.generated?await saveDraftAction(id,data,stepNumber(tab),true):await saveDraftAction(id,data,stepNumber(tab));
         if(!mountedRef.current)return;
+        if(result&&'workEmail' in result){refuseWorkEmail(result.workEmail,t('saveDraft'));return;}
         setSaved(true);router.refresh();
       } catch {if(mountedRef.current)setError(t('saveFailed'));}
       finally {if(mountedRef.current)finishMutation();}
@@ -394,6 +414,13 @@ export function EmployeeWizard({
         setLeaving(true);router.push(`/admin/personnel/${result.employmentId}?from=personnel`);router.refresh();return;
       }
       if(result?.kind==='validation'){
+        if(result.code==='work_email_taken'&&workEmailOffered){
+          // Activate names no address. One this form filled in gets the next free one, as it does on Save.
+          const next=workEmail.generated?await suggestWorkEmailAction({companyId,fullName:data.profile?.fullName,draftId:id}).catch(()=>null):null;
+          if(!mountedRef.current)return;
+          refuseWorkEmail({email:data.profile?.primaryEmail??'',suggestion:next?.ok?next.email:null},t('activate'));
+          finishMutation();return;
+        }
         setError(tRoot(draftActivationMessageKey(result.code)));
         setActivationFields(draftActivationFieldLabels(result.fields,(key,fallback)=>tRoot.has(key)?tRoot(key):fallback,employmentType));
       }else setError(withReference(t('activationFailed'),result?.reference));
@@ -487,6 +514,7 @@ export function EmployeeWizard({
         emergencyRelationshipOptions={emergencyRelationshipOptions}
         qualificationLevelOptions={qualificationLevelOptions}
         payComponents={payComponents}
+        workEmail={workEmailOffered?workEmail:null}
       />
       </fieldset>
 
@@ -698,8 +726,11 @@ export function DraftFormTabs({
   emergencyRelationshipOptions,
   qualificationLevelOptions,
   payComponents,
+  workEmail = null,
 }: DraftFormCatalogs & {
   mode: DraftFormMode;
+  /** Board 59c30760 — a draft whose company the Auto Email Address Generator covers. A template holds no address. */
+  workEmail?: WorkEmail | null;
   /** Template mode only. For all companies, the fields whose choices differ by company are grey. */
   templateScope?: HiringTemplateScope;
   /** The Company as text: the draft's own, or what a template's "For" says. */
@@ -758,6 +789,18 @@ export function DraftFormTabs({
    */
   const noBasicSalary = noBasicSalaryAmount(data.payroll?.basicSalary);
   const askWhyNoSalary = noBasicSalary && !template;
+
+  const emailField = (generator?: WorkEmailInputProps) => (
+    <PersonnelField fieldId={"profile.contact_and_permanent_address.primaryemail"} mode="draft">
+      <input {...personnelInput("profile.contact_and_permanent_address.primaryemail", 'draft')}
+
+        className={inputCls}
+        {...generator}
+        value={data.profile?.primaryEmail ?? ''}
+        onChange={(e) => { set('profile', { primaryEmail: e.target.value }); if (generator) workEmail?.typed(); }}
+      />
+    </PersonnelField>
+  );
 
   const set = <K extends Exclude<keyof EmployeeDraftData, 'creationDefaultsVersion'>>(section: K, patch: Partial<NonNullable<EmployeeDraftData[K]>>) => {
     onEdit();
@@ -1089,14 +1132,9 @@ export function DraftFormTabs({
               under the record's own "Contact & address" heading rather than beside the name, which is
               where the activated record keeps them. */}
           <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
-            <PersonnelField fieldId={"profile.contact_and_permanent_address.primaryemail"} mode="draft">
-              <input {...personnelInput("profile.contact_and_permanent_address.primaryemail", 'draft')}
-
-                className={inputCls}
-                value={data.profile?.primaryEmail ?? ''}
-                onChange={(e) => set('profile', { primaryEmail: e.target.value })}
-              />
-            </PersonnelField>
+            {workEmail
+              ? <WorkEmailRow className="sm:col-span-2" workEmail={workEmail} hint="press">{emailField}</WorkEmailRow>
+              : emailField()}
             {/* da7463b4 — `perm-mobile-phone`, the id the activated record's Contact & Address card gives
                 this same field. Two fields on this tab are now labelled "Mobile Phone Number" (this one and
                 the Correspondence block's own, exactly as on the record), so the id is what tells them

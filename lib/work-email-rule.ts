@@ -145,3 +145,8 @@ export function workEmailExample(rule: WorkEmailRule): { address: string; next: 
   const next = { number: [`${username}1`, `${username}2`], random_number: [`${username}583`, `${username}927`], random_username: ['kq7m4xpa'] }[rule.whenTaken];
   return { address: at(username), next: next.map(at) };
 }
+
+/** What a refused save tells the form: the address somebody has, and the next free one when it was generated. */
+export type WorkEmailRefusal = { email: string; suggestion: string | null };
+/** The hidden mark the record page posts beside a work email the button filled in. */
+export const WORK_EMAIL_GENERATED_FIELD = 'workEmailGenerated';

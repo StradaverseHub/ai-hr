@@ -13,6 +13,7 @@ import { resolveProbationMonths } from '@/core/org';
 import { getHiringDefaults } from '@/core/hiring-defaults';
 import { getEmployeeDraft } from '@/core/employee-draft';
 import { listHiringTemplateChoices } from '@/core/hiring-templates';
+import { workEmailCompanies, workEmailCompanyIds } from '@/core/work-email-generator';
 // r393 (685d2380 step 2) — the Payroll Policy picker offers what the Personnel record's offers: the DRAFT
 // COMPANY'S active policies, read through the Payroll pack's facade, and only where Payroll is switched on.
 import { isModuleEnabledOrFalse, settingEnabledOrDefault } from '@/core/entitlements';
@@ -77,7 +78,8 @@ export default async function CreateEmployeePage({
   // The draft first: it decides which of the two forms this route is, and therefore what has to be read.
   const draft = sp.draft ? await getEmployeeDraft(session, sp.draft) : null;
 
-  const [companies, idConfigs] = await Promise.all([listCompanies(session), listConfigs(session, scopeIds)]);
+  // Board 59c30760 — for which companies the Auto Email Address Generator fills in the work email. Null while it is off.
+  const [companies, idConfigs, workEmailCovered] = await Promise.all([listCompanies(session), listConfigs(session, scopeIds), workEmailCompanies(session)]);
 
   // Item bd271009 — which Employee ID Auto Running Number Setup applies to each company, resolved ONCE
   // here from a single read rather than a query per company as the select is used. What crosses the
@@ -128,6 +130,7 @@ export default async function CreateEmployeePage({
           initial={hire ? { companyId: hire.companyId, fullName: hire.fullName, primaryEmail: hire.email } : undefined}
           recruitmentApplicationId={hire?.applicationId}
           templates={templates}
+          workEmailCompanyIds={workEmailCompanyIds(workEmailCovered, companies.map((c) => c.id))}
         />
       </div>
     );
@@ -298,6 +301,7 @@ export default async function CreateEmployeePage({
         payrollPolicies={payrollPolicies}
         payComponents={payComponents}
         hasPhoto={hasPhoto}
+        workEmailOffered={!!draftCompanyId && !!workEmailCompanyIds(workEmailCovered, [draftCompanyId])}
       />
     </div>
   );
