@@ -32,7 +32,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
+import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
@@ -48,7 +48,7 @@ type Tab = 'policy' | 'application';
 const IN_USE = {
   minDaysPerApplication: 3, maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year', requiresDocument: true,
   customMessages: { minDaysPerApplication: 'Three days or more (fictional).', applyNotice: 'Hand over your work first (fictional).' }, employeeCancelApproved: true,
-};
+} satisfies Partial<LeaveTypeTabsData>;
 /** Those choices, and the Reason setting: opening or closing moves what stands below the choice, which is measured in
  *  test/application-rules-when-needed-acf8325b.browser.test.tsx and test/leave-type-reasons-df384f3d.browser.test.tsx. */
 const CHOICES = '[name="leaveReasonSetting"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"]';
