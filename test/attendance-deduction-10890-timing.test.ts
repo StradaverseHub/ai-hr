@@ -90,6 +90,24 @@ describe('10890: the rules of the attendance deductions at group scale',()=>{
  it('every charged date the session may read',async()=>{
   for(const persona of PERSONAS)expect(await timed(`dates ${persona}`,()=>withTenant({...fixture.personas[persona]},async tx=>Array.from(await tx.execute<{n:number}>(sql`select count(*)::int as n from payroll_attendance_deduction_day`))[0].n),/payroll_attendance_deduction_day/),persona).toBe(visible[persona]);
  },300_000);
+ it('a leave decision is answered for exactly the requests the session may read: every request of the group, each by its right',async()=>{
+  // Worked out from the plain tables, without the function and without the access helpers behind it.
+  const requests=Array.from(await owner.db.execute<{id:string;code:string;company:string;name:string;person:string}>(sql`select r.id,e.employee_code as code,e.company_id as company,c.legal_name as name,e.person_id as person
+   from leave_request r join employment e on e.id=r.employment_id join company c on c.id=e.company_id where r.tenant_id=${b.tenantId}::uuid and r.status='pending' order by e.employee_code`));
+  const parents=Array.from(await owner.db.execute<{id:string;parent:string|null}>(sql`select id,parent_company_id as parent from company where tenant_id=${b.tenantId}::uuid`));
+  const below=new Set([fixture.singleCompanyId]);for(let size=0;size<below.size;){size=below.size;for(const one of parents)if(one.parent&&below.has(one.parent))below.add(one.id);}
+  const [me]=await owner.db.select({person:s.appUser.personId}).from(s.appUser).where(eq(s.appUser.id,fixture.personas.single.userId));
+  // Nobody in this group reports to anybody, stands in for anybody or belongs to a department, so there is no right by those ways.
+  expect([await count(sql`select count(*)::int as n from reporting_line`),await count(sql`select count(*)::int as n from assignment`)]).toEqual([0,0]);
+  const right=(row:{company:string;person:string})=>below.has(row.company)?'administers the company':row.person===me.person?'own employment':null;
+  const runs=(await owner.db.select({id:s.payrollBatch.id}).from(s.payrollBatch).where(eq(s.payrollBatch.payPeriod,'2026-08'))).map(row=>row.id),list=(ids:readonly string[])=>sql`ARRAY(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[]`;
+  const answered=await withTenant({...fixture.personas.single},async tx=>Array.from(await tx.execute<{request_id:string}>(sql`select request_id from app.leave_attendance_deduction_days(${list(requests.map(row=>row.id))},${list(runs)})`)).map(row=>row.request_id));
+  const byId=new Map(requests.map(row=>[row.id,row])),said=(id:string)=>{const row=byId.get(id)!;return `${row.code} · ${row.name} · ${right(row)??'NO RIGHT'}`;};
+  const outside=answered.filter(id=>!below.has(byId.get(id)!.company));
+  print({label:'every request single',asked:requests.length,answered:answered.length,twice:answered.length-new Set(answered).size,administered:answered.length-outside.length,outside:outside.map(said)});
+  // Sorted lists, not sets: a request that came back twice, or without a right, or not at all, is a difference.
+  expect(answered.map(said).sort()).toEqual(requests.filter(row=>right(row)).map(row=>said(row.id)).sort());
+ },300_000);
  it('what a leave decision asks, for 100 requests at once',async()=>{
   const requests=(await owner.db.select({id:s.leaveRequest.id}).from(s.leaveRequest).innerJoin(s.employment,eq(s.employment.id,s.leaveRequest.employmentId)).where(eq(s.leaveRequest.status,'pending')).orderBy(s.leaveRequest.id).limit(100)).map(row=>row.id);
   const runs=(await owner.db.select({id:s.payrollBatch.id}).from(s.payrollBatch).where(eq(s.payrollBatch.payPeriod,'2026-08'))).map(row=>row.id);
