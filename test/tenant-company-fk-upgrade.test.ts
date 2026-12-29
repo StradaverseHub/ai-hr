@@ -628,6 +628,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14350,version:'7',when:1795495010950,tag:'10950_leave_minimum_decides_durations',breakpoints:true},
  // 29 Dec 2026 (board a90db304, 11070, PROVISIONAL) — one list of manual and automatic Generate Entitlement runs: how a run was started and how it ended on leave_generation_run (constant defaults 'manual' and 'completed', the rest NULL), leave_generation_run_item.failure_reason and leave_ledger.generation_run_id (NULL on every row that predates it), one unique index on the hour of an automatic run and one partial index on the ledger (deferred on a large table). No policy, grant, function or trigger change.
  {idx:14470,version:'7',when:1795495011070,tag:'11070_leave_generation_execution_records',breakpoints:true},
+ // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
+ {idx:14480,version:'7',when:1795495011080,tag:'11080_leave_type_schedule',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3910,6 +3912,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10930 (df384f3d): the reasons ticked for a leave type; row security on, not forced (as leave_type and leave_reason). The
    // application reads, adds and removes a row and never changes one.
    'leave_type_reason':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 11080 (dea9ee30): when a leave type's entitlement is added by itself; row security on, not forced (as leave_type). The
+   // application reads, adds and changes a row and never deletes one: turning a schedule off keeps it.
+   'leave_type_schedule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
    // 10180 (6e7d2d2f): the eight Payroll Transaction Submission tables; row security on, not forced, and the application
    // writes only what each flow needs (versions and actions are append-only, submissions are never deleted).
    'payroll_txn_submitter_grant':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
@@ -4380,6 +4385,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'leave_type_reason',name:'leave_type_reason_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
    {table:'leave_type_reason',name:'leave_type_reason_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    {table:'leave_type_reason',name:'leave_type_reason_delete',cmd:'DELETE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:null},
+   // 11080 (dea9ee30): the tenant reads its schedules; an administrator saves them. No delete policy and no delete grant.
+   {table:'leave_type_schedule',name:'leave_type_schedule_read',cmd:'SELECT',role:'public',using:'tenant_id = (SELECT app.current_tenant_id())',check:null},
+   {table:'leave_type_schedule',name:'leave_type_schedule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
+   {table:'leave_type_schedule',name:'leave_type_schedule_update',cmd:'UPDATE',role:'public',using:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())',check:'tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())'},
    // 10480 (revision 2) adds the configuration to the grant's three write rules.
    // 10180 (6e7d2d2f): Payroll Transaction Submission. Tenant-pinned; submitters see and write their own rows in the
    // companies they may submit for, reviewers and payroll administrators read their companies' rows. Each function

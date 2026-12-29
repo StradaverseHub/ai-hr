@@ -2778,6 +2778,44 @@ export const leaveTypeReason = pgTable(
   ],
 );
 
+/**
+ * dea9ee30 (migration 11080) — the Automatic Entitlement Scheduler of a leave type. No row: HR never saved one, and the monthly
+ * run (scripts/accrue-earned.ts) goes on for the type. With a row, enabled or not, only this decides. Written by
+ * core/leave-type-schedule.ts; `checked_at` by the scheduler itself (core/leave-entitlement-scheduler.ts).
+ */
+export const leaveTypeSchedule = pgTable(
+  'leave_type_schedule',
+  {
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    tenantId: tenantId(),
+    enabled: boolean('enabled').notNull(),
+    /** The hour of the day in Malaysia, 0 to 23. */
+    runHour: smallint('run_hour').notNull(),
+    includeExisting: boolean('include_existing').notNull(),
+    includeNewJoiners: boolean('include_new_joiners').notNull(),
+    /** Since when the group is on without a break; null while it is off. */
+    existingSince: timestamp('existing_since', { withTimezone: true }),
+    newJoinersSince: timestamp('new_joiners_since', { withTimezone: true }),
+    /** Why the system turned it off (lib/leave-schedule.ts); null when HR did. */
+    stoppedReason: text('stopped_reason'),
+    savedBy: uuid('saved_by'),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the scheduler last looked at this row. */
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'leave_type_schedule_pk', columns: [t.leaveTypeId] }),
+    foreignKey({ name: 'leave_type_schedule_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_schedule_saved_by_fk', columns: [t.savedBy, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    index('leave_type_schedule_enabled_idx').on(t.tenantId).where(sql`enabled`),
+    check('leave_type_schedule_hour_ck', sql`run_hour BETWEEN 0 AND 23`),
+    check('leave_type_schedule_groups_ck', sql`NOT enabled OR include_existing OR include_new_joiners`),
+    check('leave_type_schedule_since_ck', sql`(existing_since IS NOT NULL) = (enabled AND include_existing) AND (new_joiners_since IS NOT NULL) = (enabled AND include_new_joiners)`),
+    check('leave_type_schedule_stopped_ck', sql`stopped_reason IS NULL OR (NOT enabled AND stopped_reason IN ('inactive', 'no_method', 'event', 'no_balance', 'replacement_credit'))`),
+  ],
+);
+
 export const leaveRequest = pgTable(
   'leave_request',
   {

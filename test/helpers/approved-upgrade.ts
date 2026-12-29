@@ -912,6 +912,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14350,when:1795495010950,tag:'10950_leave_minimum_decides_durations'},
  // 29 Dec 2026 (board a90db304, 11070, PROVISIONAL) — one list of manual and automatic Generate Entitlement runs: how a run was started and how it ended on leave_generation_run (constant defaults 'manual' and 'completed', the rest NULL), leave_generation_run_item.failure_reason and leave_ledger.generation_run_id (NULL on every row that predates it), one unique index on the hour of an automatic run and one partial index on the ledger (deferred on a large table). No policy, grant, function or trigger change.
  {idx:14470,when:1795495011070,tag:'11070_leave_generation_execution_records'},
+ // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
+ {idx:14480,when:1795495011080,tag:'11080_leave_type_schedule'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1098,6 +1100,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10940_leave_earning_changed_at':'760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b',
  '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
  '11070_leave_generation_execution_records':'499ddc5eb8fcded4e50fae5afc7c9ca14249e699a0c3325bae4135b81285f5d9',
+ '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

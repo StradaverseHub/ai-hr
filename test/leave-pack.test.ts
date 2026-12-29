@@ -58,6 +58,8 @@ describe('ADR-0080 rung 6: leave pack registration', () => {
       'leave_reason',
       // df384f3d (migration 10930) — the reasons ticked for a leave type. UPDATED, not loosened: one table added.
       'leave_type_reason',
+      // dea9ee30 (migration 11080) — a leave type's automatic entitlement schedule. UPDATED, not loosened: one table added.
+      'leave_type_schedule',
       'entitlement_reset_archive',
       'leave_shared_group',
       'leave_shared_group_member',
