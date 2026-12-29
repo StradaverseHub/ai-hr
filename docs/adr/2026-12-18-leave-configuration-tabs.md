@@ -320,7 +320,7 @@ Notice and Backdated leave are drawn as before, greyed-out settings included.
 
 - **One drawing** (`types/dependent-settings.tsx`): the choice, and its settings under it along one line at the left. Off, they stay in
   the page, `hidden` and `disabled`: what was typed is there again when the choice is switched back, and it can neither be saved nor
-  stop a save. After a save, settings that are hidden are the stored ones.
+  stop a save. When a save changes what is stored for settings that are hidden, they are drawn afresh from it.
 - **What a hidden setting posts did not change, and differs by card.** The two maximums post a blank maximum, which clears them with
   their unit or period. The apply message posts its marker alone, which removes the text. Cancel Approved Leave posts the switch alone,
   which keeps the three settings. The message for a short application is not posted, which keeps it.
