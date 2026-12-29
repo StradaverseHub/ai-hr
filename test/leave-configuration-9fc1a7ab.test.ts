@@ -47,8 +47,8 @@ import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeavePolicyPage from '../app/admin/leave-config/policy/page';
 import LeaveTypesPage from '../app/admin/leave-config/types/page';
-import {LeaveTypeHeaderControls} from '../app/admin/leave-config/types/leave-type-header-controls';
-import {LeaveTypeScreenHeader} from '../app/admin/leave-config/types/leave-type-screen-header';
+import {LeaveTypeList} from '../app/admin/leave-config/types/leave-type-list';
+import {LeaveTypeListScreen} from '../app/admin/leave-config/types/leave-type-list-screen';
 import LeaveConfigAssignmentPage from '../app/admin/leave-config/assignment/page';
 import {readEmployeeTablesAction} from '../app/admin/leave-config/entitlement-tables/coverage-actions';
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
@@ -105,13 +105,14 @@ afterAll(async()=>{console.log('LEAVE_CONFIGURATION_BUDGET_SUMMARY '+JSON.string
 
 const personaCtx=(persona:Persona):SessionContext=>({...fixture.personas[persona]});
 const renderPolicy=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeavePolicyPage,{searchParams:Promise.resolve(sp)}));
-/** What a leave type's header hands its controls, as it is (a snapshot drops booleans): the notes the Duplicate prompt shows. */
+/** What the list hands one leave type's controls, as it is (a snapshot drops booleans): the notes the Duplicate prompt shows. */
 async function duplicatePrompt(ctx:SessionContext,leaveTypeId:string){
  state.session=ctx;
- const header=elementOf(await LeaveTypesPage({searchParams:Promise.resolve({duplicate:leaveTypeId})}),LeaveTypeScreenHeader)!;
- expect(header,'an older duplicate link opens the leave type').toBeTruthy();
- expect(header.duplicateNow,'with its prompt open').toBe(true);
- return elementOf(await LeaveTypeScreenHeader(header),LeaveTypeHeaderControls)!.type;
+ const screen=elementOf(await LeaveTypesPage({searchParams:Promise.resolve({duplicate:leaveTypeId})}),LeaveTypeListScreen)!;
+ expect(screen,'an older duplicate link opens the list').toBeTruthy();
+ const list=elementOf(await LeaveTypeListScreen(screen),LeaveTypeList)!;
+ expect(list.duplicateNow,'with that leave type\'s prompt open').toBe(leaveTypeId);
+ return list.rows.find(row=>row.id===leaveTypeId)!;
 }
 function elementOf<P>(node:unknown,type:(props:P)=>unknown):P|null{
  if(Array.isArray(node)){for(const child of node){const found=elementOf(child,type);if(found)return found;}return null;}

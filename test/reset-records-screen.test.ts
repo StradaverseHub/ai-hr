@@ -651,9 +651,9 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
       expect(count(html, 'aria-current="page"')).toBe(1);
     }
     // …and the pages really do mount it with those ids (the r266 rule, re-read here so this render is theirs).
-    // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on every step (ef42c78b: the numbered step bar).
-    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('current={STEP_OF_VIEW[view]}');
-    expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveTypeStepBar({ type, current })');
+    // a32e894e revision 4 — a leave type's screen draws them the same on every step (ef42c78b: the numbered step bar; 10581fd1: below its header).
+    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('const at = { type, current: STEP_OF_VIEW[view] };');
+    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('stepBar={await LeaveTypeStepBar(at)}');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
     // 864b2f2d — a row of one screen draws no strip.
     expect(await renderTabs('adjustments')).toBe('');

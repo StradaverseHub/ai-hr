@@ -123,7 +123,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'policy'), 'no step buttons inside Leave Policy').toEqual({ inside: 0, bar: ['leavePolicy'] });
   expect(await sectionsOf(page)).toEqual(['entitlement']);
-  expect(await inOrder(page, [...POLICY, 'tab-save-bar'])).toBe('ok');
+  expect(await inOrder(page, ['tab-save-bar', ...POLICY])).toBe('ok');
   for (const gone of ['policy-tables', 'step1-carry-forward', 'default-table-card', ...RULES]) {
     expect(await page.getByTestId(gone).count(), `${gone} is not on Leave Policy`).toBe(0);
   }
@@ -140,7 +140,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'application'), 'no step buttons inside Application Rules').toEqual({ inside: 0, bar: ['leaveApplicationRules'] });
   expect(await sectionsOf(page)).toEqual(['application']);
-  expect(await inOrder(page, [...RULES, 'tab-save-bar'])).toBe('ok');
+  expect(await inOrder(page, ['tab-save-bar', ...RULES])).toBe('ok');
   for (const gone of POLICY) expect(await page.getByTestId(gone).count(), `${gone} is not on Application Rules`).toBe(0);
   await noneOfTheRemoved('Application Rules');
   expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
@@ -256,15 +256,25 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.setViewportSize({ width: 1280, height: 1100 });
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
 
-  // The switch at the top: the rule that cannot work is said, on the tab it is set on as "Not completed"; put right, the
-  // leave type is switched on, although it gives nobody any days.
+  // The switch (on the list alone since 10581fd1): the rule that cannot work is said, on the tab it is set on as "Not completed";
+  // put right, the leave type is switched on, although it gives nobody any days.
   const inactive = async () => (await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, study)))[0].v != null;
   const step = (key: string) => page.getByTestId('step-progress').locator(`li[data-step="${key}"]`);
   await open(TABS_OF_STUDY[4][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
   expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
-  const control = page.getByTestId('leave-type-header-controls').getByRole('switch');
-  const press = () => page.locator('[data-testid="leave-type-header-controls"] label[data-switch="status"]').click();
+  expect(await page.locator('main').getByRole('switch').count(), 'no switch on a leave type\'s own screen').toBe(0);
+  const list = '/admin/leave-config/types';
+  const control = page.getByTestId(`leave-type-status-${study}`);
+  const press = () => page.locator(`#leave-type-${study} label[data-switch="status"]`).click();
+  await open(list);
+  await control.waitFor({ state: 'attached' });
+  // A press counts only once the browser part of the page has started: the search box is part of it.
+  await expect.poll(async () => {
+    await page.getByTestId('leave-type-search').fill('no such leave');
+    return page.getByTestId('leave-type-list-empty').count();
+  }, { timeout: 60000 }).toBe(1);
+  await page.getByTestId('leave-type-search').fill('');
   await press();
   const notice = page.getByRole('alertdialog');
   await notice.waitFor();
@@ -276,7 +286,11 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await owner.db.update(s.leaveType).set({ maxConsecutiveDays: '3.00' }).where(eq(s.leaveType.id, study));
   await open(TABS_OF_STUDY[4][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateCompleted);
-  await press();
+  await open(list);
+  await expect.poll(async () => {
+    if (await inactive()) await press();
+    return control.isChecked();
+  }, { timeout: 60000 }).toBe(true);
   await expect.poll(inactive, { timeout: 30000 }).toBe(false);
   await page.screenshot({ path: join(evidence, '565e61c4-switched-on.png'), fullPage: true });
 

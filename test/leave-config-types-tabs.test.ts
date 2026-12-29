@@ -746,8 +746,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     );
     expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];");
     expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
-    // a32e894e revision 4 — the Status switch, Duplicate and Delete are in the screen's header, on every tab; no form of
-    // this tab carries them.
+    // a32e894e revision 4, 10581fd1 — the Status switch, Duplicate and Delete are on the leave type's row in the list; no form
+    // of this tab carries them.
     expect(tabsSrc).not.toContain('archiveTypeAction');
     expect(tabsSrc).not.toContain('deleteTypeAction');
     // 69d66f90 — the title carries the section's unsaved / failed dots.
@@ -759,8 +759,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   it('the sibling navigation and the tour anchor came across with the screen', () => {
     // Without the map this screen cannot reach any other leave-config screen at all; `current="leaveTypes"`
     // because it IS that screen — the map names screens, not addresses.
-    // a32e894e revision 4 — the header of the leave type's screen draws the map; the list has the way back to Leave Settings.
-    expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveTypeStepBar({ type, current })');
+    // a32e894e revision 4 — the leave type's screen draws the map as its steps; the list has the way back to Leave Settings.
+    expect(read('app/admin/leave-config/types/page.tsx')).toContain('stepBar={await LeaveTypeStepBar(at)}');
     expect(listSrc).toContain("LeaveSettingsBackLink({ current: 'leaveTypes' })");
     // lib/module-tours.json → leave · config anchors on this attribute, and carrying the anchor from
     // Round 2 is what made the cutover's repoint a ONE-LINE change to that file rather than a re-scripted
@@ -955,18 +955,19 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
 /**
  * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Rendered behaviour is pinned in
  * test/3ac01b97-leave-type-tab-save-bar.dom.test.tsx and what the save writes in test/3ac01b97-leave-type-tab-save.test.ts;
- * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
+ * this pins the shape: every tab stands under the one bar (10581fd1), and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
   // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy, Application Rules (565e61c4),
-  // Payroll Impact; each ends in the one bar.
-  it('each tab is ONE save panel that ends in the one save bar', () => {
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application">');
-    expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">');
+  // Payroll Impact; each has the one bar, drawn above its cards by one frame (10581fd1).
+  it('each tab is ONE save panel under the one save bar', () => {
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" className={WORKSPACE_PASS_CLS}>');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" className={WORKSPACE_PASS_CLS}>');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll" className={WORKSPACE_PASS_CLS}>');
     expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(4);
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(4);
+    expect(rawTabsSrc.match(/<TabSavePanel [^\n]*>\n\s*<TabWorkspace \{\.\.\.workspace\}>/g)).toHaveLength(4);
+    expect(rawTabsSrc.match(/<TabSaveBar\b/g)).toHaveLength(1);
     expect(rawTabsSrc).not.toContain('StepPanel');
     expect(rawTabsSrc).not.toContain('StackedPanel');
   });

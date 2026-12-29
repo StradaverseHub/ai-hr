@@ -246,7 +246,7 @@ describe('the pictures', () => {
     ];
     for (const [name, over, after] of pictures) {
       const { main, section } = await mount(width, locale, over, CHANGE);
-      // The tab's Save bar stands at the foot of the window, which is on the card here, so it is left out of the picture.
+      // On a phone the tab's Save bar stays at the top of the window, which is on the card here, so it is left out of the picture.
       main.querySelector<HTMLElement>('[data-testid="tab-save-bar"]')!.style.visibility = name === 'confirmation' ? '' : 'hidden';
       await after?.();
       const element = name === 'confirmation' ? screen.getByRole('alertdialog') : section;

@@ -2,7 +2,7 @@
  * 3ac01b97 · One Save per tab of a leave type — RENDERED (app/admin/leave-config/types/tab-save.tsx).
  *
  * The owner-approved plan, as the administrator sees each of the five tabs:
- *   · the tab's only Save is in a bar at the bottom of the tab, with "Discard changes" beside it; no card has a Save
+ *   · the tab's only Save is in a bar above the tab's cards (10581fd1), with "Discard Changes" beside it; no card has a Save
  *     of its own; Save is greyed out until something changes, and the bar says how many cards changed;
  *   · Save sends every changed card on the tab in ONE call, in the order they appear, each exactly as its form posts
  *     it — a card nobody changed is not sent;
@@ -12,7 +12,7 @@
  *     no other card asks;
  *   · after saving the administrator stays on the same tab and sees "Saved";
  *   · changes survive a switch to another tab, and the bar there names the tab that still holds them;
- *   · Discard changes draws the tab again from what is stored.
+ *   · Discard Changes draws the tab again from what is stored.
  * What the server then writes is pinned in test/3ac01b97-leave-type-tab-save.test.ts.
  *
  * Mounted under the SHIPPING catalogues with next-intl's onError collected, so a missing message fails here.
@@ -364,7 +364,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();
   });
 
-  it('Discard changes draws the tab again from what is stored (69d66f90: after "Discard your changes on this tab?")', async () => {
+  it('Discard Changes draws the tab again from what is stored (69d66f90: after "Discard your changes on this tab?")', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
@@ -390,17 +390,64 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     return input;
   };
 
-  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); the sections and their bar scroll', () => {
+  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
     const { view } = mount('en', 'identity');
     const body = within(view.container).getByTestId('leave-type-scroll-body');
     expect(within(view.container).queryByTestId('leave-type-fixed-header')).toBeNull();
     expect(within(view.container).queryByRole('list', { name: T.tabsLabel })).toBeNull();
     expect(view.container.querySelector('[aria-current="step"]')).toBeNull();
-    expect(body.className).toContain('lg:overflow-y-auto');
-    expect(body.className).toContain('lg:flex-1');
-    // The bar stays at the bottom of the scroll area, so the last field always stops above it.
-    expect(body.contains(visibleBar())).toBe(true);
-    expect(visibleBar().className).toContain('sticky bottom-0');
+    expect(body.className).toContain('sm:overflow-y-auto');
+    expect(body.className).toContain('sm:flex-1');
+    // The bar stands above the part that scrolls and is no part of it, so no field is ever under it; on a phone, where the
+    // page scrolls as one, it stays at the top.
+    expect(body.contains(visibleBar())).toBe(false);
+    expect(visibleBar().compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(visibleBar().className).toContain('max-sm:sticky max-sm:top-0');
+    expect(visibleBar().className).not.toContain('bottom-0');
+    expect(within(visibleBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discard Changes', 'Save']);
+  });
+
+  it('10581fd1 · the page\'s own parts stand in their places around the cards: buttons in the bar, the steps below it, a message under them', () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en}>
+        <LeaveTypeTabs
+          type={typeData()}
+          sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
+          approvalWorkflow={workflowField()}
+          checkWorkflowAction={nothingChanges}
+          openTab="application"
+          updateTypeAction={noop}
+          setTypeRulesAction={noop}
+          saveTabAction={saveSpy()}
+          stepButtons={<nav aria-label="buttons" />}
+          stepBar={<nav aria-label="steps" />}
+          notice={<p>A message of the page</p>}
+        />
+      </NextIntlClientProvider>,
+    );
+    const [buttons, steps, message, body] = [
+      screen.getByRole('navigation', { name: 'buttons' }), screen.getByRole('navigation', { name: 'steps' }),
+      screen.getByText('A message of the page'), within(container).getByTestId('leave-type-scroll-body'),
+    ];
+    expect(visibleBar().contains(buttons)).toBe(true);
+    for (const [before, after] of [[buttons, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(body.contains(before)).toBe(false);
+    }
+  });
+
+  it('10581fd1 · Discard Changes draws the cards again where the tab was scrolled to', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const body = () => within(view.container).getByTestId('leave-type-scroll-body');
+    const before = body();
+    await editBackdating(user, view.container, '9');
+    before.scrollTop = 420;
+    await user.click(barDiscard());
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
+    expect(body(), 'drawn again').not.toBe(before);
+    expect(body().scrollTop).toBe(420);
   });
 
   it('a section with unsaved changes carries a marker on its heading, and loses it on Discard', async () => {

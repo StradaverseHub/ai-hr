@@ -112,7 +112,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
 
   const address = () => { const url = new URL(page.url()); return url.pathname + url.search; };
   const steps = () => page.getByTestId('step-progress').locator('li').evaluateAll((els) => els.map((el) => el.getAttribute('data-step')));
-  const next = () => page.getByTestId('leave-type-step-links').locator('a').last().innerText();
+  /** The step Next Step opens: its name is in the button's title (10581fd1). */
+  const next = () => page.getByTestId('leave-type-step-links').locator('a').last().getAttribute('title');
   const arrived = async (path: string, part: string) => {
     await page.getByTestId(part).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
@@ -224,16 +225,16 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   await arrived('a new leave type', 'entitlement-type');
   const created = new URL(page.url()).searchParams.get('leaveType')!;
   expect([await radio('balance').isChecked(), await steps()], 'a new leave type starts Balance-Based').toEqual([true, FIVE]);
-  // By keyboard alone: from the name to the choice, an arrow, and on to Save. Nobody holds days, so nothing is asked but the save.
+  // By keyboard alone: from the name to the choice, an arrow, and back up to Save, which stands above the form (10581fd1). Nobody holds days, so nothing is asked but the save.
   await page.locator('[data-testid="leave-type-scroll-body"] input[name="name"]').first().focus();
-  const tabTo = async (test: () => Promise<boolean>, what: string, most: number) => {
-    for (let i = 0; i < most; i++) { await page.keyboard.press('Tab'); if (await test()) return; }
+  const tabTo = async (test: () => Promise<boolean>, what: string, most: number, key = 'Tab') => {
+    for (let i = 0; i < most; i++) { await page.keyboard.press(key); if (await test()) return; }
     throw new Error(`${what} is not reached by Tab`);
   };
   await tabTo(() => radio('balance').evaluate((el) => el === document.activeElement), 'Entitlement Type', 6);
   await expect.poll(async () => { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(200); if (await field('entitlementType') === 'none') return 'none'; await page.keyboard.press('ArrowUp'); return 'balance'; }, soon).toBe('none');
   expect(await radio('none').evaluate((el) => el === document.activeElement), 'the chosen one has the focus').toBe(true);
-  await tabTo(() => saveButton('en').evaluate((el) => el === document.activeElement), 'Save', 80);
+  await tabTo(() => saveButton('en').evaluate((el) => el === document.activeElement), 'Save', 20, 'Shift+Tab');
   await page.keyboard.press('Enter');
   await dialog.waitFor();
   await tabTo(() => dialog.getByRole('button', { name: en.admin.leave.saveConfirmConfirm, exact: true }).evaluate((el) => el === document.activeElement), 'Save changes', 4);

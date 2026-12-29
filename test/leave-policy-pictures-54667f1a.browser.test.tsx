@@ -132,7 +132,7 @@ describe('54667f1a · Leave Policy', () => {
   });
 });
 
-/** Both steps as they open. The Save bar stands at the foot of the window and would cover a card here, so it is left out. */
+/** Both steps as they open, without the Save bar: it belongs to the frame around them, which 10581fd1 draws and pictures. */
 describe('the pictures', () => {
   it.each(WIDTHS.flatMap((width) => (['en', 'ta'] as const).flatMap((locale) => (['application', 'policy'] as const).map((view) => [width, locale, view] as const))))(
     'at %i px, %s, %s', async (width, locale, view) => {

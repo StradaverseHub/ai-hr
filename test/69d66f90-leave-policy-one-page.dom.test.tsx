@@ -230,8 +230,9 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     const boxes = [...container.querySelectorAll('[data-step-section="entitlement"] section')].map((el) => el.getAttribute('data-testid'));
     expect(boxes).toEqual([...POLICY_BOXES]);
     for (const id of APPLICATION_SECTIONS) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
-    // The one Save bar comes after the last box, at the foot of the card.
-    expect(container.querySelector(`[data-testid="${POLICY_BOXES.at(-1)}"]`)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 10581fd1: the one Save bar stands above the first box, outside the part that scrolls.
+    expect(container.querySelector(`[data-testid="${POLICY_BOXES[0]}"]`)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getByTestId('leave-type-scroll-body').contains(bar())).toBe(false);
     // The Leave Type tab's sections are not drawn here.
     expect(container.querySelector('input[name="identity"]')).toBeNull();
     expect(container.querySelector('input[name="eligibility"]')).toBeNull();
@@ -252,7 +253,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     for (const fold of folds) {
       expect(fold.querySelector(`summary [data-testid="${fold.dataset.testid}-summary"]`)?.textContent?.trim(), fold.dataset.testid).toBeTruthy();
     }
-    expect(folds.at(-1)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(folds[0]!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_PRECEDING, '10581fd1: the bar stands above the cards').toBeTruthy();
     expect(container.querySelector('input[name="identity"]')).toBeNull();
     expect(errors).toEqual([]);
   });

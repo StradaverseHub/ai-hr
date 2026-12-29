@@ -10,11 +10,14 @@ import { SCREENS } from '../lib/permissions';
 import {
   LEAVE_APPLICATION_RULES_HREF,
   LEAVE_ASSIGNMENT_HREF,
+  LEAVE_CONFIGURATION_RAIL_COOKIE,
   LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
+  isLeaveConfigurationPath,
   leaveAssignmentForwardHref,
   leaveConfigTabHref,
+  leaveTypeDuplicateHref,
   leaveTypeForwardHref,
   leaveWorkspaceStepIn,
   selectedLeaveTypeFrom,
@@ -145,6 +148,32 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
     // The address already names one, or the fragment names none.
     expect(at(`?leaveType=${ID}`, `#type-${ID}`)).toBeNull();
     for (const hash of ['', '#', '#type-', '#type-../../x', '#type-javascript:alert(1)', '#leave-type-1']) expect(at('', hash), hash).toBeNull();
+  });
+});
+
+describe('10581fd1 · the pages of Leave Configuration, and the Duplicate address', () => {
+  it('names the list and every step of a leave type, and no other page', () => {
+    const steps = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items.map((i) => i.href.split('?')[0]);
+    for (const path of [...steps, '/admin/leave-config/types', '/admin/leave-config/types/anything']) expect(isLeaveConfigurationPath(path), path).toBe(true);
+    const others = LEAVE_CONFIG_MAP.filter((g) => g.id !== 'entitlements').flatMap((g) => g.items.map((i) => i.href.split('?')[0]!));
+    expect(others.length, 'non-vacuous').toBeGreaterThan(3);
+    for (const path of [...others, '/', '/leave', '/admin/leave', '/admin/leave-config', '/admin/leave-config/types-of-something', '/admin/leave-config/policyholders', null, undefined]) {
+      expect(isLeaveConfigurationPath(path), String(path)).toBe(false);
+    }
+  });
+
+  it('remembers the menu in a cookie of its own', () => {
+    expect(LEAVE_CONFIGURATION_RAIL_COOKIE).not.toBe('rail_collapsed');
+    // The server reads the same cookie the button writes, and only `0` (widened) opens the menu there.
+    expect(read('app/layout.tsx')).toContain("cookieStore.get(LEAVE_CONFIGURATION_RAIL_COOKIE)?.value !== '0'");
+    expect(read('app/layout.tsx')).toContain("cookieStore.get('rail_collapsed')?.value === '1'");
+  });
+
+  it('an older Duplicate link opens the list, and its fragment does not send it on to the leave type', () => {
+    expect(leaveTypeDuplicateHref(ID)).toBe(`/admin/leave-config/types?duplicate=${ID}`);
+    expect(leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search: `?duplicate=${ID}`, hash: `#type-${ID}` })).toBeNull();
+    // A malformed one asks for nothing, so the fragment is what the link means.
+    expect(leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search: '?duplicate=x', hash: `#type-${ID}` })).toContain(`leaveType=${ID}`);
   });
 });
 
@@ -490,7 +519,7 @@ describe('9fc1a7ab follow-up · the checks and the Minimum days per application 
 
   it('Application Rules edits the minimum, in Application Limits, before the maximum consecutive leave', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
-    const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf('<TabSaveBar />', tabs.indexOf("{drawn('application') && (")));
+    const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf('</TabWorkspace>', tabs.indexOf("{drawn('application') && (")));
     expect(application.length).toBeGreaterThan(1000);
     expect(application.match(/<ApplicationLimitsForm\b/g)).toHaveLength(1);
     // 54667f1a — the three limits are one form, in a file of its own.

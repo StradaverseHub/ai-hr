@@ -8,7 +8,7 @@
  *   · A press on a row opens that leave type's screen; a press on the switch or a button never does.
  *   · The switch asks once, moves without the row or a button moving, and is stored; Delete removes an unused leave type;
  *     one with records says why; the focus comes back to the control.
- *   · The screen: the same header, at the same place, on all five tabs, with the name as the heading.
+ *   · The screen: the same header, buttons and steps, at the same place, on all five steps, with the name as the heading.
  *   · An older `#type-` address opens the same leave type; Back and the back link ask before unsaved changes are lost.
  */
 import { afterAll, expect, it } from 'vitest';
@@ -304,32 +304,41 @@ it('one list, one screen per leave type, and controls that stay where they are',
       return {
         back: box(header.querySelector('[data-testid="leave-type-back"]')!),
         title: box(header.querySelector('h1')!),
-        controls: box(header.querySelector('[data-testid="leave-type-header-controls"]')!),
+        buttons: [...document.querySelectorAll('[data-testid="tab-save-bar"] :is(a, button)')].map(box),
         tabs: box(document.querySelector('[data-testid="step-progress"]')!),
+        body: box(document.querySelector('[data-testid="leave-type-scroll-body"]')!).slice(0, 3),
       };
     });
     await page.screenshot({ path: join(evidence, `a32e894e-screen-${Object.keys(headerBoxes).length}.png`), fullPage: true });
   }
   const drawnHeaders = Object.values(headerBoxes);
   expect(drawnHeaders).toHaveLength(5);
-  for (const box of drawnHeaders) expect(box, 'nothing in the header moves from step to step').toEqual(drawnHeaders[0]);
+  for (const box of drawnHeaders) expect(box, 'nothing above the form moves from step to step').toEqual(drawnHeaders[0]);
+  // 10581fd1 — Previous Step, Next Step, Discard Changes, Save; the controls of the leave type are on the list alone.
+  expect((drawnHeaders[0] as { buttons: unknown[] }).buttons).toHaveLength(4);
+  expect(await page.locator('main').getByRole('switch').count()).toBe(0);
   checks.header = headerBoxes;
 
-  // The four filled steps scroll below the header; Entitlement Table scrolls as a page, with the header pinned above it.
-  await page.setViewportSize({ width: 1440, height: 520 });
-  for (const href of tabHrefs.filter((h): h is string => /entitlement-tables/.test(h ?? ''))) {
-    await open(href);
-    const header = page.getByTestId('leave-type-header');
-    await header.waitFor();
-    const before = await header.boundingBox();
-    await expect.poll(() => page.evaluate(() => {
-      const main = document.querySelector('main')!;
+  // 10581fd1 — all five steps scroll below the header, the buttons and the steps, Entitlement Table too: the page itself does not.
+  await page.setViewportSize({ width: 1440, height: 620 });
+  for (const href of tabHrefs) {
+    const at = href ?? `${LIST}?leaveType=${annual}`;
+    await open(at);
+    const fixed = () => page.evaluate(() => ['leave-type-header', 'tab-save-bar', 'step-progress'].map((id) => {
+      const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map((n) => Math.round(n));
+    }));
+    const before = await fixed();
+    const room = await page.evaluate(() => {
+      const main = document.querySelector('main')!, body = document.querySelector('[data-testid="leave-type-scroll-body"]')!;
       main.scrollTop = 200;
-      return main.scrollTop;
-    }), { ...soon, message: `${href} is long enough to scroll` }).toBe(200);
-    const after = await header.boundingBox();
-    expect(before!.y - after!.y, `${href}: the header stays in sight`).toBeLessThanOrEqual(40);
-    expect(after!.y, href).toBeLessThanOrEqual(before!.y);
+      body.scrollTop = 60;
+      return { page: main.scrollTop, form: body.scrollTop, long: body.scrollHeight > body.clientHeight + 60 };
+    });
+    expect(room.page, `${at}: the page itself stays`).toBe(0);
+    if (room.long) expect(room.form, `${at}: the form scrolls`).toBe(60);
+    if (/entitlement-tables|leave-config\/policy|view=application/.test(at)) expect(room.long, `${at} is long enough to scroll`).toBe(true);
+    expect(await fixed(), at).toEqual(before);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
 

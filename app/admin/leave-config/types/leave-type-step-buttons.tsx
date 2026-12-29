@@ -15,7 +15,7 @@ export type StepLink = { href: string; name: string };
  */
 export function LeaveTypeStepButtons({ previous, next }: { previous: StepLink | null; next: StepLink | null }) {
   const t = useTranslations('admin.leaveConfigMap');
-  const look = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-sm:min-h-11 pointer-coarse:min-h-11');
+  const look = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-[641px]:min-h-11 pointer-coarse:min-h-11');
   const button = (to: StepLink | null, words: string) =>
     to ? (
       <Link href={to.href} title={to.name} className={look}>{words}</Link>
