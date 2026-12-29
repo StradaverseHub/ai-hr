@@ -905,6 +905,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14310,when:1795495010910,tag:'10910_leave_entitlement_type'},
  // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
  {idx:14320,when:1795495010920,tag:'10920_leave_approval_levels_together'},
+ // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
+ {idx:14460,when:1795495011060,tag:'11060_leave_workflow_order'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1088,6 +1090,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10890_attendance_payroll_deduction':'edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42',
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '10920_leave_approval_levels_together':'09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a',
+ '11060_leave_workflow_order':'ec9537db4b02bcea538ce842e784863d3548bf8c8d530319055b6e18b487eb53',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1674,6 +1677,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // bf9cab9e stage 2 (10920): no approval step that predates it belongs to a level that asks everyone at once.
  {tag:'10920_leave_approval_levels_together',table:'leave_approval_step',columns:['level_index','open_together']},
  {tag:'10920_leave_approval_levels_together',table:'leave_cancellation_step',columns:['level_index','open_together']},
+ // 86f2a191 (11060): no workflow of these fixtures is in an account whose order it starts, so none gets a code or a place.
+ {tag:'11060_leave_workflow_order',table:'leave_approval_template',columns:['code','priority']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
@@ -1683,7 +1688,9 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  {tag:'10670_leave_type_follow_replacement_credit',table:'leave_type',column:'follow_replacement_credit',value:false},
  // 10910 (ea12f4c1): no leave type of these fixtures is one whose every day is already unpaid, so each stays Balance-Based.
  // The types the migration does mark are proved in test/leave-entitlement-type-10910-upgrade.test.ts.
- {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'}] as const);
+ {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'},
+ // 86f2a191 (11060): no workflow that predates it names its companies.
+ {tag:'11060_leave_workflow_order',table:'leave_approval_template',column:'all_companies',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same

@@ -3248,7 +3248,17 @@ export const leaveApprovalTemplate = pgTable(
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
+    /** false: archived. The column keeps its name; every screen says Archived (86f2a191). */
     active: boolean('active').notNull().default(true),
+    /** 86f2a191 (migration 11060) — read only in an account whose list decides (`leaveApprovalWorkflowOrder`). */
+    code: text('code'),
+    /** The place in the order; the screen numbers the active workflows 1, 2, 3. NULL: archived, or never placed. Fractions let an
+     *  administrator of some companies put a row between two workflows of others without writing those. */
+    priority: doublePrecision('priority'),
+    /** Every company, future ones included. Otherwise the companies are in `leaveApprovalTemplateCompany`. */
+    allCompanies: boolean('all_companies').notNull().default(false),
+    /** The eligibility groups (lib/leave-workflow-order.ts LeaveWorkflowEligibility): one flat group or {groups:[...]}. */
+    eligibility: jsonb('eligibility').notNull().default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -3263,8 +3273,48 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
     // ba72bef2 (migration 10880) — what leave_type.approval_template_id refers to, tenant included.
     unique('leave_approval_template_tenant_id_uq').on(t.tenantId, t.id),
+    // 86f2a191 — a code is unique in the account, archived workflows included. That two active workflows never share a place is a
+    // deferrable exclusion constraint of migration 11060, which this builder cannot express.
+    uniqueIndex('leave_approval_template_code_uq').on(t.tenantId, sql`lower(${t.code})`),
   ],
 );
+
+/** 86f2a191 (migration 11060) — present once the account's list of workflows decides who approves: the first active workflow, by
+ *  priority, that covers the employee. Without it `leave_approval_policy` and `leave_approval_rule` decide as before. `version`
+ *  moves with every change of the order; an order read at an older one is refused. `report` is the conversion's evidence. */
+export const leaveApprovalWorkflowOrder = pgTable('leave_approval_workflow_order', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  version: integer('version').notNull().default(1),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  startedBy: uuid('started_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  changedBy: uuid('changed_by'),
+});
+
+/** 86f2a191 (migration 11060) — the companies of a workflow that is not for all of them. */
+export const leaveApprovalTemplateCompany = pgTable('leave_approval_template_company', {
+  templateId: uuid('template_id').notNull(),
+  companyId: uuid('company_id').notNull(),
+  tenantId: tenantId(),
+}, (t) => [
+  primaryKey({ columns: [t.templateId, t.companyId] }),
+  foreignKey({ name: 'leave_approval_template_company_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }).onDelete('cascade'),
+  foreignKey({ name: 'leave_approval_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId],
+    foreignColumns: [company.id, company.tenantId] }),
+  index('leave_approval_template_company_company_idx').on(t.companyId, t.tenantId),
+]);
+
+/** 86f2a191 (migration 11060) — a workflow that has decided an application. It is archived, never deleted. */
+export const leaveWorkflowUse = pgTable('leave_workflow_use', {
+  templateId: uuid('template_id').primaryKey(),
+  tenantId: tenantId(),
+  firstUsedAt: timestamp('first_used_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'leave_workflow_use_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }),
+]);
 
 /** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
  *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a

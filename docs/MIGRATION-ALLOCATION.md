@@ -1,3 +1,28 @@
+# The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026
+
+Reserve `11060_leave_workflow_order`, journal index `14460`, timestamp `1795495011060`, SQL SHA-256
+`ec9537db4b02bcea538ce842e784863d3548bf8c8d530319055b6e18b487eb53`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10920_leave_approval_levels_together` (index `14320`). `10930` to `10950` belong to
+release batch 50, `10960` to `11040` to two draft pull requests and `11050` to another item, so the gap below it is expected. A
+lower number arriving after a higher one is applied would be silently skipped, so nothing below 11060 may be installed after it. It
+needs `8990`, `10870` (whose function it replaces after checking that its body is the one it was written from) and `10880`. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Four columns on `leave_approval_template`: `code` (unique in the account whatever its letter case), `priority`, `all_companies` and
+`eligibility`. Three tables with row security: `leave_approval_template_company` (SELECT, INSERT, DELETE), `leave_approval_workflow_order`
+(SELECT, INSERT, UPDATE of its version) and `leave_workflow_use` (SELECT, INSERT). Three restrictive write rules on
+`leave_approval_template`: in an account that has an order, an administrator writes only a workflow whose companies are all theirs.
+`a_ai_agent_person_only` on the first two tables. `app.leave_submission_approvers(uuid,uuid[])` (10870) also names the people of a
+workflow the order may give the employee; its grants stay. One data step: an account without an active assignment, without a current
+rule and with an active default workflow, or with no active workflow at all, gets its order (the default covers every company and comes
+first), so nobody's approver changes. Every other account keeps its lookups until `scripts/convert-leave-workflow-order.ts` has
+replayed every employee and found no difference; that script is run separately and is not part of the installation. The step starts
+with DISCARD PLANS, because the rule-version trigger keeps the columns it saw first. `lock_timeout` is 5 seconds.
+
+The previous build ignores the columns and tables and keeps deciding by `leave_approval_policy`, `leave_approval_rule` and the default,
+which nothing here changes. Policy evidence: `test/leave-workflow-order-11060-policy-timing.test.ts`; the data step:
+`test/leave-workflow-order-11060-upgrade.test.ts`. This record carries no deployment authority.
+
 # A leave level that asks everyone at once (board bf9cab9e, revision 2, stage 2), 29 December 2026
 
 Reserve `10920_leave_approval_levels_together`, journal index `14320`, timestamp `1795495010920`, SQL SHA-256
