@@ -904,12 +904,18 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14290,when:1795495010890,tag:'10890_attendance_payroll_deduction'},
  // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
  {idx:14310,when:1795495010910,tag:'10910_leave_entitlement_type'},
+ // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
+ {idx:14320,when:1795495010920,tag:'10920_leave_approval_levels_together'},
  // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant; a deleted leave type takes its ticks with it (ON DELETE CASCADE). No company key, no row changed.
  {idx:14330,when:1795495010930,tag:'10930_leave_type_reason'},
  // 29 Dec 2026 (board 54667f1a part 1, 10940, PROVISIONAL) — when HR last moved a leave type between days given up front and days earned over the year: leave_type.earning_changed_at (null allowed, no backfill). No row, policy, grant, function, trigger or index change.
  {idx:14340,when:1795495010940,tag:'10940_leave_earning_changed_at'},
  // 29 Dec 2026 (board 54667f1a, 10950, PROVISIONAL) — the minimum days per application decides the durations of a leave type: a value conversion of leave_type.min_days_per_application (1, 0.5 or none, from durations) and of an override rule that changed nothing. No table, column, key, policy, grant, function or trigger change.
  {idx:14350,when:1795495010950,tag:'10950_leave_minimum_decides_durations'},
+ // 29 Dec 2026 (board 59c30760, 11050, PROVISIONAL) — Auto Email Address Generator: work_email_template and work_email_template_company (a template for all companies or for named ones, one active for each), work_email_setting (the switch, absent = off), app.work_email_shared_templates(uuid[]) for their rules, app.work_emails_taken(text[],uuid,uuid), which answers with taken addresses only, and two plain indexes on person and employee_draft (deferred on a large table). Nothing is switched on. Additive.
+ {idx:14450,when:1795495011050,tag:'11050_work_email_generator'},
+ // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
+ {idx:14460,when:1795495011060,tag:'11060_leave_workflow_order'},
  // 29 Dec 2026 (board a90db304, 11070, PROVISIONAL) — one list of manual and automatic Generate Entitlement runs: how a run was started and how it ended on leave_generation_run (constant defaults 'manual' and 'completed', the rest NULL), leave_generation_run_item.failure_reason and leave_ledger.generation_run_id (NULL on every row that predates it), one unique index on the hour of an automatic run and one partial index on the ledger (deferred on a large table). No policy, grant, function or trigger change.
  {idx:14470,when:1795495011070,tag:'11070_leave_generation_execution_records'},
  // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
@@ -1096,9 +1102,12 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10880_leave_type_approval_workflow':'991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7',
  '10890_attendance_payroll_deduction':'edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42',
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
+ '10920_leave_approval_levels_together':'09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a',
  '10930_leave_type_reason':'d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f',
  '10940_leave_earning_changed_at':'760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b',
  '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
+ '11050_work_email_generator':'2b49aa76d77d72652262974b5432ee485f7e0a4b84463f8942826913a71ce1d9',
+ '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
  '11070_leave_generation_execution_records':'499ddc5eb8fcded4e50fae5afc7c9ca14249e699a0c3325bae4135b81285f5d9',
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
@@ -1682,8 +1691,13 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10860_leave_generation_until_month',table:'leave_generation_run_item',columns:['earning_method','earned_days']},
  // ba72bef2 (10880): no leave type that predates it has chosen an approval workflow.
  {tag:'10880_leave_type_approval_workflow',table:'leave_type',columns:['approval_template_id']},
+ // bf9cab9e stage 2 (10920): no approval step that predates it belongs to a level that asks everyone at once.
+ {tag:'10920_leave_approval_levels_together',table:'leave_approval_step',columns:['level_index','open_together']},
+ {tag:'10920_leave_approval_levels_together',table:'leave_cancellation_step',columns:['level_index','open_together']},
  // 54667f1a (10940): no leave type that predates it has a recorded change of how its days arrive.
  {tag:'10940_leave_earning_changed_at',table:'leave_type',columns:['earning_changed_at']},
+ // 86f2a191 (11060): no workflow of these fixtures is in an account whose order it starts, so none gets a code or a place.
+ {tag:'11060_leave_workflow_order',table:'leave_approval_template',columns:['code','priority']},
  // a90db304 (11070): no run that predates it was started by the scheduler, failed or has a summary; no line has a failure reason; no
  // ledger row names the run that wrote it.
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',columns:['employee_group','slot_at','started_at','finished_at','failure_reason','summary','heartbeat_at','claim_token']},
@@ -1701,6 +1715,8 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'},
  // 10930 (df384f3d): every leave type that predates it keeps its Reason field.
  {tag:'10930_leave_type_reason',table:'leave_type',column:'reason_shown',value:true},
+ // 86f2a191 (11060): no workflow that predates it names its companies.
+ {tag:'11060_leave_workflow_order',table:'leave_approval_template',column:'all_companies',value:false},
  // a90db304 (11070): every run that predates it was started by a person and finished; nobody was counted as failed.
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'execution_type',value:'manual'},
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'status',value:'completed'},

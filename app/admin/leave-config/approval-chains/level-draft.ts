@@ -1,5 +1,5 @@
 import {
-  LEVEL_KINDS, MAX_APPROVAL_STEPS, SUPERIOR_LEVEL_KINDS, approvalSourcesOf, expandApprovalChain, isFixedLevelKind, superiorDepthOf,
+  LEVEL_KINDS, MAX_APPROVAL_STEPS, SUPERIOR_LEVEL_KINDS, approvalSourcesOf, expandApprovalChain, isAskedTogether, isFixedLevelKind, superiorDepthOf,
   type ApprovalApprover, type ApprovalLevel, type LeaveLevelKind, type SuperiorLevelKind,
 } from '@/lib/leave-approval-kinds';
 
@@ -14,6 +14,9 @@ import {
  * hold several of them, each once. "Everyone Needs to Approve" over one Selected Employees card stores each person as a
  * source of their own, in the order shown, which is what makes every one of them approve; `draftsFromLevels` shows such a
  * level as the one card it was made from.
+ *
+ * Whether the approvers are asked one after another is the tick box and nothing else, with either mode. A template saved
+ * before the box could be unticked for Everyone Needs to Approve opens with it ticked, and stays so until HR unticks it.
  */
 export type LevelMode = 'any_one' | 'all_required';
 export type SourceDraft = { id: string; kind: LeaveLevelKind; employmentIds: string[] };
@@ -33,7 +36,7 @@ export function draftsFromLevels(levels: readonly ApprovalLevel[]): LevelDraft[]
     return {
       id: `level-${i}`,
       mode: level.mode ?? 'any_one',
-      sequential: !!level.sequentialSources,
+      sequential: !!level.sequentialSources && !isAskedTogether(level),
       sources: (everyoneNamed ? [stored.flat()] : stored).map((source, j) => ({
         id: `level-${i}-source-${j}`,
         kind: source[0].kind,
@@ -43,12 +46,12 @@ export function draftsFromLevels(levels: readonly ApprovalLevel[]): LevelDraft[]
   });
 }
 
-/** The tick box can be used only when there is an order to choose. */
-export const offersSequential = (draft: LevelDraft): boolean => draft.sources.length > 1 && draft.mode === 'any_one';
-/** Whether the level's approvers are asked one after another: ticked, or Everyone Needs to Approve with more than one
- *  approver, which for leave always is. */
-export const isSequential = (draft: LevelDraft): boolean =>
-  draft.mode === 'all_required' ? draft.sources.length > 1 || (draft.sources[0]?.employmentIds.length ?? 0) > 1 : offersSequential(draft) && draft.sequential;
+/** The tick box can be used only when there is an order to choose: two sources, or, when everyone needs to approve, two
+ *  employees in one source. */
+export const offersSequential = (draft: LevelDraft): boolean =>
+  draft.sources.length > 1 || (draft.mode === 'all_required' && (draft.sources[0]?.employmentIds.length ?? 0) > 1);
+/** Whether the level's approvers are asked one after another. */
+export const isSequential = (draft: LevelDraft): boolean => offersSequential(draft) && draft.sequential;
 
 const approversOfSource = (source: SourceDraft): ApprovalApprover[] =>
   isFixedLevelKind(source.kind)
@@ -60,13 +63,17 @@ const approversOfSource = (source: SourceDraft): ApprovalApprover[] =>
 export function levelFromDraft(draft: LevelDraft): ApprovalLevel | null {
   const cards = draft.sources.map(approversOfSource).filter((approvers) => approvers.length > 0);
   if (cards.length === 0) return null;
-  const sources = draft.mode === 'all_required' && draft.sources.length === 1 ? cards[0].map((approver) => [approver]) : cards;
-  if (sources.length < 2 || !isSequential(draft)) {
+  const everyone = draft.mode === 'all_required';
+  const sources = everyone && draft.sources.length === 1 ? cards[0].map((approver) => [approver]) : cards;
+  if (sources.length < 2 || !(everyone || isSequential(draft))) {
     const [first, ...others] = sources.flat();
     return { ...first, alternates: others };
   }
   const [first, ...others] = sources.flatMap((approvers, i) => approvers.map((a) => ({ ...a, source: i + 1 })));
-  return { ...first, alternates: others, sequentialSources: true, ...(draft.mode === 'all_required' ? { mode: 'all_required' as const } : {}) };
+  return {
+    ...first, alternates: others, sequentialSources: true,
+    ...(everyone ? { mode: 'all_required' as const, ...(isSequential(draft) ? {} : { askTogether: true as const }) } : {}),
+  };
 }
 
 export function levelsFromDrafts(drafts: readonly LevelDraft[]): ApprovalLevel[] {
@@ -81,7 +88,7 @@ export function levelIssue(draft: LevelDraft): LevelIssue | null {
 }
 
 /** The number of steps the levels add to a request when that is more than a request can carry, else null. Only a level
- *  that runs in order can reach it by surprise; a long list of plain levels is accepted as it always was. */
+ *  that writes a step for each source can reach it by surprise; a long list of plain levels is accepted as it always was. */
 export function tooManySteps(drafts: readonly LevelDraft[]): number | null {
   const levels = levelsFromDrafts(drafts);
   const steps = expandApprovalChain(levels).length;

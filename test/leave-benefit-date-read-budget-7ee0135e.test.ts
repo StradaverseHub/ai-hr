@@ -1,6 +1,7 @@
 /**
- * ADR 0181 — read budgets of the three server actions behind Profile > Leave > Benefit Effective (board 7ee0135e revision 3), and
- * the statements this item adds to the engines that ask for a benefit date. Real service, real database; only the signed-in
+ * ADR 0181 — read budgets of the three server actions behind Profile > Leave > Benefit Effective (board 7ee0135e revision 3), of
+ * what the card reads with the page (52307561 revision 2), and the statements this item adds to the engines that ask for a benefit
+ * date. Real service, real database; only the signed-in
  * session and Next's request plumbing are stubbed. No budget depends on how many employees the company has.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ vi.mock('../lib/hr-date', async (importOriginal) => {
 import '../core/movement';
 import { readLeaveBenefitDateHistoryAction, previewLeaveBenefitDateAction, saveLeaveBenefitDateAction } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import { accrueEarnedLeave, openLeaveYear } from '../core/leave';
+import { leaveBenefitDateInUse } from '../core/leave-benefit-date';
 import { closeAll, migrateTestDb, resetDb } from './harness';
 import { BENEFIT_ON, REASON, aina, promoted, seedWorld, tick, type World } from './helpers/leave-benefit-date-fixture';
 import { observeStatements } from './helpers/statement-observer';
@@ -31,6 +33,8 @@ const BUDGET = {
   save: { transactions: 1, statements: 55 },
   untick: { transactions: 1, statements: 53 },
   history: { transactions: 2, statements: 22 },
+  /** With the profile page: the identity, the time limit, the employment, the row and the movement projection's four reads. */
+  opening: { transactions: 1, statements: 10 },
 };
 
 let w: World;
@@ -44,9 +48,11 @@ const counted = async <T extends { status: string }>(expected: string, work: () 
   return { result, cost: { transactions, statements: statements.length } };
 };
 
-/** The card opened, a date shown, saved, unticked, and View history opened. */
+/** The page opened, a date shown, saved, unticked, and View history opened. */
 async function visit(code: string) {
   const employmentId = await aina(w, code);
+  const first = await observeStatements(() => leaveBenefitDateInUse(w.ctx, employmentId));
+  expect(first.result).toEqual({ inUse: null, gradeStartedOn: '2026-07-01', unavailable: null });
   const preview = await counted('ok', () => previewLeaveBenefitDateAction({ employmentId, benefitOn: BENEFIT_ON }));
   if (preview.result.status !== 'ok') throw new Error('no preview');
   const { set } = preview.result.preview;
@@ -55,11 +61,11 @@ async function visit(code: string) {
   if (open.status !== 'ok') throw new Error('no preview');
   const untick = await counted('saved', () => saveLeaveBenefitDateAction({ employmentId, ticked: false, benefitOn: BENEFIT_ON, reason: REASON, fingerprint: open.preview.clear!.fingerprint, confirmBelowZero: false }));
   const history = await counted('ok', () => readLeaveBenefitDateHistoryAction(employmentId));
-  return { preview: preview.cost, save: save.cost, untick: untick.cost, history: history.cost };
+  return { preview: preview.cost, save: save.cost, untick: untick.cost, history: history.cost, opening: { transactions: first.transactions, statements: first.statements.length } };
 }
 
 describe('7ee0135e r3 · read budgets (ADR 0181)', () => {
-  it('the preview, both saves and View history stay inside their budgets, whatever the number of employees', async () => {
+  it('the first read, the preview, both saves and View history stay inside their budgets, whatever the number of employees', async () => {
     // The first call of a process also fills caches that belong to nobody's page.
     await visit('BUDGET-0');
     const alone = await visit('BUDGET-1');
@@ -67,7 +73,7 @@ describe('7ee0135e r3 · read budgets (ADR 0181)', () => {
     const among = await visit('BUDGET-2');
     console.log('READ_BUDGET_7EE0135E_R3 ' + JSON.stringify({ alone, among }));
     expect(among).toEqual(alone);
-    for (const part of ['preview', 'save', 'untick', 'history'] as const) {
+    for (const part of ['opening', 'preview', 'save', 'untick', 'history'] as const) {
       expect(alone[part].statements, part).toBeGreaterThan(0);
       expect(alone[part].statements, part).toBeLessThanOrEqual(BUDGET[part].statements);
       expect(alone[part].transactions, part).toBeLessThanOrEqual(BUDGET[part].transactions);

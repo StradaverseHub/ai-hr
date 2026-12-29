@@ -148,6 +148,8 @@ function PreviewLevel({ title, level, check, labels }: {
   const words = useTranslations('leaveApprovalTemplates.level');
   const mode = check?.mode ?? level?.mode ?? 'any_one';
   const sequential = check?.sequential ?? level?.sequential ?? false;
+  /** Between two people of one source: one of them, all of them in turn, or all of them at once. */
+  const joiner = level?.mode !== 'all_required' ? labels.orLabel : level.sequential ? t('then') : labels.andLabel;
   const approvers = level?.approvers ?? [];
   const warnings: string[] = [];
   if (check?.issue === 'no_source') warnings.push(words('issueNoSource'));
@@ -193,7 +195,7 @@ function PreviewLevel({ title, level, check, labels }: {
                   <td className="py-1.5">
                     {source.map((a, j) => (
                       <span key={j}>
-                        {j > 0 && <span className="text-muted-foreground"> {level.mode === 'all_required' ? t('then') : labels.orLabel} </span>}
+                        {j > 0 && <span className="text-muted-foreground"> {joiner} </span>}
                         {resolves(a)}
                       </span>
                     ))}
@@ -204,7 +206,9 @@ function PreviewLevel({ title, level, check, labels }: {
           </table>
         </div>
       )}
-      {level?.sequential && level.steps > 0 && <p className="text-xs text-muted-foreground">{t('steps', { count: level.steps })}</p>}
+      {level && level.steps > 0 && (level.sequential || level.mode === 'all_required') && (
+        <p className="text-xs text-muted-foreground">{t(level.sequential ? 'steps' : 'stepsAtOnce', { count: level.steps })}</p>
+      )}
     </li>
   );
 }

@@ -205,6 +205,14 @@ const BOUNDARIES = [
   // df384f3d: the leave reasons ticked for a leave type (migration 10930): what a save may store and what Leave Reasons may
   // switch off. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, core/read) are already on it.
   'core/leave-type-reasons',
+  // 86f2a191: the approval workflows as one ordered list: the resolver, the service of its pages, the values "Who it applies to" may
+  // hold, the conversion, and the fields both writers of a workflow share. BOTH lists, no allowlist entry: their importers outside
+  // the pack are its own routes and the operator form of the conversion.
+  'core/leave-workflow-order',
+  'core/leave-workflow-list',
+  'core/leave-workflow-values',
+  'core/leave-workflow-conversion',
+  'core/leave-approval-template-fields',
   // dea9ee30: a leave type's Automatic Entitlement Scheduler: what a save may store, when the system turns it off, and what the
   // section shows. BOTH lists, no allowlist entry: its one importer outside the pack, core/admin, is already on it. The run
   // (core/leave-entitlement-scheduler) is a driver like core/leave-cohort-run, and reaches the pack through packs/leave/service.
@@ -273,6 +281,13 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-reasons.ts', // df384f3d: see the BOUNDARIES note above
+  'core/leave-workflow-order.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-list.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-values.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-conversion.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-approval-template-fields.ts', // 86f2a191: see the BOUNDARIES note above
+  // 86f2a191: the operator form of the conversion (per account, dry run unless told to apply), as the plan asks. Part of the feature.
+  'scripts/convert-leave-workflow-order.ts',
   'core/leave-type-schedule.ts', // dea9ee30: see the BOUNDARIES note above
   'core/leave-daily-schedule.ts', // dea9ee30: see the BOUNDARIES note above
   // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it

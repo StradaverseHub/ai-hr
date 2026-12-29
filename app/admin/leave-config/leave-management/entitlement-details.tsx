@@ -63,8 +63,7 @@ export async function EntitlementDetails({
   const dv = bd.derivation ?? null;
   const notRecorded = <span className="text-muted-foreground" data-value="not-recorded">{t('notRecorded')}</span>;
   const days = (v: number | null | undefined) => (v == null ? notRecorded : formatDays(v));
-  // Each application opens in Employee Leave Record, filtered to this employee and leave type (until the workspace's
-  // own Leave Taken and Leave History tabs are built).
+  // Each application opens in Employee Leave Record, filtered to this employee and leave type.
   const recordsHref = `/leave/employee-records?emp=${encodeURIComponent(employmentId)}&type=${encodeURIComponent(row.leaveTypeId)}`;
   const borrower = isPoolBorrower(row);
   const pool = row.sharedBalance?.sourceLeaveTypeName ?? '';

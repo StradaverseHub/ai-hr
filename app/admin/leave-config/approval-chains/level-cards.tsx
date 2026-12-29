@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { GripVertical } from 'lucide-react';
 import { Badge, Button, inputCls } from '@/components/ui';
 import { SameSpace } from '@/components/ui/same-space';
 import { LEVEL_KINDS, SUPERIOR_LEVEL_KINDS, isFixedLevelKind, superiorDepthOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
@@ -15,11 +16,12 @@ import { ChosenPeople, EmployeeTable, personLabel, type People, type SearchPeopl
 /**
  * fda51b37 — THE APPROVAL LEVELS OF A LEAVE TEMPLATE, one card per level, laid out like the Attendance workflow's
  * (app/admin/attendance/approval-workflow/stage-editor-v4.tsx is the visual reference; nothing is shared with it,
- * because Leave has more kinds of approver and still asks one person after another).
+ * because Leave has more kinds of approver and its own editor for the people of a source).
  *
  * Each card owns its Approval Mode, its numbered approver sources and, under them, its Sequential Approval tick box. The box
- * always has its place: greyed while there is no order to choose, ticked and locked with Everyone Needs to Approve. The cards
- * edit a draft (level-draft.ts); lib/leave-approval-kinds.ts decides what is stored.
+ * always has its place, greyed while there is no order to choose, and is HR's to tick with either mode: not ticked with
+ * Everyone Needs to Approve, the whole level is asked at once. The cards edit a draft (level-draft.ts);
+ * lib/leave-approval-kinds.ts decides what is stored.
  *
  * bf9cab9e — Direct Superior is one source with a superior level, first to fifth. Employees are found by the server
  * (./people), so no list of employees reaches the browser.
@@ -157,7 +159,11 @@ const dropTarget = (active: boolean, drop: () => void) => ({
 function DragHandle({ onStart, onEnd }: { onStart: () => void; onEnd: () => void }) {
   return (
     <span aria-hidden="true" draggable onDragStart={(e) => { e.dataTransfer?.setData('text/plain', ''); onStart(); }} onDragEnd={onEnd}
-      className="inline-flex min-h-11 shrink-0 cursor-grab select-none items-center px-1 text-muted-foreground active:cursor-grabbing">⋮⋮</span>
+      className="inline-flex min-h-11 shrink-0 cursor-grab select-none items-center text-muted-foreground active:cursor-grabbing">
+      {/* 86f2a191: a drawn icon, the same in both themes and at every zoom; two typed characters were not. It is no wider than they were,
+          so the longest superior level still fits on its line and the card keeps its height. */}
+      <GripVertical aria-hidden="true" className="pointer-events-none size-5" />
+    </span>
   );
 }
 
@@ -174,7 +180,7 @@ function LevelCard({
   const t = useTranslations('leaveApprovalTemplates.level');
   const n = index + 1;
   const issue = levelIssue(level);
-  const locked = level.mode === 'all_required', offered = offersSequential(level);
+  const offered = offersSequential(level), inOrder = isSequential(level);
   const ids = { title: dom(`${level.id}-title`), sequential: dom(`${level.id}-sequential`), why: dom(`${level.id}-sequential-why`), issue: dom(`${level.id}-issue`) };
   const sources = t('sourceCount', { count: level.sources.length });
   const summaries = [
@@ -195,7 +201,7 @@ function LevelCard({
             <h3 id={ids.title} className="text-base font-semibold">{labels.levelTemplate.replace('{n}', String(n))}</h3>
             <span aria-hidden={issue ? undefined : true} className={issue ? '' : 'invisible'}><Badge variant="warning">{t('needsAttention')}</Badge></span>
           </div>
-          <p className="text-xs text-muted-foreground"><SameSpace show={`${locked ? 'all' : 'any'}${isSequential(level) ? '_in_order' : ''}` as const} options={summaries} /></p>
+          <p className="text-xs text-muted-foreground"><SameSpace show={`${level.mode === 'all_required' ? 'all' : 'any'}${inOrder ? '_in_order' : ''}` as const} options={summaries} /></p>
         </div>
         <span className="ml-auto flex flex-wrap gap-2">
           <Button type="button" variant="outline" className={wordButton} id={dom(`${level.id}-up`)} disabled={index === 0} aria-label={t('moveLevelUp', { level: n })} onClick={() => onMove(index - 1)}>{t('moveUp')}</Button>
@@ -254,15 +260,14 @@ function LevelCard({
           </Button>
         </div>
         <label className={`flex min-h-11 items-start gap-3 rounded-lg border border-border p-3 text-sm ${offered ? 'cursor-pointer' : ''}`}>
-          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={locked || isSequential(level)} disabled={!offered} aria-label={t('sequential')}
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={inOrder} disabled={!offered} aria-label={t('sequential')}
             aria-describedby={offered ? ids.sequential : `${ids.sequential} ${ids.why}`} onChange={(e) => onChange({ ...level, sequential: e.target.checked })} />
-          <span className={offered || locked ? '' : 'text-muted-foreground'}>
+          <span className={offered ? '' : 'text-muted-foreground'}>
             <span className="block font-medium">{t('sequential')}</span>
             <span id={ids.sequential} className="block text-xs text-muted-foreground">{t('sequentialHint')}</span>
-            {/* The line keeps its place, so choosing a mode or adding a source moves nothing below it. */}
+            {/* The line keeps its place, so adding a source moves nothing below it. */}
             <span id={ids.why} className="mt-0.5 block text-xs">
-              <SameSpace show={locked ? 'locked' : offered ? 'none' : 'one'} options={[
-                { key: 'locked', text: <span className="font-medium text-amber-800 dark:text-amber-300">{t('sequentialLocked')}</span> },
+              <SameSpace show={offered ? 'none' : 'one'} options={[
                 { key: 'one', text: t('sequentialNeedsTwo') },
                 { key: 'none', text: '' },
               ]} />
@@ -364,7 +369,8 @@ function SourceCard({
                   const next = source.employmentIds.filter((_, x) => x !== i);
                   setPeople(next, next[i] ? [personId(next[i], 'remove')] : [searchId]);
                 }}
-                // Asked one after another in this order. With Any One Approver the order says nothing.
+                // The order they are asked in. It says nothing with Any One Approver; with Everyone Needs to Approve the
+                // buttons stay whether or not the box is ticked, so a tick moves nothing.
                 onMove={level.mode === 'all_required' ? (from, to) => {
                   const id = source.employmentIds[from];
                   setPeople(moveItem(source.employmentIds, from, to), to > from ? [personId(id, 'down'), personId(id, 'up')] : [personId(id, 'up'), personId(id, 'down')]);

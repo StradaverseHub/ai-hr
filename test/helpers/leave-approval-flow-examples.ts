@@ -16,6 +16,8 @@ export const EXAMPLES = {
   hrDecides: flow([level(HR)]),
   skipped: flow([level(HR)], ['direct_manager']),
   anyOne: flow([level(FARID, AINAA), level(HR)]),
+  /** bf9cab9e: everyone in the first level is asked at once, and every one must approve. */
+  everyone: flow([{ ...level(FARID, AINAA), everyone: true }, level(HR)]),
   unavailable: flow([level(FARID), level({ type: 'unavailable' })]),
   split: { state: 'flow', parts: [
     { heading: { leaveType: 'Annual Leave', days: 2 }, levels: [level(FARID), level(HR)], skipped: [] },

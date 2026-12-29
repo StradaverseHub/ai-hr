@@ -165,8 +165,9 @@ function beats(a: RuleRow, b: RuleRow): boolean {
  *  no rule won, so there is nothing to name. */
 export type AssignmentDecisionSource = 'rule' | 'tenant-default' | 'fallback';
 /** Where a request's chain came from: ba72bef2 — the workflow the leave type itself chose (core/leave-type-workflow.ts,
- *  asked first), else the assignments. */
-export type ApprovalDecisionSource = 'leave-type' | AssignmentDecisionSource;
+ *  asked first); 86f2a191 — the first workflow of the ordered list that covers the employee (core/leave-workflow-order.ts); else,
+ *  in an account without that list, the assignments. 'fallback' is the built-in steps in both. */
+export type ApprovalDecisionSource = 'leave-type' | 'workflow' | AssignmentDecisionSource;
 
 /** The whole answer to "who approves this request", not only the chain: WHICH rule won, and WHERE the
  *  chain came from when none did. The extra two fields are what lets the approval replay report coverage —
@@ -183,8 +184,8 @@ export type ApprovalDecision = {
    *  d2736b4c cutover this is the priority rule's lineage id (core/leave-approval-rules.ts). */
   ruleId: string | null;
   source: ApprovalDecisionSource;
-  /** d2736b4c part 2 — the template the chain came from, when the priority rules decided (null for the built-in chain) or the
-   *  leave type chose it. Absent on a leave_approval_policy decision, whose template is read through `ruleId`. */
+  /** d2736b4c part 2 — the template the chain came from, when the priority rules or the ordered list decided (null for the built-in
+   *  chain) or the leave type chose it. Absent on a leave_approval_policy decision, whose template is read through `ruleId`. */
   templateId?: string | null;
 };
 /** ba72bef2 — a decision of the assignments alone, which never says 'leave-type'. */

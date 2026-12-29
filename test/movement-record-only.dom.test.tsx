@@ -76,12 +76,17 @@ describe('ba3d0460 — saving a movement event as a record only', () => {
     expect(posted.get('departmentId')).toBe('department-a');
   });
 
-  it('withdraws the tick as soon as a value changes, and the event saves as an ordinary change', async () => {
+  it('takes the tick away as soon as a value changes, and the event saves as an ordinary change', async () => {
     const user = userEvent.setup();
     const { container } = newEvent([{ code: 'transfer', label: null, behaviourKind: 'transfer' }]);
-    await screen.findByTestId('movement-record-only');
+    const tick = await screen.findByRole('checkbox', { name: new RegExp(tf.recordOnly.replace(/[.]/g, '\\.')) });
+    await user.click(tick);
+    expect(tick).toBeChecked();
     await user.selectOptions(choiceControl('departmentId', container), 'department-b');
-    await waitFor(() => expect(screen.queryByTestId('movement-record-only')).toBeNull());
+    // The choice keeps its place, so nothing under it moves; it cannot be ticked and is not posted.
+    await waitFor(() => expect(tick).toBeDisabled());
+    expect(tick).not.toBeChecked();
+    expect(screen.getByTestId('movement-record-only')).toContainElement(tick);
     expect(saveButton()).toBeEnabled();
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(createAction).toHaveBeenCalled());

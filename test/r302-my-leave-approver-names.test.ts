@@ -257,6 +257,9 @@ describe('0472 · the OWNER reads the names of the people who decide their reque
       'status',
       'decided_by_name',
       'decided_at',
+      // 10920 (bf9cab9e): which level a step belongs to, and whether it asks everyone at once. Neither says who.
+      'level_index',
+      'open_together',
     ]);
     expect(await cols('own_leave_request_cancellations')).toEqual([
       'leave_request_id',

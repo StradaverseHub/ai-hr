@@ -8,7 +8,10 @@ import type { LevelWords } from './level-words';
 export async function levelWords(): Promise<LevelWords> {
   const t = await getTranslations('leaveApproval');
   const p = await getTranslations('leaveApprovalTemplates');
-  return { or: t('orLabel'), then: p('preview.then'), anyOne: p('level.modeAnyOne'), all: p('level.modeAll'), sequential: p('level.sequential') };
+  return {
+    or: t('orLabel'), and: t('andLabel'), then: p('preview.then'), anyOne: p('level.modeAnyOne'), all: p('level.modeAll'),
+    sequential: p('level.sequential'), atOnce: p('level.atOnce'),
+  };
 }
 
 /**
@@ -98,6 +101,7 @@ export async function approvalTemplateLabels() {
     skipped: t('previewSkipped'),
     skippedReasons,
     orLabel: t('orLabel'),
+    andLabel: t('andLabel'),
     cc: p('preview.cc'),
     noCc: p('preview.noCc'),
     ccNoSuperior: p('preview.ccNoSuperior'),

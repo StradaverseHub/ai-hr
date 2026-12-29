@@ -109,15 +109,15 @@ function Level({ number, level }: { number: number; level: LeaveFlowLevel }) {
       <div className="min-w-0 break-words">
         <p className="text-xs text-muted-foreground">{tHistory('levelNumber', { level: number })}</p>
         {level.approvers.map((approver, i) => (
-          <Approver key={i} approver={approver} or={i < level.approvers.length - 1 ? tLevel('orLabel') : null} />
+          <Approver key={i} approver={approver} joiner={i < level.approvers.length - 1 ? tLevel(level.everyone ? 'andLabel' : 'orLabel') : null} />
         ))}
-        {several && <p className="text-xs text-muted-foreground">{t('approvalFlow.anyOne')}</p>}
+        {several && <p className="text-xs text-muted-foreground">{t(level.everyone ? 'approvalFlow.everyone' : 'approvalFlow.anyOne')}</p>}
       </div>
     </li>
   );
 }
 
-function Approver({ approver, or }: { approver: LeaveFlowApprover; or: string | null }) {
+function Approver({ approver, joiner }: { approver: LeaveFlowApprover; joiner: string | null }) {
   const t = useTranslations('leave');
   const tHistory = useTranslations('attendanceHistory');
   const tLevel = useTranslations('leaveApproval');
@@ -127,7 +127,7 @@ function Approver({ approver, or }: { approver: LeaveFlowApprover; or: string | 
     : tLevel(({ hr_manager: 'hrManager', payroll: 'payroll', custom_role: 'customRole' } as const)[approver.role]);
   return (
     <>
-      <p className="font-semibold text-foreground">{name}{or && <> {or}</>}</p>
+      <p className="font-semibold text-foreground">{name}{joiner && <> {joiner}</>}</p>
       {approver.type === 'person' && approver.position && <p className="text-xs text-muted-foreground">{approver.position}</p>}
     </>
   );

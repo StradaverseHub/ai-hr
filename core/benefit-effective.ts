@@ -112,7 +112,8 @@ export type LeaveBenefitDatePeriod = {
   agrees: boolean;
   /** false = the employee has been in this grade since they joined. */
   hasEarlier: boolean;
-  /** The Job Grade whose tables count until the day before the date. null = nothing is kept, and the date changes no leave. */
+  /** The Job Grade whose tables count until the day before the date. null = nothing is kept, and the date changes no leave; also
+   *  when no date was asked about. */
   keptGradeId: string | null;
 };
 /**
@@ -121,7 +122,7 @@ export type LeaveBenefitDatePeriod = {
  * the last one. Nothing is kept when that day is before they joined, when there was no earlier grade or it was never recorded,
  * when they have no Job Grade today, or when the history does not agree with the record about today's.
  *
- * `gradeId` is the grade on the employment row. `benefitOn` null = the first day of the current period.
+ * `gradeId` is the grade on the employment row. `benefitOn` null = no date: only the period is answered, and no grade is kept.
  */
 export async function leaveBenefitDatePeriodTx(
   tx: Tx,
@@ -134,9 +135,10 @@ export async function leaveBenefitDatePeriodTx(
   // Not started yet: the first period is the one to come, and nothing comes before it.
   const current = periods[Math.max(currentIndex, 0)];
   const agrees = current.gradeKnown && current.gradeId === p.gradeId;
-  const benefitOn = p.benefitOn ?? current.startDate;
+  const { benefitOn } = p;
   // The period that holds the day before the date is the last one that started before the date.
-  const held = benefitOn >= current.startDate ? periods[currentIndex - 1] : periods.findLast((period) => period.startDate < benefitOn);
+  const held = benefitOn === null ? undefined
+    : benefitOn >= current.startDate ? periods[currentIndex - 1] : periods.findLast((period) => period.startDate < benefitOn);
   return {
     startedOn: current.startDate,
     agrees,

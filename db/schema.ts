@@ -15,6 +15,7 @@ import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 import type {OvertimeClaimEntitlement} from '../lib/overtime-claim';
+import type { WorkEmailUsernameRule, WorkEmailWhenTaken } from '../lib/work-email-rule';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -894,7 +895,11 @@ export const person = pgTable(
     importPendingAttemptId: uuid('import_pending_attempt_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('person_tenant_idx').on(t.tenantId)],
+  (t) => [
+    index('person_tenant_idx').on(t.tenantId),
+    // Board 59c30760 (11050): who has this work email. NOT unique: people who share an address keep it.
+    index('person_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(primary_email))`).where(sql`voided_at is null`),
+  ],
 );
 
 export const position = pgTable(
@@ -3119,7 +3124,7 @@ export const leaveRequestDate = pgTable(
 );
 
 // Wave 2 (ADR-0038 2B): instance approval steps generated for a leave request when its company runs a
-// multi-step chain. decideLeave advances the lowest-index pending step; the request is approved only
+// multi-step chain. decideLeave advances the open step (lib/leave-open-steps.ts); the request is approved only
 // when the final step clears, and rejected if any step is rejected. subject_employment_id is
 // denormalized from the request so RLS reuses can_see_employment (same rule as leave_request).
 export const leaveApprovalStep = pgTable(
@@ -3153,6 +3158,11 @@ export const leaveApprovalStep = pgTable(
     // to the escalation sweep's per-step dedup. Snapshotted here rather than re-read from the template for
     // the same reason approverEmploymentId is.
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): the level this step belongs to, counted from 0, and whether everybody in that level is
+     *  asked at once. Both NULL on a request submitted before it, which is asked one step at a time. Whose turn it is comes
+     *  from lib/leave-open-steps.ts or app.leave_open_steps, never from these columns alone. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -3230,6 +3240,9 @@ export const leaveCancellationStep = pgTable(
     approverKind: text('approver_kind').notNull(),
     approverEmploymentId: uuid('approver_employment_id').references(() => employment.id),
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): copied from the request's own steps; read as on leave_approval_step. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -3320,7 +3333,17 @@ export const leaveApprovalTemplate = pgTable(
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
+    /** false: archived. The column keeps its name; every screen says Archived (86f2a191). */
     active: boolean('active').notNull().default(true),
+    /** 86f2a191 (migration 11060) — read only in an account whose list decides (`leaveApprovalWorkflowOrder`). */
+    code: text('code'),
+    /** The place in the order; the screen numbers the active workflows 1, 2, 3. NULL: archived, or never placed. Fractions let an
+     *  administrator of some companies put a row between two workflows of others without writing those. */
+    priority: doublePrecision('priority'),
+    /** Every company, future ones included. Otherwise the companies are in `leaveApprovalTemplateCompany`. */
+    allCompanies: boolean('all_companies').notNull().default(false),
+    /** The eligibility groups (lib/leave-workflow-order.ts LeaveWorkflowEligibility): one flat group or {groups:[...]}. */
+    eligibility: jsonb('eligibility').notNull().default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -3335,8 +3358,48 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
     // ba72bef2 (migration 10880) — what leave_type.approval_template_id refers to, tenant included.
     unique('leave_approval_template_tenant_id_uq').on(t.tenantId, t.id),
+    // 86f2a191 — a code is unique in the account, archived workflows included. That two active workflows never share a place is a
+    // deferrable exclusion constraint of migration 11060, which this builder cannot express.
+    uniqueIndex('leave_approval_template_code_uq').on(t.tenantId, sql`lower(${t.code})`),
   ],
 );
+
+/** 86f2a191 (migration 11060) — present once the account's list of workflows decides who approves: the first active workflow, by
+ *  priority, that covers the employee. Without it `leave_approval_policy` and `leave_approval_rule` decide as before. `version`
+ *  moves with every change of the order; an order read at an older one is refused. `report` is the conversion's evidence. */
+export const leaveApprovalWorkflowOrder = pgTable('leave_approval_workflow_order', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  version: integer('version').notNull().default(1),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  startedBy: uuid('started_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  changedBy: uuid('changed_by'),
+});
+
+/** 86f2a191 (migration 11060) — the companies of a workflow that is not for all of them. */
+export const leaveApprovalTemplateCompany = pgTable('leave_approval_template_company', {
+  templateId: uuid('template_id').notNull(),
+  companyId: uuid('company_id').notNull(),
+  tenantId: tenantId(),
+}, (t) => [
+  primaryKey({ columns: [t.templateId, t.companyId] }),
+  foreignKey({ name: 'leave_approval_template_company_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }).onDelete('cascade'),
+  foreignKey({ name: 'leave_approval_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId],
+    foreignColumns: [company.id, company.tenantId] }),
+  index('leave_approval_template_company_company_idx').on(t.companyId, t.tenantId),
+]);
+
+/** 86f2a191 (migration 11060) — a workflow that has decided an application. It is archived, never deleted. */
+export const leaveWorkflowUse = pgTable('leave_workflow_use', {
+  templateId: uuid('template_id').primaryKey(),
+  tenantId: tenantId(),
+  firstUsedAt: timestamp('first_used_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'leave_workflow_use_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }),
+]);
 
 /** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
  *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
@@ -11172,6 +11235,8 @@ export const employeeDraft = pgTable(
       // Raw column name in the predicate, matching every other partial index in this file: the builder
       // qualifies a `${t.col}` reference, which is not what a CREATE INDEX ... WHERE clause accepts.
       .where(sql`reserved_employee_code is not null`),
+    // Board 59c30760 (11050): which draft holds this work email. Not unique either.
+    index('employee_draft_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(data -> 'profile' ->> 'primaryEmail'))`),
   ],
 );
 
@@ -11238,6 +11303,86 @@ export const employeeDraftHiringTemplate = pgTable(
       foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
     }).onDelete('set null'),
     index('employee_draft_hiring_template_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
+  ],
+);
+
+/**
+ * work_email_template = how the work emails of a company's new employees are formed (board 59c30760, migration 11050).
+ * `allCompanies`, or the companies in work_email_template_company. The rule itself is lib/work-email-rule.ts; rows are read and
+ * written through core/work-email-generator.ts only. Row security: an administrator reads the templates that name one of their
+ * companies and every all-companies template, and changes one only when they administer every company it names; an
+ * all-companies template belongs to group administrators; never an agent. Deleting a template changes no address.
+ */
+export const workEmailTemplate = pgTable(
+  'work_email_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    allCompanies: boolean('all_companies').notNull(),
+    usernameRule: text('username_rule').$type<WorkEmailUsernameRule>().notNull(),
+    whenTaken: text('when_taken').$type<WorkEmailWhenTaken>().notNull(),
+    domain: text('domain').notNull(),
+    active: boolean('active').notNull().default(true),
+    /** Goes up by one on every save; a save that names an older one is refused. */
+    version: integer('version').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id'),
+    createdAt: createdAt(),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('work_email_template_id_tenant_active_uq').on(t.id, t.tenantId, t.active),
+    // One active all-companies template in a tenant.
+    uniqueIndex('work_email_template_active_all_uq').on(t.tenantId).where(sql`all_companies and active`),
+    index('work_email_template_tenant_name_idx').on(t.tenantId, sql`lower(${t.name})`, t.id),
+    foreignKey({ name: 'work_email_template_created_by_fk', columns: [t.createdByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    foreignKey({ name: 'work_email_template_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
+    check('work_email_template_username_rule_check', sql`${t.usernameRule} in ('first', 'last', 'first_initial', 'last_initial', 'first_last', 'first_initial_last', 'first_last_initial', 'initials')`),
+    check('work_email_template_when_taken_check', sql`${t.whenTaken} in ('number', 'random_number', 'random_username')`),
+    check('work_email_template_domain_check', sql.raw(`char_length(domain) <= 189 and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$'`)),
+    check('work_email_template_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+/** The companies of a template that is not for all companies (11050). `active` is the template's own: the foreign key keeps the
+ *  two equal, so the partial unique index can hold "one active template for each company". The application never updates a row. */
+export const workEmailTemplateCompany = pgTable(
+  'work_email_template_company',
+  {
+    templateId: uuid('template_id').notNull(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull(),
+    active: boolean('active').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'work_email_template_company_pk', columns: [t.templateId, t.companyId] }),
+    foreignKey({
+      name: 'work_email_template_company_template_fk',
+      columns: [t.templateId, t.tenantId, t.active],
+      foreignColumns: [workEmailTemplate.id, workEmailTemplate.tenantId, workEmailTemplate.active],
+    }).onUpdate('cascade').onDelete('cascade'),
+    foreignKey({ name: 'work_email_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    uniqueIndex('work_email_template_company_active_uq').on(t.tenantId, t.companyId).where(sql`active`),
+    index('work_email_template_company_company_idx').on(t.companyId, t.tenantId),
+  ],
+);
+
+/** The switch of the Auto Email Address Generator (11050): one row for each tenant, and no row means off. */
+export const workEmailSetting = pgTable(
+  'work_email_setting',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+    enabled: boolean('enabled').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'work_email_setting_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_setting_version_check', sql`${t.version} >= 1`),
   ],
 );
 

@@ -403,7 +403,8 @@ export function employeeSearchSql(search: string | undefined, name: SQL, code: S
   return sql`(${name} ilike ${pattern} or ${code} ilike ${pattern}
     or (${folded} <> '' and position(${folded} in ${foldedCode(code)}) > 0))`;
 }
-const foldedCode = (code: SQL) => sql`regexp_replace(lower(coalesce(${code}, '')), '[[:space:]._-]', '', 'g')`;
+/** An Employee ID without its separators and letter case, as lib/employee-search.ts foldEmployeeCode writes it. */
+export const foldedCode = (code: SQL) => sql`regexp_replace(lower(coalesce(${code}, '')), '[[:space:]._-]', '', 'g')`;
 
 /**
  * THE EMPLOYMENTS THIS SESSION MAY READ, worked out once for a statement: `from ${READABLE_EMPLOYMENTS} join employment on

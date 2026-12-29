@@ -83,6 +83,17 @@ saved (sent notifications, Activity entries, comments, files) keeps its original
 their historical names (`company`, `business_unit`, `bu`, `bg`).
 _Avoid_: reading "BU CEO" in a record dated before the change as the head of a legal entity
 
+**Work email**:
+The email address on a person's record, shown as Work email. It is a contact address. A login has its own address, and
+changing one never changes the other.
+_Avoid_: Login email, username
+
+**Email address template**:
+A rule that says how the Work email of a company's new employees is formed: which letters of the name, what to do when the
+address is taken, and the domain. It is for all companies or for named ones, and a company's own comes first. It fills in an
+address; it never changes one that exists.
+_Avoid_: Email template (the text of a message the system sends), Hiring Default Template
+
 ## Movement import
 
 **Movement**:

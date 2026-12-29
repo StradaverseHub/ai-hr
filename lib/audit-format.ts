@@ -107,6 +107,9 @@ const AGGREGATE: Record<string, { label: string; href?: (id: string) => string; 
   'overtime-pattern': { label: 'Overtime pattern', href: (id) => `/admin/attendance/settings/overtime-patterns?pattern=${id}&mode=view`, adminOnly: true },
   // b0cdd1da — OT Claimable Condition: each template's versions, order, status and deletion. The details never carry a salary figure.
   'overtime-claim-template': { label: 'OT claimable template', href: (id) => `/admin/attendance/settings/ot-claimable?edit=${id}`, adminOnly: true },
+  // Board 59c30760: the Auto Email Address Generator's templates and its switch. The details name the changed fields.
+  'work-email-template': { label: 'Email address template', href: (id) => `/admin/settings/work-email?edit=${id}`, adminOnly: true },
+  'work-email-setting': { label: 'Auto email address generator', href: () => '/admin/settings/work-email', adminOnly: true },
   'profile-change': { label: 'Profile change' },
   'payroll-batch': { label: 'Payroll batch', href: (id) => `/payroll/${id}`, adminOnly: true },
   payslip: { label: 'Payslip' },

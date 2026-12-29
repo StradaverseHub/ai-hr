@@ -6,10 +6,11 @@
  *
  *   · ROUTING. core/leave.ts resolveRequestApprovalChain asks `leaveTypeWorkflowDecision` first. An employee the workflow covers
  *     follows it, with its own CC people. No choice, a workflow that is inactive or has no level, or an employee it does not
- *     cover: the assignments of Settings > Approval Workflow decide exactly as they did before.
+ *     cover: the ordered list of Settings > Approval Workflow decides (core/leave-workflow-order.ts), or, in an account that is not
+ *     converted to it yet, its assignments.
  *   · COVERAGE. `leaveWorkflowCoversEmployee` (core/leave-workflow-coverage.ts) is the only place that says whether a workflow
- *     covers an employee. A workflow has no company or eligibility of its own today, so it covers everyone. When it gets them
- *     (board 86f2a191), that function changes and nothing else here does.
+ *     covers an employee: by its own companies and eligibility (board 86f2a191), and everyone in an account whose workflows have
+ *     none yet.
  *   · CHOOSING. Only an existing, active workflow with levels, in this account, by its id. A leave type belongs to every company,
  *     so only an administrator of every company may choose (D5). Nothing here creates, edits or copies a workflow.
  *   · KEEPING IT. A workflow a leave type has chosen is not made inactive and not deleted (D6). Both sides take the leave
@@ -26,7 +27,7 @@ import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { sanitizeApprovalLevels } from '../lib/leave-approval-kinds';
 import { leaveTypeIs } from '../lib/leave-type-role';
 import { approvalDecisionOf, type ApprovalDecision } from './leave-approval-policy';
-import { leaveWorkflowCoversEmployee, type LeaveWorkflowEmployee } from './leave-workflow-coverage';
+import { leaveWorkflowCoversEmployee, type LeaveWorkflowEmployee, type LeaveWorkflowsCovering } from './leave-workflow-coverage';
 
 // ──────────────────────────── routing ────────────────────────────
 
@@ -42,14 +43,15 @@ export function leaveTypeWorkflowSql(leaveTypeId: string | null): SQL<StoredLeav
     where chosen.id = ${leaveTypeId}::uuid)`;
 }
 
-/** The leave type's own answer for this employee, or null when the assignments decide. */
+/** The leave type's own answer for this employee, or null when the list, or the assignments, decide. */
 export function leaveTypeWorkflowDecision(
   stored: StoredLeaveTypeWorkflow | null | undefined,
   employee: LeaveWorkflowEmployee,
+  covering?: LeaveWorkflowsCovering,
 ): (ApprovalDecision & { source: 'leave-type' }) | null {
   if (!stored) return null;
   const levels = sanitizeApprovalLevels(stored.levels);
-  if (levels.length === 0 || !leaveWorkflowCoversEmployee(stored, employee)) return null;
+  if (levels.length === 0 || !leaveWorkflowCoversEmployee(stored, employee, covering)) return null;
   return approvalDecisionOf(levels, null, 'leave-type', stored.id);
 }
 
