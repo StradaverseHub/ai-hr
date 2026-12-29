@@ -94,7 +94,8 @@ function AttachmentSetting({ leaveType, stored, action }: { leaveType: LeaveType
   const types = FILE_TYPES.filter((type) => stored.allowedMimeTypes?.includes(type.mime)).map((type) => t(type.label));
   return (
     <div className={SETTING_CLS}>
-      <TabCardForm kind="type" action={action} className="flex flex-col gap-2 rounded-lg">
+      {/* Opens again on what is stored, as it did before it was a card of its own: then it is no change that somebody else saved it. */}
+      <TabCardForm key={String(stored.requiresDocument)} kind="type" action={action} className="flex flex-col gap-2 rounded-lg">
         <OfLeaveType leaveType={leaveType} />
         {/* marker: tells the action to touch requires_document (tri-state) */}
         <input type="hidden" name="applicationFields" value="1" />

@@ -22,6 +22,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import en from '../messages/en.json';
+import type { LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import before from './fixtures/application-rules-before-acf8325b.json';
 import { CATALOGUES, DRAWN_FOR, LOCALES, barButton, doStep, field, fill, mountRules, pressSave, ruleType, sentFor, untouchedMarkup, type Locale } from './helpers/application-rules-acf8325b';
@@ -205,38 +206,103 @@ describe('acf8325b · what is shown', () => {
     expect([valuesOf(container, 'consecutive'), valuesOf(container, 'year'), valuesOf(container, 'apply')], 'cleared by the save').toEqual([['', 'calendar_days'], ['', 'leave_year'], ['']]);
   });
 
-  it('what another administrator saved meanwhile is shown when the page is drawn again, so it is not saved away', async () => {
-    const user = userEvent.setup();
-    const { container, save, redraw } = mountRules(ruleType(BASES.off));
-    redraw(ruleType(BASES.on));
-    expect(shownIn(container)).toEqual(CHOICE_KEYS);
-    for (const choice of CHOICE_KEYS) expect(valuesOf(container, choice), choice).toEqual(CHOICES[choice].stored);
-    await nothingToSave();
-    await doStep(user, container, ['minimum', '2']);
-    const [sent] = await pressSave(user, save);
-    expect(Object.fromEntries(sent!.entries)).toMatchObject({ maxConsecutiveDays: '14.00', maxConsecutiveUnit: 'working_days', maxDaysPerLeaveYear: '20.00', maxDaysPeriod: 'calendar_year', customMessageMinDays: 'Take one day or more (fictional).' });
-    cleanup();
-    const on = mountRules(ruleType(BASES.on));
-    on.redraw(ruleType(BASES.off));
-    expect(shownIn(on.container)).toEqual([]);
-    await nothingToSave();
-  });
-
-  it.each(CHOICE_KEYS)('%s: a choice HR has not saved yet stays when the page is drawn again', async (choice) => {
-    const user = userEvent.setup();
-    const { container, redraw } = mountRules(ruleType(BASES.off));
-    await switchOn(user, container, choice);
-    redraw(ruleType({ ...BASES.off, backdatingLimitDays: 3 }));
-    expect(shownIn(container)).toEqual([choice]);
-    await waitFor(() => expect(barButton(L.save).disabled).toBe(false));
-  });
-
   it('a setting that is shown keeps what HR is typing when another card is saved', async () => {
     const user = userEvent.setup();
     const { container, redraw } = mountRules(ruleType(BASES.on));
     await doStep(user, container, CHOICES.cancel.type);
     redraw(ruleType({ ...BASES.on, cancelNoticeDays: 4 }));
     expect(valuesOf(container, 'cancel')).toEqual(CHOICES.cancel.typed);
+  });
+});
+
+/** Another administrator saves the leave type while HR has the page open. The page is drawn again with what is stored then: its choices,
+ *  which it keeps itself, have to follow, or the next save of the card would send "no limit" for a limit that is stored by now. */
+describe('acf8325b · what is stored changes while the page is open', () => {
+  /** Everything in use, with other values than BASES.on. */
+  const OTHERS = {
+    ...BASES.on, minDaysPerApplication: 2, customMessages: { minDaysPerApplication: 'Another message (fictional).', applyNotice: 'Another text (fictional).' },
+    maxConsecutiveDays: 5, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 6, maxDaysPeriod: 'employment',
+    mandatoryAfterDays: 4, maxDocBytes: 8 * 1024 * 1024, allowedMimeTypes: ['image/png'], hrRemarkRequired: false, cancelNoticeDays: 6, cancelAutoApprove: false, cancelNotify: false,
+  } satisfies Partial<LeaveTypeTabsData>;
+  const OF_OTHERS: Record<Choice, (string | boolean)[]> = {
+    minimum: ['Another message (fictional).'], consecutive: ['5.00', 'calendar_days'], year: ['6.00', 'employment'],
+    attachment: ['4', '8', false, false], apply: ['Another text (fictional).'], cancel: ['6', 'reapproval', false],
+  };
+
+  it('a choice HR has not changed follows it: its settings are there, nothing counts as a change, and changing the minimum sends the stored limits', async () => {
+    const user = userEvent.setup();
+    const { container, save, redraw } = mountRules(ruleType(BASES.off));
+    redraw(ruleType(OTHERS));
+    expect(shownIn(container)).toEqual(CHOICE_KEYS);
+    for (const choice of CHOICE_KEYS) expect(valuesOf(container, choice), choice).toEqual(OF_OTHERS[choice]);
+    expect(field(container, 'minDaysPerApplication').value).toBe('2.00');
+    await nothingToSave();
+    await doStep(user, container, ['minimum', '3']);
+    const sent = await pressSave(user, save);
+    expect(sent).toHaveLength(1);
+    expect(Object.fromEntries(sent[0]!.entries)).toMatchObject({
+      minDaysPerApplication: '3', customMessageMinDays: 'Another message (fictional).',
+      maxConsecutiveDays: '5.00', maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: '6.00', maxDaysPeriod: 'employment',
+    });
+  });
+
+  it('the attachment became Required: the card of its document rules is in use, and sends the stored rules with what HR changes', async () => {
+    const user = userEvent.setup();
+    const { container, save, redraw } = mountRules(ruleType(BASES.off));
+    // Looked at, and left as it was: that is no change either.
+    await user.click(field(container, 'requiresDocumentValue', 'optional'));
+    redraw(ruleType(OTHERS));
+    expect(field(container, 'requiresDocumentValue', 'required').checked).toBe(true);
+    await nothingToSave();
+    await doStep(user, container, ['document', { after: '7' }]);
+    const sent = await pressSave(user, save);
+    expect(sent).toHaveLength(1);
+    const entries = sent[0]!.entries.filter(([name]) => name !== 'id' && name !== 'name');
+    expect(entries).toEqual([['document', '1'], ['mandatoryAfterDays', '7'], ['maxFileSizeMb', '8'], ['allowedMimeType', 'image/png']]);
+  });
+
+  it('switched off meanwhile: every choice is off, and nothing counts as a change', async () => {
+    const { container, redraw } = mountRules(ruleType(BASES.on));
+    redraw(ruleType(BASES.off));
+    expect(shownIn(container)).toEqual([]);
+    expect(field(container, 'minDaysPerApplication').value).toBe('');
+    await nothingToSave();
+  });
+
+  it.each(CHOICE_KEYS)('%s: switched off by HR and not saved, it stays off; switched on again, its settings are the stored ones', async (choice) => {
+    const user = userEvent.setup();
+    const { container, redraw } = mountRules(ruleType(BASES.on));
+    await doStep(user, container, CHOICES[choice].off);
+    redraw(ruleType(OTHERS));
+    expect(shownIn(container)).toEqual(CHOICE_KEYS.filter((other) => other !== choice));
+    await waitFor(() => expect(barButton(L.save).disabled).toBe(false));
+    await switchOn(user, container, choice);
+    expect(valuesOf(container, choice)).toEqual(OF_OTHERS[choice]);
+  });
+
+  it.each(CHOICE_KEYS)('%s: switched on by HR, filled in and not saved, it stays as HR left it', async (choice) => {
+    const user = userEvent.setup();
+    const { container, redraw } = mountRules(ruleType(BASES.off));
+    await switchOn(user, container, choice);
+    await doStep(user, container, CHOICES[choice].type);
+    // First something else on the page is saved, then this setting too.
+    redraw(ruleType({ ...BASES.off, backdatingLimitDays: 3 }));
+    expect(shownIn(container)).toEqual([choice]);
+    expect(valuesOf(container, choice)).toEqual(CHOICES[choice].typed);
+    redraw(ruleType(OTHERS));
+    expect(shownIn(container)).toEqual(CHOICE_KEYS);
+    expect(valuesOf(container, choice)[0]).toBe(CHOICES[choice].typed[0]);
+    if (choice === 'minimum') expect(field(container, 'minDaysPerApplication').value).toBe('2');
+    await waitFor(() => expect(barButton(L.save).disabled).toBe(false));
+  });
+
+  it.each([['consecutive', 'maxConsecutiveDays'], ['year', 'maxDaysPerLeaveYear']] as const)('%s: Unlimited chosen by HR is what the card sends, whatever maximum was stored meanwhile', async (choice, name) => {
+    const user = userEvent.setup();
+    const { container, save, redraw } = mountRules(ruleType(BASES.on));
+    await doStep(user, container, CHOICES[choice].off);
+    redraw(ruleType(OTHERS));
+    const [sent] = await pressSave(user, save);
+    expect(sent!.entries.filter(([posted]) => posted === name)).toEqual([[name, '']]);
   });
 });
 
