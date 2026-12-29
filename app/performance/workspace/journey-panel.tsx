@@ -5,8 +5,8 @@ type Progress={answered:number;total:number;remark:boolean;submitted:boolean};
 /** The steps of a part that works them out itself (its card is not a draft form), and where each one goes. */
 type PartName={short:string;full:string};
 /** `count`: how many are in, for the step that counts. */
-type ShownStep=JourneyStep&{count?:number};
-type PartSteps={name:PartName;steps:ShownStep[];go:(key:JourneyStep['key'])=>void};
+type ShownStep<K extends string=string>=Omit<JourneyStep,'key'>&{key:K;count?:number};
+type PartSteps={name:PartName;steps:ShownStep[];go:(key:string)=>void};
 type Labels=[string,string,string];
 const JourneyContext=createContext<{progress:Progress;setProgress:Dispatch<SetStateAction<Progress>>;labels:Labels;part:PartSteps|null;setPart:(part:PartSteps|null)=>void}|null>(null);
 export function JourneyProgressProvider({children,initial,labels}:{children:ReactNode;initial:Progress;labels:Labels}){
@@ -22,10 +22,10 @@ function Steps({progress,labels}:{progress:Progress;labels:Labels}){
  return <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label={labels.join(' · ')}>{labels.map((label,index)=><li key={label}><button type="button" onClick={()=>jump(index)} aria-current={current===index?'step':undefined} className={`flex min-h-11 items-center gap-1.5 rounded-md px-1.5 ${completed[index]?'text-primary':current===index?'font-semibold':'text-muted-foreground'}`}><span className="flex size-5 items-center justify-center rounded-full border border-current tabular-nums" aria-hidden="true">{completed[index]?'✓':index+1}</span><span>{label}{' '}{index===0&&progress.total>0&&<span className="ml-1.5 tabular-nums">{progress.answered}/{progress.total}</span>}</span></button></li>)}</ol>;
 }
 /** Puts a part's own steps in the module bar while its screen is open. */
-export function usePartSteps({short,full}:PartName,steps:ShownStep[],go:PartSteps['go']){
+export function usePartSteps<K extends string>({short,full}:PartName,steps:ShownStep<K>[],go:(key:K)=>void){
  const setPart=useContext(JourneyContext)?.setPart,latest=useRef(go),shown=JSON.stringify(steps);
  useEffect(()=>{latest.current=go;});
- useEffect(()=>{setPart?.({name:{short,full},steps:JSON.parse(shown) as ShownStep[],go:key=>latest.current(key)});return()=>setPart?.(null);},[setPart,shown,short,full]);
+ useEffect(()=>{setPart?.({name:{short,full},steps:JSON.parse(shown) as ShownStep[],go:key=>latest.current(key as K)});return()=>setPart?.(null);},[setPart,shown,short,full]);
 }
 const ring='flex size-[22px] items-center justify-center rounded-full border tabular-nums text-[0.6875rem] font-semibold';
 function OwnSteps({name,steps,go}:PartSteps){
