@@ -790,18 +790,6 @@ export function DraftFormTabs({
   const noBasicSalary = noBasicSalaryAmount(data.payroll?.basicSalary);
   const askWhyNoSalary = noBasicSalary && !template;
 
-  const emailField = (generator?: WorkEmailInputProps) => (
-    <PersonnelField fieldId={"profile.contact_and_permanent_address.primaryemail"} mode="draft">
-      <input {...personnelInput("profile.contact_and_permanent_address.primaryemail", 'draft')}
-
-        className={inputCls}
-        {...generator}
-        value={data.profile?.primaryEmail ?? ''}
-        onChange={(e) => { set('profile', { primaryEmail: e.target.value }); if (generator) workEmail?.typed(); }}
-      />
-    </PersonnelField>
-  );
-
   const set = <K extends Exclude<keyof EmployeeDraftData, 'creationDefaultsVersion'>>(section: K, patch: Partial<NonNullable<EmployeeDraftData[K]>>) => {
     onEdit();
     setData((d) => {
@@ -815,6 +803,18 @@ export function DraftFormTabs({
       return { ...d, [section]: next };
     });
   };
+
+  const emailField = (generator?: WorkEmailInputProps) => (
+    <PersonnelField fieldId={"profile.contact_and_permanent_address.primaryemail"} mode="draft">
+      <input {...personnelInput("profile.contact_and_permanent_address.primaryemail", 'draft')}
+
+        className={inputCls}
+        {...generator}
+        value={data.profile?.primaryEmail ?? ''}
+        onChange={(e) => { set('profile', { primaryEmail: e.target.value }); if (generator) workEmail?.typed(); }}
+      />
+    </PersonnelField>
+  );
 
   /** 759dfc7d — family needs its own setter: `set` MERGES an object into a section, and merging into a
    *  LIST is how a removed member comes back (index 2 of a shorter array survives the spread). The whole
