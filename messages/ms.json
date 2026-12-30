@@ -32851,6 +32851,17 @@
         "inProgress": "Sedang berjalan",
         "notStarted": "Belum bermula",
         "comesAfter": "Keputusan anda akan diberikan selepas penentukuran dan pengeluaran oleh HR."
+      },
+      "card": {
+        "title": "Rekod {year}",
+        "part": "Rekod anda",
+        "developing": "Kompetensi yang masih dibangunkan",
+        "towards": "Perkara yang anda sedang usahakan",
+        "knowledge": "Pengetahuan",
+        "marked": "Pengurus barisan anda menandakannya masih dibangunkan pada Akhir Tahun {year}.",
+        "onKpis": "Tentang KPI anda",
+        "onCompetencies": "Tentang kompetensi anda",
+        "empty": "Tiada lagi butiran Akhir Tahun ini dipaparkan pada kad ini."
       }
     },
     "evidenceFiles": {

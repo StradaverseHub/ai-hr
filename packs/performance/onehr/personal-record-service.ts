@@ -5,7 +5,7 @@ import { onehrCycle, onehrPlan, onehrReview, reviewCycle } from '../../../db/sch
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { getOnehrReviewTx } from './service';
-import { ownReleased, personalFeedback, personalPlan, personalTrend, recordYears } from './personal-record-model';
+import { ownReleased, personalFeedback, personalPlan, personalTrend, recordYears, yearEndCard } from './personal-record-model';
 import { bandFor, scoreKPI, policySchema, type FrozenResult } from './model';
 
 type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null;result:Pick<FrozenResult,'performance'|'potential'|'anonymousFeedback'>};
@@ -45,9 +45,11 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const defaultPlan=plans.find(p=>p.planYear===Number(todayInKualaLumpur().slice(0,4)))??plans[0]??null;
   const selectedPlan=planYear===undefined?defaultPlan:plans.find(p=>p.planYear===planYear)??null;
   if(planYear!==undefined&&!selectedPlan)throw Error('This development plan is not available.');
-  return {currentId:current?.id??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
+  const stamps=selected?rows.find(r=>r.id===selected.id)?.card??null:null;
+  const latestYearEnd=history.find(r=>r.half===2)?.id??null;
+  return {stamps,latestYearEnd,currentId:current?.id??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
  })();
- const {currentCard,...record}=data;
+ const {currentCard,stamps,latestYearEnd,...record}=data;
  const v=record.currentId?await getOnehrReviewTx(tx,ctx,record.currentId):null;
  const out=ownReleased(currentCard);
  const reviewed=out.potential&&v?.competencyStatus==='reviewed';
@@ -56,12 +58,14 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
  const privateCompetencies=v?.drafts.find(d=>d.kind==='competency_self')?.payload;
  const current=v?{
   id:v.reviewId,name:v.cycle.name,planYear:v.planYear,
-  kpis:v.kpis.map(k=>({id:k.id,title:k.title,weightBp:k.weightBp,unit:k.unit,actual:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.actual??k.actual:k.actual,note:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.note??k.note:k.note,locked:k.locked,approvedActual:out.performance&&k.locked?k.approvedActual:null,managerRemark:out.performance&&k.locked?k.moderationRemark:'',band:out.performance&&k.locked&&k.approvedActual!==null?bandFor(scoreKPI(k.approvedActual,k.scoring),k.scoring.mechanism==='A'?v.policy.aBands:v.policy.bBands.find(b=>b.companyId===v.companyId)!.minima):null})),
+  kpis:v.kpis.map(k=>({id:k.id,title:k.title,weightBp:k.weightBp,unit:k.unit,actual:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.actual??k.actual:k.actual,note:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.note??k.note:k.note,locked:k.locked,approvedActual:out.performance&&k.locked?k.approvedActual:null,managerRemark:out.performance&&k.locked?k.approvalChain?.[0]?.remark??'':'',band:out.performance&&k.locked&&k.approvedActual!==null?bandFor(scoreKPI(k.approvedActual,k.scoring),k.scoring.mechanism==='A'?v.policy.aBands:v.policy.bBands.find(b=>b.companyId===v.companyId)!.minima):null})),
   allLocked,held:{performance:!out.performance,potential:!out.potential},performance:out.performance&&allLocked?v.managerPerformance:null,managerRemark:out.performance&&allLocked?v.managerRemark:'',ownRemark:v.selfRemark,
   competencyStatus:v.competencyStatus==='reviewed'&&!out.potential?'submitted' as const:v.competencyStatus,competencies:v.competencies.map(c=>({id:c.id,text:c.text,title:c.skillTitle??c.text,principle:c.principle,self:privateCompetencies?.kind==='competency_self'?privateCompetencies.answers[c.id]?.answer??c.self:c.self,manager:reviewed?c.manager:null})),
   competencyOwnSections:privateCompetencies?.kind==='competency_self'?privateCompetencies.sections??v.competencySelfSections:v.competencySelfSections,competencyManagerSections:reviewed?v.competencyManagerSections:{},
   competencyOwnRemark:privateCompetencies?.kind==='competency_self'?privateCompetencies.remark:v.competencySelfRemark,competencyManagerRemark:reviewed?v.competencyManagerRemark:'',
   report:personalFeedback(out.feedback?v.anonymousFeedback:null),plan:data.plans.find(p=>p.planYear===v.planYear)??null,
  }:null;
- return {...record,current};
+ const past=record.selected?.half===2?await getOnehrReviewTx(tx,ctx,record.selected.id):null;
+ const card=past?yearEndCard(past,ownReleased(stamps),record.selected!.id===latestYearEnd):null;
+ return {...record,current,card};
 }

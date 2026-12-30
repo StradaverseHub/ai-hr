@@ -32851,6 +32851,17 @@
         "inProgress": "In progress",
         "notStarted": "Not started yet",
         "comesAfter": "Your result comes after calibration and HR's release."
+      },
+      "card": {
+        "title": "{year} record",
+        "part": "Your record",
+        "developing": "Competencies still developing",
+        "towards": "What you are developing towards",
+        "knowledge": "Knowledge",
+        "marked": "Your line manager marked it still developing in the {year} Year-End.",
+        "onKpis": "On your KPIs",
+        "onCompetencies": "On your competencies",
+        "empty": "Nothing more from this Year-End is shown on this card."
       }
     },
     "evidenceFiles": {

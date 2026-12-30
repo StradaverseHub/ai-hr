@@ -54,3 +54,24 @@ export function recordYears<R extends YearRow>(rows:R[],cycles:YearCycle[],today
   return {year,state,ye,check:ye?null:mids[0]??rest[0]??null,mids,rest,closes:state==='running'?active!.periodEnd:null};
  });
 }
+
+type CardSource={
+ kpis:{locked?:boolean;approvalChain?:{remark:string}[]}[];
+ competencies:{text:string;skillTitle?:string;knowledge?:string;ability?:string;future:boolean;self:string|null;manager:string|null}[];
+ competencyStatus:string;competencyManagerRemark:string;competencyManagerSections:Record<string,string>;
+};
+const lines=(value:string|undefined)=>(value??'').split('\n').map(line=>line.trim()).filter(Boolean);
+/** OneHR _s27_card, released parts only: the line manager's two remarks and, on the newest Year-End alone, the
+ * competencies still developing with their pop-out. It holds no band, no level, no talent status, and of the KPI
+ * approval chain only the first step, the line manager's. */
+export function yearEndCard(v:CardSource,out:{performance:boolean;potential:boolean},latest:boolean) {
+ const reviewed=out.potential&&v.competencyStatus==='reviewed';
+ const kpiRemark=out.performance&&v.kpis.length&&v.kpis.every(k=>k.locked)?[...new Set(v.kpis.map(k=>k.approvalChain?.[0]?.remark.trim()??'').filter(Boolean))].join('\n'):'';
+ const competencyRemark=reviewed?[v.competencyManagerRemark,...Object.values(v.competencyManagerSections)].map(text=>text.trim()).filter(Boolean).join('\n'):'';
+ const title=(c:CardSource['competencies'][number])=>c.skillTitle??c.text;
+ const gaps=latest&&reviewed?[...new Map(v.competencies.filter(c=>!c.future&&(c.manager??c.self)==='no').map(c=>[title(c),c])).values()].map(current=>{
+  const shown=v.competencies.find(c=>c.future&&title(c)===title(current))??current;
+  return {name:title(current),what:shown.text,abilities:lines(shown.ability),knowledge:lines(shown.knowledge)};
+ }):[];
+ return {kpiRemark,competencyRemark,gaps};
+}

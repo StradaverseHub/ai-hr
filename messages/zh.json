@@ -32851,6 +32851,17 @@
         "inProgress": "进行中",
         "notStarted": "尚未开始",
         "comesAfter": "您的结果将在校准并由人力资源部发布后公布。"
+      },
+      "card": {
+        "title": "{year} 年记录",
+        "part": "您的记录",
+        "developing": "仍在发展的能力",
+        "towards": "您的发展目标",
+        "knowledge": "知识",
+        "marked": "您的直属经理在 {year} 年终评估中将其标记为仍在发展。",
+        "onKpis": "关于您的 KPI",
+        "onCompetencies": "关于您的能力",
+        "empty": "本卡片没有该年终评估的更多内容。"
       }
     },
     "evidenceFiles": {

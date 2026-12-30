@@ -32851,6 +32851,17 @@
         "inProgress": "Đang diễn ra",
         "notStarted": "Chưa bắt đầu",
         "comesAfter": "Kết quả của bạn sẽ có sau khi hiệu chỉnh và được HR công bố."
+      },
+      "card": {
+        "title": "Hồ sơ {year}",
+        "part": "Hồ sơ của bạn",
+        "developing": "Năng lực còn đang phát triển",
+        "towards": "Điều bạn đang hướng tới",
+        "knowledge": "Kiến thức",
+        "marked": "Quản lý trực tiếp đánh dấu năng lực này còn đang phát triển ở kỳ Cuối năm {year}.",
+        "onKpis": "Về KPI của bạn",
+        "onCompetencies": "Về năng lực của bạn",
+        "empty": "Thẻ này không hiển thị thêm nội dung nào của kỳ Cuối năm này."
       }
     },
     "evidenceFiles": {
