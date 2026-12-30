@@ -117,10 +117,10 @@ const written = async () =>
     (select to_jsonb(x)::text from leave_type x where x.id = ${b.annualLeaveTypeId}::uuid) as type,
     (select count(*)::text from bulk_job x where x.tenant_id = ${b.tenantId}::uuid) as jobs,
     (select count(*)::text from domain_event x where x.tenant_id = ${b.tenantId}::uuid) as events`))[0];
-type Job = { id: string; state: string; steps_done: number; steps_total: number; failed: number; applied: number; retries: number };
+type Job = { id: string; state: string; steps_done: number; steps_total: number; failed: number | null };
 const jobs = async () =>
-  Array.from(await owner.db.execute<Job>(sql`select j.id, j.state, j.steps_done, j.steps_total, coalesce((j.counters->>'failedEmployees')::int, 0) as failed, j.transient_retries as retries,
-    (select count(*)::int from bulk_job_step s where s.job_id = j.id and s.state = 'applied') as applied from bulk_job j where j.tenant_id = ${b.tenantId}::uuid order by j.created_at, j.id`));
+  Array.from(await owner.db.execute<Job>(sql`select j.id, j.state, j.steps_done, j.steps_total, (j.counters->>'failedEmployees')::int as failed
+    from bulk_job j where j.tenant_id = ${b.tenantId}::uuid order by j.created_at, j.id`));
 const tick = () => runBulkJobTick(owner.client, { handlers: [leaveRecalcJobHandler] });
 
 describe('0daeb440 A: a save takes its turn, and says so when it does not get it', () => {
@@ -258,7 +258,8 @@ describe('0daeb440 B: saves during the recalculations they start', () => {
     expect(mostWaiting, 'a save did stand behind a step').toBeGreaterThan(0);
     const done = await jobs();
     expect(done.length, 'every save queued its recalculation').toBe(11);
-    for (const job of done) expect(job, JSON.stringify(done)).toMatchObject({ state: 'completed', failed: 0, steps_done: job.steps_total, applied: job.steps_total });
+    // `failed` is the number of steps that were not applied, counted when the job ends (core/leave-follow-up-worker.ts).
+    for (const job of done) expect(job, JSON.stringify(done)).toMatchObject({ state: 'completed', failed: 0, steps_done: job.steps_total });
     expect(done.every((j) => j.steps_total >= 16), 'non-vacuous').toBe(true);
 
     const days = new Map(Array.from(await owner.db.execute<{ id: string; days: number }>(sql`select employment_id as id, sum(days)::float8 as days from leave_ledger

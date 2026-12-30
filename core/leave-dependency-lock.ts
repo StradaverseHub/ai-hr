@@ -71,7 +71,7 @@ export async function lockLeaveDependencyConfigurationWaitTx(tx: Tx, tenantId: s
       case when c.ok then ${tryDependencyLock(key, false)} else false end as acquired
     from (select app.current_tenant_id()=${tenantId}::uuid
       and current_setting('transaction_isolation')='read committed'
-      and current_setting('transaction_read_only')='off' as ok offset 0) c`);
+      and current_setting('transaction_read_only')='off' as ok) c`);
   if (row?.acquired === true) return;
   if (row?.carrier !== true) throw new LeaveDependencyUnavailable('busy');
   const underAccess = (await accessLockModeHeldTx(tx, tenantId)) === 'X';

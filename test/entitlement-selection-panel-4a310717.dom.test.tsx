@@ -352,6 +352,7 @@ describe('saving', () => {
     const before = reads().length;
     await press(saveButton());
     expect(message()).toBe('Not saved. The tables were changed.');
+    expect(off()).toBe('Not saved.');
     expect(reads()).toHaveLength(before + 1);
     expect(sentence()).toContain('G3, G4 or G5');
     expect(figure('chosen').textContent).toBe('13Chosen');
@@ -391,7 +392,7 @@ describe('saving', () => {
       expect(message()).toBe(`Not saved yet. ${saying} Your ${chosen} employees are still chosen here. Press Save Selection again in about a minute.`);
       expect(screen.getByRole('alert').querySelector('b')?.textContent).toBe('Not saved yet.');
       expect(sentence(), 'the choice stands').toContain('G3, G4 or G5');
-      expect([off(), saveButton().disabled]).toEqual(['', false]);
+      expect([off(), saveButton().disabled], 'said beside the button too').toEqual(['Not saved yet.', false]);
     }
     // The same choice again: it is saved now.
     await press(saveButton());

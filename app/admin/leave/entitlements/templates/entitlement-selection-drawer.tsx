@@ -312,6 +312,9 @@ export function EntitlementSelectionDrawer({
     return null;
   })();
 
+  /** The last save was refused, and the choice is still the one it was refused for. */
+  const refused = saveFailed?.choice === choiceKey ? saveFailed.refusal : null;
+
   // ── What is drawn ──
   const first = FIRST_FILTERS.flatMap((name) => filterFields.filter((f) => f.name === name));
   const others = filterFields.filter((f) => !FIRST_FILTERS.includes(f.name));
@@ -378,7 +381,7 @@ export function EntitlementSelectionDrawer({
         </p>
       );
     }
-    if (saveFailed?.choice === choiceKey) {
+    if (saveFailed && refused) {
       const { refusal, chosen } = saveFailed;
       // 0daeb440 — the save waited its turn and did not get it: what is going on, that the choice is still here, and what to do.
       if (refusal.busy) {
@@ -449,9 +452,10 @@ export function EntitlementSelectionDrawer({
               id={`selection-off-${templateLineageId}`}
               aria-live="polite"
               data-testid="entitlement-selection-off"
-              className={cn('flex h-10 min-w-0 shrink-0 items-center overflow-y-auto text-sm sm:flex-1 sm:shrink', off?.waiting ? 'text-muted-foreground' : 'text-destructive')}
+              className={cn('flex h-10 min-w-0 shrink-0 items-center overflow-y-auto text-sm sm:flex-1 sm:shrink', off?.waiting ? 'text-muted-foreground' : !off && refused?.busy ? 'text-amber-900 dark:text-amber-200' : 'text-destructive')}
             >
-              {off?.text ?? ''}
+              {/* Beside the button that was pressed, on a phone too, where the message with the reason may be out of view. */}
+              {off?.text ?? (refused ? t(refused.busy ? 'panel.refused.notYet' : 'panel.refused.notSaved') : '')}
             </p>
             <div className="flex shrink-0 justify-end gap-2">
               <button type="button" className={selectionBtn} onClick={close} disabled={saving}>

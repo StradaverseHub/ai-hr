@@ -141,7 +141,10 @@ it('a table is created and its employees saved at once: the panel waits, says wh
       await message.getByRole('alert').waitFor();
       await answered();
       said = (await message.innerText()).trim();
-      checks[`${name}: moved`] = moved(await placesSeen(page));
+      const seen = await placesSeen(page);
+      expect(Object.keys(seen).length, 'non-vacuous: the parts of the panel were watched').toBeGreaterThan(20);
+      checks[`${name}: moved`] = moved(seen);
+      expect(await page.getByTestId('entitlement-selection-off').innerText(), 'beside the button, wherever the panel is scrolled to').toBe('Not saved yet.');
       checks[`${name}: hidden part of the message, in px`] = await message.evaluate((el) => Math.max(0, el.scrollHeight - el.clientHeight));
       expect([await save.isDisabled(), await cancel.isDisabled(), await page.locator(PANEL).getAttribute('inert')], `${name}: it can be saved again`).toEqual([false, false, null]);
       await message.scrollIntoViewIfNeeded();
