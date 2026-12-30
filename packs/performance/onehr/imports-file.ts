@@ -46,6 +46,8 @@ function xlsxLines(bytes: Buffer): Line[] {
       const d = XLSX.SSF.parse_date_code(Number(cell.v));
       if (d) value = `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
     }
+    // A percent-formatted cell holds 0.84 for 84%: keep the sign, so no spec reads it as 0.84.
+    else if (cell.t === 'n' && /%/.test(String(cell.z ?? ''))) value = `${Number(cell.v) * 100}%`;
     const row = lines.get(at.r) ?? [];
     row[at.c] = value;
     lines.set(at.r, row);
@@ -71,12 +73,14 @@ export function readImportFile(filename: string, bytes: Buffer, columns: ImportC
   });
   const missing = columns.filter((c) => c.required && !at.has(c.key));
   if (missing.length) throw new ImportRefusal(`The file is missing these columns: ${missing.map((c) => c.label).join(', ')}.`);
+  // An example row is told by the identifying column alone: the spec's first column.
+  const idAt = at.get(columns[0]!.key);
   const rows: ImportRow[] = [];
   const examples: number[] = [];
   let blankRows = 0;
   for (const line of body) {
     if (!line.cells.some((c) => c.trim())) { blankRows += 1; continue; }
-    if (line.cells.some((c) => /^\s*EXAMPLE-/i.test(c))) { examples.push(line.line); continue; }
+    if (idAt !== undefined && /^\s*EXAMPLE-/i.test(line.cells[idAt] ?? '')) { examples.push(line.line); continue; }
     if (line.cells.some((c) => c.length > IMPORT_MAX_CELL)) throw new ImportRefusal(`Row ${line.line} has a cell that is too long.`);
     const cells: Record<string, string> = {};
     for (const [key, i] of at) cells[key] = (line.cells[i] ?? '').trim();
