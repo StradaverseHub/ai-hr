@@ -174,6 +174,8 @@ describe('93249794 · A. the dry run IS the run — one composition, one pass', 
     // correct. This is the assertion that would have caught the first cut of that summary.
     expect(second.employeesPassed).toBe(1);
     expect(second.employeesFailed).toBe(0);
+    // fed8129b — and they are Already Granted, not Ready to Generate: the run says that no new entitlement was needed.
+    expect(second.people).toEqual({ total: 1, ready: 0, granted: 1, notEligible: 0, needsReview: 0 });
   });
 });
 
@@ -530,7 +532,7 @@ describe('93249794 · E. every computed message key resolves in all six locales'
     const panel = [
       'generateWhatTitle', 'generateTreatmentTitle', 'generateTreatmentJoiners', 'generateTreatmentJoinersNote',
       'generateTreatmentLeavers', 'generateTreatmentLeaversNote', 'generateTreatmentNotYet', 'generateTreatmentNotYetNote',
-      'generateReviewTitle', 'generateReviewJoiners', 'generateReviewLeavers', 'generateReviewCriteria',
+      'generateReviewCriteria',
       'generateReviewCriteriaNone', 'generateReviewEmployeesChosen', 'generateReviewEmployeesNone',
     ];
     const en = msgs('en')?.admin?.leave ?? {};
@@ -546,11 +548,9 @@ describe('93249794 · E. every computed message key resolves in all six locales'
 
   it('every ICU key the flow interpolates carries its placeholders in every locale', () => {
     // A key containing {braces} is a FORMATTING CONTRACT. Calling it with no arguments throws
-    // FORMATTING_ERROR at render while the route still returns 200 — the r140 hole. These five are called
+    // FORMATTING_ERROR at render while the route still returns 200 — the r140 hole. These are called
     // WITH arguments; a locale that dropped a placeholder would silently print the wrong sentence.
     const contracts: Record<string, string[]> = {
-      generateMatched: ['count'],
-      generateReviewTypeCount: ['count'],
       generateDecidedByLine: ['rule', 'template', 'also'],
       // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
       generateReviewCriterion: ['label', 'values'],
@@ -573,11 +573,11 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       // 9e2b2778 — 'generateStepSettings' and 'generateSettingsIntro' left with the Generation Settings step.
       'generateFlowAria', 'generateStepTypes', 'generateStepWho',
       'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote',
-      'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp', 'generateValidationSelected',
-      // ae9af453 — 'generateValidationPassed' and 'generateValidationFailed' left with the tiles that said them.
-      'generateIssuesNone', 'generateIssuesEmployee',
-      'generateIssuesType', 'generateIssuesReason', 'generateDecidedByTitle', 'generateDecidedByNote',
-      'generateReviewAllTypes', 'generateProcessNote', 'generateNothingToProcess', 'generateRunsTitle',
+      'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp',
+      // ae9af453 — 'generateValidationPassed' and 'generateValidationFailed' left with the tiles that said them; fed8129b — so did
+      // 'generateValidationSelected', 'generateIssuesNone', 'generateDecidedByTitle' and 'generateProcessNote'.
+      'generateIssuesEmployee', 'generateIssuesType', 'generateIssuesReason', 'generateDecidedByNote',
+      'generateReviewAllTypes', 'generateNothingToProcess', 'generateRunsTitle',
       'generateRunsNone', 'generateRunsDownload',
     ];
     for (const loc of LOCALES) {

@@ -10,21 +10,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { LeaveYearGrantOutcome } from '../core/leave';
 import type { LeaveGenerationLine, LeaveGenerationResult } from '../core/leave-generation';
-import {
-  GENERATION_FIX_LINKS,
-  generationLinePasses,
-  generationLineReason,
-  generationStatusInFilter,
-  notIncludedReason,
-  previewResultRows,
-  runResultRows,
-  sortGenerationEmployees,
-} from '../lib/leave-generation-results';
+import { GENERATION_WHY_SENTENCES, leftOutWhy, olderRunRows, rehearsalRows, whySentence } from '../lib/leave-generation-people';
+import { GENERATION_FIX_LINKS, NOT_INCLUDED_REASONS, generationLinePasses, generationLineReason, notIncludedReason } from '../lib/leave-generation-results';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
 const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const leaveMessages = (loc: string) => JSON.parse(read(`messages/${loc}.json`)).admin.leave as Record<string, string>;
+/** fed8129b: an employee's own row says why in the sentences of `admin.leaveGenerate.why`. */
+const whyMessages = (loc: string) => JSON.parse(read(`messages/${loc}.json`)).admin.leaveGenerate.why as Record<string, string>;
 
 const OUTCOMES: LeaveYearGrantOutcome[] = [
   'granted',
@@ -67,7 +61,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
 
   it('the service counts Passed with the SAME predicate the screen explains lines by', () => {
     const core = read('core/leave-generation.ts');
-    expect(core).toContain("import { generationLinePasses, notGrantedCode, notIncludedReason } from '../lib/leave-generation-results'");
+    expect(core).toMatch(/import \{[^}]*\bgenerationLinePasses\b[^}]*\} from '\.\.\/lib\/leave-generation-results'/);
     expect(core).toContain('const passed = new Set(lines.filter(generationLinePasses).map((l) => l.employmentId));');
   });
 
@@ -146,78 +140,72 @@ describe('9e2b2778 r2 · why a chosen employee was not included', () => {
     expect(notIncludedReason({ hiredOn: '2020-01-01', terminatedOn: null }, p(true, true))).toBe('not_reached');
   });
   it('every not-included reason has words in every locale, with its placeholders', () => {
-    const placeholders: Record<string, string[]> = {
+    // fed8129b — UPDATED ON PURPOSE: the sentences moved to admin.leaveGenerate.why, which every reason of an employee's row uses.
+    const placeholders = {
       joined_after_year: ['date', 'year'],
       left_before_year: ['date', 'year'],
       not_started_yet: ['date'],
       joined_and_left_in_year: ['from', 'to', 'year'],
       no_leave_type: ['year'],
       not_reached: [],
+      correctedUnknown: [],
     };
+    const said = NOT_INCLUDED_REASONS.map((reason) => whySentence(leftOutWhy(reason, { employmentId: 'e1', hiredOn: '2020-01-01', terminatedOn: null }), false).key);
+    expect(said.sort()).toEqual(Object.keys(placeholders).sort());
     for (const loc of LOCALES) {
-      const m = leaveMessages(loc);
+      const m = whyMessages(loc);
+      expect(Object.keys(m).sort(), loc).toEqual(Object.keys(GENERATION_WHY_SENTENCES).sort());
       for (const [reason, phs] of Object.entries(placeholders)) {
-        const v = m[`generateNotIncluded_${reason}`];
-        expect(typeof v === 'string' && v.length > 0, `${loc} generateNotIncluded_${reason}`).toBe(true);
-        for (const ph of phs) expect(v.includes(`{${ph}}`), `${loc} generateNotIncluded_${reason} {${ph}}`).toBe(true);
+        const v = m[reason];
+        expect(typeof v === 'string' && v.length > 0, `${loc} why.${reason}`).toBe(true);
+        for (const ph of phs) expect(v.includes(`{${ph}}`), `${loc} why.${reason} {${ph}}`).toBe(true);
       }
     }
   });
 });
 
 describe('9e2b2778 r2 · the per-employee rows', () => {
-  const res: Pick<LeaveGenerationResult, 'employees' | 'lines'> = {
+  const res: Pick<LeaveGenerationResult, 'employees' | 'lines' | 'decidedBy'> = {
+    decidedBy: [],
     lines: [
-      line({ employmentId: 'e1', employeeName: 'Aina', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'granted', days: 12 }),
       line({ employmentId: 'e1', employeeName: 'Aina', leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', days: 0 }),
-      line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band' }),
+      line({ employmentId: 'e1', employeeName: 'Aina', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'granted', days: 12 }),
       line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'prorated_to_zero' }),
+      line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'no_band' }),
     ],
     employees: [
-      { employmentId: 'e1', name: 'Aina', employeeCode: 'EMP-1', position: 'Technician', status: 'granted', days: 12, notIncluded: null },
-      { employmentId: 'e2', name: 'Bala', employeeCode: null, position: null, status: 'not_granted', days: 0, notIncluded: null },
-      { employmentId: 'e3', name: 'Chen', employeeCode: null, position: null, status: 'not_included', days: 0, notIncluded: { reason: 'joined_after_year', hiredOn: '2026-02-01', terminatedOn: null } },
+      { employmentId: 'e1', name: 'Aina', employeeCode: 'EMP-1', position: 'Technician', status: 'granted', person: 'ready', days: 12, notIncluded: null },
+      { employmentId: 'e2', name: 'Bala', employeeCode: null, position: null, status: 'not_granted', person: 'not_eligible', days: 0, notIncluded: null },
+      { employmentId: 'e3', name: 'Chen', employeeCode: null, position: null, status: 'not_included', person: 'not_eligible', days: 0, notIncluded: { reason: 'joined_after_year', hiredOn: '2026-02-01', terminatedOn: null } },
     ],
   };
 
-  it('an employee passing on one type and not eligible on another is ONE row, granted, with the other reason under them', () => {
-    const rows = previewResultRows(res);
+  it('an employee passing on one type and not eligible on another is ONE row, with the reason that decided it first', () => {
+    const rows = rehearsalRows(res);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ employmentId: 'e1', position: 'Technician', status: 'granted', days: 12 });
-    expect(rows[0].reasons.map((r) => [r.leaveTypeName, r.reason.key])).toEqual([['Maternity Leave', 'generateOutcome_not_eligible']]);
-    expect(rows[1].reasons.map((r) => [r.leaveTypeName, r.reason.key])).toEqual([
-      ['Annual Leave', 'generateReason_prorated_to_zero'],
-      ['Study Leave', 'generateReason_no_band'],
+    expect(rows[0]).toMatchObject({ employmentId: 'e1', position: 'Technician', status: 'ready', days: 12 });
+    expect(rows[0].why.map((w) => [w.leaveTypeName, w.code, w.days])).toEqual([['Annual Leave', 'added', 12], ['Maternity Leave', 'not_eligible', undefined]]);
+    // What HR can act on first: a missing table before a joiner who came too late.
+    expect(rows[1].why.map((w) => [w.leaveTypeName, w.code])).toEqual([['Study Leave', 'no_band'], ['Annual Leave', 'prorated_to_zero']]);
+    expect(rows[1]).toMatchObject({ status: 'not_eligible', days: null });
+    expect(rows[2]).toMatchObject({ status: 'not_eligible', days: null, why: [{ leaveTypeId: null, code: 'joined_after_year', hiredOn: '2026-02-01' }] });
+  });
+
+  it('a run that kept only its lines reads the stored outcomes, as logged', () => {
+    const rows = olderRunRows([
+      {
+        employmentId: 'e2',
+        name: 'Bala',
+        employeeCode: null,
+        lines: [
+          { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false },
+          { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', earnedMethodNotAnnualLeave: false },
+          // r299: the server's flag on a stored earned_method line must not read "accrues through the year".
+          { leaveTypeId: 'lt-c', leaveTypeName: 'Compassionate Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: true },
+          { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: false },
+        ],
+      },
     ]);
-    expect(rows[2]).toMatchObject({ status: 'not_included', reasons: [], notIncluded: { reason: 'joined_after_year' } });
-  });
-
-  it('not granted and not included are listed first; the filter chips cover every status once', () => {
-    expect(sortGenerationEmployees(previewResultRows(res)).map((r) => r.name)).toEqual(['Bala', 'Chen', 'Aina']);
-    const statuses = ['granted', 'already_granted', 'not_granted', 'not_included'] as const;
-    for (const s of statuses) {
-      expect(generationStatusInFilter(s, 'all')).toBe(true);
-      expect(['granted', 'not_granted', 'not_included'].filter((f) => generationStatusInFilter(s, f as never))).toHaveLength(1);
-    }
-  });
-
-  it('the run history reads the stored outcomes, as logged', () => {
-    const rows = runResultRows({
-      employees: [
-        {
-          employmentId: 'e2',
-          name: 'Bala',
-          employeeCode: null,
-          lines: [
-            { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', outcome: 'no_entitlement', earnedMethodNotAnnualLeave: false },
-            { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', outcome: 'not_eligible', earnedMethodNotAnnualLeave: false },
-            // r299: the server's flag on a stored earned_method line must not read "accrues through the year".
-            { leaveTypeId: 'lt-c', leaveTypeName: 'Compassionate Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: true },
-            { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'earned_method', earnedMethodNotAnnualLeave: false },
-          ],
-        },
-      ],
-    });
     expect(rows).toEqual([
       {
         employmentId: 'e2',
@@ -225,20 +213,19 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
         employeeCode: null,
         // The log holds no position (ae9af453).
         position: null,
-        status: 'not_granted',
+        // A leave type with no earning method is HR's to put right.
+        status: 'needs_review',
         days: null,
-        notIncluded: null,
-        reasons: [
-          { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', reason: { key: 'generateOutcome_earned_method', fix: 'earnedAccrual' } },
-          {
-            leaveTypeId: 'lt-c',
-            leaveTypeName: 'Compassionate Leave',
-            reason: { key: 'generateOutcomeEarnedMethodNotAnnualLeave', fix: 'leaveTypes' },
-          },
-          { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', reason: { key: 'generateOutcome_not_eligible', fix: 'leaveTypes' } },
-          { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', reason: { key: 'generateOutcome_no_entitlement', fix: 'entitlementTables' } },
+        why: [
+          { leaveTypeId: 'lt-c', leaveTypeName: 'Compassionate Leave', code: 'unconfigured_method' },
+          { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', code: 'no_entitlement' },
+          { leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', code: 'earned_method' },
+          { leaveTypeId: 'lt-m', leaveTypeName: 'Maternity Leave', code: 'not_eligible' },
         ],
       },
+    ]);
+    expect(rows[0].why.map((w) => whySentence(w, true)).map((x) => [x.key, x.fix])).toEqual([
+      ['unconfigured_method', 'leaveTypes'], ['no_band', 'entitlementTables'], ['earned_method', null], ['not_eligible', 'leaveTypes'],
     ]);
   });
 });
@@ -247,19 +234,12 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
   it('every new key exists in every locale with its placeholders, and is translated', () => {
     // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: the picker's words are the shared picker's, the filter chips became
     // cards and the run line a table; their words are in admin.leaveGenerate (test/ae9af453-generate-screen.test.ts).
+    // fed8129b — the filter, the statuses and the reasons of an employee's row are admin.leaveGenerate's too.
     const contracts: Record<string, string[]> = {
       generateClearPicked: [],
-      generateValidationNotGranted: [],
       generateValidationNotIncluded: [],
       generateResultsTitle: [],
-      generateResultsFilterAria: [],
-      generateResultsNone: [],
-      generateResultStatus_granted_plain: [],
-      generateResultStatus_already_granted: [],
-      generateResultStatus_not_granted: [],
-      generateResultStatus_not_included: [],
       generateResultFix: [],
-      generateProcessNotGranted: ['count'],
       generateRunsViewResults: [],
       generateRunsResultsTitle: [],
       generateRunsResultsLogged: [],
@@ -275,7 +255,7 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
         const v = m[key];
         expect(typeof v === 'string' && v.length > 0, `${loc} admin.leave.${key}`).toBe(true);
         for (const ph of phs) expect(v.includes(`{${ph}`), `${loc} admin.leave.${key} {${ph}}`).toBe(true);
-        if (loc !== 'en' && !['generateResultsFilterAria'].includes(key)) {
+        if (loc !== 'en') {
           expect(v === en[key] && /[a-z]{4}/i.test(v), `${loc} admin.leave.${key} is still English`).toBe(false);
         }
       }
@@ -286,16 +266,23 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // ae9af453 — UPDATED ON PURPOSE: the page reads a page of runs, and a run's results are read by an action when they are
     // opened. Both guard first; the service refuses anybody else itself (test/ae9af453-generate-records.test.ts).
     const page = read('app/admin/leave-config/generate/page.tsx');
-    // 790f6fbc: and whether a leave type uses the month field, from the same service.
-    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';");
+    // 790f6fbc: and whether a leave type uses the month field, from the same service. fed8129b: and the run that has just ended.
+    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, readLeaveGenerationRuns, usesMonthlyAccrual } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(0);
     expect(page.indexOf('listLeaveGenerationRunsPage(s, at, narrowed)')).toBeGreaterThan(guard);
+    expect(page.indexOf('readLeaveGenerationRuns(s, [endedId])')).toBeGreaterThan(guard);
     expect(page).not.toContain("'use client'");
     const actions = read('app/admin/leave/generate/actions.ts');
-    const action = actions.slice(actions.indexOf('export async function readGenerationRunAction'));
-    expect(action.indexOf('const s = await requireAdmin();')).toBeGreaterThan(0);
-    expect(action.indexOf('leaveGenerationRunResults(s,')).toBeGreaterThan(action.indexOf('const s = await requireAdmin();'));
+    for (const [name, call] of [
+      ['readGenerationRunAction', 'leaveGenerationRunResults(s,'],
+      ['readGenerationRunEmployeesAction', 'leaveGenerationRunEmployees(s,'],
+      ['previewLeaveGenerationPageAction', 'leaveGenerationPreviewPage(s,'],
+    ]) {
+      const action = actions.slice(actions.indexOf(`export async function ${name}`));
+      expect(action.indexOf('const s = await requireAdmin();'), name).toBeGreaterThan(0);
+      expect(action.indexOf(call), name).toBeGreaterThan(action.indexOf('const s = await requireAdmin();'));
+    }
   });
 
   it('the history read is one bounded statement per run view, tenant-filtered, with no loop of queries', () => {

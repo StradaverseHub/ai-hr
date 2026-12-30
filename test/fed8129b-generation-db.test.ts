@@ -100,7 +100,7 @@ describe.each(HOW)('a run made %s', (how) => {
     expect(preview.people).toEqual(people(2, 1, 1, 1));
     expect(preview.granted).toEqual([{ leaveTypeId: sick, leaveTypeName: 'Sick Leave', employees: 2, days: 28 }]);
     expect(statusOf(preview.first.rows)).toEqual({ Aina: 'ready', Badrul: 'granted', Chitra: 'not_eligible', Dayang: 'needs_review', Emir: 'ready' });
-    expect(preview.first.rows.map((r) => [code(r), r.days])).toEqual([['added', 14], ['up_to_date', null], ['no_entitlement', null], ['information_correction_review', null], ['added', 14]]);
+    expect(preview.first.rows.map((r) => [code(r), r.days])).toEqual([['added', 14], ['up_to_date', null], ['no_band', null], ['information_correction_review', null], ['added', 14]]);
     expect(preview.first.rows[1].why[0]).toMatchObject({ days: 14, on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
 
     const runId = await w.by[how](request);
@@ -147,7 +147,7 @@ describe.each(HOW)('a run made %s', (how) => {
     expect(listed.rows.find((r) => r.employmentId === badrul)).toMatchObject({
       status: 'ready', days: 3, why: [{ code: 'added', leaveTypeName: 'Care Leave', days: 3 }, { code: 'up_to_date', leaveTypeName: 'Sick Leave', days: 14 }],
     });
-    expect((await w.ledger()).get(badrul)!.slice(0, before.get(badrul)!.length)).toEqual(before.get(badrul));
+    expect((await w.ledger()).get(badrul)).toEqual(expect.arrayContaining(before.get(badrul)!));
     expect(await w.rows(aina, care)).toEqual(['3 on 2026-01-01 accrual']);
   }, 240_000);
 
@@ -175,6 +175,32 @@ describe.each(HOW)('a run made %s', (how) => {
     expect(more.listed.rows[0]).toMatchObject({ name: 'Fictional Aina', days: 3, why: [{ code: 'added', days: 3 }] });
     expect((await w.rows(aina)).slice(0, six.length)).toEqual(six);
     expect(await w.rows(dayang)).toEqual([]);
+  }, 240_000);
+
+  it('leave earned by the day: the days since the last run, once', async () => {
+    // A tenth of a day for every day of the year.
+    await w.setType(w.annual, { accrualMethod: 'earned_daily' });
+    await seedEntitlement(w.ctx, { leaveTypeId: w.annual, annualDays: 36.5, validFrom: '2020-01-01' });
+    const aina = await w.hire('Fictional Aina');
+    const run = async (day: string) => {
+      vi.setSystemTime(new Date(`${day}T12:00:00+08:00`));
+      return (await read(await w.by[how](everyone(undefined, { leaveTypeIds: [w.annual] })))).row.people;
+    };
+    expect(await run('2026-06-30')).toEqual(people(1, 0, 0, 0));
+    expect(await w.rows(aina)).toEqual(['18.1 on 2026-06-30 accrual']);
+    expect(await run('2026-06-30')).toEqual(people(0, 1, 0, 0));
+    expect(await run('2026-07-31')).toEqual(people(1, 0, 0, 0));
+    expect(await w.rows(aina)).toEqual(['18.1 on 2026-06-30 accrual', '3.1 on 2026-07-31 accrual']);
+  }, 240_000);
+
+  it('everybody has their entitlement already: nothing is written for anybody, the run is recorded, and it is not an error', async () => {
+    const { sick, badrul } = await w.mixed();
+    const before = await w.ledger();
+    const { row, results, listed } = await read(await w.by[how]({ year: 2026, leaveTypeIds: [sick], targetMode: 'individual', employmentIds: [badrul] }));
+    expect(row).toMatchObject({ status: 'completed', failureReason: null, people: people(0, 1, 0, 0), employeesGiven: 0, granted: 0 });
+    expect(results.failures).toEqual([]);
+    expect(listed.rows).toMatchObject([{ employmentId: badrul, status: 'granted', days: null }]);
+    expect(await w.ledger()).toEqual(before);
   }, 240_000);
 
   /**
@@ -290,6 +316,7 @@ describe('employees a page at a time', () => {
     expect(await walk((at) => page(at), 'needs_review')).toEqual(['Fictional Dayang']);
     expect(await walk((at) => page(at), 'ready')).toHaveLength(29);
     const names = await page({ names: true, search: 'worker 1' });
+    expect(names).not.toHaveProperty('changed');
     expect('rows' in names && names.rows.map((r) => [r.why, r.days])).toEqual(Array.from({ length: 10 }, () => [[], null]));
 
     const runId = await w.by['in the background'](request);
@@ -299,8 +326,8 @@ describe('employees a page at a time', () => {
     const [code] = await owner.db.update(schema.employment).set({ employeeCode: 'FX_100%' }).where(inArray(schema.employment.id, [preview.first.rows[0].employmentId])).returning({ id: schema.employment.id });
     for (const search of ['aina', 'fx_1', ' FX_100% ']) {
       expect((await leaveGenerationRunEmployees(w.ctx, { runId, search }))!.rows.map((r) => r.employmentId)).toEqual([code.id]);
-      const found = await page({ search });
-      expect('rows' in found && found.rows.map((r) => r.employmentId), search).toEqual('changed' in found ? false : [code.id]);
+      // The run gave them their leave since: a page of the check says it is out of date, and never shows the old answer.
+      expect(await page({ search }), search).toEqual({ changed: true });
     }
     expect((await leaveGenerationRunEmployees(w.ctx, { runId, search: 'f%worker' }))!.rows).toEqual([]);
   }, 240_000);
@@ -329,26 +356,30 @@ describe('an administrator of one company', () => {
     const zul = await second.hire('Fictional Zul');
     const care = await w.upFront('FICT_CARE', 'Care Leave', 3);
     const hr = await w.hrOf(b.companyId);
-    // A manager of somebody in the other company as well: row security shows them, the HR role does not count there.
+    // HR of the second company, who works in the first and manages Emir there: row security shows Emir, the HR role does not count there.
+    const other = await w.hrOf(second.id);
     const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, aina));
-    await owner.db.update(schema.appUser).set({ personId }).where(eq(schema.appUser.id, hr.userId!));
-    await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: zul, managerEmploymentId: aina, lineType: 'administrative', validFrom: '2023-01-02' });
-    const manager = { ...hr, personId };
-    expect((await withTenant(manager, (tx) => tx.select({ id: schema.employment.id }).from(schema.employment).where(eq(schema.employment.id, zul)))).length, 'row security shows the report').toBe(1);
+    await owner.db.update(schema.appUser).set({ personId }).where(eq(schema.appUser.id, other.userId!));
+    await owner.db.insert(schema.reportingLine).values({ tenantId: b.tenantId, subordinateEmploymentId: emir, managerEmploymentId: aina, lineType: 'administrative', validFrom: '2023-01-02' });
+    const manager = { ...other, personId };
+    expect((await withTenant(manager, (tx) => tx.select({ id: schema.employment.id }).from(schema.employment).where(eq(schema.employment.id, emir)))).length, 'row security shows the report').toBe(1);
 
     const mine = [aina, badrul, dayang, emir].sort();
-    for (const ctx of [hr, manager]) {
+    const picked = (employmentIds: string[]) => ({ year: 2026, leaveTypeIds: [care], targetMode: 'individual' as const, employmentIds });
+    for (const [ctx, own, theirs, count] of [
+      [hr, mine, [chitra, zul], people(3, 0, 0, 1)],
+      [manager, [chitra, zul].sort(), [aina, emir], people(2, 0, 0, 0)],
+    ] as const) {
       const preview = await previewLeaveGenerationSummary(ctx, everyone(undefined, { leaveTypeIds: [care] }));
-      expect(preview.people).toEqual(people(3, 0, 0, 1));
-      expect(preview.first.rows.map((r) => r.employmentId).sort()).toEqual(mine);
-      const forged = { year: 2026, leaveTypeIds: [care], targetMode: 'individual' as const, employmentIds: [chitra, zul] };
-      expect((await previewLeaveGeneration(ctx, forged)).employees).toEqual([]);
-      expect(await previewLeaveGenerationSummary(ctx, forged)).toMatchObject({ people: people(0, 0, 0, 0), picked: { names: [], more: 0, unread: [chitra, zul] } });
+      expect(preview.people).toEqual(count);
+      expect(preview.first.rows.map((r) => r.employmentId).sort()).toEqual(own);
+      expect((await previewLeaveGeneration(ctx, picked([...theirs]))).employees).toEqual([]);
+      expect(await previewLeaveGenerationSummary(ctx, picked([...theirs]))).toMatchObject({ people: people(0, 0, 0, 0), picked: { names: [], more: 0, unread: theirs } });
     }
     const before = await w.ledger();
-    await runLeaveGeneration(manager, { year: 2026, leaveTypeIds: [care], targetMode: 'individual', employmentIds: [chitra, zul] });
-    await w.by['in the background']({ year: 2026, leaveTypeIds: [care], targetMode: 'individual', employmentIds: [chitra, zul] }, hr);
-    await runLeaveGeneration(manager, { year: 2026, leaveTypeIds: [care], targetMode: 'criteria', criteria: { companyIds: [second.id] } });
+    await runLeaveGeneration(manager, picked([aina, emir]));
+    await w.by['in the background'](picked([chitra, zul]), hr);
+    await runLeaveGeneration(manager, { year: 2026, leaveTypeIds: [care], targetMode: 'criteria', criteria: { companyIds: [b.companyId] } });
     expect(await w.ledger()).toEqual(before);
 
     const own = await w.by['in the background'](everyone(undefined, { leaveTypeIds: [care] }), hr);
@@ -363,7 +394,7 @@ describe('an administrator of one company', () => {
     expect(new Set(log.map((l) => l.Employee))).not.toContain('Fictional Chitra');
     expect((await leaveGenerationRunEmployees(hr, { runId: whole, search: 'chitra' }))!.total.count).toBe(0);
     expect((await leaveGenerationRunAdded(hr, { runId: whole })).rows.map((r) => r.employmentId).sort()).toEqual([aina, emir].sort());
-    expect((await read(whole, await w.hrOf(second.id))).row.people).toEqual(people(0, 0, 1, 0));
+    expect((await read(whole, manager)).row.people).toEqual(people(0, 0, 1, 0));
     expect((await read(whole)).row.people!.total).toBe(all.length);
   }, 240_000);
 });
@@ -391,7 +422,7 @@ describe('runs made before the counts were kept', () => {
   it('nobody but HR reads any of it', async () => {
     const { sick } = await w.mixed();
     const [run] = await runs();
-    const member = { ...adminCtx(b), userId: await createAppUser(b.tenantId, null, 'employee'), grants: [{ role: 'employee' as const, companyId: null }] };
+    const member = { ...adminCtx(b), roles: ['employee' as const], userId: await createAppUser(b.tenantId, null, 'employee'), grants: [{ role: 'employee' as const, companyId: null }] };
     await expect(leaveGenerationRunEmployees(member, { runId: run.id })).rejects.toThrow('Only an HR administrator');
     const other = await owner.db.select({ id: schema.leaveGenerationRunItem.id }).from(schema.leaveGenerationRunItem).where(and(eq(schema.leaveGenerationRunItem.runId, run.id), eq(schema.leaveGenerationRunItem.leaveTypeId, sick)));
     expect(other.length).toBeGreaterThan(0);

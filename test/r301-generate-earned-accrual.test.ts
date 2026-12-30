@@ -798,24 +798,27 @@ describe('§9 one message, truthful nouns, six locales', () => {
     }
   });
 
-  it('the toast no longer calls a record an employee', () => {
-    const en = msgs('en').admin.leave.generateToast as string;
-    expect(en).toContain('{granted}');
-    expect(en).not.toMatch(/\{granted\} employee/);
+  it('the toast counts employees, and never gives the number of records (fed8129b)', () => {
+    for (const loc of LOCALES) {
+      const said = String(msgs(loc).admin.leave.generateToast);
+      expect(said, loc).toContain('{count');
+      expect(said, loc).not.toMatch(/\{(granted|skipped)\b/);
+    }
   });
 
   it('every state formats in every locale with its figures substituted — no FORMATTING_ERROR, no stray brace', () => {
+    const PEOPLE = { total: 6, ready: 4, granted: 1, notEligible: 0, needsReview: 1 };
     const states: { name: string; res: Parameters<typeof leaveGenerationMessages>[1]; error: boolean }[] = [
-      { name: 'no earned line', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: null }, error: false },
-      { name: 'added', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 7, upToDate: 3, days: 84 }) }, error: false },
-      { name: 'nothing reached', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0 }) }, error: false },
-      { name: 'future', res: { year: FUTURE, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0 }) }, error: false },
-      { name: 'failed', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0 }) }, error: true },
-      { name: 'added', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 7, upToDate: 3, days: 84, otherTypes: true }) }, error: false },
-      { name: 'nothing reached', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
-      { name: 'future', res: { year: FUTURE, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
-      { name: 'failed', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: true },
-      { name: 'stranded', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ annualLeaveLines: 0, notAnnualLeaveLines: 3, posted: 0, upToDate: 0, days: 0 }) }, error: false },
+      { name: 'no earned line', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: null }, error: false },
+      { name: 'added', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ posted: 7, upToDate: 3, days: 84 }) }, error: false },
+      { name: 'nothing reached', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0 }) }, error: false },
+      { name: 'future', res: { year: FUTURE, people: PEOPLE, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0 }) }, error: false },
+      { name: 'failed', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0 }) }, error: true },
+      { name: 'added', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ posted: 7, upToDate: 3, days: 84, otherTypes: true }) }, error: false },
+      { name: 'nothing reached', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
+      { name: 'future', res: { year: FUTURE, people: PEOPLE, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
+      { name: 'failed', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: true },
+      { name: 'stranded', res: { year: PAST, people: PEOPLE, forfeits: 0, accrual: accrualOf({ annualLeaveLines: 0, notAnnualLeaveLines: 3, posted: 0, upToDate: 0, days: 0 }) }, error: false },
     ];
     for (const loc of LOCALES) {
       const t = createTranslator({ locale: loc, messages: msgs(loc), namespace: 'admin.leave' });

@@ -88,7 +88,7 @@ export function generationPeopleWorld(b: Base) {
             const now = due;
             due = undefined;
             await now?.();
-            return leaveGenerationJobHandler.finalize(...args);
+            return leaveGenerationJobHandler.finalize!(...args);
           },
         };
         const state = await finish(id, handler);

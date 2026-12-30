@@ -230,9 +230,9 @@ it('the month field, the six columns and the record, at three widths and in six 
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       const records = page.getByTestId('generate-records');
       expect(await records.innerText(), locale).toContain(generationMonthName(9, locale));
-      // a90db304: the month has a column of its own, and the twelve fit the screen in every language this machine can draw.
+      // The month stands beside the year (fed8129b), and the fifteen columns fit the screen in every language this machine can draw.
       if (device === 'desktop' && canDraw(locale)) wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
-        if (el.querySelectorAll('thead th').length !== 12) throw new Error('The records table is not the one this measures.');
+        if (el.querySelectorAll('thead th').length !== 15) throw new Error('The records table is not the one this measures.');
         return el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
       });
       spills[`${device} ${locale} records`] = await outOfTheirBox(page);
@@ -262,8 +262,8 @@ it('the month field, the six columns and the record, at three widths and in six 
     expect(await w.rows(aina, medical)).toHaveLength(1);
     expect(await w.rows(nur)).toEqual([]);
     const records = page.getByTestId('generate-records');
-    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => [2, 3].map((i) => (tr.children[i] as HTMLElement).innerText.trim())));
-    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([[String(YEAR), 'September'], [String(YEAR), 'September'], [String(YEAR), 'August'], [String(YEAR), '–']]);
+    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => (tr.children[2] as HTMLElement).innerText.trim().split('\n')[0]));
+    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([`${YEAR} · September`, `${YEAR} · September`, `${YEAR} · August`, String(YEAR)]);
     await records.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await shot(page, '08-records');
     await records.locator('tr[data-run]').first().getByRole('button').first().click();

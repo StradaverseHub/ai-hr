@@ -5,22 +5,24 @@
  * REWRITTEN FOR ae9af453, which rebuilt the page as a full-page flow. What changed on purpose: the step bar shows finished,
  * current and coming steps; each step has a heading and one instruction; Next and Back have one place, and the Generate button
  * takes the place of Next on the last step; a hidden step is hidden to everybody, so this file opens a step before using it;
- * the leave types are tags; step 3 is four cards and one line for each employee; the choices name the people the rehearsal
- * found. What did not: one form with every step mounted, the same field names, the read-only panel on joiners and leavers, no
+ * the leave types are tags; step 3 is the four statuses and one line for each employee; the choices name the people the
+ * rehearsal found. What did not: one form with every step mounted, the same field names, the read-only panel on joiners and leavers, no
  * control for an option the product does not have, and the remembered step.
  *
  * THE COMPUTED MESSAGE KEYS (`generateOutcome_…`) are forced through a real render here: test/i18n-coverage.test.ts matches
  * literal keys only, and a missing one paints its own path on the screen behind a green suite.
+ *
+ * fed8129b: the choices are in full in step 4 only, and the button is off only when nobody chosen can be processed.
  *
  * What the form POSTS is in test/9e2b2778-generate-payload.dom.test.tsx. jsdom applies no CSS, so nothing here is about
  * positions: test/ae9af453-generate-rendered.test.ts measures those.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { LeaveGenerationResult } from '../core/leave-generation';
+import type { LeaveGenerationResult, LeaveYearGrantFigures } from '../core/leave-generation';
 import {
-  G, L, answerOf, backButton, box, choose, currentStep, form, generateButton, hidden, line, mixed, mountGenerate, nextButton,
-  openStep, pasteBox, people, person, pickMethod, section, settled, stepButton, stubServer, type StepKey, type StubServer,
+  G, L, answerOf, backButton, beside, box, choose, currentStep, form, generateButton, generateElement, hidden, line, mixed, mountGenerate, nextButton,
+  openStep, pasteBox, people, peopleList, person, personRows, pickMethod, section, settled, stepButton, stubServer, type StepKey, type StubServer, type User,
 } from './helpers/generate-form';
 
 const STEPS: StepKey[] = ['types', 'employees', 'validate', 'process'];
@@ -72,7 +74,7 @@ describe('ae9af453 · the four steps', () => {
       expect(Boolean(nextButton()), `Next on ${key}`).toBe(key !== 'process');
       expect(Boolean(generateButton()), `Generate Entitlement on ${key}`).toBe(key === 'process');
     }
-    expect(said).toEqual([G.types.title, G.who.title, G.check.title, G.confirm.title]);
+    expect(said).toEqual([G.types.title, G.who.title, L.generateStepValidate, G.confirm.title].map((title, i) => `Step ${i + 1} of 4: ${title}`));
   });
 
   it('a step has its tick once HR has been through it; step 3 loses it when step 1 or step 2 changes; Process never has one', async () => {
@@ -195,10 +197,12 @@ describe('9e2b2778 · Next and Back walk the four steps and keep every choice', 
   });
 });
 
-describe('9e2b2778 · step 3 lists every choice the run makes', () => {
-  const choices = () => screen.getByTestId('generate-choices');
+describe('9e2b2778 · the choices the run makes', () => {
+  // fed8129b — UPDATED ON PURPOSE: named in two short lines beside the heading of step 3, and in full in step 4 only.
+  const inShort = () => [...screen.getByTestId('generate-choices').querySelectorAll('p')].map((p) => p.textContent);
+  const inFull = () => facts(screen.getByTestId('generate-confirm-what'));
 
-  it('BY CRITERIA: year, leave types, joiners, leavers, method and each filter with its values', async () => {
+  it('BY CRITERIA: year, leave types, method and each filter with its values', async () => {
     const { user } = mountGenerate(server);
     await user.selectOptions(screen.getByRole('combobox'), '2027');
     await choose(user, G.types.label, 'Annual Leave', 'Sick Leave');
@@ -207,25 +211,34 @@ describe('9e2b2778 · step 3 lists every choice the run makes', () => {
     fireEvent.change(box('hiredFrom'), { target: { value: '2020-03-01' } });
     await openStep(user, 'validate');
     await settled();
-    expect(section('validate').contains(choices())).toBe(true);
-    expect(facts(choices())).toEqual([
+    expect(inShort()).toEqual(['Leave year 2027, Annual Leave, Sick Leave', 'Department: Finance, Warehouse; Hired on or after: 01-Mar-2020']);
+    await openStep(user, 'process');
+    expect(screen.queryByTestId('generate-choices'), 'the short lines belong to step 3').toBeNull();
+    expect(inFull()).toEqual([
       ['Leave year', '2027'],
       ['Leave types', 'Annual Leave, Sick Leave'],
-      ['New employees', 'Automatic, from their join date'],
-      ['Employees who leave', 'By the leave type’s own rules'],
       ['Selection method', 'By criteria'],
       ['Filters', 'Department: Finance, WarehouseHired on or after: 01-Mar-2020'],
     ]);
-    // Closed, its heading already says how much is in it. Two departments are one filter.
-    expect(choices().querySelector('summary')?.textContent).toBe('Your choices2027, 2 leave types, By criteria, 2 filters in use');
   });
 
   it('nothing narrowed says so: every leave type, no filter, every employee', async () => {
     const { user } = mountGenerate(server);
     await openStep(user, 'validate');
     await settled();
-    expect(facts(choices()).slice(0, 2)).toEqual([['Leave year', '2026'], ['Leave types', 'Every configured leave type']]);
-    expect(facts(choices())[5]).toEqual(['Filters', 'None chosen — every employee']);
+    expect(inShort()).toEqual(['Leave year 2026, Every configured leave type', 'All employees, no filters']);
+    await openStep(user, 'process');
+    expect(inFull()).toEqual([
+      ['Leave year', '2026'], ['Leave types', 'Every configured leave type'], ['Selection method', 'By criteria'], ['Filters', 'None chosen — every employee'],
+    ]);
+  });
+
+  it('they are not repeated under the step bar', async () => {
+    const { user } = mountGenerate(server);
+    await choose(user, G.types.label, 'Annual Leave');
+    await openStep(user, 'validate');
+    await settled();
+    expect(screen.getByRole('navigation', { name: L.generateFlowAria }).textContent).not.toContain('Annual Leave');
   });
 
   it('PICK INDIVIDUALLY: the people by name, and a pasted reference nobody matches named as such', async () => {
@@ -239,9 +252,11 @@ describe('9e2b2778 · step 3 lists every choice the run makes', () => {
     await user.type(pasteBox(), 'EMP-0008, ghost-ref');
     await settled();
     await openStep(user, 'validate');
-    expect(facts(choices())[4]).toEqual(['Selection method', 'Pick individually']);
+    expect(inShort()[1]).toBe('Pick individually');
+    await openStep(user, 'process');
+    expect(inFull()[2]).toEqual(['Selection method', 'Pick individually']);
     // The reference nobody matches is still part of the run (it resolves to nobody), so it is named rather than dropped.
-    expect(facts(choices())[5]).toEqual([
+    expect(inFull()[3]).toEqual([
       'Employees chosen',
       'Irwin Tan · EMP-0008, Nadia RahimNot recognised, so these will match nobody: ghost-ref',
     ]);
@@ -258,50 +273,64 @@ describe('9e2b2778 · step 3 lists every choice the run makes', () => {
     await pickMethod(user, 'individual');
     await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
     await settled();
-    await openStep(user, 'validate');
-    expect(facts(choices())[5]).toEqual(['Employees chosen', `${twelve.slice(0, 10).map((e) => e.name).join(', ')} +2 more`]);
+    await openStep(user, 'process');
+    expect(inFull()[3]).toEqual(['Employees chosen', `${twelve.slice(0, 10).map((e) => e.name).join(', ')} +2 more`]);
   });
 });
 
 describe('93249794 · every COMPUTED message key resolves', () => {
-  /** Every outcome the engine can report, one employee each: 1 granted, 1 already granted, 5 not granted. */
+  /** Every outcome the engine can report, one employee each. */
   const OUTCOMES = ['granted', 'unconfigured_method', 'already_open', 'frozen', 'earned_method', 'no_entitlement', 'pack_blocked'] as const;
+  const EXPECTED = {
+    granted: ['ready', 'No Annual Leave entitlement yet for 2026'],
+    unconfigured_method: ['needs_review', 'No earning method is chosen for Annual Leave. Choose one on the leave type, then generate again.'],
+    already_open: ['granted', 'Already up to date for 2026'],
+    frozen: ['not_eligible', 'The Annual Leave balance is frozen for encashment'],
+    earned_method: ['not_eligible', 'Annual Leave is earned over the year, and nothing is due yet'],
+    no_entitlement: ['not_eligible', 'No Annual Leave entitlement table covers this employee'],
+    pack_blocked: ['needs_review', 'has no active country rules'],
+  } as const;
+  const worked: LeaveYearGrantFigures = {
+    entitlementTable: null, serviceYears: 1, tier: null, annualEntitlement: 0, eligibleServiceDays: 365, earnedToDate: null, carryForwardDays: 0, carryForwardPercent: null,
+    actualCarryForward: null, maximumBalance: null, existingBalance: null, calculatedEntitlement: null, finalBalance: null, warnings: [],
+  };
   const seven: LeaveGenerationResult = answerOf(
-    OUTCOMES.map((outcome, i) => person(i, outcome === 'granted' ? 'granted' : outcome === 'already_open' ? 'already_granted' : 'not_granted')),
+    OUTCOMES.map((outcome, i) => person(i, outcome === 'granted' ? 'granted' : outcome === 'already_open' ? 'already_granted' : 'not_granted', { person: EXPECTED[outcome][0] })),
     {
-      lines: OUTCOMES.map((outcome, i) => line({ employmentId: `e-${i}`, employeeName: `Employee ${i}`, outcome, days: outcome === 'granted' ? 12 : 0 })),
+      lines: OUTCOMES.map((outcome, i) => line({ employmentId: `e-${i}`, employeeName: `Employee ${i}`, outcome, days: outcome === 'granted' ? 12 : 0, figures: worked })),
       decidedBy: [{ employmentId: 'e-0', ruleName: 'Executives, Peninsular', templateName: 'Executive', alsoMatched: 2 }],
     },
   );
-  const rows = () => [...screen.getByTestId('generate-results').querySelectorAll<HTMLElement>('tr[data-employee]')];
+  const open = (user: User, n: number) => user.click(within(peopleList()).getByRole('button', { name: `Show details: Employee ${n}` }));
+  const details = (n: number) => peopleList().querySelector<HTMLElement>(`tr[data-details="e-${n}"]`)!;
 
   it('renders a real label, never a raw key path, for all seven engine outcomes', async () => {
     server.answerWith(seven);
     const { user } = mountGenerate(server);
     await openStep(user, 'validate');
     await settled();
-    // Not granted first, then the rest.
-    expect(rows().map((r) => r.dataset.status)).toEqual([
-      'not_granted', 'not_granted', 'not_granted', 'not_granted', 'not_granted', 'granted', 'already_granted',
-    ]);
-    const text = screen.getByTestId('generate-results').textContent ?? '';
-    expect(text).not.toMatch(/generateOutcome_|generateReason_|admin\.leave/);
-    for (const outcome of OUTCOMES) {
+    for (const [i, outcome] of OUTCOMES.entries()) {
+      const row = personRows()[i];
+      expect([row.dataset.status, outcome], outcome).toEqual([EXPECTED[outcome][0], outcome]);
+      expect(row.textContent, outcome).toContain(EXPECTED[outcome][1]);
+      // Beside the figures of the calculation: the engine's own verdict, in words.
+      await open(user, i);
       if (outcome === 'granted' || outcome === 'already_open') continue;
       expect(L[`generateOutcome_${outcome}`]?.length, `generateOutcome_${outcome} must exist`).toBeGreaterThan(0);
-      expect(text, `the list must show the ${outcome} label`).toContain(L[`generateOutcome_${outcome}`]);
+      expect(details(i).textContent, `the details must show the ${outcome} label`).toContain(L[`generateOutcome_${outcome}`]);
     }
-    for (const row of rows().slice(5)) expect(row.textContent, 'an employee who passed has no reason').not.toContain('Annual Leave:');
+    expect(peopleList().textContent).not.toMatch(/generateOutcome_|generateReason_|admin\.leave/);
   });
 
-  it('6e9a126e: which rule decided each employee, with its three values filled in', async () => {
+  it('6e9a126e: which rule decided the employee, with its three values filled in', async () => {
     server.answerWith(seven);
     const { user } = mountGenerate(server);
     await openStep(user, 'validate');
     await settled();
-    expect(within(screen.getByTestId('generate-decided-by')).getByRole('listitem', { hidden: true }).textContent).toBe(
-      'Executives, Peninsular → Executive (2 other rule(s) also matched)',
-    );
+    await open(user, 0);
+    expect(screen.getByTestId('generate-decided-by').textContent).toContain('Executives, Peninsular → Executive (2 other rule(s) also matched)');
+    await open(user, 1);
+    expect(within(details(1)).queryByTestId('generate-decided-by'), 'no rule decided for this one').toBeNull();
   });
 
   /**
@@ -310,7 +339,7 @@ describe('93249794 · every COMPUTED message key resolves', () => {
    * so. BOTH ARMS, one table.
    */
   it('a STRANDED earned method reads as stranded; Annual Leave on the same method keeps its label', async () => {
-    server.answerWith(answerOf([person(0, 'not_granted'), person(1, 'not_granted')], {
+    server.answerWith(answerOf([person(0, 'not_granted'), person(1, 'not_granted', { person: 'needs_review' })], {
       lines: [
         line({ employmentId: 'e-0', outcome: 'earned_method', days: 0 }),
         line({ employmentId: 'e-1', outcome: 'earned_method', days: 0, leaveTypeId: 'lt-sick', leaveTypeName: 'Sick Leave', earnedMethodNotAnnualLeave: true }),
@@ -319,14 +348,14 @@ describe('93249794 · every COMPUTED message key resolves', () => {
     const { user } = mountGenerate(server);
     await openStep(user, 'validate');
     await settled();
-    expect(rows()[0].textContent).toContain(`Annual Leave: ${L.generateOutcome_earned_method}`);
-    expect(rows()[1].textContent).toContain(`Sick Leave: ${L.generateOutcomeEarnedMethodNotAnnualLeave}`);
-    expect(rows()[1].textContent).not.toContain(L.generateOutcome_earned_method);
+    expect(personRows()[0].textContent).toContain('Annual Leave is earned over the year, and nothing is due yet');
+    expect(personRows()[1].textContent).toContain('No earning method is chosen for Sick Leave.');
+    expect(personRows()[1].textContent).not.toContain('earned over the year');
   });
 });
 
 describe('ae9af453 · step 4 says what will be generated and for whom', () => {
-  it('the choices by name and the same figures as step 3; the employees who will not be granted are one click away', async () => {
+  it('the choices by name and the same figures as step 3; the employees to review are one click away', async () => {
     const { user } = mountGenerate(server);
     await choose(user, G.types.label, 'Annual Leave');
     await openStep(user, 'process');
@@ -334,31 +363,64 @@ describe('ae9af453 · step 4 says what will be generated and for whom', () => {
     expect(facts(screen.getByTestId('generate-confirm-what'))).toEqual([
       ['Leave year', '2026'], ['Leave types', 'Annual Leave'], ['Selection method', 'By criteria'], ['Filters', 'None chosen — every employee'],
     ]);
-    expect(facts(screen.getByTestId('generate-confirm-who'))).toEqual([
-      ['Employees selected', '10'],
-      ['Will get new entitlement', '4'],
-      ['Already granted, left as they are', '3'],
-      ['Not granted', '2'],
-      ['Not included', '1'],
-      ['Employees this run will reach', '9'],
+    const who = screen.getByTestId('generate-confirm-who');
+    expect(screen.getByTestId('generate-will-receive').textContent).toBe('4 employees will receive entitlement');
+    expect(facts(who)).toEqual([
+      ['Already Granted', '3'],
+      ['Not Eligible', '2'],
+      ['Needs Review', `1 ${G.confirm.showThem}`],
+      ['Total Employees', '10'],
     ]);
-    const notGranted = screen.getByTestId('generate-process-not-granted');
-    expect(notGranted.textContent).toContain('3 employees will not be granted');
 
-    await user.click(within(notGranted).getByRole('button', { name: G.confirm.showThem }));
+    await user.click(within(who).getByRole('button', { name: G.confirm.showThem }));
     expect(currentStep()).toBe('validate');
-    const listed = [...screen.getByTestId('generate-results').querySelectorAll<HTMLElement>('tr[data-employee]')].map((r) => r.dataset.status);
-    expect(listed).toEqual(['not_granted', 'not_granted', 'not_included']);
+    await waitFor(() => expect(personRows().map((r) => r.dataset.status)).toEqual(['needs_review']));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: L.generateResultsTitle })));
   });
 
-  it('with nobody to reach there is nothing to start', async () => {
+  it('fed8129b: when everybody has it already the run can still be made, and nothing is called an error', async () => {
+    server.answerWith(answerOf([person(1, 'already_granted'), person(2, 'already_granted')]));
+    const { user } = mountGenerate(server);
+    await openStep(user, 'validate');
+    await settled();
+    expect(beside()).toBe('No employee will receive new entitlement');
+    await openStep(user, 'process');
+    expect(within(section('process')).getByText(G.people.nothingNew)).toBeTruthy();
+    expect(beside()).toBeNull();
+    expect(generateButton()!.disabled).toBe(false);
+    await user.click(generateButton()!);
+    await waitFor(() => expect(server.action).toHaveBeenCalledTimes(1));
+  });
+
+  it('with nobody who can be processed the button is off, and the reason is beside it', async () => {
     server.answerWith(answerOf([person(1, 'not_included')]));
     const { user } = mountGenerate(server);
     await openStep(user, 'process');
     await settled();
-    expect(within(section('process')).getByText(L.generateNothingToProcess)).toBeTruthy();
+    expect(beside()).toBe(G.people.nobody);
     expect(generateButton()!.disabled).toBe(true);
+    server.answerWith(answerOf([]));
+    await openStep(user, 'types');
+    await user.selectOptions(screen.getByRole('combobox'), '2025');
+    await openStep(user, 'process');
+    await settled();
+    expect(beside()).toBe(L.generateNothingToProcess);
+    expect(generateButton()!.disabled).toBe(true);
+  });
+
+  it('fed8129b: after a run the choices stay and are checked again', async () => {
+    const { user, rerender } = mountGenerate(server);
+    await choose(user, G.types.label, 'Annual Leave');
+    await openStep(user, 'process');
+    await settled();
+    const before = server.preview.mock.calls.length;
+    server.answerWith(answerOf(mixed.employees.map((e) => (e.person === 'ready' ? person(Number(e.employmentId.slice(2)), 'already_granted') : e))));
+    rerender(generateElement(server, { lastRun: 'run-1' }));
+    await waitFor(() => expect(server.preview.mock.calls.length).toBe(before + 1));
+    await settled();
+    expect(server.last()).toMatchObject({ leaveTypeIds: ['lt-annual'], targetMode: 'criteria' });
+    expect(hidden('leaveTypeIds')).toEqual(['lt-annual']);
+    expect(screen.getByTestId('generate-will-receive').textContent).toBe('No employee will receive new entitlement');
   });
 
   it('the button waits for the answer to what the form holds now', async () => {

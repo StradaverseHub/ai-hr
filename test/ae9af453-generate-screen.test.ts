@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { locales } from '../i18n/config';
+import { fillOrganisationCatalog, ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 
 type Words = { [key: string]: string | Words };
 const read = (locale: string) =>
@@ -23,7 +24,15 @@ const VALUES = {
   year: 2026, name: 'Fictional Aina', fresh: 3, already: 2,
   // 790f6fbc: the month field and the table of what a run gives.
   month: 'September', from: 'November', to: 'December', left: 2, type: 'Annual Leave', types: 'Annual Leave', annual: '16.00', months: 9, result: '12.00',
+  // a90db304 and fed8129b: the records, and why each employee gets what they get.
+  reference: 'ab12cd34', reason: 'no table', date: '01-Mar-2026', fields: 'Job Grade',
 };
+/** Says "no" for none, without the figure. */
+const NONE_IN_WORDS = new Set(['types.chosen', 'people.willReceive']);
+/** `count` is how many fields were corrected: it chooses the grammar, and is not said. */
+const COUNT_NOT_SAID = 'why.corrected';
+/** The same word in both languages, or no word at all. */
+const SAME_AS_ENGLISH: Record<string, string[]> = { ms: ['people.ofType', 'records.manual', 'records.status'], ta: ['people.ofType'], th: ['people.ofType'], vi: ['people.ofType'] };
 
 describe.each([...locales])('the words of the screen in %s', (locale) => {
   const admin = read(locale);
@@ -39,12 +48,13 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
 
   it('read as words for none, one and many', () => {
     const problems: string[] = [];
-    const t = createTranslator({ locale, messages: { screen: admin.leaveGenerate }, namespace: 'screen', onError: (e) => problems.push(e.message) });
+    const messages = fillOrganisationCatalog({ screen: admin.leaveGenerate }, ORGANISATION_NAME_DEFAULTS[locale]);
+    const t = createTranslator({ locale, messages, namespace: 'screen', onError: (e) => problems.push(e.message) });
     for (const key of Object.keys(words)) {
       for (const count of [0, 1, 2]) {
-        const said = t(key as never, { ...VALUES, count } as never) as string;
+        const said = t.markup(key as never, { ...VALUES, count, days: String(count), link: (chunks: string) => chunks } as never) as string;
         expect(said, key).not.toMatch(/[{}#]|\[\[|leaveGenerate|screen\./);
-        if (places(words[key]).includes('count') && !(key === 'types.chosen' && count === 0)) expect(said, key).toContain(String(count));
+        if (places(words[key]).includes('count') && key !== COUNT_NOT_SAID && !(NONE_IN_WORDS.has(key) && count === 0)) expect(said, key).toContain(String(count));
       }
     }
     expect(problems).toEqual([]);
@@ -57,5 +67,5 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
 
 it.each(locales.filter((locale) => locale !== 'en'))('the words of the screen in %s are translated, not left in English', (locale) => {
   const words = flat(read(locale).leaveGenerate);
-  expect(Object.keys(words).filter((key) => words[key] === english[key])).toEqual([]);
+  expect(Object.keys(words).filter((key) => words[key] === english[key]).sort()).toEqual(SAME_AS_ENGLISH[locale] ?? []);
 });

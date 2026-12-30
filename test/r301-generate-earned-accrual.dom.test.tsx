@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import type { LeaveGenerationAccrual, LeaveGenerationLine, LeaveGenerationResult } from '../core/leave-generation';
 import {
-  L, answerOf, figures, line as anyLine, messages, mountGenerate, openStep, person, settled, stubServer, type StubServer,
+  L, answerOf, line as anyLine, messages, mountGenerate, openStep, person, personRows, settled, statusFigures, stubServer, type StubServer,
 } from './helpers/generate-form';
 
 const line = (over: Partial<LeaveGenerationLine>): LeaveGenerationLine =>
@@ -98,17 +98,17 @@ describe('r301 · Validation & Preview shows both parts of the run', () => {
     expect(grant().textContent).not.toContain('Earned Annual Leave');
   });
 
-  it('a REACHED earned line is not explained; an unreached one is, with its own label', async () => {
-    await openValidation();
-    // Aina (topped up) and Chen (up to date) pass with no reason; Dev's unreached earned line is explained on his line, with
-    // the engine outcome's own label and the way to fix it.
-    const rows = [...screen.getByTestId('generate-results').querySelectorAll<HTMLElement>('tr[data-employee]')];
-    expect(rows.map((r) => [r.querySelector('td span')?.textContent, r.dataset.status, r.querySelector('td:nth-of-type(4)')?.textContent])).toEqual([
-      ['Dev', 'not_granted', `*Annual Leave: ${L.generateOutcome_earned_method}${L.generateResultFix}`],
-      ['Aina', 'granted', ''],
-      ['Chen', 'granted', ''],
+  // fed8129b — UPDATED ON PURPOSE: every line says why, in name order; a day still missing decides it before one that is up to date.
+  it('a line the accrual reached is new or up to date; an unreached one says so', async () => {
+    const { user } = await openValidation();
+    expect(personRows().map((r) => [r.querySelector('td span')?.textContent, r.dataset.status, r.querySelector('td:nth-of-type(4)')?.textContent])).toEqual([
+      ['Aina', 'ready', 'No *Annual Leave entitlement yet for 2026+1 more'],
+      ['Chen', 'ready', 'No Medical Leave entitlement yet for 2026+1 more'],
+      ['Dev', 'not_eligible', '*Annual Leave is earned over the year, and nothing is due yet'],
     ]);
-    expect(figures(screen.getByTestId('generate-cards'))).toEqual({ all: '3', granted: '2', not_granted: '1', not_included: '0' });
+    await user.click(screen.getByRole('button', { name: 'Show details: Chen' }));
+    expect(document.querySelector('tr[data-details="e2"]')!.textContent).toContain('*Annual Leave: Already up to date for 2026');
+    expect(statusFigures()).toEqual({ ready: '2', granted: '0', not_eligible: '1', needs_review: '0', total: '3' });
   });
 
   it('a FUTURE year says the days come as the year goes by, and draws no earned table', async () => {
