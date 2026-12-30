@@ -6,8 +6,8 @@
  */
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
- * `f360`: reads 360 results and answers (`f360.read`). `pm_read`, `competency_read`, `people_read`: that module's read tick. `any_admin`: group admin, or performance administrator of any company. */
-export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export';
+ * `f360`: reads 360 results and answers (`f360.read`). `pm_read`, `competency_read`, `people_read`: that module's read tick. `super_admin`: the tenant-wide super admin. */
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export';
 /** What must be on in the cycle for the file to hold anything. `current`: the cycle is not archived. */
 export type ReportNeed = 'started' | 'current' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle' | 'people';
@@ -56,7 +56,7 @@ export const reportRegistry = {
   'rater-extremes': { section: 'feedback', name: 'Rater extremes', holds: "Raters whose whole submitted panel is one answer, a row for each person they rated. Names the rater and the person.", tick: 'super_admin', needs: ['started', 'tm'], file: 'rater-extremes.xlsx', opens: 'file', address: result('rater-extremes') },
   'late-passes': { section: 'cycle', name: 'Late passes', holds: "Every late pass of the cycle: who has it, which part, until when, who gave it and why, and whether it's open, used or ended.", tick: 'late_pass', needs: ['started'], file: 'late-passes.xlsx', opens: 'file', address: result('late-passes') },
   'built-by-agent': { section: 'cycle', name: 'Built by the agent', holds: "A report you asked the assistant for, built again from today's data when you open it.", tick: 'cycle_admin', needs: [], file: 'performance-report.xlsx', opens: 'page', address: (c) => `/performance/${c}/reports` },
-  'guide-questions': { section: 'cycle', name: 'Ask OneHR questions', holds: "What people asked that the guide couldn't answer, over the last 90 days. Never a name.", tick: 'any_admin', needs: [], file: 'performance-unanswered-questions.xlsx', opens: 'page', address: () => '/performance' },
+  'guide-questions': { section: 'cycle', name: 'Ask OneHR questions', holds: "What people asked that the guide couldn't answer, over the last 90 days. Never a name.", tick: 'super_admin', needs: [], file: 'ask-onehr-questions.xlsx', opens: 'page', address: () => '/performance' },
   'gap-no-line-manager': { section: 'people', name: 'People with no line manager', holds: "Everyone still here with no line manager who is.", tick: 'people_read', needs: [], file: 'no-line-manager.xlsx', opens: 'file', address: gap('no-line-manager') },
   'gap-no-hod': { section: 'people', name: 'People with no HOD', holds: "Everyone still here with no HOD who is.", tick: 'people_read', needs: [], file: 'no-hod.xlsx', opens: 'file', address: gap('no-hod') },
   'gap-no-confirmation-date': { section: 'people', name: 'People with no confirmation date', holds: "Everyone still here with no confirmation date.", tick: 'people_read', needs: [], file: 'no-confirmation-date.xlsx', opens: 'file', address: gap('no-confirmation-date') },

@@ -20,12 +20,13 @@ const PerformanceModuleGuard = moduleLayout('performance');
  */
 export default async function PerformanceLayout({ children }: { children: ReactNode }) {
   const t = await getTranslations('nav');
+  const help = await getTranslations('onehr.help');
   return (
     <PerformanceModuleGuard>
       <div data-area-theme="performance">
         <div className="pt-band" data-area-band>
           <p className="pt-band-title">{t('performanceTalent')}</p>
-          <Link href="/performance/onehr/help" className="ms-auto text-sm">Help</Link>
+          <Link href="/performance/onehr/help" className="ms-auto text-sm">{help('link')}</Link>
         </div>
         <div className="pt-area-body">
           <UiThemeArea>{children}</UiThemeArea>

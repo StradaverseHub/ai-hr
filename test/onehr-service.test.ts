@@ -4,7 +4,7 @@ import {leadershipPrinciples} from '../packs/performance/onehr/framework-model';
 import { kpiLibraryImportHeaders } from '../packs/performance/onehr/import-model';
 import { architectureHeaders } from '../packs/performance/onehr/architecture-model';
 import { recordLoginSucceeded } from '../core/auth';
-import { parseCsv,toCsv } from '../lib/csv';
+import { parseCsv } from '../lib/csv';
 import { randomUUID } from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -188,15 +188,15 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete(true,'SECRET_REVIEWER_REMARK');
     const facts=await perf.getPerformanceGuideFacts(mgr,'last result');expect(JSON.stringify(facts)).not.toMatch(/SECRET_SCORE|SECRET_REVIEWER_REMARK|released performance band ME/);
     const own=await perf.getPerformanceGuideFacts(self,'last result');expect(JSON.stringify(own)).not.toMatch(/SECRET_SCORE|SECRET_REVIEWER_REMARK/);
-    expect(own.some(f=>f.id.startsWith('record:'))).toBe(true);
+    expect(own.every(f=>['dashboard','summary','task','guide'].includes(f.id.split(':')[0]))).toBe(true);
     await expect(perf.getPerformanceGuideReport(self)).rejects.toThrow();
   });
-  it('Performance guide separates a released current result from closed-cycle history',async()=>{
+  it('Performance guide reads no released result, in the open cycle or after it closes',async()=>{
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'performance',true);
     const current=await perf.getPerformanceGuideFacts(self,'last cycle result');
-    expect(current.some(f=>f.id.startsWith('current:'))).toBe(true);expect(current.some(f=>f.id===`history:${reviewId}`)).toBe(false);
+    expect(JSON.stringify(current)).not.toContain('released performance band');
     await perf.closeCycle(a,{cycleId});
-    const closed=await perf.getPerformanceGuideFacts(self,'last cycle result');expect(closed.some(f=>f.id.startsWith('current:'))).toBe(false);expect(closed.find(f=>f.id===`history:${reviewId}`)?.text).toContain('released performance band ME');
+    const closed=await perf.getPerformanceGuideFacts(self,'last cycle result');expect(JSON.stringify(closed)).not.toContain('released performance band');
   });
   it('Performance guide counts answered questions without storing their text or conversation',async()=>{
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
@@ -211,20 +211,21 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const rows=await owner.db.select().from(schema.assessmentGuideUse);expect(rows).toHaveLength(6);expect(rows.every(row=>row.status==='answered'&&row.question===null)).toBe(true);
     expect(JSON.stringify(rows)).not.toMatch(/PRIVATE_QUESTION|PRIVATE_HISTORY/);expect(JSON.stringify(vi.mocked(generateDraft).mock.calls)).not.toContain('PRIVATE_HISTORY');
   });
-  it('Performance guide counts anonymous local unanswered questions without storing text and retains safe CSV formatting',async()=>{
-    await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
-    vi.mocked(generateDraft).mockResolvedValue('{"items":[],"unanswered":true}');
+  it('Performance guide keeps an unanswered question for the super admin only, without who asked, for 90 days',async()=>{
     expect(await perf.askPerformanceGuide(self,'=UNANSWERED_QUESTION')).toMatchObject({mode:'search',unanswered:true});expect(generateDraft).not.toHaveBeenCalled();
-    const report=await perf.getPerformanceGuideReport(a);expect(report.week).toEqual({answered:0,unanswered:1,declined:0,people:1});
-    expect(report.rows).toHaveLength(1);expect(report.rows[0].question).toBe('');expect(Object.keys(report.rows[0]).sort()).toEqual(['at','businessGroup','company','department','question']);
+    const [login]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:randomUUID()}).returning();
+    await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:login.id,role:'super_admin'});
+    const boss:SessionContext={...a,userId:login.id,personId:null,roles:['super_admin'],grants:[{role:'super_admin',companyId:null}]};
+    const report=await perf.getPerformanceGuideReport(boss);expect(report.week).toEqual({answered:0,unanswered:1,declined:0,people:1});
+    expect(report.rows.map(r=>r.question)).toEqual(['=UNANSWERED_QUESTION']);expect(Object.keys(report.rows[0]).sort()).toEqual(['at','businessGroup','company','department','question']);
     expect(JSON.stringify(report)).not.toContain(self.userId);expect(JSON.stringify(report)).not.toContain('Assessment subject');
-    expect(await perf.exportPerformanceGuideReport(a)).not.toContain('UNANSWERED_QUESTION');expect(toCsv([['=UNANSWERED_QUESTION']])).toContain("'=UNANSWERED_QUESTION");expect((await owner.db.select().from(schema.assessmentGuideUse))[0].question).toBe('');
-    const other=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Unrelated company'}).returning();
-    const [scopedAccount]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:randomUUID()}).returning();const scopedUser=scopedAccount.id;
-    await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:scopedUser,role:'hr_admin',companyId:other[0].id});
-    const scoped={...a,userId:scopedUser,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:other[0].id}]};
-    expect((await perf.getPerformanceGuideReport(scoped)).rows).toEqual([]);
-    expect((await perf.getPerformanceGuideReport(scoped,{companyId:b.companyId})).week.people).toBe(0);
+    expect((await perf.getPerformanceGuideReport(boss,{department:'No such department'})).rows).toEqual([]);
+    expect((await perf.exportPerformanceGuideReport(boss)).ext).toBe('xlsx');
+    expect((await owner.db.select().from(schema.onehrYeActivityLog)).map(r=>r.action).sort()).toEqual(['ask_log_view','ask_log_view','export']);
+    await expect(perf.getPerformanceGuideReport(a)).rejects.toThrow();await expect(perf.exportPerformanceGuideReport(a)).rejects.toThrow();
+    await expect(withTenant(self,tx=>tx.select({question:schema.assessmentGuideUse.question}).from(schema.assessmentGuideUse))).rejects.toThrow();
+    await owner.db.update(schema.assessmentGuideUse).set({createdAt:new Date(Date.now()-91*86400000)});
+    expect((await perf.getPerformanceGuideReport(boss)).rows).toEqual([]);
   });
   it('Performance guide drops invalid model claims and rechecks a changed AI configuration',async()=>{
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
@@ -234,18 +235,18 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await perf.askPerformanceGuide(self,'my review')).mode).toBe('search');expect(generateDraft).toHaveBeenCalledTimes(2);
     expect((await owner.db.select().from(schema.assessmentGuideUse)).every(r=>r.status==='search'&&r.question===null)).toBe(true);
   });
-  it('Performance guide discards a colleague task when reviewer access changes during the provider call',async()=>{
-    const before=await perf.getPerformanceGuideFacts(mgr,'my current tasks');const task=before.find(f=>f.id.startsWith(`task:${reviewId}.`));expect(task).toBeTruthy();
-    const targetIndex=privatePerformanceGuideContext('my current tasks',before,'status').findIndex(fact=>fact.id===task!.id);expect(targetIndex).toBeGreaterThanOrEqual(0);
+  it('Performance guide discards a team count when reviewer access changes during the provider call',async()=>{
+    const before=await perf.getPerformanceGuideFacts(mgr,'my current tasks');const summary=before.find(f=>f.id.startsWith('summary:'));expect(summary).toBeTruthy();
+    const targetIndex=privatePerformanceGuideContext('my current tasks',before,'status').findIndex(fact=>fact.id===summary!.id);expect(targetIndex).toBeGreaterThanOrEqual(0);
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockImplementationOnce(async()=>{await owner.db.update(schema.performanceReview).set({reviewerEmploymentId:peers[0].employmentId}).where(eq(schema.performanceReview.id,reviewId));return JSON.stringify({items:[targetIndex],unanswered:false});});
-    const reply=await perf.askPerformanceGuide(mgr,'my current tasks');expect(generateDraft).toHaveBeenCalledOnce();expect(reply.mode).toBe('search');expect(reply.facts.some(f=>f.id===task!.id)).toBe(false);
+    const reply=await perf.askPerformanceGuide(mgr,'my current tasks');expect(generateDraft).toHaveBeenCalledOnce();expect(reply.mode).toBe('search');expect(reply.facts.some(f=>f.text===summary!.text)).toBe(false);
   });
   it('Performance guide remains useful during provider failures and has no fixed daily allowance',async()=>{
     expect((await perf.askPerformanceGuide(self,'my review')).mode).toBe('search');expect(generateDraft).not.toHaveBeenCalled();
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);vi.mocked(generateDraft).mockRejectedValue(new Error('provider unavailable'));
     expect((await perf.askPerformanceGuide(self,'my review')).mode).toBe('search');expect(generateDraft).toHaveBeenCalledOnce();
-    await expect(withTenant(mgr,tx=>tx.select().from(schema.assessmentGuideUse))).resolves.toEqual([]);
+    await expect(withTenant(mgr,tx=>tx.select({id:schema.assessmentGuideUse.id}).from(schema.assessmentGuideUse))).resolves.toEqual([]);
   });
   it('preserves six independent default-off assistance controls with central group-wide authorization',async()=>{
     const groupAdmin={...a,grants:[{role:'hr_admin',companyId:null}]};

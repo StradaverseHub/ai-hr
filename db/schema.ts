@@ -12769,7 +12769,8 @@ export const assessmentCareerProfile = pgTable('performance_assessment_career_pr
  revision:integer('revision').notNull().default(1),updatedAt:timestamp('updated_at',{withTimezone:true}).notNull().defaultNow(),
 });
 
-// Operational counts only. Answered questions and conversations are never persisted here.
+// Outcome counts, and the text of unanswered questions only, readable through app.assessment_guide_report alone (18800).
+// Answered and declined questions and conversations are never persisted here.
 export const assessmentGuideUse = pgTable('performance_assessment_guide_use', {
  id:id(),tenantId:tenantId(),actorUserId:uuid('actor_user_id').notNull().references(()=>appUser.id),
  status:text('status').notNull().default('reserved'),question:text('question'),createdAt:createdAt(),

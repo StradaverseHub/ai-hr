@@ -7,8 +7,10 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PerformanceGuide } from '@/app/performance/workspace/performance-guide';
 import type { HomeRow, PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
 import { cn } from '@/lib/utils';
+import { ownStepNote } from '@/packs/performance/onehr/performance-home-lead';
 
 const CARD = 'flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4 monolith:border-hairline';
 const TITLE = 'text-[0.98rem] font-semibold text-foreground';
@@ -26,11 +28,8 @@ export async function DashboardAgent({ view }: { view: PerformanceHomeView }) {
   const t = await getTranslations('performanceDashboard.agent');
   const day = await dayFormat();
   const hi = view.firstName ? t('hi', { name: view.firstName.replace(/\.+$/, '') }) : t('hiPlain');
-  const own = view.next?.primary?.kind === 'own' ? view.next.primary.next : null;
-  const noun = own?.kind === 'kpiSetting' ? 'kpiSetting' : 'checkIn';
-  const note = own
-    ? own.dueOn ? t(`closes.${noun}`, { date: day(own.dueOn) }) : t(`open.${noun}`)
-    : view.next?.primary || !(view.rail ?? view.past) ? null : t('nothing', { cycle: (view.rail ?? view.past)!.cycleName });
+  const note = ownStepNote(view, t as unknown as Parameters<typeof ownStepNote>[1], day)
+    ?? (view.next?.primary || !(view.rail ?? view.past) ? null : t('nothing', { cycle: (view.rail ?? view.past)!.cycleName }));
   return (
     <aside data-dashboard-agent className={cn(CARD, 'self-start lg:self-stretch')}>
       <div className="flex items-center gap-2.5">
@@ -42,6 +41,7 @@ export async function DashboardAgent({ view }: { view: PerformanceHomeView }) {
       </div>
       <p data-agent-lead className="rounded-xl bg-muted px-3 py-2 text-sm">{note ? `${hi} ${note}` : hi}</p>
       <p className={cn(SIDE, 'mt-auto')}>{t('foot')}</p>
+      <div className="flex justify-end"><PerformanceGuide /></div>
     </aside>
   );
 }

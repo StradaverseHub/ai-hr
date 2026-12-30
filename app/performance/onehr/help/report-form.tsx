@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 
 // Fields are held here so a refusal never loses what the person typed.
 export function ReportForm({
@@ -14,6 +15,7 @@ export function ReportForm({
   companies: readonly { id: string; name: string }[];
   maxText: number;
 }) {
+  const t = useTranslations('onehr.help');
   const [picked, setPicked] = useState('');
   const [detail, setDetail] = useState('');
   const [company, setCompany] = useState(companies.length === 1 ? companies[0]!.id : '');
@@ -43,7 +45,7 @@ export function ReportForm({
       }}
     >
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">What&apos;s it about?</legend>
+        <legend className="text-sm font-medium">{t('about')}</legend>
         {about.map((a) => (
           <label key={a.key} className="flex items-center gap-2 text-sm">
             <input type="radio" name="about" value={a.key} checked={picked === a.key} onChange={() => setPicked(a.key)} />
@@ -52,20 +54,18 @@ export function ReportForm({
         ))}
       </fieldset>
       <label className="block space-y-1 text-sm font-medium">
-        What happened?
+        {t('detail')}
         <textarea className={field} rows={4} value={detail} onChange={(e) => setDetail(e.target.value)} />
         <span className="flex justify-between gap-4 text-xs font-normal text-muted-foreground">
-          <span>What were you trying to do, and what happened instead?</span>
-          <span>
-            {[...detail].length} / {maxText}
-          </span>
+          <span>{t('detailHint')}</span>
+          <span>{t('count', { count: [...detail].length, max: maxText })}</span>
         </span>
       </label>
       {companies.length > 1 ? (
         <label className="block space-y-1 text-sm font-medium">
-          Company
+          {t('company')}
           <select className={field} value={company} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">Choose</option>
+            <option value="">{t('choose')}</option>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -75,15 +75,15 @@ export function ReportForm({
         </label>
       ) : null}
       <label className="block space-y-1 text-sm font-medium">
-        A screenshot <span className="font-normal text-muted-foreground">(optional)</span>
+        {t('shot')} <span className="font-normal text-muted-foreground">{t('optional')}</span>
         <input className={field} type="file" accept="image/png,image/jpeg" onChange={(e) => setShot(e.target.files?.[0] ?? null)} />
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={addBrowser} onChange={(e) => setAddBrowser(e.target.checked)} />
-        Add your browser and system for Group People. Never your results or remarks.
+        {t('addBrowser')}
       </label>
       <p className="text-xs text-muted-foreground">
-        Group People sees your report with your name, to sort it out. You get a reference now and their reply when it&apos;s done.
+        {t('seen')}
       </p>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -92,7 +92,7 @@ export function ReportForm({
       ) : null}
       <div className="flex justify-end">
         <button type="submit" disabled={busy} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          {busy ? 'Sending' : 'Send'}
+          {busy ? t('sending') : t('send')}
         </button>
       </div>
     </form>
