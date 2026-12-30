@@ -4,6 +4,8 @@ import Link from '@/components/intent-link';
 import { getSession } from '@/lib/session';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
 import { gradehAdminTab } from '@/packs/performance/onehr/gradeh-people-service';
+import { requireOnehrAdminAccess } from '@/lib/authz';
+import { canOpenLatePasses } from '@/packs/performance/onehr/late-pass-screen';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -30,6 +32,9 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   const current = adminSection(section), active = current?.tabs.find((x) => x.key === tab);
   if (!current || !active) throw Error(`Unknown admin tab ${section}/${tab}.`);
   const gradeh = current.tabs.some((x) => x.key === 'gradeh') ? await gradehAdminTab(await getSession()) : null;
+  // The Late passes tab shows only to a role with a tick that opens it.
+  const hideLate = current.tabs.some((x) => x.key === 'latePasses') && !await canOpenLatePasses(await requireOnehrAdminAccess());
+  const tabs = current.tabs.filter((x) => !(hideLate && x.key === 'latePasses') && (x.key !== 'gradeh' || gradeh));
   const pages = visibleAdminPages(active), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
   return (
     <div data-performance-admin className="mx-auto w-full max-w-[1600px] gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -57,7 +62,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
             {cycleName && !state && <span className="text-sm text-muted-foreground">{cycleName}</span>}
           </div>
           <nav aria-label={title} className="flex gap-1 overflow-x-auto border-b border-border">
-            {current.tabs.filter((x) => x.key !== 'gradeh' || gradeh).map((x) => (
+            {tabs.map((x) => (
               <Link
                 key={x.key}
                 href={x.key === 'gradeh' && gradeh === 'people' ? '/performance/gradeh' : adminPageHref(cycleId, current.key, x.key)}

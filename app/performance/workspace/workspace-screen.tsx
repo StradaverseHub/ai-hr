@@ -16,7 +16,7 @@ import { AssessmentCalibrationView } from '../onehr/calibration-view';
 import { ReviewConversation } from './review-conversation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { scopedSession } from '@/lib/scope';
 import { workspaceTabItems, type WorkspaceTabScope } from '@/packs/performance/onehr/tab-route-model';
 import { hasDepartmentView, performanceWorkspace, getAssessmentPersonalRecord, getOnehrReview, getOnehrFeedback, getOnehrCalibration, getReviewConversation, getFeedbackConversation, getCalibrationConversation, type ConversationStage, type PerformanceWorkspaceItem } from '@/packs/performance/service';
@@ -60,6 +60,8 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  }
  const returnTo=href({},selected);
  const review=selected?.kind==='review'?await getOnehrReview(s,selected.id):null;
+ const openNote=review?.manager?review.managerOpen[module==='idp'?'idp_review':module==='tm'?'tc_approve':selected?.stage==='setting'?'':'pm_approve']:undefined;
+ const openWhen=openNote?new Intl.DateTimeFormat(await getLocale(),{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}):null;
  const calibration=selected?.kind==='calibration'?await getOnehrCalibration(s,selected.id,selected.axis??'both','roster'):null;
  const feedback=selected?.kind==='feedback'?await getOnehrFeedback(s,selected.id):null;
  if(selected?.kind==='review'&&!review)notFound();
@@ -114,6 +116,7 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
     <WorkspaceRail beside foot={recordTools} label={t('workspace.toDo')} count={navigation.length>0?navigatorItems.filter(n=>!n.done&&!['assessment-overall-remark','assessment-submit-results'].includes(n.id)).length:listGroups(cards).turn.length}>{rail}</WorkspaceRail>
     <main className="min-w-0 rounded-lg border border-border bg-card lg:overflow-hidden">
      <h2 className="sr-only">{selected?.title}</h2>
+     {openNote&&openWhen&&<p role="status" className="border-b border-border bg-muted px-4 py-2 text-sm">{t('workspace.managerOpen',{until:openWhen.format(new Date(openNote.until)),closed:openWhen.format(new Date(openNote.closedAt))})}</p>}
      {conversation&&(review||feedback||calibration)?<ReviewConversation key={`${s.tenantId}.${s.userId}.${feedback?.requestId??review?.reviewId??calibration?.session.id}.${conversationStage}.${selected?.axis??''}`} reviewId={feedback?.reviewId??review?.reviewId??calibration!.session.id} contextId={feedback?.requestId??calibration?.session.id} axis={selected?.axis} stage={conversationStage} initial={conversation} aiEnabled={conversationAiEnabled} labels={conversationLabels}>{greeted}</ReviewConversation>:greeted}
     </main>
    </div>}
