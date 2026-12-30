@@ -34817,6 +34817,41 @@
       "closed": "இந்தச் சுழற்சி காப்பகப்படுத்தப்பட்டுள்ளது, எனவே விதிகளைப் படிக்க மட்டுமே முடியும்.",
       "follow": "இயல்புநிலையைப் பின்பற்று",
       "followConfirm": "இந்தச் சுழற்சியின் சொந்த விதிகள் அழிக்கப்பட்டு, இயல்புநிலை பின்பற்றப்படும்."
+    },
+    "joiners": {
+      "title": "New joiners",
+      "intro": "People who joined or were confirmed lately, and what OneHR still needs for each.",
+      "back": "People",
+      "search": "Search",
+      "empty": "Nobody to show.",
+      "joined": "Joined {date}",
+      "confirms": "Confirms {date}",
+      "confirmed": "Confirmed {date}",
+      "notConfirmed": "Not confirmed",
+      "notTaking": "Not taking part: {why}",
+      "ready": "Ready",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "tab": {
+        "taking": "Taking part",
+        "out": "Not taking part",
+        "all": "All",
+        "noLm": "No line manager",
+        "noHod": "No HOD",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      },
+      "gap": {
+        "noLm": "No line manager",
+        "noHod": "No HOD",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      }
     }
   },
   "performanceCore": {

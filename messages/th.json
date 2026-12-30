@@ -34817,6 +34817,41 @@
       "closed": "รอบนี้ถูกเก็บถาวรแล้ว จึงอ่านกฎได้อย่างเดียว",
       "follow": "ใช้ค่าเริ่มต้น",
       "followConfirm": "กฎของรอบนี้จะถูกล้างและใช้ค่าเริ่มต้น"
+    },
+    "joiners": {
+      "title": "New joiners",
+      "intro": "People who joined or were confirmed lately, and what OneHR still needs for each.",
+      "back": "People",
+      "search": "Search",
+      "empty": "Nobody to show.",
+      "joined": "Joined {date}",
+      "confirms": "Confirms {date}",
+      "confirmed": "Confirmed {date}",
+      "notConfirmed": "Not confirmed",
+      "notTaking": "Not taking part: {why}",
+      "ready": "Ready",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "tab": {
+        "taking": "Taking part",
+        "out": "Not taking part",
+        "all": "All",
+        "noLm": "No line manager",
+        "noHod": "No HOD",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      },
+      "gap": {
+        "noLm": "No line manager",
+        "noHod": "No HOD",
+        "noJob": "No job",
+        "noKpi": "No KPIs",
+        "noCompetency": "No competencies",
+        "noPanel": "Panel short"
+      }
     }
   },
   "performanceCore": {
