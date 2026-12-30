@@ -59829,6 +59829,18 @@
       "share": "{count} · {share}%",
       "groupFigure": "{count} of {people} people · {rate} per 100",
       "unmatched": "{count, plural, one {# ticket has} other {# tickets have}} no business group."
+    },
+    "onehrAssign": {
+      "title": "Assign to",
+      "label": "Assignee",
+      "none": "Nobody",
+      "button": "Assign",
+      "confirmTitle": "Assign ticket {ticketNo}?",
+      "give": "{name} will be given ticket {ticketNo}.",
+      "take": "Ticket {ticketNo} will no longer be assigned to anyone.",
+      "own": "raised this ticket",
+      "manager": "the writer's line manager",
+      "hod": "the writer's HOD"
     }
   },
   "overtimeRulesSwitch": {

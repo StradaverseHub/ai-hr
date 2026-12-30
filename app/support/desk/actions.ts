@@ -13,7 +13,7 @@ import type { SessionContext } from '@/db/client';
 import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { ModuleNotEnabledError } from '@/core/entitlements';
 import {
-  SupportTicketError, closeOnehrTicket, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage,
+  SupportTicketError, assignOnehrTicket, closeOnehrTicket, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage,
   reopenOnehrTicket, resolveSupportTicket,
   updateSupportTicketAsDesk,
 } from '@/packs/support-tickets/service';
@@ -83,6 +83,12 @@ export async function deskCloseOrReopenSupportTicketAction(data: FormData): Prom
 export async function onehrCloseTicketAction(data: FormData): Promise<ActionNavigation> {
   return deskSave(data, 'toast.closed', (s, _companies, ticketId) => closeOnehrTicket(s, {
     ticketId, updatedAt: text(data, 'updatedAt'), done: text(data, 'done'), reply: text(data, 'reply'),
+  }));
+}
+
+export async function onehrAssignTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.saved', (s, _companies, ticketId) => assignOnehrTicket(s, {
+    ticketId, updatedAt: text(data, 'updatedAt'), assigneeUserId: text(data, 'assigneeUserId'),
   }));
 }
 

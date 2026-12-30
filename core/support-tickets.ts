@@ -586,6 +586,33 @@ export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: s
   });
 }
 
+export type OnehrTicketAssignee = { userId: string; name: string; refused: 'own' | 'manager' | 'hod' | null; current: boolean };
+
+/** Who an OneHR ticket may be given to (19406): the super administrator's list, empty for anyone else. */
+async function onehrAssigneesTx(tx: Tx, ticketId: string): Promise<OnehrTicketAssignee[]> {
+  return [...await tx.execute<OnehrTicketAssignee>(sql`select user_id as "userId", name, refused, current
+    from app.onehr_ticket_assignees(${ticketId}::uuid)`)];
+}
+
+/** Give an open OneHR ticket to someone who may already act on it, or take it back. The database holds who and to whom. */
+export async function assignOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; assigneeUserId: string }): Promise<void> {
+  gate(ctx);
+  await withTenant(ctx, async (tx) => {
+    try {
+      const head = await onehrHeadTx(tx, input);
+      if (head.status === 'closed') throw new SupportTicketError('status');
+      const choices = await onehrAssigneesTx(tx, head.id);
+      const next = input.assigneeUserId === 'none' ? null : input.assigneeUserId;
+      if (next !== null && !choices.some((c) => c.userId === next && !c.refused && !c.current)) throw new SupportTicketError('assignee');
+      const status = next && (head.status === 'new' || head.status === 'open') ? 'in_progress' : head.status;
+      await guardedWriteTx(tx, sql`update support_ticket set assignee_user_id = ${next}::uuid, status = ${status} where id = ${head.id}::uuid`);
+      await historyTx(tx, ctx, head, 'assigned', 'desk', { detail: { assignee: next } });
+      if (status !== head.status) await historyTx(tx, ctx, head, 'status_changed', 'all', { from: head.status, to: status });
+      await domainEventTx(tx, ctx, head, 'support-ticket.updated', { status, assigneeUserId: next });
+    } catch (error) { translateDbError(error, 'status'); }
+  });
+}
+
 /** Reopen a closed OneHR ticket. As in OneHR, the reply and who closed it are cleared, what was done stays, and nobody is told. */
 export async function reopenOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string }): Promise<void> {
   gate(ctx);
@@ -921,8 +948,8 @@ export async function supportTicketCompanyChoices(ctx: SessionContext, companyId
 export async function readSupportTicketForDesk(ctx: SessionContext, deskCompanyIds: SupportDeskScope, ticketId: string) {
   const ticket = await readSupportTicket(ctx, ticketId, { view: 'desk', deskCompanyIds });
   if (!ticket) return null;
-  const { assignees, canAct } = await withTenant(ctx, async (tx) => ticket.onehr
-    ? { assignees: [], canAct: (await tx.execute<{ ok: boolean }>(sql`select ${ticket.id}::uuid = any(app.onehr_ticket_ids(true)) as ok`))[0]?.ok === true }
-    : { assignees: await supportTicketAssigneeChoicesTx(tx, ticket.id), canAct: true }, { readOnlySnapshot: true });
-  return { ticket, assignees, canAct, feedbackOpen: !ticket.onehr && supportTicketFeedbackOpen(ctx) };
+  const { assignees, onehrAssignees, canAct } = await withTenant(ctx, async (tx) => ticket.onehr
+    ? { assignees: [], onehrAssignees: await onehrAssigneesTx(tx, ticket.id), canAct: (await tx.execute<{ ok: boolean }>(sql`select ${ticket.id}::uuid = any(app.onehr_ticket_ids(true)) as ok`))[0]?.ok === true }
+    : { assignees: await supportTicketAssigneeChoicesTx(tx, ticket.id), onehrAssignees: [], canAct: true }, { readOnlySnapshot: true });
+  return { ticket, assignees, onehrAssignees, canAct, feedbackOpen: !ticket.onehr && supportTicketFeedbackOpen(ctx) };
 }
