@@ -81,6 +81,7 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
   const shutDates = shut ? rail?.parts?.[shut.key] : undefined;
 
   const partDate = (p: HomePartDates | undefined) => {
+    if (p && p.openUntil !== undefined) return p.openUntil ? <span data-part-date="until" className="block text-muted-foreground">{t('dates.until', { date: day(p.openUntil) })}</span> : null;
     const [word, on] = p?.state === 'before' ? ['opens', p.opensOn] as const : p?.state === 'closed' ? ['closed', p.closesOn] as const : ['closes', p?.closesOn] as const;
     return on ? <span data-part-date={word} className="block text-muted-foreground">{t(`dates.${word}`, { date: day(on) })}</span> : null;
   };

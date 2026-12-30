@@ -59098,6 +59098,7 @@
       "nothingLine": "Nothing in the {cycle} is waiting on you. If a colleague asks for your 360 feedback, or your team needs you, it shows here.",
       "checkIns": "Check-ins",
       "dates": {
+        "until": "Open for you until {date}",
         "opens": "Opens {date}",
         "closes": "Closes {date}",
         "closed": "Closed {date}"
