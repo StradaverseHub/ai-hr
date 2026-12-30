@@ -33815,6 +33815,14 @@
       "days": "Days (1 to 14, for a step that has closed)",
       "end": "End pass",
       "endConfirm": "End the late pass for {name}'s {part}?",
+      "lmOf": "LM of {count}",
+      "teamTitle": "{name}'s direct reports",
+      "teamConfirm": "Reopen or give more time on {parts} for {count} people?",
+      "state_reopen": "Submitted",
+      "state_time": "Closed",
+      "state_none": "Open",
+      "released": "Results out",
+      "notTakingPart": "Not taking part",
       "openList": "Open late passes",
       "none": "No late passes are open."
     }

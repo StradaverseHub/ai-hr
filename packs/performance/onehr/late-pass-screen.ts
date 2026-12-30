@@ -17,7 +17,7 @@ export interface LateScreen {
 export function canOpenLatePasses(ctx: SessionContext): Promise<boolean> {
   return withPerformanceTenant(ctx, async (tx) => {
     const access = await loadAccess(tx, ctx);
-    return access.admin('cycle.late_pass') || Object.values(REOPEN_TICK).some((tick) => access.admin(tick));
+    return access.admin('cycle.late_pass') || access.admin('cycle.team_reopen') || Object.values(REOPEN_TICK).some((tick) => access.admin(tick));
   });
 }
 
@@ -27,8 +27,9 @@ export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date(
     const access = await loadAccess(tx, ctx);
     const reopenKeys = (Object.keys(REOPEN_TICK) as ReopenPart[]).filter((k) => k !== 'f360' && access.admin(REOPEN_TICK[k]));
     const late = access.admin('cycle.late_pass');
-    if (!late && !reopenKeys.length) return null;
-    const ticks = [...(late ? ['cycle.late_pass' as const] : []), ...reopenKeys.map((k) => REOPEN_TICK[k])];
+    const team = access.admin('cycle.team_reopen');
+    if (!late && !team && !reopenKeys.length) return null;
+    const ticks = [...(late ? ['cycle.late_pass' as const] : []), ...(team ? ['cycle.team_reopen' as const] : []), ...reopenKeys.map((k) => REOPEN_TICK[k])];
     const ids = await tx.execute<{ id: string }>(sql`select id from employment where tenant_id = ${ctx.tenantId}::uuid`);
     const people = [...ids].filter((r) => access.isSuper || access.adminFor(r.id, ticks)).flatMap((r) => {
       const p = access.link.person(r.id);

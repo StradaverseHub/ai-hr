@@ -4,14 +4,17 @@ import { isOnehrOnlyPerformanceAdmin, requireOnehrAdminAccess } from '@/lib/auth
 import { getOnehrCycle, isOnehrAdminCycle } from '@/packs/performance/service';
 import { Button, Card, ErrorBanner, Field, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
+import { teamPlan, TEAM_PARTS, PART_NAME } from '@/packs/performance/onehr/late-pass-service';
 import { lateScreen } from '@/packs/performance/onehr/late-pass-screen';
 import { PerformanceAdminShell } from '../../onehr/admin-shell';
 import { endLatePassAction } from '../../onehr/late-pass-actions';
 import { LatePassBoxes } from '../../onehr/late-pass-boxes';
+import { LatePassTeam } from '../../onehr/late-pass-team';
+import Link from 'next/link';
 
 const when = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short', hour12: false }).format(d);
 
-export default async function LatePassesPage({ params, searchParams }: { params: Promise<{ cycleId: string }>; searchParams: Promise<{ person?: string; error?: string }> }) {
+export default async function LatePassesPage({ params, searchParams }: { params: Promise<{ cycleId: string }>; searchParams: Promise<{ person?: string; team?: string; error?: string }> }) {
   const s = await requireOnehrAdminAccess(), { cycleId } = await params, q = await searchParams;
   if (isOnehrOnlyPerformanceAdmin(s) && !await isOnehrAdminCycle(s, cycleId)) notFound();
   const v = await getOnehrCycle(s, cycleId);
@@ -19,6 +22,7 @@ export default async function LatePassesPage({ params, searchParams }: { params:
   const [screen, t] = await Promise.all([lateScreen(s, cycleId), getTranslations('onehr.latePass')]);
   if (!screen) notFound();
   const person = screen.people.find((p) => p.id === q.person);
+  const team = person ? await teamPlan(s, cycleId, person.id) : null;
   return (
     <PerformanceAdminShell cycleId={cycleId} cycleName={v.cycle.name} section="cycle" tab="latePasses" page="latePasses">
       <div className="max-w-5xl space-y-6">
@@ -36,7 +40,14 @@ export default async function LatePassesPage({ params, searchParams }: { params:
             <Button type="submit" variant="outline">{t('open')}</Button>
           </form>
         </Card>
-        {person && <LatePassBoxes key={person.id} cycleId={cycleId} person={person} lateParts={screen.lateParts} reopenParts={screen.reopenParts} />}
+        {person && team && (
+          <div className="flex justify-end">
+            <Link href={`?person=${person.id}${q.team ? '' : '&team=1'}`} aria-current={q.team ? 'true' : undefined}
+              className="whitespace-nowrap rounded-full border border-border px-3 py-1 text-sm">{t('lmOf', { count: team.people.length })}</Link>
+          </div>
+        )}
+        {team && q.team && <LatePassTeam key={team.manager.id} cycleId={cycleId} plan={team} parts={TEAM_PARTS.map((key) => ({ key, name: PART_NAME[key] }))} />}
+        {person && !!(screen.lateParts.length || screen.reopenParts.length) && <LatePassBoxes key={person.id} cycleId={cycleId} person={person} lateParts={screen.lateParts} reopenParts={screen.reopenParts} />}
         {!!screen.lateParts.length && (
           <Card className="overflow-x-auto p-5">
             <h2 className="mb-3 font-semibold">{t('openList')}</h2>

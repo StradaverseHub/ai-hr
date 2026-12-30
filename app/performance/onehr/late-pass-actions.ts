@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireOnehrAdminAccess } from '@/lib/authz';
-import { endLatePass, openAgain, type LatePart, type OpeningResult } from '@/packs/performance/onehr/late-pass-service';
+import { endLatePass, openAgain, teamOpenAgain, type LatePart, type OpeningResult } from '@/packs/performance/onehr/late-pass-service';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 /** A date-and-time field is Kuala Lumpur time. */
@@ -23,6 +23,20 @@ export async function openAgainAction(form: FormData) {
     cycleId: text(form, 'cycleId'), personId: text(form, 'personId'), parts: form.getAll('part').map(String) as LatePart[],
     days: days ? Number(days) : null, managerUntil: managerUntil ? myt(managerUntil) : undefined, reason: text(form, 'reason'),
   }));
+}
+
+export async function teamOpenAgainAction(form: FormData) {
+  const session = await requireOnehrAdminAccess();
+  const days = text(form, 'days'), managerId = text(form, 'managerId');
+  const result = await teamOpenAgain(session, {
+    cycleId: text(form, 'cycleId'), managerId, personIds: form.getAll('person').map(String), parts: form.getAll('part').map(String),
+    days: days ? Number(days) : null, reason: text(form, 'reason'),
+  });
+  const path = `/performance/${text(form, 'cycleId')}/late-passes`;
+  const query = new URLSearchParams({ person: managerId, team: '1' });
+  if (!result.ok) query.set('error', result.refusal);
+  else revalidatePath(path);
+  redirect(`${path}?${query}`);
 }
 
 export async function endLatePassAction(form: FormData) {
