@@ -34,7 +34,7 @@ export async function loadBuPanels(tx: Tx, tenantId: string, cycleId: number, su
   const PN = y.onehrYeCalibBuPanel, W = y.onehrYeCalibBuPanelWeight, BS = y.onehrYeBuceoSeat, PG = y.onehrYePmGroup;
   const S = y.onehrYeCalibSession, A = y.onehrYeCalibAdjustment;
 
-  // Named columns: the calculation's login (migration 11030) may not read a person's email or Employee ID.
+  // Named columns: the calculation's login (migration 12030) may not read a person's email or Employee ID.
   const people = await tx.select({ id: P.id, role: P.role, fullName: P.fullName, company: P.company, businessGroup: P.businessGroup,
     department: P.department, bgceoBg: P.bgceoBg, buceoCompany: P.buceoCompany, leftAt: P.leftAt, jobTitle: P.jobTitle, hodId: P.hodId }).from(P).where(eq(P.tenantId, tenantId));
   const cycles = await tx.select().from(C).where(eq(C.tenantId, tenantId));

@@ -1,7 +1,7 @@
 /** The Year-End calculation's own database login (OneHR slice 8d), as db/platform.ts holds the control plane's.
  *
  * Correcting a released result reads 360 answers and unreleased bands that the person whose click caused it may not see. So that work runs as
- * `ai_hr_ye_calc`: no BYPASSRLS, tenant-bound policies, and only the grants app.onehr_ye_calc_attach() (migration 11030) gives.
+ * `ai_hr_ye_calc`: no BYPASSRLS, tenant-bound policies, and only the grants app.onehr_ye_calc_attach() (migration 12030) gives.
  * No fallback: without its own login the queue waits and says so. Borrowing the app's login would read nothing; the owner's or the
  * platform's would hold far more than this needs. */
 import { createDb } from './client';

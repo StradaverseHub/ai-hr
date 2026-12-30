@@ -1,6 +1,6 @@
 -- PostgreSQL 16. Installation DBA only, with psql, on the application database, for a new or an existing installation.
 -- Creates ai_hr_ye_calc, the login that corrects released Year-End results, and gives it what app.onehr_ye_calc_attach() lists.
--- Run it after migration 11030, and only when Year-End is switched on: until then the queue has no reader. ai_hr_owner has no CREATEROLE, so a
+-- Run it after migration 12030, and only when Year-End is switched on: until then the queue has no reader. ai_hr_owner has no CREATEROLE, so a
 -- migration can't make the login. Safe to run twice: an existing role keeps its password.
 -- The password comes from AIHR_BOOTSTRAP_YE_CALC_PW in this process's environment, never from a file or an argument; clear it afterwards.
 -- The app reads the same login from YEAREND_CALC_DATABASE_URL.
@@ -41,7 +41,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = 'ai_hr_ye_calc'::regrole OR roleid = 'ai_hr_ye_calc'::regrole)
   THEN RAISE EXCEPTION 'ai_hr_ye_calc must be a member of no role, and no role a member of it'; END IF;
   -- The grants and policies are the table owner's to give, so they are made as ai_hr_owner, not as this session.
-  IF to_regprocedure('app.onehr_ye_calc_attach()') IS NULL THEN RAISE EXCEPTION 'Run migration 11030 first'; END IF;
+  IF to_regprocedure('app.onehr_ye_calc_attach()') IS NULL THEN RAISE EXCEPTION 'Run migration 12030 first'; END IF;
 END $verify$;
 DO $attach$
 DECLARE o name := (SELECT r.rolname FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner WHERE p.oid = 'app.onehr_ye_calc_attach()'::regprocedure);

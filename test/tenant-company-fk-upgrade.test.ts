@@ -616,14 +616,14 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14270,version:'7',when:1795495010870,tag:'10870_leave_submission_approvers',breakpoints:true},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,version:'7',when:1795495010880,tag:'10880_leave_type_approval_workflow',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 11010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
- {idx:14410,version:'7',when:1795495011010,tag:'11010_onehr_yearend_release',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 11020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
- {idx:14420,version:'7',when:1795495011020,tag:'11020_onehr_yearend_inputs',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 11030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
- {idx:14430,version:'7',when:1795495011030,tag:'11030_onehr_yearend_repin_queue',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 11040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
- {idx:14440,version:'7',when:1795495011040,tag:'11040_onehr_yearend_released_talent',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2551,7 +2551,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10840 (board 40efe4ea): the people a leave request waits for or was decided by, for HR of the employee's company (PUBLIC
    // revoked, ai_hr_app executes; it checks the tenant, the caller's companies and the signed-in principal itself).
    {fn:'app.leave_request_approver_names(uuid[])',app:true},
-   // 11010 to 11040: Performance Year-End. The super admin test, the re-pin request and the released talent status are the application's; the
+   // 12010 to 12040: Performance Year-End. The super admin test, the re-pin request and the released talent status are the application's; the
    // seat readers and the calculation login's attach are their owner's alone.
    {fn:'app.onehr_ye_super()',app:true},
    {fn:'app.onehr_ye_me()',app:false},
@@ -3947,7 +3947,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'onehr_kpi_plan':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'onehr_kpi_correction':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'onehr_result_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
-   // 11010 to 11030: Performance Year-End. The inputs and the people are read only; the release writes its own rows; the queue is closed to the application.
+   // 12010 to 12030: Performance Year-End. The inputs and the people are read only; the release writes its own rows; the queue is closed to the application.
    'onehr_ye_person':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'onehr_ye_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    'onehr_ye_user_role':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
@@ -4096,7 +4096,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10710 (PR 718): what a super admin's correction may change.
    ...['csf_label','description','kpi_name','method','mid_year_target','position','unit','updated_at','weight','year_end_target'].map(col=>({rel:'onehr_kpi_line',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['education_10','experience_70','exposure_20','updated_at'].map(col=>({rel:'onehr_kpi_plan',col,acl:'{ai_hr_app=w/OWNER}'})),
-   // 11010 (Performance Year-End): a release stamps when a rating record's organisation was frozen.
+   // 12010 (Performance Year-End): a release stamps when a rating record's organisation was frozen.
    {rel:'onehr_ye_rating_record',col:'org_frozen_at',acl:'{ai_hr_app=w/OWNER}'},
    // 10780 (board b0cdd1da): OT Claimable Condition. What the service changes on a template; never its place, its author or its tenant.
    ...['active','all_companies','code','company_ids','current_version_id','deleted_at','deleted_by','updated_at','updated_by'].map(col=>({rel:'overtime_claim_template',col,acl:'{ai_hr_app=w/OWNER}'})),
@@ -4523,7 +4523,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"onehr_kpi_correction",name:"onehr_kpi_correction_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())",check:null},
    {table:"onehr_kpi_correction",name:"onehr_kpi_correction_add",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector()) AND actor_user_id = (SELECT app.current_user_id())"},
    {table:"onehr_result_history",name:"onehr_result_history_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) OR employment_id = ANY ((SELECT app.onehr_core_partner_employment_ids())::uuid[]))",check:null},
-   // 11010 to 11030: Performance Year-End. An administrator with no company, or the tenant-wide super admin alone. The queue has no application policy.
+   // 12010 to 12030: Performance Year-End. An administrator with no company, or the tenant-wide super admin alone. The queue has no application policy.
    {table:"onehr_ye_person",name:"onehr_ye_person_admin",cmd:"ALL",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))"},
    {table:"onehr_ye_cycle",name:"onehr_ye_cycle_admin",cmd:"ALL",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))"},
    {table:"onehr_ye_user_role",name:"onehr_ye_user_role_admin",cmd:"ALL",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_admin(NULL::uuid))"},

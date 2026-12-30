@@ -2,7 +2,7 @@
 // and the three reads `releaseEmailWho` makes). Contracts: the interfaces' own comments. Every read is batched; no query per person: the reads the
 // services make one person at a time (pin, anyPin, orgNow, recordExists) are answered from maps loaded once per store (= per transaction) and kept
 // right after the store's own writes. That is safe because every writer of pins and releases holds `lockYearendReleaseWrites`.
-// Tables: migration 11010. Every statement names the tenant; RLS is the wall behind it.
+// Tables: migration 12010. Every statement names the tenant; RLS is the wall behind it.
 // The caller owns the transaction: nothing here commits.
 import { and, asc, eq, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';

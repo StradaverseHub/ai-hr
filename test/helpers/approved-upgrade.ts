@@ -899,14 +899,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14270,when:1795495010870,tag:'10870_leave_submission_approvers'},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,when:1795495010880,tag:'10880_leave_type_approval_workflow'},
- // 29 Dec 2026 (Performance Year-End, 11010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
- {idx:14410,when:1795495011010,tag:'11010_onehr_yearend_release'},
- // 29 Dec 2026 (Performance Year-End, 11020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
- {idx:14420,when:1795495011020,tag:'11020_onehr_yearend_inputs'},
- // 29 Dec 2026 (Performance Year-End, 11030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
- {idx:14430,when:1795495011030,tag:'11030_onehr_yearend_repin_queue'},
- // 29 Dec 2026 (Performance Year-End, 11040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
- {idx:14440,when:1795495011040,tag:'11040_onehr_yearend_released_talent'},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,when:1795495012010,tag:'12010_onehr_yearend_release'},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,when:1795495012020,tag:'12020_onehr_yearend_inputs'},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,when:1795495012030,tag:'12030_onehr_yearend_repin_queue'},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,when:1795495012040,tag:'12040_onehr_yearend_released_talent'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1087,10 +1087,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
  '10880_leave_type_approval_workflow':'991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7',
- '11010_onehr_yearend_release':'286210e9921ae7d0cdb64825df3688fc6f028ae10ef14612a9143da5adcf9708',
- '11020_onehr_yearend_inputs':'10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7',
- '11030_onehr_yearend_repin_queue':'c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe',
- '11040_onehr_yearend_released_talent':'3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3',
+ '12010_onehr_yearend_release':'286210e9921ae7d0cdb64825df3688fc6f028ae10ef14612a9143da5adcf9708',
+ '12020_onehr_yearend_inputs':'10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7',
+ '12030_onehr_yearend_repin_queue':'c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe',
+ '12040_onehr_yearend_released_talent':'3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

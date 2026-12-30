@@ -1,12 +1,12 @@
 /**
- * ADR 0181 access-rule timing for migrations 11010, 11020 and 11030 (Performance Year-End), on the fictional 71-company / 1,000-employment
+ * ADR 0181 access-rule timing for migrations 12010, 12020 and 12030 (Performance Year-End), on the fictional 71-company / 1,000-employment
  * group fixture (buildScaleFixture), with one Year-End row or more for EVERY employment.
  *
  * They create new tables with new rules and change no existing table or rule, so there is no old text to time beside the new one. Two rules
  * exist: an administrator with no company (app.onehr_admin(NULL)), and the tenant-wide super admin (app.onehr_ye_super()). What is checked
  * is WHO gets the rows, that each read of the whole tenant stays inside its limit, and that the access answers are asked once per
- * statement, never per row. 11030's queue has no application policy at all: its one door, app.onehr_ye_repin_ask, is timed with
- * everyone in one call. Every measurement is one `POLICY_TIMING_11010 {json}` line. All names are invented.
+ * statement, never per row. 12030's queue has no application policy at all: its one door, app.onehr_ye_repin_ask, is timed with
+ * everyone in one call. Every measurement is one `POLICY_TIMING_12010 {json}` line. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -47,7 +47,7 @@ async function timed(label: string, ctx: SessionContext, statement: ReturnType<t
   const plan = read as unknown as { Plan: PlanNode; 'Execution Time': number; 'Planning Time': number };
   const nodes = walk(plan.Plan);
   const found = (nodes[0]['Actual Rows'] ?? 0) * (nodes[0]['Actual Loops'] ?? 1);
-  console.log('POLICY_TIMING_11010 ' + JSON.stringify({ label, rows: found, executionMs: plan['Execution Time'], planningMs: plan['Planning Time'] }));
+  console.log('POLICY_TIMING_12010 ' + JSON.stringify({ label, rows: found, executionMs: plan['Execution Time'], planningMs: plan['Planning Time'] }));
   expect(found, `${label}: rows`).toBe(rows);
   expect(plan['Execution Time'], `${label}: execution ms`).toBeLessThanOrEqual(limit);
   expect(plan['Planning Time'], `${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
@@ -82,7 +82,7 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(closeAll);
 
-describe('11010 and 11020: the Year-End rules at group scale', () => {
+describe('12010 and 12020: the Year-End rules at group scale', () => {
   it('gives the whole tenant to an administrator with no company, and what holds a result to the super admin alone', async () => {
     const seen: Record<string, number[]> = {};
     for (const [name, ctx] of Object.entries(sessions)) {
@@ -106,7 +106,7 @@ describe('11010 and 11020: the Year-End rules at group scale', () => {
   }, 300_000);
 });
 
-describe('11030: asking for a re-pin', () => {
+describe('12030: asking for a re-pin', () => {
   it('is closed to the application, and its one door stays inside its limit for everyone at once', async () => {
     await expect(withTenant(sessions.superAdmin, (tx) => tx.execute(sql`select * from onehr_ye_repin_queue`))).rejects.toThrow();
     await timed('ask superAdmin', sessions.superAdmin, sql`select app.onehr_ye_repin_ask(1, (select array_agg(id) from onehr_ye_person), 'pm_final_band', null, 1)`, 1, LIMITS.writeMs, false);

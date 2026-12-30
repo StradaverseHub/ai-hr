@@ -5,11 +5,11 @@ import * as y from '../../db/onehr-yearend-schema';
 import { createYearendReleaseStore, type YearendReleaseStore } from '../../packs/performance/onehr/yearend-release-store';
 import { adminCtx, createAppUser, owner, type Base } from '../harness';
 
-// Year-End over the migrated onehr_ye_* tables (11010 to 11040): a loader that takes OneHR-shaped rows (the oracle worlds' names and columns),
+// Year-End over the migrated onehr_ye_* tables (12010 to 12040): a loader that takes OneHR-shaped rows (the oracle worlds' names and columns),
 // and the adapter that lets the 5a world replay run over the real store.
 export type WorldRow = Record<string, unknown>;
 
-/** 11020's tables behind the overall bands, talent history, 360 and competencies, by OneHR's table names. */
+/** 12020's tables behind the overall bands, talent history, 360 and competencies, by OneHR's table names. */
 export const LOADER_WORLD: Record<string, PgTable> = {
   pm_bg_config: y.onehrYePmBgConfig, pm_kpi_targets: y.onehrYeKpiTarget, pm_kpi_target_approvers: y.onehrYeKpiTargetApprover,
   pm_kpi_approvals: y.onehrYeKpiApproval, pm_kpi_results: y.onehrYeKpiResult, pm_kpi_nr: y.onehrYeKpiNr, pm_cycle_bands: y.onehrYeCycleBand,
@@ -64,7 +64,7 @@ export async function closeYearend(): Promise<void> {
   await truncateYearend();
   await owner.db.execute(sql.raw('DROP OWNED BY ai_hr_ye_calc'));
 }
-/** What the seat functions of 11030 read, and what 11040 reads besides them. */
+/** What the seat functions of 12030 read, and what 12040 reads besides them. */
 export const SEAT_TABLES = ['cycle', 'person', 'buceo_seat', 'pm_group', 'pm_group_member', 'calib_unit_join', 'calib_bu_group', 'calib_bu_group_unit', 'calib_bu_group_person',
   'calib_bu_group_left', 'calib_bu_group_out', 'calib_bu_panel'].map((n) => `onehr_ye_${n}`);
 export const RELEASED_TALENT_TABLES = ['user_role', 'user_role_module', 'app_setting', 'talent_release', 'leader_release', 'rating_record', 'result_pin', 'talent_history'].map((n) => `onehr_ye_${n}`);

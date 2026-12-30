@@ -1,10 +1,10 @@
--- 11020 — Year-End calculation inputs: OneHR's rows behind a person's overall and potential bands. Declarations: db/onehr-yearend-schema.ts.
+-- 12020 — Year-End calculation inputs: OneHR's rows behind a person's overall and potential bands. Declarations: db/onehr-yearend-schema.ts.
 --
--- 35 new tables, all empty, that the app role may only read. Nothing fills them here (see 11010). OneHR's column names, integer ids and text
+-- 35 new tables, all empty, that the app role may only read. Nothing fills them here (see 12010). OneHR's column names, integer ids and text
 -- stamps in UTC; only the columns the calculation reads. NULL, 0 and '' are kept apart as OneHR keeps them. No foreign keys between these
 -- tables: the import keeps them.
 --
--- Reads: the tenant wall, then app.onehr_admin(NULL) for settings, KPI lines and calibration groups (the open question in 11010 applies here).
+-- Reads: the tenant wall, then app.onehr_admin(NULL) for settings, KPI lines and calibration groups (the open question in 12010 applies here).
 -- NARROWER, the tenant-wide super admin alone (app.onehr_ye_super()): everything that holds or gives a result before release. That is
 -- kpi_result and kpi_approval (what was entered and approved on each line), calib_session and calib_adjustment (the bands calibrators move),
 -- late_band_pin, talent_history, and the 360 and competency inputs. Their loaders ask first and refuse by name, never working from no rows.

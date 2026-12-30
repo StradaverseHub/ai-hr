@@ -1,4 +1,4 @@
--- 11040 — Year-End released talent status: one function, app.onehr_ye_released_imported_talent(cycle, people).
+-- 12040 — Year-End released talent status: one function, app.onehr_ye_released_imported_talent(cycle, people).
 --
 -- An IMPORTED talent status (a year from before OneHR), for the person and their leaders. onehr_ye_talent_history and the pins stay readable
 -- by the tenant-wide super admin and the calculation alone; this function is the one other way in. No page calls it yet.

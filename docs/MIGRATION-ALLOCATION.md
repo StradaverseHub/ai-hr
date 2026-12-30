@@ -2,35 +2,35 @@
 
 Reserve four migrations. PROVISIONAL: numbered on 29 December 2026 while preparing the Performance Year-End pull request, for the release
 coordinator to confirm. Built on main `0e6847f1a0`, whose journal ends at `10880_leave_type_approval_workflow` (index `14280`). `10890` to
-`10950` are claimed by other branches, so gaps below 11010 are expected. They were 10720 to 10750 on the branch
+`10950` are claimed by other branches, so gaps below 12010 are expected. They were 10720 to 10750 on the branch
 `claude/onehr-performance-ready`, then 10950 to 10980, never merged or installed; those numbers are given up (10950 is
 `10950_leave_minimum_decides_durations` on `claude/leave-policy-screens-54667f1a`). They need each other in this order and
 Performance Core (`10710_performance_core_record`) before them.
 
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
-| `11010_onehr_yearend_release` | `14410` | `1795495011010` | `286210e9921ae7d0cdb64825df3688fc6f028ae10ef14612a9143da5adcf9708` |
-| `11020_onehr_yearend_inputs` | `14420` | `1795495011020` | `10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7` |
-| `11030_onehr_yearend_repin_queue` | `14430` | `1795495011030` | `c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe` |
-| `11040_onehr_yearend_released_talent` | `14440` | `1795495011040` | `3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3` |
+| `12010_onehr_yearend_release` | `15410` | `1795495012010` | `286210e9921ae7d0cdb64825df3688fc6f028ae10ef14612a9143da5adcf9708` |
+| `12020_onehr_yearend_inputs` | `15420` | `1795495012020` | `10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7` |
+| `12030_onehr_yearend_repin_queue` | `15430` | `1795495012030` | `c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe` |
+| `12040_onehr_yearend_released_talent` | `15440` | `1795495012040` | `3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3` |
 
-A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11040 may be installed after it.
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12040 may be installed after it.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. All four apply as the
 restricted owner.
 
-- 11010: 21 new tables (who takes part, who is released, what was pinned) and `app.onehr_ye_super()`. The application reads them and writes
+- 12010: 21 new tables (who takes part, who is released, what was pinned) and `app.onehr_ye_super()`. The application reads them and writes
   only the release, pin, freeze and activity rows.
-- 11020: 35 new tables, the calculation's inputs. The application only reads them.
-- 11030: one new table, `onehr_ye_repin_queue`, on which the application holds no privilege, and `app.onehr_ye_me()`,
+- 12020: 35 new tables, the calculation's inputs. The application only reads them.
+- 12030: one new table, `onehr_ye_repin_queue`, on which the application holds no privilege, and `app.onehr_ye_me()`,
   `app.onehr_ye_seats_over()`, `app.onehr_ye_repin_ask()` and `app.onehr_ye_calc_attach()`.
-- 11040: `app.onehr_ye_released_imported_talent()`.
+- 12040: `app.onehr_ye_released_imported_talent()`.
 
 Row security is enabled, not forced: an administrator with no company, or for anything that gives a result before release the tenant-wide
 super admin alone. No existing object or row changes and no backfill. The tables arrive empty and no page, route or job uses them.
 
-The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 11030 and
+The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 12030 and
 only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
-installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-11010-timing.test.ts`. This record carries no deployment
+installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
 authority.
 
 # A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026

@@ -1,4 +1,4 @@
-/** Year-End: Drizzle declarations for the onehr_ye_* tables of migrations 11010 (release), 11020 (calculation inputs) and 11030 (re-pin
+/** Year-End: Drizzle declarations for the onehr_ye_* tables of migrations 12010 (release), 12020 (calculation inputs) and 12030 (re-pin
  * queue). Kept out of db/schema.ts, as db/onehr-core-schema.ts is. Only column names and types are declared here: the migrations own the
  * keys, checks, defaults, row security and grants. */
 import { sql } from 'drizzle-orm';
@@ -252,7 +252,7 @@ export const onehrYeActivityLog = pgTable('onehr_ye_activity_log', {
   createdAt: text('created_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
 
-// Loader step 1 (migration 11020): the rows behind OverallRows.
+// Loader step 1 (migration 12020): the rows behind OverallRows.
 
 export const onehrYePmBgConfig = pgTable('onehr_ye_pm_bg_config', {
   tenantId: tenantId(),
@@ -395,7 +395,7 @@ export const onehrYeSplitYear = pgTable('onehr_ye_split_year', {
   removedAt: text('removed_at'),
 });
 
-// Loader step 4 (migration 11020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.
+// Loader step 4 (migration 12020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.
 
 export const onehrYeCalibSession = pgTable('onehr_ye_calib_session', {
   tenantId: tenantId(),
@@ -569,7 +569,7 @@ export const onehrYeTcBandWeight = pgTable('onehr_ye_tc_band_weight', {
   wTech: doublePrecision('w_tech').notNull(),
 });
 
-/** Slice 8d (migration 11030): "look again at this person's released result". The app role only adds; `ai_hr_ye_calc` drains. */
+/** Slice 8d (migration 12030): "look again at this person's released result". The app role only adds; `ai_hr_ye_calc` drains. */
 export const onehrYeRepinQueue = pgTable('onehr_ye_repin_queue', {
   tenantId: tenantId(),
   id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity(),

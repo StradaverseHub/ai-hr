@@ -5,7 +5,7 @@ import * as y from '../db/onehr-yearend-schema';
 import { adminCtx, closeAll, owner, seedBase } from './harness';
 import { openYearend, closeYearend, load, LOADER_WORLD, rowsOf, superCtx, truncateYearend, type WorldRow } from './support/yearend-release-db';
 
-// Year-End loader step 1: migration 11020's Overall tables over real Postgres. Every value here is invented.
+// Year-End loader step 1: migration 12020's Overall tables over real Postgres. Every value here is invented.
 let admin: SessionContext; let hr: SessionContext; let other: SessionContext; let employee: SessionContext;
 
 beforeAll(async () => {
