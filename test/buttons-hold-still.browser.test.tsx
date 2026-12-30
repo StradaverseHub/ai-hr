@@ -24,6 +24,8 @@ vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ che
 
 import '../app/globals.css';
 import '../app/atelier.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
 import { LeaveTypeDuplicateButton } from '../app/admin/leave-config/types/leave-type-controls';

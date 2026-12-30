@@ -35,6 +35,8 @@ vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacem
 import '../app/globals.css';
 import '../app/atelier.css';
 import '../app/operational-layout.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
