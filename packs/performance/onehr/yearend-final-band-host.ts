@@ -54,6 +54,11 @@ async function signedIn() {
   });
 }
 
+/** For the links on the admin's page; the two pages ask again themselves. */
+export async function isYearendSuper(): Promise<boolean> {
+  return (await signedIn()) !== null;
+}
+
 function liveDeps(calcTx: Tx, tenantId: string, cycleId: number): LiveLoaderDeps {
   const env = process.env;
   const names = {
