@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "Semakan lepas saya",
+    "view": "Lihat"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",

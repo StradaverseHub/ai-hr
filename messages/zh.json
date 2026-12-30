@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "我的过往评估",
+    "view": "查看"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",

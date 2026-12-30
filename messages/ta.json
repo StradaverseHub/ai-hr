@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "எனது கடந்த மதிப்பாய்வுகள்",
+    "view": "பார்"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",

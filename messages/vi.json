@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "Đánh giá trước đây của tôi",
+    "view": "Xem"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",

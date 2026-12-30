@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "My past reviews",
+    "view": "View"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",

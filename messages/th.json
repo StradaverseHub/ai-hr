@@ -32186,6 +32186,10 @@
       }
     }
   },
+  "pastReviews": {
+    "title": "การประเมินที่ผ่านมาของฉัน",
+    "view": "ดู"
+  },
   "onehr": {
     "back": "Back",
     "kpi": "KPI",
