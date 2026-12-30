@@ -271,8 +271,11 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await open(TABS_OF_STUDY[3][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
   expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
-  await open(TABS_OF_STUDY[0][1]);
-  expect(await page.locator('main').getByRole('switch').count(), 'no switch on a leave type\'s own screen').toBe(0);
+  // dea9ee30: Basic Information has the switch of its scheduler; the one that sets the status is on the list alone.
+  for (const [name, path] of TABS_OF_STUDY) {
+    await open(path);
+    expect(await page.locator('main [data-switch="status"], main [data-testid^="leave-type-status-"]').count(), `no status switch on ${name}`).toBe(0);
+  }
   const list = '/admin/leave-config/types';
   const control = page.getByTestId(`leave-type-status-${study}`);
   const press = () => page.locator(`#leave-type-${study} label[data-switch="status"]`).click();

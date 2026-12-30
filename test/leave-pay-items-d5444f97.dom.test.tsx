@@ -56,6 +56,8 @@ const allowBox = () => box(T.unpaidAllowLabel);
 const negativeBox = () => box(en.admin.leave.negativeBalanceHelp);
 /** The Pay item of one setting: both Unpaid Leave and Negative Balance call theirs "Pay item". */
 const itemOf = (use: string) => within(screen.getByTestId(`pay-item-${use}`)).getByRole('button');
+/** What the open list offers. The page has other lists (Entitlement Rounding), whose choices are options too. */
+const offered = () => within(screen.getByRole('listbox')).queryAllByRole('option').map((o) => o.textContent);
 const shown = (use: string) => screen.queryByTestId(`pay-item-${use}`)?.closest('[hidden]') === null;
 async function choose(user: ReturnType<typeof userEvent.setup>, use: string, search: string) {
   await user.click(itemOf(use));
@@ -156,13 +158,13 @@ describe('d5444f97 · Unpaid Leave and its pay item', () => {
     await user.click(itemOf('unpaid'));
     const search = await screen.findByRole('combobox', { name: T.search });
     await user.type(search, 'upl');
-    expect(screen.getAllByRole('option').map((o) => o.textContent), 'by code').toEqual([label(UNPAID)]);
+    expect(offered(), 'by code').toEqual([label(UNPAID)]);
     await user.clear(search);
     await user.type(search, 'deduction 07');
-    expect(screen.getAllByRole('option').map((o) => o.textContent), 'by name').toEqual(['Fictional deduction 07 (D106)']);
+    expect(offered(), 'by name').toEqual(['Fictional deduction 07 (D106)']);
     await user.clear(search);
     await user.type(search, 'encash');
-    expect(screen.queryAllByRole('option'), 'an earning item is not offered').toHaveLength(0);
+    expect(offered(), 'an earning item is not offered').toEqual([]);
     await user.clear(search);
     await user.type(search, 'deduction 0');
     await user.keyboard('{ArrowDown}{Enter}');
@@ -320,7 +322,7 @@ describe('d5444f97 · Negative Balance', () => {
     await user.click(screen.getByRole('option', { name: T.choose }));
     expect(itemOf('negative').textContent).toBe(T.choose);
     await press(user);
-    await waitFor(() => expect(sent(saveTab)).toMatchObject([{ kind: 'negativeBalance', maxNegativeBalance: '5', negativePayItemId: '' }]));
+    await waitFor(() => expect(sent(saveTab)).toMatchObject([{ kind: 'negativeBalance', maxNegativeBalance: '5.00', negativePayItemId: '' }]));
     expect(screen.queryByText(forUse('negative'))).toBeNull();
   });
 

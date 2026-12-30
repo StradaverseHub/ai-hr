@@ -641,8 +641,8 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
       // a32e894e Stage 1 — tab 1 is named Basic Information. ef42c78b — four tabs, without Employee Assignment.
-      // 565e61c4 — five, with Application Rules.
-      expect(count(html, '<li ')).toBe(5);
+      // 565e61c4 — with Application Rules. d5444f97 — four, without Payroll Impact.
+      expect(count(html, '<li ')).toBe(4);
       expect(html).toContain('Basic Information');
       expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
