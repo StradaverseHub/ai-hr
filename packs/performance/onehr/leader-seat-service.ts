@@ -33,7 +33,7 @@ import { giveUserRoleTx } from './person-user-role-service';
 import { isSuperSession } from './role-admin-service';
 import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
-import { GROUP_STALE_MSG, groupFrozen, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, type CalibrationWork, type Unit } from './calibration-group-rules';
+import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, type CalibrationWork, type Unit } from './calibration-group-rules';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
@@ -550,7 +550,7 @@ export async function renameCalibrationGroup(ctx: SessionContext, groupId: strin
   uuid.parse(groupId);
   const p = z.object({ name: groupName }).parse(raw);
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
     const [before] = await tx.select().from(calibrationGroup).where(eq(calibrationGroup.id, groupId)).for('update');
     if (!before || before.retiredAt) throw Error('Calibration group not found or retired.');
     await tx.update(calibrationGroup).set({ name: p.name }).where(eq(calibrationGroup.id, groupId));
@@ -563,9 +563,11 @@ export async function retireCalibrationGroup(ctx: SessionContext, groupId: strin
   uuid.parse(groupId);
   const today = todayInKualaLumpur();
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
     const [g] = await tx.select().from(calibrationGroup).where(eq(calibrationGroup.id, groupId)).for('update');
     if (!g || g.retiredAt) throw Error('Calibration group not found or retired.');
+    await refuseFrozenTx(tx, groupId);
     const seats = await tx.select().from(leaderSeat).where(and(eq(leaderSeat.calibrationGroupId, groupId), isNull(leaderSeat.endedAt), sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date)`)).for('update');
     for (const s of seats) await endSeatRowTx(tx, ctx, s, today, 'group_retired');
     const members = await tx.select().from(calibrationGroupMember).where(and(eq(calibrationGroupMember.groupId, groupId), isNull(calibrationGroupMember.endedAt), sql`(${calibrationGroupMember.validTo} is null or ${calibrationGroupMember.validTo}>${today}::date)`)).for('update');
@@ -606,7 +608,12 @@ export async function addCalibrationGroupMembers(ctx: SessionContext, groupId: s
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A membership cannot start before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
+    await refuseFrozenTx(tx, groupId);
+    const [chief] = await tx.select({ holder: leaderSeat.holderEmploymentId }).from(leaderSeat)
+      .where(and(eq(leaderSeat.seatType, 'group_chief'), eq(leaderSeat.calibrationGroupId, groupId), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
+    if (chief && p.employmentIds.includes(chief.holder)) throw Error('The calibrator can\'t be in their own group.');
     await addMembersTx(tx, ctx, groupId, { employmentIds: p.employmentIds, segment: p.segment || null, source, validFrom });
   }));
 }
@@ -617,9 +624,11 @@ export async function endCalibrationGroupMember(ctx: SessionContext, memberId: s
   const today = todayInKualaLumpur(), validTo = p.validTo ?? today;
   if (validTo < today) throw Error('A membership cannot end before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
     const [m] = await tx.select().from(calibrationGroupMember).where(eq(calibrationGroupMember.id, memberId)).for('update');
     if (!m || m.endedAt) throw Error('Membership not found or already ended.');
+    await refuseFrozenTx(tx, m.groupId);
     const to = validTo < m.validFrom ? m.validFrom : validTo;
     await tx.update(calibrationGroupMember).set({ validTo: to, endedBy: ctx.userId!, endedAt: new Date() }).where(eq(calibrationGroupMember.id, memberId));
     await leaderEvent(tx, ctx, m.groupId, 'performance.calibration-group.member-ended', { memberId, employmentId: m.employmentId, validTo: to });
@@ -646,6 +655,11 @@ async function calibrationWorkTx(tx: Tx, of: { groupId: string } | { companyId: 
     left join ${onehrCalibrationEntry} e on e.session_id=s.id
     where ${where} group by c.id, c.name order by c.name`);
   return rows.map((r) => ({ cycle: r.cycle, locked: !!r.locked, moved: !!r.moved }));
+}
+
+async function refuseFrozenTx(tx: Tx, groupId: string) {
+  const why = groupFrozen(await calibrationWorkTx(tx, { groupId }));
+  if (why) throw Error(groupFrozenMsg(why));
 }
 
 type GroupState = {

@@ -33377,6 +33377,11 @@
       "groups": {
         "name": "Group name",
         "make": "Make group",
+        "retire": "Retire group",
+        "confirmRetire": "Retire the calibration group {group}. Its calibrator seat and memberships end today.",
+        "confirmRename": "Rename {group} to {name}.",
+        "confirmRemove": "Take {person} out of {group}.",
+        "confirmAdd": "Add {person} to {group}.",
         "confirmMake": "Make the calibration group {group}.",
         "frozen": "This group is frozen: {why}.",
         "unit": "{unit} · {count} people",

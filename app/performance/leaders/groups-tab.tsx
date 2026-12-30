@@ -1,13 +1,14 @@
 'use client';
 /** Calibration groups: make a group, tick the units it takes, pick who calibrates it, set how the two calls combine. */
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Card, Field, inputCls } from '@/components/ui';
+import { employeeLabel } from '@/lib/employee-code';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { EmployeeSearchField, type EmployeeSearchOption } from '@/components/employee-search-field';
-import { appointLeaderSeatAction, createCalibrationGroupAction, joinCalibrationUnitsAction, setCalibrationRulesAction, takeOutCalibrationUnitAction } from './actions';
-import type { ActionResult, CalibrationBoardView } from './model';
+import { addCalibrationGroupMembersAction, appointLeaderSeatAction, calibrationGroupMembersAction, createCalibrationGroupAction, endCalibrationGroupMemberAction, renameCalibrationGroupAction, retireCalibrationGroupAction, joinCalibrationUnitsAction, setCalibrationRulesAction, takeOutCalibrationUnitAction } from './actions';
+import type { ActionResult, CalibrationBoardView, GroupMemberView } from './model';
 
 type Ask = { text: string; label: string; run: () => Promise<ActionResult<unknown>> };
 
@@ -21,6 +22,8 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
   const [ticked, setTicked] = useState<Record<string, string[]>>({});
   const [chief, setChief] = useState<Record<string, string>>({});
   const [share, setShare] = useState<Record<string, number>>({});
+  const [renamed, setRenamed] = useState<Record<string, string>>({});
+  const [version, setVersion] = useState(0);
   const search = { placeholder: t('search.placeholder'), ariaLabel: t('search.ariaLabel'), resultsLabel: t('search.results'), noMatches: t('search.noMatches'), clear: t('search.clear') };
   const unitName = (id: string) => board.units.find((u) => u.id === id)?.name ?? '';
 
@@ -30,7 +33,8 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
       setError('');
       const r = await a.run();
       if ('error' in r) { setError(r.error); return; }
-      setName(''); setTicked({}); setChief({}); setShare({});
+      setName(''); setTicked({}); setChief({}); setShare({}); setRenamed({});
+      setVersion((v) => v + 1);
       router.refresh();
     });
   };
@@ -53,6 +57,11 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
         return (
           <Card key={g.id} className="space-y-3">
             <h3 className="font-medium">{g.name}</h3>
+            <Field label={t('groups.name')}><input value={renamed[g.id] ?? g.name} maxLength={200} onChange={(e) => setRenamed({ ...renamed, [g.id]: e.target.value })} className={inputCls} /></Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={busy || !!g.frozen} onClick={() => setAsk({ text: t('groups.confirmRetire', { group: g.name }), label: t('groups.retire'), run: () => retireCalibrationGroupAction(g.id) })}>{t('groups.retire')}</Button>
+              <Button type="button" disabled={busy || !(renamed[g.id] ?? '').trim() || renamed[g.id]?.trim() === g.name} onClick={() => setAsk({ text: t('groups.confirmRename', { group: g.name, name: (renamed[g.id] ?? '').trim() }), label: t('rename'), run: () => renameCalibrationGroupAction(g.id, (renamed[g.id] ?? '').trim()) })}>{t('rename')}</Button>
+            </div>
             {g.frozen && <p className="text-sm text-muted-foreground">{t('groups.frozen', { why: g.frozen })}</p>}
             <ul className="space-y-1">
               {g.units.map((u) => (
@@ -80,6 +89,7 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
                 </div>
               </fieldset>
             )}
+            <People key={`${g.id}-${version}`} group={g} options={options.filter((o) => o.value !== holder?.employmentId)} search={search} busy={busy} ask={setAsk} />
             <div className="space-y-1">
               <p className="text-sm">{t('groups.calibrator')} <span className="font-medium">{holder?.name ?? t('line.nobody')}</span></p>
               <EmployeeSearchField key={`${g.id}-${holder?.employmentId ?? ''}`} employees={options.filter((o) => o.value !== holder?.employmentId)} onValueChange={(v) => setChief({ ...chief, [g.id]: v })} labels={search} />
@@ -95,6 +105,41 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
         );
       })}
       {ask && <ConfirmDialog title={ask.label} description={ask.text} confirmLabel={ask.label} variant="default" onConfirm={() => run(ask)} onCancel={() => setAsk(null)} />}
+    </div>
+  );
+}
+
+/** The people in one group: add one, or take one out. Loaded when asked for. */
+function People({ group, options, search, busy, ask }: { group: CalibrationBoardView['groups'][number]; options: EmployeeSearchOption[]; search: React.ComponentProps<typeof EmployeeSearchField>['labels']; busy: boolean; ask: (a: Ask) => void }) {
+  const t = useTranslations('onehr.leaders');
+  const [open, setOpen] = useState(false);
+  const [members, setMembers] = useState<GroupMemberView[]>([]);
+  const [error, setError] = useState('');
+  const [next, setNext] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void calibrationGroupMembersAction(group.id).then((r) => { if (!live) return; if ('error' in r) setError(r.error); else setMembers(r.data); });
+    return () => { live = false; };
+  }, [open, group.id]);
+  if (!open) return <div className="flex justify-end"><Button type="button" variant="outline" onClick={() => setOpen(true)}>{t('colMembers')}</Button></div>;
+  const frozen = busy || !!group.frozen;
+  const named = (m: GroupMemberView) => employeeLabel(m.employeeCode, m.name ?? '');
+  return (
+    <div className="space-y-2">
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <ul className="max-h-48 space-y-1 overflow-y-auto">
+        {members.map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-3 text-sm">
+            <span>{named(m)}</span>
+            <Button type="button" size="sm" variant="outline" disabled={frozen} onClick={() => ask({ text: t('groups.confirmRemove', { person: named(m), group: group.name }), label: t('removeMember'), run: () => endCalibrationGroupMemberAction(m.id) })}>{t('removeMember')}</Button>
+          </li>
+        ))}
+      </ul>
+      <EmployeeSearchField employees={options.filter((o) => !members.some((m) => m.employmentId === o.value))} onValueChange={setNext} labels={search} />
+      <div className="flex justify-end">
+        <Button type="button" disabled={frozen || !next} onClick={() => ask({ text: t('groups.confirmAdd', { person: options.find((o) => o.value === next)?.label ?? '', group: group.name }), label: t('add'), run: () => addCalibrationGroupMembersAction(group.id, [next]) })}>{t('add')}</Button>
+      </div>
     </div>
   );
 }

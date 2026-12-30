@@ -68,6 +68,11 @@ export async function renameCalibrationGroupAction(groupId: string, name: string
   return run(true, async () => { await perf.renameCalibrationGroup(s, groupId, { name }); return null; });
 }
 
+export async function retireCalibrationGroupAction(groupId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.retireCalibrationGroup(s, groupId); return null; });
+}
+
 export async function calibrationGroupMembersAction(groupId: string): Promise<ActionResult<GroupMemberView[]>> {
   const s = await requireOnehrAdminAccess();
   return run(false, async () => (await perf.listCalibrationGroupMembers(s, groupId)).map((m) => ({ id: m.id, employmentId: m.employmentId, name: m.name, employeeCode: m.employeeCode })));

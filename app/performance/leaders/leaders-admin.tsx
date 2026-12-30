@@ -16,12 +16,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { EmployeeSearchField, type EmployeeSearchOption } from '@/components/employee-search-field';
 import { employeeLabel } from '@/lib/employee-code';
 import {
-  addCalibrationGroupMembersAction, appointLeaderSeatAction, applyHodChangeAction, calibrationGroupMembersAction, createCalibrationGroupAction,
-  endCalibrationGroupMemberAction, endLeaderSeatAction, previewHodChangeAction, renameCalibrationGroupAction,
+  appointLeaderSeatAction, applyHodChangeAction, 
+  endLeaderSeatAction, previewHodChangeAction,
 } from './actions';
 import { LineTab } from './line-tab';
 import { GroupsTab } from './groups-tab';
-import { departmentRows, hodCards, inCompany, type GroupMemberView, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
+import { departmentRows, hodCards, inCompany, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
 type Tab = 'hod' | 'bu' | 'bg' | 'lines' | 'groups';
 const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines', 'groups'];
@@ -402,17 +402,8 @@ function BgTab({ data }: { data: LeadersData }) {
 
 function GroupChiefs({ data }: { data: LeadersData }) {
   const t = useTranslations('onehr.leaders');
-  const router = useRouter();
-  const [open, setOpen] = useState<{ id: string; kind: 'chief' | 'members' } | null>(null);
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  const [pending, start] = useTransition();
-  const writable = data.canWriteGroupChief || data.canWriteHod;
-  const create = () => start(async () => {
-    const r = await createCalibrationGroupAction(name);
-    if ('error' in r) { setError(r.error); return; }
-    setError(''); setName(''); router.refresh();
-  });
+  const [open, setOpen] = useState<string | null>(null);
+  const writable = data.canWriteGroupChief;
   return (
     <Card className="min-w-0 space-y-3 overflow-hidden p-4">
       <h3 className="font-semibold">{t('groupsTitle')}</h3>
@@ -429,14 +420,11 @@ function GroupChiefs({ data }: { data: LeadersData }) {
                     <td className={`${tdCls} text-right tabular-nums`}>{g.members}</td>
                     <td className={tdCls}>{seat ? holderText(seat, t('vacant')) : g.chief?.name ?? t('vacant')}</td>
                     {writable && <td className={`${tdCls} text-right`}><div className="flex flex-wrap justify-end gap-2">
-                      {data.canWriteGroupChief && <Button type="button" size="sm" variant="outline" aria-label={t('changeFor', { name: g.name })} onClick={() => setOpen(open?.id === g.id && open.kind === 'chief' ? null : { id: g.id, kind: 'chief' })}>{t('change')}</Button>}
-                      {data.canWriteHod && <Button type="button" size="sm" variant="outline" onClick={() => setOpen(open?.id === g.id && open.kind === 'members' ? null : { id: g.id, kind: 'members' })}>{t('editMembers')}</Button>}
+                      <Button type="button" size="sm" variant="outline" aria-label={t('changeFor', { name: g.name })} onClick={() => setOpen(open === g.id ? null : g.id)}>{t('change')}</Button>
                     </div></td>}
                   </tr>,
-                  open?.id === g.id && <tr key={`${g.id}-panel`}><td colSpan={4} className="bg-muted/30 px-3 py-3">
-                    {open.kind === 'chief'
-                      ? <SeatPanel data={data} seat={seat} seatType="group_chief" companyId={null} calibrationGroupId={g.id} onDone={() => setOpen(null)} />
-                      : <GroupMembers data={data} groupId={g.id} groupName={g.name} onDone={() => setOpen(null)} />}
+                  open === g.id && <tr key={`${g.id}-panel`}><td colSpan={4} className="bg-muted/30 px-3 py-3">
+                    <SeatPanel data={data} seat={seat} seatType="group_chief" companyId={null} calibrationGroupId={g.id} onDone={() => setOpen(null)} />
                   </td></tr>,
                 ];
               })}
@@ -444,58 +432,6 @@ function GroupChiefs({ data }: { data: LeadersData }) {
           </table>
         </div>
       )}
-      {data.canWriteHod && (
-        <div className="flex flex-wrap items-end gap-3 border-t border-border pt-3">
-          <Field label={t('groupName')} className="w-full sm:w-80"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={inputCls} /></Field>
-          <Button aria-busy={pending} type="button" size="sm" disabled={!name.trim() || pending} onClick={create}>{t('createGroup')}</Button>
-        </div>
-      )}
-      <Alert text={error} />
     </Card>
-  );
-}
-
-function GroupMembers({ data, groupId, groupName, onDone }: { data: LeadersData; groupId: string; groupName: string; onDone: () => void }) {
-  const t = useTranslations('onehr.leaders');
-  const router = useRouter();
-  const { options } = usePeople(data);
-  const [members, setMembers] = useState<GroupMemberView[] | null>(null);
-  const [error, setError] = useState('');
-  const [next, setNext] = useState('');
-  const [rename, setRename] = useState(groupName);
-  const [pending, start] = useTransition();
-  const load = () => calibrationGroupMembersAction(groupId).then((r) => { if ('error' in r) setError(r.error); else setMembers(r.data); });
-  useEffect(() => {
-    let live = true;
-    void calibrationGroupMembersAction(groupId).then((r) => { if (!live) return; if ('error' in r) setError(r.error); else setMembers(r.data); });
-    return () => { live = false; };
-  }, [groupId]);
-  const act = (body: () => Promise<{ error: string } | { ok: true; data: null }>) => start(async () => {
-    const r = await body();
-    if ('error' in r) { setError(r.error); return; }
-    setError(''); await load(); router.refresh();
-  });
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('groupName')} className="w-full sm:w-80"><input value={rename} onChange={(e) => setRename(e.target.value)} maxLength={200} className={inputCls} /></Field>
-        <Button aria-busy={pending} type="button" size="sm" variant="outline" disabled={!rename.trim() || rename.trim() === groupName || pending} onClick={() => act(() => renameCalibrationGroupAction(groupId, rename))}>{t('rename')}</Button>
-      </div>
-      {members === null && !error && <p role="status" className="text-sm text-muted-foreground">{t('loading')}</p>}
-      {members && (members.length === 0 ? <p className="text-sm text-muted-foreground">{t('noMembers')}</p> : (
-        <ul className="divide-y divide-border rounded-md border border-border">
-          {members.map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-            <span className="[overflow-wrap:anywhere]">{employeeLabel(m.employeeCode, m.name ?? '')}</span>
-            <Button aria-busy={pending} type="button" size="sm" variant="ghost" disabled={pending} onClick={() => act(() => endCalibrationGroupMemberAction(m.id))}>{t('removeMember')}</Button>
-          </li>)}
-        </ul>
-      ))}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full space-y-1 sm:w-80"><span className="text-sm font-medium">{t('addMember')}</span><PersonPicker options={options.filter((o) => !members?.some((m) => m.employmentId === o.value))} onChange={setNext} /></div>
-        <Button aria-busy={pending} type="button" size="sm" disabled={!next || pending} onClick={() => act(() => addCalibrationGroupMembersAction(groupId, [next]))}>{t('add')}</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>{t('cancel')}</Button>
-      </div>
-      <Alert text={error} />
-    </div>
   );
 }
