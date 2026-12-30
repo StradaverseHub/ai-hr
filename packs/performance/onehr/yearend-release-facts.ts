@@ -1,7 +1,7 @@
 // A person's org facts as they were at release. Group, unit, HOD and calibration group live on the result pin; department, grade, title and
 // line manager in onehr_ye_release_facts (migration 17100). Super admin only, as the pins are. Nothing here commits.
 // The release calls keepReleaseFacts in its own transaction, AFTER the pins of the people released are written.
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { onehrYeReleaseFacts as F } from '../../../db/onehr-fixed-results-schema';
 import { onehrYeActivityLog as Log, onehrYePerson as P, onehrYeResultPin as Pin } from '../../../db/onehr-yearend-schema';
@@ -48,20 +48,14 @@ export async function orgFactsFor(tx: Tx, tenantId: string, cycleId: number, sub
   const people = await tx.select({ id: P.id, businessGroup: P.businessGroup, company: P.company, department: P.department, jobGrade: P.jobGrade, jobTitle: P.jobTitle, managerId: P.managerId, hodId: P.hodId })
     .from(P).where(and(eq(P.tenantId, tenantId), inArray(P.id, ids)));
   for (const { id, ...now } of people) out.set(id, { source: 'today', ...now, calibrationGroupId: null });
-  const kept = await tx.select().from(F).where(and(eq(F.tenantId, tenantId), eq(F.cycleId, cycleId), inArray(F.subjectId, ids)));
+  // One reader of what was kept (19600), shared with the rating records.
+  const kept = await tx.execute<{ subject_id: number; pinned: boolean; facts: boolean; business_group: string | null; company: string | null; hod_id: number | null; group_id: number | null; department: string | null; job_grade: string | null; job_title: string | null; manager_id: number | null; source: FactsSource | null }>(
+    sql`select * from app.onehr_ye_kept_org(${cycleId}::integer) k where k.subject_id in (${sql.join(ids.map((id) => sql`${id}::integer`), sql`,`)})`);
   for (const k of kept) {
-    const f = out.get(k.subjectId);
-    if (f) Object.assign(f, { source: k.source as FactsSource, department: k.department, jobGrade: k.jobGrade, jobTitle: k.jobTitle, managerId: k.managerId });
-  }
-  // The first pin of the cycle is the one that holds: a later part released after a move does not replace it.
-  const pins = await tx.select({ sid: Pin.subjectId, businessGroup: Pin.businessGroup, company: Pin.company, hodId: Pin.hodId, groupId: Pin.groupId })
-    .from(Pin).where(and(eq(Pin.tenantId, tenantId), eq(Pin.cycleId, cycleId), inArray(Pin.subjectId, ids))).orderBy(asc(Pin.pinnedAt), asc(Pin.kind));
-  const seen = new Set<number>();
-  for (const p of pins) {
-    const f = out.get(p.sid);
-    if (!f || seen.has(p.sid)) continue;
-    seen.add(p.sid);
-    Object.assign(f, { businessGroup: p.businessGroup, company: p.company, hodId: p.hodId, calibrationGroupId: p.groupId });
+    const f = out.get(Number(k.subject_id));
+    if (!f) continue;
+    if (k.facts) Object.assign(f, { source: k.source, department: k.department, jobGrade: k.job_grade, jobTitle: k.job_title, managerId: k.manager_id });
+    if (k.pinned) Object.assign(f, { businessGroup: k.business_group, company: k.company, hodId: k.hod_id, calibrationGroupId: k.group_id });
   }
   return out;
 }
