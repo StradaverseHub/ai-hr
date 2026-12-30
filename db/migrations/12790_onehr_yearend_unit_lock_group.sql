@@ -1,7 +1,5 @@
 -- A unit name is unique inside a business group only: a unit's BU-level session, its lock and what it closes match on
--- business group AND unit. '' = not split (calibration groups, other tiers, and rows made before this).
-ALTER TABLE public.onehr_ye_calib_session ADD COLUMN business_group text NOT NULL DEFAULT '';
---> statement-breakpoint
+-- business group AND unit. '' = not split (calibration groups, other tiers, and rows made before this). The column comes with 12785.
 DO $$ BEGIN
   EXECUTE (SELECT format('ALTER TABLE public.onehr_ye_calib_session DROP CONSTRAINT %I', c.conname) FROM pg_constraint c
     WHERE c.conrelid = 'public.onehr_ye_calib_session'::regclass AND c.contype = 'u');
@@ -141,37 +139,14 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.onehr_ye_tbox_scopes(who integer)
-RETURNS TABLE (scope_key text, label text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT 'grp:' || g.id::text, g.name FROM public.onehr_ye_calib_bu_group g
+RETURNS TABLE (scope_key text, label text, business_group text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT 'grp:' || g.id::text, g.name, '' FROM public.onehr_ye_calib_bu_group g
   WHERE g.tenant_id = app.current_tenant_id() AND g.active = 1 AND g.calibrator_id = who
   UNION ALL
-  SELECT b.company, b.company FROM public.onehr_ye_buceo_seat b
+  SELECT b.company, b.company, b.business_group FROM public.onehr_ye_buceo_seat b
   WHERE b.tenant_id = app.current_tenant_id() AND b.user_id = who AND NOT EXISTS (SELECT 1 FROM public.onehr_ye_calib_unit_join j
     WHERE j.tenant_id = b.tenant_id AND j.business_group = b.business_group AND j.company = b.company
       AND j.cycle_id = (SELECT min(c.id) FROM public.onehr_ye_cycle c WHERE c.tenant_id = b.tenant_id AND c.is_active = 1))
-$$;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION app.onehr_ye_tbox_state(wanted_cycle integer, wanted_scope text)
-RETURNS TABLE (named boolean, mine boolean, pm_saved_at text, pot_saved_at text, pm_locked_at text, pot_locked_at text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  WITH me AS (SELECT app.onehr_ye_me() AS id),
-  own AS (SELECT EXISTS (SELECT 1 FROM me, app.onehr_ye_tbox_scopes(me.id) s WHERE s.scope_key = wanted_scope) AS mine,
-    EXISTS (SELECT 1 FROM public.onehr_ye_tbox_person p, me WHERE p.tenant_id = app.current_tenant_id() AND p.user_id = me.id) AS named),
-  part AS (SELECT a.axis,
-    (SELECT v.saved_at FROM public.onehr_ye_tbox_saved v WHERE v.tenant_id = app.current_tenant_id() AND v.cycle_id = wanted_cycle
-      AND v.scope_key = wanted_scope AND v.axis = a.axis) AS saved,
-    -- locked once every business group this person sits in under the name has its lock
-    CASE WHEN NOT EXISTS (SELECT 1 FROM me, public.onehr_ye_buceo_seat b WHERE b.tenant_id = app.current_tenant_id() AND b.user_id = me.id
-        AND b.company = wanted_scope AND NOT EXISTS (SELECT 1 FROM public.onehr_ye_calib_session s WHERE s.tenant_id = b.tenant_id
-          AND s.cycle_id = wanted_cycle AND s.scope_key = wanted_scope AND s.axis = a.axis AND s.tier = 'buceo' AND s.locked_at IS NOT NULL
-          AND s.business_group IN ('', b.business_group)))
-      THEN (SELECT max(s.locked_at) FROM public.onehr_ye_calib_session s WHERE s.tenant_id = app.current_tenant_id() AND s.cycle_id = wanted_cycle
-        AND s.scope_key = wanted_scope AND s.axis = a.axis AND s.tier = 'buceo') END AS locked
-    FROM (VALUES ('pm'), ('pot')) AS a(axis))
-  SELECT own.named, own.mine,
-    CASE WHEN own.mine THEN m.saved END, CASE WHEN own.mine THEN t.saved END,
-    CASE WHEN own.mine THEN m.locked END, CASE WHEN own.mine THEN t.locked END
-  FROM own, part m, part t WHERE m.axis = 'pm' AND t.axis = 'pot'
 $$;
 --> statement-breakpoint
 -- Is this scope locked for these people: each one's own business group has its locked session.

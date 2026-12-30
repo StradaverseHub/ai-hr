@@ -22,7 +22,7 @@ export async function lockOnTalentBox(pick: SeatPick): Promise<string> {
   await requireModule('performance');
   try {
     const res = await withTableDeps(pick, {}, async (tx, deps) =>
-      lockTalentBox(tx, deps, { step: stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey)), curve: deps.boxCurve }));
+      lockTalentBox(tx, deps, { step: stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey, deps.businessGroup)), curve: deps.boxCurve }));
     if (!res) return "You can't do this.";
     return res.ok ? res.message : res.error;
   } catch {

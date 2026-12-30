@@ -18,7 +18,7 @@ export default async function YearendTalentBoxPage({ searchParams }: { searchPar
       : [{ seat: 'bu' }, { seat: 'cg' }];
   const load = (pick: SeatPick) => withTableDeps(pick, {}, async (tx, deps, options) => ({
     box: await loadTalentBox(tx, deps), options, scopeKey: deps.scopeKey, seat: deps.seat, isSuper: deps.access.isSuper,
-    step: await loadStepState(tx, deps.cycle.id, deps.scopeKey),
+    step: await loadStepState(tx, deps.cycle.id, deps.scopeKey, deps.businessGroup),
   }));
   let view: Awaited<ReturnType<typeof load>> = null;
   for (const pick of asked) if ((view = await load(pick))) break;

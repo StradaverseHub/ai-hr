@@ -139,7 +139,7 @@ export interface LiveRows {
   groups: readonly { subjectId: Id; groupId: Id; mode: string | null }[];
   releases: readonly { subjectId: Id; kind: Axis }[];
   pins: readonly { subjectId: Id; kind: Axis; band: Band | null; stage: string | null; detail: string | null }[];
-  sessions: readonly { axis: Axis; id: Id; tier: Exclude<PmTier, 'chair'>; scopeKey: string; lockedAt: string | null }[];
+  sessions: readonly { axis: Axis; id: Id; tier: Exclude<PmTier, 'chair'>; scopeKey: string; businessGroup?: string; lockedAt: string | null }[];
   adjustments: readonly { axis: Axis; sessionId: Id; subjectId: Id; band: Band | null; justification: string | null }[];
   groupLocks: readonly { axis: Axis; groupId: Id; subjectId: Id; lockedAt: string | null }[];
   buLocks: readonly { axis: Axis; businessGroup: string; company: string; lockedAt: string | null }[];
@@ -195,7 +195,8 @@ export function liveSnapshots(rows: LiveRows, chairIsOn: boolean): Map<string, L
         cycle: { midYear: rows.cycle.midYear },
         subject: { id: u.id, businessGroup: u.businessGroup, company: u.company, hodId: u.hodId, buScopeKey: u.buScopeKey, buShared: u.buShared, groupId: g ? g.groupId : null, groupMode: g?.mode ?? 'own', hodHasRole: u.hodHasRole },
         released, pins,
-        sessions: rows.sessions.filter((x) => x.axis === ax).map((x) => {
+        // a unit's session is its own business group's; '' is not split
+        sessions: rows.sessions.filter((x) => x.axis === ax && (x.tier !== 'buceo' || !x.businessGroup || x.businessGroup === u.businessGroup)).map((x) => {
           const a = adj.get(`${ax}|${k(x.id)}|${id}`)?.[0];
           return { tier: x.tier, scopeKey: x.scopeKey, lockedAt: x.lockedAt, adjustment: a ? { band: a.band, justification: a.justification } : null };
         }),

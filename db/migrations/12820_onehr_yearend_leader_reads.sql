@@ -101,12 +101,13 @@ CREATE POLICY onehr_ye_pbt_achievement_leader ON public.onehr_ye_pbt_achievement
   USING (tenant_id = (SELECT app.current_tenant_id()) AND business_group || chr(31) || company = ANY((SELECT app.onehr_ye_reach_units())::text[]));--> statement-breakpoint
 CREATE POLICY onehr_ye_cycle_exclusion_leader ON public.onehr_ye_cycle_exclusion FOR SELECT TO ai_hr_app
   USING (tenant_id = (SELECT app.current_tenant_id()) AND business_group || chr(31) || company = ANY((SELECT app.onehr_ye_reach_units())::text[]));--> statement-breakpoint
--- Whether a step is locked, never what was moved. A unit's key is its name alone, as OneHR stores it, so a unit of the same name in
--- another business group shows its lock too: a date, no person and no band.
+-- Whether a step is locked, never what was moved. A unit's lock is its business group AND its name; '' is a row made
+-- before the split.
 CREATE POLICY onehr_ye_calib_session_leader ON public.onehr_ye_calib_session FOR SELECT TO ai_hr_app
   USING (tenant_id = (SELECT app.current_tenant_id()) AND CASE tier
     WHEN 'hod' THEN scope_key = (SELECT app.onehr_ye_me())::text OR scope_key IN (SELECT p.hod_id::text FROM public.onehr_ye_person p WHERE p.id = ANY((SELECT app.onehr_ye_reach('review'))::integer[]))
-    WHEN 'buceo' THEN scope_key IN (SELECT split_part(u, chr(31), 2) FROM unnest(app.onehr_ye_reach_units()) AS u)
+    WHEN 'buceo' THEN EXISTS (SELECT 1 FROM unnest(app.onehr_ye_reach_units()) AS u WHERE split_part(u, chr(31), 2) = scope_key
+        AND business_group IN ('', split_part(u, chr(31), 1)))
       OR scope_key IN (SELECT 'grp:' || g FROM unnest(app.onehr_ye_reach_groups()) AS g)
     WHEN 'bgceo' THEN scope_key IN (SELECT split_part(u, chr(31), 1) FROM unnest(app.onehr_ye_reach_units()) AS u)
     WHEN 'group' THEN scope_key IN (SELECT c.id::text FROM public.onehr_ye_pm_group c WHERE c.calibrator_id = (SELECT app.onehr_ye_me()))

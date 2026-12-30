@@ -642,6 +642,7 @@ export const onehrYeTboxSaved = pgTable('onehr_ye_tbox_saved', {
   tenantId: tenantId(),
   cycleId: integer('cycle_id').notNull(),
   scopeKey: text('scope_key').notNull(),
+  businessGroup: text('business_group').notNull().default(''),
   axis: text('axis').notNull(),
   savedBy: integer('saved_by'),
   savedAt: text('saved_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),

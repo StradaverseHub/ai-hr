@@ -43,6 +43,8 @@ export interface TableDeps {
   seat: 'bu' | 'cg' | 'bg';
   /** The company's name (units calibrated together: the lead), `grp:<id>`, or the business group. */
   scopeKey: string;
+  /** The business group the scope is in: a unit's lock is kept by business group and unit. */
+  businessGroup: string;
   /** The unit's or group's name, for the unlock words. */
   name?: string;
   /** Every member unit's scope key; a lock covers them all. */
@@ -113,7 +115,8 @@ function unitParts(deps: TableDeps, ids: readonly number[]): { key: string; ids:
 async function lockedKeys(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<string[]> {
   const s = y.onehrYeCalibSession;
   const rows = await tx.select({ key: s.scopeKey }).from(s).where(and(eq(s.tenantId, deps.tenantId),
-    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, tierOf(deps)), inArray(s.scopeKey, [...deps.memberKeys]), isNotNull(s.lockedAt)));
+    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, tierOf(deps)), inArray(s.scopeKey, [...deps.memberKeys]),
+    inArray(s.businessGroup, ['', deps.businessGroup]), isNotNull(s.lockedAt)));
   return rows.map((r) => r.key);
 }
 

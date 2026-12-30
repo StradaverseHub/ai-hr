@@ -288,7 +288,7 @@ export function withTableDeps<T>(
     };
     const gate: TableDeps['curveRefusal'] = curveGateFor(async (a) => (await tableFor(tx, deps, a, null)).rows);
     // A person named on the Talent Box step list locks there; units calibrated together lock on the table.
-    const step = pick.seat === 'bg' ? null : await loadStepState(tx, h.cycle.id, scopeKey);
+    const step = pick.seat === 'bg' ? null : await loadStepState(tx, h.cycle.id, scopeKey, chosen.bg);
     const lockedOnTalentBox = !!step?.named && (pick.seat === 'cg' || memberKeys.length === 1);
     // The BG CEO's unit filter: a unit with nobody on the table is not found.
     const unit = pick.seat === 'bg' ? pick.company ?? null : null;
@@ -306,7 +306,7 @@ export function withTableDeps<T>(
         module: (k: 'pm' | 'calibration') => partOn(h, k),
         leaderRefusal: (a: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move' | 'bu.lock' | 'cg.lock', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
-      seatHeld: true, seat: pick.seat, scopeKey, name: pick.seat === 'bu' ? String(properName(followed(chosen.company) as never)) : chosen.label, memberKeys, people, pat,
+      seatHeld: true, seat: pick.seat, scopeKey, businessGroup: chosen.bg, name: pick.seat === 'bu' ? String(properName(followed(chosen.company) as never)) : chosen.label, memberKeys, people, pat,
       // Read afresh in this transaction, for the page and the writers alike; the database refuses the write too.
       closedByBg: async (axis: string, person?: { id: number; company: string }) => {
         // The BG CEO decides above the unit: a unit already locked on the Talent Box stays as it is.

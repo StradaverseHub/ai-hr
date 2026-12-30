@@ -53,7 +53,7 @@ export async function loadBuPanels(tx: Tx, tenantId: string, cycleId: number, su
     justification: reasons ? A.justification : sql<string | null>`null`, gpSet: A.gpSet }).from(A).where(and(eq(A.tenantId, tenantId), inArray(A.subjectId, ids)));
 
   const sessionsOf = (axis: string) => sessions.filter((s) => s.axis === axis).map((s) => ({
-    id: s.id, cycle_id: s.cycleId, tier: s.tier, scope_key: s.scopeKey, business_group: null, scope_label: null,
+    id: s.id, cycle_id: s.cycleId, tier: s.tier, scope_key: s.scopeKey, business_group: s.businessGroup || null, scope_label: null,
     locked_at: s.lockedAt, locked_by: s.lockedBy,
   }));
   const world: BuGroupsWorld = {

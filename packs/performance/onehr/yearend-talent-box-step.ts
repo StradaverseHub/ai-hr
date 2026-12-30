@@ -32,9 +32,9 @@ type StateRow = { named: boolean; mine: boolean; pm_saved_at: string | null; pot
   pm_locked_at: string | null; pot_locked_at: string | null };
 
 /** The signed-in person's step on one scope, in one read. */
-export async function loadStepState(tx: Tx, cycleId: number, scopeKey: string): Promise<StepState> {
+export async function loadStepState(tx: Tx, cycleId: number, scopeKey: string, businessGroup: string): Promise<StepState> {
   const [r] = rowsOf<StateRow>(await tx.execute(
-    sql`SELECT * FROM app.onehr_ye_tbox_state(${cycleId}::integer, ${scopeKey}::text)`));
+    sql`SELECT * FROM app.onehr_ye_tbox_state(${cycleId}::integer, ${scopeKey}::text, ${businessGroup}::text)`));
   const part = (saved: string | null | undefined, locked: string | null | undefined): StepPart =>
     ({ state: locked ? 'locked' : saved ? 'saved' : 'open', savedAt: saved ?? null });
   const pm = part(r?.pm_saved_at, r?.pm_locked_at);
@@ -55,7 +55,7 @@ export const stepOf = (state: StepState): TboxStep => ({
 
 /** Why the signed-in person can't lock on a calibration table, or null. */
 export async function tableLockRefusal(tx: Tx, deps: TableDeps): Promise<string | null> {
-  return directLockRefusal(stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey)), deps);
+  return directLockRefusal(stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey, deps.businessGroup)), deps);
 }
 
 /** Whether this screen shows the step: a named person on their own group or unit. */
@@ -70,7 +70,7 @@ export async function saveStepPart(tx: Tx, deps: TableDeps, axis: CalibAxis, wir
   if (off) return off;
   const closed = await deps.windowClosed(axis) ?? deps.joinReadOnly ?? await deps.closedByBg(axis);
   if (closed) return closed;
-  const state = await loadStepState(tx, deps.cycle.id, deps.scopeKey);
+  const state = await loadStepState(tx, deps.cycle.id, deps.scopeKey, deps.businessGroup);
   if (!showsStep(state)) return NOT_NAMED;
   if (state[axis].state === 'locked') return PART_LOCKED;
   if (axis === 'pot' && state.pm.state === 'open') return PERFORMANCE_FIRST;
