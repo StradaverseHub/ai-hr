@@ -57,6 +57,7 @@ export function personMode(mode: GroupMode, noBgceoRule: boolean, noBgceo: boole
 }
 
 export type JoinUnit = { id: string; name: string; businessGroupId: string; hasCeo: boolean; blocked: string | null };
+export const UNIT_HAS_GROUPS = 'it has calibration groups. Remove them on Leaders first';
 export type JoinPick = { companyIds: readonly string[]; leadId: string; curveId: string };
 
 /** Units calibrated together: two or more of one business group, with one BU CEO and one PAT curve among them. */
@@ -66,6 +67,9 @@ export function unitJoinRefusal(pick: JoinPick, units: ReadonlyMap<string, JoinU
   if (picked.some((u) => !u) || new Set(picked.map((u) => u!.businessGroupId)).size !== 1) return 'Choose units of one business group from the org master.';
   if (!pick.companyIds.includes(pick.leadId)) return 'Choose whose BU CEO calibrates them: one of the units you ticked.';
   if (!pick.companyIds.includes(pick.curveId)) return 'Choose whose PAT curve they follow: one of the units you ticked.';
+  // A unit's groups come first: that reason holds whichever unit leads and whatever order they were ticked in.
+  const split = picked.find((u) => u!.blocked === UNIT_HAS_GROUPS);
+  if (split) return `${split.name} can't be joined: ${split.blocked}.`;
   const lead = units.get(pick.leadId)!;
   if (!lead.hasCeo) return `${lead.name} has no BU CEO to calibrate them. Pick a unit with one, or give it one on Leaders.`;
   for (const u of picked) {

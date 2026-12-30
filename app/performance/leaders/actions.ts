@@ -142,3 +142,14 @@ export async function separateUnitsAction(cycleId: string, leadId: string): Prom
   const s = await getSession();
   return run(true, async () => { await perf.separateUnits(s, cycleId, leadId); return null; });
 }
+
+/** Makes a calibration group inside a unit, or saves the whole of one that exists. */
+export async function saveBuGroupAction(group: { groupId?: string; companyId: string; name: string; calibratorId: string; employmentIds: string[] }): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.saveBuGroup(s, group); return null; });
+}
+
+export async function endBuGroupAction(groupId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.endBuGroup(s, groupId); return null; });
+}

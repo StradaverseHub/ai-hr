@@ -9433,6 +9433,7 @@
     {"idx":17201,"version":"7","when":1795495013901,"tag":"14101_onehr_calibration_unit_join","breakpoints":true},
     {"idx":17202,"version":"7","when":1795495013902,"tag":"14102_onehr_joined_unit_readers","breakpoints":true},
     {"idx":17203,"version":"7","when":1795495013903,"tag":"14103_onehr_bu_groups","breakpoints":true},
-    {"idx":17204,"version":"7","when":1795495013904,"tag":"14104_onehr_joined_status_card","breakpoints":true}
+    {"idx":17204,"version":"7","when":1795495013904,"tag":"14104_onehr_joined_status_card","breakpoints":true},
+    {"idx":17205,"version":"7","when":1795495013905,"tag":"14105_onehr_bu_group_rules","breakpoints":true}
   ]
 }

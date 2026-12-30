@@ -12,6 +12,8 @@ export type BuGroupFacts = {
   heldBy: ReadonlyMap<string, string>;
   /** Person ids of the unit's BU CEO today. */
   ceoPersonIds: ReadonlySet<string>;
+  /** People are joining, and the unit's groups would then hold everyone but its BU CEO. */
+  takesEveryone: boolean;
 };
 export const BU_GROUP_GONE = "That calibration group isn't there any more.";
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -34,6 +36,7 @@ export function buGroupRefusal(p: BuGroupPick, f: BuGroupFacts): string | null {
   if (f.ceoPersonIds.has(calibrator.personId)) return `${calibrator.name} is the BU CEO of that unit already: leave those people with them.`;
   const ceo = people.find((x) => f.ceoPersonIds.has(x!.personId));
   if (ceo) return `${ceo.name} is the BU CEO of that unit: they can't sit in one of its groups.`;
+  if (f.takesEveryone) return `Leave someone of ${f.unitName} with its BU CEO. To hand a whole unit over, change its BU CEO instead.`;
   return null;
 }
 

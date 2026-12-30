@@ -22,11 +22,12 @@ import {
 import { LineTab } from './line-tab';
 import { GroupsTab } from './groups-tab';
 import { UnitJoins } from './unit-joins';
+import { UnitGroupsTab } from './unit-groups-tab';
 import { departmentRows, hodCards, inCompany, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
-type Tab = 'hod' | 'bu' | 'bg' | 'lines' | 'groups';
-const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines', 'groups'];
-const shownTab = (data: LeadersData) => (k: Tab) => (k !== 'lines' || data.canWriteLine) && (k !== 'groups' || data.board.canWrite);
+type Tab = 'hod' | 'bu' | 'bg' | 'lines' | 'groups' | 'unitGroups';
+const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines', 'groups', 'unitGroups'];
+const shownTab = (data: LeadersData) => (k: Tab) => (k !== 'lines' || data.canWriteLine) && ((k !== 'groups' && k !== 'unitGroups') || data.board.canWrite);
 const tdCls = 'px-3 py-2 align-top';
 
 function usePeople(data: LeadersData) {
@@ -86,6 +87,7 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
         {tab === 'bg' && <BgTab data={data} />}
         {tab === 'lines' && data.canWriteLine && <LinesPanel data={data} />}
         {tab === 'groups' && data.board.canWrite && <GroupsPanel data={data} />}
+        {tab === 'unitGroups' && data.board.canWrite && <UnitGroupsPanel data={data} />}
       </section>
     </div>
   );
@@ -103,6 +105,11 @@ type Change = { subjectEmploymentIds: string[]; hodEmploymentId: string | null }
 function GroupsPanel({ data }: { data: LeadersData }) {
   const { options } = usePeople(data);
   return <div className="space-y-4"><UnitJoins cycles={data.unitJoins} /><GroupsTab board={data.board} chiefs={Object.fromEntries(data.groups.map((g) => [g.id, g.chief]))} options={options} /></div>;
+}
+
+function UnitGroupsPanel({ data }: { data: LeadersData }) {
+  const { options, label } = usePeople(data);
+  return <UnitGroupsTab data={data} options={options} label={label} />;
 }
 
 function HodTab({ data, company }: { data: LeadersData; company: string }) {

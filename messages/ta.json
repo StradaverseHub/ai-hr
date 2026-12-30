@@ -33420,7 +33420,8 @@
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
         "bg": "[[groupRoot.one]] CEOs",
-        "lines": "Managers"
+        "lines": "Managers",
+        "unitGroups": "Groups in a [[legalEntity.oneLower]]"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -33543,6 +33544,15 @@
           "assessment-started": "{cycle} stays: the manager assessment has started.",
           "finalised": "{cycle} stays: it is final."
         }
+      },
+      "unitGroups": {
+        "pickUnit": "Pick a [[legalEntity.oneLower]]",
+        "calibrator": "Calibrator",
+        "confirmMake": "Make {group} in {unit}. {person} calibrates: {people}.",
+        "confirmCalibrator": "{person} calibrates {group} in place of {was}.",
+        "confirmTakeOff": "Take {person} out of {group}. The [[role.legalEntityCeo]] of {unit} calibrates them again.",
+        "end": "End group",
+        "confirmEnd": "End {group}. {count, plural, one {# person goes} other {# people go}} back to the [[role.legalEntityCeo]] of {unit}."
       }
     },
     "resultRelease": {
@@ -40868,7 +40878,8 @@
         "in": "✓ in {date}",
         "toSubmit": "to submit",
         "midYearDepartmentReviews": "Department reviews",
-        "midYearNoHodReview": "No HOD review"
+        "midYearNoHodReview": "No HOD review",
+        "groupTitle": "Your calibration group"
       },
       "axis": {
         "locked": "Locked {date}",

@@ -134,10 +134,17 @@ export async function saveBuGroup(ctx: SessionContext, raw: unknown): Promise<{ 
     const was = new Set(members.map((m) => m.employmentId)), keep = new Set(p.employmentIds);
     const joining = p.employmentIds.filter((id) => !was.has(id)), leavers = members.filter((m) => !keep.has(m.employmentId));
     const people = await peopleTx(tx, [...new Set([...p.employmentIds, ...was, ...(p.calibratorId ? [p.calibratorId] : [])])]);
+    const ceoPersonIds = new Set(seats.map((s) => s.personId));
+    // The unit's own people today, less its BU CEO and everyone a group holds after this save.
+    const staff = joining.length ? await tx.select({ id: onehrEmployment.id, personId: onehrEmployment.personId }).from(onehrEmployment)
+      .where(and(eq(onehrEmployment.companyId, unit.id), live(onehrEmployment.hiredOn, onehrEmployment.terminatedOn, today))) : [];
+    const elsewhere = joining.length && others.length ? new Set((await tx.select({ id: onehrBuGroupMember.employmentId }).from(onehrBuGroupMember)
+      .where(and(isNull(onehrBuGroupMember.endedAt), inArray(onehrBuGroupMember.groupId, others.map((g) => g.id))))).map((m) => m.id)) : new Set<string>();
+    const takesEveryone = joining.length > 0 && !staff.some((e) => !keep.has(e.id) && !elsewhere.has(e.id) && !ceoPersonIds.has(e.personId));
     const refusal = buGroupRefusal(p, {
       unitName: unit.name, companyId: unit.id, people, otherNames: others.filter((g) => g.companyId === unit.id).map((g) => g.name),
       heldBy: new Map(held.flatMap((h) => { const name = nameOf.get(h.groupId); return name ? [[h.employmentId, name] as const] : []; })),
-      ceoPersonIds: new Set(seats.map((s) => s.personId)),
+      ceoPersonIds, takesEveryone,
     }) ?? (joining.some((id) => people.get(id)!.left) ? `Pick people from ${unit.name}'s list: only its own people can join its groups.` : null);
     if (refusal) throw Error(refusal);
     const changing = [...joining, ...leavers.map((m) => m.employmentId)].map((id) => ({ id, name: people.get(id)?.name ?? '' }));

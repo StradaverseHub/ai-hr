@@ -33,7 +33,7 @@ import { giveUserRoleTx } from './person-user-role-service';
 import { isSuperSession } from './role-admin-service';
 import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
-import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, unitJoinRefusal, type JoinUnit, type CalibrationWork, type Unit } from './calibration-group-rules';
+import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, unitJoinRefusal, UNIT_HAS_GROUPS, type JoinUnit, type CalibrationWork, type Unit } from './calibration-group-rules';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
@@ -774,7 +774,6 @@ export async function setCalibrationGroupRules(ctx: SessionContext, groupId: str
 
 // ── Units calibrated together ───────────────────────────────────────────────────────────────────────────
 
-const HAS_GROUPS = 'it has calibration groups. Remove them on Leaders first';
 const SCOPES_MADE = 'its calibration scope is already made for this cycle';
 
 async function joinStateTx(tx: Tx, cycleId: string) {
@@ -788,7 +787,7 @@ async function joinStateTx(tx: Tx, cycleId: string) {
   const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
   const ceo = new Set(seats.map((x) => x.companyId)), made = new Set(scopes.map((x) => x.companyId));
   const units = new Map<string, JoinUnit>(rows.filter((r) => r.parent).sort((a, b) => a.name.localeCompare(b.name))
-    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: grouped.has(r.id) ? HAS_GROUPS : made.has(r.id) ? SCOPES_MADE : null }]));
+    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: grouped.has(r.id) ? UNIT_HAS_GROUPS : made.has(r.id) ? SCOPES_MADE : null }]));
   return { units, joins, made, groupNames: new Map(rows.map((r) => [r.id, r.name])) };
 }
 

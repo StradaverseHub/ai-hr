@@ -8,7 +8,11 @@ export type LeadersCompany = { id: string; name: string; parentCompanyId: string
 export type LeadersHod = { subjectEmploymentId: string; hodEmploymentId: string; hodName: string | null };
 export type LeadersSeat = { id: string; seatType: LeaderSeatKind; companyId: string | null; calibrationGroupId: string | null; holderEmploymentId: string; holderName: string | null; holderEmployeeCode: string | null };
 export type LeadersGroup = { id: string; name: string; members: number; chief: { seatId: string; employmentId: string; name: string | null } | null };
+/** A live calibration group inside one unit, with the people it holds. */
+export type UnitGroupView = { id: string; name: string; companyId: string; unit: string; calibratorId: string; calibrator: string; people: { id: string; name: string }[] };
+
 export type LeadersData = {
+  unitGroups: UnitGroupView[];
   people: LeadersPerson[]; companies: LeadersCompany[]; hods: LeadersHod[]; seats: LeadersSeat[]; groups: LeadersGroup[];
   canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean; unitJoins: UnitJoinCycle[];
   board: CalibrationBoardView;
