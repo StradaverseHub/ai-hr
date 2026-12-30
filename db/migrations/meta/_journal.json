@@ -10102,6 +10102,13 @@
       "when": 1795498017900,
       "tag": "18602_onehr_idp27_checkin_card",
       "breakpoints": true
+    },
+    {
+      "idx": 21600,
+      "version": "7",
+      "when": 1795499017900,
+      "tag": "18603_onehr_idp27_active_cycle",
+      "breakpoints": true
     }
   ]
 }
