@@ -34750,7 +34750,8 @@
         "released": "Result released",
         "revoked": "Result release taken back",
         "releasedLeaders": "Result released to their leaders",
-        "revokedLeaders": "Release to their leaders taken back"
+        "revokedLeaders": "Release to their leaders taken back",
+        "competencyAdded": "Competency added"
       },
       "profile": {
         "title": "Profile",
@@ -34767,6 +34768,36 @@
         "hod": "HOD",
         "buCeo": "BU CEO",
         "bgCeo": "BG CEO"
+      },
+      "addCompetency": {
+        "open": "Add competency",
+        "title": "Add a competency to {person}",
+        "search": "Search by name or code",
+        "type": "Type 2 letters: the list fills as you type",
+        "looking": "Looking",
+        "first": "{total, number} matches, the first {shown, number} shown. Type more to narrow.",
+        "matches": "{n, plural, =0 {No competency matches} one {# match} other {# matches}}",
+        "level": "L{level}",
+        "hasCurrent": "They hold L{level} now",
+        "hasNext": "L{level} is their next level",
+        "hasBoth": "They hold L{level}, next level L{next}",
+        "verb": {
+          "add": "Add",
+          "only": "Add L{level} only",
+          "both": "Add both",
+          "next": "Add next",
+          "stretch": "Add stretch"
+        },
+        "confirmTitle": "Add this competency?",
+        "confirm": {
+          "add": "Add {title} L{level} to {person}'s competencies? They see it at once.",
+          "only": "Add {title} L{level} to {person}'s competencies? They see it at once.",
+          "both": "Add {title} L{level} to {person}, with L{next} as their next level? They see it at once.",
+          "next": "Add {title} L{level} to {person} as the next level of their L{current}? They see it at once.",
+          "stretch": "Add {title} L{level} to {person} as a stretch for their future role? They see it at once."
+        },
+        "done": "{title} added.",
+        "doneSubmitted": "{title} added. They had submitted, so only this one opens for them."
       }
     },
     "cycleReadiness": {

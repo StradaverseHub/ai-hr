@@ -11,6 +11,7 @@ import * as perf from '@/packs/performance/service';
 import { adminPageHref } from '@/packs/performance/onehr/admin-sections';
 import type { NeedPlace, PersonPart } from '@/packs/performance/onehr/person-admin-model';
 import { AdminListButton } from '../admin-list-button';
+import { CompetencyAddButton } from '../competency-add-button';
 
 const link = 'shrink-0 text-sm font-medium text-primary transition-colors hover:text-foreground';
 const head = 'border-b border-border px-4 py-3 text-sm font-medium';
@@ -110,6 +111,7 @@ export default async function PersonPage({ params, searchParams }: {
                   {href && part !== 'gradeh' && p.modules[part] && <Link href={href} className={link}>{t('go.open')}</Link>}
                 </div>
                 {partLines(part).map((line, i) => <p key={i} className={i ? 'mt-1 text-sm text-muted-foreground' : 'mt-2 text-sm'}>{line}</p>)}
+                {part === 'competency' && p.competency.addTo && <CompetencyAddButton reviewId={p.competency.addTo} person={person.name} />}
               </Card>;
             })}
           </div>}

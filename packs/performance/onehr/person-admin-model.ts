@@ -169,7 +169,7 @@ export function uncheckedNeeds(f: Pick<NeedFacts, 'editable' | 'gradeH' | 'maySe
 export const PERSON_CHANGES = {
   'onehr.person-line-changed': 'line', 'performance.hod.assigned': 'hodSet', 'performance.hod.ended': 'hodEnded',
   'performance.leader-seat.appointed': 'seatSet', 'performance.leader-seat.ended': 'seatEnded',
-  'review-cycle.participation-changed': 'takingPart',
+  'review-cycle.participation-changed': 'takingPart', 'onehr.competency-added': 'competencyAdded',
   'onehr.result-released': 'released', 'onehr.result-revoked': 'revoked',
   'onehr.result-released-to-leaders': 'releasedLeaders', 'onehr.result-revoked-from-leaders': 'revokedLeaders',
 } as const;

@@ -113,3 +113,4 @@ export {readPersonLine,previewPersonLine,applyPersonLine} from './onehr/person-l
 export * from './onehr/admin-lists';
 export * from './onehr/people-find-service';
 export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';
+export {findPersonCompetencies,addPersonCompetency,type CompetencyFinds} from './onehr/competency-add-service';

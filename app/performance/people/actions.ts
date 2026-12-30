@@ -14,3 +14,21 @@ export async function loadAdminList(key: string, args: AdminListArgs): Promise<{
     return { error: publicErrorMessage(error) };
   }
 }
+
+export async function findCompetencies(reviewId: string, query: string): Promise<{ finds: perf.CompetencyFinds } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return { finds: await perf.findPersonCompetencies(await getSession(), reviewId, query) };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export async function addCompetency(input: Parameters<typeof perf.addPersonCompetency>[1]): Promise<{ submitted: boolean } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return await perf.addPersonCompetency(await getSession(), input);
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}

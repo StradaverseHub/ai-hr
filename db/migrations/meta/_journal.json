@@ -10123,6 +10123,13 @@
       "when": 1795495018330,
       "tag": "18330_onehr_added_unit_kpi",
       "breakpoints": true
+    },
+    {
+      "idx": 21406,
+      "version": "7",
+      "when": 1795495018340,
+      "tag": "18340_onehr_add_competency",
+      "breakpoints": true
     }
   ]
 }

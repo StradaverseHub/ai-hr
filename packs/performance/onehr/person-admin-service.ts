@@ -55,7 +55,10 @@ export type PersonAdmin = {
   modules: { performance: boolean; competency: boolean; feedback: boolean; plan: boolean };
   /** `moderated`, `submitted` are null on the reader's own record until its result is released. */
   kpis: (Omit<KpiFacts, 'moderated'> & { moderated: number | null }) | null;
-  competency: { n: number; state: CompetencyState; nobodyReviews: boolean };
+  competency: {
+    n: number; state: CompetencyState; nobodyReviews: boolean;
+    /** The record to add a competency to; null = this reader cannot, or it is final. */ addTo: string | null;
+  };
   panel: Omit<PanelFacts, 'submitted'> & { submitted: number | null };
   plan: { year: number; status: PlanState; actions: number; /** null = not to be shown yet. */ roleChosen: boolean | null } | null;
   needs: Need[];
@@ -131,14 +134,15 @@ async function leadsTx(tx: Tx, id: string, cycleId: string | null, today: string
 
 type ReviewRow = {
   review_id: string; grade: string; kpis: KPI[]; competencies: number; competency_status: string | null; panel: number; submitted: number;
-  performance_released: boolean; potential_released: boolean; feedback_released: boolean;
+  performance_released: boolean; potential_released: boolean; feedback_released: boolean; can_add: boolean;
 };
 async function reviewTx(tx: Tx, id: string, cycleId: string): Promise<ReviewRow | null> {
   const [r] = await tx.execute<ReviewRow>(sql`select r.review_id, r.grade, r.kpis, jsonb_array_length(r.competencies) as competencies, r.competency_status,
       (select count(*)::int from performance_onehr_panel p where p.review_id = r.review_id and p.archived_at is null) as panel,
       (select count(*)::int from performance_onehr_panel p where p.review_id = r.review_id and p.archived_at is null and p.submitted_at is not null) as submitted,
       x.performance_released_at is not null as performance_released, x.potential_released_at is not null as potential_released,
-      x.feedback_released_at is not null as feedback_released
+      x.feedback_released_at is not null as feedback_released,
+      r.competency_status <> 'reviewed' and app.onehr_cycle_admin(r.cycle_id) and app.onehr_added_item_open(r.review_id) as can_add
     from performance_onehr_review r left join performance_assessment_release x on x.review_id = r.review_id
     where r.cycle_id = ${cycleId}::uuid and r.employment_id = ${id}::uuid and r.tenant_id = app.current_tenant_id() and app.onehr_admin(r.company_id)`);
   return r ?? null;
@@ -252,6 +256,7 @@ export async function readPersonAdmin(
       competency: {
         n: review?.competencies ?? 0, nobodyReviews,
         state: competencyState({ n: review?.competencies ?? 0, status: review?.competency_status ?? null, nobodyReviews, held: held(!!review?.potential_released) }),
+        addTo: active && !own && modules.competency && may('competency.add') && review?.can_add ? review.review_id : null,
       },
       panel: { ...panel, submitted: held(!!review?.feedback_released) ? null : panel.submitted },
       plan: planYear ? {
