@@ -2,11 +2,18 @@
  * The library files (OneHR `admin_export_kpi_library`, `admin_export_competency_library`, `admin_export_career_routes`),
  * for the super admin and an admin role with `reports.libraries`. None is one cycle's people, and none holds personal data.
  */
-import { asc, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '@/db/client';
-import { company, department, performanceKpiLibrary } from '@/db/schema';
+import { company, department, onehrCycle, performanceKpiLibrary } from '@/db/schema';
+import { todayInKualaLumpur } from '@/lib/hr-date';
 import { loadSeatAuthority } from './access-store';
+import { resolveTechnicalProfile, technicalProfilePlan } from './career-model';
+import { onehrEmployment } from './employment-projection';
 import type { Sheet } from './lock-status-export';
+import type { Policy, Statement } from './model';
+import { adminPeopleTx } from './people-find-service';
+
+type Profile = Policy['profiles'][number];
 
 /** `_dl_library_bg`: null for every business group (the super admin and a whole-company role), else the groups of the
  * companies this admin manages. */
@@ -53,5 +60,76 @@ export async function kpiLibrarySheets(tx: Tx, ctx: SessionContext): Promise<She
   return [
     { name: 'KPI library', head, rows: mine.filter((r) => !r.archivedAt).map(line) },
     { name: 'Retired', head, rows: mine.filter((r) => r.archivedAt).map(line) },
+  ];
+}
+
+/** The cycle's job profiles, as the library page reads them, and who holds each: one read of the policy, one of the
+ * people the reader manages, matched by the rule that assigns a person's profile. */
+async function jobsTx(tx: Tx, cycleId: string) {
+  const [config] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(eq(onehrCycle.cycleId, cycleId));
+  const policy = config?.policy as Policy | undefined;
+  const profiles = (policy?.profiles ?? []).filter((p) => p.active !== false);
+  const companies = new Map((await tx.select({ id: company.id, name: company.legalName, parent: company.parentCompanyId }).from(company))
+    .map((c) => [c.id, c]));
+  const e = onehrEmployment;
+  const people = await adminPeopleTx(tx, todayInKualaLumpur(), { companyId: sql<string>`${e.companyId}` }, sql`app.onehr_admin(${e.companyId})`);
+  const holders = new Map<string, { companyId: string }[]>();
+  for (const person of people) {
+    if (person.left) continue;
+    let held;
+    try {
+      held = resolveTechnicalProfile(profiles, {
+        companyId: person.companyId, employmentId: person.id, department: person.dept ?? '', title: person.title ?? '', grade: person.grade ?? '',
+      });
+    } catch {
+      continue; // two profiles claim this person: the profile run names them, and no job counts them
+    }
+    if (held) holders.set(held.profile.id, [...(holders.get(held.profile.id) ?? []), { companyId: person.companyId }]);
+  }
+  const named = (id: string | null) => (id ? companies.get(id)?.name ?? '' : '');
+  const groupName = (id: string) => named(companies.get(id)?.parent ?? id);
+  const jobTitle = (p: Profile) => p.jobTitle || p.name;
+  profiles.sort((a, b) => jobTitle(a).localeCompare(jobTitle(b)) || a.grade.localeCompare(b.grade, 'en', { numeric: true }) || a.id.localeCompare(b.id));
+  return { policy, profiles, holders, named, groupName, jobTitle };
+}
+
+/** `_competency_library_export`: a role on part of the company gets only the jobs its own people hold, and counts them alone. */
+export async function competencyLibrarySheets(tx: Tx, ctx: SessionContext, cycleId: string): Promise<Sheet[]> {
+  const own = await libraryGroupsTx(tx, ctx);
+  const { policy, profiles, holders, named, groupName, jobTitle } = await jobsTx(tx, cycleId);
+  const catalogue = policy?.skills ?? [];
+  const jobs = profiles.filter((p) => own === null || holders.has(p.id));
+  const skillKey = (s: Statement) => JSON.stringify([s.skillCode ?? '', s.skillTitle ?? s.principle, s.skillLevel ?? '']);
+  const name = (s: Statement) => s.skillTitle ?? s.principle;
+  const level = (s: Statement) => (s.skillLevel == null ? '' : String(s.skillLevel));
+  const uses = new Map<string, { skill: Statement; jobs: Set<string>; anyLevel: Set<string> }>();
+  const anyLevel = new Map<string, Set<string>>();
+  const jobRows: string[][] = [];
+  for (const p of jobs) {
+    const held = holders.get(p.id) ?? [];
+    const groups = [...new Set(held.map((h) => groupName(h.companyId)))].sort();
+    const head = [jobTitle(p), p.name, p.grade, p.department ?? '', p.sector ?? '', p.track ?? '', named(p.companyId),
+      groups.join(', '), String(held.length)];
+    const plan = technicalProfilePlan(p, catalogue);
+    if (!plan.length) jobRows.push([...head, '', '', '', '']);
+    for (const s of plan) {
+      jobRows.push([...head, s.skillCode ?? '', name(s), level(s), s.future ? 'Next' : 'Current']);
+      const use = uses.get(skillKey(s)) ?? { skill: s, jobs: new Set<string>(), anyLevel: new Set<string>() };
+      use.jobs.add(p.id);
+      uses.set(skillKey(s), use);
+      anyLevel.set(name(s), (anyLevel.get(name(s)) ?? new Set<string>()).add(p.id));
+    }
+  }
+  // A whole-company reader also gets the levels no job uses yet.
+  if (own === null) for (const s of catalogue) if (!uses.has(skillKey(s))) uses.set(skillKey(s), { skill: s, jobs: new Set(), anyLevel: new Set() });
+  const competencies = [...uses.values()]
+    .sort((a, b) => name(a.skill).localeCompare(name(b.skill)) || (a.skill.skillLevel ?? 0) - (b.skill.skillLevel ?? 0))
+    .map(({ skill: s, jobs: at }) => [s.skillCode ?? '', name(s), level(s), s.principle, s.skillType ?? '', s.text,
+      s.knowledge ?? '', s.ability ?? '', String(at.size), String(anyLevel.get(name(s))?.size ?? 0)]);
+  return [
+    { name: 'Jobs', head: ['Job title', 'Job profile', 'Job grade', 'Department', 'Sector', 'Track', 'Company',
+      'Business groups (people holding it)', 'People holding it', 'Competency code', 'Competency', 'Level', 'Current or Next level'], rows: jobRows },
+    { name: 'Competencies', head: ['Competency code', 'Competency', 'Level', 'Category', 'Type', 'Proficiency description',
+      'Knowledge items', 'Ability items', 'Jobs using this level', 'Jobs using the competency (any level)'], rows: competencies },
   ];
 }

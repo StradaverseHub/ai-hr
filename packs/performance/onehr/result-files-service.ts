@@ -22,7 +22,7 @@ import { careerPlanSheets } from './career-plans-export';
 import { latePassSheets } from './late-passes-export';
 import { lockStatusSheets, type Sheet } from './lock-status-export';
 import { raterExtremeSheets } from './rater-extremes-export';
-import { kpiLibrarySheets } from './libraries-export';
+import { competencyLibrarySheets, kpiLibrarySheets } from './libraries-export';
 import { panelSheets, userSheets } from './people-files-export';
 
 const kinds = ['competency-lines', 'potential', 'talent-status'] as const;
@@ -46,6 +46,7 @@ const NOTES: Record<Kind, readonly (readonly [string, string])[]> = {
 };
 
 const KPI_LIBRARY_WHAT = 'Every KPI in the library, one row a scope: the active ones on the first sheet, sorted by business group and KPI, the retired ones on the Retired sheet. The first ten columns are headed as the library import reads them; the columns after them are for reading. A row with a list of grades or departments does not import back as itself. The library holds no numbers, so the file has none.';
+const COMPETENCY_LIBRARY_WHAT = 'The competency library as the library page reads it for this cycle. Jobs: one row per competency per job, at the current and the next level. Competencies: each competency and level with its words and the jobs that use it. A role on part of the company gets only the jobs its own people hold, and counts them alone.';
 const USERS_WHAT = 'The roster as it stands today, one row a person, leavers included: who leads them, their record, their user role, whether they take part in this cycle and what they lead. It never holds an identity or passport number, a password or a private display name. HOD of and Line manager of count people still here who report to them.';
 const PANELS_WHAT = 'Who rates whom in the cycle’s 360: a row for each assessor on each panel. The identity columns describe the person rated.';
 const LOCK_STATUS_WHAT = 'Each calibration scope in four sheets (HOD, Calibrator, BU CEO, BG CEO): who locks it, how many people, how many have their inputs in, whether performance and potential are locked, and when its part closes. Locks and inputs only, never a band. A lock is final for the people under it.';
@@ -80,6 +81,7 @@ export async function exportResultFile(ctx: SessionContext, cycleId: string, raw
   if (rawKind === 'career-plans') return exportSheetFile(ctx, cycleId, rawKind, careerPlanSheets, CAREER_PLANS_WHAT);
   if (rawKind === 'rater-extremes') return exportSheetFile(ctx, cycleId, rawKind, raterExtremeSheets, RATER_EXTREMES_WHAT);
   if (rawKind === 'kpi-library') return exportSheetFile(ctx, cycleId, rawKind, kpiLibrarySheets, KPI_LIBRARY_WHAT);
+  if (rawKind === 'competency-library') return exportSheetFile(ctx, cycleId, rawKind, competencyLibrarySheets, COMPETENCY_LIBRARY_WHAT);
   if (rawKind === 'users') return exportSheetFile(ctx, cycleId, rawKind, userSheets, USERS_WHAT);
   if (rawKind === 'panels') return exportSheetFile(ctx, cycleId, rawKind, panelSheets, PANELS_WHAT);
   if (rawKind === 'late-passes') return exportSheetFile(ctx, cycleId, rawKind, latePassSheets, LATE_PASSES_WHAT);
