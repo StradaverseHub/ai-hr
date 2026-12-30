@@ -10550,6 +10550,13 @@
       "when": 1795495120500,
       "tag": "19852_onehr_kpi_targets_own_row",
       "breakpoints": true
+    },
+    {
+      "idx": 22804,
+      "version": "7",
+      "when": 1795495121000,
+      "tag": "19853_onehr_admin_report_reads",
+      "breakpoints": true
     }
   ]
 }
