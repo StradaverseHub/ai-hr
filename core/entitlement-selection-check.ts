@@ -314,7 +314,8 @@ export const replacedTakingOut = (moment: SelectionMoment): string[] => [moment.
  * back. Null when that is nobody.
  */
 export function staysOut(moment: SelectionMoment, putBack: PutBack | undefined, asOf: string): SQL | null {
-  const ruleIds = putBack === 'all' ? [] : replacedTakingOut(moment);
+  if (putBack === 'all') return null;
+  const ruleIds = replacedTakingOut(moment);
   if (ruleIds.length === 0) return null;
   return sql`(${takenOutOf(ruleIds, asOf)}${putBack?.length ? sql` and not ${anyUuid(sql`employment.id`, putBack)}` : sql``})`;
 }
