@@ -59674,7 +59674,7 @@
       "notEnhancement": "只有改进建议可以复制到意见反馈。",
       "alreadyCopied": "此工单已复制到意见反馈。",
       "uploadFailed": "文件上传失败。请重试。",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },

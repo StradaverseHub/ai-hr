@@ -59674,7 +59674,7 @@
       "notEnhancement": "Only an Enhancement Request can be copied to Feedback.",
       "alreadyCopied": "This ticket has already been copied to Feedback.",
       "uploadFailed": "The file could not be uploaded. Try again.",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },

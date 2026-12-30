@@ -59674,7 +59674,7 @@
       "notEnhancement": "மேம்பாட்டுக் கோரிக்கையை மட்டுமே கருத்துகளுக்கு நகலெடுக்கலாம்.",
       "alreadyCopied": "இந்த டிக்கெட் ஏற்கனவே கருத்துகளுக்கு நகலெடுக்கப்பட்டுள்ளது.",
       "uploadFailed": "கோப்பைப் பதிவேற்ற முடியவில்லை. மீண்டும் முயலவும்.",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },

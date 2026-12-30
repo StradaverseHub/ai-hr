@@ -21,8 +21,8 @@ export async function OnehrTicketCloseCard({ ticket }: { ticket: SupportTicketDe
         {!closed && (
           <>
             <h2 className="text-sm font-semibold">{t('deskForm.close')}</h2>
-            <Field label={t('fields.onehrDone')} required requiredAriaLabel={t('form.required')}>
-              <textarea name="done" required maxLength={ONEHR_TICKET_TEXT_MAX} rows={3} defaultValue={ticket.onehrDone ?? ''} className={`${inputCls} h-auto py-2`} />
+            <Field label={t('fields.onehrDone')}>
+              <textarea name="done" maxLength={ONEHR_TICKET_TEXT_MAX} rows={3} defaultValue={ticket.onehrDone ?? ''} className={`${inputCls} h-auto py-2`} />
             </Field>
             <Field label={t('fields.onehrReply')} required requiredAriaLabel={t('form.required')}>
               <textarea name="reply" required maxLength={ONEHR_TICKET_TEXT_MAX} rows={3} className={`${inputCls} h-auto py-2`} />

@@ -565,12 +565,12 @@ async function onehrHeadTx(tx: Tx, input: { ticketId: string; updatedAt: string 
   return head;
 }
 
-/** Close an OneHR ticket: what was done (the desk's own), the reply to the writer, and the person signed in as who closed it.
- *  The database holds all three (19400). It passes through Resolved inside this transaction and never rests there. */
+/** Close an OneHR ticket: what was done (optional, the desk's own), the reply to the writer, and the person signed in as who closed it.
+ *  The database holds the reply and the closer (19401). It passes through Resolved inside this transaction and never rests there. */
 export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; done: string; reply: string }): Promise<void> {
   const me = gate(ctx);
   const done = trimText(input.done, ONEHR_TICKET_TEXT_MAX);
-  if (!done) throw new SupportTicketError('done');
+  if (!done && input.done.trim()) throw new SupportTicketError('done'); // over the limit is refused, never cut
   const reply = trimText(input.reply, ONEHR_TICKET_TEXT_MAX);
   if (!reply) throw new SupportTicketError('reply');
   await withTenant(ctx, async (tx) => {

@@ -59674,7 +59674,7 @@
       "notEnhancement": "Hanya Permintaan Penambahbaikan boleh disalin ke Maklum Balas.",
       "alreadyCopied": "Tiket ini telah disalin ke Maklum Balas.",
       "uploadFailed": "Fail tidak dapat dimuat naik. Cuba lagi.",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },

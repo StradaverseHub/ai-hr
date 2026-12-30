@@ -59674,7 +59674,7 @@
       "notEnhancement": "Chỉ Đề xuất cải tiến mới có thể sao chép sang Góp ý.",
       "alreadyCopied": "Phiếu này đã được sao chép sang Góp ý.",
       "uploadFailed": "Không tải tệp lên được. Hãy thử lại.",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },

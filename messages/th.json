@@ -59674,7 +59674,7 @@
       "notEnhancement": "คัดลอกไปยังข้อเสนอแนะได้เฉพาะคำขอปรับปรุงเท่านั้น",
       "alreadyCopied": "ทิกเก็ตนี้ถูกคัดลอกไปยังข้อเสนอแนะแล้ว",
       "uploadFailed": "อัปโหลดไฟล์ไม่สำเร็จ ลองอีกครั้ง",
-      "done": "Say what was done, in up to 1,000 characters.",
+      "done": "Keep what was done to 1,000 characters or fewer.",
       "reply": "Write the reply, in up to 1,000 characters.",
       "stale": "This ticket changed since you opened it. Check it again, then save."
     },
