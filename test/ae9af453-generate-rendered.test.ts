@@ -143,8 +143,8 @@ const recordsTooWide = async (page: Page, where: string) => {
   return table - place;
 };
 /** Words that a heading of the records breaks in two to fit its column: each look has letters of its own width. A Chinese heading
- *  is one word, and Thai has words without spaces. Also the links of a run that are out of sight, and lines made taller by a link on
- *  two lines, which only Tamil and Thai have. */
+ *  is one word, and Thai has words without spaces. Also the links of a run that are out of sight, the words for how it was run and for
+ *  whom that are cut (in the languages of these letters), and lines made taller by a link on two lines, which only Tamil and Thai have. */
 const brokenRecords = async (page: Page, locale: string) => {
   const records = page.getByTestId('generate-records');
   const headings = await records.locator('th').evaluateAll((all, thai) => all.flatMap((th) => {
@@ -164,7 +164,10 @@ const brokenRecords = async (page: Page, locale: string) => {
     const [place, at] = [link.closest('table')!.parentElement!.getBoundingClientRect(), link.getBoundingClientRect()];
     return at.right > place.right + 1 || at.left < place.left ? [`"${link.textContent}" is out of sight`] : [];
   }));
-  const said = [...headings, ...outOfSight];
+  const cut = ['en', 'ms', 'vi'].includes(locale)
+    ? await records.locator(':is(td:nth-child(2), td:nth-child(4)) .line-clamp-2').evaluateAll((words) => words.flatMap((el) => (el.scrollHeight - el.clientHeight > 1 ? [`"${el.textContent}" is cut`] : [])))
+    : [];
+  const said = [...headings, ...outOfSight, ...cut];
   if (locale === 'ta' || locale === 'th') return said;
   const heights = await records.locator('tr[data-run]').evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().height)));
   expect(heights.length, `${locale}: runs in the list`).toBeGreaterThan(0);
@@ -554,8 +557,8 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       await page.getByTestId('generate-records').locator('table').evaluate((el) => { el.parentElement!.scrollLeft = 60; });
       await shot(page, `33-${theme}-1280-records`, true);
       await page.setViewportSize({ width: 1440, height: 900 });
-      // Fifteen columns in view and whole words over them, in the other five languages too. The machine of the tests has no Tamil
-      // letters, only boxes that are wider, so for Tamil the width of the table is looked at in the browser test, not here.
+      // Whole words over the fifteen columns and both links in sight in the other five languages too, and all fifteen in view, except
+      // in Tamil: its whole words make the table about 1190 pixels wide, where the looks have room for 1116 to 1158, so it scrolls.
       for (const locale of locales.filter((l) => l !== 'en')) {
         await cookie(LOCALE_COOKIE, locale);
         await open(page);

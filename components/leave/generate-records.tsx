@@ -50,9 +50,10 @@ const wideCountHead = cn(thCls, 'w-17 min-w-13 text-right');
  *  it: that leaves the words the same room in every look, and Malay's stay on one line. */
 const linksCls = '-mx-1.5 flex flex-col items-start [overflow-wrap:normal] [&>*]:px-1.5! [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
 /** The place of the two links: at the right edge, also where the table is wider than its card and the other columns scroll, in the
- *  colour of its line so that they pass under it. Tamil in the letters of Windows is that wide at 1440 pixels, and every language is
- *  on a narrower screen; there a thin line sets the links apart. On a phone they scroll with the rest, since there is no room for both. */
-const linksCell = 'bg-inherit bg-clip-padding md:sticky md:right-0 md:max-[1440px]:shadow-[-1px_0_0_var(--border)]';
+ *  colour of its line so that they pass under it. Tamil is that wide at 1440 pixels in most letters, and every language is on a
+ *  narrower screen; there a thin line sets the links apart from what they cover. It is drawn inside the cell, because a cell of a
+ *  table with joined borders has no shadow. On a phone the links scroll with the rest, since there is no room for both. */
+const linksCell = 'bg-inherit bg-clip-padding md:sticky md:right-0 before:absolute before:inset-y-0 before:left-0 before:hidden before:w-px before:bg-border md:max-[1440px]:before:block';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {
@@ -119,6 +120,7 @@ export function GenerateRecords({
 }) {
   const t = useTranslations('admin.leave');
   const locale = useLocale();
+  const linksPlace = cn(linksCell, locale === 'ta' && 'md:max-2xl:before:block');
   const tPeople = useTranslations('admin.leaveGenerate.people');
   const tRecords = useTranslations('admin.leaveGenerate.records');
   const tPage = useTranslations('pagination');
@@ -216,7 +218,7 @@ export function GenerateRecords({
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('executedAt')}</th>
               <th scope="col" className={cn(thCls, 'w-20 min-w-20')}>{tRecords('executionType')}</th>
               <th scope="col" className={cn(thCls, 'min-w-30')}>{tRecords('yearAndTypes')}</th>
-              <th scope="col" className={cn(thCls, 'w-19 min-w-19')}>{tRecords('employeeGroup')}</th>
+              <th scope="col" className={cn(thCls, 'w-21 min-w-21')}>{tRecords('employeeGroup')}</th>
               <th scope="col" data-count="" className={mediumCountHead}>{tRecords('selected')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('new')}</th>
               <th scope="col" data-count="" className={mediumCountHead}>{tPeople('granted')}</th>
@@ -227,7 +229,7 @@ export function GenerateRecords({
               <th scope="col" data-count="" className={mediumCountHead}>{tRecords('notGranted')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('failed')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('status')}</th>
-              <th scope="col" className={cn(thCls, linksCell, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
+              <th scope="col" className={cn(thCls, linksPlace, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
@@ -260,7 +262,7 @@ export function GenerateRecords({
                   </>
                 )}
                 <td><RunStatus run={run} /></td>
-                <td className={linksCell}>
+                <td className={linksPlace}>
                   <div className={linksCls}>
                     <button
                       type="button"
