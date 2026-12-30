@@ -76,7 +76,7 @@ describe('§1 the four methods of the approved picture', () => {
   const PICTURE = [
     ['full', 'Full Entitlement', 'All days at the start of the leave year.', false],
     ['monthly', 'Monthly Accrual', 'A part of the days every month.', false],
-    ['daily', 'Daily Accrual', 'A part of the days every day.', false],
+    ['daily', 'Daily Accrual', 'Earned every day, added together once a month.', false],
     ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
   ];
   it.each([['Study Leave', STUDY], ['Medical Leave', MEDICAL], ['Annual Leave', { ...STUDY, leaveTypeName: 'Yearly Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [] }]] as [string, EarnedSweepFacts][])(

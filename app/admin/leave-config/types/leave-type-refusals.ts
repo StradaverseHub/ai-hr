@@ -21,6 +21,7 @@ import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
 import { LeaveTypeReasonError } from '@/core/leave-type-reasons';
+import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { publicErrorMessage } from '@/lib/public-error';
@@ -54,6 +55,11 @@ export async function workflowRefusalText(e: LeaveTypeWorkflowError): Promise<st
 /** df384f3d — why the reasons employees can choose for a leave type were refused. */
 export async function leaveReasonRefusalText(e: LeaveTypeReasonError): Promise<string> {
   return (await getTranslations('admin.leaveTypeReason.refused'))(e.reason);
+}
+
+/** dea9ee30 — why the Automatic Entitlement Scheduler of a leave type could not be saved. */
+export async function scheduleRefusalText(e: LeaveTypeScheduleError): Promise<string> {
+  return (await getTranslations('admin.leaveTypeSchedule.refused'))(e.reason);
 }
 
 /** 54667f1a — why the Emergency Leave box could not be saved: the page was drawn before the change that removed it. */

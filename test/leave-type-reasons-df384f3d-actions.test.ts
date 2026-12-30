@@ -90,7 +90,8 @@ const destination = async (work: Promise<unknown>) => {
 };
 
 describe('the Application Fields card', () => {
-  /** What the card posts (app/admin/leave-config/types/leave-type-tabs.tsx ApplicationFieldsForm). */
+  /** What the card of a page from before acf8325b posts. Since then the attachment and the reason are a card each, read by the
+   *  same action: both ways are saved to the same row in test/application-rules-save-acf8325b.test.ts. */
   const fields = (setting?: string, ids?: readonly string[], more: [string, string][] = []): LeaveTypeTabCard => ({
     kind: 'type',
     entries: [['id', type()], ['name', 'Annual Leave'], ['applicationFields', '1'], ['requiresDocumentValue', 'optional'],

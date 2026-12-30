@@ -23,7 +23,13 @@ const VALUES = {
   year: 2026, name: 'Fictional Aina', fresh: 3, already: 2,
   // 790f6fbc: the month field and the table of what a run gives.
   month: 'September', from: 'November', to: 'December', left: 2, type: 'Annual Leave', types: 'Annual Leave', annual: '16.00', months: 9, result: '12.00',
+  // a90db304: what HR quotes when a run stopped with an error (generationRunReference).
+  reference: '7F4A1C2E',
+  // a90db304: the words that are a link on the screen, here read as words.
+  link: (words: string) => `${words}`,
 };
+/** The only words that are the same in another language: "Manual" and "Status" are the product's Malay words on its other screens too. */
+const SAME_WORD: Readonly<Record<string, readonly string[]>> = { ms: ['records.manual', 'records.status'] };
 
 describe.each([...locales])('the words of the screen in %s', (locale) => {
   const admin = read(locale);
@@ -42,8 +48,8 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
     const t = createTranslator({ locale, messages: { screen: admin.leaveGenerate }, namespace: 'screen', onError: (e) => problems.push(e.message) });
     for (const key of Object.keys(words)) {
       for (const count of [0, 1, 2]) {
-        const said = t(key as never, { ...VALUES, count } as never) as string;
-        expect(said, key).not.toMatch(/[{}#]|\[\[|leaveGenerate|screen\./);
+        const said = t.markup(key as never, { ...VALUES, count } as never) as string;
+        expect(said, key).not.toMatch(/[{}#<>]|\[\[|leaveGenerate|screen\./);
         if (places(words[key]).includes('count') && !(key === 'types.chosen' && count === 0)) expect(said, key).toContain(String(count));
       }
     }
@@ -57,5 +63,5 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
 
 it.each(locales.filter((locale) => locale !== 'en'))('the words of the screen in %s are translated, not left in English', (locale) => {
   const words = flat(read(locale).leaveGenerate);
-  expect(Object.keys(words).filter((key) => words[key] === english[key])).toEqual([]);
+  expect(Object.keys(words).filter((key) => words[key] === english[key]).sort()).toEqual(SAME_WORD[locale] ?? []);
 });

@@ -100,9 +100,10 @@ const search = () => screen.getByTestId('leave-reason-setting').querySelector<HT
 const list = () => screen.getByTestId('leave-reason-setting').querySelector<HTMLElement>('[role="listbox"]');
 const option = (name: string) => [...list()!.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent === name)!;
 const press = async (el: Element) => { await userEvent.click(el); await frames(); };
-/** Every field, name, link and button of the tab, but not what is chosen (the tags), what is unseen, or the open list. */
+/** Every field, name, link and button of the tab, but not what is chosen (the tags), what is unseen (also the settings of a choice that
+ *  is off, acf8325b), or the open list. */
 const parts = (main: HTMLElement) => [...main.querySelectorAll('summary,legend,label,p,a,input:not([type="hidden"]),select,textarea,button,[data-testid="leave-reason-tags"]')]
-  .filter((el) => !el.closest('[aria-hidden="true"],[data-testid="leave-reason-tags"] li,[data-testid="leave-reason-status"],[data-testid="tab-save-bar"]') && !list()?.parentElement!.contains(el));
+  .filter((el) => !el.closest('[aria-hidden="true"],[hidden],[data-testid="leave-reason-tags"] li,[data-testid="leave-reason-status"],[data-testid="tab-save-bar"]') && !list()?.parentElement!.contains(el));
 
 describe('the setting holds still', () => {
   it.each(EVERYWHERE)('%s at %i pixels', async (locale, width) => {

@@ -9397,6 +9397,20 @@
       "breakpoints": true
     },
     {
+      "idx": 14470,
+      "version": "7",
+      "when": 1795495011070,
+      "tag": "11070_leave_generation_execution_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 14480,
+      "version": "7",
+      "when": 1795495011080,
+      "tag": "11080_leave_type_schedule",
+      "breakpoints": true
+    },
+    {
       "idx": 15410,
       "version": "7",
       "when": 1795495012010,
@@ -9677,13 +9691,6 @@
       "breakpoints": true
     },
     {
-      "idx": 16000,
-      "version": "7",
-      "when": 1795495012600,
-      "tag": "12600_onehr_setting_remark",
-      "breakpoints": true
-    },
-    {
       "idx": 16100,
       "version": "7",
       "when": 1795495012700,
@@ -9754,27 +9761,6 @@
       "breakpoints": true
     },
     {
-      "idx": 16192,
-      "version": "7",
-      "when": 1795495012792,
-      "tag": "12792_onehr_yearend_tbox_round2_bg_reads",
-      "breakpoints": true
-    },
-    {
-      "idx": 16193,
-      "version": "7",
-      "when": 1795495012793,
-      "tag": "12793_onehr_yearend_bg_tbox_locked",
-      "breakpoints": true
-    },
-    {
-      "idx": 16194,
-      "version": "7",
-      "when": 1795495012794,
-      "tag": "12794_onehr_yearend_bg_tbox_lock",
-      "breakpoints": true
-    },
-    {
       "idx": 16200,
       "version": "7",
       "when": 1795495012800,
@@ -9810,6 +9796,41 @@
       "breakpoints": true
     },
     {
+      "idx": 16600,
+      "version": "7",
+      "when": 1795495013200,
+      "tag": "13200_onehr_late_pass_reopen",
+      "breakpoints": true
+    },
+    {
+      "idx": 16000,
+      "version": "7",
+      "when": 1795495012600,
+      "tag": "12600_onehr_setting_remark",
+      "breakpoints": true
+    },
+    {
+      "idx": 16192,
+      "version": "7",
+      "when": 1795495012792,
+      "tag": "12792_onehr_yearend_tbox_round2_bg_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 16193,
+      "version": "7",
+      "when": 1795495012793,
+      "tag": "12793_onehr_yearend_bg_tbox_locked",
+      "breakpoints": true
+    },
+    {
+      "idx": 16194,
+      "version": "7",
+      "when": 1795495012794,
+      "tag": "12794_onehr_yearend_bg_tbox_lock",
+      "breakpoints": true
+    },
+    {
       "idx": 16400,
       "version": "7",
       "when": 1795495013000,
@@ -9835,13 +9856,6 @@
       "version": "7",
       "when": 1795495013041,
       "tag": "13041_onehr_early_year_release",
-      "breakpoints": true
-    },
-    {
-      "idx": 16600,
-      "version": "7",
-      "when": 1795495013200,
-      "tag": "13200_onehr_late_pass_reopen",
       "breakpoints": true
     },
     {

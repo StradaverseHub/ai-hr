@@ -92,14 +92,15 @@ const under = (a: Element, b: Element) => at(b).top >= at(a).bottom;
 const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 
 describe('54667f1a · Application Rules', () => {
-  it.each(cases)('%s at %i pixels: the limits first, the table under them, and nothing runs over', async (locale, width) => {
+  // acf8325b — the limits stand under each other, and the table beside them where there is room for both.
+  it.each(cases)('%s at %i pixels: the limits first, the table beside or under them, and nothing runs over', async (locale, width) => {
     const main = await mount(width, locale, 'application');
     const limits = card('step1-application-limits'), notice = card('step1-minimum-notice'), duration = card('step1-duration-calculation');
     const table = limits.querySelector('table')!;
-    const fields = ['minDaysPerApplication', 'maxConsecutiveDays', 'maxDaysPerLeaveYear'].map((name) => limits.querySelector(`input[name="${name}"]`)!);
-    for (const field of fields) expect(at(field).bottom, 'the table is under the limits').toBeLessThanOrEqual(at(table).top);
-    if (width === 1280) expect([beside(fields[0]!, fields[1]!), beside(fields[1]!, fields[2]!)], 'side by side').toEqual([true, true]);
-    if (width === 375) expect([under(fields[0]!, fields[1]!), under(fields[1]!, fields[2]!)], 'one under the other').toEqual([true, true]);
+    const [minimum, consecutive, year] = ['limit-minimum', 'limit-consecutive', 'limit-year'].map(card);
+    expect([under(minimum!, consecutive!), under(consecutive!, year!)], 'one under the other').toEqual([true, true]);
+    if (width === 1280) expect(beside(minimum!, table), 'the table is beside the limits').toBe(true);
+    else expect(under(year!, table), 'the table is under the limits').toBe(true);
     for (const later of [notice, duration]) expect(under(limits, later), 'the limits come first').toBe(true);
     // As wide as the two columns of cards together.
     expect(at(limits).left).toBeLessThanOrEqual(Math.min(at(notice).left, at(duration).left) + 0.5);

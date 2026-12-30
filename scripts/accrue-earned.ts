@@ -2,13 +2,16 @@
 // statutory-sync.ts. Enumerates tenants with the owner role, then tops every earned policy up to the
 // amount earned by today via the SAME idempotent accrueEarnedLeave service the admin "Run earned
 // accrual" button calls. Runs with a SYSTEM context (no userId → the domain event's actor is `system`).
+// A leave type whose Automatic Entitlement Scheduler HR has saved is left to it, on or off (board dea9ee30, decision D4);
+// where none is saved, this run is what it always was.
 // Idempotent: a re-run grants nothing. Schedule monthly on the deploy host, e.g.
 //   0 2 1 * *  cd /opt/ai-hr && node --env-file=.env.production --import tsx scripts/accrue-earned.ts
-import { createDb } from '../db/client';
+import { createDb, type SessionContext } from '../db/client';
 import { describeSkips, loadSweepScope } from '../core/sweep-scope';
 import { todayInKualaLumpur } from '../core/leave';
 import { accrueEarnedLeaveInBatches } from '../core/leave-cohort-run';
 import { recordJobRun } from '../core/job-run';
+import { monthlyRunScope } from '../packs/leave/service';
 
 async function main() {
   const startedAt = Date.now();
@@ -39,7 +42,13 @@ async function main() {
       // runs through the app-role connection (RLS enforced); the hr_admin role authorizes the writes.
       // Batched (core/leave-cohort-run.ts): one short transaction per batch of employees instead of one
       // tenant-wide transaction, so the run never holds the tenant's Access and leave locks for the whole cohort.
-      const { granted } = await accrueEarnedLeaveInBatches({ tenantId: t.id, roles: ['hr_admin'], entitlementsExempt: 'sweeps' }, { asOf });
+      const ctx: SessionContext = { tenantId: t.id, roles: ['hr_admin'], entitlementsExempt: 'sweeps' };
+      const own = await monthlyRunScope(ctx);
+      if (!own) {
+        console.log(`  – ${t.name} (${t.id}): every earned leave type has its own schedule`);
+        continue;
+      }
+      const { granted } = await accrueEarnedLeaveInBatches(ctx, { asOf, ...own });
       totalGranted += granted;
       console.log(`  ✓ ${t.name} (${t.id}): ${granted} grant(s)`);
     } catch (e) {
