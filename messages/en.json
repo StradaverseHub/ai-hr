@@ -4789,6 +4789,7 @@
       "hourlyTimeRange": "Hourly leave requires a From time and a To time, and the To time must be after the From time.",
       "outsideApproverReview": "This request was not approved. HR needs to check it before it can be approved. Please contact HR.",
       "rejectReasonRequired": "A reason is required to reject a leave date.",
+      "decidedByDate": "This leave is decided date by date. Open Approvals and choose Review dates.",
       "cancellationNotAllowed": "This leave date can't be cancelled.",
       "cancellationTooLate": "Leave for {date} can no longer be cancelled (it has started or passed).",
       "cancelDateInvalid": "{date} is not a cancellable working day in this leave.",
