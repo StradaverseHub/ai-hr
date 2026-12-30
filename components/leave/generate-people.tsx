@@ -50,8 +50,8 @@ export const codeAndPosition = (e: { employeeCode: string | null; position: stri
 
 /** The words for a status: before a run, what will happen; `done`, what did. Only "Ready to Generate" reads differently. */
 export function useStatusWords(done: boolean) {
-  const t = useTranslations('admin.leaveGenerate.people');
-  return (status: GenerationPersonStatus) => (status === 'ready' && done ? t('given') : t(status));
+  const tPeople = useTranslations('admin.leaveGenerate.people');
+  return (status: GenerationPersonStatus) => (status === 'ready' && done ? tPeople('given') : tPeople(status));
 }
 
 const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
@@ -73,25 +73,25 @@ function useReasonText() {
 
 /** A reason as a sentence, in the reader's language, and the page where it is put right. */
 function useWhyText(year: number, done: boolean) {
-  const t = useTranslations('admin.leaveGenerate.why');
+  const tWhy = useTranslations('admin.leaveGenerate.why');
   const tPeople = useTranslations('admin.leaveGenerate.people');
   const tField = useTranslations('people.informationCorrection.fields');
   return (why: GenerationWhy, named: boolean) => {
     const { key, namesType, fix } = whySentence(why, done);
     const fields = (why.fields ?? []).map((f) => (tField.has(f as never) ? tField(f as never) : f));
-    const said = t(key, whyValues(why, { year, fields }));
+    const said = tWhy(key, whyValues(why, { year, fields }));
     return { said: named && !namesType && why.leaveTypeName ? tPeople('ofType', { type: why.leaveTypeName, reason: said }) : said, fix };
   };
 }
 
 /** The five figures: who gets new entitlement first and largest, then the others, then everybody. */
 export function PeopleFigures({ people, done = false }: { people: GenerationPeople; done?: boolean }) {
-  const t = useTranslations('admin.leaveGenerate.people');
+  const tPeople = useTranslations('admin.leaveGenerate.people');
   const format = useFormatter();
   const label = useStatusWords(done);
   const figures = [
-    ...GENERATION_PERSON_STATUSES.map((status) => ({ key: status as string, label: label(status), note: done ? null : t(`${status}Note`), value: peopleInStatus(people, status) })),
-    { key: 'total', label: t('total'), note: done ? null : t('totalNote'), value: people.total },
+    ...GENERATION_PERSON_STATUSES.map((status) => ({ key: status as string, label: label(status), note: done ? null : tPeople(`${status}Note`), value: peopleInStatus(people, status) })),
+    { key: 'total', label: tPeople('total'), note: done ? null : tPeople('totalNote'), value: people.total },
   ];
   return (
     <dl data-testid="generate-figures" className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
@@ -150,7 +150,7 @@ export function GeneratePeople({
   /** Takes the heading, so the screen can bring the reader to it. */
   onTitle?: (el: HTMLHeadingElement | null) => void;
 }) {
-  const t = useTranslations('admin.leaveGenerate.people');
+  const tPeople = useTranslations('admin.leaveGenerate.people');
   const tGenerate = useTranslations('admin.leaveGenerate');
   const format = useFormatter();
   const label = useStatusWords(done);
@@ -163,14 +163,14 @@ export function GeneratePeople({
   const list = usePagedSearch<GenerationPersonRow, string>(ask, active);
   const rows = list.page?.rows ?? (filter === null ? first?.rows : undefined);
   const chips = [
-    { key: null, label: t('all'), count: people.total },
-    ...GENERATION_PERSON_STATUSES.map((status) => ({ key: status, label: status === 'ready' && !done ? t('readyShort') : label(status), count: peopleInStatus(people, status) })),
+    { key: null, label: tPeople('all'), count: people.total },
+    ...GENERATION_PERSON_STATUSES.map((status) => ({ key: status, label: status === 'ready' && !done ? tPeople('readyShort') : label(status), count: peopleInStatus(people, status) })),
   ];
   return (
     <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3" data-testid="generate-people">
       <h3 id={`${id}-title`} ref={onTitle} tabIndex={-1} className="sr-only">{title}</h3>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={t('show')} className="flex min-w-0 flex-wrap gap-2">
+        <div role="group" aria-label={tPeople('show')} className="flex min-w-0 flex-wrap gap-2">
           {chips.map((chip) => {
             const pressed = filter === chip.key;
             return (
@@ -190,7 +190,7 @@ export function GeneratePeople({
             );
           })}
         </div>
-        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={t('search')} className="w-full sm:w-64" />
+        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tPeople('search')} className="w-full sm:w-64" />
       </div>
       <PeopleTable rows={rows ?? null} keep={people.total} year={year} done={done} busy={list.busy} query={list.search.trim()} titleId={`${id}-title`} />
       <PagedSearchPager list={list} />
