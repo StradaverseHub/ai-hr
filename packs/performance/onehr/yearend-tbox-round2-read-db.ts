@@ -1,4 +1,4 @@
-// Round 2's read store on the database, for one business group (12792: its BG CEO or the super admin). One query holds
+// Round 2's read store on the database, for one business group (13202: its BG CEO or the super admin). One query holds
 // the group's rounds, placements, joins, locks and releases, and is read once. Rows are kept by business group AND unit.
 // A figure that isn't stored is absent, so the view says "not entered": it is never zero.
 import { sql } from 'drizzle-orm';

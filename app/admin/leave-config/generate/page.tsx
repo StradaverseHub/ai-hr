@@ -16,11 +16,11 @@ import { activeLeaveCohortJob, readLeaveCohortJob } from '@/core/leave-cohort-jo
 import { LEAVE_GENERATION_JOB_KIND, leaveCohortJobActive } from '@/lib/leave-cohort-job';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
-import { GENERATE_HREF, GENERATION_RUNS_PARAMS } from '@/lib/leave-generation-results';
-import { pageHref, parseKeysetPageQuery } from '@/lib/pagination';
+import { GENERATION_RUNS_PARAMS, generationRunsHref, readGenerationRunsNarrowing } from '@/lib/leave-generation-results';
+import { parseKeysetPageQuery } from '@/lib/pagination';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { openLeaveYearAction } from '../../actions';
-import { previewLeaveGenerationAction, readGenerationRunAction } from '../../leave/generate/actions';
+import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../../leave/generate/actions';
 import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employee-picker-actions';
 
 /**
@@ -64,6 +64,8 @@ export default async function LeaveConfigGeneratePage({
     after: one(GENERATION_RUNS_PARAMS.after),
     before: one(GENERATION_RUNS_PARAMS.before),
   });
+  // a90db304: how a run was started and how it ended, and a leave type when its own page led here.
+  const narrowed = readGenerationRunsNarrowing(one);
   // A run in the background: the one just started, or the person's own running one, found again after a reload or a page of
   // records. A finished one shows nothing here; it is in the records below.
   const named = jobId ? await readLeaveCohortJob(s, jobId) : null;
@@ -80,7 +82,7 @@ export default async function LeaveConfigGeneratePage({
     listCostCenters(s),
     listBusinessUnits(s),
     listLocationChoices(s),
-    listLeaveGenerationRunsPage(s, at),
+    listLeaveGenerationRunsPage(s, at, narrowed),
     leaveConfigPageHeader('generateEntitlement'),
   ]);
   const criteriaSections = buildOrgCriteriaSections(
@@ -93,7 +95,7 @@ export default async function LeaveConfigGeneratePage({
   // The page number is only what the counter says; the runs themselves are found from the first or last one shown.
   const page = runs.anchorFound && runs.hasPrev ? at.page : 0;
   const recordsHref = (to: number, cursor: Record<string, string | undefined>) =>
-    pageHref(GENERATE_HREF, to > 0 ? { [GENERATION_RUNS_PARAMS.page]: to, ...cursor } : {});
+    generationRunsHref(narrowed, to > 0 ? { [GENERATION_RUNS_PARAMS.page]: to, ...cursor } : {});
 
   return (
     <div className="space-y-6">
@@ -123,7 +125,11 @@ export default async function LeaveConfigGeneratePage({
         total={runs.total}
         previousHref={runs.hasPrev ? recordsHref(page - 1, { [GENERATION_RUNS_PARAMS.before]: runs.rows[0]?.id }) : null}
         nextHref={runs.hasNext ? recordsHref(page + 1, { [GENERATION_RUNS_PARAMS.after]: runs.rows.at(-1)?.id }) : null}
+        narrowed={narrowed}
+        leaveType={runs.leaveType?.name ?? null}
         readRun={readGenerationRunAction}
+        readAdded={readGenerationRunAddedAction}
+        readRuns={readGenerationRunsAction}
       />
     </div>
   );
