@@ -20,6 +20,28 @@ import { lineChanged, type LineFollower } from './core-line-follow';
 import { onehrLabel } from './person-labels';
 import { followLineManagerReviewsTx, type LineReviewFollow } from './service';
 
+export type LineProblem = 'noManager' | 'ownManager' | 'managerLeft' | 'managerMissing';
+/** The one rule for "No line manager" (OneHR `admin_export_no_lm`): nobody on file who is still here, with why. Every list and
+ * count asks this. People with a line manager are not in the map. */
+export async function lineProblemsTx(tx: Tx, today: string, employmentIds: readonly string[]): Promise<Map<string, LineProblem>> {
+  if (!employmentIds.length) return new Map();
+  const rows = await tx.execute<{ id: string; why: LineProblem }>(sql`select x.id, x.why from (
+    select e.id, case
+        when bool_or(l.manager_employment_id <> e.id and m.id is not null
+          and (m.terminated_on is null or m.terminated_on > ${today}::date)) then null
+        when count(l.manager_employment_id) = 0 then 'noManager'
+        when bool_and(l.manager_employment_id = e.id) then 'ownManager'
+        when bool_or(m.id is not null and l.manager_employment_id <> e.id) then 'managerLeft'
+        else 'managerMissing' end as why
+    from app.onehr_employment e
+    left join public.reporting_line l on l.subordinate_employment_id = e.id and l.line_type = 'administrative'
+      and l.superseded_at is null and l.valid_from <= ${today}::date and (l.valid_to is null or l.valid_to > ${today}::date)
+    left join app.onehr_employment m on m.id = l.manager_employment_id
+    where e.id = any(${sql.param(`{${employmentIds.join(',')}}`)}::uuid[])
+    group by e.id) x where x.why is not null`);
+  return new Map([...rows].map((r) => [r.id, r.why]));
+}
+
 const personLineSchema = z.object({
   subjectEmploymentId: z.string().uuid(),
   kind: z.enum(['lm', 'matrix']),
@@ -62,6 +84,13 @@ async function currentLineTx(tx: Tx, p: PersonLine) {
   return rows[0] ?? null;
 }
 
+/** With no current line manager, the one whose leaving ended the line: their open assessments follow the change. */
+async function formerLineManagerTx(tx: Tx, subjectEmploymentId: string): Promise<string | null> {
+  const [row] = await tx.execute<{ id: string }>(sql`select former_manager_id as id from app.onehr_needs_line_manager()
+    where employment_id = ${subjectEmploymentId}::uuid`);
+  return row?.id ?? null;
+}
+
 function refuseChange(p: z.infer<typeof changeSchema>, current: string | null) {
   const what = p.kind === 'lm' ? 'line manager' : 'matrix manager';
   if (p.managerEmploymentId === p.subjectEmploymentId) throw Error(`A person can't be their own ${what}.`);
@@ -86,8 +115,9 @@ export async function previewPersonLine(ctx: SessionContext, raw: unknown) {
     const current = await currentLineTx(tx, p);
     const from = current?.managerEmploymentId ?? null;
     refuseChange(p, from);
+    const old = from ?? (p.kind === 'lm' ? await formerLineManagerTx(tx, p.subjectEmploymentId) : null);
     const follow: LineReviewFollow = p.kind === 'lm'
-      ? await followLineManagerReviewsTx(tx, ctx, { employmentId: p.subjectEmploymentId, from, to: p.managerEmploymentId }, true)
+      ? await followLineManagerReviewsTx(tx, ctx, { employmentId: p.subjectEmploymentId, from: old, to: p.managerEmploymentId }, true)
       : { moves: [], stays: [] };
     return { currentManagerEmploymentId: from, currentName: current?.name ?? null, ...follow };
   });
@@ -103,6 +133,8 @@ export async function applyPersonLine(ctx: SessionContext, raw: unknown) {
     const from = current?.managerEmploymentId ?? null;
     if (from !== p.expectedManagerEmploymentId) throw Error('The manager changed after this page opened. Reload and try again.');
     refuseChange(p, from);
+    // Read before the write: the new line takes the person off the needs-a-manager list.
+    const old = from ?? (p.kind === 'lm' ? await formerLineManagerTx(tx, p.subjectEmploymentId) : null);
     const today = todayInKualaLumpur();
     if (p.kind === 'lm') {
       await createMovementEventSharedTx(tx, ctx, {
@@ -116,7 +148,7 @@ export async function applyPersonLine(ctx: SessionContext, raw: unknown) {
       }, tx);
     }
     // A matrix manager is not a line in OneHR (LINE_KINDS): nothing stored follows it, so KPI moderators stay.
-    const moved: string[] = await lineChanged({ tx, ctx }, [{ uid: p.subjectEmploymentId, kind: p.kind, old: from, new: p.managerEmploymentId }], [openReviewFollower]);
+    const moved: string[] = await lineChanged({ tx, ctx }, [{ uid: p.subjectEmploymentId, kind: p.kind, old, new: p.managerEmploymentId }], [openReviewFollower]);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.subjectEmploymentId, eventType: 'onehr.person-line-changed',
       actor: actorOf(ctx), payload: { kind: p.kind, fromEmploymentId: from, toEmploymentId: p.managerEmploymentId, reason: p.reason },

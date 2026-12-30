@@ -79,6 +79,7 @@ import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
 import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
+import { followEmploymentLeavingTx } from '../packs/performance/onehr/leaver-follow-service';
 import {
   domainEvent,
   person,
@@ -1005,6 +1006,9 @@ export async function terminateEmploymentTx(
       from: earlierDate(priorExit?.terminatedOn ?? null, p.terminationDate),
     });
   }
+
+  // OneHR: open work stops and the admin role is retired, in this same transaction.
+  await followEmploymentLeavingTx(tx, p.employmentId);
 }
 
 /**
@@ -1113,6 +1117,7 @@ export async function reverseTerminationTx(
     from: p.terminationDate,
   });
   await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:p.employmentId,companyId:emp.companyId,asOf:p.terminationDate,trigger:'movement'});
+  await followEmploymentLeavingTx(tx, p.employmentId);
   return { reopenedAssignmentId: closed?.id ?? null, reopenedReportingLineIds: reopened };
 }
 
