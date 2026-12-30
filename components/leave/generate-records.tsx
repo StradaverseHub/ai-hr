@@ -16,7 +16,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import { GenerateRunResults, RunLog, type ReadAdded, type ReadPeople, type ReadRun } from '@/components/leave/generate-run-results';
 import { RunCount, RunStatus, recordLinkCls, useRunWords } from '@/components/leave/generate-run-words';
@@ -114,6 +114,7 @@ export function GenerateRecords({
   readRuns: ReadRuns;
 }) {
   const t = useTranslations('admin.leave');
+  const locale = useLocale();
   const tPeople = useTranslations('admin.leaveGenerate.people');
   const tRecords = useTranslations('admin.leaveGenerate.records');
   const tPage = useTranslations('pagination');
@@ -194,11 +195,16 @@ export function GenerateRecords({
             share one, a count is as wide as five figures, the words are a little smaller, and the headings are not in capitals. A
             heading goes on to a new line between two words only; Chinese, which has no spaces, keeps the whole of it on one. Each
             column has the same width on every page of records (Leave year and types takes what is left), and the padding holds in
-            every theme, so a line of two rows of words is never taller than ROW_HEIGHT. */}
+            every theme, so a line of two or three rows of words is never taller than ROW_HEIGHT. */}
         <table
           aria-label={t('generateRunsTitle')}
           data-wrap-headings=""
-          className="w-full text-[13px] leading-5 [&_th]:px-1.5! [&_th]:text-[11px]! [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:break-keep [&_th]:[overflow-wrap:normal] [&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
+          className={cn(
+            'w-full text-[13px] leading-5 [&_th]:px-1.5! [&_th]:text-[11px]! [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:[overflow-wrap:normal]',
+            '[&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_[data-three-lines]]:py-0! [&_td]:[overflow-wrap:anywhere]',
+            // Chinese only: Safari would keep Thai whole as well, which has no spaces either but does go on between its words.
+            locale === 'zh' && '[&_th]:break-keep',
+          )}
         >
           <thead className={theadCls}>
             <tr>
@@ -226,7 +232,8 @@ export function GenerateRecords({
                   {/* The time goes under the date, and neither is broken in two. */}
                   {formatDmyTime(run.createdAt).split(' ').map((part) => <Fragment key={part}><span className={tableDateCls}>{part}</span>{' '}</Fragment>)}
                 </td>
-                <td>
+                {/* "By hand" takes two lines in Thai, and who ran it is a third. */}
+                <td data-three-lines="">
                   <span className="line-clamp-2 font-medium">{words.executionType(run)}</span>
                   {run.executionType === 'manual' ? <span className="line-clamp-1 text-xs leading-4 text-muted-foreground" title={run.runBy ?? undefined}>{run.runBy ?? '—'}</span> : null}
                 </td>
