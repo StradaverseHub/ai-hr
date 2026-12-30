@@ -20,7 +20,7 @@ export interface TableAccess {
   isSuper: boolean;
   viewerId: number;
   module(key: 'pm' | 'calibration'): boolean;
-  leaderRefusal(ability: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move', cycle: { name: string | null; unitOut: null }): string | null;
+  leaderRefusal(ability: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move' | 'bu.lock' | 'cg.lock', cycle: { name: string | null; unitOut: null }): string | null;
 }
 /** `loadCalibFacts` of yearend-calib-facts.ts has this shape. */
 export type LoadCalibFacts = (
@@ -90,12 +90,17 @@ function gate(deps: TableDeps, axis: CalibAxis): string | null {
   return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', cycle);
 }
 
-async function isLocked(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boolean> {
+/** The units of this scope already locked: units calibrated together each keep a session of their own. */
+async function lockedKeys(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<string[]> {
   const s = y.onehrYeCalibSession;
-  const rows = await tx.select({ lockedAt: s.lockedAt }).from(s).where(and(eq(s.tenantId, deps.tenantId),
-    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, tierOf(deps)), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt)));
-  return rows.length > 0;
+  const rows = await tx.select({ key: s.scopeKey }).from(s).where(and(eq(s.tenantId, deps.tenantId),
+    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, tierOf(deps)), inArray(s.scopeKey, [...deps.memberKeys]), isNotNull(s.lockedAt)));
+  return rows.map((r) => r.key);
 }
+
+/** One locked member unit closes the joined set. */
+const isLocked = async (tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boolean> =>
+  (await lockedKeys(tx, deps, axis)).length > 0;
 
 export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<CalibTable> {
   const off = gate(deps, axis);
@@ -182,8 +187,11 @@ export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   const off = gate(deps, axis);
   if (off) return no(off);
   if (deps.seat === 'bg') return no(BG_NO_LOCK);
+  const lockOff = deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.lock' : 'bu.lock', { name: deps.cycle.name, unitOut: null });
+  if (lockOff) return no(lockOff);
   if (deps.lockedOnTalentBox) return no(LOCK_ON_TALENT_BOX);
-  if (await isLocked(tx, deps, axis)) return no(ALREADY_LOCKED);
+  const already = await lockedKeys(tx, deps, axis);
+  if (already.includes(deps.scopeKey)) return no(ALREADY_LOCKED);
   const blocked = waitingWords(await deps.waitingOn(axis)) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly
     ?? await deps.closedByBg(axis);
   if (blocked) return no(blocked);
@@ -191,7 +199,12 @@ export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   if (axis === 'pot' && !table.rows.some((r) => r.shown !== null && !r.isDefault)) return no(NOBODY_SCORED);
   const curve = await deps.curveRefusal(axis, table.curve);
   if (curve) return no(curve);
-  const ids = table.rows.map((r) => r.subjectId);
-  for (const key of deps.memberKeys) await lockScope(tx, scopeOf(deps, axis, key), ids);
+  // TALENT BOX CALL SITE: `directLockRefusal` (the Talent Box branch) is asked here, before anything is locked.
+  // Units calibrated together lock as one, each with its own people only; a unit with nobody has nothing to lock.
+  for (const key of deps.memberKeys) {
+    if (already.includes(key)) continue;
+    const own = deps.memberKeys.length > 1 ? table.rows.filter((r) => r.company === key) : table.rows;
+    if (own.length) await lockScope(tx, scopeOf(deps, axis, key), own.map((r) => r.subjectId));
+  }
   return { ok: true, message: LOCK_DONE, table: await loadCalibTable(tx, deps, axis) };
 }
