@@ -16,10 +16,10 @@ export interface Pot360LoaderDeps {
   configCycleId: number;
 }
 
-const CHAIR_KEYS = { chair: 'exec_chair_id', team: 'exec_chair_team' } as const;
+export const CHAIR_KEYS = { chair: 'exec_chair_id', team: 'exec_chair_team' } as const;
 
 /** `_chair_norev_id(db, 'competency')`: the Chairman's person id while his Competency tick is off, else null. */
-function competencyUnreviewedChair(
+export function competencyUnreviewedChair(
   settings: Readonly<Record<string, string>>, people: readonly { id: number; role: string | null; leftAt: string | null }[],
 ): number | null {
   const id = /^\s*\+?\d+\s*$/.test(settings[CHAIR_KEYS.chair] ?? '') ? Number(settings[CHAIR_KEYS.chair]) : null;

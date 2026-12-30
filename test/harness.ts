@@ -182,7 +182,7 @@ const ALL_TABLES = [
   'payroll_attendance_deduction_day', 'attendance_deduction_revision',
   // 12010 to 12030 — Performance Year-End: the release, the calculation's inputs and the re-pin queue.
   'onehr_ye_person', 'onehr_ye_cycle', 'onehr_ye_user_role', 'onehr_ye_user_role_module', 'onehr_ye_cycle_exclusion', 'onehr_ye_cycle_participant',
-  'onehr_ye_offline_result', 'onehr_ye_app_setting', 'onehr_ye_assignment', 'onehr_ye_buceo_seat', 'onehr_ye_chair_lock', 'onehr_ye_report_release',
+  'onehr_ye_pbt_achievement', 'onehr_ye_cycle_module', 'onehr_ye_offline_result', 'onehr_ye_app_setting', 'onehr_ye_assignment', 'onehr_ye_buceo_seat', 'onehr_ye_chair_lock', 'onehr_ye_report_release',
   'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_leader_release', 'onehr_ye_result_pin', 'onehr_ye_rating_record',
   'onehr_ye_pm_group_member', 'onehr_ye_tb_round', 'onehr_ye_calib_unit_join', 'onehr_ye_activity_log', 'onehr_ye_pm_bg_config', 'onehr_ye_kpi_target',
   'onehr_ye_kpi_target_approver', 'onehr_ye_kpi_approval', 'onehr_ye_kpi_result', 'onehr_ye_kpi_nr', 'onehr_ye_cycle_band', 'onehr_ye_cycle_band_rule',

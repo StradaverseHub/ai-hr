@@ -83,6 +83,8 @@ export const onehrYeCycleParticipant = pgTable('onehr_ye_cycle_participant', {
   cycleId: integer('cycle_id').notNull(),
   subjectId: integer('subject_id').notNull(),
   mode: text('mode').notNull(),
+  via: text('via'),
+  confPotential: text('conf_potential'),
 });
 
 export const onehrYeOfflineResult = pgTable('onehr_ye_offline_result', {
@@ -108,6 +110,21 @@ export const onehrYeAssignment = pgTable('onehr_ye_assignment', {
   assessorId: integer('assessor_id').notNull(),
   status: text('status').notNull().default('pending'),
   archived: integer('archived').notNull().default(0),
+});
+
+export const onehrYeCycleModule = pgTable('onehr_ye_cycle_module', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  moduleKey: text('module_key').notNull(),
+  active: integer('active').notNull().default(1),
+});
+
+export const onehrYePbtAchievement = pgTable('onehr_ye_pbt_achievement', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  achievementPct: doublePrecision('achievement_pct').notNull(),
 });
 
 export const onehrYeBuceoSeat = pgTable('onehr_ye_buceo_seat', {
@@ -417,6 +434,14 @@ export const onehrYeCalibAdjustment = pgTable('onehr_ye_calib_adjustment', {
   adjustedBand: text('adjusted_band').notNull(),
   justification: text('justification'),
   gpSet: integer('gp_set'),
+  // Written only by the functions in 12700. The calculation login reads none of these, so name the columns in every select.
+  originalBand: text('original_band'),
+  seenBand: text('seen_band'),
+  adjustedBy: integer('adjusted_by'),
+  adjustedByUser: uuid('adjusted_by_user'),
+  adjustedAt: text('adjusted_at'),
+  pinned: text('pinned'),
+  gpPrev: text('gp_prev'),
 });
 
 export const onehrYeGroupLock = pgTable('onehr_ye_group_lock', {
@@ -583,4 +608,19 @@ export const onehrYeRepinQueue = pgTable('onehr_ye_repin_queue', {
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
   lastError: text('last_error'),
+});
+
+export const onehrYeCurvePass = pgTable('onehr_ye_curve_pass', {
+  tenantId: tenantId(),
+  id: integer('id').generatedByDefaultAsIdentity(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  reason: text('reason').notNull(),
+  givenBy: integer('given_by'),
+  givenAt: text('given_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  endedAt: text('ended_at'),
+  endedBy: integer('ended_by'),
+  usedBuceoAt: text('used_buceo_at'),
+  usedBgceoAt: text('used_bgceo_at'),
 });

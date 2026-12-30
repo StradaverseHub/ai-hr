@@ -9397,6 +9397,62 @@
       "breakpoints": true
     },
     {
+      "idx": 14410,
+      "version": "7",
+      "when": 1795495011010,
+      "tag": "11010_onehr_yearend_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 14420,
+      "version": "7",
+      "when": 1795495011020,
+      "tag": "11020_onehr_yearend_inputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 14430,
+      "version": "7",
+      "when": 1795495011030,
+      "tag": "11030_onehr_yearend_repin_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 14440,
+      "version": "7",
+      "when": 1795495011040,
+      "tag": "11040_onehr_yearend_released_talent",
+      "breakpoints": true
+    },
+    {
+      "idx": 14445,
+      "version": "7",
+      "when": 1795495011045,
+      "tag": "11045_onehr_yearend_kpi_approval_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_onehr_seat_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 14900,
+      "version": "7",
+      "when": 1795495011500,
+      "tag": "11500_onehr_seat_people_module_and_holder",
+      "breakpoints": true
+    },
+    {
+      "idx": 14901,
+      "version": "7",
+      "when": 1795495011501,
+      "tag": "11501_onehr_group_chief_group_read",
+      "breakpoints": true
+    },
+    {
       "idx": 15410,
       "version": "7",
       "when": 1795495012010,
@@ -9674,6 +9730,34 @@
       "version": "7",
       "when": 1795495012520,
       "tag": "12520_onehr_seat_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 16100,
+      "version": "7",
+      "when": 1795495012700,
+      "tag": "12700_onehr_yearend_calibration_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 16110,
+      "version": "7",
+      "when": 1795495012710,
+      "tag": "12710_onehr_yearend_dept_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 16150,
+      "version": "7",
+      "when": 1795495012750,
+      "tag": "12750_onehr_yearend_curve_pass",
+      "breakpoints": true
+    },
+    {
+      "idx": 16160,
+      "version": "7",
+      "when": 1795495012760,
+      "tag": "12760_onehr_yearend_pbt_achievement",
       "breakpoints": true
     },
     {
