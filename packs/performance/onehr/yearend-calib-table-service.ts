@@ -41,6 +41,8 @@ export interface TableDeps {
   seat: 'bu' | 'cg';
   /** The company's name (units calibrated together: the lead), or `grp:<id>`. */
   scopeKey: string;
+  /** The unit's business group; absent for a calibration group. A unit name repeats across groups. */
+  businessGroup?: string;
   /** Every member unit's scope key; a lock covers them all. */
   memberKeys: readonly string[];
   /** Unit: its members' people less calibration-group members and its own BU CEO. Group: its members. */
@@ -85,7 +87,9 @@ function gate(deps: TableDeps, axis: CalibAxis): string | null {
 async function isLocked(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boolean> {
   const s = y.onehrYeCalibSession;
   const rows = await tx.select({ lockedAt: s.lockedAt }).from(s).where(and(eq(s.tenantId, deps.tenantId),
-    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, 'buceo'), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt)));
+    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, 'buceo'), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt),
+    // '' marks a session written before the column, and a calibration group's.
+    deps.businessGroup ? inArray(s.businessGroup, ['', deps.businessGroup]) : undefined));
   return rows.length > 0;
 }
 

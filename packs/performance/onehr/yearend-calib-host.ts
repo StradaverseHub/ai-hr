@@ -203,6 +203,7 @@ export function withTableDeps<T>(
         leaderRefusal: (a: 'bu.move' | 'cg.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
       seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat: null,
+      businessGroup: pick.seat === 'cg' ? undefined : chosen.bg,
       // Read afresh in this transaction, for the page and the writers alike; the database refuses the write too.
       closedByBg: async (axis: string, person?: { id: number }) => {
         const reached = person ? [person] : people;
