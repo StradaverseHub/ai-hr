@@ -47,7 +47,7 @@ export const SUPPORT_TICKETS_MODULE = 'support_tickets';
 export type SupportTicketErrorCode =
   | 'module' | 'signedIn' | 'notFound' | 'invalid' | 'subject' | 'description' | 'company' | 'employee' | 'status'
   | 'permission' | 'files' | 'fileType' | 'fileTooLarge' | 'fileEmpty' | 'fileName' | 'tooManyFiles' | 'tooManyStaged'
-  | 'body' | 'resolution' | 'assignee' | 'feedbackClosed' | 'notEnhancement' | 'alreadyCopied';
+  | 'body' | 'resolution' | 'assignee' | 'feedbackClosed' | 'notEnhancement' | 'alreadyCopied' | 'done' | 'reply' | 'stale';
 
 /** A refusal the person can act on. `code` is a stable message key (supportTickets.errors.<code>). */
 export class SupportTicketError extends Error {
@@ -90,6 +90,14 @@ export async function supportDeskCompanyIds(ctx: SessionContext): Promise<string
       then app.support_desk_company_ids()::text[] else '{}'::text[] end as ids`);
     return (row?.ids ?? []).map((id) => String(id).toLowerCase());
   }, { readOnlySnapshot: true });
+}
+
+/** Whether this person has OneHR's ticket desk (app.onehr_ticket_desk, 19400): its super administrator, or an OneHR admin role
+ *  ticked to read tickets. Which tickets is the read rules' answer. */
+export async function onehrTicketDeskOpen(ctx: SessionContext): Promise<boolean> {
+  gate(ctx);
+  return withTenant(ctx, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.onehr_ticket_desk(false) as ok`))[0]?.ok === true,
+    { readOnlySnapshot: true });
 }
 
 /** Postgres refusals from the read rules or the guard become the person's reason, never a raw database message. */
@@ -184,8 +192,11 @@ function reporterEmploymentSql(ctx: SessionContext, companyId: string): SQL {
 type TicketHead = {
   id: string; ticket_no: string | null; status: SupportTicketStatus; company_id: string; reporter_user_id: string;
   reporter_employment_id: string | null; category: SupportTicketCategory; feedback_request_id: string | null;
-  /** Read only for a desk command: whether this person answers tickets of the ticket's company (10150). */
+  /** Read only for a desk command: whether this person answers tickets of the ticket's company (10150), or for an OneHR ticket
+   *  may act on it (19400). */
   desk?: boolean;
+  onehr?: boolean;
+  updated_at?: string;
 };
 
 /** The ticket's identity and status, read after taking the ticket's transaction lock, so two saves on one ticket queue
@@ -195,7 +206,8 @@ async function ticketHeadTx(tx: Tx, ticketId: string, withDesk = false): Promise
   if (!isUuid(ticketId)) return null;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'support-ticket:' + ticketId.toLowerCase()}, 0))`);
   const desk = withDesk
-    ? sql`, (app.principal_snapshot_current() and t.company_id = any(app.support_desk_company_ids())) as desk`
+    ? sql`, t.onehr, ${iso(sql`t.updated_at`)} as updated_at, case when t.onehr then t.id = any(app.onehr_ticket_ids(true))
+        else app.principal_snapshot_current() and t.company_id = any(app.support_desk_company_ids()) end as desk`
     : sql``;
   const [row] = await tx.execute<TicketHead>(sql`select t.id, t.ticket_no, t.status, t.company_id, t.reporter_user_id,
     t.reporter_employment_id, t.category, t.feedback_request_id${desk} from support_ticket t where t.id = ${ticketId}::uuid`);
@@ -283,11 +295,12 @@ export async function saveSupportTicketDraft(ctx: SessionContext, input: Support
 }
 
 /** Submit a new ticket (or a saved draft): the Ticket ID is allocated in this transaction; the files move with it. */
-export async function submitSupportTicket(ctx: SessionContext, input: SupportTicketInput & { draftId?: string | null }): Promise<{ id: string; ticketNo: string }> {
+export async function submitSupportTicket(ctx: SessionContext, input: SupportTicketInput & { draftId?: string | null; /** Sent from OneHR's Help (19400); never a draft. */ onehr?: boolean }): Promise<{ id: string; ticketNo: string }> {
   const me = gate(ctx);
   const clean = cleanInput(input);
   const draftId = input.draftId ? (isUuid(input.draftId) ? input.draftId.toLowerCase() : null) : undefined;
   if (draftId === null) throw new SupportTicketError('notFound');
+  if (draftId && input.onehr) throw new SupportTicketError('invalid');
   return withTenant(ctx, async (tx) => {
     try {
       const affected = await affectedEmploymentTx(tx, clean.companyId, clean.affectedEmployeeCode);
@@ -300,9 +313,9 @@ export async function submitSupportTicket(ctx: SessionContext, input: SupportTic
             where id = ${draftId}::uuid and reporter_user_id = ${me}::uuid and status = 'draft'
             returning id, ticket_no, status, company_id, reporter_user_id, reporter_employment_id, category, feedback_request_id`)
         : await tx.execute<TicketHead>(sql`insert into support_ticket (tenant_id, company_id, reporter_user_id, reporter_employment_id,
-              affected_employment_id, category, priority, module_code, page, subject, description, status)
+              affected_employment_id, category, priority, module_code, page, subject, description, status, onehr)
             values (${ctx.tenantId}::uuid, ${clean.companyId}::uuid, ${me}::uuid, ${reporterEmployment}, ${affected}::uuid,
-              ${clean.category}, ${clean.priority}, ${clean.moduleCode}, ${clean.page}, ${clean.subject}, ${clean.description}, 'new')
+              ${clean.category}, ${clean.priority}, ${clean.moduleCode}, ${clean.page}, ${clean.subject}, ${clean.description}, 'new', ${input.onehr === true})
             returning id, ticket_no, status, company_id, reporter_user_id, reporter_employment_id, category, feedback_request_id`);
       if (!row || !row.ticket_no) throw new SupportTicketError('notFound');
       // A draft's linked files are part of what the writer is sending only when still listed on the form.
@@ -387,7 +400,7 @@ export async function confirmSupportTicketResolution(ctx: SessionContext, input:
  *  transaction) and, when the page passed its company context, inside it. Anything else is "not found". */
 async function deskHeadTx(tx: Tx, ticketId: string, deskCompanyIds: SupportDeskScope): Promise<TicketHead> {
   const head = await ticketHeadTx(tx, ticketId, true);
-  if (!head || head.status === 'draft' || head.desk !== true || (deskCompanyIds !== null && !deskCompanyIds.includes(head.company_id))) {
+  if (!head || head.status === 'draft' || head.desk !== true || (!head.onehr && deskCompanyIds !== null && !deskCompanyIds.includes(head.company_id))) {
     throw new SupportTicketError('notFound');
   }
   return head;
@@ -510,7 +523,7 @@ export async function resolveSupportTicket(ctx: SessionContext, deskCompanyIds: 
   await withTenant(ctx, async (tx) => {
     try {
       const head = await deskHeadTx(tx, input.ticketId, deskCompanyIds);
-      if (!canMoveSupportTicket('desk', head.status, 'resolved')) throw new SupportTicketError('status');
+      if (head.onehr || !canMoveSupportTicket('desk', head.status, 'resolved')) throw new SupportTicketError('status');
       await guardedWriteTx(tx, sql`update support_ticket set status = 'resolved', resolution_summary = ${summary}, root_cause = ${rootCause},
         corrective_action = ${corrective}, resolved_at = now(), resolved_by = ${me}::uuid where id = ${head.id}::uuid`);
       await historyTx(tx, ctx, head, 'resolved', 'all', { from: head.status, to: 'resolved' });
@@ -527,7 +540,7 @@ export async function closeOrReopenSupportTicket(ctx: SessionContext, deskCompan
   await withTenant(ctx, async (tx) => {
     try {
       const head = await deskHeadTx(tx, input.ticketId, deskCompanyIds);
-      if (!canMoveSupportTicket('desk', head.status, input.to)) throw new SupportTicketError('status');
+      if (head.onehr || !canMoveSupportTicket('desk', head.status, input.to)) throw new SupportTicketError('status');
       if (input.to === 'closed') {
         await guardedWriteTx(tx, sql`update support_ticket set status = 'closed', closed_by = ${me}::uuid, close_reason = 'desk' where id = ${head.id}::uuid`);
         await historyTx(tx, ctx, head, 'closed', 'all', { from: head.status, to: 'closed' });
@@ -537,6 +550,53 @@ export async function closeOrReopenSupportTicket(ctx: SessionContext, deskCompan
         await historyTx(tx, ctx, head, 'reopened', 'all', { from: head.status, to: 'reopened' });
         await domainEventTx(tx, ctx, head, 'support-ticket.desk-reopened');
       }
+    } catch (error) { translateDbError(error, 'status'); }
+  });
+}
+
+/** OneHR's limit on the reply and on what was done. */
+export const ONEHR_TICKET_TEXT_MAX = 1000;
+
+/** An OneHR ticket for a command on the version the person was reading. */
+async function onehrHeadTx(tx: Tx, input: { ticketId: string; updatedAt: string }): Promise<TicketHead> {
+  const head = await deskHeadTx(tx, input.ticketId, null);
+  if (!head.onehr) throw new SupportTicketError('notFound');
+  if (head.updated_at !== input.updatedAt) throw new SupportTicketError('stale');
+  return head;
+}
+
+/** Close an OneHR ticket: what was done (the desk's own), the reply to the writer, and the person signed in as who closed it.
+ *  The database holds all three (19400). It passes through Resolved inside this transaction and never rests there. */
+export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; done: string; reply: string }): Promise<void> {
+  const me = gate(ctx);
+  const done = trimText(input.done, ONEHR_TICKET_TEXT_MAX);
+  if (!done) throw new SupportTicketError('done');
+  const reply = trimText(input.reply, ONEHR_TICKET_TEXT_MAX);
+  if (!reply) throw new SupportTicketError('reply');
+  await withTenant(ctx, async (tx) => {
+    try {
+      const head = await onehrHeadTx(tx, input);
+      if (!canMoveSupportTicket('desk', head.status, 'resolved')) throw new SupportTicketError('status');
+      await guardedWriteTx(tx, sql`update support_ticket set status = 'resolved', resolution_summary = ${reply}, onehr_done = ${done},
+        resolved_at = now(), resolved_by = ${me}::uuid where id = ${head.id}::uuid`);
+      await guardedWriteTx(tx, sql`update support_ticket set status = 'closed', closed_by = ${me}::uuid, close_reason = 'desk' where id = ${head.id}::uuid`);
+      await historyTx(tx, ctx, head, 'closed', 'all', { from: head.status, to: 'closed' });
+      await domainEventTx(tx, ctx, head, 'support-ticket.closed', { reason: 'desk' });
+    } catch (error) { translateDbError(error, 'status'); }
+  });
+}
+
+/** Reopen a closed OneHR ticket. As in OneHR, the reply and who closed it are cleared, what was done stays, and nobody is told. */
+export async function reopenOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string }): Promise<void> {
+  gate(ctx);
+  await withTenant(ctx, async (tx) => {
+    try {
+      const head = await onehrHeadTx(tx, input);
+      if (head.status !== 'closed') throw new SupportTicketError('status');
+      await guardedWriteTx(tx, sql`update support_ticket set status = 'reopened', resolution_summary = null, resolved_at = null, resolved_by = null
+        where id = ${head.id}::uuid`);
+      await historyTx(tx, ctx, head, 'reopened', 'all', { from: 'closed', to: 'reopened' });
+      await domainEventTx(tx, ctx, head, 'support-ticket.updated', { status: 'reopened' });
     } catch (error) { translateDbError(error, 'status'); }
   });
 }
@@ -553,6 +613,7 @@ export async function copySupportTicketToFeedback(ctx: SessionContext, deskCompa
   if (!supportTicketFeedbackOpen(ctx)) throw new SupportTicketError('feedbackClosed');
   return withTenant(ctx, async (tx) => {
     const head = await deskHeadTx(tx, ticketId, deskCompanyIds);
+    if (head.onehr) throw new SupportTicketError('status');
     if (head.category !== 'enhancement') throw new SupportTicketError('notEnhancement');
     if (head.feedback_request_id) throw new SupportTicketError('alreadyCopied');
     const [ticket] = await tx.execute<{ subject: string; description: string }>(sql`select subject, description from support_ticket where id = ${head.id}::uuid`);
@@ -629,6 +690,8 @@ export type SupportTicketListFilters = {
   ticketNo?: string; companyId?: string; category?: string; moduleCode?: string; priority?: string; status?: string;
   /** Desk only: 'me', 'none' or a user id. */
   assignee?: string;
+  /** Desk only: OneHR's tickets ('onehr') or the others ('other'). */
+  source?: string;
   /** Writer only: the Malaysian calendar date of submission (YYYY-MM-DD). */
   submittedOn?: string;
   sort?: string;
@@ -676,6 +739,7 @@ function filterSql(f: SupportTicketListFilters, me: string, desk: boolean): SQL[
   if (desk && f.assignee === 'me') out.push(sql`t.assignee_user_id = ${me}::uuid`);
   else if (desk && f.assignee === 'none') out.push(sql`t.assignee_user_id is null`);
   else if (desk && isUuid(f.assignee)) out.push(sql`t.assignee_user_id = ${f.assignee}::uuid`);
+  if (desk && (f.source === 'onehr' || f.source === 'other')) out.push(sql`t.onehr = ${f.source === 'onehr'}`);
   if (!desk && f.submittedOn && /^\d{4}-\d{2}-\d{2}$/.test(f.submittedOn)) {
     out.push(sql`t.submitted_at >= (${f.submittedOn}::date)::timestamp at time zone 'Asia/Kuala_Lumpur'
       and t.submitted_at < ((${f.submittedOn}::date + 1)::timestamp at time zone 'Asia/Kuala_Lumpur')`);
@@ -739,16 +803,19 @@ export type DeskCounters = { newCount: ListTotal; waitingCount: ListTotal };
 /** The desk's queue: submitted tickets of the companies in scope (one array parameter: the page's company context within
  *  supportDeskCompanyIds), with New / Waiting for us. The read rules keep every other company's tickets out. */
 export async function listDeskSupportTickets(ctx: SessionContext, deskCompanyIds: readonly string[],
-  input: { filters: SupportTicketListFilters; page: ListPage }): Promise<SupportTicketListPage & DeskCounters> {
-  const me = deskGate(ctx, deskCompanyIds);
+  input: { filters: SupportTicketListFilters; page: ListPage; /** The person has OneHR's ticket desk: its tickets join the queue. */ onehr?: boolean }): Promise<SupportTicketListPage & DeskCounters> {
+  const me = input.onehr && deskCompanyIds.length === 0 ? gate(ctx) : deskGate(ctx, deskCompanyIds);
   const sortKey: SupportTicketSort = isSupportTicketSort(input.filters.sort) ? input.filters.sort : 'updated';
-  const companies = input.filters.companyId && deskCompanyIds.includes(input.filters.companyId) ? [input.filters.companyId] : [...deskCompanyIds];
+  const chosen = input.filters.companyId && deskCompanyIds.includes(input.filters.companyId) ? input.filters.companyId : null;
+  const companies = chosen ? [chosen] : [...deskCompanyIds];
   const cap = listCountCap(input.page.size);
   return withTenant(ctx, async (tx) => {
     // The page's companies, and only those this person answers for (10150): a ticket the person merely wrote is not
     // queued here even though its writer's read rule shows it to them.
-    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.company_id = any(${uuidArrayParam(companies)}) and t.status <> 'draft'
-      and t.company_id = any((select app.support_desk_company_ids())::uuid[])`;
+    // OneHR's tickets go by where the writer works now (19400), so only a chosen company narrows them.
+    const desk = sql`not t.onehr and t.company_id = any(${uuidArrayParam(companies)}) and t.company_id = any((select app.support_desk_company_ids())::uuid[])`;
+    const onehr = sql`t.onehr and t.id = any((select app.onehr_ticket_ids(false))::uuid[])${chosen ? sql` and t.company_id = ${chosen}::uuid` : sql``}`;
+    const scope = sql`t.tenant_id = ${ctx.tenantId}::uuid and t.status <> 'draft' and ${input.onehr ? sql`((${desk}) or (${onehr}))` : desk}`;
     const where = sql.join([scope, ...filterSql(input.filters, me, true)], sql` and `);
     const extra = sql`,
       (select count(*)::int from (select 1 from support_ticket t where ${scope} and t.status = 'new' limit ${cap + 1}) n) as "newCount",
@@ -769,6 +836,9 @@ export type SupportTicketDetail = {
   messages: { id: string; kind: SupportTicketMessageKind; authorUserId: string; authorName: string | null; body: string; createdAt: string }[];
   attachments: { id: string; messageId: string | null; messageKind: 'submission' | SupportTicketMessageKind; fileName: string; contentType: string; sizeBytes: number; createdAt: string }[];
   events: { id: string; kind: SupportTicketEventKind; visibility: 'all' | 'desk'; actorName: string | null; system: boolean; fromStatus: SupportTicketStatus | null; toStatus: SupportTicketStatus | null; detail: Record<string, unknown>; createdAt: string }[];
+  onehr: boolean;
+  /** An OneHR ticket on the desk only: what was done and who closed it. */
+  onehrDone: string | null; closedByName: string | null;
   /** Files staged on a draft (writer, draft only). */
   draftUploads: StagedSupportTicketFile[];
 };
@@ -781,7 +851,8 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
   const writerOnly = (condition: SQL) => (as.view === 'writer' ? sql`and ${condition}` : sql``);
   return withTenant(ctx, async (tx) => {
     const scope = as.view === 'desk'
-      ? sql`t.status <> 'draft' and t.company_id = any((select app.support_desk_company_ids())::uuid[])${as.deskCompanyIds === null ? sql`` : sql` and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`}`
+      ? sql`t.status <> 'draft' and case when t.onehr then t.id = any((select app.onehr_ticket_ids(false))::uuid[])
+          else t.company_id = any((select app.support_desk_company_ids())::uuid[])${as.deskCompanyIds === null ? sql`` : sql` and t.company_id = any(${uuidArrayParam(as.deskCompanyIds)})`} end`
       : sql`t.reporter_user_id = ${me}::uuid`;
     const [t] = await tx.execute<Record<string, unknown>>(sql`select t.id, t.ticket_no, t.status, t.company_id, c.legal_name as company_name,
         t.category, t.priority, t.module_code, t.page, t.subject, t.description, t.reporter_user_id,
@@ -790,7 +861,8 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
         t.assignee_user_id, (select p.full_name from app_user u join person p on p.id = u.person_id where u.id = t.assignee_user_id) as assignee_name,
         t.assigned_team, t.root_cause, t.corrective_action, t.resolution_summary, ${iso(sql`t.resolved_at`)} as resolved_at,
         ${iso(sql`t.closed_at`)} as closed_at, t.close_reason, t.reopen_count, t.feedback_request_id, ${iso(sql`t.submitted_at`)} as submitted_at,
-        ${iso(sql`t.created_at`)} as created_at, ${iso(sql`t.updated_at`)} as updated_at
+        ${iso(sql`t.created_at`)} as created_at, ${iso(sql`t.updated_at`)} as updated_at, t.onehr
+        ${as.view === 'desk' ? sql`, t.onehr_done, t.closed_by` : sql``}
       from support_ticket t join company c on c.id = t.company_id left join employment ae on ae.id = t.affected_employment_id
       where t.id = ${ticketId}::uuid and ${scope}`);
     if (!t) return null;
@@ -816,7 +888,7 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
     // (one statement for the ticket), so a company-scoped administrator on the desk, and the writer answered by a desk outside
     // their companies, still see who acted. Only ids of the rows this view already returned are named: the writer's view
     // never loads desk-only messages or events, so their authors are never named to it.
-    const actors = await actorDisplayNamesTx(tx, [s('reporter_user_id'), s('assignee_user_id'), ...messages.map((m) => m.author_user_id), ...events.map((e) => e.actor_user_id)]);
+    const actors = await actorDisplayNamesTx(tx, [s('reporter_user_id'), s('assignee_user_id'), s('closed_by'), ...messages.map((m) => m.author_user_id), ...events.map((e) => e.actor_user_id)]);
     const named = (userId: string | null, fallback: string | null) => (userId ? actors.get(userId.toLowerCase()) : undefined) ?? fallback;
     return {
       id: String(t.id), ticketNo: s('ticket_no'), status: t.status as SupportTicketStatus, companyId: String(t.company_id), companyName: String(t.company_name),
@@ -829,6 +901,7 @@ export async function readSupportTicket(ctx: SessionContext, ticketId: string, a
       messages: messages.map((m) => ({ id: m.id, kind: m.kind, authorUserId: m.author_user_id, authorName: named(m.author_user_id, m.author_name), body: m.body, createdAt: m.created_at })),
       attachments: attachments.map((a) => ({ id: a.id, messageId: a.message_id, messageKind: a.message_kind, fileName: a.file_name, contentType: a.content_type, sizeBytes: Number(a.size_bytes), createdAt: a.created_at })),
       events: events.map((e) => ({ id: e.id, kind: e.kind, visibility: e.visibility, actorName: named(e.actor_user_id, e.actor_name), system: e.actor_user_id === null, fromStatus: e.from_status, toStatus: e.to_status, detail: e.detail ?? {}, createdAt: e.created_at })),
+      onehr: t.onehr === true, onehrDone: s('onehr_done'), closedByName: named(s('closed_by'), null),
       draftUploads,
     };
   }, { readOnlySnapshot: true });
@@ -848,6 +921,8 @@ export async function supportTicketCompanyChoices(ctx: SessionContext, companyId
 export async function readSupportTicketForDesk(ctx: SessionContext, deskCompanyIds: SupportDeskScope, ticketId: string) {
   const ticket = await readSupportTicket(ctx, ticketId, { view: 'desk', deskCompanyIds });
   if (!ticket) return null;
-  const assignees = await withTenant(ctx, (tx) => supportTicketAssigneeChoicesTx(tx, ticket.id), { readOnlySnapshot: true });
-  return { ticket, assignees, feedbackOpen: supportTicketFeedbackOpen(ctx) };
+  const { assignees, canAct } = await withTenant(ctx, async (tx) => ticket.onehr
+    ? { assignees: [], canAct: (await tx.execute<{ ok: boolean }>(sql`select ${ticket.id}::uuid = any(app.onehr_ticket_ids(true)) as ok`))[0]?.ok === true }
+    : { assignees: await supportTicketAssigneeChoicesTx(tx, ticket.id), canAct: true }, { readOnlySnapshot: true });
+  return { ticket, assignees, canAct, feedbackOpen: !ticket.onehr && supportTicketFeedbackOpen(ctx) };
 }
