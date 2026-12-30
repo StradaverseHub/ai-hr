@@ -32862,6 +32862,10 @@
         "onKpis": "On your KPIs",
         "onCompetencies": "On your competencies",
         "empty": "Nothing more from this Year-End is shown on this card."
+      },
+      "progress": {
+        "title": "Still to do",
+        "none": "Nothing left for you to do in this cycle."
       }
     },
     "evidenceFiles": {

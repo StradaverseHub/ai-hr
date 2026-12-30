@@ -32862,6 +32862,10 @@
         "onKpis": "关于您的 KPI",
         "onCompetencies": "关于您的能力",
         "empty": "本卡片没有该年终评估的更多内容。"
+      },
+      "progress": {
+        "title": "待完成事项",
+        "none": "本周期内您没有待办事项。"
       }
     },
     "evidenceFiles": {

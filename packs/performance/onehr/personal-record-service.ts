@@ -5,6 +5,7 @@ import { onehrCycle, onehrPlan, onehrReview, reviewCycle } from '../../../db/sch
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { getOnehrReviewTx } from './service';
+import { getPerformanceHomeBlock } from './home-cards';
 import { ownReleased, personalFeedback, personalPlan, personalTrend, recordYears, yearEndCard } from './personal-record-model';
 import { bandFor, scoreKPI, policySchema, type FrozenResult } from './model';
 
@@ -13,14 +14,21 @@ type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;fee
 /** The one reader of a person's own record: theirs only, and only what has been released to them. It never projects
  * an overall 360 remark, a rater, a talent status, a remark from above the line manager, or a manager's figure,
  * rating, remark or competency call before the matching result is released. */
-export async function getAssessmentPersonalRecord(ctx:SessionContext,reviewId:string,recordId?:string,planYear?:number) {return withPerformanceTenant(ctx,tx=>getAssessmentPersonalRecordTx(tx,ctx,reviewId,recordId,planYear));}
+/** The person's own parts that are still theirs to do, from the Home reader. State and count only: no band, no name. */
+const OWN_PARTS=['kpiSetting','kpi','feedback360','competency','careerPlan'] as const;
+export async function getAssessmentPersonalRecord(ctx:SessionContext,reviewId:string,recordId?:string,planYear?:number) {
+ const {currentCycleId,...record}=await withPerformanceTenant(ctx,tx=>getAssessmentPersonalRecordTx(tx,ctx,reviewId,recordId,planYear));
+ const block=currentCycleId?await getPerformanceHomeBlock(ctx,undefined):null;
+ const progress=block&&block.cycle.id===currentCycleId?block.steps.flatMap(s=>{const key=OWN_PARTS.find(k=>k===s.key);return key&&(s.state==='yourTurn'||s.state==='locked')?[{key,state:s.state}]:[];}):null;
+ return {...record,progress};
+}
 export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,reviewId:string,recordId?:string,planYear?:number) {
  z.uuid().parse(reviewId);if(recordId&&recordId!=='current')z.uuid().parse(recordId);
  if(planYear!==undefined)z.number().int().min(1900).max(2200).parse(planYear);
  const data=await (async()=>{
   const [subject]=await tx.select({employmentId:onehrReview.employmentId}).from(onehrReview).where(and(eq(onehrReview.reviewId,reviewId),sql`exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id))`));
   if(!subject)throw Error('This personal record is not assigned to you.');
-  const rows=await tx.select({id:onehrReview.reviewId,name:reviewCycle.name,status:reviewCycle.status,periodEnd:reviewCycle.periodEnd,policy:onehrCycle.policy,card:sql<Card|null>`app.onehr_result_card(${onehrReview.reviewId})`})
+  const rows=await tx.select({id:onehrReview.reviewId,cycleId:reviewCycle.id,name:reviewCycle.name,status:reviewCycle.status,periodEnd:reviewCycle.periodEnd,policy:onehrCycle.policy,card:sql<Card|null>`app.onehr_result_card(${onehrReview.reviewId})`})
    .from(onehrReview).innerJoin(reviewCycle,eq(reviewCycle.id,onehrReview.cycleId)).innerJoin(onehrCycle,eq(onehrCycle.cycleId,onehrReview.cycleId))
    .where(and(eq(onehrReview.employmentId,subject.employmentId),sql`${reviewCycle.status}<>'draft'`)).orderBy(desc(reviewCycle.periodEnd),asc(onehrReview.reviewId));
   const current=rows.find(r=>r.status!=='closed')??null;
@@ -47,7 +55,7 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   if(planYear!==undefined&&!selectedPlan)throw Error('This development plan is not available.');
   const stamps=selected?rows.find(r=>r.id===selected.id)?.card??null:null;
   const latestYearEnd=history.find(r=>r.half===2)?.id??null;
-  return {stamps,latestYearEnd,currentId:current?.id??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
+  return {stamps,latestYearEnd,currentId:current?.id??null,currentCycleId:current?.cycleId??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
  })();
  const {currentCard,stamps,latestYearEnd,...record}=data;
  const v=record.currentId?await getOnehrReviewTx(tx,ctx,record.currentId):null;

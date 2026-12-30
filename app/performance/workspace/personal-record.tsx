@@ -6,7 +6,7 @@ import type { getAssessmentPersonalRecord } from '@/packs/performance/service';
 
 type RecordView=Awaited<ReturnType<typeof getAssessmentPersonalRecord>>;
 export async function PersonalRecord({v,baseHref,tab='summary'}:{v:RecordView;baseHref:string;tab?:string}) {
- const t=await getTranslations('onehr'),p=await getTranslations('onehr.personalRecord'),format=await getFormatter();
+ const t=await getTranslations('onehr'),p=await getTranslations('onehr.personalRecord'),format=await getFormatter(),home=await getTranslations('performanceHome');
  const link=(key:string,value:string)=>{const url=new URL(baseHref,'http://internal');if(v.selection)url.searchParams.set('record',v.selection);url.searchParams.set(key,value);return url.pathname+url.search;};
  const summaryKey=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
  const current=v.selection==='current'?v.current:null,record=v.selected;
@@ -44,6 +44,7 @@ export async function PersonalRecord({v,baseHref,tab='summary'}:{v:RecordView;ba
   {activeTab==='summary'&&v.years.length>0&&<section className="space-y-3"><h3 className="font-semibold">{p('years.title')}</h3>{v.years.map((y,i)=><details key={y.year} open={i===0} className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer"><b>{y.year}</b> · {yearLine(y)}{(y.ye&&y.state==='final'?y.ye:y.check)?.performance&&<> · {y.check&&<>{p('years.checkpoint')} </>}<b>{(y.ye&&y.state==='final'?y.ye:y.check)!.performance}</b></>}</summary>
    <ul className="mt-3 space-y-3">{y.ye&&<YearCycleRow row={y.ye} label={p('years.yearEnd')} tag={p('years.finalTag')}/>}{(y.state==='running'||y.state==='coming')&&<YearCycleRow row={null} label={p('years.yearEnd')} tag={p('years.finalTag')} sub={p(y.state==='running'?'years.inProgress':'years.notStarted')} note={p('years.comesAfter')}/>}{y.mids.map(r=><YearCycleRow key={r.id} row={r} label={p('years.midYear')} tag={p('years.checkTag')}/>)}{y.rest.map(r=><YearCycleRow key={r.id} row={r} label={p('years.other')}/>)}</ul>
   </details>)}</section>}
+  {current&&activeTab==='summary'&&v.progress&&<section className="space-y-2"><h3 className="font-semibold">{p('progress.title')}</h3>{v.progress.length===0?<p className="text-sm text-muted-foreground">{p('progress.none')}</p>:<ul className="space-y-1 text-sm">{v.progress.map(s=><li key={s.key} className="flex justify-between gap-3"><span>{home(`steps.${s.key}`)}</span><span className="text-muted-foreground">{home(`states.${s.state}`)}</span></li>)}</ul>}</section>}
   {current&&activeTab==='summary'&&<section className="space-y-4"><h3 className="font-semibold">{p('summaryTitle')}</h3><p className="text-sm">{p('summaryFigures',{approved:current.kpis.filter(k=>k.locked).length,total:current.kpis.length,answered:current.competencies.filter(c=>c.self).length,competencies:current.competencies.length})}</p><div className="grid gap-3 sm:grid-cols-2">{(['kpi','feedback','competency','plan'] as const).map(key=><Link key={key} href={link('recordTab',key)} className="rounded-lg border border-border p-4 text-sm font-medium hover:bg-muted">{p(`tabs.${key}`)}<span aria-hidden="true" className="float-right">›</span></Link>)}</div></section>}
   {current&&<>
 

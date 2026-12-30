@@ -32862,6 +32862,10 @@
         "onKpis": "Tentang KPI anda",
         "onCompetencies": "Tentang kompetensi anda",
         "empty": "Tiada lagi butiran Akhir Tahun ini dipaparkan pada kad ini."
+      },
+      "progress": {
+        "title": "Masih perlu dilakukan",
+        "none": "Tiada lagi tindakan untuk anda dalam kitaran ini."
       }
     },
     "evidenceFiles": {

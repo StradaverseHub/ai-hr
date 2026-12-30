@@ -32862,6 +32862,10 @@
         "onKpis": "Về KPI của bạn",
         "onCompetencies": "Về năng lực của bạn",
         "empty": "Thẻ này không hiển thị thêm nội dung nào của kỳ Cuối năm này."
+      },
+      "progress": {
+        "title": "Việc còn phải làm",
+        "none": "Bạn không còn việc gì phải làm trong chu kỳ này."
       }
     },
     "evidenceFiles": {
