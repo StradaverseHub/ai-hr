@@ -77,5 +77,13 @@
  "12110_onehr_panel_rater_anonymity.sql": "test/onehr-panel-policy-timing.test.ts",
  "12120_onehr_panel_blank_insert_private_draft.sql": "test/onehr-panel-policy-timing.test.ts",
  "12130_onehr_feedback_event_privacy.sql": "test/onehr-feedback-event-12130-timing.test.ts",
- "12140_onehr_rating_record_reader.sql": "test/onehr-panel-policy-timing.test.ts"
+ "12140_onehr_rating_record_reader.sql": "test/onehr-panel-policy-timing.test.ts",
+ "12280_onehr_plan_privacy.sql": "test/onehr-plan-privacy-12280-timing.test.ts",
+ "12300_onehr_plan_event_privacy.sql": "test/onehr-plan-event-12300-timing.test.ts",
+ "12310_onehr_plan_reminder_status.sql": "test/onehr-plan-privacy-12280-timing.test.ts",
+ "12320_onehr_plan_admin_reading.sql": "test/onehr-plan-privacy-12280-timing.test.ts",
+ "12330_onehr_evidence_event_read.sql": "test/onehr-plan-event-12300-timing.test.ts",
+ "12350_audit_chain_reader.sql": "test/onehr-plan-event-12300-timing.test.ts",
+ "12360_onehr_feedback_event_rule.sql": "test/onehr-feedback-event-12130-timing.test.ts",
+ "12370_onehr_review_event_read.sql": "test/onehr-plan-event-12300-timing.test.ts"
 }

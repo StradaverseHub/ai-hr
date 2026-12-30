@@ -150,6 +150,17 @@ beforeEach(async () => {
 });
 afterAll(closeAll);
 
+async function refusal(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+  } catch (e) {
+    const parts: string[] = [];
+    for (let cur: unknown = e; cur instanceof Error; cur = (cur as { cause?: unknown }).cause) parts.push(cur.message);
+    return parts.join(' | ');
+  }
+  throw new Error('expected the operation to be refused, but it succeeded');
+}
+
 describe('the release contracts', () => {
   it('REA-BC-CAL-044: release three to leaders reaches each leader once with a count; leaders read the whole chain; nobody is told twice', async () => {
     const { cycle, reviews } = await bulkCycle('Bulk annual', 46);
@@ -588,17 +599,22 @@ describe('self scores wait for submission', () => {
     expect(v.direct, `${route}: administrator direct read`).toEqual([NONE]);
   }
 
-  it('a saved and an HR-filled figure show no self score, band or coverage to anyone by any route until the person submits', async () => {
+  it('an HR-filled figure shows no self score, band or coverage to anyone by any route until the person submits, and no answer or rating is taken before that', async () => {
     const review = await reviewOf(cycleId, S[0]);
     const where = eq(schema.onehrReview.reviewId, review);
-    const lines = [kpi('Own figure', {}), kpi('Company figure', { hrOwned: true, locked: true, approvedActual: 30 })];
+    const lines = [kpi('Own figure', { actual: null }), kpi('Company figure', { actual: null })];
     await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ kpis: lines }).where(where));
+    const filled = { ...lines[1], hrOwned: true, locked: true, actual: 30, approvedActual: 30, note: 'Company result.', moderationRemark: 'Company result.' };
+    await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ kpis: [lines[0], filled] }).where(where));
+    // The person's own figure stays in their private draft, so it cannot be put on the shared row before they submit.
+    expect(await refusal(withTenant(a, (tx) => tx.update(schema.onehrReview).set({ kpis: [{ ...lines[0], actual: 30 }, filled] }).where(where)))).toContain('| Only the employee may answer their KPIs');
     await expectNothing(review, 'HR fill');
     await withTenant(a, (tx) => tx.update(schema.onehrReview).set(competencies).where(where));
     expect((await stored(review)).lastEvent).toBe('tc_submit');
     await expectNothing(review, 'competency submit');
-    await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ managerPerformance: 'ME' }).where(where));
-    await expectNothing(review, 'line manager lock');
+    // The line manager's rating follows the submission.
+    expect(await refusal(withTenant(a, (tx) => tx.update(schema.onehrReview).set({ managerPerformance: 'ME' }).where(where)))).toContain('| A performance rating follows the last KPI approval');
+    await expectNothing(review, 'refused early rating');
     await perf.assignOnehrPanel(a, review, (await perf.getOnehrReview(a, review))!.revision, [P.outsider, P.successor, P.chief].map((p) => ({ employmentId: p.employmentId, relationship: 'peer' as const })));
     const request = (await perf.onehrAssignments(U.outsider)).feedback.find((f) => f.subject === 'Subject 0')!;
     const card = (await perf.getOnehrFeedback(U.outsider, request.id))!;

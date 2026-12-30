@@ -3,12 +3,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
+import { createCompany } from '../core/admin';
 import { hireEmployee, setReportingLine } from '../core/org';
 import * as perf from '../packs/performance/service';
 import { defaultPolicy } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { getCompetencySelf, saveCompetencyAnswers, saveCompetencyRemark, submitCompetencySelf } from '../packs/performance/onehr/competency-self-service';
-import { saveAssessmentDraftTx } from '../packs/performance/onehr/service';
+import { getOnehrReview, saveAssessmentDraftTx } from '../packs/performance/onehr/service';
 import { withPerformanceTenant } from '../core/module-gate';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -22,6 +23,7 @@ const year = Number(todayInKualaLumpur().slice(0, 4));
 const WORDS = 'I run the weekly review and want to grow in planning.';
 
 describe("the employee's own competency self-assessment, with real row security", () => {
+  let b: Awaited<ReturnType<typeof seedBase>>, a: SessionContext;
   let self: SessionContext, mgr: SessionContext, peer: SessionContext, cycleId: string, reviewId: string;
   const stored = async () => (await owner.db.select().from(schema.onehrReview).where(eq(schema.onehrReview.reviewId, reviewId)))[0];
   const closeWindow = async () => {
@@ -31,11 +33,17 @@ describe("the employee's own competency self-assessment, with real row security"
   };
   const events = async () => (await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId, reviewId), eq(schema.domainEvent.eventType, 'onehr.competencies-submitted')))).length;
 
+  async function grantCtx(role: 'performance_partner' | 'hr_admin', companyId: string | null, personId: string | null): Promise<SessionContext> {
+    const [u] = await owner.db.insert(schema.appUser).values({ tenantId: b.tenantId, workosUserId: `user_${randomUUID()}`, personId }).returning({ id: schema.appUser.id });
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: u.id, companyId, role });
+    return { tenantId: b.tenantId, userId: u.id, personId, roles: [role], grants: [{ role, companyId }], entitlements: a.entitlements };
+  }
+
   beforeEach(async () => {
     await resetDb();
-    const b = await seedBase();
+    b = await seedBase();
     await setModule(b.tenantId, 'performance', 'active');
-    const a = await entitledCtx(b);
+    a = await entitledCtx(b);
     const hire = (name: string) => hireEmployee(adminCtx(b), { person: { fullName: name, primaryEmail: `${randomUUID()}@onehr.test` }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
     const ctx = async (personId: string, role: 'employee' | 'manager'): Promise<SessionContext> => ({ ...a, userId: await createAppUser(b.tenantId, personId, role), personId, roles: [role], grants: undefined });
     const subject = await hire('Employee One'), manager = await hire('Manager One'), other = await hire('Employee Two');
@@ -87,6 +95,20 @@ describe("the employee's own competency self-assessment, with real row security"
       await expect(submitCompetencySelf(who, reviewId)).rejects.toThrow();
     }
     expect((await stored()).competencies).toMatchObject([{ self: null }, { self: null }]);
+  });
+
+  it('is read before it is sent by an administrator of that company, who still cannot write it', async () => {
+    expect(await saveCompetencyAnswers(self, reviewId, { 'a-now': 'yes' })).toMatchObject({ ok: true });
+    expect(await saveCompetencyRemark(self, reviewId, WORDS)).toEqual({ ok: true });
+    expect((await stored()).competencyStatus).toBe('pending');
+    const other = await createCompany(a, { legalName: 'Other Unit' });
+    for (const who of [a, await grantCtx('hr_admin', b.companyId, null)]) {
+      expect(await getOnehrReview(who, reviewId)).toMatchObject({ competencySelfRemark: WORDS, competencies: [{ id: 'a-now', self: 'yes' }, { id: 'a-next', self: null }] });
+      await expect(saveCompetencyAnswers(who, reviewId, { 'a-now': 'no' })).rejects.toThrow();
+      await expect(saveCompetencyRemark(who, reviewId, 'Changed')).rejects.toThrow();
+    }
+    for (const who of [await grantCtx('hr_admin', other.id, null), peer]) expect(await getOnehrReview(who, reviewId)).toBeNull();
+    expect(await stored()).toMatchObject({ competencySelfRemark: WORDS, competencies: [{ self: 'yes' }, { self: null }] });
   });
 
   it('refuses a competency not on their list and keeps the rest', async () => {

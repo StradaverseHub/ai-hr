@@ -86,16 +86,25 @@ describe('KPI results: who is served', () => {
     const [r] = await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId, cycleId), eq(schema.performanceReview.employmentId, subject.employmentId)));
     reviewId = r.id;
     kpiId = randomUUID();
-    // An unsubmitted answer, with the matrix manager as this KPI's moderator as HR would set it: the database takes that from HR alone.
+    // The line as HR sets it, with the matrix manager as its moderator: the database takes that from HR alone, and no answer with it.
     const [row] = await withTenant(a, tx => tx.update(schema.onehrReview)
-      .set({ kpis: [kpi({ id: kpiId, actual: 30, note: SECRET, moderatorEmploymentId: second.employmentId, moderatorSource: 'matrix' })], selfRemark: SECRET })
+      .set({ kpis: [kpi({ id: kpiId, actual: null, moderatorEmploymentId: second.employmentId, moderatorSource: 'matrix' })] })
       .where(eq(schema.onehrReview.reviewId, reviewId)).returning());
     revision = row.revision;
   });
   afterAll(closeAll);
 
-  it('serves the person their own unsubmitted card', async () => {
-    expect(await getKpiResultsView(self, reviewId)).toMatchObject({ viewer: 'self', available: true, submittedAt: null, remark: SECRET, lines: [{ id: kpiId, actual: 30, score: 3, note: SECRET }], overall: { score: 3, band: 'ME' } });
+  it('serves the person their own card, before and after they submit', async () => {
+    expect(await getKpiResultsView(self, reviewId)).toMatchObject({ viewer: 'self', available: true, submittedAt: null, remark: '', lines: [{ id: kpiId, actual: null, score: null }], overall: { score: null, band: null }, blocked: '1 of 1 KPIs has no result yet.' });
+    await perf.submitOnehrResults(self, reviewId, revision, [{ id: kpiId, actual: 30, note: SECRET }], SECRET);
+    expect(await getKpiResultsView(self, reviewId)).toMatchObject({ viewer: 'self', available: true, submittedAt: expect.any(Date), remark: SECRET, lines: [{ id: kpiId, actual: 30, score: 3, note: SECRET }], overall: { score: 3, band: 'ME' } });
+  });
+  it('has the database refuse an unsubmitted answer on the row the manager can read', async () => {
+    const write = (ctx: SessionContext, set: Partial<typeof schema.onehrReview.$inferInsert>) =>
+      withTenant(ctx, tx => tx.update(schema.onehrReview).set(set).where(eq(schema.onehrReview.reviewId, reviewId)).returning());
+    const said = { cause: expect.objectContaining({ message: expect.stringMatching(/filed only with their submission/) }) };
+    await expect(write(self, { selfRemark: SECRET })).rejects.toMatchObject(said);
+    await expect(write(a, { selfRemark: SECRET })).rejects.toMatchObject(said);
   });
   it('gives the manager nothing of it before it is submitted, and the card after', async () => {
     const before = await getKpiResultsView(manager, reviewId);

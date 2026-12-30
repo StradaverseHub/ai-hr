@@ -18,7 +18,7 @@ import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee} from '../core/org';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import {deleteTerminationReason,saveTerminationReason} from '../core/termination-reason-catalog';
-import {DIGEST_10390,DIGEST_12130,DIGEST_8040,MIGRATION_10390,MIGRATION_12130,NEW_USING_10390,OLD_USING_10390} from './helpers/domain-event-scope-10390';
+import {DIGEST_10390,DIGEST_12130,DIGEST_12370,DIGEST_8040,MIGRATION_10390,MIGRATION_12130,MIGRATION_12300,MIGRATION_12360,NEW_USING_10390,OLD_USING_10390} from './helpers/domain-event-scope-10390';
 
 const HIRED='2024-01-02';
 const PROBE='fictional-scope-10390';
@@ -181,9 +181,10 @@ describe('10390: domain_event_read follows the HR administrator\'s companies for
   const [state]=await owner.client<{d:string;held:boolean}[]>`select app.audit_filter_policy_digest() as d,app.audit_filter_pins_hold() as held`;
   console.info('[10390 digest]',state.d);
   expect(state.d).not.toBe(DIGEST_8040);
-  // 12130 (360 card events) moved the pin on from the 10390 digest.
+  // 12130, then 12300 to 12370, each add a rule on the event table and pin the next digest.
   expect(MIGRATION_12130).toContain(DIGEST_10390!);
-  expect(state.d).toBe(DIGEST_12130);
+  expect(MIGRATION_12300).toContain(DIGEST_12130!);
+  expect(state.d).toBe(DIGEST_12370);
   expect(state.held).toBe(true);
   // A payload-company event of C1 about C2's employee: hidden from the C1 administrator's read, so the anchors' record
   // types must not offer it; one about no employee stays offered.
@@ -198,5 +199,81 @@ describe('10390: domain_event_read follows the HR administrator\'s companies for
   expect(types[0].anchored).not.toBeNull();
   expect(types[0].anchored).toEqual(types[0].legacy);
   expect(types[0].legacy).not.toContain(`${PROBE}-payload-foreign`);
+ });
+
+ describe('the 360 card-event rule stated again after the plan stream (12360)',()=>{
+  const KIND='onehr.feedback-declined';
+  const CLEAN=`event_type NOT IN ('onehr.feedback-submitted','onehr.feedback-declined') OR (SELECT EXISTS(SELECT 1 FROM app.current_grants() g WHERE g.role='super_admin' AND g.company_id IS NULL))`;
+  const SETTING=`${CLEAN} OR (current_setting('app.audit_chain_verification',true)='on' AND (SELECT app.is_group_admin()))`;
+  // 12350 on the plan stream: the chain is read by its own function; the rule is rewritten only if it is there.
+  const reader=`create or replace function app.verify_audit_chain() returns integer language sql as 'select 1'`;
+  const drop='drop policy if exists onehr_feedback_event_read on public.domain_event';
+  const write=(rule:string)=>`create policy onehr_feedback_event_read on public.domain_event as restrictive for select to ai_hr_app using(${rule})`;
+  const rewrite=`alter policy onehr_feedback_event_read on public.domain_event using(${CLEAN})`;
+  const state=MIGRATION_12360.split('--> statement-breakpoint');
+  const S=():SessionContext=>({...G,roles:['super_admin'],grants:[{role:'super_admin',companyId:null}]});
+  /** Runs the steps in the owner's transaction, then reads one declined card's event as each caller, and puts all of it back. */
+  async function after(steps:string[]){
+   const seen={hr:-1,hrWithSetting:-1,super:-1,rule:''};
+   await owner.client.begin(async tx=>{
+    for(const text of steps)await tx.unsafe(text);
+    const aggregate=randomUUID();
+    await tx`insert into public.domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,payload) values(${b.tenantId},'onehr',${aggregate},${KIND},'system','{}'::jsonb)`;
+    [{rule:seen.rule}]=await tx<{rule:string}[]>`select coalesce(max(qual),'') as rule from pg_policies where schemaname='public' and tablename='domain_event' and policyname='onehr_feedback_event_read'`;
+    const count=async(ctx:SessionContext,setting:'on'|'')=>{
+     await tx`select set_config('app.tenant_id',${ctx.tenantId},true),set_config('app.user_id',${ctx.userId},true),set_config('app.roles',${ctx.roles.join(',')},true),
+      set_config('app.grants',${JSON.stringify(ctx.grants)},true),set_config('app.audit_chain_verification',${setting},true)`;
+     await tx.unsafe('set local role ai_hr_app');
+     const [{n}]=await tx<{n:number}[]>`select count(*)::int as n from public.domain_event where aggregate_id=${aggregate}`;
+     await tx.unsafe('reset role');
+     return n;
+    };
+    seen.hr=await count(G,'');seen.hrWithSetting=await count(G,'on');seen.super=await count(S(),'');
+    throw new Error('rolled back');
+   }).catch((error:Error)=>{if(error.message!=='rolled back')throw error;});
+   return seen;
+  }
+  const closed={hr:0,hrWithSetting:0,super:1};
+
+  it('writes the rule where the plan stream came first and it was never there',async()=>{
+   expect(await after([reader,drop])).toMatchObject({hr:1,hrWithSetting:1,super:1});
+   const seen=await after([reader,drop,...state]);
+   expect(seen).toMatchObject(closed);
+   expect(seen.rule).not.toContain('audit_chain_verification');
+  });
+  it('answers only the super administrator, whichever of 12130 and 12350 was applied first',async()=>{
+   expect(await after([reader,drop,write(SETTING)])).toMatchObject({hr:0,hrWithSetting:1,super:1});
+   const seen=await after([reader,drop,write(SETTING),...state]);
+   expect(seen).toMatchObject(closed);
+   expect(seen.rule).not.toContain('audit_chain_verification');
+  });
+  it('leaves the same rule where the 360 stream came first, applied once or twice',async()=>{
+   const first=await after([drop,write(SETTING),reader,rewrite]);
+   expect(first).toMatchObject(closed);
+   expect(await after([drop,write(SETTING),reader,rewrite,...state])).toEqual(first);
+   expect(await after([drop,write(SETTING),reader,rewrite,...state,...state])).toEqual(first);
+  });
+  it('leaves the rule as it is while the chain is still read as the caller',async()=>{
+   const before=await after([]);
+   expect(await after(state)).toEqual(before);
+  });
+  it('keeps the 360 closing and the plan year together in the Talent Box evidence',async()=>{
+   let body='',alone='';
+   const text=`select prosrc from pg_proc where oid='app.assessment_talent_source(uuid,uuid)'::regprocedure`;
+   await owner.client.begin(async tx=>{
+    for(const step of state)await tx.unsafe(step);
+    [{prosrc:alone}]=await tx.unsafe(text);
+    await tx.unsafe(`do $stub$ begin if to_regprocedure('app.onehr_plan_year(uuid)') is null then
+     create function app.onehr_plan_year(uuid) returns integer language sql as 'select 2027'; end if; end $stub$`);
+    for(const step of state)await tx.unsafe(step);
+    [{prosrc:body}]=await tx.unsafe(text);
+    throw new Error('rolled back');
+   }).catch((error:Error)=>{if(error.message!=='rolled back')throw error;});
+   const rule=/\s+AND app\.onehr_plan_year\(profile\.review_id\)=a\.plan_year/;
+   expect(body).toMatch(rule);
+   // Otherwise it is the 360 stream's own body, word for word.
+   expect(body.replace(rule,'')).toBe(alone.replace(rule,''));
+   expect(alone.match(/AND a\.shown/g)).toHaveLength(2);
+  });
  });
 });

@@ -1,7 +1,7 @@
 /**
  * D-P1-22 (ADR-0150): the shared fixture behind the cycle exclusion rule tests. Every write under test runs through
  * a persona's ai_hr_app session (the service or a direct statement in that session); `owner` only builds the org
- * tree, moves people between departments and reads back. Dates come from todayInKualaLumpur().
+ * tree, moves people between departments, seeds ready-made KPI lines and reads back. Dates come from todayInKualaLumpur().
  *
  * Org. Company A (seedBase's company) has departments X (the one left out), Y and Xc (a child of X: a rule on X never
  * covers it, D2); company B has department Z. The cycle is group-wide, year-end, grade 12 everywhere, with two
@@ -156,9 +156,14 @@ export function kpiLine(p: { title: string; moderator: string; chain?: { employm
     ...(p.hrOwned ? { hrOwned: true } : {}),
   });
 }
-/** Writes KPI lines as the cycle administrator (the database guard admits HR's matrix and company lines). */
+/** Seeds ready-made KPI lines, some already answered or moderated. It runs as the owner, because no signed-in person may write
+ * those (migration 12280), and carries HR's identity, because only HR may name a matrix moderator (migration 0540). */
 export async function setKpis(a: SessionContext, reviewId: string, kpis: KPI[], resultsSubmitted = false) {
-  await withTenant(a, (tx) => tx.update(schema.onehrReview).set({ kpis, ...(resultsSubmitted ? { resultsSubmittedAt: new Date() } : {}) }).where(eq(schema.onehrReview.reviewId, reviewId)));
+  const grants = a.grants ?? a.roles.map((role) => ({ role, companyId: null }));
+  await owner.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id', ${a.tenantId}, true), set_config('app.user_id', ${a.userId ?? ''}, true), set_config('app.roles', ${a.roles.join(',')}, true), set_config('app.grants', ${JSON.stringify(grants)}, true)`);
+    await tx.update(schema.onehrReview).set({ kpis, ...(resultsSubmitted ? { resultsSubmittedAt: new Date() } : {}) }).where(eq(schema.onehrReview.reviewId, reviewId));
+  });
 }
 /** Every rule row of the cycle, oldest first (owner read-back). */
 export async function rulesOf(cycleId: string) {

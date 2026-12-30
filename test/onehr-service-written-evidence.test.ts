@@ -143,6 +143,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete();const actor=peers[0].ctx,other=peers[1].ctx,sid=await perf.createOnehrCalibration(a,cycleId,{name:'BG shared remark',companyId:b.companyId,tier:'bg',reviewerUserIds:[actor.userId!,other.userId!],reviewIds:[reviewId],pbtAchievement:null,mode:'after'});
     const before=await perf.getOnehrCalibration(actor,sid);expect((await perf.getAssessmentTalentPerson(actor,reviewId,sid)).remark).toEqual({remark:'',revision:0,locked:false});
     expect(await perf.saveAssessmentTalentRemark(actor,sid,reviewId,0,'Shared BG observation.')).toBe(1);
+    expect((await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.tenantId,b.tenantId),eq(schema.domainEvent.eventType,'onehr.talent-overall-remark-saved'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id)).map(e=>e.payload)).toEqual([{reviewId,fields:['remark']}]);
     expect((await perf.getAssessmentTalentPerson(other,reviewId,sid)).remark).toMatchObject({remark:'Shared BG observation.',revision:1});
     await expect(perf.saveAssessmentTalentRemark(other,sid,reviewId,0,'Stale note')).rejects.toThrow(/changed/);
     await expect(perf.saveAssessmentTalentRemark(actor,sid,reviewId,1,'word '.repeat(221))).rejects.toThrow(/220/);

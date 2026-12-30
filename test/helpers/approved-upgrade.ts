@@ -969,6 +969,21 @@ export const APPROVED_UPGRADE_TAIL=[
  // 12260: the competency self figure waits for submission (PROVISIONAL).
  {idx:15660,when:1795495012260,tag:'12260_onehr_competency_self_waits'},
  {idx:15670,when:1795495012270,tag:'12270_onehr_supporting_file_rules'},
+ // 29 Dec 2026 (Performance plan privacy, 12280, PROVISIONAL) — nobody but the person reads or writes a draft plan: guards and functions, no table. Additive.
+ {idx:15680,when:1795495012280,tag:'12280_onehr_plan_privacy'},
+ // A summary reads the career words of its own plan year.
+ {idx:15690,when:1795495012290,tag:'12290_onehr_career_plan_year'},
+ // Who reads older plan and KPI entries of the event log.
+ {idx:15700,when:1795495012300,tag:'12300_onehr_plan_event_privacy'},
+ // The reminder job reads the status of a plan, not the plan.
+ {idx:15710,when:1795495012310,tag:'12310_onehr_plan_reminder_status'},
+ {idx:15720,when:1795495012320,tag:'12320_onehr_plan_admin_reading'},
+ {idx:15730,when:1795495012330,tag:'12330_onehr_evidence_event_read'},
+ {idx:15740,when:1795495012340,tag:'12340_onehr_review_task_facts'},
+ {idx:15750,when:1795495012350,tag:'12350_audit_chain_reader'},
+ // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
+ {idx:15760,when:1795495012360,tag:'12360_onehr_feedback_event_rule'},
+ {idx:15770,when:1795495012370,tag:'12370_onehr_review_event_read'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1635,6 +1650,16 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '12250_onehr_kpi_score_parity':'11179bd53467fbd0d4967ea85b63c2fe72f48e5a5837fe7ba7809a6a39483c83',
  '12260_onehr_competency_self_waits':'5ced78a99810db95364b8ff5e28538827e05f8e0753715e926fbaf75ebb9c69c',
  '12270_onehr_supporting_file_rules':'255f7334db822258658a2312a12bcede975f306a14b524bb78ae57d105f58914',
+ '12280_onehr_plan_privacy':'ac1a17efda15579d040be5a01a4229a2697e7374f47b4d7338b95625fb7f6d4f',
+ '12290_onehr_career_plan_year':'5dff9e75a008baf40422aa77a3791f7635a024cde19b2555621fbf3598e3bb23',
+ '12300_onehr_plan_event_privacy':'9a7e948f11d65caaaf939ec092cef6b4cc76e00cb869bd146dfcd64e8a6b23b7',
+ '12310_onehr_plan_reminder_status':'1cc3d92791fe6b476c26b987863e3462e9a356356301d05492e3eb32c0f248da',
+ '12320_onehr_plan_admin_reading':'eaa308fcc9555c5165add5953cf6931cc32f48f7f1b9371b20561201f683da1c',
+ '12330_onehr_evidence_event_read':'d8fa42575c02aa0c9b28d9e631ab89a430d7b747644cbcff8a0f46040514a697',
+ '12340_onehr_review_task_facts':'03882aa1c17b1dc7cfef237b9f215d2b74e49826fca55beb98f7952ca98c808f',
+ '12350_audit_chain_reader':'0f6e0f05eb57184b06f39c64bc078c9c86f20c7b51852c6ea02d0982234412e3',
+ '12360_onehr_feedback_event_rule':'6a9f9715f012d2d799b18ed78914db0b447b7a1bfa12d722d47fc118c4792cf8',
+ '12370_onehr_review_event_read':'73a07cd5893a1221fc440c330574c5ec7f7bd859e1ea18530428db7164a81e74',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

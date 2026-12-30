@@ -685,6 +685,21 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 12260: the competency self figure waits for submission; restates the capture function only. PROVISIONAL.
  {idx:15660,version:'7',when:1795495012260,tag:'12260_onehr_competency_self_waits',breakpoints:true},
  {idx:15670,version:'7',when:1795495012270,tag:'12270_onehr_supporting_file_rules',breakpoints:true},
+ // 29 Dec 2026 (Performance plan privacy, 12280, PROVISIONAL) — nobody but the person reads or writes a draft plan: guards and functions, no table. Additive.
+ {idx:15680,version:'7',when:1795495012280,tag:'12280_onehr_plan_privacy',breakpoints:true},
+ // A summary reads the career words of its own plan year.
+ {idx:15690,version:'7',when:1795495012290,tag:'12290_onehr_career_plan_year',breakpoints:true},
+ // Who reads older plan and KPI entries of the event log.
+ {idx:15700,version:'7',when:1795495012300,tag:'12300_onehr_plan_event_privacy',breakpoints:true},
+ // The reminder job reads the status of a plan, not the plan.
+ {idx:15710,version:'7',when:1795495012310,tag:'12310_onehr_plan_reminder_status',breakpoints:true},
+ {idx:15720,version:'7',when:1795495012320,tag:'12320_onehr_plan_admin_reading',breakpoints:true},
+ {idx:15730,version:'7',when:1795495012330,tag:'12330_onehr_evidence_event_read',breakpoints:true},
+ {idx:15740,version:'7',when:1795495012340,tag:'12340_onehr_review_task_facts',breakpoints:true},
+ {idx:15750,version:'7',when:1795495012350,tag:'12350_audit_chain_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12360, PROVISIONAL) — The 360 card-event rule and the Talent Box evidence, stated once after the plan stream
+ {idx:15760,version:'7',when:1795495012360,tag:'12360_onehr_feedback_event_rule',breakpoints:true},
+ {idx:15770,version:'7',when:1795495012370,tag:'12370_onehr_review_event_read',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2670,6 +2685,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const archivedContractDirectory='app.contract_configuration_directory_before_combined(uuid[],text,uuid[])';
   addedFunctions.push(archivedContractDirectory);privateFunctions.push(archivedContractDirectory);
   addedFunctions.push('app.payroll_leaver_self_history()','app.payroll_run_review(uuid)');
+  // 12280, 12310, 12340 and 12350: plan, career and KPI answer rules, the reminder job's reads and the audit chain check.
+  const planPrivateFunctions=['app.onehr_career_shared(uuid,uuid)','app.onehr_kpi_answer_guard()','app.onehr_plan_privacy_guard()',
+   'app.onehr_review_released(uuid)'];
+  addedFunctions.push(...planPrivateFunctions,'app.assessment_career_access(uuid,uuid)','app.onehr_career_self_profile(uuid)',
+   'app.onehr_json_normal(jsonb)','app.onehr_kpi_moderated(jsonb)','app.onehr_kpi_steps(jsonb)','app.onehr_plan_reminder_status(uuid,uuid)',
+   'app.onehr_plan_status_for_admin(uuid)','app.onehr_plan_year(uuid)','app.onehr_reopen_kpi_results(uuid,integer,text)','app.onehr_reopen_plan(uuid,integer,text)','app.onehr_review_task_facts(uuid)',
+   'app.verify_audit_chain()');
+  privateFunctions.push(...planPrivateFunctions);
   expect(new Set(addedFunctions).size).toBe(addedFunctions.length);
   addedFunctions.sort();
   const beforeFunctions=new Set(beforePerformancePrivileges.functions.map(row=>row.fn));
@@ -3105,7 +3128,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {schemaname:'public',tablename:'compensation',policyname:'compensation_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'0f9dd65355006232e921e629437f17ed',with_check:null},
    {schemaname:'public',tablename:'cost_center',policyname:'cost_center_import_pending',permissive:'RESTRICTIVE',roles:'{public}',cmd:'ALL',qual:'9e82774b0d29ab4d626e9af1fff8806d',with_check:null},
    {schemaname:'public',tablename:'department',policyname:'department_import_pending',permissive:'RESTRICTIVE',roles:'{public}',cmd:'ALL',qual:'9e82774b0d29ab4d626e9af1fff8806d',with_check:null},
-   {schemaname:'public',tablename:'domain_event',policyname:'domain_event_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'b0a8927456ec43012df21412a95f7c37',with_check:null},
+   {schemaname:'public',tablename:'domain_event',policyname:'domain_event_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'9e82774b0d29ab4d626e9af1fff8806d',with_check:null},
    {schemaname:'public',tablename:'employee_dependent',policyname:'employee_dependent_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'e1e347cd1d2f41f260b72723cf6fcd03',with_check:null},
    {schemaname:'public',tablename:'employee_qualification',policyname:'employee_qualification_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'0f9dd65355006232e921e629437f17ed',with_check:null},
    {schemaname:'public',tablename:'employee_statutory_my',policyname:'employee_statutory_my_import_pending',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'ALL',qual:'e1e347cd1d2f41f260b72723cf6fcd03',with_check:null},
@@ -5410,12 +5433,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    expect({...row,qual:before.qual,with_check:before.with_check},String(row.policyname)).toEqual(before);
   }
   const restore11160=(row:PolicyRow):PolicyRow=>{if(!isPanel12120(row))return row;const before=before11160.get(String(row.policyname))!;return {...row,qual:before.qual,with_check:before.with_check};};
-  // 12130 (who submitted or declined a 360 card, in the event log): one added restrictive rule, pinned whole (behaviour is
+  // 12130 and 12360 (who submitted or declined a 360 card, in the event log): one added restrictive rule, pinned whole (behaviour is
   // pinned by test/onehr-panel-manager-anonymity.test.ts).
   const isFeedbackEvent12130=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='domain_event'&&row.policyname==='onehr_feedback_event_read';
   expect(beforePerformancePrivileges.policies.filter(isFeedbackEvent12130)).toEqual([]);
   expect(afterPerformancePrivileges.policies.filter(isFeedbackEvent12130).map(row=>({...row,qual:oneLine(row.qual)}))).toEqual([{schemaname:'public',tablename:'domain_event',policyname:'onehr_feedback_event_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',with_check:null,
-   qual:`((event_type <> ALL (ARRAY['onehr.feedback-submitted'::text, 'onehr.feedback-declined'::text])) OR ( SELECT (EXISTS ( SELECT 1 FROM app.current_grants() g(role, company_id) WHERE ((g.role = 'super_admin'::text) AND (g.company_id IS NULL)))) AS "exists") OR ((current_setting('app.audit_chain_verification'::text, true) = 'on'::text) AND ( SELECT app.is_group_admin() AS is_group_admin)))`}]);
+   qual:`((event_type <> ALL (ARRAY['onehr.feedback-submitted'::text, 'onehr.feedback-declined'::text])) OR ( SELECT (EXISTS ( SELECT 1 FROM app.current_grants() g(role, company_id) WHERE ((g.role = 'super_admin'::text) AND (g.company_id IS NULL)))) AS "exists"))`}]);
   // 12140 (the rating record has one reader; a result is read after the transaction that wrote it): the record's table loses
   // only its SELECT, and the result's read rule gains one condition (behaviour is pinned by test/onehr-panel-review-fixes.test.ts).
   const ratingRecord='performance_assessment_rating_record';
@@ -5449,23 +5472,68 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(panelColumns.map(row=>row.column)).toEqual(['answers','archived_at','principle_comments','remark','submitted_at']);
   const restore11180=(row:PolicyRow):PolicyRow=>isResultRead11180(row)?beforeResultRead:row;
   const restore11191=(row:PolicyRow):PolicyRow[]=>isResultRead11180(row)?[resultWrites12160[0],row,resultWrites12160[1]]:[row];
+  // 12280 to 12370 (plan privacy): six policies added, two retired, two narrowed. Every one is compared in full.
+  const planOwnerRead=(table:string)=>`((CURRENT_USER <> 'ai_hr_app'::name) AND (CURRENT_USER = pg_get_userbyid(( SELECT c.relowner
+   FROM pg_class c
+  WHERE (c.oid = ('${table}'::regclass)::oid)))) AND (tenant_id = app.current_tenant_id())`;
+  const planPolicy=(tablename:string,policyname:string,cmd:string,qual:string|null,with_check:string|null,permissive='PERMISSIVE',roles='{public}')=>({schemaname:'public',tablename,policyname,permissive,roles,cmd,qual,with_check});
+  const planAdminRead=(table:string,cycle:string)=>`((tenant_id = app.current_tenant_id()) AND (EXISTS ( SELECT 1
+   FROM app.onehr_employment e
+  WHERE ((e.id = ${table}.employment_id) AND (e.tenant_id = ${table}.tenant_id) AND app.onehr_admin(e.company_id)${cycle}))))`;
+  const addedPlanPolicies=[
+   planPolicy('performance_onehr_plan','onehr_plan_admin_read','SELECT',planAdminRead('performance_onehr_plan',` AND (EXISTS ( SELECT 1
+           FROM performance_onehr_review r
+          WHERE ((r.review_id = performance_onehr_plan.review_id) AND (r.tenant_id = e.tenant_id) AND app.onehr_cycle_admin(r.cycle_id))))`),null,'PERMISSIVE','{ai_hr_app}'),
+   planPolicy('performance_assessment_career_profile','onehr_career_profile_admin_read','SELECT',planAdminRead('performance_assessment_career_profile',` AND (EXISTS ( SELECT 1
+           FROM performance_onehr_review r
+          WHERE ((r.review_id = performance_assessment_career_profile.review_id) AND (r.tenant_id = e.tenant_id) AND app.onehr_cycle_admin(r.cycle_id))))`),null,'PERMISSIVE','{ai_hr_app}'),
+   planPolicy('domain_event','onehr_plan_event_read','SELECT',`((event_type <> ALL (ARRAY['onehr.career-profile-saved'::text, 'onehr.company-kpi-filled'::text, 'onehr.kpis-imported'::text, 'onehr.evidence-draft-edited'::text, 'onehr.reviewer-remark-saved'::text, 'onehr.kpi-checkin-saved'::text, 'onehr.talent-overall-remark-saved'::text, 'onehr.goal-progress-updated'::text, 'onehr.evidence-cited'::text, 'onehr.evidence-response-recorded'::text, 'onehr.development-goal-reviewed'::text])) OR (NOT (payload ?| ARRAY['previous'::text, 'next'::text, 'title'::text, 'actual'::text, 'note'::text])) OR ( SELECT (EXISTS ( SELECT 1
+           FROM app.current_grants() g(role, company_id)
+          WHERE ((g.role = 'super_admin'::text) AND (g.company_id IS NULL)))) AS "exists"))`,null,'RESTRICTIVE','{ai_hr_app}'),
+   planPolicy('performance_assessment_career_profile','assessment_career_profile_owner_read','SELECT',`${planOwnerRead('performance_assessment_career_profile')})`,null),
+   planPolicy('performance_assessment_draft','assessment_draft_reopen_seed','INSERT',null,`${planOwnerRead('performance_assessment_draft')} AND (kind = ANY (ARRAY['results'::text, 'moderation'::text])) AND (context_id = review_id))`),
+   planPolicy('performance_onehr_plan','onehr_plan_owner_read','SELECT',`${planOwnerRead('performance_onehr_plan')})`,null),
+  ];
+  const planPolicyKey=(row:{tablename?:unknown;policyname?:unknown})=>`${String(row.tablename)}.${String(row.policyname)}`;
+  const isAddedPlanPolicy=(row:PolicyRow)=>row.schemaname==='public'&&addedPlanPolicies.some(item=>planPolicyKey(item)===planPolicyKey(row));
+  const isRetiredPlanPolicy=(row:PolicyRow)=>row.schemaname==='public'&&['performance_onehr_plan.assessment_plan_dispatch_read','performance_onehr_review.assessment_review_dispatch_read'].includes(planPolicyKey(row));
+  expect(beforePerformancePrivileges.policies.filter(isAddedPlanPolicy)).toEqual([]);
+  expect(afterPerformancePrivileges.policies.filter(isAddedPlanPolicy)).toHaveLength(addedPlanPolicies.length);
+  for(const item of addedPlanPolicies)expect(afterPerformancePrivileges.policies.find(row=>row.schemaname==='public'&&planPolicyKey(row)===planPolicyKey(item)),planPolicyKey(item)).toEqual(item);
+  expect(beforePerformancePrivileges.policies.filter(isRetiredPlanPolicy)).toHaveLength(2);
+  expect(afterPerformancePrivileges.policies.filter(isRetiredPlanPolicy)).toEqual([]);
+  // The two narrowed policies: the earlier text with only these words changed.
+  const careerWords=(text:unknown)=>String(text).replace('app.assessment_career_access(employment_id)','app.assessment_career_access(employment_id, review_id)');
+  const planAdminWords=(text:unknown)=>String(text).replace('OR (app.onehr_admin(e.company_id) AND',"OR ((performance_onehr_plan.status <> 'draft'::text) AND app.onehr_admin(e.company_id) AND");
+  const narrowedPlanPolicies:Record<string,(row:PolicyRow)=>PolicyRow>={
+   'performance_assessment_career_profile.assessment_career_profile_access':row=>({...row,qual:careerWords(row.qual),with_check:careerWords(row.with_check)}),
+   'performance_onehr_plan.onehr_plan_access':row=>({...row,qual:planAdminWords(row.qual),with_check:planAdminWords(row.with_check).replace('OR app.assessment_plan_reviewer(id)',"OR ((status <> 'draft'::text) AND app.assessment_plan_reviewer(id))")}),
+  };
+  const beforeNarrowedPlan=new Map(beforePerformancePrivileges.policies.filter(row=>row.schemaname==='public'&&Object.hasOwn(narrowedPlanPolicies,planPolicyKey(row))).map(row=>[planPolicyKey(row),row]));
+  expect([...beforeNarrowedPlan.keys()].sort()).toEqual(Object.keys(narrowedPlanPolicies).sort());
+  for(const [key,before] of beforeNarrowedPlan){
+   const expected=narrowedPlanPolicies[key](before);
+   expect(expected.qual,key).not.toBe(before.qual);expect(expected.with_check,key).not.toBe(before.with_check);
+   expect(afterPerformancePrivileges.policies.find(row=>row.schemaname==='public'&&planPolicyKey(row)===key),key).toEqual(expected);
+  }
+  const restorePlanPrivacy=(row:PolicyRow):PolicyRow=>row.schemaname==='public'?beforeNarrowedPlan.get(planPolicyKey(row))??row:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel===ratingRecord?{...row,acl:beforeRatingRecord?.acl}:row.rel===resultTable?{...row,acl:beforeResultTable?.acl}:row.rel===panelTable?{...row,acl:beforePanelTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
    columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&row.rel!==resultTable&&row.rel!==panelTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
    functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)).map(row=>revokedBy8230.includes(row.fn)?{...row,acl:beforeAclOf(row.fn)}:row),
-   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)&&!isFeedbackEvent12130(row)).map(row=>
+   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)&&!isFeedbackEvent12130(row)&&!isAddedPlanPolicy(row)).map(row=>
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520).map(restore11160).map(restore11180).flatMap(restore11191),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520).map(restore11160).map(restore11180).map(restorePlanPrivacy).flatMap(restore11191),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
   expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
   expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isDropped10520(row)&&!isResultDispatchRead11198(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isDropped10520(row)&&!isResultDispatchRead11198(row)&&!isRetiredPlanPolicy(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

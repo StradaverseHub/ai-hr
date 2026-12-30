@@ -164,8 +164,8 @@ describe('Career Plan reviewer scope (TASK-030, migration 0640)', () => {
   });
 
   it('a department-tree non-reviewer cannot insert a plan for the subject', async () => {
-    expect(await refusal(insertFor(skipCtx, subject, reviewId, 5))).toMatch(/row-level security/);
-    expect(await refusal(insertFor(hodCtx, subject, reviewId, 6))).toMatch(/row-level security/);
+    expect(await refusal(insertFor(skipCtx, subject, reviewId, 5))).toMatch(/row-level security|Only the employee may write their development plan/);
+    expect(await refusal(insertFor(hodCtx, subject, reviewId, 6))).toMatch(/row-level security|Only the employee may write their development plan/);
   });
 
   it('the assigned reviewers (line manager, KPI approver) read the shared plan; the line manager can write it', async () => {
@@ -176,27 +176,30 @@ describe('Career Plan reviewer scope (TASK-030, migration 0640)', () => {
     expect(await touch(mgr, sharedPlanId, 'Reviewer note')).toEqual([{ id: sharedPlanId }]);
   });
 
-  it('the subject reads and writes their own plan; drafts stay with the subject and the administrator', async () => {
+  it('the subject reads and writes their own plan; the reviewer waits for the share, an administrator reads the draft', async () => {
     expect(await idsAs(self)).toEqual([sharedPlanId]);
     expect(await idsAs(self2)).toEqual([draftPlanId]);
-    expect(await touch(self2, draftPlanId, 'Own draft note')).toEqual([{ id: draftPlanId }]);
+    expect(await withTenant(self2, (tx) => tx.update(schema.onehrPlan).set({ goals: [goal('Own draft goal')] }).where(eq(schema.onehrPlan.id, draftPlanId)).returning({ id: schema.onehrPlan.id }))).toEqual([{ id: draftPlanId }]);
+    expect(await refusal(touch(self2, draftPlanId, 'Own draft note')), 'the talk is the reviewer\'s to record').toMatch(/may only save or share their own draft/);
     // The reviewer of subject2 never reads subject2's draft.
     const [rv] = await withTenant(mgr, (tx) => tx.execute<{ reviewer: boolean }>(sql`select app.assessment_plan_reviewer(${draftPlanId}::uuid) as reviewer`));
     expect(rv.reviewer, 'non-vacuous: the manager IS the reviewer of the draft plan').toBe(true);
     expect(await idsAs(mgr)).not.toContain(draftPlanId);
     expect(await touch(mgr, draftPlanId, 'Reviewer on a draft')).toEqual([]);
-    // The HR administrator reads both, drafts included.
-    expect(await idsAs(a)).toEqual([sharedPlanId, draftPlanId].sort());
+    // The HR administrator reads the draft too (12320), and still writes neither.
+    expect((await idsAs(a)).sort()).toEqual([sharedPlanId, draftPlanId].sort());
+    expect(await touch(a, draftPlanId, 'Administrator on a draft')).toEqual([]);
     // The subject may write a plan row of their own (the service decides which year; RLS only who).
     expect(await insertFor(self, subject, reviewId, 3, 'draft')).toHaveLength(1);
   });
 
-  it('a performance partner in scope reads (and administers) plans; one for another company reads nothing', async () => {
-    expect(await idsAs(partner)).toEqual([sharedPlanId, draftPlanId].sort());
-    expect(await touch(partner, sharedPlanId, 'Partner note')).toEqual([{ id: sharedPlanId }]);
+  it('a performance partner in scope reads plans and writes none; one for another company reads nothing', async () => {
+    expect((await idsAs(partner)).sort()).toEqual([sharedPlanId, draftPlanId].sort());
+    expect(await refusal(touch(partner, sharedPlanId, 'Partner note'))).toMatch(/Only the employee or the plan reviewer may change a shared plan/);
     expect(await idsAs(partnerOther)).toEqual([]);
     expect(await touch(partnerOther, sharedPlanId, 'Other partner')).toEqual([]);
-    expect(await refusal(insertFor(partnerOther, subject, reviewId, 7))).toMatch(/row-level security/);    // The partner's administration screens now count shared plans exactly as HR's do.
+    expect(await refusal(insertFor(partnerOther, subject, reviewId, 7))).toMatch(/row-level security|Only the employee may write their development plan/);
+    // The partner's administration screens now count shared plans exactly as HR's do.
     const idp = async (ctx: SessionContext) => (await perf.getAssessmentOverview(ctx, cycleId)).overview!.rows.map((r) => r.cells.idp);
     const hrIdp = await idp(a);
     expect(hrIdp.some((c) => c.done > 0), 'non-vacuous: HR counts the shared plan').toBe(true);
@@ -209,6 +212,8 @@ describe('Career Plan reviewer scope (TASK-030, migration 0640)', () => {
     await perf.openCycle(a, { cycleId: groupCycle });
     const groupReview = await reviewOf(groupCycle, subject);
     await perf.saveOnehrPlan(self, groupReview, null, { career: career('Lead the regional team'), goals: [goal('Coaching')] }, true);
+    const [held] = await owner.db.select().from(schema.assessmentCareerProfile).where(eq(schema.assessmentCareerProfile.employmentId, subject.employmentId));
+    expect(held.reviewId, 'the career profile stays with the later shared plan').toBe(reviewId);
     const [groupPlan] = await owner.db.select().from(schema.onehrPlan).where(and(eq(schema.onehrPlan.employmentId, subject.employmentId), eq(schema.onehrPlan.planYear, year)));
     expect(groupPlan.reviewId).toBe(groupReview);
     // Non-vacuous: the tenant-wide HR administrator and the line manager (reviewer in both cycles) read it.
@@ -221,7 +226,7 @@ describe('Career Plan reviewer scope (TASK-030, migration 0640)', () => {
 
   it('cross-company and cross-tenant actors read nothing', async () => {
     expect(await idsAs(hrOther), 'HR administrator of another company').toEqual([]);
-    expect(await refusal(insertFor(hrOther, subject, reviewId, 8))).toMatch(/row-level security/);
+    expect(await refusal(insertFor(hrOther, subject, reviewId, 8))).toMatch(/row-level security|Only the employee may write their development plan/);
     const other = await seedBase();
     expect(await plansAs(adminCtx(other)), 'administrator of another tenant').toEqual([]);
     expect(await plansAs({ ...mgr, tenantId: other.tenantId }), 'the reviewer under another tenant context').toEqual([]);

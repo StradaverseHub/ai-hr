@@ -41,6 +41,7 @@ function rewardRowFor(review:Awaited<ReturnType<typeof getRewardUnit>>,employmen
   return row;
 }
 
+const refused=(work:Promise<unknown>)=>work.then(()=>'accepted',(error:Error)=>String((error.cause as Error|undefined)?.message??error.message));
 describe('Native performance workflow and Rewards boundary with real RLS',()=>{
   let b:Base,a:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},self:SessionContext,mgr:SessionContext,cycleId:string,reviewId:string;
   let peers:{employmentId:string;ctx:SessionContext}[];
@@ -113,7 +114,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const career={aspiration:'Grow toward the next role',mobility:null,mobilityNote:'',targetProfileId:next};
     await perf.saveAssessmentCareerProfile(self,reviewId,null,career);v=await view(self);
     expect(v.careerTargetGap?.rows).toMatchObject([{title:'Delivery',have:2,required:3,state:'stretch'}]);
-    expect((await view(mgr)).careerTargetGap?.rows).toMatchObject([{title:'Delivery',have:null,state:'missing'}]);
+    expect((await view(mgr)).careerTargetGap).toBeNull();
     await expect(perf.saveAssessmentCareerProfile(self,reviewId,v.careerProfile!.revision,{...career,targetProfileId:far})).rejects.toThrow(/current career options/);
     await expect(perf.saveAssessmentCareerProfile(self,reviewId,v.careerProfile!.revision,{...career,targetProfileId:randomUUID()})).rejects.toThrow(/active role/);
     const [higher]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'13',name:'Current grade 13'}).returning();
@@ -128,6 +129,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await view(self)).careerProfile?.career.targetProfileId).toBe(far);
     await perf.saveAssessmentDraft(self,reviewId,(await view(self)).revision,1,{kind:'competency_self',answers:{[statement.id]:{answer:'no',remark:'Corrected my private claim.'}},remark:''});
     expect((await view(self)).careerTargetGap?.rows).toMatchObject([{have:null,state:'missing'}]);
+    // Once the plan is shared the manager sees the wanted role's gap, still without the person's private claim.
+    await perf.saveAssessmentDraft(self,reviewId,(await view(self)).revision,2,{kind:'competency_self',answers:{[statement.id]:{answer:'yes',remark:'Private claim for my plan.'}},remark:''});
+    v=await view(self);
+    await perf.saveOnehrPlan(self,reviewId,null,{career:{...v.careerProfile!.career,mobility:'stay'},careerRevision:v.careerProfile!.revision,goals:[{id:randomUUID(),area:'Delivery',dueOn:'',onJob:'Lead one delivery',fromOthers:'',formalLearning:'',status:'not_started'}]},true);
+    expect((await view(self)).careerTargetGap?.rows).toMatchObject([{title:'Delivery',have:2}]);
+    expect((await view(mgr)).careerTargetGap?.rows).toMatchObject([{title:'Delivery',have:null,state:'missing'}]);
   });
 
   it('calibrates through live assigned scopes, bans self calibration, and revokes stale reviewer access',async()=>{
@@ -489,11 +496,11 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const goalId=randomUUID(),input={career:{aspiration:'Develop leadership',mobility:'stay',mobilityNote:'',targetProfileId:null},goals:[{id:goalId,area:'Facilitation',dueOn:`${year+1}-06-01`,onJob:'Facilitate planning',fromOthers:'',formalLearning:'',status:'not_started'}]};
     await perf.saveOnehrPlan(self,reviewId,null,input);
     const draft=(await view(self)).plans[0];expect(draft.status).toBe('draft');
-    expect((await view(mgr)).plans).toEqual([]);expect((await view(a)).plans.map(p=>p.id)).toEqual([draft.id]);
+    expect((await view(mgr)).plans).toEqual([]);expect((await view(a)).plans.map(p=>[p.id,p.status])).toEqual([[draft.id,'draft']]);expect((await view(a)).planStatus).toBe('draft');
     expect(await withTenant(mgr,tx=>tx.select().from(schema.onehrPlan).where(eq(schema.onehrPlan.id,draft.id)))).toEqual([]);
     await perf.saveOnehrPlan(self,reviewId,draft.revision,input,true);
     const plan=(await view()).plans[0];expect(plan.planYear).toBe(year+1);
-    await expect(withTenant(self,tx=>tx.update(schema.onehrPlan).set({career:{aspiration:'Rewrite after sharing'}}).where(eq(schema.onehrPlan.id,plan.id)))).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/definitions are immutable/)})});
+    await expect(withTenant(self,tx=>tx.update(schema.onehrPlan).set({career:{aspiration:'Rewrite after sharing'}}).where(eq(schema.onehrPlan.id,plan.id)))).rejects.toMatchObject({cause:expect.objectContaining({message:expect.stringMatching(/The shared career plan is locked|definitions are immutable/)})});
     await perf.reviewOnehrPlan(mgr,plan.id,plan.revision,'Agreed','Discussed development and mobility',true);
     await perf.updateOnehrGoalProgress(self,plan.id,(await view()).plans[0].revision,goalId,'in_progress');
     await expect(perf.saveOnehrPlan(self,reviewId,(await view()).plans[0].revision,{career:{aspiration:'Changed',mobility:'stay',mobilityNote:'',targetProfileId:null},goals:[]})).rejects.toThrow(/locked/);
@@ -503,52 +510,61 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(perf.reviewOnehrPlan(mgr,plan.id,(await view()).plans[0].revision,'Rewrite','Another conversation',true)).rejects.toThrow(/read-only/);
     await expect(perf.updateOnehrGoalProgress(self,plan.id,(await view()).plans[0].revision,goalId,'done')).rejects.toThrow(/active assessment/);
   });
-  it('allows an early manager career comment, audited HR correction, and explicit HR plan reopening',async()=>{
-    await perf.commentAssessmentCareerProfile(mgr,reviewId,null,'Discuss possible learning assignments.');
-    let profile=(await view(self)).careerProfile!;
-    expect(profile.career).toMatchObject({aspiration:'',mobility:null});expect(profile.managerComment).toContain('learning assignments');
-    await expect(perf.commentAssessmentCareerProfile(mgr,reviewId,null,'Stale comment')).rejects.toThrow(/changed/);
-    await expect(perf.commentAssessmentCareerProfile(self,reviewId,profile.revision,'Own manager comment')).rejects.toThrow(/assigned manager/);
+  it('keeps the career answers the employee\'s own: a manager comment only after sharing, no HR correction, and an audited plan reopening',async()=>{
+    expect(await refused(perf.commentAssessmentCareerProfile(mgr,reviewId,null,'Discuss possible learning assignments.'))).toMatch(/employee must share the plan first|row-level security/);
+    expect((await view(self)).careerProfile).toBeNull();
+    await expect(perf.commentAssessmentCareerProfile(self,reviewId,null,'Own manager comment')).rejects.toThrow(/assigned manager/);
     const career={aspiration:'Develop facilitation',mobility:'stay',mobilityNote:'',targetProfileId:null};
-    await expect(perf.saveAssessmentCareerProfile(mgr,reviewId,profile.revision,career)).rejects.toThrow(/administrator/);
-    await perf.saveAssessmentCareerProfile(self,reviewId,profile.revision,career);
-    profile=(await view(self)).careerProfile!;expect(profile.managerComment).toContain('learning assignments');
+    await expect(perf.saveAssessmentCareerProfile(mgr,reviewId,null,career)).rejects.toThrow(/administrator/);
+    await perf.saveAssessmentCareerProfile(self,reviewId,null,career);
+    let profile=(await view(self)).careerProfile!;
+    expect(await refused(perf.commentAssessmentCareerProfile(mgr,reviewId,profile.revision,'Comment on a draft'))).toMatch(/share the plan first|changed/);
     await perf.saveOnehrPlan(self,reviewId,null,{career,careerRevision:profile.revision,goals:[{id:randomUUID(),area:'Facilitation',dueOn:'',onJob:'Lead a workshop',fromOthers:'',formalLearning:'',status:'not_started'}]},true);
     let plan=(await view(self)).plans[0];profile=(await view(self)).careerProfile!;
     await expect(perf.saveAssessmentCareerProfile(self,reviewId,profile.revision,{...career,aspiration:'Unapproved rewrite'})).rejects.toThrow();
-    await perf.saveAssessmentCareerProfile(a,reviewId,profile.revision,{...career,aspiration:'HR corrected career aspiration'});
-    expect((await view(self)).careerProfile?.career.aspiration).toBe('HR corrected career aspiration');
+    await perf.commentAssessmentCareerProfile(mgr,reviewId,profile.revision,'Discuss possible learning assignments.');
+    await expect(perf.commentAssessmentCareerProfile(mgr,reviewId,profile.revision,'Stale comment')).rejects.toThrow(/changed/);
+    profile=(await view(self)).careerProfile!;expect(profile.managerComment).toContain('learning assignments');
+    expect(await refused(perf.saveAssessmentCareerProfile(a,reviewId,profile.revision,{...career,aspiration:'HR corrected career aspiration'}))).toMatch(/Only the employee/);
+    expect((await view(self)).careerProfile?.career.aspiration).toBe(career.aspiration);
     expect((await view(self)).plans[0].career).toMatchObject({aspiration:career.aspiration});
     const corrections=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,reviewId),eq(schema.domainEvent.eventType,'onehr.career-profile-saved')));
-    expect(corrections.some(e=>(e.payload as {byAdmin?:boolean}).byAdmin===true)).toBe(true);
+    expect(corrections.length).toBeGreaterThan(0);expect(corrections.some(e=>(e.payload as {byAdmin?:boolean}).byAdmin===true)).toBe(false);expect(JSON.stringify(corrections)).not.toContain(career.aspiration);
     await perf.reviewOnehrPlan(mgr,plan.id,plan.revision,'Agreed plan','Recorded career discussion',true,reviewId,null);
     plan=(await view(self)).plans[0];expect(plan.status).toBe('closed');
-    await expect(perf.reopenAssessmentPlan(mgr,plan.id,plan.revision)).rejects.toThrow(/administrator/);
-    await expect(perf.reopenAssessmentPlan(a,plan.id,plan.revision-1)).rejects.toThrow(/changed/);
-    await perf.reopenAssessmentPlan(a,plan.id,plan.revision);
+    const reason='Asked to add a second goal';
+    expect(await refused(perf.reopenAssessmentPlan(mgr,plan.id,plan.revision,reason))).toMatch(/administrator/);
+    expect(await refused(perf.reopenAssessmentPlan(a,plan.id,plan.revision-1,reason))).toMatch(/changed/);
+    expect(await refused(perf.reopenAssessmentPlan(a,plan.id,plan.revision,' '))).toMatch(/reason/);
+    await perf.reopenAssessmentPlan(a,plan.id,plan.revision,reason);
     const reopened=(await view(self)).plans[0];expect(reopened).toMatchObject({status:'draft',conversation:'Recorded career discussion',acknowledgedAt:null});
-    expect((await view(mgr)).plans).toEqual([]);expect((await view(a)).plans.some(p=>p.id===plan.id)).toBe(true);
+    expect((await view(mgr)).plans).toEqual([]);expect((await view(a)).plans.map(p=>[p.id,p.status])).toEqual([[plan.id,'draft']]);expect((await view(a)).planStatus).toBe('draft');
     await perf.saveOnehrPlan(self,reviewId,reopened.revision,{career:{...career,aspiration:'Revised after HR reopened'},careerRevision:(await view(self)).careerProfile!.revision,goals:[{id:randomUUID(),area:'Teaching',dueOn:'',onJob:'Coach a colleague',fromOthers:'',formalLearning:'',status:'not_started'}]},true);
     expect((await view(self)).plans[0].status).toBe('shared');
     await withTenant(a,tx=>tx.update(schema.reviewCycle).set({status:'closed'}).where(eq(schema.reviewCycle.id,cycleId)));
     profile=(await view(self)).careerProfile!;
-    await perf.saveAssessmentCareerProfile(a,reviewId,profile.revision,{...career,aspiration:'Current profile correction after archive'});
-    expect((await view(self)).careerProfile?.career.aspiration).toBe('Current profile correction after archive');
+    expect(await refused(perf.saveAssessmentCareerProfile(a,reviewId,profile.revision,{...career,aspiration:'Current profile correction after archive'}))).toMatch(/read-only|Only the employee/);
+    expect((await view(self)).careerProfile?.career.aspiration).toBe('Revised after HR reopened');
     expect((await view(self)).plans[0].career).toMatchObject({aspiration:'Revised after HR reopened'});
   });
   it('carries the career profile across periods and separates career comments from yearly goals',async()=>{
     const career={aspiration:'Develop architecture skills',mobility:'stay',mobilityNote:'',targetProfileId:null};
     await perf.saveAssessmentCareerProfile(self,reviewId,null,career);
     const saved=(await view(self)).careerProfile!;
-    await perf.commentAssessmentCareerProfile(mgr,reviewId,saved.revision,'Consider facilitating the technical forum.');
-    expect((await view(self)).careerProfile?.managerComment).toContain('technical forum');
+    expect(await refused(perf.commentAssessmentCareerProfile(mgr,reviewId,saved.revision,'Consider facilitating the technical forum.'))).toMatch(/employee must share the plan first|row-level security/);
+    await perf.saveAssessmentCareerProfile(self,reviewId,saved.revision,{...career,mobilityNote:'Open to a project rotation'});
     const {cycleId:mid}=await perf.createCycle(a,{name:'Second period',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-06-30`});
     const policy=defaultPolicy(framework);policy.kind='mid_year';await perf.configureOnehrCycle(a,mid,null,policy);await perf.openCycle(a,{cycleId:mid});
     const [current]=await owner.db.select().from(schema.onehrReview).where(and(eq(schema.onehrReview.cycleId,mid),eq(schema.onehrReview.employmentId,subject.employmentId)));
-    expect((await perf.getOnehrReview(self,current.reviewId))?.careerProfile?.career.aspiration).toBe(career.aspiration);
-    await expect(perf.saveAssessmentCareerProfile(self,current.reviewId,saved.revision,{...career,aspiration:'Stale edit'})).rejects.toThrow(/changed/);
+    // The mid-year review belongs to the year before: it never shows or takes the words of the later plan.
+    expect(await perf.getOnehrReview(self,current.reviewId)).toMatchObject({careerProfile:null,careerInLaterPlan:true});
+    await expect(perf.saveAssessmentCareerProfile(self,current.reviewId,(await view(self)).careerProfile!.revision,{...career,aspiration:'Older page'})).rejects.toThrow(/later plan/);
+    await expect(perf.saveAssessmentCareerProfile(self,reviewId,saved.revision,{...career,aspiration:'Stale edit'})).rejects.toThrow(/changed/);
     await perf.saveOnehrPlan(self,reviewId,null,{career,goals:[{id:randomUUID(),area:'Facilitation',dueOn:'',onJob:'Lead a forum',fromOthers:'',formalLearning:'',status:'not_started'}]},true);
     await expect(perf.saveAssessmentCareerProfile(self,reviewId,(await view(self)).careerProfile!.revision,{...career,aspiration:'Changed after share'})).rejects.toThrow();
+    await perf.commentAssessmentCareerProfile(mgr,reviewId,(await view(self)).careerProfile!.revision,'Consider facilitating the technical forum.');
+    expect((await view(self)).careerProfile?.managerComment).toContain('technical forum');
+    expect(JSON.stringify((await view(self)).plans[0].goals)).not.toContain('technical forum');
   });
   it('uses the previous year-end plan for mid-year review without reopening authoring',async()=>{
     const {cycleId:previous}=await perf.createCycle(a,{name:'Previous year-end',companyId:b.companyId,periodStart:`${year-1}-01-01`,periodEnd:`${year-1}-12-31`});
@@ -561,11 +577,15 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const policy=defaultPolicy(framework);policy.kind='mid_year';await perf.configureOnehrCycle(a,mid,null,policy);await perf.openCycle(a,{cycleId:mid});
     const [current]=await owner.db.select().from(schema.onehrReview).where(and(eq(schema.onehrReview.cycleId,mid),eq(schema.onehrReview.employmentId,subject.employmentId)));
     const currentView=(await perf.getOnehrReview(self,current.reviewId))!;expect(currentView.planYear).toBe(year);expect(currentView.plans[0].id).toBe(plan.id);
+    // The profile carries to the same plan year and forward to the next one.
+    expect(currentView.careerProfile?.career.aspiration).toBe('Agreed annual development');
+    expect((await view(self)).careerProfile?.career.aspiration).toBe('Agreed annual development');
     const progress=await perf.getAssessmentProgress(a,mid,{module:'career'});expect(progress.filter.module).toBe('career');expect(progress.rows.find(r=>r.reviewId===current.reviewId)?.cells.career).toMatchObject({state:'done',label:'plan_closed'});
     await expect(perf.saveOnehrPlan(self,current.reviewId,currentView.plans[0].revision,input)).rejects.toThrow(/year-end/);
     await perf.reviewOnehrPlan(mgr,plan.id,currentView.plans[0].revision,'Agreed','Mid-year career check-in',false,current.reviewId);
     const reviewed=(await perf.getOnehrReview(self,current.reviewId))!.plans[0];expect(reviewed.status).toBe('closed');expect(reviewed.conversation).toBe('Mid-year career check-in');
-    await perf.updateOnehrGoalProgress(self,plan.id,reviewed.revision,input.goals[0].id,'in_progress');
+    await perf.updateOnehrGoalProgress(self,plan.id,reviewed.revision,input.goals[0].id,'in_progress','Invented progress words');
+    expect((await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.tenantId,b.tenantId),eq(schema.domainEvent.eventType,'onehr.goal-progress-updated'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id)).map(e=>e.payload)).toEqual([{goalId:input.goals[0].id,reviewId:prior.reviewId,fields:['status','progressNote']}]);
     expect((await perf.getOnehrReview(self,current.reviewId))!.plans[0].goals).toMatchObject([{status:'in_progress',area:'Coaching'}]);
     const {cycleId:disabled}=await perf.createCycle(a,{name:'Development disabled',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-06-30`});
     const disabledPolicy={...policy,modules:{...policy.modules,idp:false}};await perf.configureOnehrCycle(a,disabled,null,disabledPolicy);await perf.openCycle(a,{cycleId:disabled});
@@ -593,7 +613,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(perf.saveOnehrKpiCheckIn(self,reviewId,first,id,'off_track','Stale')).rejects.toThrow(/changed/);
     expect((await view(mgr)).kpis[0].checkIn).toMatchObject({answer:'on_track',note:'Dependency resolved',userId:self.userId});
     await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);expect((await view(a)).result).toMatchObject({performance:null,potential:null,talent:null});
-    const history=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,reviewId),eq(schema.domainEvent.eventType,'onehr.kpi-checkin-saved'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id);expect(history).toHaveLength(3);expect(history.some(e=>(e.payload as {previous?:{answer:string}}).previous?.answer==='at_risk')).toBe(true);
+    const history=await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.aggregateId,reviewId),eq(schema.domainEvent.eventType,'onehr.kpi-checkin-saved'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id);expect(history).toHaveLength(3);expect(history.map(e=>e.payload)).toEqual([{kpiId:id,fields:['answer','note']},{kpiId:id,fields:['answer']},{kpiId:id,fields:['answer','note']}]);
     const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'QUARTER',name:'Quarterly test unit'}).returning();await owner.db.update(schema.assignment).set({businessUnitId:bu.id}).where(eq(schema.assignment.employmentId,subject.employmentId));
     await setCompensation(a,{employmentId:subject.employmentId,basicSalary:5000,effectiveFrom:`${year-2}-01-01`});
     const unitId=await createApprovedRewardUnit(a,{name:'Annual rewards without quarterly ratings',year,companyId:b.companyId,businessUnitId:bu.id,snapshotDate:todayInKualaLumpur()});const reward=await getRewardUnit(a,unitId);expect(rewardRowFor(reward,subject.employmentId).source.onehr).toBeNull();
@@ -733,6 +753,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await perf.moderateOnehrKpi(matrix.ctx,reviewId,matrixView.revision,id,2,'');
     await perf.moderateOnehrKpi(mgr,reviewId,(await view(mgr)).revision,managerId,2,'');
     await perf.confirmOnehrPerformance(mgr,reviewId,(await view(mgr)).revision,'ME','Private overall assessment');
+    expect((await owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.tenantId,b.tenantId),eq(schema.domainEvent.eventType,'onehr.reviewer-remark-saved'))).orderBy(schema.domainEvent.occurredAt,schema.domainEvent.id)).map(e=>e.payload)).toEqual([{fields:['remark']}]);
     expect(await view(matrix.ctx)).toMatchObject({managerPerformance:null,managerScore:null,managerRemark:''});
     await owner.db.update(schema.reportingLine).set({validTo:`${year}-01-01`}).where(and(eq(schema.reportingLine.managerEmploymentId,matrix.employmentId),eq(schema.reportingLine.lineType,'functional')));
     expect((await view(matrix.ctx)).kpis.map(k=>k.id)).toEqual([id]);
