@@ -17568,7 +17568,10 @@
       "colDepartment": "Department",
       "colJobGrade": "Job Grade",
       "colEmploymentType": "Employment Type",
-      "errorStale": "The entitlement tables of this leave type changed while this panel was open, so nothing was saved. The figures are up to date again. Check them, then save.",
+      "errorStale": "The entitlement tables of {leaveType} were changed while this panel was open. The figures above are up to date again. Check them, then save.",
+      "errorOverlapOne": "{count, plural, one {# employee is} other {# employees are}} already in {table}: {names}. Take them out of one of the two tables, then save.",
+      "errorOverlapMany": "{count, plural, one {# employee is} other {# employees are}} already in other tables: {names}. Take them out of one of the tables, then save.",
+      "errorOverlapMore": "{names} and {count, number} more",
       "errorTableStopped": "This entitlement table is stopped, so its employees can no longer be changed.",
       "errorEmptyCriteria": "Nothing was saved. Choose at least one filter, or tick All active employees.",
       "errorNoMatch": "Nothing was saved, because nobody matches this group.",
@@ -17635,6 +17638,17 @@
         "later": "<b>{table}</b> starts on {date}. {count, plural, =0 {Nobody chosen here will be in both tables.} one {# employee would then be in two tables. Change one of them before that day.} other {# employees would then be in two tables. Change one of them before that day.}}",
         "readFailed": "The figures could not be read. Your choices are kept.",
         "saveFailed": "The answer to the save did not arrive. Check the figures, then save again if needed.",
+        "refused": {
+          "notYet": "Not saved yet.",
+          "notSaved": "Not saved.",
+          "stillChosen": "Your {count, plural, one {# employee is} other {# employees are}} still chosen here.",
+          "again": "Press Save Selection again in about a minute."
+        },
+        "saved": {
+          "now": "Saved. {count, plural, one {# employee is} other {# employees are}} in {table}.",
+          "later": "Saved. From {date}, {count, plural, one {# employee is} other {# employees are}} in {table}.",
+          "balances": "Leave balances are being worked out again. You can leave this page."
+        },
         "tryAgain": "Try again",
         "colToday": "Table today",
         "colOn": "Table on {date}",
@@ -18068,6 +18082,16 @@
         "noEarnings": "There are no earning pay items yet. Add one in Payroll first.",
         "noDeductions": "There are no deduction pay items yet. Add one in Payroll first."
       }
+    },
+    "leaveSettingsBusy": {
+      "recalculating": "Leave balances are being worked out from an earlier change ({done, number} of {total, number} employees done).",
+      "recalculatingNoFigures": "Leave balances are being worked out from an earlier change.",
+      "adding": "Leave days are being added by a run you started ({done, number} of {total, number} employees done).",
+      "addingNoFigures": "Leave days are being added by a run you started.",
+      "automatic": "The Automatic Entitlement Scheduler is running right now.",
+      "other": "Other leave work is using these settings right now.",
+      "refused": "Nothing was changed yet. {work} Try again in about a minute.",
+      "changed": "Nothing was changed. The records this uses changed at the same moment. Check the page, then try again."
     },
     "leaveTypeList": {
       "subtitle": "Click a leave type to open its settings.",

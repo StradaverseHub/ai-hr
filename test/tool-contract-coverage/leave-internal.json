@@ -166,6 +166,7 @@
  "lockLeaveDependenciesTx",
  "lockLeaveDependenciesWaitTx",
  "lockLeaveDependencyConfigurationTx",
+ "lockLeaveDependencyConfigurationWaitTx",
  "lockLeaveDependencyReadConfigurationTx",
  "lockLeaveReadOnlySourceConfigurationTx",
  "lockLeaveReadOnlySourceDependenciesTx",

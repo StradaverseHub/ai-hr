@@ -18,7 +18,7 @@
  * apply one. A refusal is the owner's own message. */
 import {listLeaveTypes} from '../read';
 import {listClaimTypes,listClaimTypesTx,listMileageRateTables,listMileageRateTablesTx,setMileageRateTableTx,updateClaimTypeTx,RECEIPT_BACKDATE_DAYS,type MileageBand} from '../../packs/claims/service';
-import {listEntitlementTemplates,listEntitlementTemplatesTx,updateEntitlementTemplateTx,type ServiceBand} from '../../packs/leave/service';
+import {listEntitlementTemplates,listEntitlementTemplatesTx,updateEntitlementTemplateTx,LeaveDependencyUnavailable,type ServiceBand} from '../../packs/leave/service';
 import {isModuleEnabled} from '../entitlements';
 import type {SessionContext,Tx} from '../../db/client';
 
@@ -123,6 +123,8 @@ export async function currentOwnerValueTx(tx:Tx,ctx:SessionContext,setting:Polic
 export class OwnerRefused extends Error{constructor(message:string){super(message.slice(0,300));this.name='OwnerRefused';}}
 /** The owner's error text, never a stack or a database detail. */
 export const ownerMessage=(error:unknown):string=>{
+ // 0daeb440: the leave settings were in use for as long as the owner's save waits its turn; nothing was written.
+ if(error instanceof LeaveDependencyUnavailable&&error.reason==='busy')return 'Other leave work was using the leave settings, so nothing was changed. Try again in about a minute.';
  const text=error instanceof Error?error.message:String(error);
  return (/^(insert|update|select|delete) |violates|duplicate key|sqlstate|relation "/i.test(text)?'The owner service refused this value.':text).slice(0,300)||'The owner service refused this value.';
 };

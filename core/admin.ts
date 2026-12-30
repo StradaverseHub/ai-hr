@@ -15,7 +15,7 @@ import { isAdmin } from '../lib/authz-model';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
 import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
@@ -856,8 +856,8 @@ export async function createLeaveType(
   const active = p.active !== false;
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // Name uniqueness (feedback 097de541): case-insensitive, ACTIVE types only (mirrors the partial code
     // index which only guards archived_at IS NULL). Enforced in the service — not a DB index — because
     // existing tenant data may already hold duplicate names. Gives the friendly warning the ticket asks for.
@@ -4433,8 +4433,8 @@ export async function updateLeaveType(
 
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const [before] = await tx
       .select({
         name: leaveType.name,
@@ -5350,8 +5350,8 @@ export async function setLeaveTypeRules(
 
   return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // r299 (3de1453a) — WHAT THIS TYPE IS, read apart from the rule row below so the rules event keeps
     // exactly the shape it always had. `role` + `code` are what `isEarnedAccrualType` reads.
     const [identity] = await tx
@@ -5495,8 +5495,8 @@ export async function setLeaveTypeRules(
 export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived: boolean }) {
   return withTenant(ctx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-    // Participating leave commands hold the shared side; busy configuration requires fresh review.
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // r299 (3de1453a) — RESTORING MUST NOT MAKE A SECOND ACTIVE ANNUAL LEAVE. The switch refuses to create
     // one; unarchiving is the other door to the same state (production holds an ARCHIVED "Annual Leave" that
     // migration 0387 classified by name, beside the active "*Annual Leave" the reporter will switch on). Two
@@ -5611,7 +5611,7 @@ export async function duplicateLeaveType(
   }
   const name = cleanName(p.name, 'Leave-type name');
   return withTenant(ctx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     // The columns copied are every column of the row EXCEPT the ones named here: identity (id, tenant, code, name,
     // translated names), the statutory role, the status, the creation time, a pending cycle job of the source, and
     // the default table (re-pointed at its copy below). A column added to leave_type later is copied by default,
@@ -5791,8 +5791,8 @@ export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
   try {
     return await withTenant(ctx, async (tx) => {
       // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
-      // Participating leave commands hold the shared side; busy configuration requires fresh review.
-      await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      // Participating leave commands hold the shared side; the save waits its turn, bounded (0daeb440).
+      await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const asked = await evaluateLeaveTypeDeleteTx(tx, { tenantId: ctx.tenantId, leaveTypeId: p.id, asOf: todayInKualaLumpur() });
       if (!asked) throw new LeaveTypeGoneError();
       if (asked.verdict.blockers.length > 0) throw new LeaveTypeDeleteBlockedError(asked.verdict, asked.detail);
@@ -6053,7 +6053,7 @@ export async function setLeaveHalfDayFullDeductionCompanies(
   const wanted = new Set(p.companyIds);
   return withTenant(ctx, async (tx) => {
     await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     const candidates = await tx
       .select({ id: company.id, enabled: company.leaveHalfDayFullDeduction })
       .from(company)

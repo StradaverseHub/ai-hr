@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { EmployeeListDrawer, selectionBtn as btn, type SelectionFilterField } from '@/components/employee-selection-drawer';
+import { formatDmy } from '@/lib/date-display';
 import type { SelectionCursor } from '@/packs/leave/service';
 import { EntitlementSelectionDrawer } from './entitlement-selection-drawer';
 import { listEntitlementTableEmployeesAction } from './selection-actions';
@@ -44,25 +45,31 @@ export function EntitlementTableSelection({
 }) {
   const t = useTranslations('admin.entitlementSelection');
   const [open, setOpen] = useState<'select' | 'list' | null>(null);
+  /** 0daeb440 — what the last save did, said here until the panel opens again. */
+  const [saved, setSaved] = useState<{ employees: number; startsOn: string | null; recalculating: boolean } | null>(null);
+  const select = useCallback(() => {
+    setSaved(null);
+    setOpen('select');
+  }, []);
 
   // "Edit selection" on the conflict list, and the panel's own "Open <table>", link to #select-<lineage>; opening the panel from the address keeps the
   // link a plain link. A new table's first save comes back to it, too.
   useEffect(() => {
     if (stopped) return;
     const fromHash = () => {
-      if (window.location.hash === `#select-${templateLineageId}`) setOpen('select');
+      if (window.location.hash === `#select-${templateLineageId}`) select();
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
     return () => window.removeEventListener('hashchange', fromHash);
-  }, [templateLineageId, stopped]);
+  }, [templateLineageId, stopped, select]);
 
   return (
     <div id={`select-${templateLineageId}`} className="flex flex-wrap gap-2">
       <button
         type="button"
         className={btn}
-        onClick={() => setOpen('select')}
+        onClick={select}
         disabled={stopped}
         aria-describedby={stopped ? `select-stopped-${templateLineageId}` : undefined}
         data-testid={`select-employees-${templateLineageId}`}
@@ -82,6 +89,7 @@ export function EntitlementTableSelection({
           filterFields={filterFields}
           limitFields={limitFields}
           legacyRuleCount={legacyRuleCount}
+          onSaved={setSaved}
           onClose={() => {
             setOpen(null);
             if (window.location.hash === `#select-${templateLineageId}`) {
@@ -89,6 +97,20 @@ export function EntitlementTableSelection({
             }
           }}
         />
+      ) : null}
+      {saved ? (
+        <div
+          role="status"
+          className="w-full rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 [overflow-wrap:anywhere] dark:bg-emerald-500/10 dark:text-emerald-300"
+          data-testid={`selection-saved-${templateLineageId}`}
+        >
+          <p className="font-semibold">
+            {saved.startsOn
+              ? t('panel.saved.later', { date: formatDmy(saved.startsOn), count: saved.employees, table: tableName })
+              : t('panel.saved.now', { count: saved.employees, table: tableName })}
+          </p>
+          {saved.recalculating ? <p>{t('panel.saved.balances')}</p> : null}
+        </div>
       ) : null}
       {stopped ? (
         <p id={`select-stopped-${templateLineageId}`} className="w-full text-xs text-muted-foreground">

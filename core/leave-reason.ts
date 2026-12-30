@@ -40,7 +40,7 @@ import { appendEvent, actorOf } from '../db/events';
 import { leaveReason } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { leaveReasonSettingOf, type StoredLeaveReasonSetting } from '../lib/leave-reason-choice';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { assertLeaveReasonNotNeededTx } from './leave-type-reasons';
 
 /** The longest reason name, in characters (10190's leave_reason_name_check). */
@@ -248,7 +248,7 @@ export async function renameLeaveReason(ctx: SessionContext, p: { id: string; na
 export async function setLeaveReasonActive(ctx: SessionContext, p: { id: string; active: boolean }): Promise<void> {
   assertAdmin(ctx);
   await withTenant(ctx, async (tx) => {
-    if (!p.active) await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    if (!p.active) await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const before = await lockReason(tx, p.id);
     if (before.active === p.active) return;
     if (!p.active) await assertLeaveReasonNotNeededTx(tx, { tenantId: ctx.tenantId, reason: before });
