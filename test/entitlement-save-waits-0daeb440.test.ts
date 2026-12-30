@@ -49,7 +49,7 @@ import {
 } from '../app/admin/leave/entitlements/templates/actions';
 import { saveEntitlementSelectionAction, searchEntitlementSelectionAction } from '../app/admin/leave/entitlements/templates/selection-actions';
 import { runBulkJobTick } from '../core/bulk-job-worker';
-import { createEntitlementTemplate } from '../core/entitlement-template';
+import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { openLeaveYear, reprojectEntitlementForLeaveTypeCohort } from '../core/leave';
 import { createLeaveRecalcJob } from '../core/leave-cohort-job';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
@@ -122,6 +122,13 @@ const jobs = async () =>
   Array.from(await owner.db.execute<Job>(sql`select j.id, j.state, j.steps_done, j.steps_total, (j.counters->>'failedEmployees')::int as failed
     from bulk_job j where j.tenant_id = ${b.tenantId}::uuid order by j.created_at, j.id`));
 const tick = () => runBulkJobTick(owner.client, { handlers: [leaveRecalcJobHandler] });
+/** This year's leave of each of the people, in their order. */
+async function balances(): Promise<number[]> {
+  const rows = await owner.db.execute<{ id: string; days: number }>(sql`select employment_id as id, sum(days)::float8 as days from leave_ledger
+    where leave_type_id = ${b.annualLeaveTypeId}::uuid and effective_on >= ${`${YEAR}-01-01`}::date group by 1`);
+  const days = new Map(Array.from(rows).map((r) => [r.id, r.days]));
+  return people.map((id) => days.get(id) ?? 0);
+}
 
 describe('0daeb440 A: a save takes its turn, and says so when it does not get it', () => {
   it('the employees of a table are saved after the step in front of them, and the page is told how many there are', async () => {
@@ -213,11 +220,14 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
 
 describe('0daeb440 B: saves during the recalculations they start', () => {
   it('every save is applied, no step fails, and the balances end as the last configuration says', async () => {
+    // Everyone was given this year's leave by the default table: a recalculation corrects leave that was given, and gives none.
+    await setLeaveTypeDefaultTemplate(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, templateLineageId: await table('Everyone Else', 8) });
+    await openLeaveYear(adminCtx(b), { year: YEAR });
+    expect(await balances()).toEqual(Array<number>(16).fill(8));
     const senior = await table('Senior Management', 20);
     const contract = await table('Contract Staff', 8);
     const first = named(people.slice(12, 14));
     expect(await save(senior, first, await basisOf(senior, first))).toMatchObject({ ok: true });
-    await openLeaveYear(adminCtx(b), { year: YEAR });
     // Every correction takes a moment, so a chunk of the recalculation holds the settings for as long as a large one does.
     await owner.client.unsafe(`create or replace function public.test_slow_correction() returns trigger language plpgsql as $$ begin perform pg_sleep(0.08); return new; end $$`);
     await owner.client.unsafe(`create trigger test_slow_correction before insert on leave_ledger for each row execute function public.test_slow_correction()`);
@@ -262,9 +272,7 @@ describe('0daeb440 B: saves during the recalculations they start', () => {
     for (const job of done) expect(job, JSON.stringify(done)).toMatchObject({ state: 'completed', failed: 0, steps_done: job.steps_total });
     expect(done.every((j) => j.steps_total >= 16), 'non-vacuous').toBe(true);
 
-    const days = new Map(Array.from(await owner.db.execute<{ id: string; days: number }>(sql`select employment_id as id, sum(days)::float8 as days from leave_ledger
-      where leave_type_id = ${b.annualLeaveTypeId}::uuid and effective_on >= ${`${YEAR}-01-01`}::date group by 1`)).map((r) => [r.id, r.days]));
-    expect(people.map((id) => days.get(id) ?? 0), 'the last days typed for Office Staff, twenty for Senior Management').toEqual([...Array<number>(12).fill(17), ...Array<number>(4).fill(20)]);
+    expect(await balances(), 'the last days typed for Office Staff, twenty for Senior Management').toEqual([...Array<number>(12).fill(17), ...Array<number>(4).fill(20)]);
     expect((await reprojectEntitlementForLeaveTypeCohort(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, trigger: 'test', asOf: TODAY })).affected, 'nothing is left to correct').toBe(0);
   }, 240_000);
 });
