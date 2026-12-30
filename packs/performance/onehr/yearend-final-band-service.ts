@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import * as y from '../../../db/onehr-yearend-schema';
 import { storedTextRefusal } from './source-screen';
+import { isGradeH } from './core-participation';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
 import { pmEffectiveBand } from './core-bands';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
@@ -22,8 +23,39 @@ const NO_REMARK = 'Write your remark first.';
 
 export type FinalBandOutcome = { ok: boolean; message: string };
 
+const myDay = (utc: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric' })
+  .format(new Date(`${utc.replace(' ', 'T').replace(/Z$/, '')}Z`));
+
+/**
+ * Why this person's band on this axis cannot be set or cleared, or null: OneHR `_fb_set_plan` (active Year-End, not
+ * Grade H, not left, nobody their own, never once it is released to them). The set and clear writers below ask it, and the
+ * page shows the same words. `meId` 0 = the super admin has no HR record.
+ */
+export async function finalBandGate(tx: Tx, tenantId: string, cycleId: number, axis: CalibAxis, subjectId: number, meId: number): Promise<string | null> {
+  if (subjectId === meId) return 'Nobody sets their own band.';
+  const c = y.onehrYeCycle;
+  const [cycle] = await tx.select({ active: c.isActive, half: c.half, noPotential: c.noPotential }).from(c)
+    .where(and(eq(c.tenantId, tenantId), eq(c.id, cycleId)));
+  if (!cycle?.active || cycle.half === 1) return 'Final bands are set in the active Year-End only.';
+  if (axis === 'pot' && cycle.noPotential) return 'This cycle has no potential band.';
+  const p = y.onehrYePerson;
+  const [person] = await tx.select({ grade: p.jobGrade, leftAt: p.leftAt }).from(p).where(and(eq(p.tenantId, tenantId), eq(p.id, subjectId)));
+  if (!person) return 'Choose a person.';
+  if (person.leftAt) return 'They have left.';
+  if (isGradeH(person.grade)) return "Grade H bands are not set here.";
+  const r = y.onehrYeResultRelease;
+  const t = y.onehrYeTalentRelease;
+  const released = [
+    ...await tx.select({ at: r.releasedAt }).from(r).where(and(eq(r.tenantId, tenantId), eq(r.cycleId, cycleId), eq(r.subjectId, subjectId), eq(r.kind, axis))),
+    ...await tx.select({ at: t.releasedAt }).from(t).where(and(eq(t.tenantId, tenantId), eq(t.cycleId, cycleId), eq(t.subjectId, subjectId))),
+  ].map((row) => String(row.at)).sort();
+  return released.length ? `Released to them on ${myDay(released[0])}: their result is final.` : null;
+}
+
 export interface FinalBandRequest {
   cycleId: number; axis: CalibAxis; subjectId: number; remark: string;
+  /** The acting super admin's own person id, 0 with no HR record. */
+  meId: number;
   /** The cycle an admin is viewing, for the re-pin (OneHR `_config_cycle`). */
   configCycleId: number | null;
 }
@@ -51,6 +83,8 @@ export async function setFinalBand(tx: Tx, tenantId: string, ports: FinalBandPor
   if (!FINAL_BANDS[axis].includes(band)) return { ok: false, message: NO_BAND[axis] };
   const refused = remarkRefusal(req.remark);
   if (refused) return { ok: false, message: refused };
+  const gated = await finalBandGate(tx, tenantId, cycleId, axis, subjectId, req.meId);
+  if (gated) return { ok: false, message: gated };
   const read = await ports.calc(async (calcTx) => {
     const rows = await loadLiveRows(calcTx, tenantId, cycleId, [subjectId], ports.live);
     const person = liveSnapshots(rows, chairOn(ports.live.env)).get(String(subjectId));
@@ -74,6 +108,8 @@ export async function clearFinalBand(tx: Tx, tenantId: string, ports: Pick<Final
   const { cycleId, axis, subjectId } = req;
   const refused = remarkRefusal(req.remark);
   if (refused) return { ok: false, message: refused };
+  const gated = await finalBandGate(tx, tenantId, cycleId, axis, subjectId, req.meId);
+  if (gated) return { ok: false, message: gated };
   await tx.execute(sql`SELECT app.onehr_ye_calib_final_clear(${cycleId}::integer, ${axis}::text, ${subjectId}::integer, ${req.remark.trim()}::text)`);
   if (await enqueueRepin(tx, cycleId, [subjectId], 'pm_final_band_clear', req.configCycleId, [axis])) ports.queued?.();
   return { ok: true, message: `${await personName(tx, tenantId, subjectId)} is back to the calibrated band.` };
