@@ -185,6 +185,7 @@ describe('the preview', () => {
   it('the month is among the choices, on this step and in the confirmation', async () => {
     server.answerWith(answer());
     const { user } = mount();
+    await user.selectOptions(month(), 'September');
     await settled();
     await openStep(user, 'validate');
     expect(screen.getByTestId('generate-choices').textContent).toContain('until September');

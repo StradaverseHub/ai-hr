@@ -324,7 +324,8 @@ describe('employees a page at a time', () => {
     expect(await walk(ofRun)).toEqual(everybody);
     expect(await walk(ofRun, 'ready')).toHaveLength(29);
     const [code] = await owner.db.update(schema.employment).set({ employeeCode: 'FX_100%' }).where(inArray(schema.employment.id, [preview.first.rows[0].employmentId])).returning({ id: schema.employment.id });
-    for (const search of ['aina', 'fx_1', ' FX_100% ']) {
+    // The house search rule: "fx100" finds "FX_100%" as well, as in every other list of employees.
+    for (const search of ['aina', 'fx_1', ' FX_100% ', 'fx100']) {
       expect((await leaveGenerationRunEmployees(w.ctx, { runId, search }))!.rows.map((r) => r.employmentId)).toEqual([code.id]);
       // The run gave them their leave since: a page of the check says it is out of date, and never shows the old answer.
       expect(await page({ search }), search).toEqual({ changed: true });

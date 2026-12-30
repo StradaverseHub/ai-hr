@@ -26,6 +26,7 @@ import {
   type GenerationPersonStatus,
 } from '../lib/leave-generation-status';
 import type { ListTotal } from '../lib/pagination';
+import { employeeSearchSql } from './employee-selection';
 import { leaveEarningColumns } from './leave';
 import {
   leaveGenerationSelection,
@@ -50,10 +51,9 @@ const NOBODY: LeaveGenerationPeoplePage = { rows: [], next: null, total: { count
 type Place = { search?: string; after?: string | null };
 type Named = { employmentId: string; name: string; employeeCode: string | null; hiredOn: string; position: string | null };
 
-/** One page of these employments by name, or of those a name or an Employee ID finds. The order and the search are the database's. */
+/** One page of these employments by name, or of those a name or an Employee ID finds, by the house search rule. The order and the
+ *  search are the database's. */
 async function pageOfNames(tx: Tx, ctx: SessionContext, among: SQL, at: Place): Promise<{ people: Named[]; next: string | null; total: ListTotal }> {
-  const typed = (at.search ?? '').trim().slice(0, 100);
-  const like = `%${typed.replace(/[\\%_]/g, '\\$&')}%`;
   const after = at.after && UUID_RE.test(at.after) ? at.after : null;
   const today = todayInKualaLumpur();
   const found = [...(await tx.execute<{ id: string; name: string; code: string | null; hired_on: string; position: string | null; total: number }>(sql`
@@ -61,7 +61,7 @@ async function pageOfNames(tx: Tx, ctx: SessionContext, among: SQL, at: Place): 
       select employment.id, person.full_name as name, employment.employee_code as code, employment.hired_on
       from employment join person on person.id = employment.person_id
       where ${among} and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
-        ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
+        and ${employeeSearchSql(at.search?.slice(0, 100), sql`person.full_name`, sql`employment.employee_code`)}),
     page as (
       select m.* from matching m
       ${after ? sql`where (m.name, m.id) > (select a.name, a.id from matching a where a.id = ${after}::uuid)` : sql``}

@@ -508,7 +508,10 @@ describe('§5 an accrual failure leaves the generation committed and is returned
     // `withTenant` calls; the two engines open theirs. A nested call would share one transaction and roll
     // the grant back with the accrual.
     const code = read('core/leave-generation.ts');
-    const openAt = code.indexOf('await openLeaveYear(ctx');
+    // fed8129b: the year opening is asked through `askEngine`, which is that one call and nothing around it.
+    expect(code.match(/openLeaveYear\(ctx/g)).toHaveLength(1);
+    expect(code).toMatch(/throw new Error\('Leave generation was asked for nobody\.'\);\n  return openLeaveYear\(ctx, /);
+    const openAt = code.indexOf('await askEngine(ctx');
     const accrueAt = code.indexOf('await accrueEarnedLeave(ctx');
     expect(openAt).toBeGreaterThan(0);
     expect(accrueAt).toBeGreaterThan(openAt);
