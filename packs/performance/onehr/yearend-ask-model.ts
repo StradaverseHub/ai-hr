@@ -46,7 +46,7 @@ export type YearendAskOut = {
   say: string; cards: AskCard[]; quickReplies: string[];
   /** direct: answered here. blocked: a fixed refusal. open: nothing fixed fits, so the guide (and a model) may look. */
   mode: 'direct' | 'blocked' | 'slowed' | 'empty' | 'open';
-  blocked?: 'rater' | 'scoring' | 'result' | ScreenVerdict;
+  blocked?: 'rater' | 'scoring' | 'result' | 'colleague' | ScreenVerdict;
 };
 
 const HELP = '/performance/onehr/help';
@@ -223,6 +223,33 @@ export function yearendAskLeak(text: string, c: YearendAskContext): YearendAskOu
   return { mode: 'blocked', blocked: 'result', say: resultSay(w.where), cards: w.cards, quickReplies: ["What's pending for me?"] };
 }
 
+const RESULT_NOUN = String.raw`(?:ratings?|results?|scores?|bands?|grades?|marks?|potential|talent status|panels?|360|feedback|performance)`;
+const NAME = String.raw`[\p{L}][\p{L}\p{M}\p{N}.-]*`;
+/** Words that stand where a name would, and are not one. */
+const NOT_A_NAME = new Set(('i me my mine we us our ours you your yours it its this that these those the a an any all each every other last next past previous '
+  + 'current final overall old new first year month week cycle q1 q2 q3 q4 h1 h2 quarter half part phase stage step line today what who where when how which here there let one onehr ai hr group people team company '
+  + 'department unit bu bg kpi kpis competency competencies career plan development review reviews self assessment calibration moderation talent box '
+  + 'performance potential rating ratings result results score scores band bands grade grades panel feedback report reports record records history dashboard '
+  + 'page and or of in on at to is are was were be not no do does did have has going done open released ready out').split(' '));
+const COLLEAGUE = [
+  String.raw`(?<!\p{L})(${NAME})(?:\s+\p{N}+)?(?:['\u2019]s|(?<=s)['\u2019])\s+(?:[\p{L}\p{N}-]+\s+){0,3}${RESULT_NOUN}(?!\p{L})`,
+  String.raw`(?<!\p{L})${RESULT_NOUN}\s+(?:(?:is|was|were|are|did|does|has)\s+)?(?:of|for|about|did|does|has)\s+(${NAME})`,
+  String.raw`(?<!\p{L})how\s+(?:did|has|is|was)\s+(${NAME})(?:\s+${NAME}){0,3}\s+(?:do|done|doing|score|scored|perform|performed|performing|fare|rated|graded|calibrated)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:what|which)(?:\s+${NAME})?\s+did\s+(${NAME})(?:\s+${NAME}){0,3}\s+(?:get|score|receive)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:show|tell|give|read)\s+me\s+(${NAME})(?:\s+${NAME}){0,2}\s+${RESULT_NOUN}(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:who\s+(?:rated|scored|assessed|reviewed)|(?:is|was)(?=.*\bon\b.*\bpanel\b))\s+(${NAME})`,
+].map((src) => new RegExp(src, 'giu'));
+const COLLEAGUE_WORD = new RegExp(String.raw`(?<!\p{L})(?:his|her|their|(?:someone|somebody)(?: else)?['\u2019]s|(?:colleague|peer|manager|boss)s?['\u2019]s?)\s+(?:[\p{L}\p{N}-]+\s+){0,3}${RESULT_NOUN}(?!\p{L})`, 'iu');
+/**
+ * Someone else's rating, result or panel. It reads the words only and never looks the name up, so the answer is the same
+ * whether or not there is such a person. OneHR leaves this to the model; here nothing is sent to one.
+ */
+export function colleagueAsk(msg: string): boolean {
+  const text = msg.normalize('NFKC');
+  return COLLEAGUE_WORD.test(text) || COLLEAGUE.some((re) => [...text.matchAll(re)].some((m) => !NOT_A_NAME.has(m[1]!.toLowerCase())));
+}
+export const ASK_COLLEAGUE_SAY = "That isn't something I can tell you. I only help with your own review and where things are.";
+
 /** The `/ask` pipeline up to the model, in OneHR's order: raters, scoring, results, the screen, then the intents. */
 export function yearendAskTurn(i: { msg: string; recent: number; context: YearendAskContext }): YearendAskOut {
   const msg = (i.msg || '').trim().slice(0, 600);
@@ -235,6 +262,7 @@ export function yearendAskTurn(i: { msg: string; recent: number; context: Yearen
     const w = yearendWhereResults(i.context, teamAsk(msg));
     return blocked('result', resultSay(w.where), ["What's pending for me?"], w.cards);
   }
+  if (colleagueAsk(msg)) return blocked('colleague', ASK_COLLEAGUE_SAY, ["What's pending for me?"]);
   const kind = screenMessage(msg);
   if (kind) return blocked(kind, ASK_DECLINE[kind]);
   const hit = yearendAskIntent(msg, i.context);

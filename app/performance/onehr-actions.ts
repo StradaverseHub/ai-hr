@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getSession } from '@/lib/session';
+import { scopedSession } from '@/lib/scope';
 import { publicErrorMessage } from '@/lib/public-error';
 import { getTranslations } from 'next-intl/server';
 import { performanceAiErrorMessage } from '@/packs/performance/onehr/ai-refusal';
@@ -345,7 +346,7 @@ export async function assessmentCalibrationPersonAction(sessionId:string,reviewI
 }
 
 export async function askPerformanceGuideAction(question:string,history:unknown=[]){
- const s=await getSession();try{return await perf.askPerformanceGuide(s,question,history);}catch(error){return {error:await actionError(error)};}
+ const {s,scopeIds}=await scopedSession();try{return await perf.askPerformanceGuide(s,question,history,scopeIds);}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideReportAction(filters:unknown={}){
  const s=await getSession();try{return await perf.getPerformanceGuideReport(s,filters);}catch(error){return {error:await actionError(error)};}
