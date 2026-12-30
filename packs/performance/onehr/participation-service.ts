@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { raterCapRefusal } from './panel-rules';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
@@ -84,15 +85,19 @@ export async function assessmentParticipantsTx(tx:Tx,cycleId:string){
  * an administrator removed or a rater declined stay as they are. Panels of a closed review, or of a
  * cycle without the 360, are not touched. */
 async function syncRatedPanelTx(tx:Tx,reviewId:string,takingPart:boolean){
- const [review]=await tx.select({closedAt:performanceReview.closedAt}).from(performanceReview).where(eq(performanceReview.id,reviewId));
+ const [review]=await tx.select({closedAt:performanceReview.closedAt,cycleId:performanceReview.cycleId}).from(performanceReview).where(eq(performanceReview.id,reviewId));
  if(!review||review.closedAt)return 0;
  const reasons:readonly string[]=RATED_OUT_REASONS;
  const rows=(await tx.select().from(panelMembers(tx,[reviewId]))).filter(m=>takingPart?!!m.archivedAt&&reasons.includes(m.archiveReason??''):!m.archivedAt);
+ let changed=0;
  for(const m of rows){
+  // Someone who filled up meanwhile stays off, as on every other add. A finished answer always comes back.
+  if(takingPart&&!m.submittedAt&&await raterCapRefusal(tx,{cycleId:review.cycleId,reviewId,employmentIds:[m.peerEmploymentId]}))continue;
+  changed++;
   await changePanelMember(tx,m.requestId,takingPart?'restore':'archive',null,takingPart?null:PARTICIPANT_OUT_REASON);
   await tx.update(peerFeedbackRequest).set({status:takingPart?m.submittedAt?'submitted':'pending':'declined'}).where(eq(peerFeedbackRequest.id,m.requestId));
  }
- return rows.length;
+ return changed;
 }
 /** A roster override retains reviews, panels, drafts, evidence and locked history. */
 export async function setAssessmentParticipation(ctx:SessionContext,cycleId:string,expectedCycle:number,employmentId:string,expectedParticipant:number|null,mode:'add'|'remove'|'clear'){

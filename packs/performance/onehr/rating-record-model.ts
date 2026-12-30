@@ -35,12 +35,10 @@ export const ratingRecordHeaders=[
 ] as const;
 const sources:Record<string,string>={manager:'Line manager',hod:'HOD',bu:'BU CEO',bg:'BG CEO',group:'Calibration group',final:'Super admin override'};
 const figure=sourceFigure;
-/** A band the lock filled in because nobody had given one. */
-export const defaultBand=(band:string)=>`${band} (default)`;
 export function ratingRecordExportRow(record:RatingRecord):(string|number|null)[]{
  const s=record.snapshot,pmDigits=s.mechanism==='B'?1:2;
- const call=(tier:string,axis:RatingRecordAxis)=>{const band=s.tiers[tier]?.[axis]??null;return band&&record.defaults?.includes(`${tier}.${axis}`)?defaultBand(band):band;};
- const last=(axis:RatingRecordAxis)=>{const band=s[axis],source=axis==='performance'?s.performanceSource:s.potentialSource;return band&&record.defaults?.includes(`${source}.${axis}`)?defaultBand(band):band;};
+ const call=(tier:string,axis:RatingRecordAxis)=>s.tiers[tier]?.[axis]??null;
+ const last=(axis:RatingRecordAxis)=>s[axis];
  return [s.businessGroup,s.company,s.name,s.employeeId,s.grade,s.title,s.department,record.manager?.name??null,record.manager?.code??null,s.mechanism,figure(s.selfScore,pmDigits),s.selfBand,
  s.weightTotal&&s.weightCovered!=null?sourceRound(100*s.weightCovered/s.weightTotal):null,figure(s.managerScore,pmDigits),s.managerBand,
  call('hod','performance'),call('bu','performance'),call('bg','performance'),call('group','performance'),call('final','performance'),last('performance'),s.performanceSource?sources[s.performanceSource]??s.performanceSource:null,

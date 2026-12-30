@@ -6,8 +6,8 @@
  */
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
- * `any_admin`: group admin, or performance administrator of any company. */
-export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'any_admin';
+ * `f360`: reads 360 results and answers (`f360.read`). `any_admin`: group admin, or performance administrator of any company. */
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin';
 /** What must be on in the cycle for the file to hold anything. */
 export type ReportNeed = 'started' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle';
@@ -26,11 +26,15 @@ export type ReportRow = {
 
 const progress = (module: string) => (cycleId: string) => `/performance/${cycleId}/progress/export?module=${module}`;
 
+const f360 = (kind: 'results' | 'responses') => (cycleId: string) => `/performance/onehr/f360/export/${cycleId}/${kind}`;
+
 export const reportRegistry = {
   'pm-status': { section: 'performance', name: 'Submission status', holds: "Each person's KPI check-in: where they are and how much is done.", tick: 'cycle_admin', needs: ['started', 'pm'], file: 'pm-progress.xlsx', opens: 'file', address: progress('pm') },
   'kpi-lines': { section: 'performance', name: 'KPI lines', holds: 'The KPI lines on the admin KPI list, for the people in your own scope.', tick: 'kpi_list', needs: [], file: 'KPI list.xlsx', opens: 'file', address: () => '/performance/core/kpi-list/download' },
   'feedback-status': { section: 'feedback', name: '360 progress', holds: "Each person's own 360: where it is and how much is done.", tick: 'cycle_admin', needs: ['started', 'tm'], file: 'feedback-progress.xlsx', opens: 'file', address: progress('feedback') },
   'assessor-progress': { section: 'feedback', name: 'Assessor progress', holds: 'Who still owes an assessment.', tick: 'cycle_admin', needs: ['started', 'tm'], file: 'assessor-progress.xlsx', opens: 'file', address: (c) => `/performance/${c}/progress/export?kind=assessors` },
+  'f360-results': { section: 'feedback', name: '360 results', holds: "Each person's 360: panel size, how many submitted and, once it may be read, the result and the remarks.", tick: 'f360', needs: ['started', 'tm'], file: '360-results.xlsx', opens: 'file', address: f360('results') },
+  'f360-responses': { section: 'feedback', name: '360 responses', holds: 'Every submitted answer on a 360 that may be read, one row a rater.', tick: 'f360', needs: ['started', 'tm'], file: '360-responses.xlsx', opens: 'file', address: f360('responses') },
   'competency-status': { section: 'competency', name: 'Submission status', holds: "Each person's self-assessment: where they are, submitted and reviewed.", tick: 'cycle_admin', needs: ['started', 'tm'], file: 'competency-progress.xlsx', opens: 'file', address: progress('competency') },
   'calibration-progress': { section: 'calibration', name: 'Calibration progress', holds: "Each person taking part: where their calibration is and what's waiting.", tick: 'cycle_admin', needs: ['started', 'calibration'], file: 'calibration-progress.xlsx', opens: 'file', address: progress('calibration') },
   'final-bands': { section: 'calibration', name: 'Final bands', holds: "Every Group Chief scope: the calls, the suggestion, the final band and its remark, on both axes.", tick: 'super_admin', needs: ['started', 'calibration'], file: 'performance-final-bands.xlsx', opens: 'file', address: (c) => `/performance/${c}/final-bands/export` },

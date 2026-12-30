@@ -870,6 +870,8 @@ async function unlockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:strin
 
 /** Final bands consume the existing Group and final-tier records; a suggestion never becomes a rating by itself. */
 async function finalBandQueueTx(tx:Tx,ctx:SessionContext,sessionId:string) {
+ // Every reader, writer and file of the final bands page comes through here: it is the super admin's alone.
+ const [reader]=await tx.execute<{ok:boolean}>(sql`select app.onehr_super_panel_all() as ok`);if(!reader?.ok)throw Error('Final bands are open to the super admin only.');
  const {session,cycle}=await loadCalibration(tx,sessionId);await requireAdmin(tx,session.cycleId);
  if(session.tier!=='group'||!ratedPerformance(cycle.policy)||cycle.policy.kind!=='year_end')throw Error('Final bands are available for a year-end Group performance scope.');
  const entries=await tx.select().from(onehrCalibrationEntry).where(eq(onehrCalibrationEntry.sessionId,sessionId)).orderBy(asc(onehrCalibrationEntry.reviewId));

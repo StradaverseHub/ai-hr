@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SessionContext } from '@/db/client';
 import { onehrCalibration, onehrCycle, reviewCycle } from '@/db/schema';
 import { withPerformanceTenant } from '@/core/module-gate';
+import { loadAccess } from './access-store';
 import { can } from './core-permissions';
 import { coreViewsRuntime } from './core-views-runtime';
 import { policySchema } from './model';
@@ -19,6 +20,7 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
   if (all?.ok) ticks.add('super_admin');
   const { viewer } = await coreViewsRuntime(tx, ctx);
   if (viewer && can(viewer.roles, 'performance.admin_kpis.download')) ticks.add('kpi_list');
+  if ((await loadAccess(tx, ctx)).admin('f360.read')) ticks.add('f360');
   if (cycleId && z.uuid().safeParse(cycleId).success) {
     const [admin] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok`);
     const [row] = admin?.ok
