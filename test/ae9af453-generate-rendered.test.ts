@@ -134,6 +134,26 @@ const outOfTheirBox = (page: Page, root: string) =>
   page.evaluate((at) => [...document.querySelectorAll<HTMLElement>(`${at} :is(h2, h3, th, td, button, summary, dt, dd, label, p, li, span)`)]
     .filter((el) => el.clientWidth > 1 && !el.closest('.sr-only') && getComputedStyle(el).overflowX === 'visible' && el.scrollWidth - el.clientWidth > 1)
     .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 50)}" by ${el.scrollWidth - el.clientWidth}`), root);
+/** How far the table of records is wider than its place. The widths of its columns are in the log. */
+const recordsTooWide = async (page: Page, where: string) => {
+  const { place, table, columns } = await page.getByTestId('generate-records').locator('table').evaluate((el) => ({
+    place: el.parentElement!.clientWidth, table: el.parentElement!.scrollWidth, columns: [...el.querySelectorAll('th')].map((th) => Math.round(th.getBoundingClientRect().width)).join(' '),
+  }));
+  console.info(`RECORDS_WIDTH ${where}: ${table} in ${place} (${columns})`);
+  return table - place;
+};
+/** Words that a heading of the records breaks in two to fit its column. Each look has letters of its own width. */
+const brokenHeadings = (page: Page) =>
+  page.getByTestId('generate-records').locator('th').evaluateAll((headings) => headings.flatMap((th) => {
+    const text = th.firstChild;
+    if (!(text instanceof Text)) return [];
+    return [...text.data.matchAll(/\S+/g)].filter((word) => {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+    }).map((word) => `the heading breaks "${word[0]}"`);
+  }));
 
 const FORM: Watch = { root: '[data-testid="generate-form"]', within: true, leaveOut: '' };
 /** The rows of a list are the answer and may change; everything around them may not. */
@@ -504,14 +524,23 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
           spills[`${where} ${key}`] = await outOfTheirBox(page, 'main');
         }
         // Every button of a run is in view without scrolling the table sideways.
-        const table = page.getByTestId('generate-records').locator('table');
-        checks[`records at 1440 px, ${where}`] = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+        checks[`records at 1440 px, ${where}`] = await recordsTooWide(page, where);
+        spills[`records at 1440 px, ${where}`] = await brokenHeadings(page);
         const button = viewButton(page);
         await centre(button);
         movements[`${where}: open View Results`] = await movement(page, async () => { await button.click(); await loaded(page); }, PAGE);
         await shot(page, `31-${where}-view-results`);
         movements[`${where}: close it`] = await movement(page, async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); }, PAGE);
       }
+      // fed8129b: fifteen columns, in the two other languages whose words are short enough for them. Longer ones scroll.
+      for (const locale of ['ms', 'vi']) {
+        await cookie(LOCALE_COOKIE, locale);
+        await open(page);
+        checks[`records at 1440 px, ${theme} ${locale}`] = await recordsTooWide(page, `${theme} ${locale}`);
+        spills[`records at 1440 px, ${theme} ${locale}`] = await brokenHeadings(page);
+        await shot(page, `32-${theme}-${locale}-records`, true);
+      }
+      await cookie(LOCALE_COOKIE, 'en');
     }
     await context.close();
   }

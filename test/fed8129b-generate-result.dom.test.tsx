@@ -86,7 +86,7 @@ describe('the card after a run', () => {
     expect(card().textContent).toContain('8 employees still need review.');
     expect(card().textContent).toContain(G.records.status_completed);
     expect(figures(card())).toEqual(COUNTS);
-    expect([...card().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([G.result.selected, G.people.given, G.result.granted, G.people.not_eligible, G.result.needsReview]);
+    expect([...card().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([G.result.selected, G.result.given, G.result.granted, G.result.notEligible, G.result.needsReview]);
     expect(within(card()).getByRole('link', { name: L.generateRunsDownload }).getAttribute('href')).toBe(`/admin/leave/generate/export?run=${RUN}`);
   });
 

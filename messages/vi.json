@@ -18434,7 +18434,9 @@
         "done": "Đã tạo quyền lợi cho {count} nhân viên",
         "nothingNew": "Không cần cấp quyền lợi mới",
         "selected": "Nhân viên đã chọn",
+        "given": "Đã cấp quyền lợi mới",
         "granted": "Đã được cấp trước đó, bỏ qua",
+        "notEligible": "Không đủ điều kiện",
         "needsReview": "Cần xem xét, không đưa vào"
       },
       "why": {

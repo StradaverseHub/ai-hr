@@ -9,7 +9,6 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { RunStatus } from '@/components/leave/generate-run-words';
-import { useStatusWords } from '@/components/leave/generate-people';
 import { Button, Card } from '@/components/ui';
 import { GENERATION_RUN_PARAM } from '@/lib/leave-generation-results';
 import { cn } from '@/lib/utils';
@@ -20,7 +19,6 @@ export function GenerateRunCard({ run }: { run: LeaveGenerationRunRecord }) {
   const tResult = useTranslations('admin.leaveGenerate.result');
   const tRecords = useTranslations('admin.leaveGenerate.records');
   const format = useFormatter();
-  const label = useStatusWords(true);
   const pathname = usePathname();
   const params = useSearchParams();
   const { people } = run;
@@ -33,9 +31,9 @@ export function GenerateRunCard({ run }: { run: LeaveGenerationRunRecord }) {
   };
   const rows = [
     { key: 'total', label: tResult('selected'), value: people.total, strong: true },
-    { key: 'ready', label: label('ready'), value: people.ready, strong: true },
+    { key: 'ready', label: tResult('given'), value: people.ready, strong: true },
     { key: 'granted', label: tResult('granted'), value: people.granted },
-    { key: 'not_eligible', label: label('not_eligible'), value: people.notEligible },
+    { key: 'not_eligible', label: tResult('notEligible'), value: people.notEligible },
     { key: 'needs_review', label: tResult('needsReview'), value: people.needsReview },
   ];
   return (

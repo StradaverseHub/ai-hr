@@ -18434,7 +18434,9 @@
         "done": "已为 {count} 名员工生成额度",
         "nothingNew": "无需发放新额度",
         "selected": "已选员工",
+        "given": "已发放新额度",
         "granted": "已发放过，已跳过",
+        "notEligible": "不符合条件",
         "needsReview": "需要审核，未包括"
       },
       "why": {

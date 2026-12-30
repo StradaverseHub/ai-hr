@@ -18434,7 +18434,9 @@
         "done": "Entitlement generated for {count, plural, one {# employee} other {# employees}}",
         "nothingNew": "No new entitlement was needed",
         "selected": "Employees selected",
+        "given": "New entitlement given",
         "granted": "Already granted, skipped",
+        "notEligible": "Not eligible",
         "needsReview": "Needs review, left out"
       },
       "why": {

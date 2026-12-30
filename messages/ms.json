@@ -18434,7 +18434,9 @@
         "done": "Kelayakan dijana untuk {count} pekerja",
         "nothingNew": "Tiada kelayakan baharu diperlukan",
         "selected": "Pekerja dipilih",
+        "given": "Kelayakan baharu diberikan",
         "granted": "Sudah diberikan, dilangkau",
+        "notEligible": "Tidak layak",
         "needsReview": "Perlu semakan, dikecualikan"
       },
       "why": {
