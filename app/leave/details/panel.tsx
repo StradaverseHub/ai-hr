@@ -193,6 +193,8 @@ export async function LeaveDetailsPanelBody({ panel, asOf, today, period, moreHr
     applications('booked', records.booked, t('booked'), records.booked.days, tStatus('approved'), t('notDeductedYet')),
   ].filter(Boolean);
 
+  // dea9ee30 — Daily Accrual on a schedule: what was earned since the days were last added. It is not in any figure here yet.
+  const waiting = borrower ? undefined : row.breakdown?.derivation?.earned.byRule?.waiting;
   const inShort = (
     <section className="space-y-2" data-testid="leave-details-in-short">
       <h3 className="text-sm font-semibold text-foreground">{t('figures')}</h3>
@@ -213,6 +215,11 @@ export async function LeaveDetailsPanelBody({ panel, asOf, today, period, moreHr
       </dl>
 
       {line && <Sum line={line} label={t('sum')} word={(key) => t(`term.${key}`)} />}
+      {waiting && (
+        <p className="text-xs tabular-nums text-muted-foreground" data-testid="leave-details-earned-since">
+          {t('earnedSince', { days: daysText(waiting.days), date: spacedDate(waiting.addedOn) })}
+        </p>
+      )}
       {borrower && <p className="text-xs text-muted-foreground">{t('sharedNote', { pool })}</p>}
       {event && (
         <p className="text-xs text-muted-foreground" data-testid="leave-details-event-note">

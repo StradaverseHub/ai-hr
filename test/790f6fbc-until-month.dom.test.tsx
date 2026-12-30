@@ -21,12 +21,12 @@ vi.mock('next/navigation', async () => {
   }
   window.addEventListener('popstate', tell);
   const query = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => window.location.search, () => '');
-  return { usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(query()) };
+  return { usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(query()), useRouter: () => ({ push: () => undefined }) };
 });
 
 import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationLine } from '../core/leave-generation';
-import type { LeaveGenerationRunRecord } from '../packs/leave/service';
+import { generationResults, generationRun, noReads } from './helpers/generation-run';
 import {
   G, L, answerOf, choose, form, generateButton, line, messages, mountGenerate, openStep, person, posted, section, settled, stepButton, stubServer, type StubServer, type User,
 } from './helpers/generate-form';
@@ -214,31 +214,28 @@ describe('the preview', () => {
 });
 
 describe('the records', () => {
-  const run = (id: string, untilMonth: number | null): LeaveGenerationRunRecord => ({
-    id, createdAt: '2026-10-20T02:32:00.000Z', runBy: 'Fictional Officer', leaveYear: 2026, untilMonth, leaveTypes: ['Annual Leave'], targetMode: 'criteria',
-    employeesSelected: 3, employeesPassed: 3, employeesFailed: 0, employeesNotIncluded: 0, granted: 3, forfeits: 0,
-  });
+  const run = (id: string, untilMonth: number | null) => generationRun({ id, createdAt: '2026-10-20T02:32:00.000Z', untilMonth });
   const NEW = '7f4a1c2e-0000-4000-8000-000000000001', OLD = '3b9d22e1-0000-4000-8000-000000000002';
 
-  it('say the month under the leave year, and View Results in its title; an older run says neither', async () => {
+  // a90db304 — UPDATED ON PURPOSE: the month has a column of its own, and View Results says it among the run's facts.
+  it('say the month in a column of its own and in View Results; an older run has a dash for it', async () => {
     const rows = [run(NEW, 9), run(OLD, null)];
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
-        <GenerateRecords rows={rows} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null}
-          readRun={async ({ runId }) => ({ ok: true, value: { ...rows.find((r) => r.id === runId)!, employees: [], truncated: false } })} />
+        <GenerateRecords rows={rows} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null}
+          {...noReads} readRun={async ({ runId }) => ({ ok: true, value: generationResults(rows.find((r) => r.id === runId)!) })} />
       </NextIntlClientProvider>,
     );
-    const yearCell = (id: string) => document.querySelector(`tr[data-run="${id}"]`)!.children[2].textContent;
-    expect([yearCell(NEW), yearCell(OLD)]).toEqual(['2026until September', '2026']);
+    const cells = (id: string) => [...document.querySelector(`tr[data-run="${id}"]`)!.children].slice(2, 4).map((c) => c.textContent);
+    expect([cells(NEW), cells(OLD)]).toEqual([['2026', 'September'], ['2026', '–']]);
     const user = userEvent.setup();
-    const title = async (id: string) => {
+    const monthOf = async (id: string) => {
       await user.click(within(document.querySelector<HTMLElement>(`tr[data-run="${id}"]`)!).getByRole('button', { name: new RegExp(`^${L.generateRunsViewResults}`) }));
-      const text = within(await screen.findByRole('dialog')).getByRole('heading', { level: 2 }).textContent;
+      const text = within(await screen.findByRole('dialog')).getByText(messages.admin.leaveGenerate.records.month).nextElementSibling!.textContent;
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       return text;
     };
-    expect(await title(NEW)).toMatch(/^Leave year 2026, until September · 20-Oct-2026/);
-    expect(await title(OLD)).toMatch(/^Leave year 2026 · 20-Oct-2026/);
+    expect([await monthOf(NEW), await monthOf(OLD)]).toEqual(['September', '–']);
   });
 });
