@@ -8,8 +8,8 @@
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
  * `f360`: reads 360 results and answers (`f360.read`). `pm_read`, `competency_read`, `people_read`: that module's read tick. `any_admin`: group admin, or performance administrator of any company. */
 export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read';
-/** What must be on in the cycle for the file to hold anything. */
-export type ReportNeed = 'started' | 'pm' | 'tm' | 'calibration' | 'idp';
+/** What must be on in the cycle for the file to hold anything. `current`: the cycle is not archived. */
+export type ReportNeed = 'started' | 'current' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle' | 'people';
 
 export type ReportRow = {
@@ -45,7 +45,7 @@ export const reportRegistry = {
   'potential': { section: 'competency', name: 'Potential (360 + competency)', holds: "Each half of potential, the combined score, the band it gives and the final band.", tick: 'competency_read', needs: ['started', 'tm'], file: 'potential.xlsx', opens: 'file', address: result('potential') },
   'competency-status': { section: 'competency', name: 'Submission status', holds: "Each person's self-assessment: where they are, submitted and reviewed.", tick: 'cycle_admin', needs: ['started', 'tm'], file: 'competency-progress.xlsx', opens: 'file', address: progress('competency') },
   'gap-no-competencies': { section: 'competency', name: 'People with no competencies', holds: "Everyone taking part with no competencies in this cycle.", tick: 'competency_read', needs: ['started', 'tm'], file: 'no-competencies.xlsx', opens: 'file', address: gap('no-competencies') },
-  'talent-status': { section: 'calibration', name: 'Talent status', holds: "Where each person's final performance and potential bands place them this cycle.", tick: 'calibration_read', needs: ['started', 'calibration'], file: 'talent-status.xlsx', opens: 'file', address: result('talent-status') },
+  'talent-status': { section: 'calibration', name: 'Talent status', holds: "Where each person's final performance and potential bands place them this cycle.", tick: 'calibration_read', needs: ['started', 'current', 'calibration'], file: 'talent-status.xlsx', opens: 'file', address: result('talent-status') },
   'calibration-progress': { section: 'calibration', name: 'Calibration progress', holds: "Each person taking part: where their calibration is and what's waiting.", tick: 'cycle_admin', needs: ['started', 'calibration'], file: 'calibration-progress.xlsx', opens: 'file', address: progress('calibration') },
   'final-bands': { section: 'calibration', name: 'Final bands', holds: "Every Group Chief scope: the calls, the suggestion, the final band and its remark, on both axes.", tick: 'super_admin', needs: ['started', 'calibration'], file: 'performance-final-bands.xlsx', opens: 'file', address: (c) => `/performance/${c}/final-bands/export` },
   'rating-records': { section: 'calibration', name: 'Ratings record', holds: 'Self, line manager and final bands per person, as recorded.', tick: 'cycle_admin', needs: [], file: 'performance-rating-records.xlsx', opens: 'file', address: (c) => `/performance/${c}/records/export` },

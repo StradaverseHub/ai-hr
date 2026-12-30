@@ -47,9 +47,7 @@ export async function exportResultFile(ctx: SessionContext, cycleId: string, raw
   if (!reportAllowed(kind, await withPerformanceTenant(ctx, (tx) => reportReaderTx(tx, ctx, cycleId)))) return null;
   const progress = await getAssessmentProgress(ctx, cycleId, { module: kind === 'talent-status' ? 'calibration' : 'competency' });
   return withPerformanceTenant(ctx, async (tx) => {
-    const { cycle, records, managers, omit } = await ratingRecordsTx(tx, cycleId);
-    // Talent status is this cycle's only: an archived cycle has no such file.
-    if (kind === 'talent-status' && cycle.status === 'closed') return null;
+    const { records, managers, omit } = await ratingRecordsTx(tx, cycleId);
     const keep = IDENTITY.map((h) => !omit.includes(h));
     const only = <T,>(cells: readonly T[]) => cells.filter((_, i) => keep[i]);
     const recorded = new Map(records.map((r) => [r.reviewId, r]));

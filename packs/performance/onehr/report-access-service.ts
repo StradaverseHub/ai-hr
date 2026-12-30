@@ -35,6 +35,7 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
       const policy = policySchema.parse(row.policy), m = policy.modules;
       ticks.add('cycle_admin');
       if (row.status !== 'draft') on.add('started');
+      if (row.status !== 'closed') on.add('current');
       if (m.pm) on.add('pm');
       if (m.tm) on.add('tm');
       if (m.idp) on.add('idp');
