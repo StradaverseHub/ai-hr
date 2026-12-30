@@ -33635,7 +33635,6 @@
       "title": "தலைமைத்துவக் கட்டமைப்பு",
       "help": "இந்தச் சுழற்சியில் இறுதி செய்யப்படாத மதிப்பீடுகளுக்கும் சமர்ப்பித்த கருத்துகளுக்கும் மாற்றங்கள் பொருந்தும். நீக்கிய நடத்தைகள் தற்போதைய மதிப்பெண்ணில் சேராது; அசல் பதில்களும் இறுதி முடிவுகளும் பாதுகாக்கப்படும். தலைமைத்துவ மாற்றங்கள் புதிதாக உருவாக்கப்படும் சுழற்சிகளுக்கான இயல்புநிலைகளாகவும் அமையும். ஏற்கனவே உள்ள பிற சுழற்சிகள் தத்தமது கட்டமைப்பைத் தக்கவைத்துக்கொள்ளும்.",
       "closed": "காப்பகப்படுத்திய கட்டமைப்பைப் பார்க்க மட்டுமே முடியும்.",
-      "readonly": "கட்டமைப்பை மாற்ற குழும மனிதவள அணுகல் தேவை.",
       "edit": "கொள்கைகளையும் நடத்தைகளையும் திருத்து",
       "name": "கொள்கையின் பெயர்",
       "description": "விளக்கம்",
@@ -33648,8 +33647,18 @@
       "behaviour": "நடத்தை",
       "removeBehaviour": "நடத்தையை நீக்கு",
       "removePrinciple": "கொள்கையை நீக்கு",
-      "removeHelp": "நடப்புக் கட்டமைப்பிலிருந்து நீக்கவா? தற்போதைய மதிப்பெண்கள் மாறலாம். சேமித்த பதில்களும் இறுதி முடிவுகளும் பாதுகாக்கப்படும்.",
-      "addPrinciple": "கொள்கை சேர்"
+      "removeHelp": "Current scores may change. Stored answers and finalized results are preserved.",
+      "addPrinciple": "கொள்கை சேர்",
+      "submitted": "{count, plural, one {# assessment is} other {# assessments are}} already submitted.",
+      "submittedHelp": "Removing deletes any answers given to it. Adding leaves the people already submitted unrated on it. Wording is safe to edit.",
+      "confirmAddPrinciple": "Add this new principle to {cycle}?",
+      "confirmEditPrinciple": "Save the changes to the principle “{name}” in {cycle}?",
+      "confirmAddBehaviour": "Add this new behaviour to “{name}”, {tier}, in {cycle}?",
+      "confirmEditBehaviour": "Save this behaviour wording for “{name}”, {tier}, in {cycle}?",
+      "removePrincipleTitle": "Remove this principle?",
+      "confirmRemovePrinciple": "Remove the principle “{name}” with all its behaviours from {cycle}?",
+      "removeBehaviourTitle": "Remove this behaviour?",
+      "confirmRemoveBehaviour": "Remove this behaviour from “{name}”, {tier}, in {cycle}?"
     },
     "reminders": {
       "title": "மதிப்பீட்டு நினைவூட்டல்கள்",
