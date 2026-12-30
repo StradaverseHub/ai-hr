@@ -9451,6 +9451,20 @@
       "when": 1795495012080,
       "tag": "12080_onehr_group_chief_group_read",
       "breakpoints": true
+    },
+    {
+      "idx": 15490,
+      "version": "7",
+      "when": 1795495012090,
+      "tag": "12090_onehr_competency_manager_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 15500,
+      "version": "7",
+      "when": 1795495012100,
+      "tag": "12100_onehr_review_reviewer_guard",
+      "breakpoints": true
     }
   ]
 }

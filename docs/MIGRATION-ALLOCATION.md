@@ -1,3 +1,19 @@
+# Performance: competencies, 30 December 2026
+
+Reserve two migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12080_onehr_group_chief_group_read` in this order.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `12090_onehr_competency_manager_guard` | `15490` | `1795495012090` | `78b5bd24144cf24846dbce82e5bbf68e368b6595693eb288201c4444cb3cedb3` |
+| `12100_onehr_review_reviewer_guard` | `15500` | `1795495012100` | `662f2bd9b085138420a4882a7fb2a1db069aae1e253317ba9c930d60661c86e9` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12100 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. They apply as the
+restricted owner. This record carries no deployment authority.
+
+- 12090: two triggers on `performance_onehr_review`: the line manager's competency review.
+- 12100: one trigger on `performance_review`: who a review belongs to and who reviews it.
+
 # Performance: people link, 30 December 2026
 
 Reserve four migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12040_onehr_yearend_released_talent` in this order.
