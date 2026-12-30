@@ -21,6 +21,7 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveRequest, payrollPermissionGrant } from '../db/schema';
+import { actorDisplayNameSql } from './actor-display-names';
 import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import { inStandInTurn } from './leave-outside-approver';
@@ -289,6 +290,8 @@ export type LeaveOnBehalfWaitingRow = {
   stepIndex: number | null;
   /** The caller applied for this leave on the employee's behalf, so somebody else decides it. */
   submittedByCaller: boolean;
+  /** An application's: who applied on the employee's behalf, when row security hides that person from the caller. */
+  submittedByHiddenName: string | null;
 };
 
 /**
@@ -302,8 +305,12 @@ export async function leaveOnBehalfWaitingTx(
 ): Promise<{ rows: LeaveOnBehalfWaitingRow[]; total: number }> {
   if (!companies.length) return { rows: [], total: 0 };
   const { request } = STEP_TABLES[of], leaveId = of === 'application' ? sql`r.id` : sql`r.leave_request_id`;
+  // 0bf0b3f9 D3 option A: the row's reader names the person who applied through the caller's own view of people. Where row
+  // security hides that person (HR of one company), the login that applied is named inside this statement.
+  const hiddenName = of === 'cancellation' ? sql`null::text` : sql`case when applied.submitted_by_employment_id is not null
+      and not exists(select 1 from employment fe join person fp on fp.id=fe.person_id where fe.id=applied.submitted_by_employment_id) then ${actorDisplayNameSql(sql`applied.submitted_by_user_id`)} end`;
   const rows = await tx.execute<LeaveOnBehalfWaitingRow & { total: number }>(sql`select r.id,a.step_index as "stepIndex",
-      coalesce(applied.submitted_by_user_id=${ctx.userId ?? null}::uuid,false) as "submittedByCaller",(count(*) over ())::int as total
+      coalesce(applied.submitted_by_user_id=${ctx.userId ?? null}::uuid,false) as "submittedByCaller",${hiddenName} as "submittedByHiddenName",(count(*) over ())::int as total
     from (select q.leave_request_id as id,min(q.step_index) as step_index from (${leaveStepApproversSql({ of,
       requests: sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))` })}) q
       where q.approver_employment_id=${approverEmploymentId}::uuid group by q.leave_request_id) a
@@ -312,7 +319,7 @@ export async function leaveOnBehalfWaitingTx(
     join employment e on e.id=r.employment_id and e.tenant_id=r.tenant_id
     where ${ctx.personId ? sql`e.person_id<>${ctx.personId}::uuid` : sql`true`}
     order by r.created_at desc,r.id desc limit ${LEAVE_ON_BEHALF_QUEUE_LIMIT}`);
-  return { rows: rows.map(({ id, stepIndex, submittedByCaller }) => ({ id, stepIndex, submittedByCaller })), total: rows[0]?.total ?? 0 };
+  return { rows: rows.map(({ total: _, ...row }) => row), total: rows[0]?.total ?? 0 };
 }
 
 /** The chosen (unavailable) approver: someone else, visible, in a company where the caller holds the approve key.
