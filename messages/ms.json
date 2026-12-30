@@ -59795,6 +59795,40 @@
         "title": "Tiket sokongan dibuka semula",
         "body": "Pasukan HR membuka semula {ticketNo}."
       }
+    },
+    "overview": {
+      "title": "OneHR ticket overview",
+      "back": "Support Desk",
+      "period": "Period",
+      "periods": {
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "90": "Last 90 days",
+        "cycle": "This cycle"
+      },
+      "group": "Business group",
+      "allGroups": "All business groups",
+      "rankBy": "Rank groups by",
+      "byRate": "Per 100 people",
+      "byCount": "Count",
+      "apply": "Apply",
+      "download": "Download Excel",
+      "open": "Open",
+      "progress": "In progress",
+      "received": "Received",
+      "closed": "Closed",
+      "median": "Typical time to close",
+      "oldest": "Oldest waiting",
+      "daysHours": "{days, plural, one {# day} other {# days}} {hours} h",
+      "hours": "{hours} h",
+      "underHour": "under an hour",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "issues": "Most recurring issues",
+      "byGroup": "Tickets by business group",
+      "none": "No tickets in this period.",
+      "share": "{count} · {share}%",
+      "groupFigure": "{count} of {people} people · {rate} per 100",
+      "unmatched": "{count, plural, one {# ticket has} other {# tickets have}} no business group."
     }
   },
   "overtimeRulesSwitch": {
