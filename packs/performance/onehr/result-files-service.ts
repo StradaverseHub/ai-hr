@@ -5,7 +5,7 @@
  */
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import type { SessionContext } from '@/db/client';
+import type { SessionContext, Tx } from '@/db/client';
 import { assessmentRelease, onehrReview } from '@/db/schema';
 import { withPerformanceTenant } from '@/core/module-gate';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -17,7 +17,8 @@ import { getAssessmentProgress } from './progress-service';
 import { ratingRecordCell, ratingRecordExportRow, ratingRecordHeaders, type RatingRecord } from './rating-record-model';
 import { ratingRecordsTx } from './rating-record-service';
 import { reportReaderTx } from './report-access-service';
-import { reportAllowed, reportRegistry } from './report-registry';
+import { reportAllowed, reportRegistry, type ReportKey } from './report-registry';
+import { lockStatusSheets, type Sheet } from './lock-status-export';
 
 const kinds = ['competency-lines', 'potential', 'talent-status'] as const;
 type Kind = (typeof kinds)[number];
@@ -39,8 +40,30 @@ const NOTES: Record<Kind, readonly (readonly [string, string])[]> = {
   'talent-status': [['Not placed yet', 'One of the two final bands is still missing.'], ['No result yet', 'Taking part, with nothing recorded.']],
 };
 
+const LOCK_STATUS_WHAT = 'Each calibration scope in four sheets (HOD, Calibrator, BU CEO, BG CEO): who locks it, how many people, how many have their inputs in, whether performance and potential are locked, and when its part closes. Locks and inputs only, never a band. A lock is final for the people under it.';
+
+
+/** A file of one or more sheets read in one transaction, with its About sheet; null when this reader may not have it. */
+async function exportSheetFile(ctx: SessionContext, cycleId: string, kind: ReportKey, read: (tx: Tx, ctx: SessionContext, cycleId: string) => Promise<Sheet[]>, what: string) {
+  if (!z.uuid().safeParse(cycleId).success) return null;
+  const row = reportRegistry[kind];
+  if (!reportAllowed(kind, await withPerformanceTenant(ctx, (tx) => reportReaderTx(tx, ctx, cycleId)))) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const [first, ...rest] = await read(tx, ctx, cycleId);
+    const rows = [first!, ...rest].reduce((n, sheet) => n + sheet.rows.length, 0);
+    const bytes = await buildXlsx(first!.head, first!.rows, {
+      sheetName: first!.name,
+      extraSheets: [...rest.map((sheet) => ({ name: sheet.name, rows: [sheet.head, ...sheet.rows] })),
+        { name: 'About', rows: [[row.name], [what], [`Downloaded ${todayInKualaLumpur()} (Malaysian time)`], [`Rows: ${rows}`]] }],
+    });
+    await auditAssessmentAdminTx(tx, ctx, cycleId, 'result-file-exported', { kind, rows });
+    return { bytes, contentType: XLSX_CONTENT_TYPE, filename: row.file };
+  });
+}
+
 /** The file, or null when this reader may not have it. */
 export async function exportResultFile(ctx: SessionContext, cycleId: string, rawKind: string): Promise<{ bytes: Uint8Array; contentType: string; filename: string } | null> {
+  if (rawKind === 'lock-status') return exportSheetFile(ctx, cycleId, rawKind, lockStatusSheets, LOCK_STATUS_WHAT);
   const parsed = z.enum(kinds).safeParse(rawKind);
   if (!parsed.success || !z.uuid().safeParse(cycleId).success) return null;
   const kind = parsed.data, row = reportRegistry[kind];
