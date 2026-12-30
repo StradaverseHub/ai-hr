@@ -1,5 +1,5 @@
 'use client';
-/** ONE-TIME PROOF (8c6b510b): components/leave/leave-type-offer.tsx as it was on main. See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
+/** ONE-TIME PROOF (8c6b510b): components/leave/leave-type-offer.tsx as it was before this change (559b2b0e included). See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
 /**
  * c507f512 revision 5 — how the days beside a leave type are said, on Apply for Leave, Edit and Edit & Resubmit.
  *

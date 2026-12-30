@@ -429,7 +429,8 @@ describe('the screen and the service read ONE permission (AGENTS rule 17)', () =
     expect(elAt).toBeGreaterThan(-1);
     expect(gateAt).toBeGreaterThan(-1);
     expect(gateAt).toBeLessThan(elAt);
-    expect(body.match(/await requestEmergencyLeave\(tx, ctx,/g)).toHaveLength(2);
+    // One call since 559b2b0e: a divided Emergency Leave that was chosen and one that too little notice made of another type.
+    expect(body.match(/await requestEmergencyLeave\(tx, ctx,/g)).toHaveLength(1);
   });
 
   it('the refusal reaches the employee TRANSLATED, not as a raw service string', () => {

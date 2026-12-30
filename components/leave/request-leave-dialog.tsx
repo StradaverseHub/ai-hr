@@ -9,6 +9,7 @@ import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
 import { ApplyingFor } from './applying-for';
+import { SubmitWords, sizeOf, submissionLabels, submitWordsCls } from './submitted-as';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
 
@@ -76,6 +77,12 @@ export function RequestLeaveDialog({
   const [open, setOpen] = useState(false);
   const [error,setError]=useState('');
   const [zeroDays,setZeroDays]=useState(false);
+  // 559b2b0e — the leave type the application will be submitted as, when that is not the one chosen: the button says it.
+  const [submitAs,setSubmitAs]=useState<string|null>(null);
+  const submitNames=submissionLabels(types);
+  const steadyButton=submitNames.length>0||submitAs!==null;
+  const sendButton=useRef<HTMLButtonElement>(null);
+  const [sendSize,setSendSize]=useState<ReturnType<typeof sizeOf>>();
   const [pending,startSubmit]=useTransition();
   const errorRef=useRef<HTMLParagraphElement>(null);
   const router = useRouter();
@@ -122,7 +129,8 @@ export function RequestLeaveDialog({
       onZeroDaysChange={setZeroDays}
       replacementCredits={replacementCredits}
       approvalFlowAction={approvalFlowAction}
-      reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
+      onSubmittedAsChange={setSubmitAs}
+      reasonField={(_leaveType, rule, keepPlace) => <LeaveReasonField reasons={reasons} rule={rule} keepPlace={keepPlace} />}
     />
   );
   return (
@@ -148,6 +156,7 @@ export function RequestLeaveDialog({
               if(pending||zeroDays)return;
               const data=new FormData(event.currentTarget);
               setError('');
+              setSendSize(sizeOf(sendButton.current));
               startSubmit(async()=>{
                 try {
                   const result=await submitAction(data,true);
@@ -173,7 +182,13 @@ export function RequestLeaveDialog({
                   {t('cancelDialogDismiss')}
                 </Button>
               </Dialog.Close>
-              <Button type="submit" disabled={pending||zeroDays}>{pending?t('submittingRequest'):t('submitRequest')}</Button>
+              {steadyButton ? (
+                <Button ref={sendButton} type="submit" disabled={pending||zeroDays} aria-busy={pending} pendingLabel={t('submittingRequest')} className={submitWordsCls} style={pending?sendSize:undefined}>
+                  <SubmitWords words={t('submitRequest')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} />
+                </Button>
+              ) : (
+                <Button type="submit" disabled={pending||zeroDays}>{pending?t('submittingRequest'):t('submitRequest')}</Button>
+              )}
             </div>
             </fieldset>
           </form>

@@ -2,7 +2,7 @@
  * 8c6b510b, ONE-TIME PROOF: Leave Request draws the same HTML after its screen moved to app/leave/leave-request-screen.tsx, which
  * Request on Behalf draws too.
  *
- * test/leave-before/ holds the page and the six parts of it that this board item touches, word for word as they were (only their
+ * test/leave-before/ holds the page and the six parts of it that this board item touches, word for word as they were with 559b2b0e in them (only their
  * import paths changed). Both pages read the same rows of one database and are drawn by react-dom; the HTML must be equal to the
  * letter. The file and the copies are removed after the first green run: the lasting tests read the page itself.
  *
@@ -50,6 +50,7 @@ vi.mock('@radix-ui/react-dialog', async () => {
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import LeavePage from '../app/leave/page';
+import { updateLeaveType } from '../core/admin';
 import { setCompensation } from '../core/comp';
 import { decideLeave, requestLeave } from '../core/leave';
 import { hireEmployee } from '../core/org';
@@ -158,5 +159,11 @@ describe('Leave Request draws the same HTML as before', () => {
     const [held_] = await owner.db.insert(schema.payrollPermissionGrant).values({ tenantId: b.tenantId, permissionKey: 'leave.apply_on_behalf', role: 'manager', allowed: true }).returning({ id: schema.payrollPermissionGrant.id });
     try { await same(bala.ctx, {}, ['My Leave Balance', 'data-dialog="Content"']); }
     finally { await owner.db.delete(schema.payrollPermissionGrant).where(eq(schema.payrollPermissionGrant.id, held_.id)); }
+  });
+
+  it('where too little notice is submitted as Emergency Leave (559b2b0e)', async () => {
+    await updateLeaveType(admin, { id: b.annualLeaveTypeId, name: 'Annual Leave', minAdvanceDays: 5, minAdvanceDayType: 'calendar_days', offerEmergencyLeave: true });
+    for (const params of [{ applyType: b.annualLeaveTypeId, start: '2026-02-17' }, { applyType: family }] as Params[]) await same(aina.ctx, params, [...all, 'Submit as Emergency Leave']);
+    await same(aina.ctx, { applyType: b.annualLeaveTypeId, start: '2026-02-17' }, ['data-testid="submitted-as"', 'Will be submitted as', 'data-testid="submitted-as-figures"']);
   });
 });

@@ -133,6 +133,8 @@ export async function leaveRequestScreen({ session, employmentId, data, locale, 
     offer: offerOf(lt.id),
     // df384f3d — what this type's Reason field asks, and which reasons it offers.
     reasonRule: lt.reasonRule,
+    // 559b2b0e — what an application with too little notice is submitted as, while HR's setting is on for this type.
+    shortNotice: lt.shortNotice,
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
   // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is

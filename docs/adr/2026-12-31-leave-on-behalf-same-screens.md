@@ -47,6 +47,9 @@ Request on Behalf had a line of text and the apply form. HR saw neither the bala
 12. **What HR hides from the employee is hidden on the cards** (D5), because they are the employee's own cards. The form still
     tells HR the balance of the chosen type, as it did.
 13. **HR's exceptions when applying for others stay** (D4): the submission is `requestLeave`, as before.
+14. **Too little notice is said and decided as on the employee's own form.** Where a leave type
+    [submits short notice as Emergency Leave](2026-12-30-short-notice-is-emergency-leave.md), the form on behalf shows "Will be
+    submitted as", its figures, approvers and button in the same words, and the server decides when it saves.
 
 ## Read cost
 

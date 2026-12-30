@@ -605,6 +605,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'rules their caller already holds: which type is the Emergency Leave type, whether the box is ticked, and the rules after it is '
   +'saved. They read nothing by themselves. Classified by the 54667f1a build (29 December 2026).',
   names:['activeEmergencyTypeOf','offersEmergencyLeave','withEmergencyLeaveOffer']},
+ {reason:'Pure rules of an application with too little notice (board 559b2b0e): which stored rule submits it as Emergency Leave, '
+  +'which leave type that is among those the caller already holds, and the leave type a refusal was about. They read nothing by '
+  +'themselves; leave.preview_application and leave.apply answer through them. Classified by the 559b2b0e build (30 December 2026).',
+  names:['leaveTypeOfRefusal','noticeConversionRule','noticeConversionTargetOf']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

@@ -1,4 +1,4 @@
-/** ONE-TIME PROOF (8c6b510b): components/why/sections.tsx as it was on main. See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
+/** ONE-TIME PROOF (8c6b510b): components/why/sections.tsx as it was before this change (559b2b0e included). See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
 import {getLocale,getTranslations} from 'next-intl/server';
 import type {SessionContext} from '@/db/client';
 import {mayUseAssistant} from '@/core/assistant-grant';

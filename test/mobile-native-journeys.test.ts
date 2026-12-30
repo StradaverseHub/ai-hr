@@ -255,12 +255,29 @@ describe('native leave submission and receipts',()=>{
     const [emergency]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'EL',role:'emergency',name:'Emergency absence',paid:true,counting:'working_days'}).returning();
     await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'UNPAID',name:'Unpaid',paid:false,counting:'calendar_days'});
     await owner.db.update(schema.leaveType).set({minAdvanceDays:30,overrideRules:[{trigger:'advance_notice_not_met',action:'convert_to_emergency',enabled:true,targetLeaveTypeId:emergency.id}]}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
-    const command={...application(),overrideConsent:['advance_notice_not_met:convert_to_emergency']};
+    // 559b2b0e: nothing is agreed to; an app from before it still sends the old agreement, which changes nothing.
+    const command=application();
     const response=await preview.POST(new Request('https://hr.example.com/api/mobile/v1/leave-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(command)}));
-    expect((await response.json()).overrides).toEqual([expect.objectContaining({toTypeName:'Emergency absence'})]);
+    expect((await response.json()).overrides).toEqual([expect.objectContaining({toTypeName:'Emergency absence',needsConsent:false})]);
     const first=await call(leave.POST,'leave-requests',command,new Blob(['%PDF-1.7 evidence'],{type:'application/pdf'}));expect(first.body.outcome).toBe('accepted');
     const attachments=await owner.db.select().from(schema.leaveRequestAttachment);expect(attachments).toHaveLength(1);expect(attachments[0].leaveRequestId).toBe(first.body.id);
     expect(await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'mobile.leave.submitted'))).toHaveLength(1);
+  });
+  it('559b2b0e: too little notice that cannot become Emergency Leave is refused in words, and nothing is saved',async()=>{
+    const a=await hire('Short Notice Native');caller=a.ctx;await fund(a.employmentId);
+    const [emergency]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'EL',role:'emergency',name:'Emergency absence',paid:true,counting:'working_days',balanceSourceTypeId:base.annualLeaveTypeId,requiresDocument:true}).returning();
+    await owner.db.update(schema.leaveType).set({minAdvanceDays:30,overrideRules:[{trigger:'advance_notice_not_met',action:'convert_to_emergency',enabled:true}]}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
+    // The document is asked of the leave type it is submitted as; Annual Leave asks for none.
+    const undocumented=await call(leave.POST,'leave-requests',application());
+    expect(undocumented.body).toMatchObject({outcome:'refused',code:'leave_refused'});
+    expect(undocumented.body.message).toMatch(/^The minimum advance notice is not met, so this application would be submitted as Emergency absence\. It was not sent\. .+/);
+    await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,emergency.id));
+    for(const overrideConsent of [undefined,['advance_notice_not_met:convert_to_emergency']]){
+      const refused=await call(leave.POST,'leave-requests',{...application(),...(overrideConsent?{overrideConsent}:{})});
+      expect(refused.body).toMatchObject({outcome:'refused',code:'leave_refused'});
+      expect(refused.body.message).toMatch(/^The minimum advance notice for .+ is not met\..+“When the minimum advance notice is not met, submit as Emergency Leave”/);
+    }
+    expect(await owner.db.select().from(schema.leaveRequest)).toHaveLength(0);
   });
   it('bad or missing mandatory documents leave no request, attachment or command receipt',async()=>{
     const a=await hire('Atomic Doc');caller=a.ctx;await fund(a.employmentId);

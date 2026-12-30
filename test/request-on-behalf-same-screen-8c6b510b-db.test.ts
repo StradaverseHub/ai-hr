@@ -54,6 +54,7 @@ vi.mock('../core/ess-view', async (importOriginal) => {
 
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
+import { updateLeaveType } from '../core/admin';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
@@ -61,10 +62,11 @@ import { grantLeaveCredit, setToilPolicy } from '../core/toil';
 import { decideLeave, requestLeave } from '../core/leave';
 import LeavePage from '../app/leave/page';
 import RequestOnBehalfPage from '../app/leave/on-behalf/request/page';
-import { requestLeaveOnBehalfAction } from '../app/leave/on-behalf/actions';
+import { leaveApplySummaryAction, previewLeaveApprovalFlowAction, previewLeaveDeductionAction } from '../app/leave/actions';
+import { previewLeaveOnBehalfApprovalFlowAction, requestLeaveOnBehalfAction } from '../app/leave/on-behalf/actions';
 import { addDays } from './helpers/leave-booking-frame';
 import { observeStatements } from './helpers/statement-observer';
-import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { closeAll, entitledCtx, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 /** The clock stands on a day early in a leave year, so nothing here depends on the real date. */
 const TODAY = '2026-02-16';
@@ -419,5 +421,45 @@ describe('8c6b510b: what the page costs', () => {
     const picker = await cost('nobody chosen', () => draw(RequestOnBehalfPage({ searchParams: Promise.resolve({}) })));
     expect(picker.page.text).toContain(aina.name);
     expect(picker.text.filter((sql) => /leave_ledger|leave_request|leave_type|toil_accrual/.test(sql))).toEqual([]);
+  });
+});
+
+describe('8c6b510b: too little notice is Emergency Leave here too (559b2b0e)', () => {
+  it('the form knows and is told what the employee’s own is, and what is filed is Emergency Leave', async () => {
+    const nora = await hire('Nora Notice', 'employee');
+    await setReportingLine(admin, { subordinateEmploymentId: nora.employmentId, managerEmploymentId: boss.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
+    await grant(nora, 'annual', 12, '2026-01-01');
+    await leaveType('emergency', 'Emergency Leave', { code: 'EMERGENCY', role: 'emergency', balanceSourceTypeId: types.annual });
+    await updateLeaveType(admin, { id: types.annual!, name: 'Annual Leave', minAdvanceDays: 5, minAdvanceDayType: 'calendar_days', offerEmergencyLeave: true });
+
+    type WithNotice = Offered & { shortNotice?: { days: number; workingDays: boolean; to: { id: string; label: string } | null } };
+    const own = screenOf(await ownPage(nora)), page = await onBehalfPage(hana.ctx, nora.employmentId), seen = screenOf(page);
+    expect(seen).toEqual(own);
+    expect((seen.types as WithNotice[]).find((type) => type.id === types.annual)!.shortNotice).toMatchObject({ days: 5, workingDays: false, to: { id: types.emergency, label: 'Emergency Leave', takesFrom: { id: types.annual } } });
+
+    // What the open form asks the server, by the employee and by HR for them: the same answers.
+    const late = { leaveTypeId: types.annual!, startDate: '2026-02-18', endDate: '2026-02-18', durationType: 'full_day' as const };
+    const asked = async (caller: SessionContext, flow: typeof previewLeaveApprovalFlowAction) => {
+      state.session = caller;
+      return { days: await previewLeaveDeductionAction({ employmentId: nora.employmentId, ...late }), flow: await flow({ employmentId: nora.employmentId, ...late, days: 1 }),
+        balance: await leaveApplySummaryAction({ employmentId: nora.employmentId, leaveTypeId: types.emergency! }) };
+    };
+    const theirs = await asked(nora.ctx, previewLeaveApprovalFlowAction), onBehalf = await asked(hana.ctx, previewLeaveOnBehalfApprovalFlowAction);
+    expect(theirs.days!.overrides).toEqual([expect.objectContaining({ action: 'convert_to_emergency', toTypeName: 'Emergency Leave', daysInAdvance: 2, minAdvanceDays: 5, needsConsent: false })]);
+    expect(theirs.balance).toMatchObject({ available: 12 });
+    expect(theirs.flow).toBeTruthy();
+    expect(onBehalf).toEqual(theirs);
+
+    // Filed for the employee: Emergency Leave, with the person who sent it, and without a question.
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ employmentId: nora.employmentId, ...late, reason: 'Fictional family matter' })) form.set(key, value);
+    expect((await requestLeaveOnBehalfAction(form, true)).error).toBeUndefined();
+    const filed = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId, nora.employmentId));
+    expect(filed.map((row) => [row.leaveTypeId, row.startDate, row.status, row.submittedByUserId])).toEqual([[types.emergency, '2026-02-18', 'pending', hana.ctx.userId]]);
+    expect(await latestEventPayload(b.tenantId, filed[0]!.id, 'leave-request.submitted')).toMatchObject({ convertedBy: 'rule', convertedFromLeaveTypeId: types.annual, daysInAdvance: 2, minAdvanceDays: 5, submittedOnBehalf: true });
+    // The page then shows it as the employee's own page does.
+    const after = screenOf(await onBehalfPage(hana.ctx, nora.employmentId));
+    expect(after).toEqual(screenOf(await ownPage(nora)));
+    expect(after.rows.map((row) => [row.leaveType, row.startDate, row.statusKey])).toEqual([['Emergency Leave', '2026-02-18', 'pending']]);
   });
 });

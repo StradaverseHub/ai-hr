@@ -7,17 +7,18 @@
  *  2. The leave year keeps the employee, and their "Why?" opens on this page.
  *  3. An application with the keyboard alone, at both widths: it is sent for the employee, and nothing moves while it is sent.
  *  4. An employee without days or leave, and a caller who may not read their leave.
- *  5. The pictures, printed for whoever reviews the run.
+ *  5. Too little notice (559b2b0e): the form says "Will be submitted as", as the employee's own does, and holds still.
+ *  6. The pictures, printed for whoever reviews the run.
  *
  * That the figures are the employee's own is test/request-on-behalf-same-screen-8c6b510b-db.test.ts. All names are invented.
  */
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, createTranslator } from 'next-intl';
 
-const server = vi.hoisted(() => ({ locale: 'en', messages: null as unknown, readable: true, data: null as unknown, asked: [] as unknown[], push: null as unknown as (href: string) => void }));
+const server = vi.hoisted(() => ({ locale: 'en', messages: null as unknown, readable: true, notice: false, data: null as unknown, asked: [] as unknown[], push: null as unknown as (href: string) => void }));
 const actions = vi.hoisted(() => ({ submit: null as unknown as (data: FormData) => Promise<unknown> }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: (href: string) => server.push(href), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
@@ -39,10 +40,14 @@ vi.mock('../packs/leave/service', () => ({
 vi.mock('../app/leave/my-leave-data', () => ({ loadMyLeave: async (asked: unknown) => { server.asked.push(asked); return server.data; } }));
 vi.mock('../app/leave/own-leave-offers', () => ({ waitingCreditDays: () => 0 }));
 vi.mock('../app/leave/actions', () => ({
-  previewLeaveDeductionAction: async () => ({ days: 1, balanceAvailable: 11, balanceAfter: 10, hasHalfScheduleDate: false, isEmergencySplit: false }),
+  // 559b2b0e: with HR's setting on for Annual Leave, a start before 11 January is too little notice.
+  previewLeaveDeductionAction: async (asked: { leaveTypeId: string; startDate: string }) => ({ days: 1, balanceAvailable: 11, balanceAfter: 10, hasHalfScheduleDate: false, isEmergencySplit: false,
+    ...(server.notice && asked.leaveTypeId === 'annual' && asked.startDate < '2027-01-11' ? { overrides: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', consentToken: 'advance_notice_not_met:convert_to_emergency',
+      needsConsent: false, fromTypeName: 'Annual Leave', toTypeName: 'Emergency Leave', daysInAdvance: 1, minAdvanceDays: 7, minAdvanceDayType: 'calendar_days' }] } : {}) }),
   leaveApplySummaryAction: async () => ({ pending: 1, taken: 4, balance: 12, available: 11, expiringSoon: 0 }),
 }));
-vi.mock('../app/leave/on-behalf/actions', () => ({ requestLeaveOnBehalfAction: (data: FormData) => actions.submit(data), previewLeaveOnBehalfApprovalFlowAction: async () => null }));
+vi.mock('../app/leave/on-behalf/actions', () => ({ requestLeaveOnBehalfAction: (data: FormData) => actions.submit(data), 
+  previewLeaveOnBehalfApprovalFlowAction: async () => (server.notice ? (await import('./helpers/leave-approval-flow-examples')).EXAMPLES.onBehalf : null) }));
 /** What the "Why?" panels of other pages read; this page never asks the Assistant about somebody else. */
 vi.mock('../core/assistant-grant', () => ({ mayUseAssistant: async () => { throw new Error('the Assistant is not asked here'); } }));
 vi.mock('../core/pay-difference', () => ({ explainPayslipDeduction: () => null }));
@@ -92,7 +97,8 @@ function fixture(kinds: Kind[] = KINDS) {
         carriedForward: 0, carryForwardRemaining: 0, configAdjustments: 0, systemAdjustments: 0, balance: 12, transactions: [], formulaExplanations: {} },
       ...figures, ...kind.over };
   });
-  const leaveTypes = kinds.map((kind) => ({ id: kind.id, name: kind.name, code: kind.code, durations: kind.id === 'annual' ? ['full_day', 'half_day_am', 'half_day_pm'] : null, customMessages: null, balanceSourceTypeId: null, reasonRule: null }));
+  const leaveTypes = kinds.map((kind) => ({ id: kind.id, name: kind.name, code: kind.code, durations: kind.id === 'annual' ? ['full_day', 'half_day_am', 'half_day_pm'] : null, customMessages: null, balanceSourceTypeId: null, reasonRule: { setting: 'optional', reasonIds: [] },
+    ...(server.notice && kind.id === 'annual' ? { shortNotice: { days: 7, workingDays: false, to: { id: 'emergency', label: 'Emergency Leave', splits: false, takesFrom: { id: 'annual', label: 'Annual Leave' }, reasonRule: { setting: 'optional', reasonIds: [] } } } } : {}) }));
   return {
     leaveTypes, eligibleLeaveTypes: leaveTypes, dashboard: kinds.length === 0 ? null : { cards, years: [2027, 2026], selectedYear: 2027, currentYear: 2027 }, leaveYearAsOf: '2027-01-04',
     replacementLedger: null, replacementRequests: [], sharedGroupBalances: [], replacementCredits: null,
@@ -110,6 +116,7 @@ beforeEach(() => {
   sent = [];
   server.asked = [];
   server.readable = true;
+  server.notice = false;
   server.push = vi.fn();
   actions.submit = async (data) => { sent.push(Object.fromEntries([...data.entries()].map(([name, value]) => [name, String(value)]))); return { redirectTo: `${PAGE}?employee=${EMPLOYEE}&toast=Done` }; };
 });
@@ -146,6 +153,10 @@ const openForm = async () => {
   return dialog;
 };
 const answered = (dialog: HTMLElement) => waitFor(() => expect(dialog.querySelector('[data-testid="leave-total"]')!.getAttribute('aria-busy')).toBe('false'));
+/** Where everything on the open form that is read, filled in or pressed stands, to half a pixel. */
+const placesIn = (dialog: HTMLElement) => [...dialog.querySelectorAll('label, input, button, [role="combobox"], [data-testid="submitted-as"], [data-testid="submitted-as-figures"], [data-testid="approval-flow"]')]
+  .filter((element) => (element as HTMLElement).offsetParent !== null)
+  .map((element) => { const box = element.getBoundingClientRect(); return [box.left, box.top + dialog.scrollTop, box.height].map((n) => Math.round(n * 2) / 2).join(' '); });
 const typeField = () => document.querySelector<HTMLButtonElement>('[data-testid="leave-type-field"] [role="combobox"]')!;
 
 describe('it fits, and names the employee', () => {
@@ -240,19 +251,73 @@ describe('with the keyboard alone', () => {
     let answer!: () => void;
     const slow = new Promise<void>((resolve) => { answer = resolve; }), submit = actions.submit;
     actions.submit = async (data) => { const result = await submit(data); await slow; return result; };
-    const places = () => [...dialog.querySelectorAll('label, input, button, [role="combobox"]')].filter((element) => (element as HTMLElement).offsetParent !== null)
-      .map((element) => { const box = element.getBoundingClientRect(); return [box.left, box.top + dialog.scrollTop, box.height].map((n) => Math.round(n * 2) / 2).join(' '); });
     const button = () => dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     await tabTo(button);
-    const before = places();
+    const before = placesIn(dialog);
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(button().disabled).toBe(true));
-    expect(places(), 'while it is sent').toEqual(before);
+    expect(placesIn(dialog), 'while it is sent').toEqual(before);
     await act(async () => { answer(); await slow; });
     await waitFor(() => expect(server.push).toHaveBeenCalledWith(`${PAGE}?employee=${EMPLOYEE}&toast=Done`));
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ employmentId: EMPLOYEE });
     expect(KINDS.map((kind) => kind.id)).toContain(sent[0]!.leaveTypeId);
+  }, 60_000);
+});
+
+describe('too little notice (559b2b0e), as on the employee’s own form', () => {
+  const LATE = '2027-01-05', ENOUGH = '2027-01-11';
+  const setDate = (name: string, value: string) => act(async () => { fireEvent.change(document.querySelector(`input[name="${name}"]`)!, { target: { value } }); });
+  const says = (state: string) => waitFor(() => {
+    expect(screen.getByTestId('submitted-as').dataset.state).toBe(state);
+    for (const part of ['submitted-as', 'submitted-as-figures']) expect(screen.getByTestId(part).getAttribute('aria-busy'), part).toBe('false');
+    expect(screen.getByTestId('approval-flow').querySelectorAll('li')).toHaveLength(3);
+  }, { timeout: 5000 });
+  /** The form for Annual Leave with too little notice. */
+  async function lateForm(width: Width, locale: Locale = 'en') {
+    server.notice = true;
+    await mount(width, { locale });
+    const dialog = await openForm();
+    await act(async () => { typeField().click(); });
+    await act(async () => { (document.querySelector('[role="listbox"] [data-value="annual"]') as HTMLElement).click(); });
+    await setDate('endDate', '2027-01-12');
+    await setDate('startDate', LATE);
+    await says('converted');
+    return dialog;
+  }
+
+  it.each(WIDTHS.flatMap((width) => LOCALES.map((locale) => [width, locale] as const)))('%i, %s: says what it will be submitted as, and nothing moves with other dates', async (width, locale) => {
+    const dialog = await lateForm(width, locale), typeName = 'Emergency Leave';
+    const t = createTranslator({ locale, messages: server.messages, namespace: 'leave' } as never) as unknown as (key: string, values?: Record<string, string | number>) => string;
+    const area = screen.getByTestId('submitted-as').querySelector('[data-part="message"]')!;
+    for (const words of [t('submittedAs.title'), typeName, t('submittedAs.why', { typeName }), t('override.convertNotice', { typeName: 'Annual Leave', days: 7, given: 1 })]) expect(area.textContent).toContain(words);
+    expect(screen.getByTestId('submitted-as-figures').textContent).toContain(t('submittedAs.takesFrom', { typeName, source: 'Annual Leave' }));
+    expect(within(screen.getByTestId('approval-flow')).getByRole('heading', { name: t('approvalFlow.titleFor', { typeName }) })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: t('submittedAs.submit', { typeName }) })).toBeTruthy();
+    expect(runsOver(dialog)).toEqual([]);
+    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    const before = placesIn(dialog);
+    await setDate('startDate', ENOUGH);
+    await says('chosen');
+    expect(within(dialog).getByRole('button', { name: t('submitRequest') })).toBeTruthy();
+    expect(placesIn(dialog), 'with enough notice').toEqual(before);
+  }, 60_000);
+
+  it.each(WIDTHS)('%i: it is sent for the employee with the leave type that was chosen, and the server decides', async (width) => {
+    const dialog = await lateForm(width);
+    await act(async () => { within(dialog).getByRole('button', { name: 'Submit as Emergency Leave' }).click(); });
+    await waitFor(() => expect(server.push).toHaveBeenCalledWith(`${PAGE}?employee=${EMPLOYEE}&toast=Done`));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ employmentId: EMPLOYEE, leaveTypeId: 'annual', startDate: LATE, endDate: '2027-01-12' });
+  }, 60_000);
+
+  /** Beside the pictures below: the open form, as tall as it needs. */
+  it.each(WIDTHS)('%i: the picture', async (width) => {
+    await lateForm(width);
+    await page.viewport(width, 1400);
+    const name = `8c6b510b-request-${width}-en-notice`;
+    const image = await page.screenshot({ path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
+    console.info('REQUEST_ON_BEHALF_PREVIEW ' + JSON.stringify({ name, png: image.base64 }));
   }, 60_000);
 });
 

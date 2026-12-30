@@ -1,5 +1,5 @@
 'use client';
-/** ONE-TIME PROOF (8c6b510b): components/leave/upcoming-leave.tsx as it was on main. See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
+/** ONE-TIME PROOF (8c6b510b): components/leave/upcoming-leave.tsx as it was before this change (559b2b0e included). See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
 /**
  * r302 (board 6c9802c9) — Upcoming Leave: the employee's approved and pending leave from today onwards, soonest
  * first, with dates, days and status. The rows arrive already chosen and ordered by core/my-leave.ts

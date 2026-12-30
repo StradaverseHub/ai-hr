@@ -1,5 +1,5 @@
 'use client';
-/** ONE-TIME PROOF (8c6b510b): components/leave/my-leave-dashboard.tsx as it was on main. See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
+/** ONE-TIME PROOF (8c6b510b): components/leave/my-leave-dashboard.tsx as it was before this change (559b2b0e included). See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
 /**
  * r302 (board 6c9802c9) — My Leave: the leave balance dashboard.
  *

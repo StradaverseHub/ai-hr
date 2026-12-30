@@ -1,4 +1,4 @@
-/** ONE-TIME PROOF (8c6b510b): app/leave/page.tsx as it was on main. See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
+/** ONE-TIME PROOF (8c6b510b): app/leave/page.tsx as it was before this change (559b2b0e included). See test/leave-request-same-html-8c6b510b.test.ts; removed after its first green run. */
 // r397 — the page's reads, started together (app/leave/my-leave-data.ts documents each one and the graph).
 import { loadMyLeave } from '@/app/leave/my-leave-data';
 import Link from 'next/link';
@@ -308,6 +308,8 @@ export default async function LeavePage({
     offer: offerOf(lt.id),
     // df384f3d — what this type's Reason field asks, and which reasons it offers.
     reasonRule: lt.reasonRule,
+    // 559b2b0e — what an application with too little notice is submitted as, while HR's setting is on for this type.
+    shortNotice: lt.shortNotice,
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
   // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is
