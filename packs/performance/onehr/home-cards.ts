@@ -28,14 +28,15 @@ import { pmBands, type PMBand, type Policy, type WindowCell } from './model';
 import { assessmentWorkWindowOpen, reviewWorkspaceParts, type ReviewWorkPart } from './workspace-model';
 import { getOnehrReview, pendingOnehrFeedbackTaskMetadata } from './service';
 import { pendingPerformanceTasks, pendingPerformanceTasksFromStatement } from './tasks';
+import { stepDates, type HomePartDates } from './cycle-window-model';
+
+export { stepDates };
+export type { HomePartDates };
 
 export type HomeStepKey = 'kpi' | 'kpiSetting' | 'feedback360' | 'competency' | 'careerPlan' | 'teamReview' | 'calibration' | 'results';
 /** The strip's state words. `waiting` carries a count ("12 waiting"); `yourTurn` may (colleagues owed feedback). */
 export type HomeStepState = 'done' | 'yourTurn' | 'waiting' | 'locked' | 'inProgress' | 'released' | 'notRequired';
 export type HomeStep = { key: HomeStepKey; state: HomeStepState; count?: number };
-export type HomePartDates = { state: 'before' | 'open' | 'closed'; canAct: boolean; opensOn: string | null; closesOn: string | null;
-  /** Open past the dates for this person only (late pass or reopen); null = no end date. */
-  openUntil?: string | null; again?: boolean };
 export type HomeNextStep =
   | { kind: 'kpi' | 'kpiSetting' | 'competency' | 'careerPlan'; done: number; total: number; dueOn: string | null; href: string; remarkDue?: boolean }
   | { kind: 'feedback360'; colleagues: number; dueOn: string | null; href: string }
@@ -101,21 +102,6 @@ export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'
   // A reopen records only, it does not un-submit: a live one makes a done part theirs again.
   if (state === 'done' && dates.again && dates.canAct) return { key, state: 'yourTurn' };
   return { key, state: state === 'yourTurn' && !dates.canAct ? 'locked' : state };
-}
-
-/** A part's own dates (Malaysia days) and whether it is open: decided by `partState` alone. */
-export function stepDates(policy: Pick<Policy, 'windows'>, cell: WindowCell, now: Date, opening?: Opening): HomePartDates {
-  const w = policy.windows[cell];
-  const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null, ...opening }, now);
-  const dates = { opensOn: w?.opensAt ? klDate(w.opensAt) : null, closesOn: w?.closesAt ? klDate(w.closesAt) : null };
-  const again = opening?.reopenUntil !== undefined;
-  // Closed to everyone else but open to them: the card says until when, never why or by whom.
-  if (p.state === 'closed' && p.canAct) {
-    const ends = [opening?.reopenUntil, opening?.latePassUntil].filter((u): u is string => !!u && Date.parse(u) > now.getTime()).sort();
-    const until = opening?.reopenUntil === null ? null : ends.at(-1) ?? null;
-    return { ...dates, state: 'open', canAct: true, openUntil: until && klDate(until), again };
-  }
-  return { ...dates, state: p.state, canAct: p.canAct, ...(again ? { again } : {}) };
 }
 
 /** "N of M done": Done or Released, over every step required of this viewer. */
