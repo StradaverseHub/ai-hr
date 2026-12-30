@@ -71,6 +71,10 @@ describe('ADR-0080 rung 6: leave pack registration', () => {
       'leave_cancellation_step',
       'leave_approval_policy',
       'leave_approval_template',
+      // 86f2a191 (migration 11060) — the workflows as one ordered list. UPDATED, not loosened: three tables added.
+      'leave_approval_template_company',
+      'leave_approval_workflow_order',
+      'leave_workflow_use',
       'toil_policy',
       'toil_request_member',
       'toil_accrual',

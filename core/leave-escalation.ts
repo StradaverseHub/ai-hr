@@ -1,6 +1,6 @@
 /**
- * R51 722904dc/71b9143a — leave approval ESCALATION sweep. Finds pending leave requests whose lowest
- * pending approval step has sat unanswered past the company's configured number of WORKING days
+ * R51 722904dc/71b9143a — leave approval ESCALATION sweep. Finds pending leave requests whose open
+ * approval step has sat unanswered past the company's configured number of WORKING days
  * (company.escalation_enabled / escalate_after_days, migration 0287) and appends ONE
  * `leave-request.escalation-due` event per (group, step). The notification registry
  * (core/notifications.ts) projects that event into a bell notification for the configured target — the
@@ -17,6 +17,10 @@
  * submission decomposes into: one stuck approver ⇒ ONE alert, not two. Each step fires once EVER —
  * if the request advances and the NEXT step goes quiet, that new (group, step) gets its own single chase.
  *
+ * bf9cab9e — a level that asks everybody at once has several open steps. Each is chased on its own: every
+ * person's clock starts when the level opened, one person's answer neither stops nor restarts another's, and
+ * the alert goes to the next LEVEL, never to somebody asked in the same one.
+ *
  * Requests that resolve to a SINGLE-APPROVER chain generate no leave_approval_step rows
  * (generateApprovalSteps returns early), so they produce no candidates here — per the approved decision,
  * escalation is not offered for single-approver requests in this release (the sole approver is very often
@@ -29,7 +33,7 @@
  * Delegation is deliberately NOT special-cased: escalation triggers on nobody having decided. If a
  * stand-in decides the step in time, the step is no longer pending and nothing fires.
  */
-import { and, eq, gt, isNotNull, lt, asc } from 'drizzle-orm';
+import { and, eq, isNotNull, asc } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
@@ -44,6 +48,7 @@ import {
 } from '../db/schema';
 import { leaveWorkingDaysCounterTx, todayInKualaLumpur } from './leave';
 import { holidayDatesFor } from './holidays';
+import { leaveStepLevels } from '../lib/leave-open-steps';
 
 /** The ONE place to change when a per-company timezone lands. leave_request.created_at and
  *  leave_approval_step.decided_at are timestamptz while all day-counting is ISO-date maths; at UTC+8 a
@@ -56,6 +61,9 @@ export const HR_LOCAL_TZ = 'Asia/Kuala_Lumpur';
 export function localDate(ts: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: HR_LOCAL_TZ }).format(ts);
 }
+
+/** A step's stored alternates (NULL, or the jsonb list the submission wrote). */
+const storedApprovers = (alternates: unknown): unknown[] => (Array.isArray(alternates) ? alternates : []);
 
 /** Pure ISO date + days (UTC string maths — no TZ drift, mirrors employment-review's subtractDays). */
 export function addDaysIso(isoDate: string, days: number): string {
@@ -100,7 +108,7 @@ export async function sweepLeaveApprovalEscalations(
 ): Promise<EscalationSweepResult> {
   const today = opts.today ?? todayInKualaLumpur();
   return withTenant(ctx, async (tx) => {
-    // Pending requests in escalation-enabled companies, each joined to its LOWEST pending step.
+    // Pending requests in escalation-enabled companies, once for each of their OPEN steps (migration 10920).
     const candidates = await tx
       .select({
         requestId: leaveRequest.id,
@@ -115,21 +123,14 @@ export async function sweepLeaveApprovalEscalations(
         escalationTarget: company.escalationTarget,
         escalationTargetRole: company.escalationTargetRole,
         escalationUpdatedAt: company.escalationUpdatedAt,
-        stepIndex: leaveApprovalStep.stepIndex,
-        stepKind: leaveApprovalStep.approverKind,
+        stepIndex: sql<number>`open_step.step_index`,
+        stepKind: sql<string>`open_step.approver_kind`,
       })
       .from(leaveRequest)
       .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
       .innerJoin(company, eq(company.id, employment.companyId))
       .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
-      .innerJoin(
-        leaveApprovalStep,
-        and(
-          eq(leaveApprovalStep.leaveRequestId, leaveRequest.id),
-          eq(leaveApprovalStep.status, 'pending'),
-          sql`${leaveApprovalStep.stepIndex} = (select min(s2.step_index) from leave_approval_step s2 where s2.leave_request_id = ${leaveRequest.id} and s2.status = 'pending')`,
-        ),
-      )
+      .innerJoin(sql`lateral app.leave_open_steps(${leaveRequest.id}) as open_step`, sql`true`)
       .where(
         and(
           eq(leaveRequest.status, 'pending'),
@@ -137,7 +138,7 @@ export async function sweepLeaveApprovalEscalations(
           isNotNull(company.escalateAfterDays),
         ),
       )
-      .orderBy(asc(leaveRequest.createdAt));
+      .orderBy(asc(leaveRequest.createdAt), asc(leaveRequest.id), sql`open_step.step_index`);
 
     // Dated rotation calendars differ between employees in the same company.
     // Resolve once per requester; holidays remain scoped to that requester.
@@ -160,18 +161,35 @@ export async function sweepLeaveApprovalEscalations(
         continue;
       }
 
-      // Clock start = latest of (previous step decision | submission) and the newest per-date decision.
-      // Raw sql`max(...)` aggregates are NOT column-mapped by drizzle — they come back as strings.
-      const [prevStep] = await tx
-        .select({ decidedAt: sql<Date | string | null>`max(${leaveApprovalStep.decidedAt})` })
+      // The request's levels as they stand; the late step's own one, what was decided before it, and who comes next.
+      const levels = leaveStepLevels(await tx
+        .select({
+          stepIndex: leaveApprovalStep.stepIndex,
+          status: leaveApprovalStep.status,
+          levelIndex: leaveApprovalStep.levelIndex,
+          openTogether: leaveApprovalStep.openTogether,
+          decidedAt: leaveApprovalStep.decidedAt,
+          kind: leaveApprovalStep.approverKind,
+          // r293 phase 3 — snapshotted WITH the kind, for the same reason the kind is snapshotted: a
+          // fixed next level routes to a person, and the chase must reach whoever the REQUEST was
+          // routed to, not whoever the template names by the time the notification is dispatched.
+          employmentId: leaveApprovalStep.approverEmploymentId,
+          // r293 phase 4 — and its alternates, so an any-one level is chased to everyone who can clear
+          // it. Chasing only the primary would leave the person who CAN act unaware the step is stuck.
+          alternates: leaveApprovalStep.approverAlternates,
+        })
         .from(leaveApprovalStep)
-        .where(and(eq(leaveApprovalStep.leaveRequestId, r.requestId), lt(leaveApprovalStep.stepIndex, r.stepIndex)));
+        .where(eq(leaveApprovalStep.leaveRequestId, r.requestId)));
+      const late = levels.findIndex((level) => level.some((step) => step.stepIndex === r.stepIndex));
+
+      // Clock start = latest of (decision of an earlier level | submission) and the newest per-date decision.
+      // Raw sql`max(...)` aggregates are NOT column-mapped by drizzle — they come back as strings.
       const [perDate] = await tx
         .select({ decidedAt: sql<Date | string | null>`max(${leaveRequestDate.decidedAt})` })
         .from(leaveRequestDate)
         .where(eq(leaveRequestDate.leaveRequestId, r.requestId));
       let clockStart = r.createdAt;
-      for (const t of [prevStep?.decidedAt, perDate?.decidedAt]) {
+      for (const t of [...levels.slice(0, late).flat().map((step) => step.decidedAt), perDate?.decidedAt]) {
         if (t == null) continue;
         const d = t instanceof Date ? t : new Date(t);
         if (d.getTime() > clockStart.getTime()) clockStart = d;
@@ -215,27 +233,16 @@ export async function sweepLeaveApprovalEscalations(
 
       // WHO to notify is snapshotted here (targetKind); WHETHER to notify is re-decided fresh at
       // dispatch time by the registry resolver (the step may have been decided since).
-      const [next] = await tx
-        .select({
-          kind: leaveApprovalStep.approverKind,
-          // r293 phase 3 — snapshotted WITH the kind, for the same reason the kind is snapshotted: a
-          // fixed next level routes to a person, and the chase must reach whoever the REQUEST was
-          // routed to, not whoever the template names by the time the notification is dispatched.
-          employmentId: leaveApprovalStep.approverEmploymentId,
-          // r293 phase 4 — and its alternates, so an any-one level is chased to everyone who can clear
-          // it. Chasing only the primary would leave the person who CAN act unaware the step is stuck.
-          alternates: leaveApprovalStep.approverAlternates,
-        })
-        .from(leaveApprovalStep)
-        .where(and(eq(leaveApprovalStep.leaveRequestId, r.requestId), gt(leaveApprovalStep.stepIndex, r.stepIndex)))
-        .orderBy(asc(leaveApprovalStep.stepIndex))
-        .limit(1);
+      // bf9cab9e — a next level that asks everybody at once is told as a whole: its other people travel as alternates do.
+      const [next, ...nextToo] = levels[late + 1] ?? [];
+      const nextOthers = [...storedApprovers(next?.alternates), ...nextToo.flatMap((step) =>
+        [step.employmentId ? { kind: step.kind, employmentId: step.employmentId } : step.kind, ...storedApprovers(step.alternates)])];
       const nextKind = next?.kind ?? null;
       const targetKind =
         r.escalationTarget === 'specific_role' ? (r.escalationTargetRole ?? null) : nextKind;
       // Only a NEXT-LEVEL target can carry a person; a configured role never does.
       const targetEmploymentId = r.escalationTarget === 'specific_role' ? null : (next?.employmentId ?? null);
-      const targetAlternates = r.escalationTarget === 'specific_role' ? null : (next?.alternates ?? null);
+      const targetAlternates = r.escalationTarget === 'specific_role' ? null : (nextOthers.length ? nextOthers : null);
 
       await appendEvent(tx, {
         tenantId: ctx.tenantId,

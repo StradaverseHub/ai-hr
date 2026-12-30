@@ -427,7 +427,7 @@ describe('d8f83691 — moving to priority rules changes nobody\'s approver', () 
 // ─────────────────────────────── a leave type with its own workflow ───────────────────────────────
 
 describe('ba72bef2 — the page says which assignments a leave type\'s own workflow replaces', () => {
-  it('marks those assignments Not used, names the leave types on the workflow, and offers it no Make inactive or Delete', async () => {
+  it('marks those assignments Not used, names the leave types on the workflow, and offers it no Archive or Delete', async () => {
     const standard = await template('Fictional Superior then HR', [level('direct_manager'), level('hr_admin')]);
     const own = await template('Fictional Own Workflow', [level('hr_manager')]);
     await assignApprovalTemplate(admin, { templateId: standard, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId, sick] });
@@ -447,7 +447,7 @@ describe('ba72bef2 — the page says which assignments a leave type\'s own workf
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, study));
     const after = await marked();
     expect(after, 'the assignment stays listed and stored, marked').toMatchObject({ marked: [b.annualLeaveTypeId], all: 3 });
-    expect(after.page.text).toContain('Chosen by Annual Leave, Fictional Study Leave (inactive). Choose another workflow for them before making this one inactive or deleting it.');
+    expect(after.page.text).toContain('Chosen by Annual Leave, Fictional Study Leave (inactive). Choose another workflow for them before archiving or deleting it.');
     await expect(setApprovalTemplateActive(admin, own, false)).rejects.toThrow();
 
     // A workflow that is unavailable all the same (made so by another path) is not followed, so the assignment decides again.

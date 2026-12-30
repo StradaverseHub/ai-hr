@@ -175,8 +175,20 @@ export type ApprovalLevel = ApprovalApprover & {
    */
   sequentialSources?: true;
   /** fda51b37 — "Everyone Needs to Approve" (called All Approvers until bf9cab9e): every approver approves, one after
-   *  another in the listed order. Absent = any one approver of each source. Only ever beside `sequentialSources` (owner decision D1: no "all, in any order"). */
+   *  another in the listed order unless `askTogether` says otherwise. Absent = any one approver of each source. Only ever
+   *  beside `sequentialSources`. */
   mode?: 'all_required';
+  /**
+   * bf9cab9e — "Everyone Needs to Approve" with "Sequential Approval" NOT ticked: every approver is asked at the same time
+   * and they may answer in any order. Only ever beside `mode`.
+   *
+   * ⚠️ IT IS THE UNTICKED BOX THAT IS STORED, beside `sequentialSources`. Until this flag existed Leave always asked one
+   * person after another, so a workflow saved before it has no flag, reads as ticked and stays as it was until somebody
+   * unticks the box and saves (decision D4). And a release that does not know the flag reads the rest of the level, which
+   * says one after another: it asks everybody too, only in turn. Without `sequentialSources` it would have let any one of
+   * them approve alone.
+   */
+  askTogether?: true;
 };
 
 /** Every approver who may clear a level, primary first. One entry unless the level is any-one. */
@@ -184,6 +196,11 @@ export function approversOf(level: ApprovalLevel): ApprovalApprover[] {
   const primary: ApprovalApprover = { kind: level.kind, employmentId: level.employmentId };
   if (level.source !== undefined) primary.source = level.source;
   return [primary, ...level.alternates];
+}
+
+/** bf9cab9e — true when every approver of this level is asked at the same time. */
+export function isAskedTogether(level: ApprovalLevel): boolean {
+  return level.askTogether === true;
 }
 
 /** True when any ONE of several approvers is enough for this level. */
@@ -220,7 +237,8 @@ export const MAX_APPROVAL_STEPS = 20;
  *
  *   Any One Approver, Sequential off  → the level itself: one step any one of its approvers clears (unchanged)
  *   Any One Approver, Sequential on   → one step per source, in order; any one person of that source clears it
- *   Everyone Needs to Approve         → one step per approver, in the listed order (always stored with Sequential on)
+ *   Everyone Needs to Approve         → one step per approver, in the listed order. With Sequential on they are asked one
+ *                                       after another; off, all at once (bf9cab9e): `placeApprovalSteps` says which
  *
  * Each result is a plain level (no flags, no source numbers), so the drop rules, the step rows, escalation, the
  * decision gate and per-date approval all work on it exactly as they do on a level an administrator wrote by hand.
@@ -238,6 +256,13 @@ export function expandApprovalChain(levels: readonly ApprovalLevel[]): ApprovalL
   return levels.flatMap(expandLevelToSteps);
 }
 
+/** bf9cab9e — for each step of `expandApprovalChain`, in the same order: the level it belongs to, counted from 0, and
+ *  whether that level asks everybody at once. What a submitted request stores beside each step. */
+export type ApprovalStepPlace = { levelIndex: number; openTogether: boolean };
+export function placeApprovalSteps(levels: readonly ApprovalLevel[]): ApprovalStepPlace[] {
+  return levels.flatMap((level, levelIndex) => expandLevelToSteps(level).map(() => ({ levelIndex, openTogether: isAskedTogether(level) })));
+}
+
 /**
  * Read a stored `levels` jsonb (or a posted form value) into levels the engine can route on.
  *
@@ -248,7 +273,7 @@ export function expandApprovalChain(levels: readonly ApprovalLevel[]): ApprovalL
  * employment id has it cleared — the id would be unreachable and a later reader might believe it.
  *
  * fda51b37 — `sequentialSources`, `mode` and the source numbers are read only from a level that has two or more sources
- * once cleaned; any other level comes back exactly as it did before they existed.
+ * once cleaned; any other level comes back exactly as it did before they existed. bf9cab9e — `askTogether` only beside `mode`.
  */
 export function sanitizeApprovalLevels(raw: unknown): ApprovalLevel[] {
   if (!Array.isArray(raw)) return [];
@@ -306,11 +331,12 @@ function withSequentialSources(entry: object, level: ApprovalLevel): ApprovalLev
   });
   if (sources.size < 2) return level;
   const [first, ...others] = [...sources.values()].flatMap((group, i) => group.map((a) => ({ ...a, source: i + 1 })));
+  const { mode, askTogether } = entry as { mode?: unknown; askTogether?: unknown };
   return {
     ...first,
     alternates: others,
     sequentialSources: true,
-    ...((entry as { mode?: unknown }).mode === 'all_required' ? { mode: 'all_required' as const } : {}),
+    ...(mode === 'all_required' ? { mode: 'all_required' as const, ...(askTogether === true ? { askTogether: true as const } : {}) } : {}),
   };
 }
 
@@ -323,7 +349,7 @@ function withSequentialSources(entry: object, level: ApprovalLevel): ApprovalLev
  *     order to run by, so the flag would be dropped and any one of those people could approve alone. The screen numbers
  *     every person of a single Selected Employees source (level-draft.ts), so it never posts this.
  *   - `approver_dropped`: an approver is repeated, unknown or names nobody.
- *   - `unknown_mode`: a mode this version does not know (for example "all, in any order").
+ *   - `unknown_mode`: a mode this version does not know, or everybody asked at once where not everybody has to approve.
  * bf9cab9e — and for any level at all:
  *   - `superior_repeated`: the same superior level twice in one approval level. It is one person, so the second would be
  *     dropped without a word.
@@ -331,13 +357,15 @@ function withSequentialSources(entry: object, level: ApprovalLevel): ApprovalLev
 export type ApprovalLevelProblem = 'all_needs_sources' | 'approver_dropped' | 'unknown_mode' | 'superior_repeated';
 export function approvalLevelProblem(posted: unknown): ApprovalLevelProblem | null {
   if (!posted || typeof posted !== 'object') return null;
-  const { mode, sequentialSources, alternates } = posted as { mode?: unknown; sequentialSources?: unknown; alternates?: unknown };
+  const { mode, sequentialSources, askTogether, alternates } = posted as { mode?: unknown; sequentialSources?: unknown; askTogether?: unknown; alternates?: unknown };
   const superiors = [posted, ...(Array.isArray(alternates) ? alternates : [])]
     .map((entry) => (typeof entry === 'string' ? entry : (entry as { kind?: unknown } | null)?.kind))
     .filter((kind): kind is string => typeof kind === 'string' && superiorDepthOf(kind) !== null);
   if (new Set(superiors).size !== superiors.length) return 'superior_repeated';
-  if (mode == null && sequentialSources !== true) return null;
+  const together = askTogether != null && askTogether !== false;
+  if (mode == null && sequentialSources !== true && !together) return null;
   if (mode != null && mode !== 'all_required') return 'unknown_mode';
+  if (together && (askTogether !== true || mode !== 'all_required')) return 'unknown_mode';
   const [level] = sanitizeApprovalLevels([posted]);
   if (!level) return null;
   const kept = approversOf(level).length;
@@ -378,6 +406,7 @@ export function serializeApprovalLevels(levels: readonly ApprovalLevel[]): unkno
         alternates: l.alternates.map((a) => (a.employmentId ? { kind: a.kind, employmentId: a.employmentId, source: a.source } : { kind: a.kind, source: a.source })),
         sequentialSources: true,
         ...(l.mode ? { mode: l.mode } : {}),
+        ...(l.askTogether ? { askTogether: true } : {}),
       };
     }
     // Still a bare STRING for the plain, single, relationship-resolved level — which is every level in
@@ -401,9 +430,9 @@ export function levelKey(level: ApprovalLevel): string {
   // core/leave-approval-consolidation.ts reuse one template for the other.
   const approvers = approversOf(level);
   if (!level.sequentialSources) return approvers.map(approverKey).join('|');
-  // fda51b37 — "any one of these", "one of each, in order" and "every one, in order" can list the same approvers, so
-  // the flags and the source numbers are part of the identity too.
-  return `${level.mode === 'all_required' ? 'all' : 'each'}-in-order[${approvers.map((a) => `${a.source}:${approverKey(a)}`).join('|')}]`;
+  // fda51b37 — "any one of these", "one of each, in order", "every one, in order" and (bf9cab9e) "every one, at once" can
+  // list the same approvers, so the flags and the source numbers are part of the identity too.
+  return `${isAskedTogether(level) ? 'all-at-once' : level.mode === 'all_required' ? 'all-in-order' : 'each-in-order'}[${approvers.map((a) => `${a.source}:${approverKey(a)}`).join('|')}]`;
 }
 
 /** fda51b37 — a whole chain's identity. The separator between LEVELS must differ from the one between a level's

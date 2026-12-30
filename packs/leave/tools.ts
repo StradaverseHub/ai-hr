@@ -477,6 +477,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
+ {reason:'The approver\'s own step in a level that asks everybody at once (board bf9cab9e), for the phone\'s task screen, which '
+  +'sends it back with the decision. It says which step number is the caller\'s and nothing else; no Leave tool needs it.',
+  names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
   names:['currentLeaveApproversSql','leaveStepApproversSql']},
  {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
@@ -492,15 +495,16 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
- {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '
+ {reason:'Leave Management\'s Leave History and Adjustment History tabs (boards a8ccc5ab and acb42d8f): the reads run inside the '
   +'Leave Inquiry snapshot the page already holds, for the one employee that snapshot admitted, so no tool call can run them on '
   +'their own; the pure helpers (the counting and reconciliation rules, the derived history status, the reference format) work over '
   +'values their caller already holds. countedDateWeightsForSpans is the leave owner\'s day-weight rule exposed read-only for '
   +'that read (schedule and holidays resolved once). A contract for any of them is the owner\'s decision, not the build\'s. '
-  +'Classified by the a8ccc5ab build (18 December 2026).',
+  +'Classified by the a8ccc5ab build (18 December 2026) and the acb42d8f build (29 December 2026: the years with leave, and the '
+  +'balance behind one open application).',
   names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
-   'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
-   'summariseLeaveTaken']},
+   'leaveManagementAdjustmentsTx','leaveManagementApplicationBalanceTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx',
+   'leaveManagementLeaveYearsTx','leaveManagementTakenTx','reconcileLeaveTaken','summariseLeaveTaken']},
  {reason:'The two reads behind Generate Entitlement\'s Recent Generation Records: a page of past runs (board ae9af453), and View '
   +'Results, one run\'s stored log with the not-granted employees only (board 9e2b2778 revision 2). Their siblings '
   +'(listLeaveGenerationRuns, leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s '

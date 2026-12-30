@@ -22,7 +22,8 @@ import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitl
 import { EntitlementOverview } from './entitlement-overview';
 import { EntitlementDetails } from './entitlement-details';
 import { readReportTabTx, type ReportTabData } from './tab-data';
-import { AdjustmentsTab, HistoryTab, PeriodBar, TakenTab } from './report-tabs';
+import { HistoryTab } from './history-tab';
+import { AdjustmentsTab, PeriodBar } from './report-tabs';
 import { parseReportingPeriod, reportingPeriodParams } from '@/lib/reporting-period';
 import { EntitlementDrawer, type DrawerFigure } from './entitlement-drawer';
 import { formatDays } from '@/lib/day-format';
@@ -33,18 +34,16 @@ import { applicableOverview, groupOverviewRows } from '@/lib/leave-entitlement-o
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
 const ROUTE = '/admin/leave-config/leave-management';
-const TABS = ['entitlement', 'taken', 'history', 'adjustments'] as const;
+const TABS = ['entitlement', 'history', 'adjustments'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   entitlement: 'tabEntitlement',
-  taken: 'tabTaken',
   history: 'tabHistory',
   adjustments: 'tabAdjustments',
 };
 /** a8ccc5ab — the short line under the tab strip saying what the open tab answers (the reporter's wording). */
 const TAB_DESCRIPTION: Record<Tab, string> = {
   entitlement: 'tabDescEntitlement',
-  taken: 'tabDescTaken',
   history: 'tabDescHistory',
   adjustments: 'tabDescAdjustments',
 };
@@ -52,8 +51,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 /**
  * 73772a36 — LEAVE > HR > LEAVE MANAGEMENT (revision 3 moved it out of the Settings cards). The employee workspace: the shared employee panel on the left,
- * the selected employee's header, and four tabs (Leave Entitlement, Leave Taken, Leave History, Adjustment
- * History). Only those: no Settings cards and no other setting appear here (plan rev 2).
+ * the selected employee's header, and three tabs (Leave Entitlement, Leave History, Adjustment History). Only those: no Settings cards and no other setting appear here (plan rev 2).
  *
  * WHO AND WHAT. The same people and the same employees as Employee Leave Inquiry: `scopedAdmin` (HR administrators,
  * for the companies they administer) and ONE `leaveInquirySnapshot` (read-only, repeatable read) that admits the
@@ -67,11 +65,13 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * person the moment another is chosen.
  *
  * Leave Entitlement is the overview (faec69d3, ./overview-data.ts, read in the same snapshot, only when that tab is
- * open). a8ccc5ab built the other three (./tab-data.ts, ./report-tabs.tsx), each read in the same snapshot and only
- * when it is open: Leave Taken (actual leave and its deductions in a period), Leave History (every application and
- * what happened to it) and Adjustment History (manual balance changes by effective date). They share one reporting
- * period (`?period=`, `?from=`, `?to=`, lib/reporting-period.ts), kept when moving between those three tabs; Leave
- * Entitlement keeps its own Leave Year selector.
+ * open). a8ccc5ab built the others (./tab-data.ts), each read in the same snapshot and only when it is open.
+ *
+ * acb42d8f: Leave History (./history-data.ts, ./history-tab.tsx) is the one place for an employee's leave: what was applied
+ * for, what was approved and what was really taken, by calendar year (`?year=`) and leave type. The Leave Taken tab is gone;
+ * its old links (`?tab=taken`) open Leave History for the year of their period. Adjustment History (./report-tabs.tsx) lists
+ * manual balance changes in a reporting period (`?period=`, `?from=`, `?to=`, lib/reporting-period.ts). Each tab's choice
+ * rides along when moving between the tabs, as Leave Entitlement's Leave Year does.
  */
 export default async function LeaveManagementPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { s: session, scopeIds } = await scopedAdmin();
@@ -85,7 +85,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   const locale = await getLocale();
   const sp = await searchParams;
   const today = todayInKualaLumpur();
-  const tab: Tab = (TABS as readonly string[]).includes(typeof sp.tab === 'string' ? sp.tab : '') ? (sp.tab as Tab) : 'entitlement';
+  // acb42d8f — a link to the former Leave Taken tab opens Leave History, never the first tab by accident.
+  const tab: Tab = sp.tab === 'taken' ? 'history' : (TABS as readonly string[]).includes(typeof sp.tab === 'string' ? sp.tab : '') ? (sp.tab as Tab) : 'entitlement';
 
   let picker: LeaveInquiryPickerPage;
   let profile: LeaveManagementHeader | null;
@@ -107,7 +108,7 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
       const profile = scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null;
       const every = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
       // 639fc85c — the employee's own leave types only, decided here once: the table, its search and filters, the drawer, its
-      // picker and Previous and Next all read this list. Never inside the reader, which the Leave Taken tab needs whole.
+      // picker and Previous and Next all read this list. Never inside the reader, which counts the leave types it leaves out.
       const own = every && applicableOverview(every.rows);
       const overview = every && own ? { ...every, rows: own.rows } : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
@@ -141,21 +142,24 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     const value = sp[key];
     if (typeof value === 'string' && value) pickerParams.set(key, value);
   }
-  // a8ccc5ab — the report tabs share one period: a valid one rides along when moving between them.
+  // a8ccc5ab — Adjustment History's period, when it is a valid one, and (acb42d8f) Leave History's year.
   const periodRead = parseReportingPeriod({ period: sp.period, from: sp.from, to: sp.to }, today);
-  const periodKeep = periodRead.ok ? reportingPeriodParams(periodRead.period) : {};
+  const periodKeep: Record<string, string> = tab === 'history' || !periodRead.ok ? {} : reportingPeriodParams(periodRead.period);
+  const historyYear = report?.kind === 'history' ? (report.year === report.currentYear ? undefined : String(report.year)) : typeof sp.year === 'string' ? sp.year : undefined;
   const hrefFor = (next: Tab) => {
     const qs = new URLSearchParams(pickerParams);
     if (profile) qs.set('emp', profile.employmentId);
     qs.set('tab', next);
     if (rawYear) qs.set('leaveYear', rawYear);
-    if (next !== 'entitlement') for (const [k, v] of Object.entries(periodKeep)) qs.set(k, v);
+    if (historyYear) qs.set('year', historyYear);
+    for (const [k, v] of Object.entries(next === 'adjustments' ? periodKeep : {})) qs.set(k, v);
     return `${ROUTE}?${qs.toString()}`;
   };
   /** The report tabs' address before their own period and filters: the panel's search, the employee and the tab. */
   const reportBase = { route: ROUTE, params: { ...Object.fromEntries(pickerParams), ...(profile ? { emp: profile.employmentId } : {}), tab } };
-  /** The report tab's view, for the switch guard: a change of period, filter or page is a new view. */
-  const reportView = report ? `${tab}|${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (k === 'emp' || k === 'tab' || k.startsWith('picker') ? [] : (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => [k, x])))).toString()}` : tab;
+  /** Adjustment History's view, for the switch guard: a change of period or filter is a new view. Leave History stays one view:
+   *  its filters and the page keep their place while the next list is on its way, and so does the open panel. */
+  const reportView = report && tab !== 'history' ? `${tab}|${new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (k === 'emp' || k === 'tab' || k.startsWith('picker') ? [] : (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => [k, x])))).toString()}` : tab;
   /** What a change of leave year keeps: the employee, the tab and the panel's search. */
   const yearHidden: Record<string, string> = Object.fromEntries(pickerParams);
   if (profile) yearHidden.emp = profile.employmentId;
@@ -303,10 +307,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
                   )
                 ) : report?.kind === 'refused' ? (
                   <PeriodBar base={reportBase} keep={{}} period={null} refused={report.result} />
-                ) : report?.kind === 'taken' ? (
-                  <TakenTab data={report} base={reportBase} />
                 ) : report?.kind === 'history' ? (
-                  <HistoryTab data={report} base={reportBase} />
+                  <HistoryTab data={report} base={reportBase} employee={{ name: profile.name, code: profile.employeeCode }} />
                 ) : report?.kind === 'adjustments' ? (
                   <AdjustmentsTab data={report} base={reportBase} />
                 ) : null}

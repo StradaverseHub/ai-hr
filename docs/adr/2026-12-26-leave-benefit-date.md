@@ -72,6 +72,8 @@ The grade itself is not wrong in these cases, and neither is its start date. Wha
   outlives the catalogue. The tenant key cascades.
 - Read cost: one statement per batch, and one more match of the rules when the batch holds a live row, whatever its size
   (`test/leave-benefit-date-10700-timing.test.ts`). The profile page reads one indexed row; the grade periods moved to View history.
+  (Since [revision 2 of the record on any date](2026-12-28-leave-benefit-date-any-date.md), 29 December 2026, the page also reads since
+  when the employee is in their Job Grade, and the card no longer starts with a date.)
 
 ## Stage 2: a date still to come
 

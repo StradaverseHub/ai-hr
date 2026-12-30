@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../app/admin/personnel/new/actions', () => ({
   createDraftAction: vi.fn(), saveDraftAction: vi.fn(), checkEmployeeCodeAction: vi.fn(), discardDraftAction: vi.fn(),
   createEmployeeAction: vi.fn(), uploadDraftPhotoAction: vi.fn(), removeDraftPhotoAction: vi.fn(),
+  suggestWorkEmailAction: vi.fn(),
 }));
 /** Group structure as the browser asks for it: every answer waits until the test lets it through. */
 const group = vi.hoisted(() => ({ waiting: [] as { asOf?: string; answer: (data: unknown) => void; fail: () => void }[] }));

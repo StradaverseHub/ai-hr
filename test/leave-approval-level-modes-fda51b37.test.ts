@@ -4,7 +4,8 @@
  * What a level means has one owner (lib/leave-approval-kinds.ts) and the screen's working copy has another
  * (approval-chains/level-draft.ts). Pinned here: which flags survive a parse, the consecutive steps each combination
  * compiles to, which steps are skipped when somebody is missing, that no two different chains share a key, and that a
- * card opened from a stored template and left alone gives back exactly what was stored.
+ * card opened from a stored template and left alone gives back exactly what was stored. Asking everyone at once
+ * (bf9cab9e stage 2) is test/leave-approval-together-bf9cab9e.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { applyChainDropRules, requiresApprovalSteps } from '../core/leave';
@@ -181,15 +182,15 @@ describe('fda51b37 — the level cards\' working copy', () => {
     expect(saved(card())).toEqual([{ kind: 'direct_manager', employmentId: null, alternates: [person(A), person(B)] }]);
     expect(saved(card({ sequential: true }))).toEqual([sequential]);
     expect(saved(card({ sequential: true, mode: 'all_required' }))).toEqual([everyone]);
-    // All Approvers with the tick box off does not exist for leave: two sources always run in order.
-    expect(saved(card({ sequential: false, mode: 'all_required' }))).toEqual([everyone]);
+    // bf9cab9e stage 2: with the tick box off everyone is asked at once, and it is the unticked box that is stored.
+    expect(saved(card({ sequential: false, mode: 'all_required' }))).toEqual([{ ...everyone, askTogether: true }]);
   });
-  it('offers the tick box at two sources, and All Approvers holds it on', () => {
+  it('offers the tick box at two sources, with either mode, and leaves it to HR', () => {
     const single = card({ sources: [source('a', 'direct_manager')], sequential: true, mode: 'all_required' });
     expect([offersSequential(single), isSequential(single)]).toEqual([false, false]);
     expect(saved(single)).toEqual(['direct_manager']);
     expect([offersSequential(card()), isSequential(card())]).toEqual([true, false]);
-    expect(isSequential(card({ mode: 'all_required' }))).toBe(true);
+    expect([offersSequential(card({ mode: 'all_required' })), isSequential(card({ mode: 'all_required' })), isSequential(card({ mode: 'all_required', sequential: true }))]).toEqual([true, false, true]);
   });
   it('names what stops a save, on the source it belongs to', () => {
     expect(levelIssue(card())).toBeNull();
@@ -200,12 +201,12 @@ describe('fda51b37 — the level cards\' working copy', () => {
     expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A])] }))).toBeNull();
     expect(levelFromDraft(card({ sources: [source('b', 'specific_employee')] }))).toBeNull();
   });
-  it('counts the steps a request would carry only when a level runs in order', () => {
+  it('counts the steps a request would carry when a level runs in order or everyone must approve', () => {
     const people = Array.from({ length: 21 }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, '0')}`);
     const many = card({ sources: [source('a', 'hr_admin'), source('b', 'specific_employee', people)] });
     expect(tooManySteps([many])).toBeNull();
     expect(tooManySteps([{ ...many, sequential: true }])).toBeNull();
-    expect(tooManySteps([{ ...many, mode: 'all_required' }])).toBe(22);
+    for (const sequential of [true, false]) expect(tooManySteps([{ ...many, mode: 'all_required', sequential }])).toBe(22);
   });
   it('a new source starts on a kind the level does not use, and moving keeps every item', () => {
     expect(nextSourceKind(card())).toBe('hr_admin');
@@ -216,7 +217,7 @@ describe('fda51b37 — the level cards\' working copy', () => {
 });
 
 describe('fda51b37 — a level in one line', () => {
-  const words = { or: 'or', then: 'then', anyOne: 'Any One Approver', all: 'All Approvers', sequential: 'Sequential Approval' };
+  const words = { or: 'or', and: 'and', then: 'then', anyOne: 'Any One Approver', all: 'All Approvers', sequential: 'Sequential Approval', atOnce: 'all asked at once' };
   const kinds = {
     direct_manager: 'Direct Superior', manager_manager: 'Second-Level Direct Superior', third_level_manager: 'Third-Level Direct Superior',
     fourth_level_manager: 'Fourth-Level Direct Superior', fifth_level_manager: 'Fifth-Level Direct Superior', department_head: 'Department Head', business_unit_head: 'Business Unit Head',

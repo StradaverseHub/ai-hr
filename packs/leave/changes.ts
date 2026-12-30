@@ -158,30 +158,25 @@ type DecideInput={leaveRequestId:string;decision?:'approved'|'rejected';rejectRe
 type DecideRow={leaveRequestId:string;employmentId:string;companyId:string;status:string;requestVersion:string;stepVersions:unknown;stepId:string|null;
  leaveTypeName:string;startDate:string;endDate:string;days:string;durationType:string;decision:string};
 const DECIDE='leave.decide_request';
-/** The request, its current step and whether this caller decides it, in one statement: the Approvals task list's own
+/** The request, its first open step and whether this caller decides it, in one statement: the Approvals task list's own
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
  const subject=sql`decide_request.employment_id`,task=sql`'leave.application'::text`;
  const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decide_subject`,subject,sql`decide_owner.company_id`,task);
- const step=leaveStepDecisionSql(ctx,facts,subject,{kind:sql`decide_current.approver_kind`,approver:sql`decide_current.approver_employment_id`,
-  alternates:sql`decide_current.approver_alternates`},task);
+ const step=leaveStepDecisionSql(ctx,facts,subject,sql`app.leave_open_steps(decide_request.id)`,task);
  const rows=await tx.execute(sql`select decide_request.id::text as "leaveRequestId",decide_request.employment_id::text as "employmentId",
    decide_owner.company_id::text as "companyId",decide_request.status::text as status,decide_request.xmin::text as "requestVersion",
    (select jsonb_agg(jsonb_build_array(version_step.id,version_step.xmin::text) order by version_step.step_index,version_step.id)
      from public.leave_approval_step version_step where version_step.leave_request_id=decide_request.id) as "stepVersions",
-   decide_current.id::text as "stepId",decide_type.name as "leaveTypeName",to_char(decide_request.start_date,'YYYY-MM-DD') as "startDate",
+   (select open_step.id::text from app.leave_open_steps(decide_request.id) open_step order by open_step.step_index,open_step.id limit 1) as "stepId",decide_type.name as "leaveTypeName",to_char(decide_request.start_date,'YYYY-MM-DD') as "startDate",
    to_char(decide_request.end_date,'YYYY-MM-DD') as "endDate",decide_request.days::text as days,decide_request.duration_type as "durationType",
    case when decide_request.status<>'pending' then 'not_pending'
-    when decide_current.id is null and decide_chain.present then 'skip'
-    when decide_current.id is null then case when ${facts.canDecide} then 'allow' else 'refuse' end
+    when not decide_chain.present then case when ${facts.canDecide} then 'allow' else 'refuse' end
     else ${step} end as decision
   from public.leave_request decide_request
   join public.leave_type decide_type on decide_type.id=decide_request.leave_type_id and decide_type.tenant_id=decide_request.tenant_id
   cross join lateral (select subject_row.company_id from app.delegated_approval_subject(decide_request.employment_id,'leave','leave.application') subject_row) decide_owner
   cross join lateral (select exists(select 1 from public.leave_approval_step chain where chain.leave_request_id=decide_request.id) as present) decide_chain
-  left join lateral (select current_step.id,current_step.approver_kind,current_step.approver_employment_id,current_step.approver_alternates
-    from public.leave_approval_step current_step where current_step.leave_request_id=decide_request.id and current_step.status='pending'
-    order by current_step.step_index,current_step.id limit 1) decide_current on true
   cross join lateral ${lateral}
   where decide_request.id=${leaveRequestId}::uuid and decide_request.tenant_id=${ctx.tenantId}::uuid`);
  return rowsOf<DecideRow>(rows)[0];
@@ -210,12 +205,11 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
  async commit(tx:Tx,ctx:SessionContext,input:DecideInput){
   const decision=input.decision;
   if(decision!=='approved'&&decision!=='rejected')throw new ToolChangeRefusedError('decision_required');
-  const [current]=rowsOf<{stepId:string|null}>(await tx.execute(sql`select (select step.id::text from public.leave_approval_step step
-    where step.leave_request_id=request.id and step.status='pending' order by step.step_index,step.id limit 1) as "stepId"
-   from public.leave_request request where request.id=${input.leaveRequestId}::uuid and request.tenant_id=${ctx.tenantId}::uuid`));
+  const [current]=rowsOf(await tx.execute(sql`select 1 from public.leave_request request where request.id=${input.leaveRequestId}::uuid and request.tenant_id=${ctx.tenantId}::uuid`));
   if(!current)throw changed();
-  const selection={leaveRequestId:input.leaveRequestId,currentStepId:current.stepId,decision,rejectReason:decision==='rejected'?input.rejectReason?.trim()??null:null};
-  const prepared=await prepareReviewedLeaveDecisionTx(tx,ctx,selection);
+  // The review names the step this person's decision closes: in a level that asks everybody at once, theirs.
+  const asked={leaveRequestId:input.leaveRequestId,decision,rejectReason:decision==='rejected'?input.rejectReason?.trim()??null:null};
+  const prepared=await prepareReviewedLeaveDecisionTx(tx,ctx,asked),selection={...asked,currentStepId:prepared.currentStepId};
   // The confirming approver or delegate is the recorded decider, resolved as /approvals resolves it.
   const decider=await myDecidingEmploymentIdTx(tx,ctx);
   const reference=await decideReviewedLeaveTx(tx,ctx,selection,prepared.reviewedDigest,decider);

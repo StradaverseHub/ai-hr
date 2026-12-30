@@ -2,7 +2,9 @@
 
 > Amended 28 December 2026 by [the leave type's own approval workflow](2026-12-28-leave-type-approval-workflow.md) (board
 > ba72bef2): the section is called Approval and holds one field. The rules editor, "Test an employee" and the conversion card
-> described below are no longer on the screen.
+> described below are no longer on the screen. Amended 29 December 2026 by
+> [the ordered list of workflows](2026-12-29-leave-approval-workflow-order.md) (board 86f2a191): an account that uses the list
+> no longer reads these rules.
 
 Date: 14 December 2026. Status: built on branch `claude/leave-approval-rules-d2736b4c` (stacked on part 1,
 `claude/leave-approval-templates-d2736b4c`). Migration: `8990_leave_approval_rules`. Not installed. The approved plan on

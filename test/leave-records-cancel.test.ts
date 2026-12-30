@@ -345,7 +345,10 @@ describe('§4 i18n', () => {
     }
     // And the source really does narrow to those two before computing the key.
     expect(recordsPage).toContain("if (kind === 'direct_manager' || kind === 'hr_admin') return t(`filters.stage.${kind}`);");
-    expect(recordsPage.match(/currentStepKind/g), 'the stored kind is only ever asked for its name').toHaveLength(3);
+    // bf9cab9e: a level that asks everybody at once waits for several kinds, so the row names all of them.
+    expect(recordsPage.match(/openStepKinds/g), 'the stored kinds are only ever asked for their names').toHaveLength(2);
+    expect(recordsPage.match(/stageNames\(r\.openStepKinds\)/g)).toHaveLength(2);
+    expect(recordsPage).not.toContain('currentStepKind');
     for (const loc of LOCALES) {
       const words = JSON.parse(read(`messages/${loc}.json`)).leaveApproval;
       for (const kind of LEVEL_KINDS) expect(String(words[approverKindLabelKey(kind)!] ?? '').trim(), `${loc} ${kind}`).not.toBe('');

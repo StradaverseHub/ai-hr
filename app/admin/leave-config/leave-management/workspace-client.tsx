@@ -119,7 +119,7 @@ export function WorkspaceViewLink({
 
 export type WorkspaceTab = { key: string; label: string; href: string; viewKey: string };
 
-/** The four tabs. Links (each tab has its own address, so a tab survives a reload and a change of employee). */
+/** The tabs. Links (each tab has its own address, so a tab survives a reload and a change of employee). */
 export function WorkspaceTabs({ tabs, active, label }: { tabs: WorkspaceTab[]; active: string; label: string }) {
   return (
     <div role="tablist" aria-label={label} data-testid="leave-management-tabs" className="flex flex-wrap gap-1 border-b border-border">

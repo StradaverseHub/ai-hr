@@ -1277,5 +1277,15 @@
       "name": "reason",
       "reason": "Board f3d30999: mandatory reason for the audited delete (compensating withdrawal) of an information correction; it is audit provenance recorded on the withdrawal event, not an employee master fact (as InformationForm's informationCorrectionReason)."
     }
+  ],
+  "app/admin/personnel/[employmentId]/work-email-record-field.tsx": [
+    {
+      "tag": "input",
+      "context": "WorkEmailRecordField",
+      "hidden": true,
+      "occurrences": 1,
+      "nameExpression": "WORK_EMAIL_GENERATED_FIELD",
+      "reason": "Board 59c30760: says that the address in the Work email box beside it is the one Generate Email filled in. The server believes it only when the company's template and the name give that address, and it is kept on the audit event only; it is not a value of the employee."
+    }
   ]
 }

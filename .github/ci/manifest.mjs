@@ -6,6 +6,10 @@ import {V15_POSTGRES_PROFILE} from './postgres-evidence.mjs';
 export const CI_EXECUTION={workers:2,postgres:V15_POSTGRES_PROFILE,scheduling:DB_SCHEDULING};
 export const DB_BATCH_FILES=24;
 export const NODB_BATCH_FILES=256;
+/** Browser files per Vitest process. WebKit keeps the memory of every file it has drawn until its process ends: with 91 files in one
+ * process the 16 GB runner had under 1 GB left near the end (measured in 52621777550) and was lost twice (exit 137, gates
+ * 52613918687 and 52617693199). A new process starts with 11 GB free. Every file still runs, on each engine. */
+export const BROWSER_BATCH_FILES=32;
 /** Database files that run alone in their own unit. Every file stays mandatory.
  * - The two browser files start their own web server and browser: two full gates on 17-18 Nov 2026 lost the runner of
  *   the 24-file unit holding them (44011466586, 44065545160).

@@ -323,7 +323,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],['/admin/settings/organisation-names','admin',null],
  ['/admin/settings/people','admin',null],['/admin/settings/people-general','admin',null],['/admin/settings/profile-options','admin',null],['/admin/settings/profile-requests','admin',null],
  ['/admin/settings/profile-requests/rules','admin',null],['/admin/settings/system-labels','admin',null],
- ['/admin/settings/system-labels/profile-options','admin',null],['/admin/system-explorer','admin','system_explorer'],
+ ['/admin/settings/system-labels/profile-options','admin',null],['/admin/settings/work-email','admin',null],['/admin/system-explorer','admin','system_explorer'],
  ['/admin/system-settings/approval-delegation','admin',null],['/admin/system-testing','admin','system_testing'],
  ['/admin/system-testing/new','admin','system_testing'],['/admin/toil','admin',null],['/admin/users','admin',null],
  ['/admin/users/access','admin',null],['/admin/users/create','admin',null],

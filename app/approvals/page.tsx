@@ -411,6 +411,9 @@ export default async function ApprovalsPage({
     specific_employee: t('stageSelectedEmployee'),
   };
   const stageLabel = (kind: string | null) => stepNames[kind ?? 'direct_manager'] ?? t('stageHr');
+  /** Whose turn it is. A level that asks everybody at once names all who have not answered (bf9cab9e). */
+  const waitingLabel = (r: { currentStepKind: string | null; openStepKinds: string[] }) =>
+    r.openStepKinds.length > 1 ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(new Set(r.openStepKinds.map(stageLabel))) : stageLabel(r.currentStepKind);
   const rm = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 
   // Category panel (2dec6406) — ONE population per category, taken from the SAME in-memory lists the
@@ -683,8 +686,8 @@ export default async function ApprovalsPage({
                       )}
                       {r.stepCount > 0 && (
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          {stageLabel(r.currentStepKind)} ·{' '}
-                          {t('stepOfN', { n: (r.currentStepIndex ?? 0) + 1, total: r.stepCount })}
+                          {r.openLevel ? t('askedTogether', r.openLevel) : <>{stageLabel(r.currentStepKind)} ·{' '}
+                          {t('stepOfN', { n: (r.currentStepIndex ?? 0) + 1, total: r.stepCount })}</>}
                         </div>
                       )}
                     </LeaveTypeCell>
@@ -755,7 +758,7 @@ export default async function ApprovalsPage({
                       <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>
                     ) : !decidesLeave(r.id) ? (
                       // Waiting for somebody else: the viewer sees whose step it is, not buttons.
-                      <span className="flex justify-end text-xs text-muted-foreground">{stageLabel(r.currentStepKind)}</span>
+                      <span className="flex justify-end text-xs text-muted-foreground">{waitingLabel(r)}</span>
                     ) : (breakdowns.get(r.id)?.length ?? 0) > 0 ? (
                       // Partial Leave Approval — single-request model (ADR-0068): this request has per-date
                       // sub-rows → an explicit "Review dates" action (d6429eb4 renamed the LABEL only; the
@@ -851,8 +854,8 @@ export default async function ApprovalsPage({
                         </span>
                         {c.stepCount > 0 && (
                           <span>
-                            {stageLabel(c.currentStepKind)} ·{' '}
-                            {t('stepOfN', { n: (c.currentStepIndex ?? 0) + 1, total: c.stepCount })}
+                            {c.openLevel ? t('askedTogether', c.openLevel) : <>{stageLabel(c.currentStepKind)} ·{' '}
+                            {t('stepOfN', { n: (c.currentStepIndex ?? 0) + 1, total: c.stepCount })}</>}
                           </span>
                         )}
                       </div>
@@ -887,7 +890,7 @@ export default async function ApprovalsPage({
                     {/* The same rule as the leave table above: buttons for the person whose turn it is, the step's
                         name for everyone else. The service (decideLeaveCancellation) stays the authority. */}
                     {!decidesCancellation(c.id) ? (
-                      <span className="flex justify-end text-xs text-muted-foreground">{stageLabel(c.currentStepKind)}</span>
+                      <span className="flex justify-end text-xs text-muted-foreground">{waitingLabel(c)}</span>
                     ) : (
                       <DecideButtons action={decideLeaveCancellationAction} id={c.id} labels={decideLabels} nav={nav} />
                     )}

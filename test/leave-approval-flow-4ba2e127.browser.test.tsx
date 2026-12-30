@@ -205,7 +205,7 @@ describe('the pictures', () => {
     await print('no-type', section());
   });
   it.each([1280, 375])('the other cases at %i px', async (width) => {
-    for (const [name, answer] of [['hr-decides', EXAMPLES.hrDecides], ['skipped', EXAMPLES.skipped], ['any-one', EXAMPLES.anyOne], ['not-available', EXAMPLES.unavailable],
+    for (const [name, answer] of [['hr-decides', EXAMPLES.hrDecides], ['skipped', EXAMPLES.skipped], ['any-one', EXAMPLES.anyOne], ['everyone', EXAMPLES.everyone], ['not-available', EXAMPLES.unavailable],
       ['split-before-dates', EXAMPLES.datesNeeded], ['split', EXAMPLES.split], ['failed', null]] as const) {
       const emergency = name.startsWith('split');
       await openForm({ width, height: 700, type: emergency ? 'emergency' : 'annual', action: answering({ annual: answer, emergency: answer }) });

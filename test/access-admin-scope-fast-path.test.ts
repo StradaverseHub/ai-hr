@@ -351,8 +351,13 @@ describe('administration-scope fast path (9660)',()=>{
   }
   // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row
   // (app.can_admin_perfcomp_for, a SQL function calling them, inlines as before).
-  const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
-   where app.is_admin_for(c.id) or app.can_admin_payroll_for(c.id) or app.has_role_for('manager',c.id) or app.can_admin_perfcomp_for(c.id)`))).map(r=>r['QUERY PLAN']).join('\n');
+  // Through the tenant's index: whether so small a table is read whole instead hangs on its statistics at that moment, and
+  // the tenant condition then stands in the same filter line.
+  const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],async tx=>{
+   await tx.execute(sql`set local enable_seqscan=off`);
+   return tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
+   where app.is_admin_for(c.id) or app.can_admin_payroll_for(c.id) or app.has_role_for('manager',c.id) or app.can_admin_perfcomp_for(c.id)`);
+  })).map(r=>r['QUERY PLAN']).join('\n');
   await stepTrust(true);
   const plans:string[]=[];
   try{for(const mode of ['legacy','shadow','precomputed'] as const){await setStep(mode);plans.push(await plan());}}finally{await setStep('legacy');await stepTrust(null);}

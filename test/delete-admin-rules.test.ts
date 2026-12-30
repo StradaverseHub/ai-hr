@@ -145,6 +145,8 @@ describe('§1 the catalogue',()=>{
   let without:string[]=[];
   await owner.client.begin(async tx=>{
    for(const t of TABLES)await tx.unsafe(`drop policy ${t}_delete_admin on public.${t}`);
+   // 11060 (board 86f2a191) added a second restrictive DELETE rule to this one: whose companies a workflow is for.
+   await tx.unsafe('drop policy leave_approval_template_scope_delete on public.leave_approval_template');
    without=await gaps(tx as unknown as Sql);
    throw ROLLBACK;
   }).catch(error=>{if(error!==ROLLBACK)throw error;});

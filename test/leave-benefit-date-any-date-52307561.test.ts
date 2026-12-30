@@ -48,6 +48,7 @@ beforeEach(async () => { await resetDb(); clock.today = FIXTURE_TODAY; w = await
 afterAll(closeAll);
 
 const show = (employmentId: string, benefitOn?: string) => previewLeaveBenefitDate(w.ctx, { employmentId, benefitOn });
+const inUse = async (id: string) => (await leaveBenefitDateInUse(w.ctx, id))!.inUse;
 const total = async (id: string) => Math.round((await entries(id, annual)).reduce((sum, [, days]) => sum + days, 0) * 100) / 100;
 /** What the ticked box gives for the whole year: its own figure, or the one that is the same either way. */
 const tickedDays = (preview: LeaveBenefitDatePreview) => (preview.ticked!.find((row) => row.leaveTypeId === annual) ?? preview.same.find((row) => row.leaveTypeId === annual))?.days;
@@ -63,12 +64,11 @@ const recalculate = (id: string) => reprojectEntitlementForEmployment(w.ctx, { e
 const plansAina = (code = 'AINA') => aina(w, code, 6, JOINED_ON);
 
 describe('the plan\'s Aina', () => {
-  it('not ticked she has 18.00, and leave follows her latest Job Grade', async () => {
+  it('not ticked she has 18.00, and leave follows her latest Job Grade; no date is filled in for her', async () => {
     const id = await plansAina();
-    expect(await show(id)).toMatchObject({
-      joinedOn: JOINED_ON, gradeName: 'JG2', gradeStartedOn: PROMOTED, reference: 'latestGrade', defaultOn: PROMOTED, inUse: null, benefitOn: PROMOTED, unavailable: null, issue: null,
-      notTicked: [{ leaveTypeId: annual, days: 18, balance: 12 }],
-    });
+    const latest = { joinedOn: JOINED_ON, gradeName: 'JG2', gradeStartedOn: PROMOTED, reference: 'latestGrade', inUse: null, unavailable: null };
+    expect(await show(id)).toMatchObject({ ...latest, benefitOn: null, issue: 'dateMissing', keptGradeName: null, ticked: null, set: null, same: [{ leaveTypeId: annual, days: 18 }] });
+    expect(await show(id, PROMOTED)).toMatchObject({ ...latest, benefitOn: PROMOTED, issue: null, notTicked: [{ leaveTypeId: annual, days: 18, balance: 12 }] });
     expect(await total(id)).toBe(12);
   });
 
@@ -80,7 +80,7 @@ describe('the plan\'s Aina', () => {
     expect(preview.noDifference).toBe(days === 18 ? 'beforeLeaveYear' : null);
     expect(preview.set!.changes.map((change) => [change.days, change.before, change.after])).toEqual(days === 18 ? [] : [[days - 18, 12, days - 6]]);
     await tick(w, id, benefitOn);
-    expect([await total(id), await leaveBenefitDateInUse(w.ctx, id)]).toEqual([days - 6, benefitOn]);
+    expect([await total(id), await inUse(id)]).toEqual([days - 6, benefitOn]);
 
     // One entry, of today, and none where nothing changes. Nothing the engines run afterwards adds to it.
     const saved = await ledger(id);
@@ -312,7 +312,7 @@ describe('the first and the last year', () => {
     const preview = await show(id, benefitOn);
     expect([preview.benefitOn, preview.keptGradeName, tickedDays(preview)]).toEqual([benefitOn, kept, days]);
     await tick(w, id, benefitOn);
-    expect([await total(id), await leaveBenefitDateInUse(w.ctx, id), (await dateRows(id))[0].benefitOn]).toEqual([days - 6, benefitOn, benefitOn]);
+    expect([await total(id), await inUse(id), (await dateRows(id))[0].benefitOn]).toEqual([days - 6, benefitOn, benefitOn]);
     expect((await leaveBenefitDateHistoryFor(w.ctx, id))![0]).toMatchObject({ benefitOn, toCome: kept !== null, keptGradeName: kept });
     const saved = await ledger(id);
     await recalculate(id);
@@ -321,7 +321,7 @@ describe('the first and the last year', () => {
     await openLeaveYear(w.ctx, { year: 2027, employmentIds: [id] });
     expect((await entries(id, annual)).filter(([kind, , on]) => kind === 'accrual' && on === '2027-01-01').map(([, given]) => given)).toEqual([days]);
     await untick(id);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+    expect(await inUse(id)).toBeNull();
   });
 
   it('the day before, and the end of a leave year', () => {
@@ -350,7 +350,7 @@ describe('Employment History after the date was saved', () => {
     expect(await dates(id)).toEqual([[benefitOn, 'grade_corrected'], [benefitOn, null]]);
     expect((await dateRows(id)).at(-1)).toMatchObject({ gradeId: w.jg2, keptGradeId: after && w[after], gradeStartedOn: start, benefitOn });
     await recalculate(id);
-    expect([await total(id), await leaveBenefitDateInUse(w.ctx, id)]).toEqual([days - 6, benefitOn]);
+    expect([await total(id), await inUse(id)]).toEqual([days - 6, benefitOn]);
     expect((await leaveBenefitDateHistoryFor(w.ctx, id))!.map((row) => [row.carriedOn, row.endedKind])).toEqual([[true, null], [false, 'grade_corrected']]);
   });
 
@@ -365,10 +365,10 @@ describe('Employment History after the date was saved', () => {
     for (const id of [only, none]) await tick(w, id, '2026-10-01');
     for (const id of [early, only, none]) {
       const benefitOn = id === early ? '2015-01-01' : '2026-10-01';
-      expect(await leaveBenefitDateInUse(w.ctx, id)).toBe(benefitOn);
+      expect(await inUse(id)).toBe(benefitOn);
       await promote(w, id, { on: '2026-11-15', gradeId: jg3 });
       expect(await dates(id)).toEqual([[benefitOn, 'grade_changed']]);
-      expect([await leaveBenefitDateInUse(w.ctx, id), (await show(id)).inUse]).toEqual([null, null]);
+      expect([await inUse(id), (await show(id)).inUse]).toEqual([null, null]);
       await recalculate(id);
       // The employee without a Job Grade had no table to be given 2026 on. A recalculation gives no first entry; opening the year does.
       expect(await total(id)).toBe(id === early ? 16 : id === only ? 22 : 0);

@@ -5,7 +5,7 @@
  *    pending), tables that all miss the employee, no table at all, and a leave type that uses another one's balance. The list
  *    and its order are written out, and so is the number of the ones left out.
  *  - Another job grade, someone who has left, and a past year each give their own list.
- *  - THE READER STILL RETURNS EVERY LEAVE TYPE: the Leave Taken tab compares its total with all of them, and finds a
+ *  - THE READER STILL RETURNS EVERY LEAVE TYPE: a comparison with the leave really taken needs all of them, and finds a
  *    difference on a leave type the Leave Entitlement tab does not list.
  *  - Every figure that is listed is Employee Balances' figure; the brought forward and adjustment a leave type borrows are a
  *    dash here and stay printed there.
@@ -45,10 +45,10 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
 import { leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
-import { readReportTabTx } from '../app/admin/leave-config/leave-management/tab-data';
 import { inquiryBalancePage } from '../app/leave/employee-balances/inquiry-data';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
+import { leaveManagementTakenTx, reconcileLeaveTaken } from '../core/leave-management';
 import { hireEmployee } from '../core/org';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { applicableOverview, zeroBalanceReason } from '../lib/leave-entitlement-overview';
@@ -147,7 +147,7 @@ beforeAll(async () => {
   await ledger(who.aina, 'A08', 'adjustment', '2');
   await ledger(who.aina, 'A09', 'debit', '-1', JAN, await request(who.aina, 'A09', 'approved'));
   await request(who.aina, 'A10', 'pending');
-  // Approved, but never deducted from a balance, as imported history can be: 0.00 here, one day in Leave Taken.
+  // Approved, but never deducted from a balance, as imported history can be: 0.00 here, one day really taken.
   await request(who.aina, 'A12', 'approved');
 }, 600_000);
 afterAll(closeAll);
@@ -205,13 +205,16 @@ describe('639fc85c the employee\'s own leave types', () => {
     expect(notCovered).toBe(2);
   });
 
-  it('leaves the comparison of the Leave Taken tab whole: a leave type that is not listed still shows its difference', async () => {
+  it('leaves the comparison with the leave really taken whole: a leave type that is not listed still shows its difference', async () => {
     const q = query(who.aina);
-    const data = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) =>
-      readReportTabTx(tx, ctx, scope, q, { tab: 'taken', sp: { period: 'custom', from: JAN, to: `${YEAR}-12-31` }, today: TODAY, locale: 'en' }));
-    if (data.kind !== 'taken') throw new Error(data.kind);
+    const { sources, rows } = await leaveInquirySnapshot(ctx, [b.companyId], q, async (tx, scope) => ({
+      sources: (await leaveManagementTakenTx(tx, ctx, scope, q, { from: JAN, to: `${YEAR}-12-31` })).sources,
+      rows: (await leaveEntitlementOverviewTx(tx, ctx, scope, q, { today: TODAY, rawYear: String(YEAR), locale: 'en' })).rows,
+    }));
     expect((await listed(who.aina)).codes).not.toContain('A12');
-    expect(data.reconciliation?.rows).toEqual([
+    const figures = rows.filter((r) => r.sharedBalance == null && r.taken != null && r.cycleStart != null)
+      .map((r) => ({ leaveTypeId: r.leaveTypeId, leaveType: r.leaveType, taken: Number(r.taken), cycleStart: r.cycleStart!, asOf: r.asOf }));
+    expect(reconcileLeaveTaken(sources, YEAR, TODAY, figures)).toEqual([
       { leaveTypeId: id.A12, leaveType: 'Fictional A12', entitlement: 0, taken: 1, notYetTaken: 0, startedEarlier: 0, continuesLater: 0, notDeducted: 1, other: 0 },
     ]);
   });
