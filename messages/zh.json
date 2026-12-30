@@ -27270,7 +27270,9 @@
           "title": "为工作日授予替假额度",
           "description": "为一名员工的某一工作日授予替假额度。日期、工时和原因由您填写，额度由替假额度规则决定。",
           "intro": "先找到员工，然后像在“替假额度”页面一样填写工作日期及开始和结束时间。",
-          "consequence": "确认后，将按[[legalEntity.oneLower]]的替假额度规则记入额度。该日期已记录的加班将不再支付。"
+          "consequence": "确认后，将按[[legalEntity.oneLower]]的替假额度规则记入额度。该日期已记录的加班将不再支付。",
+          "descriptionDays": "为一名员工在某个工作日期添加额度。由您填写日期、天数和原因。",
+          "introDays": "查找员工，然后填写工作日期和天数，与“替假额度”页面相同。"
         },
         "workedDate": "工作日期",
         "claimStart": "开始时间",
@@ -27291,7 +27293,12 @@
         "firstScheduleConsent": "员工同意以调休代替加班费（第一附表）",
         "yes": "是",
         "no": "否",
-        "doneCredit": "已为 {date} 记入 {days} 天替假额度。"
+        "doneCredit": "已为 {date} 记入 {days} 天替假额度。",
+        "creditedDays": "额度天数（由您填写）",
+        "creditedDaysHelp": "整天或半天，范围为 0.5 至 31。",
+        "overtimeUnknown": "未知",
+        "overtimeUnknownWarning": "此日期的加班情况未知。此额度将取代该日期的任何加班费。",
+        "moreThanOneDay": "一个日期超过 1 天。请确认您要填写的是 {days}。"
       },
       "chat": {
         "activity": "我查看了什么（{n}）",

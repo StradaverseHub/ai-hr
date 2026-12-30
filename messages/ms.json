@@ -27270,7 +27270,9 @@
           "title": "Beri Kredit Ganti untuk hari bekerja",
           "description": "Kreditkan seorang pekerja untuk satu tarikh mereka bekerja. Anda masukkan tarikh, waktu dan sebab; peraturan Kredit Ganti menentukan kredit.",
           "intro": "Cari pekerja, kemudian masukkan tarikh bekerja serta waktu mula dan tamat, sama seperti di skrin Kredit Ganti.",
-          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar."
+          "consequence": "Apabila anda mengesahkan, kredit disimpan mengikut peraturan Kredit Ganti [[legalEntity.oneLower]]. Kerja lebih masa yang direkodkan pada tarikh itu tidak lagi dibayar.",
+          "descriptionDays": "Kreditkan seorang pekerja untuk satu tarikh dia bekerja. Anda memasukkan tarikh, bilangan hari dan sebab.",
+          "introDays": "Cari pekerja, kemudian masukkan tarikh bekerja dan bilangan hari, seperti pada skrin Kredit Ganti."
         },
         "workedDate": "Tarikh bekerja",
         "claimStart": "Waktu mula",
@@ -27291,7 +27293,12 @@
         "firstScheduleConsent": "Pekerja bersetuju mengambil cuti ganti dan bukan bayaran lebih masa (Jadual Pertama)",
         "yes": "Ya",
         "no": "Tidak",
-        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}."
+        "doneCredit": "{days} hari Kredit Ganti disimpan untuk {date}.",
+        "creditedDays": "Hari dikreditkan (dimasukkan oleh anda)",
+        "creditedDaysHelp": "Hari penuh atau separuh hari, dari 0.5 hingga 31.",
+        "overtimeUnknown": "Tidak diketahui",
+        "overtimeUnknownWarning": "Kerja lebih masa untuk tarikh ini tidak diketahui. Kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "moreThanOneDay": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan."
       },
       "chat": {
         "activity": "Yang saya semak ({n})",

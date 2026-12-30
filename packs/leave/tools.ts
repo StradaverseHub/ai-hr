@@ -364,7 +364,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'approvedLeavePresenceByEmploymentTx','assertAdminForEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
   'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
   'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
-  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
+  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','declaredCreditDayTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','grantDeclaredLeaveCreditsTx','grantLeaveCreditRowsTx',

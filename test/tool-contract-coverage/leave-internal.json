@@ -52,6 +52,7 @@
  "decideLeaveOnBehalf",
  "decideReplacementLeaveRequestTx",
  "decideReviewedLeaveTx",
+ "declaredCreditDayTx",
  "deriveLeaveHistoryStatus",
  "displayEntitlementSplit",
  "earnedByRuleAt",

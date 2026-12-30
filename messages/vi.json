@@ -27270,7 +27270,9 @@
           "title": "Cấp tín dụng nghỉ bù cho ngày đã làm việc",
           "description": "Cấp tín dụng nghỉ bù cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, giờ và lý do; quy tắc tín dụng nghỉ bù quyết định số ngày.",
           "intro": "Tìm nhân viên, sau đó nhập ngày làm việc cùng giờ bắt đầu và kết thúc, giống trên màn hình Tín dụng nghỉ bù.",
-          "consequence": "Khi bạn xác nhận, tín dụng nghỉ bù được ghi theo quy tắc tín dụng nghỉ bù của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương."
+          "consequence": "Khi bạn xác nhận, tín dụng nghỉ bù được ghi theo quy tắc tín dụng nghỉ bù của [[legalEntity.oneLower]]. Giờ làm thêm đã ghi nhận trong ngày đó sẽ không còn được trả lương.",
+          "descriptionDays": "Ghi tín dụng cho một nhân viên cho một ngày họ đã làm việc. Bạn nhập ngày, số ngày và lý do.",
+          "introDays": "Tìm nhân viên, rồi nhập ngày làm việc và số ngày, như trên màn hình Tín dụng nghỉ bù."
         },
         "workedDate": "Ngày làm việc",
         "claimStart": "Giờ bắt đầu",
@@ -27291,7 +27293,12 @@
         "firstScheduleConsent": "Nhân viên đồng ý nghỉ bù thay cho tiền làm thêm (Phụ lục Thứ nhất)",
         "yes": "Có",
         "no": "Không",
-        "doneCredit": "Đã ghi {days} ngày tín dụng nghỉ bù cho {date}."
+        "doneCredit": "Đã ghi {days} ngày tín dụng nghỉ bù cho {date}.",
+        "creditedDays": "Số ngày tín dụng (do bạn nhập)",
+        "creditedDaysHelp": "Cả ngày hoặc nửa ngày, từ 0.5 đến 31.",
+        "overtimeUnknown": "Không rõ",
+        "overtimeUnknownWarning": "Chưa rõ giờ làm thêm của ngày này. Tín dụng này thay cho mọi khoản tiền làm thêm giờ của ngày đó.",
+        "moreThanOneDay": "Hơn 1 ngày cho một ngày làm việc. Hãy kiểm tra {days} có đúng là số bạn muốn nhập không."
       },
       "chat": {
         "activity": "Những gì tôi đã kiểm tra ({n})",

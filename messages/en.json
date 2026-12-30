@@ -27270,7 +27270,9 @@
           "title": "Grant Replacement Credit for a day worked",
           "description": "Credit one employee for one date they worked. You enter the date, the hours and the reason; the Replacement Credit rules decide the credit.",
           "intro": "Find the employee, then enter the date worked and the start and end time, as on the Replacement Credit screen.",
-          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid."
+          "consequence": "When you confirm, the credit is banked under the [[legalEntity.oneLower]]'s Replacement Credit rules. Any overtime recorded on that date will no longer be paid.",
+          "descriptionDays": "Credit one employee for one date they worked. You enter the date, the number of days and the reason.",
+          "introDays": "Find the employee, then enter the date worked and the number of days, as on the Replacement Credit screen."
         },
         "workedDate": "Date worked",
         "claimStart": "Start time",
@@ -27291,7 +27293,12 @@
         "firstScheduleConsent": "The employee agreed to take time off instead of overtime pay (First Schedule)",
         "yes": "Yes",
         "no": "No",
-        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}."
+        "doneCredit": "{days} day(s) of Replacement Credit banked for {date}.",
+        "creditedDays": "Credited days (entered by you)",
+        "creditedDaysHelp": "Whole or half days, from 0.5 to 31.",
+        "overtimeUnknown": "Not known",
+        "overtimeUnknownWarning": "The overtime for this date is not known. This credit takes the place of any overtime pay for it.",
+        "moreThanOneDay": "More than 1 day for one date. Check that {days} is what you mean."
       },
       "chat": {
         "activity": "What I checked ({n})",

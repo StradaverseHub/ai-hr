@@ -137,6 +137,7 @@ export {
   type SavedRequestSelection,
 } from '../../core/replacement-credit-settings';
 export {
+  declaredCreditDayTx,
   grantDeclaredLeaveCredits,
   grantDeclaredLeaveCreditsTx,
   leaveCreditDates,

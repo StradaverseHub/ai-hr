@@ -202,6 +202,23 @@ export async function grantDeclaredLeaveCreditsTx(tx: Tx, ctx: SessionContext, p
   };
 }
 
+/** What a prepared credit for one date has to say before HR confirms it. The overtime is null when it is not known; that stops nobody. */
+export async function declaredCreditDayTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; workedDate: string }): Promise<{ dayType: ToilWorkedDayKind; alreadyCredited: boolean; overtimeMinutes: number | null }> {
+  assertMayAdd(ctx);
+  await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
+  const { overtimeOnDatesTx } = await import('../packs/attendance/service');
+  const [held] = await tx
+    .select({ id: toilAccrual.id })
+    .from(toilAccrual)
+    .where(and(eq(toilAccrual.employmentId, p.employmentId), eq(toilAccrual.workedDate, p.workedDate), ne(toilAccrual.status, 'reversed')))
+    .limit(1);
+  return {
+    dayType: (await leaveCreditRosterKindsTx(tx, p.employmentId, [p.workedDate])).get(p.workedDate)!,
+    alreadyCredited: held !== undefined,
+    overtimeMinutes: (await overtimeOnDatesTx(tx, ctx, { employmentId: p.employmentId, dates: [p.workedDate] })).get(p.workedDate)?.minutes ?? null,
+  };
+}
+
 /** The form never waits longer than this for figures it can do without. */
 const ATTENDANCE_WAIT_MS = 5_000;
 
