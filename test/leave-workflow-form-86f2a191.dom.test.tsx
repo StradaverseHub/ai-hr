@@ -27,6 +27,8 @@ const who = () => screen.getByRole('region', { name: F.who });
 const group = (number: number) => screen.getByRole('region', { name: fill(GROUPS.groupNumber, { number }) });
 /** What the last line of a group says. The sentence it could say instead keeps its space, unseen and unread. */
 const matches = (number: number) => [...group(number).querySelectorAll('[data-matches] span')].filter((one) => !one.children.length && !one.closest('[aria-hidden]')).map((one) => one.textContent).join('');
+/** What is said, without the words that only keep their space. */
+const shownIn = (element: Element) => { const copy = element.cloneNode(true) as Element; copy.querySelectorAll('[aria-hidden]').forEach((one) => one.remove()); return copy.textContent; };
 /** The box of a field, with its chips; the panel under it has the same name and comes after it. */
 const field = (name: string, inside: HTMLElement = who()) => within(inside).getAllByRole('group', { name, hidden: true })[0];
 const opener = (box: HTMLElement) => box.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
@@ -168,13 +170,13 @@ describe('who it applies to', () => {
     mountWorkflowForm({ reach: { companyIds: [RETAIL_CO], eligibility: { orgBranch: ['Branch of Retail'], orgTeam: ['Team of Retail'] } } });
     const more = group(1).querySelector('details')!;
     expect(more.open).toBe(true);
-    expect(more.querySelector('summary')!.textContent).toBe('More conditions (2 set)');
+    expect(shownIn(more.querySelector('summary')!)).toBe('More conditions (2 set)');
     expect([...more.querySelectorAll('[role="group"]')].map((box) => box.firstElementChild!.textContent)).toEqual(['Division', 'Branch', 'Region', 'Line', 'Section', 'Team', 'Base', 'Category']);
     cleanup();
     mountWorkflowForm({ reach: { companyIds: [RETAIL_CO] } });
     const closed = group(1).querySelector('details')!;
     expect(closed.open).toBe(false);
-    expect(closed.querySelector('summary')!.textContent).toBe('More conditions (Division, Branch, Region, Line, Section, Team, Base, Category)');
+    expect(shownIn(closed.querySelector('summary')!)).toBe('More conditions (Division, Branch, Region, Line, Section, Team, Base, Category)');
     act(() => { closed.open = true; });
     fireEvent(closed, new Event('toggle'));
     expect(closed.open).toBe(true);

@@ -164,22 +164,26 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
   })] : []));
   const matches = conditions.length ? groupWords('summary', { conditions: format.list(conditions, { type: 'conjunction' }) }) : groupWords('everyone');
   const unfinished = !alone && conditions.length === 0;
+  const moreWords = (what: string) => <>{groupWords('more')} <span className="font-normal text-muted-foreground">({what})</span></>;
   const picker = ([field, word]: (typeof WHO_MAIN_FIELDS)[number] | (typeof WHO_MORE_FIELDS)[number]) => (
     <FieldPicker key={field} field={field} label={word ? words(word) : t('employees')} value={values[field] ?? NONE} off={off} reach={reach} searchValues={searchValues}
       onChange={(next) => { const rest = { ...values }; if (next.length) rest[field] = next; else delete rest[field]; onChange(rest); }} />
   );
   return (
     <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="space-y-4 rounded-xl border border-border p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-title`} className="text-sm font-semibold">{groupWords('groupNumber', { number })}</h3>
-        {onRemove && <Button type="button" variant="outline" aria-label={groupWords('remove', { number })} onClick={onRemove}>{t('removeGroup')}</Button>}
+        {onRemove && <Button type="button" variant="outline" className="min-h-11" aria-label={groupWords('remove', { number })} onClick={onRemove}>{t('removeGroup')}</Button>}
       </div>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{WHO_MAIN_FIELDS.map(picker)}</div>
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
-          {groupWords('more')} <span className="font-normal text-muted-foreground">({filled ? groupWords('moreSet', { count: filled }) : format.list(WHO_MORE_FIELDS.map(([, word]) => words(word)), { type: 'unit' })})</span>
+          {/* The list of the eight names keeps its lines once something is set, so the fields under it stay where they are. */}
+          <span className="inline-block max-w-[calc(100%-1.5rem)]">
+            <SameSpace show={filled ? 'set' : 'names'} options={[{ key: 'names', text: moreWords(format.list(WHO_MORE_FIELDS.map(([, word]) => words(word)), { type: 'unit' })) }, { key: 'set', text: moreWords(groupWords('moreSet', { count: filled })) }]} />
+          </span>
         </summary>
-        <div className="mt-2 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">{WHO_MORE_FIELDS.map(picker)}</div>
+        <div className="mt-2 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{WHO_MORE_FIELDS.map(picker)}</div>
       </details>
       <p aria-live="polite" data-matches className={cn('rounded-md bg-muted px-3 py-2 text-sm', unfinished && 'font-medium text-amber-800 dark:text-amber-300')}>
         <SameSpace show={unfinished ? 'unfinished' : 'matches'} options={[{ key: 'matches', text: matches }, { key: 'unfinished', text: t('groupEmpty') }]} />
@@ -243,6 +247,7 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
   const id = useId();
   const root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const [wanted, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(0);
   const open = wanted && off === null;
   const list = usePagedSearch<LeaveWorkflowValue, LeaveWorkflowValueKey>(search, open);
   useFitToView(open, panel, list.rows.length);
@@ -267,45 +272,57 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
       onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}
       onBlur={(e) => { if (e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <span id={`${id}label`} className={cn('block', typeLabelCls)}>{number && <StepNumber of={number} />}{label}{required && <span aria-hidden="true"> *</span>}</span>
-      <div className={cn('flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-lg border px-2 py-1 text-sm', off !== null ? 'border-dashed border-border bg-muted text-muted-foreground' : 'border-input bg-background', stray.length > 0 && 'border-destructive')}>
-        {value.map((one) => {
-          const name = nameOf(one), bad = stray.includes(one);
-          return (
-            <span key={one} data-stray={bad || undefined} className={cn('inline-flex min-w-0 max-w-full items-center rounded-full bg-muted pl-3 text-foreground', bad && 'bg-red-50 text-red-900 ring-1 ring-destructive dark:bg-red-950 dark:text-red-100', off !== null && !bad && 'opacity-60')}>
-              <span className="min-w-0 break-words py-1">{name}</span>
-              <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={off !== null && !bad}
-                aria-label={t('remove', { name })} onClick={() => remove(one)}><span aria-hidden="true">×</span></button>
-            </span>
-          );
-        })}
+      <div className={cn('flex min-h-11 w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-sm', off !== null ? 'border-dashed border-border bg-muted text-muted-foreground' : 'border-input bg-background', stray.length > 0 && 'border-destructive')}>
+        {/* The arrow has its own place beside the values. A value of a narrow field may take two small lines in the height of one, so the
+            first one moves nothing. */}
+        {value.length > 0 && (
+          <div className="flex min-w-0 flex-wrap gap-1.5">
+            {value.map((one) => {
+              const name = nameOf(one), bad = stray.includes(one);
+              return (
+                <span key={one} data-stray={bad || undefined} className={cn('inline-flex min-w-0 max-w-full items-center rounded-full bg-muted pl-3 text-foreground', bad && 'bg-red-50 text-red-900 ring-1 ring-destructive dark:bg-red-950 dark:text-red-100', off !== null && !bad && 'opacity-60')}>
+                  <span className={cn('min-w-0 break-words', field === COMPANY ? 'py-1' : 'text-xs leading-4')}>{name}</span>
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={off !== null && !bad}
+                    aria-label={t('remove', { name })} onClick={() => remove(one)}><span aria-hidden="true">×</span></button>
+                </span>
+              );
+            })}
+          </div>
+        )}
         <button ref={trigger} type="button" disabled={off !== null} aria-expanded={open} aria-controls={open ? `${id}panel` : undefined} aria-labelledby={`${id}label ${id}now`}
-          aria-describedby={stray.length ? `${id}stray` : undefined} onClick={() => setOpen(!open)}
-          className={cn(value.length > 0 && field !== COMPANY ? 'min-w-11' : 'min-w-16', 'flex min-h-9 flex-1 items-center justify-between gap-2 rounded-md px-2 text-left text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed')}>
-          <span id={`${id}now`}>{off ?? (value.length === 0 ? empty : <span className={field === COMPANY ? undefined : 'sr-only'}>{field === COMPANY ? empty : t('addMore')}</span>)}</span>
-          <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+          aria-describedby={stray.length ? `${id}stray` : undefined} onClick={() => { setOpenedAt(root.current?.offsetHeight ?? 0); setOpen(!open); }}
+          className={cn(value.length === 0 ? 'min-w-0' : field === COMPANY ? 'min-w-11 sm:min-w-48' : 'min-w-11', 'flex min-h-9 flex-1 items-center justify-between self-stretch gap-2 rounded-md px-2 text-left text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed')}>
+          {/* Beside values the words are for screen readers, but for the company's on a wide page. */}
+          <span id={`${id}now`} className={cn('min-w-0', value.length === 0 ? off !== null && field !== COMPANY && 'break-words text-xs' : field === COMPANY ? 'truncate max-sm:sr-only' : 'sr-only')}>
+            {off ?? (value.length === 0 || field === COMPANY ? empty : t('addMore'))}
+          </span>
+          <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0" />
         </button>
       </div>
       {stray.length > 0 && <p id={`${id}stray`} className="mt-1 text-sm font-medium text-destructive">{t('stray', { count: stray.length })}</p>}
       {open && (
-        <div ref={panel} id={`${id}panel`} role="group" aria-label={label} className="absolute left-0 z-50 mt-1 w-full min-w-[min(20rem,85vw)] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
-          onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
-          <div className="p-2"><PagedSearchBox id={`${id}search`} list={list} label={t('searchIn', { field: label })} placeholder={t('search')} className="min-h-11" /></div>
-          <ul aria-label={label} aria-busy={list.busy} className="h-56 overflow-y-auto border-t border-border p-1">
-            {list.rows.map((row) => {
-              const on = chosen.has(row.value);
-              return (
-                <li key={row.value}>
-                  <button type="button" role="checkbox" aria-checked={on} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => { learn(field, row); onChange(on ? value.filter((one) => one !== row.value) : [...value, row.value]); }}>
-                    <Tick on={on} />
-                    <span className="min-w-0 break-words">{field === 'employmentTypes' && types.has(row.value) ? types(row.value) : row.label}{row.code && <span className="block text-xs text-muted-foreground">{row.code}</span>}</span>
-                  </button>
-                </li>
-              );
-            })}
-            {list.page && list.rows.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t('nothing')}</li>}
-          </ul>
-          <PagedSearchPager list={list} className="h-11 border-t border-border px-3" />
+        // As tall as the field was when its list opened: the list stays under the hand while the values take another line.
+        <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: openedAt }}>
+          <div ref={panel} id={`${id}panel`} role="group" aria-label={label} className="pointer-events-auto absolute left-0 top-full z-50 mt-1 w-full min-w-[min(20rem,85vw)] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+            onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
+            <div className="p-2"><PagedSearchBox id={`${id}search`} list={list} label={t('searchIn', { field: label })} placeholder={t('search')} className="min-h-11" /></div>
+            <ul aria-label={label} aria-busy={list.busy} className="h-56 overflow-y-auto border-t border-border p-1">
+              {list.rows.map((row) => {
+                const on = chosen.has(row.value);
+                return (
+                  <li key={row.value}>
+                    <button type="button" role="checkbox" aria-checked={on} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => { learn(field, row); onChange(on ? value.filter((one) => one !== row.value) : [...value, row.value]); }}>
+                      <Tick on={on} />
+                      <span className="min-w-0 break-words">{field === 'employmentTypes' && types.has(row.value) ? types(row.value) : row.label}{row.code && <span className="block text-xs text-muted-foreground">{row.code}</span>}</span>
+                    </button>
+                  </li>
+                );
+              })}
+              {list.page && list.rows.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t('nothing')}</li>}
+            </ul>
+            <PagedSearchPager list={list} className="h-11 border-t border-border px-3" />
+          </div>
         </div>
       )}
     </div>
