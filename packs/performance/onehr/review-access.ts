@@ -61,6 +61,13 @@ export async function assertReviewWindow(tx: Tx, r: LoadedReview, cell: WindowCe
 export async function stepSubmitted(tx: Tx, r: LoadedReview, cell: WindowCell, self: boolean) {
   for (const holder of holdersOf(r,self)) await useOpenings(tx,r.row.cycleId,holder,[cell],r.row.employmentId);
 }
+/** Whether a worked-out result closes a part. The competency part stays open until the potential result is released. */
+export async function finalizedFor(tx: Tx, reviewId: string, competency: boolean): Promise<boolean> {
+  const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,reviewId));
+  if (!frozen||!competency) return !!frozen;
+  const [part]=await tx.execute<{open:boolean}>(sql`select app.onehr_competency_add_open(${reviewId}::uuid) as open`);
+  return !part?.open;
+}
 /** `added`: the step is only for an item given after they submitted, which stays open past the part's own closing date. */
 export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>, cell: WindowCell, expected: number, actor: 'self'|'manager'|'reviewer'|'either'|'moderator', added=false) {
   revision(r.row.revision,expected);
@@ -70,8 +77,7 @@ export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>
   if (actor==='moderator'&&!self&&await chairBarsMe(tx,r.row.reviewId)) throw Error(PM_CHAIR_UNMOD_WHY);
   if (actor==='self'?!self:actor==='manager'?!manager:actor==='reviewer'?self||!await isEffectiveReviewer(tx,r.row.reviewId):actor==='moderator'?self||!await isModerator(tx,r.row.reviewId):!self&&!manager) throw Error('This action is not assigned to you.');
   if (!['open','calibration'].includes(r.cycle.native.status)) throw Error('The cycle is not open.');
-  const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,r.row.reviewId));
-  if (frozen||r.native.closedAt) throw Error('This assessment has been finalized.');
+  if (r.native.closedAt||await finalizedFor(tx,r.row.reviewId,cell==='tc_self'||cell==='tc_approve')) throw Error('This assessment has been finalized.');
   if(!added)await assertReviewWindow(tx,r,cell,self);
   return {self,manager};
 }
