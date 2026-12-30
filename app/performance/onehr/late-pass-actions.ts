@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireOnehrAdminAccess } from '@/lib/authz';
-import { endLatePass, giveLatePass, reopenSubmission, type LatePart, type OpeningResult, type ReopenPart } from '@/packs/performance/onehr/late-pass-service';
+import { endLatePass, openAgain, type LatePart, type OpeningResult } from '@/packs/performance/onehr/late-pass-service';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 /** A date-and-time field is Kuala Lumpur time. */
@@ -16,25 +16,16 @@ function back(form: FormData, result: OpeningResult): never {
   redirect(`${path}?${query}`);
 }
 
-export async function giveLatePassAction(form: FormData) {
+export async function openAgainAction(form: FormData) {
   const session = await requireOnehrAdminAccess();
-  const managerUntil = text(form, 'managerUntil');
-  back(form, await giveLatePass(session, {
+  const days = text(form, 'days'), managerUntil = text(form, 'managerUntil');
+  back(form, await openAgain(session, {
     cycleId: text(form, 'cycleId'), personId: text(form, 'personId'), parts: form.getAll('part').map(String) as LatePart[],
-    until: myt(text(form, 'until')), managerUntil: managerUntil ? myt(managerUntil) : undefined, reason: text(form, 'reason'),
+    days: days ? Number(days) : null, managerUntil: managerUntil ? myt(managerUntil) : undefined, reason: text(form, 'reason'),
   }));
 }
 
 export async function endLatePassAction(form: FormData) {
   const session = await requireOnehrAdminAccess();
   back(form, await endLatePass(session, text(form, 'passId')));
-}
-
-export async function reopenAction(form: FormData) {
-  const session = await requireOnehrAdminAccess();
-  const days = text(form, 'days');
-  back(form, await reopenSubmission(session, {
-    cycleId: text(form, 'cycleId'), personId: text(form, 'personId'), part: text(form, 'part') as ReopenPart,
-    reason: text(form, 'reason'), days: days ? Number(days) : null,
-  }));
 }

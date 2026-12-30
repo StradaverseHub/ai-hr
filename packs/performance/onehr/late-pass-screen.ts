@@ -13,6 +13,14 @@ export interface LateScreen {
   open: { id: string; name: string; part: string; until: Date; reason: string }[];
 }
 
+/** Whether the caller's role has a tick that opens this page; the tab is hidden without one. */
+export function canOpenLatePasses(ctx: SessionContext): Promise<boolean> {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const access = await loadAccess(tx, ctx);
+    return access.admin('cycle.late_pass') || Object.values(REOPEN_TICK).some((tick) => access.admin(tick));
+  });
+}
+
 /** null when the caller's role has none of these ticks. */
 export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date()): Promise<LateScreen | null> {
   return withPerformanceTenant(ctx, async (tx) => {
@@ -22,7 +30,7 @@ export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date(
     if (!late && !reopenKeys.length) return null;
     const ticks = [...(late ? ['cycle.late_pass' as const] : []), ...reopenKeys.map((k) => REOPEN_TICK[k])];
     const ids = await tx.execute<{ id: string }>(sql`select id from employment where tenant_id = ${ctx.tenantId}::uuid`);
-    const people = [...ids].filter((r) => access.adminFor(r.id, ticks)).flatMap((r) => {
+    const people = [...ids].filter((r) => access.isSuper || access.adminFor(r.id, ticks)).flatMap((r) => {
       const p = access.link.person(r.id);
       return p ? [{ id: r.id, name: p.name, employeeNo: p.employeeNo }] : [];
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -34,7 +42,7 @@ export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date(
       people,
       lateParts: late ? (Object.keys(PART_NAME) as LatePart[]).map((key) => ({ key, name: PART_NAME[key] })) : [],
       reopenParts: reopenKeys.map((key) => ({ key, name: PART_NAME[key] })),
-      open: [...passes].filter((x) => access.adminFor(x.person, 'cycle.late_pass')).map((x) => ({
+      open: [...passes].filter((x) => access.isSuper || access.adminFor(x.person, 'cycle.late_pass')).map((x) => ({
         id: x.id, name: access.link.person(x.person)?.name ?? '', part: PART_NAME[x.part], until: new Date(x.until_at), reason: x.reason,
       })),
     };

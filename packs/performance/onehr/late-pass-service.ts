@@ -66,6 +66,10 @@ function reasonOf(raw: string, missing: string): string {
   return reason;
 }
 
+/** The super admin may always act, their own record included. */
+export const openingDenied = (access: Access, tick: string, id: string): string | null =>
+  access.isSuper ? null : access.adminRefusal(tick as Parameters<Access['adminRefusal']>[0], id);
+
 function nameOf(access: Access, id: string): Person {
   return { name: (UUID.test(id) && access.link.person(id)?.name) || refuse('That person is not on record.') };
 }
@@ -90,11 +94,10 @@ export interface LatePassInput {
   reason: string;
 }
 
-export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = new Date()): Promise<OpeningResult> {
+async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePassInput, now: Date): Promise<string[]> {
   const notAllowed = "Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.";
-  return run(ctx, async (tx, access) => {
     const person = nameOf(access, input.personId);
-    if (access.adminRefusal('cycle.late_pass', input.personId)) refuse(notAllowed);
+    if (openingDenied(access, 'cycle.late_pass', input.personId)) refuse(notAllowed);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be opened.', now);
     const reason = reasonOf(input.reason, 'Give a reason for the late pass.');
     const parts = [...new Set(input.parts.map(p => storedCell(p) as LatePart))];
@@ -108,7 +111,7 @@ export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = ne
     const manager = (): string => {
       const found = access.link.managerOf(input.personId)?.employmentId;
       if (!found) return refuse(`${person.name} has no line manager on record.`);
-      if (access.adminRefusal('cycle.late_pass', found)) return refuse(notAllowed);
+      if (openingDenied(access, 'cycle.late_pass', found)) return refuse(notAllowed);
       return found;
     };
     const ids: string[] = [];
@@ -138,7 +141,10 @@ export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = ne
       if (next && managerUntil) await insert(next, manager(), input.personId, managerUntil, id);
     }
     return ids;
-  });
+}
+
+export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, (tx, access) => give(tx, access, ctx, input, now));
 }
 
 /** Ends the pass and the line manager's one that was given with it. */
@@ -148,7 +154,7 @@ export function endLatePass(ctx: SessionContext, passId: string): Promise<Openin
       select holder_employment_id as holder, subject_employment_id as subject from performance_onehr_late_pass
       where tenant_id = ${ctx.tenantId}::uuid and id = ${passId}::uuid and closed_at is null for update`) : [];
     if (!pass) return refuse('That late pass is not open.');
-    if (access.adminRefusal('cycle.late_pass', pass.subject ?? pass.holder))
+    if (openingDenied(access, 'cycle.late_pass', pass.subject ?? pass.holder))
       refuse("Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.");
     const rows = await tx.execute<{ id: string }>(sql`update performance_onehr_late_pass set closed_at = now(), closed_by = ${ctx.userId}::uuid, close_kind = 'ended'
       where tenant_id = ${ctx.tenantId}::uuid and (id = ${passId}::uuid or parent_id = ${passId}::uuid) and closed_at is null returning id`);
@@ -176,12 +182,11 @@ export function daysUntil(days: number, now: Date): Date {
   return new Date(Date.UTC(myt.getUTCFullYear(), myt.getUTCMonth(), myt.getUTCDate() + days, 23 - 8, 59));
 }
 
-export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = new Date()): Promise<OpeningResult> {
-  return run(ctx, async (tx, access) => {
+async function reopen(tx: Tx, access: Access, ctx: SessionContext, input: ReopenInput, now: Date): Promise<string[]> {
     const person = nameOf(access, input.personId);
     const tick = REOPEN_TICK[input.part];
     if (!tick) refuse('That part cannot be reopened.');
-    const denied = access.adminRefusal(tick, input.personId);
+    const denied = openingDenied(access, tick, input.personId);
     if (denied) refuse(denied);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be reopened.', now);
     const reason = reasonOf(input.reason, 'Give a reason to reopen it: the person it goes back to sees it.');
@@ -223,6 +228,42 @@ export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = 
     const manager = access.link.managerOf(input.personId)?.employmentId;
     // What the line manager had already done on it comes back to them, once the person has resubmitted.
     if (next && manager && await submitted(tx, ctx, input.cycleId, next, input.personId, manager)) await insert(next, manager, true, null);
+    return ids;
+}
+
+export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, (tx, access) => reopen(tx, access, ctx, input, now));
+}
+
+export interface OpenAgainInput {
+  cycleId: string;
+  personId: string;
+  parts: readonly LatePart[];
+  /** 1 to 14: how long a closed step stays open. */
+  days?: number | null;
+  managerUntil?: Date | null;
+  reason: string;
+}
+
+/** The one box: a submitted part is reopened, any other gets more time. All or nothing. */
+export function openAgain(ctx: SessionContext, input: OpenAgainInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, async (tx, access) => {
+    nameOf(access, input.personId);
+    const parts = [...new Set(input.parts.map(p => storedCell(p) as LatePart))];
+    if (!parts.length) refuse('Tick at least one part.');
+    const days = input.days ?? 2;
+    if (!Number.isInteger(days) || days < 1 || days > 14) refuse('Give 1 to 14 days.');
+    const manager = access.link.managerOf(input.personId)?.employmentId;
+    const back: ReopenPart[] = [], more: LatePart[] = [];
+    for (const part of parts) {
+      const holder = MANAGER_PARTS.includes(part) ? manager : input.personId;
+      const done = part !== 'f360' && part in REOPEN_TICK && holder
+        && await submitted(tx, ctx, input.cycleId, part, input.personId, holder);
+      if (done) back.push(part as ReopenPart); else more.push(part);
+    }
+    const ids: string[] = [];
+    for (const part of back) ids.push(...await reopen(tx, access, ctx, { ...input, part, days }, now));
+    if (more.length) ids.push(...await give(tx, access, ctx, { ...input, parts: more, until: daysUntil(days, now) }, now));
     return ids;
   });
 }
