@@ -28,6 +28,10 @@ import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
 import { seatChangeRefusal } from './access-rules';
 import { loadAccess, loadSeatAuthority } from './access-store';
+import { coreLineFollowers, lineChanged, lineChangesOfEvent } from './core-line-follow';
+import { giveUserRoleTx } from './person-user-role-service';
+import { isSuperSession } from './role-admin-service';
+import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
@@ -37,6 +41,7 @@ import {
 } from './leader-seat-model';
 
 const uuid = z.uuid();
+const BG_CEO_ROLE = 'BG CEO';
 const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
 async function flag(tx: Tx, query: SQL): Promise<boolean> {
   const [row] = await tx.execute<{ ok: boolean | null }>(sql`select (${query}) as ok`);
@@ -132,13 +137,36 @@ const appointSchema = z.object({
 }).refine((p) => (p.seatType === 'group_chief' ? !!p.calibrationGroupId && !p.companyId : !!p.companyId && !p.calibrationGroupId), 'Choose the company or calibration group this seat belongs to.');
 type AppointInput = z.infer<typeof appointSchema>;
 
+/** What follows a seat change, in its transaction (OneHR `_line_changed`). */
+async function followSeat(tx: Tx, ctx: SessionContext, eventType: string, payload: Record<string, unknown>) {
+  await lineChanged({ tx, ctx }, lineChangesOfEvent({ id: '', tenantId: ctx.tenantId, eventType, subjectEmploymentId: null, payload }),
+    coreLineFollowers<{ tx: Tx; ctx: SessionContext }>());
+}
+
+/** A newly seated BG CEO is given the "BG CEO" user role; where it can't be, the sentence that says so. */
+async function giveBgCeoRole(tx: Tx, ctx: SessionContext, employmentId: string): Promise<string> {
+  const ask = 'Ask the super admin to give the BG CEO user role.';
+  if (!isSuperSession(ctx)) return ask;
+  await lockRoles(tx);
+  await ensureBuiltInRoles(tx);
+  const role = (await readRoles(tx)).find((r) => !r.retired && r.name === BG_CEO_ROLE);
+  if (!role) return `There is no "${BG_CEO_ROLE}" user role yet, so none was given.`;
+  const [person] = await tx.execute<{ id: number }>(sql`SELECT id FROM public.onehr_ye_person
+    WHERE tenant_id = app.current_tenant_id() AND left_at IS NULL AND employment_id = ${employmentId}::uuid LIMIT 1`);
+  if (!person) return 'This person is not on the OneHR people list, so no user role was given.';
+  return (await giveUserRoleTx(tx, ctx, Number(person.id), role.id, 'Seated as BG CEO')).message;
+}
+
 async function endSeatRowTx(tx: Tx, ctx: SessionContext, row: typeof leaderSeat.$inferSelect, validTo: string, reason: string | null) {
   // Never before today (an end rewrites nobody's past access) and never before the row starts.
   const today = todayInKualaLumpur(), to = [validTo, today, row.validFrom].sort().at(-1)!;
   const ended = await tx.update(leaderSeat).set({ validTo: to, endedBy: ctx.userId!, endedAt: new Date(), endReason: reason })
     .where(and(eq(leaderSeat.id, row.id), isNull(leaderSeat.endedAt))).returning({ id: leaderSeat.id });
   if (!ended.length) throw Error('That seat is outside your companies or has already ended.');
-  await leaderEvent(tx, ctx, row.id, 'performance.leader-seat.ended', { seatType: row.seatType, companyId: row.companyId, calibrationGroupId: row.calibrationGroupId, holderEmploymentId: row.holderEmploymentId, validTo: to, reason });
+  const payload = { seatType: row.seatType, companyId: row.companyId, calibrationGroupId: row.calibrationGroupId, holderEmploymentId: row.holderEmploymentId, validTo: to, reason };
+  await leaderEvent(tx, ctx, row.id, 'performance.leader-seat.ended', payload);
+  // A replaced holder's loss is followed with the appointment.
+  if (reason !== 'replaced') await followSeat(tx, ctx, 'performance.leader-seat.ended', payload);
 }
 
 type SeatAuthority = Awaited<ReturnType<typeof loadSeatAuthority>>;
@@ -191,11 +219,15 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
     tenantId: ctx.tenantId, seatType: p.seatType, companyId: p.companyId, calibrationGroupId: p.calibrationGroupId,
     holderEmploymentId: p.holderEmploymentId, validFrom, source, sourceRef, createdBy: ctx.userId!,
   }).returning({ id: leaderSeat.id });
-  await leaderEvent(tx, ctx, created.id, 'performance.leader-seat.appointed', {
+  const appointed = {
     seatType: p.seatType, companyId: p.companyId, calibrationGroupId: p.calibrationGroupId, holderEmploymentId: p.holderEmploymentId,
     previousHolderEmploymentId: current?.holderEmploymentId ?? null, validFrom, source,
-  });
-  return { id: created.id, unchanged: false as const };
+  };
+  await leaderEvent(tx, ctx, created.id, 'performance.leader-seat.appointed', appointed);
+  await followSeat(tx, ctx, 'performance.leader-seat.appointed', appointed);
+  const note = p.seatType !== 'bg_ceo' ? null
+    : validFrom > today ? 'Give the BG CEO user role on the day the seat starts.' : await giveBgCeoRole(tx, ctx, p.holderEmploymentId);
+  return { id: created.id, unchanged: false as const, note };
 }
 
 /** Appoint or change a BU CEO, BG CEO or group chief. `validFrom` defaults to today; it may be later, never earlier. */
