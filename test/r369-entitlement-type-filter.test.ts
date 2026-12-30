@@ -234,11 +234,12 @@ describe('§3 · the filter reaches the warning, and the standalone tab reads it
     expect(stripComments(read(STANDALONE))).toContain('returnToType={sp.returnTo}');
   });
 
-  it('the create form POSTS the type it is showing, so a filtered create is not a create with no type', () => {
-    // On the filtered standalone tab `leaveTypeId` is undefined. Posting it would submit a create with no
-    // leave type while the read-only field beside it said "Annual Leave" — a refusal the operator could not
-    // explain from anything on screen.
-    expect(blockCode).toContain('<input type="hidden" name="leaveTypeId" value={viewTypeId} />');
+  it('the create page takes the type it is showing, so a filtered create is not a create with no type', () => {
+    // On the filtered standalone tab `leaveTypeId` is undefined. A create that took that one would have no leave type while the page
+    // names "Annual Leave". 1472380d — it is a page of its own now, and it is given the leave type in view, name and all.
+    expect(blockCode).toContain('scoped ? viewTypeId : undefined));');
+    expect(blockCode).toContain('leaveType={{ id: formType.id, name: formType.name }}');
+    expect(blockCode).not.toMatch(/<CreateTable[^>]*leaveTypeId=/);
   });
 
   it('a deep link can be scrolled to without JavaScript: the row head carries an id keyed on the LINEAGE', () => {
@@ -456,6 +457,6 @@ describe('§4 · the filter’s own strings', () => {
     expect(standaloneCode).toContain('href="#new-entitlement-table"');
     // 1472380d — the one form is the page that creates a table with its employees.
     expect(standaloneCode).not.toContain('<CreateTable');
-    expect(blockCode.match(/<CreateTable\b/g)).toHaveLength(1);
+    expect(stripComments(read(BLOCK)).match(/<CreateTable\b/g)).toHaveLength(1);
   });
 });

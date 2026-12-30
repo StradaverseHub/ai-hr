@@ -15,17 +15,18 @@
  * were, so a closed year keeps the table it was worked out with.
  *
  * COST. Three small reads of the configuration, then ONE statement over employees, whatever the number of tables, companies and
- * employees. The write reads the same once more for the employees it moved, and writes in sets.
+ * employees. The write reads the same once more for the employees it moved, and writes in sets. The list of every leave type's tables
+ * has a narrower read of its own (`entitlementOverlapsToday`).
  *
  * A TABLE THAT IS BEING CREATED (core/entitlement-table-create.ts) is asked and settled with the same read, the same rule for which
  * tables an employee leaves, and the same write (`OverlapDraft`), before it exists.
  */
 import { createHash } from 'node:crypto';
-import { sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { leaveType } from '../db/schema';
+import { entitlementEligibilityRule, entitlementTemplate, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import {
   overlapDays,
@@ -51,8 +52,19 @@ import {
   type SelectionCursor,
   type SelectionOp,
 } from './employee-selection';
-import { coverageCtes, isSelecting, overlappingTables, ownRows, type CoverageConfig } from './entitlement-coverage';
-import { takenOutOf } from './entitlement-rule-people';
+import {
+  carriedPersonal,
+  carriedPlacements,
+  coverageCtes,
+  isSelecting,
+  keptGradeJoin,
+  overlappingTables,
+  ownRows,
+  readsPlacement,
+  selectedByGrade,
+  type CoverageConfig,
+} from './entitlement-coverage';
+import { heldByRule, takenOutOf, takesOut } from './entitlement-rule-people';
 import {
   SELECTION_ROWS_MAX,
   companiesOutside,
@@ -62,6 +74,7 @@ import {
   type LeaveTypeSelections,
 } from './entitlement-selection-check';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
+import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 /**
  * A move that was refused, with nothing written.
@@ -385,6 +398,105 @@ export async function entitlementOverlapsAhead(ctx: SessionContext, p: { leaveTy
         });
       }
       return days;
+    },
+    { readOnlySnapshot: true },
+  );
+}
+
+/**
+ * THE LABEL ON THE LIST OF EVERY LEAVE TYPE'S TABLES: how many employees each table shares with another one of its leave type today,
+ * for the tables that share any. The answer of `coverageCtes` for each leave type (the same conditions, the people named and taken
+ * out, the Job Grade kept until a Leave Benefit Date, the default table never counting), and nothing else of it.
+ *
+ * COST. One read of the configuration. A leave type can only overlap with two selecting tables in force, so when none has them that is
+ * all. Otherwise one statement for all of them, which reads each employee once: their selections (`held`), the tables those give
+ * (`tables`), and whether that is more than one (`several`); then it counts. `offset 0` keeps each of these one value per employee,
+ * which the planner would otherwise work out again wherever it is used.
+ */
+export async function entitlementOverlapsToday(ctx: SessionContext, p: { today?: string } = {}): Promise<ReadonlyMap<string, number>> {
+  assertHrAdministrator(ctx);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(
+    ctx,
+    async (tx) => {
+      const rules = await tx
+        .select({
+          id: entitlementEligibilityRule.id,
+          lineageId: entitlementEligibilityRule.templateLineageId,
+          criteria: entitlementEligibilityRule.criteria,
+          selectionMode: entitlementEligibilityRule.selectionMode,
+          takenOut: takesOut,
+          leaveTypeId: entitlementTemplate.leaveTypeId,
+          defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
+          defaultInForce: sql<boolean>`exists (select 1 from entitlement_template dt where dt.leave_type_id = leave_type.id
+            and dt.lineage_id = leave_type.default_entitlement_template_lineage_id and dt.valid_from <= ${today}::date and (dt.valid_to is null or dt.valid_to > ${today}::date))`,
+        })
+        .from(entitlementEligibilityRule)
+        .innerJoin(
+          entitlementTemplate,
+          and(eq(entitlementTemplate.lineageId, entitlementEligibilityRule.templateLineageId), lte(entitlementTemplate.validFrom, today), or(isNull(entitlementTemplate.validTo), gt(entitlementTemplate.validTo, today))),
+        )
+        .innerJoin(leaveType, and(eq(leaveType.id, entitlementTemplate.leaveTypeId), isNull(leaveType.archivedAt)))
+        .where(and(lte(entitlementEligibilityRule.validFrom, today), or(isNull(entitlementEligibilityRule.validTo), gt(entitlementEligibilityRule.validTo, today))));
+
+      const byType = new Map<string, typeof rules>();
+      for (const r of rules) byType.set(r.leaveTypeId, [...(byType.get(r.leaveTypeId) ?? []), r]);
+      const one = (values: string, i: number) => sql.raw(`${values}[${i + 1}]`);
+      const anyOf = (conditions: SQL[]) => (conditions.length ? sql`(${sql.join(conditions, sql` or `)})` : sql`false`);
+      const held: SQL[] = [];
+      const lineages: string[] = [];
+      const inTable: SQL[] = [];
+      const several: SQL[] = [];
+      const counts: SQL[] = [];
+      const fields = new Set<string>();
+      for (const ofType of byType.values()) {
+        const [{ defaultLineageId, defaultInForce }] = ofType;
+        const tables = [...new Set(ofType.map((r) => r.lineageId))].filter((lineageId) => lineageId !== defaultLineageId);
+        if (tables.length < 2) continue;
+        // Only a selection by Job Grade can tell the kept grade from today's (core/entitlement-coverage.ts); the default table's own
+        // selection matters only to that.
+        const byGrade = ofType.some((r) => narrowedOrgCriteriaAxes((r.criteria ?? {}) as OrgCriteria).includes('gradeIds'));
+        const read = ofType
+          .filter((r) => byGrade || r.lineageId !== defaultLineageId)
+          .map((r) => {
+            const criteria = (r.criteria ?? {}) as OrgCriteria;
+            for (const field of narrowedOrgCriteriaAxes(criteria)) fields.add(field);
+            const { today: now, kept } = selectedByGrade(criteria);
+            const people = sql`${orgCriteriaPredicate({ criteria: { ...criteria, gradeIds: undefined }, asOf: today })}${heldByRule(r, today)}`;
+            held.push(byGrade ? sql`coalesce((${now} or ${kept}) and ${people}, false)` : sql`coalesce(${people}, false)`);
+            const holds = one('h.held', held.length - 1);
+            return { lineageId: r.lineageId, now: sql`(${holds} and ${now})`, kept: sql`(${holds} and ${kept})`, holds };
+          });
+        // The resolver's last step: the kept grade's tables when they give one, the default table included, and otherwise today's.
+        const keeps = sql`(employment.coverage_kept_grade is not null and (${defaultInForce === true}::boolean or ${anyOf(read.map((r) => r.kept))}))`;
+        const from = inTable.length;
+        for (const lineageId of tables) {
+          const own = read.filter((r) => r.lineageId === lineageId);
+          inTable.push(byGrade ? sql`(case when ${keeps} then ${anyOf(own.map((r) => r.kept))} else ${anyOf(own.map((r) => r.now))} end)` : anyOf(own.map((r) => r.holds)));
+          counts.push(sql`(count(*) filter (where ${one('i.tables', inTable.length - 1)} and ${one('m.several', several.length)}))::int`);
+          lineages.push(lineageId);
+        }
+        several.push(sql`${sql.join(tables.map((_, i) => sql`${one('i.tables', from + i)}::int`), sql` + `)} > 1`);
+      }
+      if (lineages.length === 0) return new Map();
+
+      const list = (values: SQL[]) => sql`array[${sql.join(values, sql`, `)}]`;
+      const byAnyGrade = fields.has('gradeIds');
+      const personal = carriedPersonal(fields);
+      const [row] = Array.from(
+        await tx.execute<{ shared: number[] }>(sql`with emp as (select ${sql.join(
+          [sql`employment.*`, ...personal, ...(readsPlacement(fields) ? [carriedPlacements(today)] : []), ...(byAnyGrade ? [sql`kept_table.kept_grade_id as coverage_kept_grade`] : [])],
+          sql`, `,
+        )}
+            from employment ${personal.length ? sql`join person ep on ep.id = employment.person_id` : sql``} ${byAnyGrade ? keptGradeJoin(today) : sql``}
+           where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)})
+          select ${list(counts)} as shared
+            from emp as employment
+              cross join lateral (${ownRows(fields)}select ${list(held)} as held offset 0) h
+              cross join lateral (select ${list(inTable)} as tables offset 0) i
+              cross join lateral (select ${list(several)} as several offset 0) m`),
+      );
+      return new Map(lineages.flatMap((lineageId, i) => (row.shared[i] > 0 ? [[lineageId, row.shared[i]] as const] : [])));
     },
     { readOnlySnapshot: true },
   );

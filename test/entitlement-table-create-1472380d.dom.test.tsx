@@ -225,7 +225,7 @@ describe('the employees', () => {
     await settle();
     expect(text('entitlement-selection-off')).toBe(en.admin.entitlementSelection.panel.draft.off.noName);
     expect(byId<HTMLButtonElement>('entitlement-selection-save').disabled).toBe(true);
-    const tick = within(dialog()).getByRole<HTMLInputElement>('checkbox', { name: `Tick ${NAMES[0]}` });
+    const tick = within(dialog()).getByRole<HTMLInputElement>('checkbox', { name: `Include ${NAMES[0]}` });
     expect(tick.disabled, 'of another table, and still free to choose').toBe(false);
     await press(tick);
     await settle();

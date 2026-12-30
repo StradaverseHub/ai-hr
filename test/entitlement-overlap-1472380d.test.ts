@@ -24,6 +24,7 @@ import {
   OverlappingEntitlementSelectionError,
   entitlementCoverageSummary,
   entitlementOverlapsAhead,
+  entitlementOverlapsToday,
   listEntitlementTableEmployees,
   resolveEntitlementOverlap,
   saveEntitlementTableSelection,
@@ -40,6 +41,8 @@ import { COVERAGE_DAY, addCoverageDetails, leaveTypeWith, type CoverageDetails, 
 const today = COVERAGE_DAY;
 const YESTERDAY = '2026-11-30';
 const LATER = '2027-02-01';
+/** Until then an employee with a new Job Grade keeps the earlier one's table. */
+const BENEFIT_ON = '2027-06-01';
 const PERSONAS = ['group', 'multi', 'single'] as const;
 type Persona = (typeof PERSONAS)[number];
 
@@ -129,7 +132,7 @@ beforeAll(async () => {
     await tx`set local session_replication_role = replica`;
     // Three in ten of those with a Job Grade keep the other grade's table until June 2027.
     await tx`insert into employment_leave_benefit_date (tenant_id, employment_id, grade_id, kept_grade_id, grade_started_on, benefit_on)
-      select tenant_id, id, grade_id, case when grade_id = ${details.executive}::uuid then ${details.clerk}::uuid else ${details.executive}::uuid end, '2026-07-01'::date, '2027-06-01'::date
+      select tenant_id, id, grade_id, case when grade_id = ${details.executive}::uuid then ${details.clerk}::uuid else ${details.executive}::uuid end, '2026-07-01'::date, ${BENEFIT_ON}::date
       from (select e.*, (row_number() over (order by e.id)) % 10 as n from employment e where e.tenant_id = ${b.tenantId}::uuid and e.grade_id is not null) x where n < 3`;
   });
   await owner.client.unsafe('analyze public.employment_leave_benefit_date');
@@ -287,7 +290,7 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
     expect(now.events - was.events).toBe(c.from.length);
     const events = Array.from(
       await owner.db.execute<{ payload: { fromTemplateLineageId: string; toTemplateLineageId: string; employmentIds: string[]; validFrom: string }; actor: string | null }>(sql`
-        select payload, actor_user_id::text as actor from domain_event where tenant_id = ${b.tenantId}::uuid and event_type = 'entitlement-eligibility.employees-moved' and payload->>'leaveTypeId' = ${type.id}`),
+        select payload, actor_id::text as actor from domain_event where tenant_id = ${b.tenantId}::uuid and event_type = 'entitlement-eligibility.employees-moved' and payload->>'leaveTypeId' = ${type.id}`),
     );
     for (const f of move.from) {
       const event = events.find((e) => e.payload.fromTemplateLineageId === f.lineageId)!;
@@ -303,7 +306,11 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
     if (asOf !== today) return;
     const summary = await entitlementCoverageSummary(ctxOf('group'), { leaveTypeId: type.id, asOf });
     expect(summary.severalTables).toBe(rest.length);
-    for (const t of summary.perTable) expect(t.employees, t.name).toBe([...after.values()].filter((r) => r.table === t.name).length);
+    expect(summary.perTable.length).toBeGreaterThan(1);
+    for (const [name, lineageId] of Object.entries(type.tables)) {
+      const figure = summary.perTable.find((t) => t.lineageId === lineageId);
+      if (figure) expect(figure.employees, name).toBe([...after.values()].filter((r) => r.table === name).length);
+    }
     for (const f of move.from) {
       const listed: string[] = [];
       for (let cursor: { name: string; id: string } | null = null; ; ) {
@@ -428,6 +435,8 @@ describe('1472380d B: refused, with nothing written', () => {
 });
 
 describe('1472380d C: out stays out, until HR puts them back', () => {
+  afterAll(() => owner.client`update employment_leave_benefit_date set benefit_on = ${BENEFIT_ON}::date where tenant_id = ${b.tenantId}::uuid`);
+
   it('through a change of the employee, of the table and of its group, and back again by name or all at once', async () => {
     const type = await leaveTypeWith(b, 'Stays Out Leave', [executives(), staff()]);
     const { rows } = await panel(ctxOf('group'), { leaveTypeId: type.id });
@@ -457,20 +466,30 @@ describe('1472380d C: out stays out, until HR puts them back', () => {
     const outNow = (await searchEntitlementSelection(ctxOf('group'), { templateLineageId: lineageId, selection: { mode: 'criteria', criteria: all() }, view: 'takenOut', today })).check!.takenOut!;
     expect(outNow.puttingBack).toBe(0);
     expect(outNow.staying).toBe(rows.length);
-    const wider = await save({ mode: 'criteria', criteria: {}, everyone: true } as SelectionInput);
+    // THE LIMIT, as before this item: the save's own check reads the Job Grade of today, also of somebody who keeps the earlier one's
+    // table until their Leave Benefit Date. The panel lists them from that date, and then they are settled like anybody else.
+    const wide = { mode: 'criteria', criteria: {}, everyone: true } as SelectionInput;
+    await expect((await save(wide)).saved).rejects.toBeInstanceOf(OverlappingEntitlementSelectionError);
+    await owner.client`update employment_leave_benefit_date set benefit_on = ${today}::date where tenant_id = ${b.tenantId}::uuid`;
+    const late = await panel(ctxOf('group'), { leaveTypeId: type.id });
+    expect(late.rows.length).toBeGreaterThan(50);
+    expect(late.rows.every((r) => kept.has(r.employmentId))).toBe(true);
+    await follow('group', type, 'Executives', everybody);
+    const settled = rows.length + late.rows.length;
+    const wider = await save(wide);
     await wider.saved;
-    expect(wider.check.takenOut).toEqual({ staying: rows.length, puttingBack: 0 });
+    expect(wider.check.takenOut).toEqual({ staying: settled, puttingBack: 0 });
     expect([await tableOf(first), await tableOf(second)]).toEqual([null, 'Executives']);
     expect(await tableOf(first, YESTERDAY), 'the selection closed today still says who it covered').not.toBeNull();
 
     // Put back by name: the one who is in no other table comes back; one who follows the other table is refused.
     const twice = await save({ mode: 'criteria', criteria: {}, everyone: true, putBack: [second] } as SelectionInput);
-    expect(twice.check).toMatchObject({ takenOut: { staying: rows.length - 1, puttingBack: 1 }, inOther: { employees: 1 } });
+    expect(twice.check).toMatchObject({ takenOut: { staying: settled - 1, puttingBack: 1 }, inOther: { employees: 1 } });
     await expect(twice.saved).rejects.toBeInstanceOf(OverlappingEntitlementSelectionError);
     const back = await save({ mode: 'criteria', criteria: {}, everyone: true, putBack: [first] } as SelectionInput);
     await back.saved;
     expect(await tableOf(first)).toBe('All staff');
-    expect((await takenOutOfSelections(ctxOf('group'), { today })).find((x) => x.employees === rows.length - 1)).toMatchObject({ from: today });
+    expect((await takenOutOfSelections(ctxOf('group'), { today })).find((x) => x.employees === settled - 1)).toMatchObject({ from: today });
     const [event] = Array.from(
       await owner.db.execute<{ ids: string[] }>(sql`select payload->'putBackEmploymentIds' as ids from domain_event
         where tenant_id = ${b.tenantId}::uuid and event_type = 'entitlement-eligibility.selection-saved' and payload ? 'putBackEmploymentIds' order by occurred_at desc limit 1`),
@@ -513,4 +532,43 @@ describe('1472380d D: one company\'s administrator', () => {
       else expect(r).toEqual(others.get(id));
     }
   }, 300_000);
+});
+
+describe('1472380d E: the list of every leave type', () => {
+  it('counts for every table what its leave type\'s own page counts, whoever looks and on every day', async () => {
+    const types: CoverageType[] = [];
+    for (const [name, c] of Object.entries(CASES)) types.push(await leaveTypeWith(b, `List ${name}`.slice(0, 60), c.tables()));
+    const fullTime: OrgCriteria = { gradeIds: [details.clerk], employmentTypes: ['full_time'] };
+    types.push(
+      await leaveTypeWith(b, 'List Every Detail Leave', [
+        { name: 'By name', rules: [{ name: 'By name', criteria: { gradeIds: [details.executive] }, named: everySeventh(), takenOut: [{ employmentIds: everySeventh().slice(0, 20) }] }] },
+        { name: 'One of the same', rules: [{ name: 'One of the same', criteria: fullTime }] },
+        { name: 'Two of the same', rules: [{ name: 'Two of the same', criteria: fullTime, takenOut: [{ employmentIds: fixture.activeEmploymentIds.slice(0, 300), from: LATER }] }] },
+        { name: 'Finance', rules: [{ name: 'Finance', criteria: { departmentIds: details.finance } }] },
+        { name: 'Women', rules: [{ name: 'Women', criteria: { genders: ['female'] } }, { name: 'Office', criteria: { orgBranch: ['Head Office'] } }] },
+      ]),
+      await leaveTypeWith(b, 'List Default By Grade Leave', [
+        executives(),
+        { name: 'Clerks', rules: [{ name: 'Clerks in finance', criteria: { gradeIds: [details.clerk], departmentIds: details.finance } }] },
+        { name: 'Finance', rules: [{ name: 'Finance', criteria: { departmentIds: details.finance } }] },
+        { name: 'Everyone else', isDefault: true },
+      ]),
+      await leaveTypeWith(b, 'List One Table Leave', [staff(), { name: 'Nobody chosen' }]),
+    );
+    const kept = Array.from(await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from employment_leave_benefit_date where tenant_id = ${b.tenantId}::uuid and benefit_on > ${LATER}::date`));
+    expect(kept[0].n, 'some keep an earlier Job Grade\'s table on the first two days').toBeGreaterThan(0);
+    for (const persona of PERSONAS) {
+      for (const day of [today, LATER, BENEFIT_ON]) {
+        const list = await entitlementOverlapsToday(ctxOf(persona), { today: day });
+        const page = new Map<string, number>();
+        for (const type of types) {
+          const { perTable } = await entitlementCoverageSummary(ctxOf(persona), { leaveTypeId: type.id, asOf: day });
+          for (const x of perTable) if (x.overlapping > 0) page.set(x.lineageId, x.overlapping);
+        }
+        const own = new Set(types.flatMap((type) => Object.values(type.tables)));
+        expect(new Map([...list].filter(([lineageId]) => own.has(lineageId)).sort()), `${persona}, ${day}`).toEqual(new Map([...page].sort()));
+        expect(page.size).toBeGreaterThan(4);
+      }
+    }
+  }, 600_000);
 });

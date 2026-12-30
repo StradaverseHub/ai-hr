@@ -24,6 +24,7 @@ import {listEligibleLeaveTypesFor} from '../core/read';
 import {issueProposal,verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {LEAVE_APPLY_FORM_ROUTE,leaveApplyEditHref} from '../core/proposals/leave-apply';
 import {prepareChatLeaveApplyProposal,prepareSuggestedProposal} from '../core/proposals/suggested';
+import {readOwnLeaveApplyFormCandidate} from '../core/assistant-actions/own-leave-apply-form';
 import {confirmLeaveApplyProposal} from '../core/assistant-actions/leave-apply-proposal-confirm';
 import {confirmLeaveApplyProposalAction,editLeaveApplyProposalAction} from '../app/assistant/leave-apply-proposal-actions';
 import {HARNESS_TEST_ONLY,runTurn} from '../core/harness/runner';
@@ -189,6 +190,22 @@ describe('a range or a half day: the prefilled Request Leave form is the confirm
   expect(await leaveApplyEditHref(await caller(),proposal,'en')).toEqual({ok:true,href:`/leave?apply=1&applyType=${base.annualLeaveTypeId}&start=${date}&applyEnd=${date}&applyDuration=half_day_am`});
   expect(await prepareChatLeaveApplyProposal(await caller(),{leaveType:'annual',startDate:date,endDate:nextDate,durationType:'half_day_pm'},'half day','en'))
    .toEqual({kind:'ask',missing:['endDate'],options:[]});
+ });
+ it('559b2b0e: with too little notice the card says no balance, and it is confirmed on the form, which says Emergency Leave',async()=>{
+  const input={leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:nextDate,durationType:'full_day'} as const;
+  const usual=await readOwnLeaveApplyFormCandidate(await caller(),input,'en');
+  expect(usual).toMatchObject({kind:'candidate',covered:true,availableAfter:expect.any(Number)});
+  await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'EMERGENCY',role:'emergency',name:'Fictional Emergency Leave',paid:true,balanceSourceTypeId:base.annualLeaveTypeId});
+  await owner.db.update(schema.leaveType).set({minAdvanceDays:90,overrideRules:[{trigger:'advance_notice_not_met',action:'convert_to_emergency',enabled:true}]}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
+  const short=await readOwnLeaveApplyFormCandidate(await caller(),input,'en');
+  expect(short).toMatchObject({kind:'candidate',leaveTypeName:'Annual Leave',covered:false,availableAfter:null});
+  expect(Object.keys(short).sort(),'no new field').toEqual(Object.keys(usual).sort());
+  // One day, which the chat submits itself when nothing changes it, goes to the form as well.
+  const before=await counts();
+  const proposal=await chat({leaveType:'annual',startDate:date},'Annual leave on '+date);
+  expect(proposal.body.review).toMatchObject({route:LEAVE_APPLY_FORM_ROUTE});
+  expect((await confirmLeaveApplyProposal(await caller(),{proposal,confirm:true},'en')).kind).toBe('use_form');
+  expect(await counts()).toEqual(before);
  });
  it('validates the prefill as the caller: a type no longer on their menu, or another person\'s employment, is refused',async()=>{
   const proposal=await chat({leaveType:'Compassionate',startDate:date,endDate:nextDate},'compassionate leave '+date+' to '+nextDate);

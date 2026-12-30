@@ -42,7 +42,11 @@ afterAll(async () => {
 
 const soon = <T,>(read: () => T | Promise<T>, options = { timeout: 30_000 }) => expect.poll(read, options);
 type Places = { name: string; at: number[] }[];
-const moved = (before: Places, after: Places) => before.flatMap((x, i) => (after[i]?.at.every((n, side) => Math.abs(n - x.at[side]) <= 0.5) ? [] : [`${x.name}: ${x.at} -> ${after[i]?.at ?? 'gone'}`]));
+const moved = (before: Places, after: Places) =>
+  before.flatMap((x) => {
+    const now = after.find((y) => y.name === x.name);
+    return now?.at.every((n, side) => Math.abs(n - x.at[side]) <= 0.5) ? [] : [`${x.name}: ${x.at} -> ${now?.at ?? 'gone'}`];
+  });
 
 it('labels the tables that share employees, moves them in one confirmed step, and lets HR put them back', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -101,6 +105,7 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   const typeUrl = `${origin}/admin/leave-config/entitlement-tables?leaveType=${type.id}`;
   const dialog = page.getByRole('dialog');
   const block = (name: string) => dialog.locator(`[data-block="${name}"]`);
+  const whole = (name: string) => block(name).evaluate((box) => box.scrollHeight <= box.clientHeight);
   const marks = page.getByTestId('entitlement-overlap-mark');
   const follow = page.getByTestId('entitlement-overlap-follow');
   const atRest = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity));
@@ -117,11 +122,13 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   };
   /** Presses the label once the page listens, so the panel opens from the page that is there. */
   const openPanel = async () => {
+    // What stands before the first answer is the title and the buttons.
     await page.waitForFunction(() => { const el = document.querySelector('[data-testid="entitlement-overlap-mark"]'); return !!el && Object.keys(el).some((k) => k.startsWith('__reactFiber')); });
     await marks.first().click();
     await dialog.waitFor();
     await atRest();
-    const first = await places();
+    const first = (await places()).filter((x) => ['H2', 'entitlement-overlap-follow'].includes(x.name));
+    expect(first).toHaveLength(2);
     await answered();
     expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
     return first;
@@ -130,7 +137,10 @@ it('labels the tables that share employees, moves them in one confirmed step, an
     dialog.evaluate((root) =>
       [...root.querySelectorAll('[data-block], h2, h3, [data-testid="entitlement-overlap-all"], [data-block="list-heading"] > input, [data-testid="entitlement-overlap-follow"]')].map((e) => {
         const r = e.getBoundingClientRect();
-        return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName, at: [r.left, r.top, r.width, r.height] };
+        // A heading's box is as wide as the longest line under it; its words stand where they stood.
+        const name = e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName;
+        // The line under the list grows with what it says, and takes that from the lower edge of the list.
+        return { name, at: name === 'message' ? [r.left, r.width] : [r.left, r.top, /^H\d$/.test(e.tagName) ? 0 : r.width, ...(name === 'list' ? [] : [r.height])] };
       }),
     );
   const still = async (what: string, act: () => Promise<unknown>) => {
@@ -178,8 +188,8 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   await shot('03-list-1280-ta');
   checks['1280 ta, the first answer'] = moved(await openPanel(), await places());
   expect(await dialog.innerText()).toContain(ta.admin.entitlementSelection.overlap.which);
-  await dialog.getByRole('radio').first().click();
-  await answered();
+  await still('1280 ta, a table', () => dialog.getByRole('radio').first().click());
+  await still('1280 ta, everybody', () => page.getByTestId('entitlement-overlap-all').click());
   await shot('04-panel-1280-ta');
 
   // ── The five follow JG1. ──
@@ -190,6 +200,8 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   expect(await dialog.getByRole('radio', { checked: true }).count(), 'nothing is chosen for HR').toBe(0);
   expect(await follow.isDisabled()).toBe(true);
   expect(await block('list').locator('tbody tr').allInnerTexts()).toEqual(FIVE.map((name) => expect.stringContaining(name)));
+  expect(await whole('list'), 'five employees fit, so the list needs no scroll').toBe(true);
+  expect(await page.getByTestId('entitlement-overlap-below').innerText()).toBe('');
   await still('1280, a table', () => dialog.getByRole('radio', { name: new RegExp(`^${JG1}`) }).click());
   await still('1280, a tick', () => dialog.getByRole('checkbox', { name: `Tick ${FIVE[0]}` }).click());
   expect(await page.getByTestId('entitlement-overlap-selected').innerText()).toBe('1 selected');
@@ -222,6 +234,7 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   await marks.first().scrollIntoViewIfNeeded();
   await shot('08-list-390-en');
   checks['390, the first answer'] = moved(await openPanel(), await places());
+  expect(await whole('tables'), 'two tables are read without a scroll of their own').toBe(true);
   await still('390, a table', () => dialog.getByRole('radio', { name: new RegExp(`^${STAFF}`) }).click());
   await still('390, everybody', () => page.getByTestId('entitlement-overlap-all').click());
   expect(await dialog.evaluate((root) => [...root.querySelectorAll('*:not(.sr-only)')].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 0.5).map((e) => e.outerHTML.slice(0, 100)))).toEqual([]);
@@ -229,6 +242,26 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   await confirmMove();
   await shot('10-confirm-390-en');
   await save();
+
+  // ── A reason that takes several lines, in Tamil on the phone: a list of names would be left with nobody. Read whole, and still. ──
+  const byName = await leaveTypeWith(b, 'Named Leave', [
+    { name: STAFF, rules: [{ name: STAFF, criteria: { companyIds: [staffed.id] } }] },
+    { name: 'Standard Annual Leave, Chosen by Name', rules: [{ name: 'Chosen', criteria: { companyIds: [staffed.id] }, named: employments.slice(5, 8) }] },
+  ]);
+  await speak('ta');
+  await load(`${origin}/admin/leave-config/entitlement-tables?leaveType=${byName.id}`);
+  await openPanel();
+  await still('390 ta, a table', () => dialog.getByRole('radio', { name: new RegExp(`^${STAFF}`) }).click());
+  await still('390 ta, a table that would be left with nobody', () => page.getByTestId('entitlement-overlap-all').click());
+  expect(await page.getByTestId('entitlement-overlap-message').innerText()).toContain('Standard Annual Leave, Chosen by Name');
+  expect(await follow.isDisabled()).toBe(true);
+  checks['390 ta, the reason is read whole'] = await dialog.evaluate((root) => {
+    const body = root.querySelector('[data-drawer-body]')!;
+    const line = root.querySelector('[data-block="message"]')!;
+    return [...(line.scrollHeight > line.clientHeight ? ['it scrolls'] : []), ...(line.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom ? ['it ends below the panel'] : [])];
+  });
+  await shot('12-reason-390-ta');
+  await speak('en');
   await page.setViewportSize({ width: 1280, height: 900 });
   await load(typeUrl);
   await counted({ [JG1]: '28', [STAFF]: '257' });

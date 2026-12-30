@@ -330,17 +330,15 @@ describe('ef42c78b: why', () => {
     expect(kinds.no_matching_criteria).toBeGreaterThan(0);
   });
 
-  it('1472380d: an employee HR took out of the only table that matches has no table, and is told why', async () => {
+  it('1472380d: an employee HR took out, whom no other table selects, has no table and is told so, whatever their details say', async () => {
     const type = await leaveTypeWith(b, 'Taken Out Of One Leave', [
       { name: 'By grade', rules: [{ name: 'Executives', criteria: { gradeIds: [details.executive] }, takenOut: [{ employmentIds: fixture.employmentIds.filter((_, i) => i % 7 === 0) }] }] },
       { name: 'Other' },
     ]);
     const rows = (await allRows(ctxOf('group'), type.id)).filter((r) => r.reason?.kind === 'taken_out');
     expect(rows.length).toBeGreaterThan(50);
-    for (const r of rows) {
-      expect(r).toMatchObject({ status: 'uncovered', table: null });
-      expect(recorded.grade(numberOf(r.employeeCode)!), 'they match it').toBe('Fictional Executive');
-    }
+    for (const r of rows) expect(r).toMatchObject({ status: 'uncovered', table: null });
+    expect(new Set(rows.map((r) => recorded.grade(numberOf(r.employeeCode)!)))).toEqual(new Set(['Fictional Executive', 'Fictional Clerk', null]));
   });
 
   it('a default table reached with details missing needs review; with everything recorded it is covered', async () => {

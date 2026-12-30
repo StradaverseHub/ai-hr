@@ -7,9 +7,9 @@
  *  - insert, delete: the same AND `(SELECT app.is_admin())`. No update rule and no UPDATE grant.
  * No answer takes a column of the row, so each runs once per statement as an InitPlan, never once per row.
  *
- * THE DATA: one leave type with three tables ("Everybody" by group, "Every third" by name, "First forty companies" by group). Every
- * third employee and the first forty companies' employees were taken out of "Everybody" (about 3,000 rows), and a second tenant has
- * as many rows, written as the owner.
+ * THE DATA: one leave type with three tables ("Everybody" by group, "Every third" by name, and one for the first forty companies but
+ * the single administrator's). Every third employee and the employees of those companies were taken out of "Everybody" (more than
+ * 2,000 rows), and a second tenant has as many rows, written as the owner.
  *
  * For the group administrator, an administrator granted all 71 companies one by one, and a company-scoped administrator, the
  * statements of the service on the table are captured and re-run in the application role under the persona's own identity statement in
@@ -22,7 +22,7 @@ import { buildTemplateEntitlementResolver } from '../core/entitlement-template';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { resolveEntitlementOverlap, saveEntitlementTableSelection, searchEntitlementOverlap, searchEntitlementSelection, takenOutOfSelections, type SelectionOp } from '../packs/leave/service';
+import { resolveEntitlementOverlap, saveEntitlementTableSelection, searchEntitlementOverlap, searchEntitlementSelection, takenOutOfSelections, type SelectionInput, type SelectionOp } from '../packs/leave/service';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { leaveTypeWith, type CoverageType } from './helpers/entitlement-coverage-fixture';
@@ -52,7 +52,8 @@ beforeAll(async () => {
   b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 5000, events: 200 });
   const everybody = { companyIds: [...fixture.companyIds] };
-  const forty = new Set(fixture.companyIds.slice(0, 40));
+  // Without the single administrator's own company, so that somebody there is still in the table: only a third of it is taken out.
+  const forty = new Set(fixture.companyIds.slice(0, 40).filter((id) => id !== fixture.singleCompanyId));
   const companyOf = new Map((await owner.db.select({ id: schema.employment.id, companyId: schema.employment.companyId }).from(schema.employment)).map((e) => [e.id, e.companyId]));
   const third = fixture.activeEmploymentIds.filter((_, i) => i % 3 === 0);
   out = [...new Set([...third, ...fixture.activeEmploymentIds.filter((id) => forty.has(companyOf.get(id)!))])];
@@ -162,7 +163,7 @@ describe('11150 entitlement_eligibility_exclusion at group scale (71 companies, 
       await expectBounded(`follow, insert | ${persona}`, 'write', statementOf(moved, INSERT), clear(wide));
 
       // A wider group saved over it keeps them out: the rows of the version it replaces, copied in one insert.
-      const selection = { mode: 'criteria', criteria: { companyIds: [...fixture.companyIds], employmentTypes: [] } } as const;
+      const selection: SelectionInput = { mode: 'criteria', criteria: { companyIds: [...fixture.companyIds], employmentTypes: [] } };
       const page = await searchEntitlementSelection(ctx, { templateLineageId: made.tables.Wide, selection });
       const saved = await observeStatements(() => saveEntitlementTableSelection(ctx, { templateLineageId: made.tables.Wide, selection, basis: page.check!.basis }));
       expect(await count(), 'they stay out').toBe(overview!.selected);

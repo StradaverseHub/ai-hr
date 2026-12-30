@@ -2040,7 +2040,7 @@ export function eligibilityNoticeFrom(
         failingAxisValue: r.firstFailure ? r.firstFailure.employeeValue : null,
         failsOnCombination: r.failsOnCombination,
         notNamed: r.notNamed === true,
-        takenOut: r.takenOut === true,
+        ...(r.takenOut ? { takenOut: true } : {}),
         href: opts.href ? opts.href(r.ruleLineageId) : null,
       };
     }),

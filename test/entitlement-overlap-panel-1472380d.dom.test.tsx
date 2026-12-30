@@ -266,8 +266,10 @@ describe('the panel', () => {
   ] as const)('is off with the reason: %s', async (code, says) => {
     answer(overlapServer({ refusal: { code, tables: [ALL_STAFF.name] } }));
     await ready();
-    expect(off()).toContain(says);
+    expect(message(), 'in the line under the list, which has room for the names').toContain(says);
+    expect(off()).toBe('');
     expect(followButton().disabled).toBe(true);
+    expect(followButton().getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent).join('')).toContain(says);
   });
 
   it('says so when it cannot be read, keeps the ticks, and reads again', async () => {

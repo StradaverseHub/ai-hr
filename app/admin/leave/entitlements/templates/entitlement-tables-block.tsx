@@ -239,8 +239,6 @@ export type EntitlementSelectionData = {
   conflictCount: number;
   conflictCountByType: Record<string, number>;
   conflictTables: string[];
-  /** 1472380d — how many employees each of those tables shares with another one of its leave type. */
-  conflictCountByTable: Record<string, number>;
   membersByTable: Record<string, number>;
   uncoveredByType: Record<string, number>;
   selectionByTable: Record<string, TableSelectionSummary>;
@@ -256,7 +254,6 @@ function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionDat
     conflictCount: overlap.conflictCount,
     conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
     conflictTables: [...overlap.conflictTables],
-    conflictCountByTable: Object.fromEntries(overlap.conflictCountByTable),
     membersByTable: Object.fromEntries(overlap.membersByTable),
     uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
     selectionByTable: Object.fromEntries(overlap.selectionByTable),
@@ -273,8 +270,8 @@ function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionDat
  * inventing a seventh copy of labels that already existed in six locales.
  */
 export function loadEntitlementTablesData(s: SessionContext): Promise<MeasuredEntitlementTablesData>;
-export function loadEntitlementTablesData(s: SessionContext, opts: { selection: boolean }): Promise<EntitlementTablesData>;
-export async function loadEntitlementTablesData(s: SessionContext, opts?: { selection: boolean }): Promise<EntitlementTablesData> {
+export function loadEntitlementTablesData(s: SessionContext, opts: { selection: false }): Promise<EntitlementTablesData>;
+export async function loadEntitlementTablesData(s: SessionContext, opts?: { selection: false }): Promise<EntitlementTablesData> {
   const tOrg = await getTranslations('admin.profileOptions.category');
   const tEmploymentType = await getTranslations('people.wizard.employmentType');
   const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
@@ -582,8 +579,12 @@ export async function EntitlementTablesBlock({
   tablesReadOnly = false,
   embeddedReturnView,
   step,
+  overlaps,
 }: {
   data: EntitlementTablesData;
+  /** 1472380d — the list of every leave type's tables: how many employees each table shares with another one today, by table, for the
+   *  "Overlapped Tables" label. Null: they could not be read, which the list then says. */
+  overlaps?: ReadonlyMap<string, number> | null;
   /** Absent ⇒ the standalone screen: every leave type, with the Leave type column and the type picker.
    *  Present ⇒ the Entitlement step of that type: its own tables only, and the type filled in for HR. */
   leaveTypeId?: string;
@@ -1448,7 +1449,7 @@ export async function EntitlementTablesBlock({
         />
         {/* What this table cannot show, said before it rather than after (r270 D4). */}
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t('gridOverlapNote')}</p>
-        {data.selection === null && gridRows.length > 0 ? <OverlapsUnread className="px-3 pb-2" /> : null}
+        {overlaps === null && gridRows.length > 0 ? <OverlapsUnread className="px-3 pb-2" /> : null}
         {/* ── 3a4efe9f · THE WAY TO ADD A TABLE, ON THE SCREEN THAT ADDS THEM ──────────────────────────
             At the TOP of the list, where the create form used to begin, so an operator looking for "New
             entitlement table" finds the route to it in the place the form stood. The link carries this leave
@@ -1541,9 +1542,9 @@ export async function EntitlementTablesBlock({
                               {t('defaultTableBadge')}
                             </span>
                           ) : null}
-                          {x && r.reach.kind !== 'stopped' && data.selection?.conflictCountByTable[x.lineageId] ? (
+                          {x && r.reach.kind !== 'stopped' && overlaps?.has(x.lineageId) ? (
                             <OverlapMark
-                              employees={data.selection.conflictCountByTable[x.lineageId]}
+                              employees={overlaps.get(x.lineageId)!}
                               table={r.tableName}
                               href={`${leaveConfigTabHref(LEAVE_TABLES_HREF, x.leaveTypeId)}${overlapHash(today)}`}
                             />
