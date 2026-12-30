@@ -13,6 +13,7 @@ import {
   mySubmitPeerFeedback,
   myUpdateGoalProgress,
 } from '../actions';
+import { listOwnKpiPlans } from '@/packs/performance/onehr/setting27-plan';
 
 /**
  * MY PERFORMANCE — the employee's own goals, 360 feedback and 1:1 check-ins.
@@ -46,12 +47,13 @@ export default async function MyPerformancePage({
   const s = await getSession();
   const { error,recordFor,record,recordTab,planYear } = await searchParams;
 
-  const [reviews, goals, checkins, feedbackRequests, onehr] = await Promise.all([
+  const [reviews, goals, checkins, feedbackRequests, onehr, kpiPlans] = await Promise.all([
     myReviews(s),
     myGoals(s),
     myCheckIns(s),
     myFeedbackRequests(s),
     onehrAssignments(s),
+    listOwnKpiPlans(s),
   ]);
 
   // Own history remains reachable when no cycle has current work. The record service rechecks ownership and releases.
@@ -62,6 +64,7 @@ export default async function MyPerformancePage({
   const standardReviews=reviews.filter(r=>!onehr.reviews.some(a=>a.id===r.reviewId));
   const standardFeedbackRequests=feedbackRequests.filter(r=>!onehr.feedback.some(a=>a.id===r.requestId));
   const onehrText=await getTranslations('onehr');
+  const planText=await getTranslations('onehr.setting27');
   return (
     <div className="mx-auto max-w-[100rem] space-y-6">
       <PageHeader
@@ -73,6 +76,10 @@ export default async function MyPerformancePage({
       <ErrorBanner message={error} />
       <div className="flex justify-end"><PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
       {personalRecord&&recordAnchor&&<RecordDrawer title={onehrText('workspace.record')} closeLabel={onehrText('personalRecord.close')} returnTo="/me/performance"><PersonalRecord v={personalRecord} tab={recordTab} baseHref={`/me/performance?recordFor=${recordAnchor.id}`}/></RecordDrawer>}
+      {kpiPlans.map(p => <Card key={p.reviewId} className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <h2 className="font-semibold">{planText(p.done ? 'planDoneTitle' : 'planWaitTitle', { year: p.year })}</h2>
+        {p.done && <Link href={`/performance/my/kpi-plan?person=${p.reviewId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">{planText('planView', { year: p.year })}</Link>}
+      </Card>)}
       <Link data-tour="performance-journey-entry" href="/performance/workspace" className="flex min-h-11 items-center justify-between rounded-lg border border-primary bg-primary/5 px-5 py-4 font-medium text-primary">{onehrText('workspace.title')}<span className="text-sm font-normal">{onehrText('workspace.description')} →</span></Link>
       {(onehr.reviews.length > 0 || onehr.sessions.length > 0 || onehr.feedback.length > 0) && <Card className="space-y-3 p-5"><h2 className="font-semibold">{onehrText('assignments')}</h2>{onehr.reviews.map(a=><p key={a.id}><Link className="text-primary hover:underline" href={`/performance/review/${a.id}`}>{a.name} · {a.cycle} · {a.periodEnd}</Link>{ownRecordIds.has(a.id)&&<Link href={`/me/performance?recordFor=${a.id}&record=${a.cycleStatus==='closed'?a.id:'current'}`} className="ml-4 inline-flex min-h-11 items-center text-sm text-primary underline" aria-label={`${onehrText('workspace.record')} · ${a.cycle}`}>{onehrText('workspace.record')}</Link>}</p>)}{onehr.sessions.map(a=><p key={a.id}><Link className="text-primary hover:underline" href={`/performance/assessment/calibration/${a.id}`}>{a.name}</Link></p>)}{onehr.feedback.map(a=><p key={a.id}><Link className="text-primary hover:underline" href={`/performance/assessment/feedback/${a.id}`}>{onehrText('feedback360')} · {a.subject}</Link></p>)}</Card>}
 

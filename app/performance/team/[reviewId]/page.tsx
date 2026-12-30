@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { getOnehrReview, performanceTabAccess } from '@/packs/performance/service';
@@ -20,5 +20,6 @@ export default async function TeamReviewPage({params,searchParams}:{params:Promi
  if(!mayOpen)notFound();
  const review=await getOnehrReview(s,reviewId);
  if(!review||!(review.manager||review.moderator||review.reviewer))notFound();
+ if(review.manager&&review.policy.kpiOneWay&&review.policy.modules.pm&&!review.finalized)redirect(`/performance/team/setting?person=${reviewId}`);
  return <div className="space-y-3"><div className="mx-auto max-w-[100rem]"><PerformanceTabStrip strip="pm" facts={facts}/></div><OnehrReviewView v={review} error={error} returnTo={`${path}?`}/></div>;
 }

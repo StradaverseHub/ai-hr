@@ -7,5 +7,5 @@ export function readSettingScoring(f:FormData,id:string){
 }
 /** The form, autosave and chat flush use the same draft input contract as the service. */
 export function readKpiSettingForm(f:FormData,reviewerEmploymentId:string|null){
- return f.getAll('kpiId').map(String).map(id=>kpiSettingInputSchema.parse({id,title:text(f,`${id}.title`),category:text(f,`${id}.category`),libraryId:text(f,`${id}.libraryId`)||null,description:text(f,`${id}.description`),weightBp:Math.round((number(f,`${id}.weight`)??0)*100),unit:text(f,`${id}.unit`),moderatorEmploymentId:text(f,`${id}.moderator`)||reviewerEmploymentId,approverEmploymentIds:f.getAll(`${id}.approverIds`).map(String),scoring:readSettingScoring(f,id)}));
+ return f.getAll('kpiId').map(String).map(id=>kpiSettingInputSchema.parse({id,title:text(f,`${id}.title`),category:text(f,`${id}.category`),libraryId:text(f,`${id}.libraryId`)||null,description:text(f,`${id}.description`),weightBp:Math.round((number(f,`${id}.weight`)??0)*100),unit:text(f,`${id}.unit`),moderatorEmploymentId:text(f,`${id}.moderator`)||reviewerEmploymentId,mid:text(f,`${id}.midOwn`)==='1'?readSettingScoring(f,`${id}.mid`):undefined,approverEmploymentIds:f.getAll(`${id}.approverIds`).map(String),scoring:readSettingScoring(f,id)}));
 }

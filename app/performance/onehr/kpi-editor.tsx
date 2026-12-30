@@ -25,7 +25,8 @@ export function KpiEditor({reviewId,revision,kpis,moderators,reviewerEmploymentI
    }catch{setGenerationError(copy('generateTargetsFailed'));}
   }
   const assigned=(k:KPI)=>k.moderatorEmploymentId??reviewerEmploymentId??'';
-  return <AssessmentDraftForm revision={revision} changeKey={`${rows.map(k=>k.id).join('|')}.${epoch}`} save={saveAssessmentKpiSettingAction} action={async data=>{data.set('revision',String(data.get('draftRevision')));await onehrReviewAction(data);}} labels={{saving:copy('settingDraftSaving'),saved:copy('settingDraftSaved'),privateDraft:copy('settingDraftHelp'),failed:copy('draftFailed')}} className="space-y-5">{returnTo&&<input type="hidden" name="returnTo" value={returnTo}/>}<input type="hidden" name="action" value="kpis"/><input type="hidden" name="reviewId" value={reviewId}/><input type="hidden" name="revision" value={revision}/>
+  const hidden=<>{returnTo&&<input type="hidden" name="returnTo" value={returnTo}/>}<input type="hidden" name="action" value="kpis"/><input type="hidden" name="reviewId" value={reviewId}/><input type="hidden" name="revision" value={revision}/></>;
+  const body=<>
     {generationError&&<p role="alert" className="text-sm text-destructive">{generationError}</p>}
     {library.length>0&&<div className="flex flex-wrap items-end gap-3"><Field label={t.library}><select className={inputCls} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{t.choose}</option>{library.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></Field><Button type="button" variant="secondary" disabled={!selected||rows.some(k=>k.libraryId===selected||k.title===library.find(l=>l.id===selected)?.title)} onClick={addFromLibrary}>{t.addFromLibrary}</Button></div>}
     {rows.map(k=><fieldset id={`kpi-${k.id}`} key={`${k.id}.${epoch}`} className="space-y-4 rounded-lg border border-border p-4"><input type="hidden" name="kpiId" value={k.id}/><input type="hidden" name={`${k.id}.libraryId`} value={k.libraryId??''}/><input type="hidden" name={`${k.id}.category`} value={k.category??''}/><legend className="px-1 font-medium">{t.kpi}</legend>
@@ -38,5 +39,6 @@ export function KpiEditor({reviewId,revision,kpis,moderators,reviewerEmploymentI
       <Button type="button" variant="secondary" onClick={()=>setRows(r=>r.filter(x=>x.id!==k.id))}>{t.remove}</Button>
     </fieldset>)}
     <p className="text-sm text-muted-foreground">{t.weightHelp}</p><div className="flex flex-wrap gap-3"><Button type="button" variant="secondary" onClick={add}>{t.addKpi}</Button><Button type="submit" formNoValidate variant="secondary">{t.saveDraft}</Button><Button type="submit" name="propose" value="true" disabled={!rows.length}>{t.propose}</Button></div>
-  </AssessmentDraftForm>;
+  </>;
+  return <AssessmentDraftForm revision={revision} changeKey={`${rows.map(k=>k.id).join('|')}.${epoch}`} save={saveAssessmentKpiSettingAction} action={async data=>{data.set('revision',String(data.get('draftRevision')));await onehrReviewAction(data);}} labels={{saving:copy('settingDraftSaving'),saved:copy('settingDraftSaved'),privateDraft:copy('settingDraftHelp'),failed:copy('draftFailed')}} className="space-y-5">{hidden}{body}</AssessmentDraftForm>;
 }

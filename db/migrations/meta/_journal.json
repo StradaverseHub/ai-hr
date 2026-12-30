@@ -9677,6 +9677,13 @@
       "breakpoints": true
     },
     {
+      "idx": 16000,
+      "version": "7",
+      "when": 1795495012600,
+      "tag": "12600_onehr_setting_remark",
+      "breakpoints": true
+    },
+    {
       "idx": 16100,
       "version": "7",
       "when": 1795495012700,

@@ -51,7 +51,9 @@ export async function OnehrReviewView({v,error,section,returnTo}:{v:View;error?:
   if(savedTarget&&!targetChoices.some(p=>p.id===savedTarget.id))targetChoices.push(savedTarget);
   const cycleWritable=['open','calibration'].includes(v.cycle.status);
   const active=cycleWritable&&!v.finalized;
-  const editable=v.self&&active&&!v.kpis.some(k=>['proposed','approved'].includes(k.setting));
+  const oneWay=!!v.policy.kpiOneWay;
+  // One-way setting is done by the manager on /performance/team/setting; nothing is edited here.
+  const editable=!oneWay&&v.self&&active&&!v.kpis.some(k=>['proposed','approved'].includes(k.setting));
   const enteringResults=v.self&&active&&v.policy.kind!=='quarterly'&&!v.resultsSubmitted&&v.kpis.length>0&&v.kpis.every(k=>k.setting==='approved');
   const reviewingResults=(section==='pm'||!section)&&(v.manager||v.moderator)&&v.resultsSubmitted&&v.policy.kind!=='quarterly'&&(v.assignedKpiIds??[]).length>0;
   const moderationKpis=v.kpis.filter(k=>k.hrOwned||(v.assignedKpiIds??[]).includes(k.id));
