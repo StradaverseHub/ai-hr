@@ -20157,7 +20157,6 @@
     "save": "Save changes",
     "archive": "Archive",
     "restore": "Restore",
-    "download": "Download",
     "archivedNote": "This document is archived — it’s hidden from the library.",
     "systemNote": "This is an official system guide.",
     "updatedAt": "Updated {date}",
@@ -22477,7 +22476,6 @@
       "issueLetterBody": "A review was decided — generate the outcome letter and upload the signed copy."
     },
     "documents": "Documents",
-    "download": "Download",
     "upload": "Upload",
     "documentKind": {
       "system_letter": "System letter",
@@ -33839,7 +33837,6 @@
     }
   },
   "performanceCore": {
-    "download": "Download",
     "titles": {
       "myKpis": "My KPIs 2027",
       "team": "My team",
@@ -59456,5 +59453,39 @@
     "changeBand": "Change",
     "finalAsk": "Change {name}’s final band?",
     "finalConfirm": "{changes}. Remark: {remark}"
+  },
+  "gradehResults": {
+    "title": "Grade H results",
+    "intro": "{cycle}{past, select, yes { · read only} other {}}",
+    "noCycle": "No year-end cycle is running.",
+    "scoped": "Only released units in your scope are listed.",
+    "back": "Grade H people",
+    "link": "Results",
+    "group": "Business group",
+    "allGroups": "All business groups",
+    "company": "Company",
+    "allCompanies": "All companies",
+    "show": "Show",
+    "people": "People",
+    "submitted": "Submitted",
+    "released": "Released",
+    "acknowledged": "Acknowledged",
+    "employeeNo": "Employee ID",
+    "name": "Name",
+    "route": "Route",
+    "perf": "Performance",
+    "pot": "Potential",
+    "talent": "Talent label",
+    "ack": "Acknowledgement",
+    "none": "Nobody to show.",
+    "notYet": "Not yet",
+    "bands": "Bands",
+    "level": "Level",
+    "lm": "Line manager",
+    "hod": "HOD",
+    "bu": "BU CEO",
+    "now": "Stands now",
+    "finalLevel": "Final",
+    "at": "{band} ({level, select, lm {line manager’s band} hod {HOD level} bu {BU CEO level} other {final}})"
   }
 }

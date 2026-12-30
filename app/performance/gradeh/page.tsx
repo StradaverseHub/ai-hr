@@ -1,5 +1,6 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
 import { listGradehAction } from './actions';
@@ -12,7 +13,7 @@ const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appra
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireOnehrAdminAccess();
   const q = await searchParams;
-  const v = await listGradehAction(q);
+  const v = await listGradehAction(q), t = await getTranslations('gradehResults');
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Grade H people" description={v.cycle ? `${v.cycle.name}${v.past ? ' · read only' : ''}` : 'No year-end cycle is running.'} />
@@ -46,7 +47,10 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
             </label>
             <div className="ml-auto"><button type="submit" className={btnPrimary}>Search</button></div>
           </form>
-          <p className="text-sm text-muted-foreground">{v.rows.length} of {v.total}</p>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <p className="text-muted-foreground">{v.rows.length} of {v.total}</p>
+            <Link href="/performance/gradeh/results" className="text-primary">{t('link')}</Link>
+          </div>
           <div className={tableWrapCls}>
             <table className="w-full text-sm">
               <thead className={theadCls}>

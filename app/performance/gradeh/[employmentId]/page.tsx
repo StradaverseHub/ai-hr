@@ -3,9 +3,10 @@ import { Card, PageHeader } from '@/components/ui';
 import { ROUTE_LABEL } from '@/packs/performance/onehr/gradeh-people-model';
 import { gradehFinalAction, gradehReopenAction, openGradehAction } from '../actions';
 import { FinalBand } from './final-band';
+import { GradehLevels } from './levels';
 import { ReopenGradeh } from './reopen';
 
-/** One person on the Grade H list. Where the appraisal stands is not shown until it can be worked out. */
+/** One person on the Grade H list, with the bands each level set while the year-end is running. */
 export default async function GradehPersonPage({ params }: { params: Promise<{ employmentId: string }> }) {
   await requireOnehrAdminAccess();
   const { cycle, row, final: past } = await openGradehAction((await params).employmentId);
@@ -35,6 +36,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
           ))}
         </dl>
       </Card>
+      {!past && <GradehLevels employmentId={row.employmentId} />}
       <FinalBand employmentId={row.employmentId} form={final} />
       <ReopenGradeh employmentId={row.employmentId} form={reopen} />
     </div>

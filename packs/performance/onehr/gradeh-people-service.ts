@@ -42,9 +42,9 @@ export async function yearEnd(tx: Tx) {
   return row ?? null;
 }
 
-function rowOf(a: Access, r: typeof T.$inferSelect): GradehRow | null {
+export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' | 'gradeh.download' = 'gradeh.read'): GradehRow | null {
   const p = a.link.person(r.employmentId);
-  if (!p || a.adminRefusal('gradeh.read', r.employmentId)) return null;
+  if (!p || a.adminRefusal(item, r.employmentId)) return null;
   const nameOf = (id: string | null) => (id ? a.link.person(id)?.name ?? null : null);
   return {
     employmentId: p.employmentId, employeeNo: p.employeeNo, name: p.name, businessGroup: p.businessGroup, company: p.company,
@@ -55,7 +55,7 @@ function rowOf(a: Access, r: typeof T.$inferSelect): GradehRow | null {
 }
 
 /** The newest closed year-end with released results in this admin's scope, those people only. Null while a year-end is running. */
-async function pastTx(tx: Tx, a: Access) {
+export async function pastTx(tx: Tx, a: Access) {
   if (!a.admin('gradeh.read') || await yearEnd(tx)) return null;
   const final = sql<{ perf: string; pot: string } | null>`app.onehr_gradeh_released_band(${T.cycleId}, ${T.employmentId})`;
   const found = await tx.select({ stored: T, cycleId: reviewCycle.id, name: reviewCycle.name, final })
