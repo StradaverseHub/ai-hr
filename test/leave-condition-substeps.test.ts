@@ -68,6 +68,7 @@ const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
   'app/admin/leave-config/types/application-limits.tsx',
+  'app/admin/leave-config/types/application-fields.tsx',
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
 const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
@@ -210,20 +211,21 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     'name="halfShift"',
     'name="dayTypeInclusion"',
     'name="backdating"',
-    'name="document"',
-    'name="cancelApproved"',
   ] as const;
+  /** acf8325b — the last folds draw their forms from a file of their own, the document rules under the attachment. */
+  const FIELD_MARKERS = ['name="applicationFields"', 'name="document"', 'name="applyNotice"', 'name="cancelApproved"'] as const;
   /** 54667f1a — the three limits are one form in a file of its own, drawn first on the tab. */
   const LIMIT_MARKERS = ['name="minDays"', 'name="maxConsecutive"', 'name="applicationLimits"'] as const;
 
   /**
    * 4a310717 — THE CARD GRID IS GONE: every rule is a folded section with a line saying what is saved, in the order an
    * application meets them. 565e61c4 — on their own tab two of them stand beside each other on a wide screen. 54667f1a — the limits,
-   * the notice and the duration are open, as in the approved picture, and four rules stay folded. What the old
+   * the notice and the duration are open, as in the approved picture, and the other rules stay folded: three since
+   * acf8325b, which put Supporting Document under the attachment it belongs to. What the old
    * grid's rules protected still holds: one home per rule, one marker per rule, nothing beside anything on a phone, and no
    * box inside a box.
    */
-  it('the application rules are three open cards and four folded ones, one column on a phone, in the approved order', () => {
+  it('the application rules are three open cards and three folded ones, one column on a phone, in the approved order', () => {
     const rules = subStepSlice(essSegment(), 'rules');
     expect([...rules.matchAll(/testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
       'step1-application-limits',
@@ -233,13 +235,11 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
       'step1-duration-calculation',
       'step1-backdated-leave',
       'step1-application-fields',
-      'step1-supporting-document',
       'step1-cancellation',
     ]);
     expect([...rules.matchAll(/<Step1Fold\s+testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
       'step1-backdated-leave',
       'step1-application-fields',
-      'step1-supporting-document',
       'step1-cancellation',
     ]);
     // The multi-column flow it replaces is gone, with the opt-outs its cards needed.
@@ -262,8 +262,12 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     expect(box).toContain('rounded-lg border border-border p-4');
     // …and the form inside it carries only spacing, so the fields keep the box's full width.
     const boxed = [...rules.matchAll(/<PolicyBox [^\n]*>\s*<TabCardForm kind="type" action=\{updateTypeAction\} className="([^"]+)">/g)].map((m) => m[1]);
-    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(2);
-    for (const cls of boxed) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
+    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(1);
+    // acf8325b — the forms of Application Fields and Cancel Approved Leave are in a file of their own, inside the folded sections.
+    const fields = readFileSync(resolve(here, '../app/admin/leave-config/types/application-fields.tsx'), 'utf8');
+    const folded = [...fields.matchAll(/<TabCardForm kind="type" action=\{action\}[^>]* className="([^"]+)">/g)].map((m) => m[1]);
+    expect(folded, 'the attachment, its document rules, and the cancellation').toHaveLength(3);
+    for (const cls of [...boxed, ...folded]) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);
   });
@@ -289,7 +293,20 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     const limits = readFileSync(resolve(here, '../app/admin/leave-config/types/application-limits.tsx'), 'utf8');
     expect(rules.match(/<ApplicationLimitsForm$/gm)).toHaveLength(1);
     expect(rules.indexOf('<ApplicationLimitsForm')).toBeLessThan(rules.indexOf('name="minAdvance"'));
-    expect(limits.match(/<TabCardForm /g)).toHaveLength(1);
+    expect(limits.match(/<TabCardForm$/gm)).toHaveLength(1);
+    // acf8325b — Application Fields and then Cancel Approved Leave, each drawn once, after every other rule.
+    const fields = readFileSync(resolve(here, '../app/admin/leave-config/types/application-fields.tsx'), 'utf8');
+    const drawnAt = ['<ApplicationFields', '<CancelApprovedLeaveForm'].map((component) => {
+      expect(rules.split(component), component).toHaveLength(2);
+      return rules.indexOf(component);
+    });
+    expect(drawnAt[0]).toBeGreaterThan(cursor);
+    expect(drawnAt[1]).toBeGreaterThan(drawnAt[0]);
+    const inFile = FIELD_MARKERS.map((marker) => {
+      expect(fields.split(`<input type="hidden" ${marker} value="1" />`), marker).toHaveLength(2);
+      return fields.indexOf(`<input type="hidden" ${marker} value="1" />`);
+    });
+    expect(inFile, 'in the order they are read').toEqual([...inFile].sort((a, b) => a - b));
     for (const marker of LIMIT_MARKERS) expect(limits.split(`<input type="hidden" ${marker} value="1" />`), marker).toHaveLength(2);
   });
 
@@ -302,7 +319,7 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
   it('every rule group still carries its own tri-state marker somewhere in the panel', () => {
     // The markers are what stop a save of one card silently clearing another, so they are asserted on the
     // whole file — extracting a card into a component must not be able to drop one.
-    for (const marker of [...RULE_MARKERS, ...LIMIT_MARKERS]) {
+    for (const marker of [...RULE_MARKERS, ...LIMIT_MARKERS, ...FIELD_MARKERS]) {
       expect(panelSrc, `${marker} tri-state marker`).toContain(`<input type="hidden" ${marker} value="1" />`);
     }
   });

@@ -156,7 +156,7 @@ export const EDIT_OWN_REQUEST_STEPS:ToolChangeSteps<EditOwnInput>=Object.freeze(
 
 type DecideInput={leaveRequestId:string;decision?:'approved'|'rejected';rejectReason?:string};
 type DecideRow={leaveRequestId:string;employmentId:string;companyId:string;status:string;requestVersion:string;stepVersions:unknown;stepId:string|null;
- leaveTypeName:string;startDate:string;endDate:string;days:string;durationType:string;decision:string};
+ leaveTypeName:string;startDate:string;endDate:string;days:string;durationType:string;decision:string;decidedByDate:boolean};
 const DECIDE='leave.decide_request';
 /** The request, its first open step and whether this caller decides it, in one statement: the Approvals task list's own
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
@@ -172,7 +172,8 @@ async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promi
    to_char(decide_request.end_date,'YYYY-MM-DD') as "endDate",decide_request.days::text as days,decide_request.duration_type as "durationType",
    case when decide_request.status<>'pending' then 'not_pending'
     when not decide_chain.present then case when ${facts.canDecide} then 'allow' else 'refuse' end
-    else ${step} end as decision
+    else ${step} end as decision,
+   exists(select 1 from public.leave_request_date decide_date where decide_date.leave_request_id=decide_request.id) as "decidedByDate"
   from public.leave_request decide_request
   join public.leave_type decide_type on decide_type.id=decide_request.leave_type_id and decide_type.tenant_id=decide_request.tenant_id
   cross join lateral (select subject_row.company_id from app.delegated_approval_subject(decide_request.employment_id,'leave','leave.application') subject_row) decide_owner
@@ -196,7 +197,8 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   const subject=requestSubject(row.leaveRequestId,row.employmentId);
   if(row.decision==='not_pending')return refused('not_pending',row.companyId,subject);
   if(row.decision==='refuse'||row.decision==='skip')return refused('not_your_decision',row.companyId,subject);
-  if(row.decision!=='allow')return refused('use_approvals_page',row.companyId,subject);
+  // 8c6b510b: a leave with a row for each date is decided date by date, and a card has one decision for all of it.
+  if(row.decision!=='allow'||row.decidedByDate)return refused('use_approvals_page',row.companyId,subject);
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),
    durationType:row.durationType};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:false,

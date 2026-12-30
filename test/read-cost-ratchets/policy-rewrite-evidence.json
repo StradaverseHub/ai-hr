@@ -70,6 +70,7 @@
  "10930_leave_type_reason.sql": "test/leave-type-reasons-10930-scale.test.ts",
  "11050_work_email_generator.sql": "test/work-email-generator-11050-timing.test.ts",
  "11060_leave_workflow_order.sql": "test/leave-workflow-order-11060-policy-timing.test.ts",
+ "11080_leave_type_schedule.sql": "test/leave-type-schedule-11080-timing.test.ts",
  "12010_onehr_yearend_release.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12020_onehr_yearend_inputs.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-12010-timing.test.ts"
