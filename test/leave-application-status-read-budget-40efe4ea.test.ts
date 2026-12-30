@@ -9,6 +9,8 @@
  *    person above most of them, and waiting levels ask the first to the fifth superior: the approver filter is measured for
  *    that person and for one below them, and finds what a plain count over the line finds;
  *  - the totals equal independent counts, exact below 1,000 and "1,000+" above;
+ *  - board 46df174c: all four statuses are counted on every view. Each kind of filter, several choices of one, and filters that leave
+ *    few rows or none (a count that has to look at every application), are read within the same budget and equal independent counts;
  *  - nothing the page draws on the server posts or changes anything.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
@@ -39,19 +41,21 @@ import * as schema from '../db/schema';
 import LeaveApplicationStatusPage from '../app/leave/application-status/page';
 import {leaveApplicationApprovers} from '../core/leave-application-status';
 import {allowedCompanies} from '../core/read';
+import {setLabelGlobal} from '../core/system-labels';
 import {superiorDepthOf} from '../lib/leave-approval-kinds';
-import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Two transactions: who may open the page and for which companies, then the screen's one snapshot. Measured on CI, the same at 2,000 and 100,000
- *  applications. A page that shows approved leave (a cancellation that waits) reads twice more, for what became of its dates; the approver's
- *  page has such rows here, like the first page, and sends no more than it. */
+ *  applications. A page of approved leave reads twice more than one of applications that wait, for what became of its dates. */
 const BUDGETS={first:{transactions:2,statements:15},approver:{transactions:2,statements:15},panel:{transactions:2,statements:23},approvers:{transactions:1,statements:6}};
 type Persona='group'|'multi'|'single';
 const PERSONAS=['group','multi','single'] as const;
 let b:Base,fixture:ScaleFixture,manager:string,named:string,firstOfSingle:number,ofSingle:number;
+/** Two departments every company shares: every fortieth person, and the others. A leave type nobody applied for, and Emergency Leave. */
+let stores:string,office:string,unused:string,emergency:string;
 const WIDTH=4;
 /** Whom the person at place `at` reports to, by place in the fixture's list; the first reports to nobody. */
 const above=(at:number)=>at===0?null:Math.floor((at-1)/WIDTH);
@@ -62,15 +66,21 @@ const measured:Record<string,unknown>={};
 /** Applications from number `from` to number `to`. Of forty, one waits: with no level, at the first of two levels (the first superior, or one
  *  from the second to the fifth), at the second of two (HR), or for a named person with a second one who may approve as well, and for some
  *  the third superior. The others are decided, most with two levels. What waits to be cancelled asks the first to the fifth superior.
- *  Every 280th is made by somebody of the one-company administrator's company, so each of those kinds waits there too. */
+ *  Every 280th is made by somebody of the one-company administrator's company, so each of those kinds waits there too. Every twentieth, and
+ *  one more of a hundred that wait, belongs to a group: half of the groups were submitted as Emergency Leave, the others are what a
+ *  cancellation of some days left. */
 async function grow(from:number,to:number){
  const people=fixture.activeEmploymentIds;
- await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,created_at)
+ await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,created_at,parent_group_id)
   select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,date '2025-01-06'+(g%700),date '2025-01-07'+(g%700),2,
    (case when g%40=0 then 'pending' when g%11=0 then 'rejected' when g%17=0 then 'cancelled' else 'approved' end)::leave_request_status,
-   'Fictional '||g,timestamptz '2025-01-01 09:00+08'+g*interval '7 minutes'
+   'Fictional '||g,timestamptz '2025-01-01 09:00+08'+g*interval '7 minutes',case when g%20=3 or g%4000=80 then gen_random_uuid() end
   from generate_series(${from}::int,${to}::int) g
   join unnest(${'{'+people.join(',')+'}'}::uuid[]) with ordinality e(id,ord) on e.ord=case when g%280=0 then ${firstOfSingle}::int+(g/280)%${ofSingle}::int else 1+abs(hashint4(g)::bigint)%${people.length}::int end`;
+ await owner.client`insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,subject_employment_id,payload)
+  select r.tenant_id,'leave-request',r.parent_group_id,'leave-request.emergency.submitted','system'::actor_type,r.employment_id,'{}'::jsonb
+  from (select q.*,split_part(q.reason,' ',2)::int as g from leave_request q where q.tenant_id=${b.tenantId}::uuid and q.reason like 'Fictional %' and q.parent_group_id is not null) r
+  where r.g between ${from}::int and ${to}::int and (r.g%40=3 or r.g%4000=80)`;
  await owner.client`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,approver_employment_id,approver_alternates,status,decided_at)
   select r.tenant_id,r.id,r.employment_id,l.i,
    case when r.status='pending' and r.g/40%5=4 then 'specific_employee' when l.i=1 and r.status='pending' and r.g/40%5=2
@@ -89,7 +99,7 @@ async function grow(from:number,to:number){
    returning id,tenant_id,employment_id)
   insert into leave_cancellation_step(tenant_id,cancellation_request_id,subject_employment_id,step_index,approver_kind,status) select a.tenant_id,a.id,a.employment_id,1,
    (array['direct_manager','manager_manager','third_level_manager','fourth_level_manager','fifth_level_manager'])[1+(row_number() over (order by a.id))%5],'pending' from asked a`;
- await owner.client.unsafe('analyze public.leave_request, public.leave_approval_step, public.leave_cancellation_request, public.leave_cancellation_step, public.reporting_line');
+ await owner.client.unsafe('analyze public.leave_request, public.leave_approval_step, public.leave_cancellation_request, public.leave_cancellation_step, public.reporting_line, public.domain_event');
 }
 
 beforeAll(async()=>{
@@ -106,11 +116,18 @@ beforeAll(async()=>{
  const fifth=people.filter((_,i)=>superiorOf(i,5)===manager).length;
  expect(fifth,'most people stand five levels below the first').toBeGreaterThan(500);
  for(let i=0;i<lines.length;i+=500)await owner.db.insert(schema.reportingLine).values(lines.slice(i,i+500));
+ [stores,office]=(await owner.db.insert(schema.department).values(['Fictional Stores','Fictional Office'].map(name=>({tenantId:b.tenantId,companyId:b.companyId,name}))).returning({id:schema.department.id})).map(d=>d.id) as [string,string];
+ for(const labelId of [stores,office])await setLabelGlobal(adminCtx(b),{kind:'department',labelId,isGlobal:true});
+ await owner.client`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
+  select ${b.tenantId}::uuid,e.id,case when e.ord%40=1 then ${stores}::uuid else ${office}::uuid end,'full_time'::employment_type,date '2024-01-01' from unnest(${'{'+people.join(',')+'}'}::uuid[]) with ordinality e(id,ord)`;
+ [unused,emergency]=(await owner.db.insert(schema.leaveType).values([{code:'FUNUSED',name:'Fictional Unused Leave'},{code:'EMERGENCY',name:'Emergency Leave'}].map(t=>({...t,tenantId:b.tenantId,paid:true}))).returning({id:schema.leaveType.id})).map(t=>t.id) as [string,string];
+ await owner.client.unsafe('analyze public.assignment, public.department, public.leave_type');
  await grow(1,2000);
 },600_000);
 afterAll(async()=>{console.log('APPLICATION_STATUS_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
-const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveApplicationStatusPage,{searchParams:Promise.resolve(sp)}));
+type Asked=Record<string,string|string[]>;
+const render=(sp:Asked)=>serverTreeSnapshot(createElement(LeaveApplicationStatusPage,{searchParams:Promise.resolve(sp)}));
 type Budget=keyof typeof BUDGETS;
 function within(label:string,budget:Budget,observed:{transactions:number;ms:number;statements:readonly Captured[]}){
  const row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
@@ -121,7 +138,7 @@ function within(label:string,budget:Budget,observed:{transactions:number;ms:numb
  expect(row.statements,`${label} statements`).toBeLessThanOrEqual(BUDGETS[budget].statements);
  for(const s of observed.statements)expect(s.sql,`${label}: no OFFSET, no lock`).not.toMatch(/\boffset\b|pg_advisory|for update/i);
 }
-async function page(label:string,persona:Persona,sp:Record<string,string>,budget:Budget){
+async function page(label:string,persona:Persona,sp:Asked,budget:Budget){
  state.session={...fixture.personas[persona]};
  const observed=await observeStatements(()=>render(sp));
  within(`${label}|${persona}`,budget,observed);
@@ -134,6 +151,8 @@ async function databaseMs(label:string,statements:readonly Captured[]){
   if(e.error&&e.error!=='not a read')console.log('APPLICATION_STATUS_EXPLAIN_ERROR '+JSON.stringify({label,sql:e.sql.slice(0,120),error:e.error}));
   if(e.executionMs===null)continue;
   total+=e.executionMs+(e.planningMs??0);
+  // The one statement that counts all four statuses, on its own.
+  if(/select \(select count\(\*\)::int from \(select 1/.test(e.sql))measured[`counts|${label}`]=Math.round((e.executionMs+(e.planningMs??0))*100)/100;
   if(e.executionMs>5)slow.push({sql:e.sql.slice(0,140),executionMs:e.executionMs,planningMs:e.planningMs,jitMs:e.jitMs,hotspots:e.hotspots.slice(0,6)});
  }
  measured[`db|${label}`]=Math.round(total*100)/100;
@@ -157,41 +176,62 @@ const totalOf=(tree:unknown,card:string)=>{const [link]=byTestId(tree,`applicati
 /** The applications listed, from their View Details links. */
 const listed=(tree:unknown)=>byTestId(tree,'application-status-view').map(p=>new URL(String(p.href),'http://x').searchParams.get('request')!);
 
-/** Counted by the owner from the same tables, without the reader's rules. */
-async function independent(companyIds:readonly string[]){
- const [row]=await owner.client<{not_started:number;in_progress:number;cancellation:number}[]>`select
-  count(*) filter (where r.status='pending' and not exists(select 1 from leave_approval_step s where s.leave_request_id=r.id and s.status='approved'))::int as not_started,
-  count(*) filter (where r.status='pending' and exists(select 1 from leave_approval_step s where s.leave_request_id=r.id and s.status='approved'))::int as in_progress,
-  count(*) filter (where r.status='approved' and exists(select 1 from leave_cancellation_request c where c.leave_request_id=r.id and c.status='pending'))::int as cancellation
-  from leave_request r join employment e on e.id=r.employment_id where e.company_id=any(${'{'+companyIds.join(',')+'}'}::uuid[])`;
- const cap=(n:number)=>({count:Math.min(n,1000),capped:n>1000?'yes':'no'});
- return {waiting:cap(row!.not_started+row!.in_progress+row!.cancellation),not_started:cap(row!.not_started),in_progress:cap(row!.in_progress),cancellation:cap(row!.cancellation)};
+const STATUSES=['pending','approved','rejected','cancelled'] as const;
+const cap=(n:number)=>({count:Math.min(n,1000),capped:n>1000?'yes':'no'});
+/** Counted by the owner from the same tables, without the reader's rules: over applications `r`, employments `e` and people `p`. */
+async function independent(companyIds:readonly string[],where='true'){
+ const [row]=await owner.client.unsafe<Record<(typeof STATUSES)[number]|'cancelling',number>[]>(`select ${STATUSES.map(status=>`count(*) filter (where r.status='${status}')::int as ${status}`).join(',')},
+  count(*) filter (where r.status='approved' and exists(select 1 from leave_cancellation_request c where c.leave_request_id=r.id and c.status='pending'))::int as cancelling
+  from leave_request r join employment e on e.id=r.employment_id join person p on p.id=e.person_id where e.company_id=any($1::uuid[]) and (${where})`,['{'+companyIds.join(',')+'}']);
+ return row!;
+}
+/** The four boxes of a drawn page equal these counts, and the list is a full page of its own status, or all there is. */
+function agrees(tree:unknown,want:Awaited<ReturnType<typeof independent>>,status:(typeof STATUSES)[number]|'cancelling',label:string){
+ for(const box of STATUSES)expect(totalOf(tree,box),`${label} ${box}`).toEqual(cap(want[box==='approved'&&status==='cancelling'?'cancelling':box]));
+ expect(listed(tree).length,`${label}: the rows`).toBe(Math.min(25,want[status]));
 }
 
-type Waiting={id:string;company:string;subject:string;kind:string|null;named:string|null;others:unknown};
+/** Filters that leave few rows or none, whose counts may have to look at every application, and several choices of one filter:
+ *  what the address asks, and the same in the owner's words. */
+const NARROW:readonly (readonly [string,()=>Asked,()=>string])[]=[
+ ['a type nobody applied for',()=>({type:unused}),()=>'false'],
+ ['emergency leave',()=>({type:emergency}),()=>`exists(select 1 from domain_event d where d.aggregate_id=r.parent_group_id and d.event_type='leave-request.emergency.submitted')`],
+ ['three types',()=>({type:[unused,emergency,b.annualLeaveTypeId]}),()=>'true'],
+ ['a small department',()=>({department:stores}),()=>`exists(select 1 from assignment a where a.employment_id=e.id and a.department_id='${stores}')`],
+ ['two departments',()=>({department:[stores,office]}),()=>'exists(select 1 from assignment a where a.employment_id=e.id)'],
+ ['one day of leave',()=>({from:'2026-03-03',to:'2026-03-03'}),()=>`r.start_date<='2026-03-03' and r.end_date>='2026-03-03'`],
+ ['applied on one day',()=>({appliedFrom:'2025-01-05',appliedTo:'2025-01-05'}),()=>`(r.created_at at time zone 'Asia/Kuala_Lumpur')::date='2025-01-05'`],
+ ['one person',()=>({q:'fx-0042'}),()=>`e.employee_code='FX-0042'`],
+ ['a name nobody has',()=>({q:'Nobody'}),()=>'false'],
+ ['several together',()=>({q:'Wong',type:[emergency,b.annualLeaveTypeId],department:[stores,office],from:'2026-01-01',to:'2026-06-30'}),()=>`p.full_name ilike '%wong%' and r.start_date<='2026-06-30' and r.end_date>='2026-01-01' and exists(select 1 from assignment a where a.employment_id=e.id)`],
+];
+
+type Waiting={cancelling:boolean;company:string;subject:string;kind:string|null;named:string|null;others:unknown};
 /** What waits for this person, counted from the stored levels and the line above, without the reader's rules. */
 async function waitingFor(who:string,companyIds:readonly string[]){
  const place=new Map(fixture.activeEmploymentIds.map((id,i)=>[id,i]));
- const rows=await owner.client<Waiting[]>`select r.id,e.company_id as company,r.employment_id as subject,s.approver_kind as kind,s.approver_employment_id as named,s.approver_alternates as others
+ const rows=await owner.client<Waiting[]>`select false as cancelling,e.company_id as company,r.employment_id as subject,s.approver_kind as kind,s.approver_employment_id as named,s.approver_alternates as others
    from leave_request r join employment e on e.id=r.employment_id left join lateral (select x.* from leave_approval_step x where x.leave_request_id=r.id and x.status='pending' order by x.step_index limit 1) s on true where r.status='pending'
-  union all select c.leave_request_id,e.company_id,c.employment_id,s.approver_kind,s.approver_employment_id,s.approver_alternates
+  union all select true,e.company_id,c.employment_id,s.approver_kind,s.approver_employment_id,s.approver_alternates
    from leave_cancellation_request c join employment e on e.id=c.employment_id join leave_cancellation_step s on s.cancellation_request_id=c.id and s.status='pending' where c.status='pending'`;
  const theirs=new Set(companyIds);
  const asks=(subject:string,kind:string,person:string|null)=>{const depth=superiorDepthOf(kind);return depth===null?person===who:superiorOf(place.get(subject)!,depth)===who;};
- return rows.filter(r=>theirs.has(r.company)&&(asks(r.subject,r.kind??'direct_manager',r.named)
-  ||(Array.isArray(r.others)?r.others:[]).some((o:string|{kind:string;employmentId:string})=>typeof o==='string'?asks(r.subject,o,null):asks(r.subject,o.kind,o.employmentId)))).length;
+ const found=rows.filter(r=>theirs.has(r.company)&&(asks(r.subject,r.kind??'direct_manager',r.named)
+  ||(Array.isArray(r.others)?r.others:[]).some((o:string|{kind:string;employmentId:string})=>typeof o==='string'?asks(r.subject,o,null):asks(r.subject,o.kind,o.employmentId))));
+ // Leave waiting to be cancelled is approved leave.
+ const cancelling=found.filter(r=>r.cancelling).length;
+ return {pending:found.length-cancelling,approved:cancelling,rejected:0,cancelled:0,cancelling};
 }
 
-/** The screen's three reads the plan names, and the names of the approver list, for the three administrators. */
+/** Every kind of read of the screen, and the names of the approver list, for the three administrators. */
 async function everyRead(size:string){
  for(const persona of PERSONAS){
   state.session={...fixture.personas[persona]};await render({}); // per-process caches
   const first=await page(`${size} first`,persona,{},'first');
   const companyIds=persona==='single'?[fixture.singleCompanyId]:fixture.companyIds;
   const want=await independent(companyIds);
-  for(const [card,n] of Object.entries(want))expect(totalOf(first.tree,card),`${size} ${persona} ${card}`).toEqual(n);
+  agrees(first.tree,want,'pending',`${size} ${persona}`);
   const links=listed(first.tree);
-  expect(links.length,`${persona}: a full first page`).toBe(Math.min(25,want.waiting.count));
   expect(links.length,`${persona}: something waits`).toBeGreaterThan(0);
   const panel=await page(`${size} panel`,persona,{request:links[0]!},'panel');
   expect(byTestId(panel.tree,'application-status-details').map(p=>p['data-request-id'])).toEqual([links[0]]);
@@ -200,19 +240,32 @@ async function everyRead(size:string){
   const below=await page(`${size} approver below`,persona,{approver:fixture.activeEmploymentIds[1]!},'approver');
   for(const [tree,who] of [[person.tree,manager],[below.tree,fixture.activeEmploymentIds[1]!]] as const){
    const n=await waitingFor(who,companyIds);
-   if(persona!=='single'&&(who===manager||size==='100k'))expect(n,'the approver has applications waiting').toBeGreaterThan(size==='2k'?3:20);
-   expect(totalOf(tree,'waiting'),`${size} ${persona} waiting for ${who===manager?'the top':'the one below'}`).toEqual({count:Math.min(n,1000),capped:n>1000?'yes':'no'});
-   expect(listed(tree).length).toBe(Math.min(25,n));
+   if(persona!=='single'&&(who===manager||size==='100k'))expect(n.pending+n.cancelling,'the approver has applications waiting').toBeGreaterThan(size==='2k'?3:20);
+   agrees(tree,n,'pending',`${size} ${persona} waiting for ${who===manager?'the top':'the one below'}`);
   }
   const role=await page(`${size} role`,persona,{approver:'role:hr_admin'},'approver');
-  const all=await page(`${size} all`,persona,{status:'all'},'first');
-  const last=await page(`${size} last`,persona,{status:'all',last:'1'},'first');
+  const approved=await page(`${size} approved`,persona,{status:'approved'},'first');
+  agrees(approved.tree,want,'approved',`${size} ${persona} approved`);
+  const cancelling=await page(`${size} cancelling`,persona,{cancelling:'1'},'first');
+  agrees(cancelling.tree,want,'cancelling',`${size} ${persona} waiting to be cancelled`);
+  const last=await page(`${size} last`,persona,{status:'approved',last:'1'},'first');
   const search=await page(`${size} search`,persona,{q:'Wong'},'first');
+  // Approved is the longest list, so it is the one asked for with each filter.
+  for(const [label,params,where] of NARROW){
+   const narrow=await page(`${size} ${label}`,persona,{...params(),status:'approved'},'first');
+   agrees(narrow.tree,await independent(companyIds,where()),'approved',`${size} ${persona} ${label}`);
+   await databaseMs(`${size} ${label} ${persona}`,narrow.captured);
+  }
+  if(persona!=='single'){
+   const some=fixture.companyIds.slice(0,10),chosen=await page(`${size} ten companies`,persona,{company:some},'first');
+   agrees(chosen.tree,await independent(some),'pending',`${size} ${persona} ten companies`);
+   await databaseMs(`${size} ten companies ${persona}`,chosen.captured);
+  }
   const scope=(await allowedCompanies(fixture.personas[persona])).map(c=>c.id);
   const names=await observeStatements(()=>leaveApplicationApprovers(fixture.personas[persona],scope));
   within(`${size} approver names|${persona}`,'approvers',names);
   expect(names.result.people.length).toBeGreaterThan(0);
-  for(const [label,captured] of [['first',first.captured],['panel',panel.captured],['approver',person.captured],['approver below',below.captured],['role',role.captured],['all',all.captured],['last',last.captured],['search',search.captured],['approver names',names.statements]] as const)
+  for(const [label,captured] of [['first',first.captured],['panel',panel.captured],['approver',person.captured],['approver below',below.captured],['role',role.captured],['approved',approved.captured],['cancelling',cancelling.captured],['last',last.captured],['search',search.captured],['approver names',names.statements]] as const)
    await databaseMs(`${size} ${label} ${persona}`,captured);
  }
 }
@@ -229,9 +282,9 @@ describe('40efe4ea: Application Status at group scale',()=>{
   expect([n!.n,n!.pending]).toEqual([100_000,2500]);
   await everyRead('100k');
   // The panel of every kind of application, for the widest administrator.
-  for(const status of ['not_started','in_progress','cancellation','approved','rejected','cancelled']){
+  for(const asked of [{status:'pending'},{cancelling:'1'},{status:'approved'},{status:'rejected'},{status:'cancelled'}] as Asked[]){
    state.session={...fixture.personas.group};
-   const [id]=listed(await render({status}));
+   const [id]=listed(await render(asked)),status=Object.values(asked).join();
    expect((await page(`100k panel ${status}`,'group',{status:'rejected',request:id!},'panel')).tree,status).toSatisfy((tree:unknown)=>byTestId(tree,'application-status-details')[0]?.['data-request-id']===id);
   }
  },900_000);
@@ -247,7 +300,7 @@ describe('40efe4ea: Application Status at group scale',()=>{
   expect(drawn.filter(n=>['form','button','input','textarea','select'].includes(n.type)&&n.props['aria-label']!=='pagination.previousPage').map(n=>[n.type,n.props])).toEqual([]);
   expect(drawn.filter(n=>'action' in n.props||'formAction' in n.props||Object.values(n.props).includes('[function]')).map(n=>n.type)).toEqual([]);
   // What is a control is a link of this page, the filter and the panel.
-  expect([...new Set(drawn.filter(n=>/^(FilterForm|ApplicationStatusDrawer|PageSizeSelect)$/.test(n.type)).map(n=>n.type))].sort()).toEqual(['ApplicationStatusDrawer','FilterForm','PageSizeSelect']);
+  expect([...new Set(drawn.filter(n=>/^(ApplicationStatusFilters|ApplicationStatusDrawer|PageSizeSelect)$/.test(n.type)).map(n=>n.type))].sort()).toEqual(['ApplicationStatusDrawer','ApplicationStatusFilters','PageSizeSelect']);
  },300_000);
 
  it('refuses a signed-in employee',async()=>{

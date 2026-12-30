@@ -50,7 +50,7 @@ import {
   resolveApprovalDecision,
   setLeaveApprovalPolicy,
 } from '../core/leave-approval-policy';
-import { createApprovalTemplate, setTenantDefaultTemplate } from '../core/leave-approval-template';
+import { setTenantDefaultTemplate } from '../core/leave-approval-template';
 import {
   approvalDayProbes,
   approvalRoutingCoverage,
@@ -66,6 +66,7 @@ import {
 } from '../core/leave-approval-consolidation';
 import { hireEmployee } from '../core/org';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 let sickTypeId: string;
@@ -161,7 +162,7 @@ describe('a6fe37fc §2 — one matcher, two callers', () => {
     expect(bare.ruleId).toBeNull();
     expect(bare.levels).toEqual(['direct_manager', 'hr_admin']);
 
-    const tpl = await createApprovalTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
+    const tpl = await createStoredTemplate(ctx(), { name: 'HR only', levels: ['hr_admin'] });
     await setTenantDefaultTemplate(ctx(), tpl.id);
     const viaDefault = await withTenant(ctx(), (tx) =>
       resolveApprovalDecision(tx, b.companyId, b.annualLeaveTypeId, { days: 1 }),

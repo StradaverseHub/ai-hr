@@ -19,9 +19,10 @@ import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import { setAttendancePolicy } from '../core/attendance';
 import { LeaveDurationNotAllowedError, requestLeave, UnpaidConsentRequiredError } from '../core/leave';
-import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate } from '../core/leave-approval-template';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 // Judged on a fixed day, so no date here depends on the real one: Monday 6 to Friday 10 July 2026, and the Monday after.
 const TODAY = '2026-06-15';
@@ -42,7 +43,7 @@ const grant = async (leaveTypeId: string, days: number) => {
   if (days) await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: applicant.employmentId, leaveTypeId, entryType: 'accrual', days: days.toFixed(2), effectiveOn: '2026-01-01' });
 };
 const workflow = async (kinds: string[], leaveTypeId: string) => {
-  const { id } = await createApprovalTemplate(adminCtx(b), { name: `Fictional ${kinds.join(' then ')}`, description: null, levels: kinds.map((kind) => ({ kind, employmentId: null, alternates: [] })) });
+  const { id } = await createStoredTemplate(adminCtx(b), { name: `Fictional ${kinds.join(' then ')}`, description: null, levels: kinds.map((kind) => ({ kind, employmentId: null, alternates: [] })) });
   await assignApprovalTemplate(adminCtx(b), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [leaveTypeId] });
 };
 
