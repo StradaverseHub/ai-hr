@@ -7,7 +7,7 @@ import type { SessionContext, Tx } from '@/db/client';
 import { company, department, onehrCycle, performanceKpiLibrary } from '@/db/schema';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { loadSeatAuthority } from './access-store';
-import { resolveTechnicalProfile, technicalProfilePlan } from './career-model';
+import { careerRoutes, resolveTechnicalProfile, technicalProfilePlan } from './career-model';
 import { onehrEmployment } from './employment-projection';
 import type { Sheet } from './lock-status-export';
 import type { Policy, Statement } from './model';
@@ -132,4 +132,34 @@ export async function competencyLibrarySheets(tx: Tx, ctx: SessionContext, cycle
     { name: 'Competencies', head: ['Competency code', 'Competency', 'Level', 'Category', 'Type', 'Proficiency description',
       'Knowledge items', 'Ability items', 'Jobs using this level', 'Jobs using the competency (any level)'], rows: competencies },
   ];
+}
+
+/** `_career_routes_export`: every move offered from every active job, and the hidden ones marked; every group's, since a
+ * route belongs to a job. A role on part of the company cannot count every holder, so its holders column is blank. */
+export async function careerRouteSheets(tx: Tx, ctx: SessionContext, cycleId: string): Promise<Sheet[]> {
+  const whole = (await libraryGroupsTx(tx, ctx)) === null;
+  const { policy, profiles, holders, named, jobTitle } = await jobsTx(tx, cycleId);
+  const overrides = policy?.careerRoutes ?? [];
+  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const cells = (p: Profile) => [jobTitle(p), p.grade, p.department ?? '', named(p.companyId)];
+  const count = (p: Profile) => (whole ? String(holders.get(p.id)?.length ?? 0) : '');
+  const rank = (p: Profile) => Number(p.grade.replace(/^JG\s*/i, '')) || 0;
+  const rows: string[][] = [];
+  for (const from of profiles) {
+    const offered = careerRoutes(from, profiles, {}, overrides, Infinity);
+    for (const move of offered) {
+      const to = move.profile;
+      rows.push([...cells(from), ...cells(to), move.pinned ? 'Suggested by Group People' : move.lane === 'deepen' ? 'Same track' : 'Another track',
+        rank(from) && rank(to) ? String(rank(to) - rank(from)) : '', `${move.overlap}%`, count(to), move.pinned ? 'Pinned' : '']);
+    }
+    const hidden = overrides.filter((o) => o.kind === 'hidden' && o.fromProfileId === from.id && byId.has(o.toProfileId));
+    for (const o of hidden) {
+      const to = byId.get(o.toProfileId)!;
+      rows.push([...cells(from), ...cells(to), '', '', '', count(to), 'Hidden']);
+    }
+    if (!offered.length && !hidden.length) rows.push([...cells(from), ...Array<string>(9).fill('')]);
+  }
+  return [{ name: 'Career routes', head: ['From job title', 'From job grade', 'From department', 'From company', 'To job title',
+    'To job grade', 'To department', 'To company', 'How it is offered', 'Grades up', 'Skills that match', 'People holding the To job',
+    "Group People's call"], rows }];
 }
