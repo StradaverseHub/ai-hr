@@ -91,6 +91,17 @@ export async function finalBandsAction(f:FormData){
  }catch(error){redirect(withError(url,error));}
  revalidatePath(`/performance/assessment/calibration/${id}`);revalidateAssessmentWorkspace();revalidatePath('/me/performance');redirect(url);
 }
+/** The super admin's 360 panel rules: the default, this cycle's own, or back to the default. */
+export async function panelRulesAction(f:FormData){
+ let error='',url='/performance';
+ try{
+  const s=await getSession(),id=z.uuid().parse(str(f,'cycleId')),scope=z.enum(['default','cycle','follow']).parse(str(f,'scope'));url=adminReturnPath(str(f,'returnTo'),id)??`/performance/${id}`;
+  if(scope==='follow')await perf.saveCyclePanelRules(s,id,null);
+  else{const next={size:num(f,'size'),cap:num(f,'cap')};if(scope==='default')await perf.savePanelRuleDefaults(s,next);else await perf.saveCyclePanelRules(s,id,next);}
+  revalidatePath(`/performance/${id}`);
+ }catch(e){error=publicErrorMessage(e);}
+ redirect(error?withError(url,error):url);
+}
 export async function onehrCycleAction(f:FormData){
   // D-P1-32 PT-X4: a form on an admin page comes back to that page (adminReturnPath accepts only this cycle's own).
   const s=await getSession(),id=z.uuid().parse(str(f,'cycleId'));const url=adminReturnPath(str(f,'returnTo'),id)??`/performance/${id}`;
@@ -100,7 +111,7 @@ export async function onehrCycleAction(f:FormData){
       let catalogue={framework:view.policy.framework,leadershipPrinciples:view.policy.leadershipPrinciples,profiles:view.policy.profiles,skills:view.policy.skills??[],careerRoutes:view.policy.careerRoutes??[]};
       const file=f.get('catalogue');if(file instanceof File&&file.size){if(file.size>750_000)throw Error('Choose an assessment catalogue smaller than 750 KB.');catalogue=JSON.parse(await file.text());}
       const bBands=view.companies.filter(c=>str(f,`b.${c.id}.0`)).map(c=>({companyId:c.id,variant:str(f,`b.${c.id}.variant`)||'base',minima:[0,1,2,3,4].map(i=>num(f,`b.${c.id}.${i}`))}));
-      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),panelTarget:str(f,'panelTarget').trim()?num(f,'panelTarget'):null,raterCap:str(f,'raterCap').trim()?num(f,'raterCap'):null,idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
+      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
     }else if(str(f,'action')==='framework'){
       const edit={action:str(f,'edit'),principleId:str(f,'principleId'),statementId:str(f,'statementId'),name:str(f,'name'),description:str(f,'description'),text:str(f,'text'),tier:Number(str(f,'tier')),future:f.has('future')};
       await perf.updateAssessmentFramework(s,id,num(f,'revision'),edit);
@@ -112,8 +123,6 @@ export async function onehrCycleAction(f:FormData){
       await perf.setAssessmentCareerRoute(s,id,num(f,'revision'),str(f,'fromProfileId'),str(f,'toProfileId'),z.enum(['pinned','hidden','automatic']).parse(str(f,'kind')));
     }else if(str(f,'action')==='modules'){
       await perf.updateAssessmentModules(s,id,num(f,'revision'),Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])));
-    }else if(str(f,'action')==='limits'){
-      await perf.updateAssessmentPanelLimits(s,id,num(f,'revision'),{panelTarget:str(f,'panelTarget').trim()?num(f,'panelTarget'):null,raterCap:str(f,'raterCap').trim()?num(f,'raterCap'):null});
     }else if(str(f,'action')==='participation'){
       await perf.setAssessmentParticipation(s,id,num(f,'revision'),str(f,'employmentId'),str(f,'participantRevision')?num(f,'participantRevision'):null,z.enum(['add','remove','clear']).parse(str(f,'mode')));
     }else if(str(f,'action')==='min-grade'){

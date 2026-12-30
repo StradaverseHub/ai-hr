@@ -32910,8 +32910,6 @@
     },
     "panelTarget": "每组最多评估人数",
     "raterCap": "每人最多评估人数",
-    "panelLimits": "评估小组人数与评估上限",
-    "panelLimitsHelp": "调低数字不会移除已在小组中的任何人。",
     "savePanelLimits": "保存",
     "noMaximum": "不设上限",
     "panelControls": "管理反馈评估组",
@@ -33106,7 +33104,8 @@
         "finalized": "已定稿，保留原名单",
         "add": "新增评估者",
         "short": "无符合条件的新增人员"
-      }
+      },
+      "atCap": "已达每人最多评估人数：{names}"
     },
     "progressAdmin": {
       "title": "评审进度",
@@ -34800,6 +34799,24 @@
       "dates": "日期：{from} 至 {to}",
       "moduleList": "模块：{list}",
       "none": "无"
+    },
+    "panelRules": {
+      "title": "评估小组规则",
+      "help": "360 评估小组的人数，以及每人在一个周期内最多可评估的人数。已在小组中的人不会被移除。",
+      "readonly": "只有超级管理员可以更改这些规则。",
+      "defaultTitle": "所有周期的默认规则",
+      "cycleTitle": "本周期",
+      "size": "每组人数",
+      "cap": "每人最多评估人数",
+      "none": "无上限",
+      "save": "保存",
+      "defaultConfirm": "保存默认小组规则？所有没有自订规则的开放周期都会采用。",
+      "cycleConfirm": "仅为本周期保存这些小组规则？",
+      "own": "本周期有自己的规则。",
+      "follows": "本周期采用默认规则。",
+      "closed": "本周期已归档，规则为只读。",
+      "follow": "采用默认规则",
+      "followConfirm": "本周期自己的规则将被清除，并采用默认规则。"
     }
   },
   "performanceCore": {

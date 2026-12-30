@@ -32910,8 +32910,6 @@
     },
     "panelTarget": "Maximum assessors per panel",
     "raterCap": "Most people one person rates",
-    "panelLimits": "Panel size and rater cap",
-    "panelLimitsHelp": "A lower figure removes nobody already on a panel.",
     "savePanelLimits": "Save",
     "noMaximum": "No maximum",
     "panelControls": "Manage feedback panel",
@@ -33106,7 +33104,8 @@
         "finalized": "Finalized — preserved",
         "add": "New assessors",
         "short": "No eligible additions"
-      }
+      },
+      "atCap": "At the most people one person rates: {names}"
     },
     "progressAdmin": {
       "title": "Review progress",
@@ -34800,6 +34799,24 @@
       "dates": "Dates: {from} to {to}",
       "moduleList": "Modules: {list}",
       "none": "None"
+    },
+    "panelRules": {
+      "title": "Panel rules",
+      "help": "How many people sit on a 360 panel, and how many people one person may rate in a cycle. Nobody already on a panel is removed.",
+      "readonly": "Only the super admin changes these rules.",
+      "defaultTitle": "Default for every cycle",
+      "cycleTitle": "This cycle",
+      "size": "People on a panel",
+      "cap": "Most people one person rates",
+      "none": "No maximum",
+      "save": "Save",
+      "defaultConfirm": "Save the default panel rules? Every open cycle without its own rules follows them.",
+      "cycleConfirm": "Save these panel rules for this cycle only?",
+      "own": "This cycle has its own rules.",
+      "follows": "This cycle follows the default.",
+      "closed": "This cycle is archived, so its rules are read-only.",
+      "follow": "Follow the default",
+      "followConfirm": "This cycle's own rules are cleared and it follows the default."
     }
   },
   "performanceCore": {

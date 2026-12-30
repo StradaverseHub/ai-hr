@@ -1,3 +1,4 @@
+import {panelRulesTx,raterCapRefusal} from './panel-rules';
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
 import { viewerHoldsNoHodRole } from './core-intake-store';
 import { ONE_WAY_REFUSAL, settingDone } from './setting27-model';
@@ -39,8 +40,8 @@ import { evidenceCitationSchema, evidenceDetailsSchema, evidenceFieldsSchema, ev
 import { assessmentParticipantsTx , maySetMinJobGradeTx } from './participation-service';
 import { talentContext, writeTalentAction } from './talent-service';
 import { careerRoutes, careerDirections, careerGap, careerSkillEvidence, resolveTechnicalProfile, technicalProfilePlan } from './career-model';
-import { changePanelMember, lockPanelMember, panelMembers,assertRaterCapTx} from './panel-membership';
-import { overPanelSize, raterCapOf, selfRating } from './panel-limits';
+import { changePanelMember, lockPanelMember, panelMembers} from './panel-membership';
+import { overPanelSize, selfRating } from './panel-limits';
 import { assertOverallRemark } from './journey-model';
 import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
@@ -200,45 +201,24 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     const [native]=await tx.select().from(reviewCycle).where(eq(reviewCycle.id,cycleId)).for('update');
     if(!native)throw Error('Cycle not found.');await requireAdmin(tx,cycleId);
     if(native.status!=='draft')throw Error('Assessment policy is fixed when the cycle opens.');
-    const policy=earlyYearPolicy(policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId)));
+    const [held]=await tx.select({policy:onehrCycle.policy}).from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId)),kept=held&&policySchema.parse(held.policy);
+    // The panel size and rater cap are the super admin's (panel-rules.ts): a policy save keeps what the cycle has.
+    const policy=earlyYearPolicy({...policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId)),panelTarget:kept?kept.panelTarget:5,raterCap:kept?.raterCap});
     if(raw!==undefined&&policy.half!==undefined)for(const key of cycleModuleKeys){
       const why=moduleUnused(key,policy.half,Number(native.periodStart.slice(0,4)));
       if(why&&policy.modules[key]===true)throw Error(`${cycleModuleLabels[key]} can't be switched on. ${why}.`);
     }
+    const {size}=await panelRulesTx(tx,cycleId);if(policy.minValid>(size??20))throw Error(size===null?'The valid response minimum cannot be more than 20.':'The valid response minimum cannot exceed the assessor panel size.');
     for(const profile of policy.profiles){
       if(profile.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${profile.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('A competency profile company is outside your scope.');}
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
     }
     const [existing]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
-    // The panel size and rater cap are the super admin's: anyone else saves the policy with both unchanged.
-    const before=existing?policySchema.parse(existing.policy):policySchema.parse(await assessmentDefaultPolicyTx(tx,native.companyId));
-    if(policy.panelTarget!==before.panelTarget||raterCapOf(policy)!==raterCapOf(before))await requireLimitsOwner(tx);
     if(raw!=null)await publishAssessmentCatalogueTx(tx,ctx,cycleId,existing?policySchema.parse(existing.policy):defaultPolicy(framework),policy);
     if(existing){revision(existing.revision,expected!);await tx.update(onehrCycle).set({policy,revision:existing.revision+1}).where(eq(onehrCycle.cycleId,cycleId));}
     else {if(expected!=null)throw Error('Reload before configuring this cycle.');await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});}
     await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy)});
   });
-}
-
-async function requireLimitsOwner(tx:Parameters<Parameters<typeof withPerformanceTenant>[1]>[0]){
- const [who]=await tx.execute<{ok:boolean}>(sql`select app.onehr_ye_super() as ok`);
- if(!who?.ok)throw Error('Only the super admin changes the panel size and the most people one person rates.');
-}
-
-export async function isAssessmentLimitsOwner(ctx:SessionContext) {
- return withPerformanceTenant(ctx,async tx=>Boolean((await tx.execute<{ok:boolean}>(sql`select app.onehr_ye_super() as ok`))[0]?.ok));
-}
-
-/** The 360 panel size and rater cap stay editable while a cycle is open. A lower figure removes nobody. */
-export async function updateAssessmentPanelLimits(ctx:SessionContext,cycleId:string,expected:number,raw:unknown){
- const limits=z.object({panelTarget:policySchema.shape.panelTarget,raterCap:policySchema.shape.raterCap}).parse(raw);
- return withPerformanceTenant(ctx,async tx=>{
-  uuid.parse(cycleId);await requireAdmin(tx,cycleId);await requireLimitsOwner(tx);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
-  if(!['open','calibration'].includes(cycle.native.status))throw Error('Change the panel size and rater cap in an active cycle.');
-  const next=policySchema.parse({...cycle.policy,...limits});
-  await tx.update(onehrCycle).set({policy:next,revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
-  await audit(tx,ctx,cycleId,'panel-limits-updated',{previous:{panelTarget:cycle.policy.panelTarget,raterCap:raterCapOf(cycle.policy)},next:{panelTarget:next.panelTarget,raterCap:raterCapOf(next)}});
- });
 }
 
 /** Group HR can amend the active cycle's framework; the database refreshes only unfinished reviews. */
@@ -463,8 +443,9 @@ export async function submitOnehrCompetenciesTx(tx:Tx,ctx:SessionContext,reviewI
 export async function assignOnehrPanel(ctx:SessionContext,reviewId:string,expected:number,raw:unknown) {
  return withPerformanceTenant(ctx,tx=>assignOnehrPanelTx(tx,ctx,reviewId,expected,raw));
 }
-export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:string,expected:number,raw:unknown) {
-  const inputs=z.array(z.object({employmentId:uuid,relationship:z.enum(['line_manager','matrix_manager','peer','direct_report'])})).max(30).parse(raw);
+/** `capAsked`: the caller asked the rater cap for its whole file in this transaction, with the raters locked. */
+export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:string,expected:number,raw:unknown,capAsked=false) {
+  const inputs=z.array(z.object({employmentId:uuid,relationship:z.enum(['line_manager','matrix_manager','peer','direct_report'])})).max(500).parse(raw);
   if(new Set(inputs.map(i=>i.employmentId)).size!==inputs.length)throw Error('A panel cannot contain the same reviewer twice.');
     const r=await loadReview(tx,reviewId,true),admin=await isAdmin(tx,r.row.cycleId);
     if(admin){
@@ -474,7 +455,7 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
      if(frozen||r.native.closedAt||!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment is finalized or closed.');
     }else await writable(tx,r,'f360',expected,'manager');
     if(!r.cycle.policy.modules.tm)throw Error('Talent assessment is disabled.');
-    if(!letteredGrade(r.row.grade)&&overPanelSize(r.row.grade,r.cycle.policy.panelTarget,inputs.length))throw Error('The panel exceeds the configured assessor limit.');
+    const {size}=await panelRulesTx(tx,r.row.cycleId);if(!letteredGrade(r.row.grade)&&overPanelSize(r.row.grade,size,inputs.length))throw Error('The panel exceeds the configured assessor limit.');
     const prior:PanelMember[]=admin?await tx.select().from(panelMembers(tx,[reviewId])):await managerPanel(tx,reviewId);
     const omitted=prior.filter(p=>!p.archivedAt&&!inputs.some(i=>i.employmentId===p.peerEmploymentId));
     if(omitted.some(p=>p.submittedAt))throw Error('Submitted reviewers must remain on the panel.');
@@ -483,6 +464,7 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
     const [subject]=await tx.select({name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),personId:onehrEmployment.personId}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(eq(onehrEmployment.id,r.row.employmentId),sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
     if(!subject)throw Error('Subject not available.');
     if(!admin&&(letteredGrade(r.row.grade)?inputs.length!==1:inputs.length<minimumRaters(r.row.grade,r.cycle.policy)))throw Error('The panel is smaller than the required valid response count.');
+    if(!capAsked){const full=await raterCapRefusal(tx,{cycleId:r.row.cycleId,reviewId,employmentIds:inputs.map(i=>i.employmentId)});if(full)throw Error(full);}
     const peerPeople=new Set<string>();
     for(const input of inputs){
       const [peer]=await tx.select({id:onehrEmployment.id,personId:onehrEmployment.personId,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),grade:jobGrade.code}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).leftJoin(jobGrade,eq(jobGrade.id,onehrEmployment.gradeId)).where(and(eq(onehrEmployment.id,input.employmentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
@@ -493,7 +475,6 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
       if(input.relationship==='direct_report'){const [edge]=await tx.execute<{ok:boolean}>(sql`select app.is_admin_report_of(${peer.id}::uuid,${r.row.employmentId}::uuid) as ok`);if(!edge?.ok)throw Error('Choose a current report of the subject.');}
       if(!/^\d+$/.test(r.row.grade)&&(inputs.length!==1||peer.id!==r.native.reviewerEmploymentId||input.relationship!=='line_manager'))throw Error('A letter-grade subject is assessed only by their line manager.');
       const existing=prior.find(p=>p.peerEmploymentId===peer.id);
-      if(!existing||(existing.archivedAt&&!existing.submittedAt))await assertRaterCapTx(tx,reviewId,peer.id,peer.name,raterCapOf(r.cycle.policy));
       if(existing){if(existing.submittedAt){if(existing.archivedAt)throw Error('Restore archived submitted feedback through the panel controls.');if(existing.relationship!==input.relationship){if(!admin)throw Error('Only scoped HR may change a submitted reviewer relationship.');await changePanelMember(tx,existing.requestId,'relationship',input.relationship);}continue;}
        if(admin)await changePanelMember(tx,existing.requestId,'assign',input.relationship);else await setManagerPanelMember(tx,existing.requestId,false,input.relationship);
        await tx.update(peerFeedbackRequest).set({status:'pending'}).where(eq(peerFeedbackRequest.id,existing.requestId));continue;
@@ -508,7 +489,7 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
 export async function changeAssessmentPanelState(ctx:SessionContext,reviewId:string,expected:number,requestId:string,operation:'archive'|'restore'|'reset',reason=''){
  return withPerformanceTenant(ctx,tx=>changeAssessmentPanelStateTx(tx,ctx,reviewId,expected,requestId,operation,reason));
 }
-export async function changeAssessmentPanelStateTx(tx:Tx,ctx:SessionContext,reviewId:string,expected:number,requestId:string,operation:'archive'|'restore'|'reset',reason=''){
+export async function changeAssessmentPanelStateTx(tx:Tx,ctx:SessionContext,reviewId:string,expected:number,requestId:string,operation:'archive'|'restore'|'reset',reason='',capAsked=false){
  uuid.parse(requestId);z.enum(['archive','restore','reset']).parse(operation);note.parse(reason);
   const r=await loadReview(tx,reviewId,true);await requireAdmin(tx,r.row.cycleId);revision(r.row.revision,expected);
   if(await isSelf(tx,r.row.employmentId))throw Error('Ask another administrator to manage your panel.');
@@ -522,9 +503,9 @@ export async function changeAssessmentPanelStateTx(tx:Tx,ctx:SessionContext,revi
   }else if(operation==='restore'){
    if(!panel.archivedAt)return;
    const active=(await tx.select().from(panelMembers(tx,[reviewId]))).filter(m=>!m.archivedAt);
-   if(overPanelSize(r.row.grade,r.cycle.policy.panelTarget,active.length+1))throw Error('The panel is already at its configured assessor limit.');
-   const [peer]=await tx.select({id:onehrEmployment.id,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id)}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(eq(onehrEmployment.id,panel.peerEmploymentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`));if(!peer)throw Error('A departed reviewer cannot be restored.');
-   await assertRaterCapTx(tx,reviewId,panel.peerEmploymentId,peer.name,raterCapOf(r.cycle.policy));
+   const {size}=await panelRulesTx(tx,r.row.cycleId);if(overPanelSize(r.row.grade,size,active.length+1))throw Error('The panel is already at its configured assessor limit.');
+   const [peer]=await tx.select({id:onehrEmployment.id}).from(onehrEmployment).where(and(eq(onehrEmployment.id,panel.peerEmploymentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`));if(!peer)throw Error('A departed reviewer cannot be restored.');
+   if(!capAsked){const full=await raterCapRefusal(tx,{cycleId:r.row.cycleId,reviewId,employmentIds:[peer.id]});if(full)throw Error(full);}
    await changePanelMember(tx,requestId,'restore');
    await tx.update(peerFeedbackRequest).set({status:panel.submittedAt?'submitted':'pending'}).where(eq(peerFeedbackRequest.id,requestId));
   }else{

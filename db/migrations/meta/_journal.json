@@ -9985,6 +9985,20 @@
       "breakpoints": true
     },
     {
+      "idx": 17800,
+      "version": "7",
+      "when": 1795495014400,
+      "tag": "14400_onehr_import_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 17900,
+      "version": "7",
+      "when": 1795495014500,
+      "tag": "14500_onehr_pbt_achievement_import",
+      "breakpoints": true
+    },
+    {
       "idx": 20000,
       "version": "7",
       "when": 1795495016600,
@@ -10052,6 +10066,13 @@
       "version": "7",
       "when": 1795495017750,
       "tag": "17750_onehr_profile_catch_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 21100,
+      "version": "7",
+      "when": 1795495017800,
+      "tag": "17800_onehr_panel_rules",
       "breakpoints": true
     },
     {

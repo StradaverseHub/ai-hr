@@ -32910,8 +32910,6 @@
     },
     "panelTarget": "Số người đánh giá tối đa mỗi nhóm",
     "raterCap": "Số người tối đa một người đánh giá",
-    "panelLimits": "Quy mô nhóm và giới hạn người đánh giá",
-    "panelLimitsHelp": "Giảm con số không loại ai đã có trong nhóm.",
     "savePanelLimits": "Lưu",
     "noMaximum": "Không giới hạn",
     "panelControls": "Quản lý nhóm phản hồi",
@@ -33106,7 +33104,8 @@
         "finalized": "Đã chốt — giữ nguyên",
         "add": "Người đánh giá mới",
         "short": "Không có người đủ điều kiện để thêm"
-      }
+      },
+      "atCap": "Đã đạt số người tối đa một người đánh giá: {names}"
     },
     "progressAdmin": {
       "title": "Tiến độ đánh giá",
@@ -34800,6 +34799,24 @@
       "dates": "Ngày: {from} đến {to}",
       "moduleList": "Phân hệ: {list}",
       "none": "Không có"
+    },
+    "panelRules": {
+      "title": "Quy tắc nhóm đánh giá",
+      "help": "Số người trong một nhóm 360 và số người mà một người được đánh giá trong một chu kỳ. Không ai đang ở trong nhóm bị loại ra.",
+      "readonly": "Chỉ quản trị viên cấp cao nhất được thay đổi các quy tắc này.",
+      "defaultTitle": "Mặc định cho mọi chu kỳ",
+      "cycleTitle": "Chu kỳ này",
+      "size": "Số người trong một nhóm",
+      "cap": "Số người tối đa một người đánh giá",
+      "none": "Không giới hạn",
+      "save": "Lưu",
+      "defaultConfirm": "Lưu quy tắc mặc định? Mọi chu kỳ đang mở không có quy tắc riêng sẽ áp dụng.",
+      "cycleConfirm": "Chỉ lưu các quy tắc này cho chu kỳ này?",
+      "own": "Chu kỳ này có quy tắc riêng.",
+      "follows": "Chu kỳ này theo mặc định.",
+      "closed": "Chu kỳ này đã được lưu trữ nên quy tắc chỉ để xem.",
+      "follow": "Theo mặc định",
+      "followConfirm": "Quy tắc riêng của chu kỳ này sẽ bị xóa và áp dụng mặc định."
     }
   },
   "performanceCore": {
