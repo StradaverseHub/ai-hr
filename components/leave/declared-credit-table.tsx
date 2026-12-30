@@ -205,7 +205,8 @@ export function DeclaredCreditTable({
       <form ref={formRef} onSubmit={submit} onFocus={clearOfBar} aria-label={t('add.title')} data-testid="leave-credit-request-form" className="space-y-4">
         <input type="hidden" name="employmentId" value={employmentId} />
 
-        <SectionCard title={td('dates')} description={<span data-testid="leave-credit-helper">{td('help')}</span>}>
+        {/* `!`: the theme takes the border off a card with a table in it, and this one stands between two others. */}
+        <SectionCard className="border-border!" title={td('dates')} description={<span data-testid="leave-credit-helper">{td('help')}</span>}>
           {closed && (
             <p className="mb-3 text-sm text-muted-foreground" data-testid="leave-credit-pick-employee-first">
               {t('add.pickEmployeeFirst')}
@@ -454,11 +455,12 @@ function DateBlock({
             aria-describedby={notes}
             aria-invalid={row.flagged || undefined}
             data-testid="leave-credit-days"
-            className={cn(inputCls, touchCls, 'border-primary text-base tabular-nums sm:text-sm', row.flagged && 'border-destructive')}
+            // The one box HR fills in stands out from the times beside it. `!`: the theme gives every field the same border.
+            className={cn(inputCls, touchCls, 'text-base tabular-nums sm:text-sm', row.flagged ? 'border-destructive!' : 'border-primary!')}
           />
         </td>
         <td className={cn(CELL, 'col-span-2 text-right @md:col-span-1 @md:self-end @4xl:px-3 @4xl:text-left')}>
-          <Button type="button" variant="ghost" onClick={onRemove} disabled={closed || last} aria-label={named(t('page.remove'))} className={cn(touchCls, 'text-primary underline underline-offset-4 @4xl:px-0')} data-testid="leave-credit-remove-row">
+          <Button type="button" variant="ghost" onClick={onRemove} disabled={closed || last} aria-label={named(t('page.remove'))} className={cn(touchCls, 'text-primary underline-offset-4 [text-decoration-line:underline] @4xl:px-0')} data-testid="leave-credit-remove-row">
             {t('page.remove')}
           </Button>
         </td>

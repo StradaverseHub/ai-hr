@@ -179,6 +179,10 @@ function contrastOf(element: Element): number {
   return (Math.max(text, ground) + 0.05) / (Math.min(text, ground) + 0.05);
 }
 
+/** One of the theme's own colours, as it is painted. */
+const themed = (name: string) => painted([getComputedStyle(document.documentElement).getPropertyValue(name)]);
+const borderOf = (element: Element) => painted([getComputedStyle(element).borderTopColor]);
+
 describe.each(WIDTHS)('%s px wide', (width) => {
   it('is the approved picture', async () => {
     await mount(width);
@@ -226,6 +230,12 @@ describe.each(WIDTHS)('%s px wide', (width) => {
     const [days, start] = [at('leave-credit-days'), at('leave-credit-attendance-start')];
     expect(days.matches('input:enabled')).toBe(true);
     expect(getComputedStyle(days).borderTopWidth).toBe('1px');
+    expect(borderOf(days), 'the box HR fills in stands out').toEqual(themed('--primary'));
+    expect(borderOf(at('leave-credit-date'))).not.toEqual(themed('--primary'));
+    const remove = getComputedStyle(at('leave-credit-remove-row'));
+    expect([painted([remove.color]), remove.textDecorationLine]).toEqual([themed('--primary'), 'underline']);
+    // The three sections look like three sections: the theme takes the border off a card with a table in it.
+    expect(borderOf(at('leave-credit-table').closest('[data-section-card]')!)).toEqual(borderOf(at('leave-credit-employee-picker').closest('[data-section-card]')!));
     expect(contrastOf(at('leave-credit-attendance-start', 2)), 'the times can still be read').toBeGreaterThanOrEqual(4.5);
     expect(getComputedStyle(start).borderTopWidth).toBe('0px');
     expect(start.querySelector('input, button')).toBeNull();
@@ -288,6 +298,7 @@ describe.each(WIDTHS)('%s px wide', (width) => {
     await enter(1, OVERTIME, '0.3');
     await act(async () => void fireEvent.blur(at('leave-credit-days', 1)));
     await enter(2, FAILED, '1.5');
+    expect(borderOf(at('leave-credit-days', 1)), 'days that cannot be used').toEqual(themed('--destructive'));
     for (const id of ['leave-credit-no-attendance', 'leave-credit-row-check', 'leave-credit-row-error', 'leave-credit-attendance-retry', 'leave-credit-attendance-start', 'leave-credit-total', 'leave-credit-why'])
       for (const element of screen.getAllByTestId(id)) if (words(element)) expect.soft(contrastOf(element), `${id}: ${words(element).slice(0, 40)}`).toBeGreaterThanOrEqual(4.5);
   });
