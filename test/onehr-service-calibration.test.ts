@@ -275,7 +275,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
   it('uses submitted self potential until assigned competency is reviewed while keeping genuine interim calculations available',async()=>{
     await complete(false);const reviewer=peers[0].ctx;
     const make=(tier:'hod'|'bg')=>perf.createOnehrCalibration(a,cycleId,{name:`${tier} potential source`,companyId:b.companyId,tier,reviewerUserIds:[reviewer.userId!],reviewIds:[reviewId],pbtAchievement:null,mode:'after'});
-    const hod=await make('hod'),bg=await make('bg');expect((await view()).potential).toBe('Mid');
+    const hod=await make('hod'),bg=await make('bg');expect((await view()).potential).toBeNull();expect((await view(a)).potential).toBeNull(); // Held from the line manager and from an administrator who is not a reviewer of the calibration.
     let v=await perf.getOnehrCalibration(reviewer,bg);expect(v.rows[0]).toMatchObject({currentPotential:'Low',potentialSource:'self',managerPotential:null,potentialPct:null,canAgreePotential:false});expect(v.rows[0].bandTrails.potential).toContainEqual({tier:'manager',band:null,state:'none'});
     expect((await perf.getOnehrCalibration(reviewer,hod)).rows[0]).toMatchObject({currentPotential:'Low',potentialSource:'default',managerPotential:null,potentialPct:null});
     await perf.saveOnehrCalibration(reviewer,hod,1,{reviewId,axis:'potential',performance:null,potential:'High',performanceNote:'',potentialNote:'Human decision while the manager competency review is still pending.'});expect((await perf.getOnehrCalibration(reviewer,bg)).rows[0].currentPotential).toBe('Low');

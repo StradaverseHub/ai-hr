@@ -652,6 +652,34 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
 // 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
  {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
+ // 29 Dec 2026 (360, 12110, PROVISIONAL) — a 360 rater's name beside an answer is the super admin's alone: the panel policies and its reader functions, no table. Additive.
+ {idx:15510,version:'7',when:1795495012110,tag:'12110_onehr_panel_rater_anonymity',breakpoints:true},
+ // 29 Dec 2026 (360, 12120, PROVISIONAL) — a 360 card starts blank and stays its rater's until submitted: the panel policies and two readers, no table. Additive.
+ {idx:15520,version:'7',when:1795495012120,tag:'12120_onehr_panel_blank_insert_private_draft',breakpoints:true},
+ // 29 Dec 2026 (360, 12130, PROVISIONAL) — who submitted or declined a 360 card, in the event log: one restrictive policy, no table. Additive.
+ {idx:15530,version:'7',when:1795495012130,tag:'12130_onehr_feedback_event_privacy',breakpoints:true},
+ // 29 Dec 2026 (360, 12140, PROVISIONAL) — the rating record is read through one function and the 360 result written through one: one policy condition, one lost SELECT, no table.
+ {idx:15540,version:'7',when:1795495012140,tag:'12140_onehr_rating_record_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12150, PROVISIONAL) — one rule for who reads the 360 part of a result card, and whether a part has a result for the release step: functions only, no table.
+ {idx:15550,version:'7',when:1795495012150,tag:'12150_onehr_result_card_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12160, PROVISIONAL) — a closed result has one writer
+ {idx:15560,version:'7',when:1795495012160,tag:'12160_onehr_result_one_writer',breakpoints:true},
+ // 30 Dec 2026 (360, 12170, PROVISIONAL) — A date of release of the 360 report needs a closed result
+ {idx:15570,version:'7',when:1795495012170,tag:'12170_onehr_feedback_release_closed',breakpoints:true},
+ // 30 Dec 2026 (360, 12180, PROVISIONAL) — What a closed result says is read through one reader
+ {idx:15580,version:'7',when:1795495012180,tag:'12180_onehr_result_reader',breakpoints:true},
+ // 30 Dec 2026 (360, 12190, PROVISIONAL) — A rater saves or declines their own 360 card, dated by the database.
+ {idx:15590,version:'7',when:1795495012190,tag:'12190_onehr_panel_own_card',breakpoints:true},
+ // 30 Dec 2026 (360, 12200, PROVISIONAL) — A 360 answer stays with who may read it, and a closed result is worked out by the database.
+ {idx:15600,version:'7',when:1795495012200,tag:'12200_onehr_360_answers_held',breakpoints:true},
+ // 30 Dec 2026 (360, 12210, PROVISIONAL) — One rule says how many raters a 360 needs, and a 360 report is released only once they have submitted.
+ {idx:15610,version:'7',when:1795495012210,tag:'12210_onehr_360_minimum_raters',breakpoints:true},
+ // 30 Dec 2026 (360, 12220, PROVISIONAL) — A closed result is written from the review's own rows, and its checksum goes to administrators only.
+ {idx:15620,version:'7',when:1795495012220,tag:'12220_onehr_frozen_record_from_the_review',breakpoints:true},
+ // 30 Dec 2026 (360, 12230, PROVISIONAL) — 360 readers follow the reader's role and whether the 360 has closed.
+ {idx:15630,version:'7',when:1795495012230,tag:'12230_onehr_360_readers_by_role',breakpoints:true},
+ // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
+ {idx:15640,version:'7',when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2600,6 +2628,24 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_ye_released_imported_talent(integer,integer[])',app:true},
    // 12060/12070: the people behind a leader seat. The application calls it; it checks who is asking itself.
    {fn:'app.onehr_seat_people()',app:true},
+   // 12110 to 12140: the 360 panel's readers, an administrator's changes, the rating record's reader and the frozen result's writer are the
+   // application's; the lists of reviews and companies an administrator holds are not.
+   {fn:'app.onehr_own_employment_ids()',app:true},
+   // Who calibrates a review, whether its 360 is over and the bands it gives meanwhile are read by those
+   // readers alone; the two triggers keep a 360 answer to its own form and its own window.
+   {fn:'app.onehr_follow_line_manager(uuid,uuid,uuid)',app:false},{fn:'app.onehr_reporting_line_followed()',app:false},{fn:'app.onehr_360_calibrator(uuid,uuid)',app:false},{fn:'app.onehr_360_closed(uuid)',app:false},
+   {fn:'app.onehr_360_bands(uuid)',app:false},{fn:'app.onehr_360_manager_ready(uuid)',app:false},
+   {fn:'app.peer_feedback_not_360()',app:false},{fn:'app.onehr_panel_answer_window()',app:false},
+   {fn:'app.onehr_panel_admin_reviews(uuid[],uuid)',app:false},
+   {fn:'app.onehr_panel_members(uuid[],uuid)',app:true},
+   {fn:'app.onehr_super_panel_reviews()',app:true},{fn:'app.onehr_super_panel_all()',app:true},
+   {fn:'app.onehr_super_company_ids()',app:false},
+   {fn:'app.onehr_panel_party_reviews(uuid)',app:true},{fn:'app.onehr_rating_records(uuid)',app:true},{fn:'app.onehr_freeze_result(uuid,jsonb)',app:true},
+   // 12150: the one rule for a result's 360 part is internal; the release step's yes or no is the application's.
+   {fn:'app.onehr_360_minimum(text,jsonb)',app:false},{fn:'app.onehr_frozen_record(uuid)',app:false},{fn:'app.onehr_result_360_visible(uuid)',app:false},{fn:'app.onehr_result_resolves(uuid)',app:true},{fn:'app.onehr_frozen_results(uuid[],boolean)',app:true},{fn:'app.assessment_release_to_result()',app:false},{fn:'app.assessment_release_needs_result()',app:false},{fn:'app.onehr_panel_own_card()',app:false},
+   {fn:'app.onehr_admin_panel_lock(uuid)',app:true},
+   {fn:'app.onehr_admin_panel_member(uuid,text,text,text)',app:true},
+   {fn:'app.onehr_panel_request(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -4168,8 +4214,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
   expect(beforePerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel))).toEqual([]);
   // PostgreSQL locale ordering treats punctuation differently from JavaScript; compare exact rows in one deterministic order.
-  expect(afterPerformancePrivileges.functions.filter(row=>approvedFunctions.some(expected=>expected.fn===row.fn)).map(row=>({fn:row.fn,acl:ownerAcl(row.acl)})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0))
-   .toEqual(approvedFunctions.map(row=>({fn:row.fn,acl:row.acl??(row.app?'{OWNER=X/OWNER,ai_hr_app=X/OWNER}':'{OWNER=X/OWNER}')})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0));
+  // The same grants, compared as a set: 7240 grants them in an unordered loop, so the stored order follows the server's
+  // internal role numbers. Every grantee, right and grantor is still compared, none may be missing or extra.
+  const grantSet=(acl:string|null)=>acl===null?null:acl.replace(/^\{|\}$/g,'').split(',').sort();
+  expect(afterPerformancePrivileges.functions.filter(row=>approvedFunctions.some(expected=>expected.fn===row.fn)).map(row=>({fn:row.fn,acl:grantSet(ownerAcl(row.acl))})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0))
+   .toEqual(approvedFunctions.map(row=>({fn:row.fn,acl:grantSet(row.acl??(row.app?'{OWNER=X/OWNER,ai_hr_app=X/OWNER}':'{OWNER=X/OWNER}'))})).sort((a,b)=>a.fn<b.fn?-1:a.fn>b.fn?1:0));
   //6690–6699: literal financial/source ownership DDL, independent of the observed upgraded catalogue.
   // The migration author cannot bless its bridge from its final ACL: the separate restricted-owner
   // prefix rehearsal asserts the two predecessor role lists BEFORE6695 and then their literal union.
@@ -5332,23 +5381,81 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const isDropped10520=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='lc_onboarding_case'&&['onb_v9_group_read','onb_v9_case_actions'].includes(String(row.policyname));
   expect(beforePerformancePrivileges.policies.filter(isDropped10520)).toHaveLength(2);
   expect(afterPerformancePrivileges.policies.filter(isDropped10520)).toEqual([]);
+  // 12110 and 12120 (a 360 rater's name beside an answer is the super administrator's alone; a draft is its rater's): the
+  // three panel rules, each pinned whole. Names, roles, commands and every other column are unchanged (behaviour is pinned
+  // by test/onehr-panel-manager-anonymity.test.ts).
+  const oneLine=(text:string|null)=>text===null?null:text.replace(/\s+/g,' ');
+  const panel12120:Record<string,{qual:string|null;with_check:string|null}>={
+   onehr_panel_insert:{qual:null,with_check:`((tenant_id = app.current_tenant_id()) AND (answers IS NULL) AND (remark = ''::text) AND (principle_comments = '{}'::jsonb) AND (submitted_at IS NULL) AND (archived_at IS NULL) AND (reset_at IS NULL) AND (archive_reason IS NULL) AND (app.onehr_manager(review_id) OR app.onehr_cycle_admin(( SELECT performance_review.cycle_id FROM performance_review WHERE (performance_review.id = performance_onehr_panel.review_id)))))`},
+   onehr_panel_read:{qual:`((tenant_id = app.current_tenant_id()) AND (NOT (subject_employment_id = ANY (( SELECT app.onehr_own_employment_ids() AS onehr_own_employment_ids)::uuid[]))) AND (((submitted_at IS NOT NULL) AND (( SELECT app.onehr_super_panel_all() AS onehr_super_panel_all) OR (review_id IN ( SELECT s.review_id FROM app.onehr_super_panel_reviews() s(review_id))))) OR ((peer_employment_id = ANY (( SELECT app.onehr_own_employment_ids() AS onehr_own_employment_ids)::uuid[])) AND (app.onehr_feedback_card(request_id) IS NOT NULL))))`,with_check:null},
+   onehr_panel_update:{qual:`((tenant_id = app.current_tenant_id()) AND (NOT (subject_employment_id = ANY (( SELECT app.onehr_own_employment_ids() AS onehr_own_employment_ids)::uuid[]))) AND (peer_employment_id = ANY (( SELECT app.onehr_own_employment_ids() AS onehr_own_employment_ids)::uuid[])) AND (app.onehr_feedback_card(request_id) IS NOT NULL))`,with_check:`((tenant_id = app.current_tenant_id()) AND (EXISTS ( SELECT 1 FROM (employment e JOIN app_user u ON (((u.person_id = e.person_id) AND (u.tenant_id = e.tenant_id)))) WHERE ((e.id = performance_onehr_panel.peer_employment_id) AND (u.id = app.current_user_id()) AND (u.archived_at IS NULL) AND (NOT app.login_blocked(u.id))))))`},
+  };
+  const isPanel12120=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='performance_onehr_panel';
+  const before11160=new Map(beforePerformancePrivileges.policies.filter(isPanel12120).map(row=>[String(row.policyname),row]));
+  expect([...before11160.keys()].sort()).toEqual(Object.keys(panel12120).sort());
+  expect(afterPerformancePrivileges.policies.filter(isPanel12120)).toHaveLength(3);
+  for(const row of afterPerformancePrivileges.policies.filter(isPanel12120)){
+   const before=before11160.get(String(row.policyname))!;
+   expect({qual:oneLine(row.qual),with_check:oneLine(row.with_check)},String(row.policyname)).toEqual(panel12120[String(row.policyname)]);
+   expect({...row,qual:before.qual,with_check:before.with_check},String(row.policyname)).toEqual(before);
+  }
+  const restore11160=(row:PolicyRow):PolicyRow=>{if(!isPanel12120(row))return row;const before=before11160.get(String(row.policyname))!;return {...row,qual:before.qual,with_check:before.with_check};};
+  // 12130 (who submitted or declined a 360 card, in the event log): one added restrictive rule, pinned whole (behaviour is
+  // pinned by test/onehr-panel-manager-anonymity.test.ts).
+  const isFeedbackEvent12130=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='domain_event'&&row.policyname==='onehr_feedback_event_read';
+  expect(beforePerformancePrivileges.policies.filter(isFeedbackEvent12130)).toEqual([]);
+  expect(afterPerformancePrivileges.policies.filter(isFeedbackEvent12130).map(row=>({...row,qual:oneLine(row.qual)}))).toEqual([{schemaname:'public',tablename:'domain_event',policyname:'onehr_feedback_event_read',permissive:'RESTRICTIVE',roles:'{ai_hr_app}',cmd:'SELECT',with_check:null,
+   qual:`((event_type <> ALL (ARRAY['onehr.feedback-submitted'::text, 'onehr.feedback-declined'::text])) OR ( SELECT (EXISTS ( SELECT 1 FROM app.current_grants() g(role, company_id) WHERE ((g.role = 'super_admin'::text) AND (g.company_id IS NULL)))) AS "exists") OR ((current_setting('app.audit_chain_verification'::text, true) = 'on'::text) AND ( SELECT app.is_group_admin() AS is_group_admin)))`}]);
+  // 12140 (the rating record has one reader; a result is read after the transaction that wrote it): the record's table loses
+  // only its SELECT, and the result's read rule gains one condition (behaviour is pinned by test/onehr-panel-review-fixes.test.ts).
+  const ratingRecord='performance_assessment_rating_record';
+  const beforeRatingRecord=beforePerformancePrivileges.relations.find(row=>row.rel===ratingRecord),afterRatingRecord=afterPerformancePrivileges.relations.find(row=>row.rel===ratingRecord);
+  expect(String(beforeRatingRecord?.acl)).toMatch(/ai_hr_app=r\//);expect(String(afterRatingRecord?.acl)).not.toContain('ai_hr_app');
+  expect({...afterRatingRecord,acl:null}).toEqual({...beforeRatingRecord,acl:null});
+  const isResultRead11180=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='performance_onehr_result'&&row.policyname==='onehr_result_read';
+  const [beforeResultRead]=beforePerformancePrivileges.policies.filter(isResultRead11180),[afterResultRead]=afterPerformancePrivileges.policies.filter(isResultRead11180);
+  expect(oneLine(afterResultRead.qual)).toBe(oneLine(beforeResultRead.qual)!.replace('(tenant_id = app.current_tenant_id()) AND ','(tenant_id = app.current_tenant_id()) AND (frozen_at IS DISTINCT FROM now()) AND '));
+  expect(afterResultRead.qual).not.toBe(beforeResultRead.qual);
+  expect({...afterResultRead,qual:beforeResultRead.qual}).toEqual(beforeResultRead);
+  // 12160 (a closed result has one writer): its two write rules go, and the application role keeps only SELECT (behaviour is
+  // pinned by test/onehr-result-card-reader.test.ts).
+  const resultTable='performance_onehr_result',isResultWrite11191=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename===resultTable&&(row.policyname==='onehr_result_insert'||row.policyname==='onehr_result_update');
+  const resultWrites12160=beforePerformancePrivileges.policies.filter(isResultWrite11191);
+  expect(resultWrites12160).toHaveLength(2);expect(afterPerformancePrivileges.policies.filter(isResultWrite11191)).toEqual([]);
+  // 12230: the reminder job's read of results goes (the job does not use it).
+  const isResultDispatchRead11198=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename===resultTable&&row.policyname==='assessment_result_dispatch_read';
+  expect(beforePerformancePrivileges.policies.filter(isResultDispatchRead11198)).toHaveLength(1);expect(afterPerformancePrivileges.policies.filter(isResultDispatchRead11198)).toEqual([]);
+  const beforeResultTable=beforePerformancePrivileges.relations.find(row=>row.rel===resultTable),afterResultTable=afterPerformancePrivileges.relations.find(row=>row.rel===resultTable);
+  expect(String(beforeResultTable?.acl)).toMatch(/ai_hr_app=[a-z]*w/);expect(String(afterResultTable?.acl)).not.toMatch(/ai_hr_app/);
+  // 12180: the table's read is by column, every one but the result itself.
+  const resultColumns=await storage.client<{column:string;reads:boolean}[]>`select a.attname as "column",has_column_privilege('ai_hr_app',a.attrelid,a.attnum,'SELECT') as reads from pg_attribute a where a.attrelid='public.performance_onehr_result'::regclass and a.attnum>0 and not a.attisdropped`;
+  expect(resultColumns.filter(row=>!row.reads).map(row=>row.column)).toEqual(['result']);
+  expect({...afterResultTable,acl:null}).toEqual({...beforeResultTable,acl:null});
+  // 12190: a rater's own card is updated by column.
+  const panelTable='performance_onehr_panel',beforePanelTable=beforePerformancePrivileges.relations.find(row=>row.rel===panelTable),afterPanelTable=afterPerformancePrivileges.relations.find(row=>row.rel===panelTable);
+  expect(String(beforePanelTable?.acl)).toMatch(/ai_hr_app=[a-z]*w/);expect(String(afterPanelTable?.acl)).toMatch(/ai_hr_app=[a-vx-z]*\//);
+  expect({...afterPanelTable,acl:null}).toEqual({...beforePanelTable,acl:null});
+  const panelColumns=await storage.client<{column:string}[]>`select a.attname as "column" from pg_attribute a where a.attrelid='public.performance_onehr_panel'::regclass and a.attnum>0 and not a.attisdropped and has_column_privilege('ai_hr_app',a.attrelid,a.attnum,'UPDATE') order by 1`;
+  expect(panelColumns.map(row=>row.column)).toEqual(['answers','archived_at','principle_comments','remark','submitted_at']);
+  const restore11180=(row:PolicyRow):PolicyRow=>isResultRead11180(row)?beforeResultRead:row;
+  const restore11191=(row:PolicyRow):PolicyRow[]=>isResultRead11180(row)?[resultWrites12160[0],row,resultWrites12160[1]]:[row];
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
-    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
-   columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
+    row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel===ratingRecord?{...row,acl:beforeRatingRecord?.acl}:row.rel===resultTable?{...row,acl:beforeResultTable?.acl}:row.rel===panelTable?{...row,acl:beforePanelTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
+   columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&row.rel!==resultTable&&row.rel!==panelTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
    functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)).map(row=>revokedBy8230.includes(row.fn)?{...row,acl:beforeAclOf(row.fn)}:row),
-   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
+   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)&&!isFeedbackEvent12130(row)).map(row=>
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
-     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520),
+     .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520).map(restore11160).map(restore11180).flatMap(restore11191),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
   const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
   expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
   expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isDropped10520(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)&&!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row)&&!isDropped10520(row)&&!isResultDispatchRead11198(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

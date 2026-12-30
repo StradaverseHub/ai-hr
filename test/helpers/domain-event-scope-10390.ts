@@ -16,3 +16,6 @@ export const NEW_USING_10390=(()=>{
 /** The reviewed 8040 digest of every domain_event SELECT/ALL policy, and the digest after 10390 (the anchors' new pin). */
 export const DIGEST_8040='b71bd17d67c97fa0bd69623a4ecb01c2';
 export const DIGEST_10390=MIGRATION_10390.match(/IF found IS DISTINCT FROM '([0-9a-f]{32})'/)?.[1]??null;
+/** The digest after 12130 added the restrictive 360 card-event rule: the anchors' current pin, read from that migration. */
+export const MIGRATION_12130=readFileSync('db/migrations/12130_onehr_feedback_event_privacy.sql','utf8');
+export const DIGEST_12130=MIGRATION_12130.match(/WHEN 'a9a31099c0ebaa4927fac31764687c22' THEN '([0-9a-f]{32})'/)?.[1]??null;

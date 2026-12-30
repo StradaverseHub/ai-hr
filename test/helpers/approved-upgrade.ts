@@ -936,6 +936,34 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:15490,when:1795495012090,tag:'12090_onehr_competency_manager_guard'},
 // 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
  {idx:15500,when:1795495012100,tag:'12100_onehr_review_reviewer_guard'},
+ // 29 Dec 2026 (360, 12110, PROVISIONAL) — a 360 rater's name beside an answer is the super admin's alone: the panel policies and its reader functions, no table. Additive.
+ {idx:15510,when:1795495012110,tag:'12110_onehr_panel_rater_anonymity'},
+ // 29 Dec 2026 (360, 12120, PROVISIONAL) — a 360 card starts blank and stays its rater's until submitted: the panel policies and two readers, no table. Additive.
+ {idx:15520,when:1795495012120,tag:'12120_onehr_panel_blank_insert_private_draft'},
+ // 29 Dec 2026 (360, 12130, PROVISIONAL) — who submitted or declined a 360 card, in the event log: one restrictive policy, no table. Additive.
+ {idx:15530,when:1795495012130,tag:'12130_onehr_feedback_event_privacy'},
+ // 29 Dec 2026 (360, 12140, PROVISIONAL) — the rating record is read through one function and the 360 result written through one: one policy condition, one lost SELECT, no table.
+ {idx:15540,when:1795495012140,tag:'12140_onehr_rating_record_reader'},
+ // 30 Dec 2026 (360, 12150, PROVISIONAL) — one rule for who reads the 360 part of a result card, and whether a part has a result for the release step: functions only, no table.
+ {idx:15550,when:1795495012150,tag:'12150_onehr_result_card_reader'},
+ // 30 Dec 2026 (360, 12160, PROVISIONAL) — a closed result has one writer
+ {idx:15560,when:1795495012160,tag:'12160_onehr_result_one_writer'},
+ // 30 Dec 2026 (360, 12170, PROVISIONAL) — A date of release of the 360 report needs a closed result
+ {idx:15570,when:1795495012170,tag:'12170_onehr_feedback_release_closed'},
+ // 30 Dec 2026 (360, 12180, PROVISIONAL) — What a closed result says is read through one reader
+ {idx:15580,when:1795495012180,tag:'12180_onehr_result_reader'},
+ // 30 Dec 2026 (360, 12190, PROVISIONAL) — A rater saves or declines their own 360 card, dated by the database.
+ {idx:15590,when:1795495012190,tag:'12190_onehr_panel_own_card'},
+ // 30 Dec 2026 (360, 12200, PROVISIONAL) — A 360 answer stays with who may read it, and a closed result is worked out by the database.
+ {idx:15600,when:1795495012200,tag:'12200_onehr_360_answers_held'},
+ // 30 Dec 2026 (360, 12210, PROVISIONAL) — One rule says how many raters a 360 needs, and a 360 report is released only once they have submitted.
+ {idx:15610,when:1795495012210,tag:'12210_onehr_360_minimum_raters'},
+ // 30 Dec 2026 (360, 12220, PROVISIONAL) — A closed result is written from the review's own rows, and its checksum goes to administrators only.
+ {idx:15620,when:1795495012220,tag:'12220_onehr_frozen_record_from_the_review'},
+ // 30 Dec 2026 (360, 12230, PROVISIONAL) — 360 readers follow the reader's role and whether the 360 has closed.
+ {idx:15630,when:1795495012230,tag:'12230_onehr_360_readers_by_role'},
+ // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
+ {idx:15640,when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1585,6 +1613,20 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '12080_onehr_group_chief_group_read':'a1edda2342ff678279199c2fac9e93f9e81c0540a0618fb9f4850a5387bd5681',
  '12090_onehr_competency_manager_guard':'78b5bd24144cf24846dbce82e5bbf68e368b6595693eb288201c4444cb3cedb3',
  '12100_onehr_review_reviewer_guard':'662f2bd9b085138420a4882a7fb2a1db069aae1e253317ba9c930d60661c86e9',
+ '12110_onehr_panel_rater_anonymity':'02da09d2298c5444a184b92afb4f48c5f8252d58c82a8da53bc425fec9e6dfdd',
+ '12120_onehr_panel_blank_insert_private_draft':'d113c0e534289665fe3ef0ac88e5b8a7210bbc60143e7fdd3d62cdf3547cf67f',
+ '12130_onehr_feedback_event_privacy':'b541955118927d5f986c90b6d2f78ed9cac1664013f4ccaedcb779ae064ab43c',
+ '12140_onehr_rating_record_reader':'61ebe065b9a337dea5955fe89deae7a2f469bbd845459f4d86af51d75b0ce0ec',
+ '12150_onehr_result_card_reader':'dd0619cf26f5fe6d72c7fd844146c6a88dbc1f5fcf49b3a1e4dd95ef4d0484c5',
+ '12160_onehr_result_one_writer':'50e09b6eea881000b2def0954160947ac1f1c1a71d38e446fafd49ac4a40205b',
+ '12170_onehr_feedback_release_closed':'25b26a43a15a10ffbe81f70ff97130109b6c47474a49f40301cf6f12675fa2c6',
+ '12180_onehr_result_reader':'f6af886686b1e926af45bbb3d9a576c25c6b6dc29ffe7996d8911ddf9ec85ae8',
+ '12190_onehr_panel_own_card':'f6dfae779450e43376c1c25868f2efedde574a7c225c0f5a36cc314e200b9c01',
+ '12200_onehr_360_answers_held':'21ef4b089f0948a65587c3851f424e8e478adcd88566458620f5c3e60d93093e',
+ '12210_onehr_360_minimum_raters':'951a63af3785253a2870647087121e1352a523a078940a9add9668b9c1ba487c',
+ '12220_onehr_frozen_record_from_the_review':'552dc88b655eb9e68fbe822d78aebd3aebeb818da2662a9ccdd5cd4ddbb054cc',
+ '12230_onehr_360_readers_by_role':'f69ae56ed13d66fe275b4688c579595052379d4c809ad74d8bb3ec67c44fe9e4',
+ '12240_onehr_360_reviewer_follows_line':'d88d98dfda625138781c43b539e0d187b6fde49be00eba13737706ec8ad7ec00',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

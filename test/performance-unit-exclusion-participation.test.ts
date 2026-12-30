@@ -72,7 +72,7 @@ describe('the subject arm', () => {
   });
 
   it('a frozen result is never hidden or changed by the rule (D7)', async () => {
-    await withTenant(f.a, (tx) => tx.insert(schema.onehrResult).values({ tenantId: f.b.tenantId, reviewId: rid.M0, cycleId: f.cycleId, employmentId: f.P.M0.employmentId, result: { version: 1 }, digest: 'fixture-frozen' }));
+    await owner.db.insert(schema.onehrResult).values({ tenantId: f.b.tenantId, reviewId: rid.M0, cycleId: f.cycleId, employmentId: f.P.M0.employmentId, result: { version: 1 }, digest: 'fixture-frozen' });
     await exclude(f.a, f.cycleId, f.b.companyId, f.dept.X);
     expect(await participates('M0')).toBe(true);
     expect(await participates('Q'), 'non-vacuous: an unfrozen colleague in the unit is out').toBe(false);

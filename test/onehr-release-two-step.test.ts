@@ -289,7 +289,7 @@ describe('who reads what', () => {
     expect(led.people.map((p) => p.reviewId)).not.toContain(review);
     expect(led.people.map((p) => p.name)).toEqual(['Leader lm']);
     expect(await perf.getOnehrLedPerson(U.outsider, review)).toBeNull();
-    expect(await withTenant(U.outsider, (tx) => tx.select().from(schema.onehrResult).where(eq(schema.onehrResult.reviewId, review)))).toEqual([]);
+    expect(await withTenant(U.outsider, (tx) => tx.select({ id: schema.onehrResult.id }).from(schema.onehrResult).where(eq(schema.onehrResult.reviewId, review)))).toEqual([]);
     expect(await withTenant(U.outsider, (tx) => tx.select().from(schema.assessmentRelease))).toEqual([]);
   });
 

@@ -73,5 +73,9 @@
  "12010_onehr_yearend_release.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12020_onehr_yearend_inputs.sql": "test/onehr-yearend-12010-timing.test.ts",
  "12030_onehr_yearend_repin_queue.sql": "test/onehr-yearend-12010-timing.test.ts",
- "12080_onehr_group_chief_group_read.sql": "test/onehr-group-chief-12080-policy-timing.test.ts"
+ "12080_onehr_group_chief_group_read.sql": "test/onehr-group-chief-12080-policy-timing.test.ts",
+ "12110_onehr_panel_rater_anonymity.sql": "test/onehr-panel-policy-timing.test.ts",
+ "12120_onehr_panel_blank_insert_private_draft.sql": "test/onehr-panel-policy-timing.test.ts",
+ "12130_onehr_feedback_event_privacy.sql": "test/onehr-feedback-event-12130-timing.test.ts",
+ "12140_onehr_rating_record_reader.sql": "test/onehr-panel-policy-timing.test.ts"
 }
