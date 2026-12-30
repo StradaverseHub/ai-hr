@@ -16,7 +16,7 @@ import postgres from 'postgres';
 import {processConnectionOptions} from '../../db/worker-connection';
 
 export const SCHEDULED_JOB_LOCK_PREFIX='aihr.scheduled-job:';
-export const SCHEDULED_JOB_KEYS=['provision','notification-email'] as const;
+export const SCHEDULED_JOB_KEYS=['provision','notification-email','leave-entitlement'] as const;
 export type ScheduledJobKey=typeof SCHEDULED_JOB_KEYS[number];
 
 export type HeldScheduledJobLock={

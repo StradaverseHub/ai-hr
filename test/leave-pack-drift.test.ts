@@ -213,6 +213,13 @@ const BOUNDARIES = [
   'core/leave-workflow-values',
   'core/leave-workflow-conversion',
   'core/leave-approval-template-fields',
+  // dea9ee30: a leave type's Automatic Entitlement Scheduler: what a save may store, when the system turns it off, and what the
+  // section shows. BOTH lists, no allowlist entry: its one importer outside the pack, core/admin, is already on it. The run
+  // (core/leave-entitlement-scheduler) is a driver like core/leave-cohort-run, and reaches the pack through packs/leave/service.
+  'core/leave-type-schedule',
+  // dea9ee30: whether Daily Accrual days may wait for the month end, and when they are added. BOTH lists, no allowlist entry: its one
+  // importer outside the pack, core/read, is already on it.
+  'core/leave-daily-schedule',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -281,6 +288,11 @@ const ALWAYS_ALLOWED = [
   'core/leave-approval-template-fields.ts', // 86f2a191: see the BOUNDARIES note above
   // 86f2a191: the operator form of the conversion (per account, dry run unless told to apply), as the plan asks. Part of the feature.
   'scripts/convert-leave-workflow-order.ts',
+  'core/leave-type-schedule.ts', // dea9ee30: see the BOUNDARIES note above
+  'core/leave-daily-schedule.ts', // dea9ee30: see the BOUNDARIES note above
+  // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
+  // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.
+  'core/leave-generation-failure.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

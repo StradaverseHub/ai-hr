@@ -422,9 +422,14 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   }
 
   // ── The records and View Results, at three widths ────────────────────────────────────────────────────────────────────
-  const targetTitle = `${L.generateRunsHeading.replace('{year}', String(YEAR))} · ${formatDmyTime(target.createdAt.toISOString())}`;
+  const targetTitle = `${en.admin.leaveGenerate.records.manual}, ${formatDmyTime(target.createdAt.toISOString())}`;
   const viewButton = (page: Page) => page.locator(`tr[data-run="${target.id}"]`).getByRole('button', { name: `${L.generateRunsViewResults}: ${targetTitle}`, exact: true });
-  const loaded = (page: Page) => drawerOf(page).locator('tr[data-employee]').first().waitFor();
+  const loaded = async (page: Page) => {
+    await drawerOf(page).locator('tr[data-employee]').first().waitFor();
+    // a90db304: the last part of the panel, the employees with leave added, has answered too.
+    await drawerOf(page).locator('[data-part="added"] [role="status"]').filter({ hasNotText: PAGED.loading }).waitFor();
+  };
+  const listOf = (page: Page) => drawerOf(page).getByTestId('generate-results');
   for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
     const { context, page } = await session(width, height);
     const still = async (label: string, act: () => Promise<unknown>, watch = PAGE) => { movements[`${device} records: ${label}`] = await movement(page, act, watch); };
@@ -455,11 +460,11 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), 'the keyboard stays in the panel').toBe(true);
     }
     const panelRows = drawerOf(page).locator('tr[data-employee]');
-    await still('search its employees', async () => { await drawerOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(1); }, DRAWER);
-    await still('and clear it', async () => { await drawerOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(20); }, DRAWER);
+    await still('search its employees', async () => { await listOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(1); }, DRAWER);
+    await still('and clear it', async () => { await listOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(20); }, DRAWER);
     // Under the list, so the panel is scrolled to it first: a click there would scroll it, and that is not a jump.
-    await centre(drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }));
-    await still('the next page of them', async () => { await drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(6); }, DRAWER);
+    await centre(listOf(page).getByRole('button', { name: PAGED.next, exact: true }));
+    await still('the next page of them', async () => { await listOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(6); }, DRAWER);
     await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
     expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
     expect(new URL(page.url()).search).not.toContain(GENERATION_RUN_PARAM);

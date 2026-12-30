@@ -36,6 +36,10 @@ async function main(){
   if(job.key==='provision'){
    const provision=await import('./provision-runner');await provision.preloadProvisionPass();
    runners.set(job.key,()=>provision.runProvisionPass(owner));
+  }else if(job.key==='leave-entitlement'){
+   // Runs only when an operator adds `--job leave-entitlement=every-minute` to the service's arguments (board dea9ee30).
+   const schedule=await import('./leave-entitlement-schedule');await schedule.loadLeaveScheduleModules();
+   runners.set(job.key,()=>schedule.runLeaveSchedulePass(owner));
   }else{
    const sweep=await import('./notification-email-sweep');await sweep.loadNotificationSweepModules();
    runners.set(job.key,()=>sweep.runNotificationSweepPass(owner));

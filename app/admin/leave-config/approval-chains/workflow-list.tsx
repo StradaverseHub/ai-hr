@@ -266,7 +266,7 @@ export function LeaveWorkflowList({ rows, version, actions }: { rows: WorkflowRo
               : <p className="min-w-0 flex-1 basis-60"><strong>{t('orderChanged')}</strong> {t('orderChangedHelp')}</p>}
             <span className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="min-h-11 bg-background text-foreground" disabled={saving} onClick={cancelOrder}>{t('cancel')}</Button>
-              <Button ref={saveButton} type="button" className="relative min-h-11 px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
+              <Button ref={saveButton} type="button" className="relative min-h-11 px-8 monolith:px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" disabled={saving} aria-busy={saving} onClick={orderError?.stale ? reload : saveOrder}>
                 <SameSpace center show={saving ? 'saving' : orderError?.stale ? 'reload' : 'save'} options={[{ key: 'save', text: t('saveOrder') }, { key: 'saving', text: t('saving') }, { key: 'reload', text: t('reload') }]} />
               </Button>
             </span>
