@@ -13,6 +13,8 @@ const COLUMNS = ['employeeNo', 'name', 'company', 'route', 'perf', 'pot', 'talen
 export default async function GradehResultsPage({ searchParams }: { searchParams: Promise<{ group?: string; company?: string }> }) {
   await requireOnehrAdminAccess();
   const v = await gradehResultsAction(await searchParams), t = await getTranslations('gradehResults');
+  const picked = new URLSearchParams(Object.entries(v.filter).filter((e): e is [string, string] => typeof e[1] === 'string')).toString();
+  const file = `/performance/gradeh/results/download${picked ? `?${picked}` : ''}`;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title={t('title')} description={v.cycle ? t('intro', { cycle: v.cycle.name, past: v.past ? 'yes' : 'no' }) : t('noCycle')}
@@ -61,6 +63,7 @@ export default async function GradehResultsPage({ searchParams }: { searchParams
               </tbody>
             </table>
           </div>
+          {v.canDownload && <div className="flex justify-end"><a href={file} className={btnPrimary}>{t('download')}</a></div>}
         </Card>
       )}
     </div>

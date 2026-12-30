@@ -4,6 +4,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
+import { actorOf, appendEvent } from '../../../db/events';
 import { onehrGradehPerson as T, onehrGradehSetting as S } from '../../../db/onehr-gradeh-schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import type { Access } from './access';
@@ -11,6 +12,7 @@ import { gradehSetting, type GradehDeemedSettings } from './gradeh-model';
 import { PERSON_NOT_FOUND } from './gradeh-people-model';
 import { open, pastTx, rowOf, yearEnd } from './gradeh-people-service';
 import { filterResults, personLevels, resultRow, resultTotals, type GradehFacts, type GradehResultFilter, type GradehResultRow } from './gradeh-results-model';
+import { buildGradehResultsWorkbook, gradehResultsFileName } from './gradeh-results-xlsx';
 
 type Item = 'gradeh.read' | 'gradeh.download';
 
@@ -60,7 +62,7 @@ export async function gradehResults(ctx: SessionContext, want: GradehResultFilte
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
     if (!a.admin('gradeh.read')) throw new Error('Not found.');
-    return { ...await resultsTx(tx, a, 'gradeh.read', want), isSuper: a.isSuper };
+    return { ...await resultsTx(tx, a, 'gradeh.read', want), isSuper: a.isSuper, canDownload: a.admin('gradeh.download') };
   });
 }
 
@@ -73,5 +75,22 @@ export async function gradehPersonLevels(ctx: SessionContext, employmentId: stri
     if (!stored || !rowOf(a, stored)) throw new Error(PERSON_NOT_FOUND);
     const f = (await factsTx(tx, cycle.cycleId, 'gradeh.read', employmentId)).get(employmentId);
     return f ? personLevels(f) : null;
+  });
+}
+
+/** The file: the page's own read under the download item, one audit line for each. */
+export async function downloadGradehResults(ctx: SessionContext, want: GradehResultFilter = {}, now = new Date()) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await open(tx, ctx);
+    if (!a.admin('gradeh.download')) throw new Error('Not found.');
+    const v = await resultsTx(tx, a, 'gradeh.download', want, now);
+    if (!v.cycle) throw new Error('Not found.');
+    const file = { cycle: v.cycle.name, isSuper: a.isSuper, filter: v.filter, rows: v.rows, people: v.totals.people, generatedAt: now };
+    const fileName = gradehResultsFileName(file);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: v.cycle.id, eventType: 'onehr.gradeh_results_downloaded', actor: actorOf(ctx),
+      payload: { cycleId: v.cycle.id, fileName, rows: v.totals.people },
+    });
+    return { fileName, body: buildGradehResultsWorkbook(file) };
   });
 }
