@@ -129,7 +129,7 @@ export async function cancelQueued(tx: Tx, tenantId: string, id: string): Promis
 export async function emailQueue(tx: Tx, tenantId: string, limit = 100): Promise<QueueRow[]> {
   await requireYearendSuper(tx, tenantId, 'the email queue');
   return rowsOf<QueueRow>(await tx.execute(sql`
-    SELECT q.id, q.kind, p.full_name AS name, p.primary_email AS address, q.subject, q.body_html AS "bodyHtml",
+    SELECT q.id, q.kind, p.full_name AS name, coalesce(q.to_address, p.primary_email) AS address, q.subject, q.body_html AS "bodyHtml",
       q.send_after::text AS "sendAfter", q.batch, q.status, q.error, q.created_at::text AS "createdAt"
     FROM public.onehr_email_queue q
     LEFT JOIN public.app_user u ON u.id = q.recipient_user_id

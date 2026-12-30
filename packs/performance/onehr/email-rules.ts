@@ -33,6 +33,7 @@ export const EMAIL_TIMING: Record<string, EmailTiming> = {
   idp27_ck_due: at('On the closing day', true, true),
   idp27_ck_card: at('When the card is ready', false, true),
   idp27_ck_missed: at('After the check-in closes', true, true),
+  admin_joiners: at('When new joiners are added or imported', false, false),
 };
 
 /** One email a person, from the highest role held (live OneHR's LP_RANK). The BG admin copy is its own run, not ranked. */

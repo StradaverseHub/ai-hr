@@ -10116,6 +10116,13 @@
       "when": 1795500017900,
       "tag": "18604_onehr_admin_notify",
       "breakpoints": true
+    },
+    {
+      "idx": 21800,
+      "version": "7",
+      "when": 1795501017900,
+      "tag": "18605_onehr_admin_joiners",
+      "breakpoints": true
     }
   ]
 }
