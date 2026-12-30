@@ -141,6 +141,7 @@ import {
   // gate merges it in the same way requestLeave/editLeave do (core/leave.ts:2467 and :5356). The MERGE is
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
+  resolveAdvanceNoticeDayType,
 } from './leave';
 import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { carryPolicyInForceOnOpening } from './leave-table-carry';
@@ -2050,7 +2051,7 @@ export function listLeaveTypes(
         cancelNoticeDays: leaveType.cancelNoticeDays,
         cancelAutoApprove: leaveType.cancelAutoApprove,
         cancelNotify: leaveType.cancelNotify,
-        // Override Leave Application (56910869): the page reads the "Offer Emergency Leave" box of Minimum Advance
+        // Override Leave Application (56910869): the page reads the "submit as Emergency Leave" box of Minimum Advance
         // Notice out of it (54667f1a, core/leave-override.ts). The other rules have no screen; they stay in force.
         overrideRules: leaveType.overrideRules,
         // Custom validation messages (custom-messages migration): feeds the admin panel's "Custom system
@@ -2478,12 +2479,13 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
     const shortNoticeOf = (row: (typeof rows)[number]): { shortNotice?: ShortNoticeSetting } => {
       const rule = row.minAdvanceDays == null ? null : noticeConversionRule(row, row.id);
       if (!rule) return {};
+      const asked = { days: Number(row.minAdvanceDays), workingDays: resolveAdvanceNoticeDayType(row.minAdvanceDayType) === 'working_days' };
       const to = noticeConversionTargetOf(rule, rows);
-      if (!to) return { shortNotice: { to: null } };
+      if (!to) return { shortNotice: { ...asked, to: null } };
       const splits = leaveTypeIs(to, 'emergency') && to.balanceSourceTypeId == null;
       // Its division looks Annual Leave up by its code (core/leave.ts planEmergencyLeavePartsTx).
       const takesFrom = named(rows.find((type) => splits ? type.code === 'ANNUAL' : type.id === to.balanceSourceTypeId));
-      return { shortNotice: { to: { ...named(to)!, splits, takesFrom, reasonRule: reasonRules.get(to.id)! } } };
+      return { shortNotice: { ...asked, to: { ...named(to)!, splits, takesFrom, reasonRule: reasonRules.get(to.id)! } } };
     };
     const shortNotice = new Map(rows.map((row) => [row.id, shortNoticeOf(row)] as const));
     const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, overrideRules: _overrideRules, ...type }) => type);

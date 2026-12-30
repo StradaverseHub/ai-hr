@@ -8,6 +8,7 @@ import { Plus } from 'lucide-react';
 import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { SubmitWords, submissionLabels, submitWordsCls } from './submitted-as';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
 
@@ -69,6 +70,9 @@ export function RequestLeaveDialog({
   const [open, setOpen] = useState(false);
   const [error,setError]=useState('');
   const [zeroDays,setZeroDays]=useState(false);
+  // 559b2b0e — the leave type the application will be submitted as, when that is not the one chosen: the button says it.
+  const [submitAs,setSubmitAs]=useState<string|null>(null);
+  const submitNames=submissionLabels(types);
   const [pending,startSubmit]=useTransition();
   const errorRef=useRef<HTMLParagraphElement>(null);
   const router = useRouter();
@@ -153,7 +157,8 @@ export function RequestLeaveDialog({
               onZeroDaysChange={setZeroDays}
               replacementCredits={replacementCredits}
               approvalFlowAction={approvalFlowAction}
-              reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
+              onSubmittedAsChange={setSubmitAs}
+              reasonField={(_leaveType, rule, keepPlace) => <LeaveReasonField reasons={reasons} rule={rule} keepPlace={keepPlace} />}
             />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
@@ -163,7 +168,9 @@ export function RequestLeaveDialog({
                   {t('cancelDialogDismiss')}
                 </Button>
               </Dialog.Close>
-              <Button type="submit" disabled={pending||zeroDays}>{pending?t('submittingRequest'):t('submitRequest')}</Button>
+              <Button type="submit" disabled={pending||zeroDays} className={submitNames.length||submitAs?submitWordsCls:undefined}>
+                <SubmitWords words={t('submitRequest')} sending={{now:pending,words:t('submittingRequest')}} submitAs={submitAs} possible={submitNames} />
+              </Button>
             </div>
             </fieldset>
           </form>

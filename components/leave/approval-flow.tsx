@@ -21,12 +21,15 @@ type Answer = { key: string; subject: string; flow: LeaveApprovalFlow | null };
  * are counted again, the last answer stays, dimmed. Meanwhile the section keeps the height it had, so what stands below it
  * does not move and come back. It stands below the dates, so nothing it does can move a date box.
  */
-export function ApprovalFlow({ action, question, waiting }: {
+export function ApprovalFlow({ action, question, waiting, submittedAs = null }: {
   action: LeaveApprovalFlowAction;
   /** Null until an employee and a leave type are chosen. */
   question: LeaveApprovalFlowQuestion | null;
   /** The form is still counting the days, so the question is not final yet. */
   waiting: boolean;
+  /** 559b2b0e — the leave type the application will be submitted as when it is not the one on the form: the heading names it,
+   *  and the approvers of the one are never drawn under the name of the other. */
+  submittedAs?: string | null;
 }) {
   const t = useTranslations('leave');
   const titleId = useId();
@@ -35,8 +38,8 @@ export function ApprovalFlow({ action, question, waiting }: {
   const [answer, setAnswer] = useState<Answer | null>(null);
 
   const key = question ? JSON.stringify(question) : '';
-  const subject = question ? `${question.employmentId}|${question.leaveTypeId}` : '';
-  const answered = answer !== null && answer.key === key && answer.flow !== null;
+  const subject = question ? `${question.employmentId}|${question.leaveTypeId}|${submittedAs ?? ''}` : '';
+  const answered = answer !== null && answer.key === key && answer.subject === subject && answer.flow !== null;
 
   useEffect(() => {
     if (!question || waiting || answered) return;
@@ -55,7 +58,7 @@ export function ApprovalFlow({ action, question, waiting }: {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the question, `subject` part of it
-  }, [action, key, waiting, answered]);
+  }, [action, key, subject, waiting, answered]);
 
   const shown = answer !== null && question && answer.subject === subject ? answer : null;
   const busy = question !== null && (waiting || shown === null || shown.key !== key);
@@ -71,7 +74,7 @@ export function ApprovalFlow({ action, question, waiting }: {
       style={busy ? { minHeight: height } : undefined}
       className="rounded-lg border border-border p-3 text-sm sm:col-span-2"
     >
-      <h3 id={titleId} className="font-semibold text-foreground">{t('approvalFlow.title')}</h3>
+      <h3 id={titleId} className="font-semibold text-foreground">{submittedAs ? t('approvalFlow.titleFor', { typeName: submittedAs }) : t('approvalFlow.title')}</h3>
       <div aria-live="polite" aria-busy={busy} className={busy && shown ? 'opacity-60' : undefined}>
         {!question ? <Note>{t('approvalFlow.chooseType')}</Note>
           : !shown ? <Note>{t('preview.loading')}</Note>
