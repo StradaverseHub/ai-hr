@@ -83,7 +83,7 @@ export const sessionGrants = (s: SessionContext): IntakeGrant[] =>
 
 /**
  * The grants OneHR reads for the signed-in person. Admin reach is the super admin's tenant-wide grant, or the companies in
- * OneHR's own scope table (`app.onehr_my_scope`, 13401). Any other Core admin grant is left out: it gives nothing here.
+ * OneHR's own scope table (`app.onehr_my_scope`, 17503). Any other Core admin grant is left out: it gives nothing here.
  */
 export async function onehrGrants(tx: Tx, s: SessionContext): Promise<IntakeGrant[]> {
   const core = sessionGrants(s).filter((g) => !ADMIN_GRANT_ROLES.has(g.role) || (g.role === 'super_admin' && g.companyId === null));

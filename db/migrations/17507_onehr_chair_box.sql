@@ -1,7 +1,7 @@
 -- The Executive Chairman's box: who holds the seat, what he does for his team, and the leaders added to his Talent Box.
 -- Dated rows are ended, never deleted. Only the super admin reads or writes the tables; every other reader asks
 -- app.onehr_chair_state(), which returns ids and switches only. Row security is not FORCEd here, as on the other tables
--- a definer function has to answer from for any signed-in request (14000).
+-- a definer function has to answer from for any signed-in request (17508).
 CREATE TABLE public.performance_chair_seat (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES public.tenant(id),

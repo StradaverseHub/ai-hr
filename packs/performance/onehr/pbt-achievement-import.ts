@@ -1,6 +1,6 @@
 /**
  * Import of each business unit's company profit achievement (%) for the active cycle. Writes only
- * onehr_ye_pbt_achievement (12760; the write grant is 14500). Units match by exact name, a figure comes only from the
+ * onehr_ye_pbt_achievement (12760; the write grant is 17511). Units match by exact name, a figure comes only from the
  * file, and a blank is never read as zero. A unit the BG CEO has locked, or that has a Talent Box round, is read only.
  */
 import { sql } from 'drizzle-orm';
