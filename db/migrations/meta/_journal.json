@@ -10186,6 +10186,13 @@
       "when": 1795495018348,
       "tag": "18348_onehr_named_reviewer_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 21415,
+      "version": "7",
+      "when": 1795495018349,
+      "tag": "18349_onehr_reminder_competency_open",
+      "breakpoints": true
     }
   ]
 }
