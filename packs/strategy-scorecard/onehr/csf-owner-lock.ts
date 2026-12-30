@@ -5,11 +5,19 @@
 import { PyDate } from "./csf-py";
 import { csfFyMonthEnd } from "./csf-periods";
 
-export const WHATS = ["csf_fields", "kpi_fields", "kpi_target", "kpi_months", "kpi_add", "kpi_remove", "ap_fields", "ap_months", "ap_add", "ap_remove"] as const;
+export const WHATS = ["csf_fields", "kpi_fields", "kpi_target", "kpi_months", "kpi_add", "kpi_remove", "ap_fields", "ap_months", "ap_add", "ap_move", "ap_remove"] as const;
 export type PlanEditWhat = (typeof WHATS)[number];
 export const ADMIN_ITEM_OF: Readonly<Record<PlanEditWhat, "csf.plan_kpi" | "csf.plan_ap">> = {
   csf_fields: "csf.plan_kpi", kpi_fields: "csf.plan_kpi", kpi_target: "csf.plan_kpi", kpi_months: "csf.plan_kpi", kpi_add: "csf.plan_kpi", kpi_remove: "csf.plan_kpi",
-  ap_fields: "csf.plan_ap", ap_months: "csf.plan_ap", ap_add: "csf.plan_ap", ap_remove: "csf.plan_ap",
+  ap_fields: "csf.plan_ap", ap_months: "csf.plan_ap", ap_add: "csf.plan_ap", ap_move: "csf.plan_ap", ap_remove: "csf.plan_ap",
+};
+/** What a role may do on a plan's lines in each stage; the super admin may do everything. What is in no set is the super admin's alone:
+ *  the CSF's own fields, adding or removing a KPI, and removing an action plan. `ap_move` takes an action plan off one KPI to put it on
+ *  another: a move needs it on the KPI it leaves and `ap_add` on the KPI it joins. */
+const LINE_RIGHTS: ReadonlySet<string> = new Set<PlanEditWhat>(["kpi_fields", "kpi_target", "kpi_months", "ap_fields", "ap_months", "ap_add", "ap_move"]);
+export const ROLE_RIGHTS: Readonly<Record<"coordinator" | "kpi_owner", Readonly<Partial<Record<SetupStage, ReadonlySet<string>>>>>> = {
+  coordinator: { setup: LINE_RIGHTS, checkin: LINE_RIGHTS },
+  kpi_owner: { setup: LINE_RIGHTS },
 };
 /** FINAL: in set-up a KPI's primary owner may set that KPI's co-owners. */
 export const SETUP_OWNER_SETS_COOWNERS = true;
@@ -80,7 +88,6 @@ export function planEditCan(what: string, field: string | null, f: PlanEditFacts
   if (!(WHATS as readonly string[]).includes(what) || !f.signedIn) return false;
   if (!f.planInUse) return false;
   const sup = f.adminActs && f.isSuper;
-  if (what === "csf_fields" || what === "kpi_add" || what === "kpi_remove") return sup;
   if (what === "kpi_fields" && field === "owner" && kpiOwnerLocked(f.kpi, f.phase)) return kpiOwnerAdmin(f.isAdminRole, f.adminActs);
   if (sup) return true;
   const phase = f.phase;
@@ -90,8 +97,8 @@ export function planEditCan(what: string, field: string | null, f: PlanEditFacts
     if (what === "kpi_fields" && field === "weight" && phase !== "setup") return false;
     if (what === "ap_fields" && field === "weight" && phase !== "setup" && !CHECKIN_COORD_AP_WEIGHT) return false;
   }
+  if (!ROLE_RIGHTS[f.isCoordinator ? "coordinator" : "kpi_owner"][phase]?.has(what)) return false;
   if (f.isCoordinator) return true;
-  if (phase !== "setup") return false;
   if (!f.owns) return false;
   if (what === "kpi_fields" && field !== null && KPI_OWNER_NO_FIELDS.has(field)) return false;
   return true;
