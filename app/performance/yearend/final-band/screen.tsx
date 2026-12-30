@@ -9,6 +9,9 @@ import type { FinalBandAxis, FinalBandPage } from '@/packs/performance/onehr/yea
 import { sendFinalBand } from './actions';
 
 const PATH = '/performance/yearend/final-band';
+/** OneHR's limit, as the service and the database count it: characters, with runs of space counted once. */
+const REMARK_MAX = 1000;
+const remarkLength = (remark: string) => [...remark.split(/\s+/).filter(Boolean).join(' ')].length;
 type Pending = { axis: FinalBandAxis; band: string | null };
 
 export function FinalBand({ find, cycle, matches, person, axes }: FinalBandPage & { find: string }) {
@@ -95,6 +98,9 @@ export function FinalBand({ find, cycle, matches, person, axes }: FinalBandPage 
           <label className="mt-3 block text-sm">
             Your remark (needed, goes in the audit trail)
             <textarea className={`${inputCls} mt-1 h-24`} value={remark} onChange={(e) => setRemark(e.target.value)} required />
+            <span className={`block text-right text-xs ${remarkLength(remark) > REMARK_MAX ? 'text-destructive' : 'text-muted-foreground'}`}>
+              {remarkLength(remark)}/{REMARK_MAX}
+            </span>
           </label>
         </ConfirmDialog>
       ) : null}

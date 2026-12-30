@@ -9,6 +9,7 @@ import { isGradeH } from './core-participation';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
 import { pmEffectiveBand } from './core-bands';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
+import { inPopulation, populationFacts, type PopulationTables } from './yearend-tbox-round2-read-service';
 import type { CalibAxis } from './yearend-released-band';
 import { enqueueRepin } from './yearend-repin-queue';
 import { lockYearendReleaseWrites } from './yearend-release-store';
@@ -17,14 +18,42 @@ import { requireYearendSuper } from './yearend-super-gate';
 export const FINAL_BANDS: Readonly<Record<CalibAxis, readonly string[]>> = { pm: ['UA', 'BE', 'ME', 'AE', 'OU'], pot: ['Low', 'Mid', 'High'] };
 const NO_BAND: Readonly<Record<CalibAxis, string>> = { pm: 'Choose a performance band.', pot: 'Choose a potential band.' };
 const NOT_FINAL = "That person's rating isn't final yet — every KPI line has to be approved before it can be calibrated.";
-const BAD_TEXT = "That remark can't be saved. Please reword it.";
-const TOO_LONG = 'Keep your remark to 300 words or fewer.';
-const NO_REMARK = 'Write your remark first.';
+const BAD_TEXT = 'Reword the remark: it reads like an instruction rather than a reason.';
+/** OneHR `SUPER_BAND_REMARK_MAX` (characters) and, on the person route, `FB_SET_WORDS_MAX` (words): both apply. */
+export const FINAL_REMARK_MAX = 1000;
+const FINAL_REMARK_WORDS = 300;
+const TOO_LONG = `Keep the remark under ${FINAL_REMARK_MAX} characters.`;
+const TOO_MANY_WORDS = `Keep the remark to ${FINAL_REMARK_WORDS} words.`;
+const NO_REMARK = "Write your remark first: a change to someone's final band needs one, and it goes in the audit trail.";
+const NOT_IN_CALIBRATION = "Their final band isn't set here: they aren't in this Year-End's calibration (or they have left, or are Grade H).";
 
 export type FinalBandOutcome = { ok: boolean; message: string };
 
 const myDay = (utc: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short', year: 'numeric' })
   .format(new Date(`${utc.replace(' ', 'T').replace(/Z$/, '')}Z`));
+
+/**
+ * OneHR `_final_band_card`: `calibration_population_sql` (potential) and `pm_calibration_population_sql` (performance, which also
+ * needs a KPI target in the cycle), read for the one person.
+ */
+async function calibrationAxes(tx: Tx, tenantId: string, cycleId: number, subjectId: number): Promise<Record<CalibAxis, boolean>> {
+  const read = async (name: string) => {
+    const res = await tx.execute(sql`SELECT * FROM ${sql.identifier(name)} WHERE tenant_id = ${tenantId}`);
+    return ((res as unknown as { rows?: unknown[] }).rows ?? (res as unknown as unknown[])) as Record<string, unknown>[];
+  };
+  const tables = {
+    cycles: await read('onehr_ye_cycle'), cycle_exclusions: await read('onehr_ye_cycle_exclusion'),
+    offline_results: await read('onehr_ye_offline_result'), cycle_participants: await read('onehr_ye_cycle_participant'),
+    user_roles: await read('onehr_ye_user_role'), user_role_modules: await read('onehr_ye_user_role_module'),
+    app_settings: await read('onehr_ye_app_setting'),
+  } as unknown as PopulationTables;
+  const res = await tx.execute(sql`SELECT u.*, EXISTS (SELECT 1 FROM onehr_ye_kpi_target k WHERE k.tenant_id = u.tenant_id
+    AND k.cycle_id = ${cycleId} AND k.subject_id = u.id) AS has_target
+    FROM onehr_ye_person u WHERE u.tenant_id = ${tenantId} AND u.id = ${subjectId}`);
+  const [u] = ((res as unknown as { rows?: unknown[] }).rows ?? (res as unknown as unknown[])) as Parameters<typeof inPopulation>[0][];
+  const within = (modules?: readonly string[]) => !!u && inPopulation(u, populationFacts(tables, Date.now(), modules), { bgceoBox: false });
+  return { pm: within(['pm']) && u.has_target === true, pot: within() };
+}
 
 /**
  * Why this person's band on this axis cannot be set or cleared, or null: OneHR `_fb_set_plan` (active Year-End, not
@@ -43,6 +72,9 @@ export async function finalBandGate(tx: Tx, tenantId: string, cycleId: number, a
   if (!person) return 'Choose a person.';
   if (person.leftAt) return 'They have left.';
   if (isGradeH(person.grade)) return "Grade H bands are not set here.";
+  const axes = await calibrationAxes(tx, tenantId, cycleId, subjectId);
+  if (!axes.pm && !axes.pot) return NOT_IN_CALIBRATION;
+  if (!axes[axis]) return `${axis === 'pm' ? 'Performance' : 'Potential'}: not at this stage.`;
   const r = y.onehrYeResultRelease;
   const t = y.onehrYeTalentRelease;
   const released = [
@@ -68,12 +100,16 @@ export interface FinalBandPorts {
   queued?(): void;
 }
 
-function remarkRefusal(remark: string): string | null {
-  const text = remark.trim();
+/** OneHR `_super_band_remark`: whitespace collapsed to single spaces, then measured and stored that way. */
+const tidyRemark = (remark: string) => remark.split(/\s+/).filter(Boolean).join(' ');
+
+function remarkRefusal(text: string): string | null {
   if (!text) return NO_REMARK;
-  if (text.split(/\s+/).length > 300) return TOO_LONG;
-  return storedTextRefusal(text) ? BAD_TEXT : null;
+  if ([...text].length > FINAL_REMARK_MAX) return TOO_LONG;
+  return storedTextRefusal(text, 'manager') ? BAD_TEXT : null;
 }
+
+const tooManyWords = (text: string) => text.split(' ').length > FINAL_REMARK_WORDS;
 
 /** `tx` is the app login's own transaction; the release lock is its first statement, as a final band re-pins a released result. */
 export async function setFinalBand(tx: Tx, tenantId: string, ports: FinalBandPorts, req: FinalBandRequest & { band: string }): Promise<FinalBandOutcome> {
@@ -81,10 +117,12 @@ export async function setFinalBand(tx: Tx, tenantId: string, ports: FinalBandPor
   await requireYearendSuper(tx, tenantId, 'a final band');
   const { cycleId, axis, subjectId, band } = req;
   if (!FINAL_BANDS[axis].includes(band)) return { ok: false, message: NO_BAND[axis] };
-  const refused = remarkRefusal(req.remark);
+  const remark = tidyRemark(req.remark);
+  const refused = remarkRefusal(remark);
   if (refused) return { ok: false, message: refused };
   const gated = await finalBandGate(tx, tenantId, cycleId, axis, subjectId, req.meId);
   if (gated) return { ok: false, message: gated };
+  if (tooManyWords(remark)) return { ok: false, message: TOO_MANY_WORDS };
   const read = await ports.calc(async (calcTx) => {
     const rows = await loadLiveRows(calcTx, tenantId, cycleId, [subjectId], ports.live);
     const person = liveSnapshots(rows, chairOn(ports.live.env)).get(String(subjectId));
@@ -96,7 +134,7 @@ export async function setFinalBand(tx: Tx, tenantId: string, ports: FinalBandPor
     ? pmEffectiveBand(read.person.pm, read.person.pm.lmOverall, ['super'])
     : potEffectiveBand(read.person.pot, read.person.potInput, ['super']);
   await tx.execute(sql`SELECT app.onehr_ye_calib_final(${cycleId}::integer, ${axis}::text, ${subjectId}::integer, ${band}::text,
-    ${was.band ?? ''}::text, ${was.source}::text, ${req.remark.trim()}::text)`);
+    ${was.band ?? ''}::text, ${was.source}::text, ${remark}::text)`);
   if (await enqueueRepin(tx, cycleId, [subjectId], axis === 'pm' ? 'pm_final_band' : 'pot_final_band', req.configCycleId)) ports.queued?.();
   const who = await personName(tx, tenantId, subjectId);
   return { ok: true, message: axis === 'pm' ? `${who} is now ${band}.` : `${who}'s potential is now ${band}.` };
@@ -106,11 +144,13 @@ export async function clearFinalBand(tx: Tx, tenantId: string, ports: Pick<Final
   await lockYearendReleaseWrites(tx, tenantId);
   await requireYearendSuper(tx, tenantId, 'a final band');
   const { cycleId, axis, subjectId } = req;
-  const refused = remarkRefusal(req.remark);
+  const remark = tidyRemark(req.remark);
+  const refused = remarkRefusal(remark);
   if (refused) return { ok: false, message: refused };
   const gated = await finalBandGate(tx, tenantId, cycleId, axis, subjectId, req.meId);
   if (gated) return { ok: false, message: gated };
-  await tx.execute(sql`SELECT app.onehr_ye_calib_final_clear(${cycleId}::integer, ${axis}::text, ${subjectId}::integer, ${req.remark.trim()}::text)`);
+  if (tooManyWords(remark)) return { ok: false, message: TOO_MANY_WORDS };
+  await tx.execute(sql`SELECT app.onehr_ye_calib_final_clear(${cycleId}::integer, ${axis}::text, ${subjectId}::integer, ${remark}::text)`);
   if (await enqueueRepin(tx, cycleId, [subjectId], 'pm_final_band_clear', req.configCycleId, [axis])) ports.queued?.();
   return { ok: true, message: `${await personName(tx, tenantId, subjectId)} is back to the calibrated band.` };
 }
