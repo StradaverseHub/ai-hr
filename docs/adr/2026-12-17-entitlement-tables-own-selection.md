@@ -164,7 +164,10 @@ Migration: `11150_entitlement_selection_exclusions`, one table and nothing else.
 - **Deleting a leave type.** `app.leave_type_reaches_unseen` (10540) answers whether a table may reach an employee of companies the
   administrator does not view. It does not read the new rows, so it can say yes for a table whose only such employees were taken out.
   The type is then made inactive before it is deleted, as that function already does for a group nobody matches. It is not changed.
-- **The list of every leave type's tables** draws the same label for today, from the one-statement report the health finding reads. It
-  uses each employee's Job Grade of today; the leave type's own page also applies a Job Grade kept until the Leave Benefit Date, and is
-  the one HR acts on. The check inside a save reads the Job Grade of today too, as before this item: an employee who keeps an earlier
-  one's table can stop a wider group from being saved before the panel lists them, which it does from their date. Where overlaps cannot be read, a list keeps its tables and says that a label may be missing.
+- **The list of every leave type's tables** draws the same label for today, from a narrow read of its own
+  (`entitlementOverlapsToday`): only the number of shared employees of each table, only for leave types with two selecting tables in
+  force, in one statement for all of them, and with the answer the leave type's own page gives, a Job Grade kept until a Leave Benefit
+  Date included. Where overlaps cannot be read, a list keeps its tables and says that a label may be missing.
+- **The check inside a save** reads each employee's Job Grade of today, as before this item. Somebody promoted who keeps the earlier Job
+  Grade's table until a Leave Benefit Date can therefore stop a wider group from being saved, while the panel lists them only from that
+  date. HR can choose the employees by name, or save the group on that date after settling them.

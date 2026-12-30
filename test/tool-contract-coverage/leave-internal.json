@@ -67,6 +67,7 @@
  "entitlementCoveragePage",
  "entitlementCoverageSummary",
  "entitlementOverlapsAhead",
+ "entitlementOverlapsToday",
  "entitlementTableForRuleLineage",
  "eventCycleRefusedFor",
  "eventQuotaConfig",

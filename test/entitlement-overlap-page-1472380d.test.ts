@@ -1,14 +1,15 @@
 /**
  * Board 1472380d — THE PAGES THAT DRAW THE "OVERLAPPED TABLES" LABEL, on the fictional group of 71 companies with 5,000
  * employments and fifteen leave types, for the group administrator:
- *  - the list of every leave type's tables marks the tables that share employees. It reads the report for that, which it did not
- *    before: the page is drawn with and without the report, in turns, and both times are printed as one `OVERLAP_PAGE_1472380D {json}`
- *    line;
- *  - a read that failed is not "no overlap": where the report, today's figures or the days ahead cannot be read, the page still
+ *  - the list of every leave type's tables marks the tables that share employees. It has a read for that, which it did not have
+ *    before: the page is drawn with and without it, in turns, and both times are printed as one `OVERLAP_PAGE_1472380D {json}` line,
+ *    for a list where every leave type has two tables and for one where three have. It does not read the report of every selection;
+ *  - a read that failed is not "no overlap": where the shared employees, today's figures or the days ahead cannot be read, the page still
  *    draws its tables and says that overlaps could not be checked. It says nothing of the kind when they were read.
  * What the line looks like and that it reads the page again: test/entitlement-overlap-panel-1472380d.dom.test.tsx. Every name is
  * invented.
  */
+import { sql } from 'drizzle-orm';
 import { isValidElement } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -39,25 +40,21 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getSession: async () => state.session,
   getBrowserCommandSession: async () => state.session,
 }));
-// The owners themselves, so what packs/leave/service hands on is what fails.
-vi.mock('../core/entitlement-selection', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../core/entitlement-selection')>();
-  const nobody = (): Awaited<ReturnType<typeof real.checkEntitlementTableOverlap>> => ({
-    asOf: '', tableNames: new Map(), conflicts: [], conflictCount: 0, conflictCountByType: new Map(), conflictTables: new Set(), conflictCountByTable: new Map(), membersByTable: new Map(), uncoveredByType: new Map(),
-    selectionByTable: new Map(), membersByTableYears: new Map(), uncoveredYearsByType: new Map(),
-  });
-  return {
-    ...real,
-    checkEntitlementTableOverlap: async (...args: Parameters<typeof real.checkEntitlementTableOverlap>) => {
-      if (state.report === 'failed') throw new Error('the report cannot be read');
-      return state.report === 'skipped' ? nobody() : real.checkEntitlementTableOverlap(...args);
-    },
-  };
-});
+// The owners themselves, so what packs/leave/service hands on is what fails. Neither page reads the report of every selection.
+vi.mock('../core/entitlement-selection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../core/entitlement-selection')>()),
+  checkEntitlementTableOverlap: async () => {
+    throw new Error('this page does not read the whole report');
+  },
+}));
 vi.mock('../core/entitlement-overlap', async (importOriginal) => {
   const real = await importOriginal<typeof import('../core/entitlement-overlap')>();
   return {
     ...real,
+    entitlementOverlapsToday: async (...args: Parameters<typeof real.entitlementOverlapsToday>) => {
+      if (state.report === 'failed') throw new Error('the shared employees cannot be read');
+      return state.report === 'skipped' ? new Map<string, number>() : real.entitlementOverlapsToday(...args);
+    },
     entitlementOverlapsAhead: async (...args: Parameters<typeof real.entitlementOverlapsAhead>) => {
       if (state.ahead === 'failed') throw new Error('the days ahead cannot be read');
       return real.entitlementOverlapsAhead(...args);
@@ -76,6 +73,7 @@ vi.mock('../core/entitlement-coverage', async (importOriginal) => {
 });
 
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
+import { uuidArrayParam } from '../db/sql-arrays';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso } from '../lib/roster-month';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -87,7 +85,8 @@ const SOON = addDaysIso(TODAY, 40);
 const TYPES = 15;
 let b: Base;
 let fixture: ScaleFixture;
-/** Two tables that share employees today. */
+/** Each with two tables that share employees today; `shared` is the first of them. */
+const made: CoverageType[] = [];
 let shared: CoverageType;
 /** Its overlap starts with the table still to come. */
 let later: CoverageType;
@@ -99,13 +98,14 @@ beforeAll(async () => {
   fixture = await buildScaleFixture(b, { employments: 5000, events: 200 });
   const everyone = { companyIds: [...fixture.companyIds] };
   for (let i = 0; i < TYPES - 1; i++) {
-    const made = await leaveTypeWith(b, `Listed Leave ${i}`, [
+    const type = await leaveTypeWith(b, `Listed Leave ${i}`, [
       { name: 'Wide', rules: [{ name: 'Wide', criteria: everyone }] },
       { name: 'Part', rules: [{ name: 'Part', criteria: { companyIds: fixture.companyIds.slice(i, i + 20) } }] },
       { name: 'Everyone else', isDefault: true },
     ]);
-    if (i === 0) shared = made;
+    made.push(type);
   }
+  shared = made[0];
   later = await leaveTypeWith(b, 'Later Listed Leave', [
     { name: 'Now', rules: [{ name: 'Now', criteria: everyone }] },
     { name: 'Soon', validFrom: SOON, rules: [{ name: 'Soon', criteria: everyone, validFrom: SOON }] },
@@ -137,8 +137,26 @@ async function drawn(node: unknown, out: Drawn[] = []): Promise<Drawn[]> {
 const draw = async (leaveType?: string) => drawn(await LeaveConfigEntitlementTablesPage({ searchParams: Promise.resolve(leaveType ? { leaveType } : {}) }));
 const of = (page: Drawn[], name: string) => page.filter((x) => x.name === name).map((x) => x.props);
 
+/** The list drawn without and with the read behind the label, in turns: the median of five each. */
+async function timed(list: string) {
+  const times = { without: [] as number[], with: [] as number[] };
+  for (let i = 0; i < 6; i++) {
+    for (const [name, report] of [['without', 'skipped'], ['with', 'read']] as const) {
+      state.report = report;
+      const started = performance.now();
+      await draw();
+      // The first of each warms the connections and the plans.
+      if (i > 0) times[name].push(performance.now() - started);
+    }
+  }
+  const median = (ms: number[]) => Math.round([...ms].sort((x, y) => x - y)[Math.floor(ms.length / 2)]);
+  const row = { list, companies: fixture.companyIds.length, employments: 5000, leaveTypes: TYPES, beforeMs: median(times.without), afterMs: median(times.with), before: times.without.map(Math.round), after: times.with.map(Math.round) };
+  console.log('OVERLAP_PAGE_1472380D ' + JSON.stringify(row));
+  expect(row.afterMs, 'a page can wait for it').toBeLessThan(5000);
+}
+
 describe('1472380d: the pages with the label', () => {
-  it('the list of every leave type marks the shared tables; what the report adds to its time', async () => {
+  it('the list of every leave type marks the shared tables; what the read for it adds to its time', async () => {
     state.report = 'read';
     const page = await draw();
     const marks = of(page, 'OverlapMark');
@@ -146,23 +164,16 @@ describe('1472380d: the pages with the label', () => {
     expect(marks.every((m) => (m.employees as number) > 0)).toBe(true);
     expect(of(page, 'OverlapsUnread'), 'they were read').toEqual([]);
 
-    const times = { without: [] as number[], with: [] as number[] };
-    for (let i = 0; i < 6; i++) {
-      for (const [name, report] of [['without', 'skipped'], ['with', 'read']] as const) {
-        state.report = report;
-        const started = performance.now();
-        await draw();
-        // The first of each warms the connections and the plans.
-        if (i > 0) times[name].push(performance.now() - started);
-      }
-    }
-    const median = (ms: number[]) => Math.round([...ms].sort((x, y) => x - y)[Math.floor(ms.length / 2)]);
-    const row = { companies: fixture.companyIds.length, employments: 5000, leaveTypes: TYPES, beforeMs: median(times.without), afterMs: median(times.with), before: times.without.map(Math.round), after: times.with.map(Math.round) };
-    console.log('OVERLAP_PAGE_1472380D ' + JSON.stringify(row));
-    expect(row.afterMs, 'a page can wait for it').toBeLessThan(5000);
+    // Then as most lists are: of three leave types two tables select, of the others one.
+    await timed('every leave type has two tables');
+    const stopped = sql`template_lineage_id = any(${uuidArrayParam(made.slice(3).map((x) => x.tables.Part))})`;
+    await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = ${TODAY}::date where ${stopped}`);
+    expect(of(await draw(), 'OverlapMark')).toHaveLength(6);
+    await timed('three of fifteen have two tables');
+    await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = null where ${stopped}`);
   }, 600_000);
 
-  it('the list of every leave type says when the report could not be read, and still draws every table', async () => {
+  it('the list of every leave type says when the shared employees could not be read, and still draws every table', async () => {
     state.report = 'read';
     /** Stop and Delete stand on the first row of every table. */
     const tablesOf = (page: Drawn[]) => of(page, 'ConfirmSubmit').length;

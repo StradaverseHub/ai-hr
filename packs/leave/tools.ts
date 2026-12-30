@@ -450,7 +450,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Reads behind the "Overlapped Tables" label and its panel (board 1472380d): which employees more than one entitlement table '
   +'holds, today and on the days a table still to come starts, and how many employees HR took out of a table. They serve a screen an HR '
   +'administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the 1472380d build '
-  +'(31 December 2026).',names:['entitlementOverlapsAhead','searchEntitlementOverlap','takenOutOfSelections']},
+  +'(31 December 2026).',names:['entitlementOverlapsAhead','entitlementOverlapsToday','searchEntitlementOverlap','takenOutOfSelections']},
  {reason:'The write behind Follow This Table (board 1472380d): it takes the ticked employees out of the other entitlement tables, '
   +'configuration a person keeps and confirms on the screen (its server action is backlog:approve in '
   +'lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the 1472380d build '

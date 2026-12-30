@@ -24,6 +24,7 @@ import {
   OverlappingEntitlementSelectionError,
   entitlementCoverageSummary,
   entitlementOverlapsAhead,
+  entitlementOverlapsToday,
   listEntitlementTableEmployees,
   resolveEntitlementOverlap,
   saveEntitlementTableSelection,
@@ -305,7 +306,11 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
     if (asOf !== today) return;
     const summary = await entitlementCoverageSummary(ctxOf('group'), { leaveTypeId: type.id, asOf });
     expect(summary.severalTables).toBe(rest.length);
-    for (const t of summary.perTable) expect(t.employees, t.name).toBe([...after.values()].filter((r) => r.table === t.name).length);
+    expect(summary.perTable.length).toBeGreaterThan(1);
+    for (const [name, lineageId] of Object.entries(type.tables)) {
+      const figure = summary.perTable.find((t) => t.lineageId === lineageId);
+      if (figure) expect(figure.employees, name).toBe([...after.values()].filter((r) => r.table === name).length);
+    }
     for (const f of move.from) {
       const listed: string[] = [];
       for (let cursor: { name: string; id: string } | null = null; ; ) {
@@ -527,4 +532,43 @@ describe('1472380d D: one company\'s administrator', () => {
       else expect(r).toEqual(others.get(id));
     }
   }, 300_000);
+});
+
+describe('1472380d E: the list of every leave type', () => {
+  it('counts for every table what its leave type\'s own page counts, whoever looks and on every day', async () => {
+    const types: CoverageType[] = [];
+    for (const [name, c] of Object.entries(CASES)) types.push(await leaveTypeWith(b, `List ${name}`.slice(0, 60), c.tables()));
+    const fullTime: OrgCriteria = { gradeIds: [details.clerk], employmentTypes: ['full_time'] };
+    types.push(
+      await leaveTypeWith(b, 'List Every Detail Leave', [
+        { name: 'By name', rules: [{ name: 'By name', criteria: { gradeIds: [details.executive] }, named: everySeventh(), takenOut: [{ employmentIds: everySeventh().slice(0, 20) }] }] },
+        { name: 'One of the same', rules: [{ name: 'One of the same', criteria: fullTime }] },
+        { name: 'Two of the same', rules: [{ name: 'Two of the same', criteria: fullTime, takenOut: [{ employmentIds: fixture.activeEmploymentIds.slice(0, 300), from: LATER }] }] },
+        { name: 'Finance', rules: [{ name: 'Finance', criteria: { departmentIds: details.finance } }] },
+        { name: 'Women', rules: [{ name: 'Women', criteria: { genders: ['female'] } }, { name: 'Office', criteria: { orgBranch: ['Head Office'] } }] },
+      ]),
+      await leaveTypeWith(b, 'List Default By Grade Leave', [
+        executives(),
+        { name: 'Clerks', rules: [{ name: 'Clerks in finance', criteria: { gradeIds: [details.clerk], departmentIds: details.finance } }] },
+        { name: 'Finance', rules: [{ name: 'Finance', criteria: { departmentIds: details.finance } }] },
+        { name: 'Everyone else', isDefault: true },
+      ]),
+      await leaveTypeWith(b, 'List One Table Leave', [staff(), { name: 'Nobody chosen' }]),
+    );
+    const kept = Array.from(await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from employment_leave_benefit_date where tenant_id = ${b.tenantId}::uuid and benefit_on > ${LATER}::date`));
+    expect(kept[0].n, 'some keep an earlier Job Grade\'s table on the first two days').toBeGreaterThan(0);
+    for (const persona of PERSONAS) {
+      for (const day of [today, LATER, BENEFIT_ON]) {
+        const list = await entitlementOverlapsToday(ctxOf(persona), { today: day });
+        const page = new Map<string, number>();
+        for (const type of types) {
+          const { perTable } = await entitlementCoverageSummary(ctxOf(persona), { leaveTypeId: type.id, asOf: day });
+          for (const x of perTable) if (x.overlapping > 0) page.set(x.lineageId, x.overlapping);
+        }
+        const own = new Set(types.flatMap((type) => Object.values(type.tables)));
+        expect(new Map([...list].filter(([lineageId]) => own.has(lineageId)).sort()), `${persona}, ${day}`).toEqual(new Map([...page].sort()));
+        expect(page.size).toBeGreaterThan(4);
+      }
+    }
+  }, 600_000);
 });

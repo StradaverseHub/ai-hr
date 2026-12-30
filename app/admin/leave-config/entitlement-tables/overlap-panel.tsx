@@ -240,6 +240,10 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
     setBelow([...box.querySelectorAll('tbody tr')].filter((row) => row.getBoundingClientRect().bottom > end + 1).length);
   }, []);
   useEffect(measure, [measure, rows, confirming]);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
   const hidden = below + Math.max(0, (overview?.matching ?? 0) - rows.length);
 
   const message = ((): ReactNode => {
@@ -269,6 +273,12 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
     }
     return null;
   })();
+
+  const messageLine = (
+    <div aria-live="polite" data-testid="entitlement-overlap-message">
+      {message}
+    </div>
+  );
 
   const confirmStep = confirming && page && move ? { page, move } : null;
   return (
@@ -326,95 +336,106 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
       {confirmStep ? (
         <ConfirmMove move={confirmStep.move} overview={confirmStep.page.overview} from={confirmStep.page.startsLater ? confirmStep.page.asOf : null} saving={saving} />
       ) : (
-        <div className="space-y-4" data-testid="entitlement-overlap-panel">
-          <div className="space-y-2">
-            <h3 id="entitlement-overlap-which" className="text-sm font-semibold">
-              {t('which')}
-            </h3>
-            <div role="radiogroup" aria-labelledby="entitlement-overlap-which" className="grid h-44 auto-rows-max gap-3 overflow-y-auto p-0.5 sm:h-36 sm:grid-cols-2" data-block="tables">
-              {overview?.tables.map((x) => (
-                <label key={x.lineageId} className={cn('flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm', keep === x.lineageId ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50')}>
-                  <input type="radio" className="mt-0.5" name="entitlement-overlap-keep" checked={keep === x.lineageId} onChange={() => setKeep(x.lineageId)} />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="font-semibold">{x.name}</span>
-                    <span className="block text-xs text-muted-foreground">{t('fromDate', { date: formatDmy(x.validFrom) })}</span>
-                    <span className="block text-xs text-muted-foreground">{eligibilityOf(x.lineageId, page!.asOf)}</span>
-                  </span>
-                </label>
-              ))}
-              {!overview && !error ? <p className="p-3 text-sm text-muted-foreground">{tPanel('loading')}</p> : null}
-            </div>
-          </div>
-
-          <div aria-live="polite" className="h-10 overflow-y-auto text-sm leading-5" data-block="message" data-testid="entitlement-overlap-message">
-            {message}
-          </div>
-
-          <div className="space-y-2">
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center" data-block="list-heading">
-              <label className="flex min-h-9 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  ref={(box) => {
-                    if (box) box.indeterminate = !all && (overview?.matchingSelected ?? 0) > 0;
-                  }}
-                  disabled={!overview?.matching}
-                  onChange={(e) => tickAll(e.target.checked)}
-                  data-testid="entitlement-overlap-all"
-                />
-                <span className={cn(waiting && 'opacity-60')}>{t('selectAll', { count: overview?.matching ?? 0 })}</span>
-              </label>
-              <input className={inputCls} value={search} aria-label={tPanel('searchPlaceholder')} placeholder={tPanel('searchPlaceholder')} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-
-            <div ref={list} onScroll={measure} tabIndex={0} role="group" aria-label={t('title')} className="h-[20rem] overflow-x-hidden overflow-y-scroll rounded-md border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring/40" data-block="list" aria-busy={waiting}>
-              <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]" data-wrap-headings="">
-                <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="w-9 p-2"><span className="sr-only">{t('colTick')}</span></th>
-                    <th className="p-2 font-medium">{tPanel('colEmployee')}</th>
-                    <th className="hidden w-[22%] p-2 font-medium sm:table-cell">{tPanel('colJobGrade')}</th>
-                    <th className="w-[46%] p-2 font-medium sm:w-[40%]">{t('colTables')}</th>
-                  </tr>
-                </thead>
-                <tbody className={cn(waiting && 'opacity-60')}>
-                  {rows.map((r) => (
-                    <tr key={r.employmentId} className="border-t border-border/50 align-top">
-                      <td className="p-2">
-                        <input type="checkbox" aria-label={t('tickRow', { name: r.name })} checked={r.selected} onChange={(e) => tick(r, e.target.checked)} />
-                      </td>
-                      <td className="p-2">
-                        {r.name}
-                        <span className="block text-xs text-muted-foreground">{r.employeeCode ?? ''}</span>
-                        <span className="block text-xs text-muted-foreground sm:hidden">{r.jobGrade ?? ''}</span>
-                      </td>
-                      <td className="hidden p-2 sm:table-cell">{r.jobGrade ?? ''}</td>
-                      <td className="p-2">
-                        <ul className="space-y-0.5">
-                          {r.tables.map((x) => (
-                            <li key={x.lineageId} className={cn(keep === x.lineageId && 'font-medium')}>{x.name}</li>
-                          ))}
-                        </ul>
-                      </td>
-                    </tr>
+        <div className="flex min-h-full flex-col gap-4" data-testid="entitlement-overlap-panel">
+          {/* Drawn with the first answer, whole: the tables take the height they need and the list takes the rest, so nothing drawn moves
+              afterwards. From the third or fourth table on they scroll in their own box. */}
+          {overview ? (
+            <>
+              <div className="shrink-0 space-y-2">
+                <h3 id="entitlement-overlap-which" className="text-sm font-semibold">
+                  {t('which')}
+                </h3>
+                <div role="radiogroup" aria-labelledby="entitlement-overlap-which" className="grid max-h-80 auto-rows-max gap-3 overflow-y-auto p-0.5 sm:max-h-60 sm:grid-cols-2" data-block="tables">
+                  {overview.tables.map((x) => (
+                    <label key={x.lineageId} className={cn('flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm', keep === x.lineageId ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50')}>
+                      <input type="radio" className="mt-0.5" name="entitlement-overlap-keep" checked={keep === x.lineageId} onChange={() => setKeep(x.lineageId)} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        <span className="font-semibold">{x.name}</span>
+                        <span className="block text-xs text-muted-foreground">{t('fromDate', { date: formatDmy(x.validFrom) })}</span>
+                        <span className="block text-xs text-muted-foreground">{eligibilityOf(x.lineageId, page!.asOf)}</span>
+                      </span>
+                    </label>
                   ))}
-                </tbody>
-              </table>
-              {!waiting && !error && rows.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{overview?.employees === 0 ? t('off.none') : tPanel('noMatches')}</p> : null}
-              {waiting && rows.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{tPanel('loading')}</p> : null}
-              {more && rows.length > 0 ? (
-                <div className="p-2">
-                  <button type="button" className={selectionBtn} disabled={waiting} onClick={() => void load({ name: rows[rows.length - 1].name, id: rows[rows.length - 1].employmentId })}>
-                    {tPanel('loadMore')}
-                  </button>
                 </div>
-              ) : null}
+              </div>
+
+              <div className="flex shrink-0 grow flex-col gap-2">
+                <div className="grid shrink-0 gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center" data-block="list-heading">
+                  <label className="flex min-h-9 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={all}
+                      ref={(box) => {
+                        if (box) box.indeterminate = !all && overview.matchingSelected > 0;
+                      }}
+                      disabled={!overview.matching}
+                      onChange={(e) => tickAll(e.target.checked)}
+                      data-testid="entitlement-overlap-all"
+                    />
+                    <span className={cn(waiting && 'opacity-60')}>{t('selectAll', { count: overview.matching })}</span>
+                  </label>
+                  <input className={inputCls} value={search} aria-label={tPanel('searchPlaceholder')} placeholder={tPanel('searchPlaceholder')} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+                <div ref={list} onScroll={measure} tabIndex={0} role="group" aria-label={t('title')} className="shrink-0 grow basis-48 overflow-x-hidden overflow-y-scroll rounded-md border border-border outline-none sm:basis-64 focus-visible:ring-2 focus-visible:ring-ring/40" data-block="list" aria-busy={waiting}>
+                  <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]" data-wrap-headings="">
+                    <thead className="sticky top-0 z-10 bg-muted text-left text-xs text-muted-foreground">
+                      <tr>
+                        <th className="w-9 p-2"><span className="sr-only">{t('colTick')}</span></th>
+                        <th className="p-2 font-medium">{tPanel('colEmployee')}</th>
+                        <th className="hidden w-[22%] p-2 font-medium sm:table-cell">{tPanel('colJobGrade')}</th>
+                        <th className="w-[46%] p-2 font-medium sm:w-[40%]">{t('colTables')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className={cn(waiting && 'opacity-60')}>
+                      {rows.map((r) => (
+                        <tr key={r.employmentId} className="border-t border-border/50 align-top">
+                          <td className="p-2">
+                            <input type="checkbox" aria-label={t('tickRow', { name: r.name })} checked={r.selected} onChange={(e) => tick(r, e.target.checked)} />
+                          </td>
+                          <td className="p-2">
+                            {r.name}
+                            <span className="block text-xs text-muted-foreground">{r.employeeCode ?? ''}</span>
+                            <span className="block text-xs text-muted-foreground sm:hidden">{r.jobGrade ?? ''}</span>
+                          </td>
+                          <td className="hidden p-2 sm:table-cell">{r.jobGrade ?? ''}</td>
+                          <td className="p-2">
+                            <ul className="space-y-0.5">
+                              {r.tables.map((x) => (
+                                <li key={x.lineageId} className={cn(keep === x.lineageId && 'font-medium')}>{x.name}</li>
+                              ))}
+                            </ul>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!waiting && !error && rows.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{overview.employees === 0 ? t('off.none') : tPanel('noMatches')}</p> : null}
+                  {waiting && rows.length === 0 ? <p className="p-3 text-sm text-muted-foreground">{tPanel('loading')}</p> : null}
+                  {more && rows.length > 0 ? (
+                    <div className="p-2">
+                      <button type="button" className={selectionBtn} disabled={waiting} onClick={() => void load({ name: rows[rows.length - 1].name, id: rows[rows.length - 1].employmentId })}>
+                        {tPanel('loadMore')}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                {/* The one line under the list, always there: how many stand below it, or why a read or a save failed. */}
+                <div className="h-8 shrink-0 overflow-y-auto text-xs leading-4" data-block="message">
+                  {messageLine}
+                  {message ? null : (
+                    <p className="text-muted-foreground" data-testid="entitlement-overlap-below">
+                      {hidden > 0 && !waiting ? t('below', { count: hidden }) : null}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="text-sm">
+              {messageLine}
+              {message ? null : <p className="text-muted-foreground">{tPanel('loading')}</p>}
             </div>
-            <p className="min-h-4 text-xs text-muted-foreground" data-testid="entitlement-overlap-below">
-              {hidden > 0 && !waiting ? t('below', { count: hidden }) : null}
-            </p>
-          </div>
+          )}
         </div>
       )}
     </Drawer>

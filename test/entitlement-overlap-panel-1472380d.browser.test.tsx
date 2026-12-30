@@ -3,12 +3,14 @@
  * computes no layout).
  *
  *  - HR opens it, chooses a table, ticks one and everybody, searches, meets a refusal of every kind, a failed read and a save
- *    that did not get its turn: words, figures and rows change inside places that are there before the first answer. Every block,
- *    box and button is measured before and after each step, in all six languages at 1280 and 390 wide, and in all three looks;
+ *    that did not get its turn: words, figures and rows change inside places that stand from the first answer on. Every block, box
+ *    and button is measured before and after each step, in all six languages at 1280 and 390 wide, and in all three looks. What is
+ *    there before the first answer, the title and the buttons, stands where it stood;
+ *  - two tables are read whole without a scroll of their own, and the list takes the height that is left: five employees fit;
  *  - nothing is wider than the panel, the confirmation included, and a long list scrolls in its own box with its bar in sight;
  *  - the list of tables: its headings keep whole words at 1440 in every language and look, the label too, and Edit stays in view;
  *  - Tab goes from the tables to the ticks and the button, and the list is scrolled from the keyboard.
- * The last case takes a reserved height away and expects the measurement to say so. The server actions are stand-ins. Names are
+ * One case takes a reserved height away and expects the measurement to say so. The server actions are stand-ins. Names are
  * invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,9 +135,11 @@ function places(): Places {
   };
   dialog().querySelectorAll('[data-block]').forEach((b) => add(b.getAttribute('data-block')!, b));
   add('the panel', dialog());
-  add('the question', dialog().querySelector('h3')!);
-  add('Select all', byId('entitlement-overlap-all'));
-  add('the search', block('list-heading').querySelector('input:not([type="checkbox"])')!);
+  if (dialog().querySelector('h3')) {
+    add('the question', dialog().querySelector('h3')!);
+    add('Select all', byId('entitlement-overlap-all'));
+    add('the search', block('list-heading').querySelector('input:not([type="checkbox"])')!);
+  }
   const follow = byId('entitlement-overlap-follow');
   add('Cancel', follow.previousElementSibling!);
   add('Follow This Table', follow);
@@ -159,12 +163,14 @@ describe('the panel holds still', () => {
   it.each(CASES)('%i wide, %s, %s', async (width, locale, look) => {
     const messages = await mount(width, locale, look);
     const words = messages.admin.entitlementSelection.overlap;
-    const start = places();
-    const steps: Record<string, string[]> = {};
-    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide().map((e) => `too wide: ${e}`)]; };
-    expect([...start.keys()], 'measured before the first answer').toEqual(expect.arrayContaining(['tables', 'message', 'list-heading', 'list']));
+    const opening = places();
+    expect([...opening.keys()]).toEqual(['the panel', 'Cancel', 'Follow This Table', 'the reason and the count']);
     await come();
-    step('the first answer');
+    const steps: Record<string, string[]> = { 'the first answer': moved(opening) };
+    const start = places();
+    expect([...start.keys()]).toEqual(expect.arrayContaining(['tables', 'message', 'list-heading', 'list', 'the question', 'Select all', 'the search']));
+    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide().map((e) => `too wide: ${e}`)]; };
+    step('the panel drawn');
     expect(radios()).toHaveLength(3);
 
     await press(radios()[0]);
@@ -242,13 +248,32 @@ describe('the panel holds still', () => {
   it('the measurement itself says so when a place follows its words', async () => {
     const style = document.createElement('style');
     style.dataset.testStyle = '';
-    style.textContent = '[data-block="tables"] { height: auto !important; }';
+    style.textContent = '[data-block="message"] { height: auto !important; }';
     document.head.append(style);
-    await mount(390, 'en', 'atelier');
-    const before = places();
+    const words = (await mount(1280, 'en', 'atelier')).admin.entitlementSelection.overlap;
     await come();
-    expect(moved(before).join('\n')).toMatch(/^tables: /m);
+    const before = places();
+    await press(radios()[0]);
+    await come(() => ({ ok: false, error: `${words.readFailed} ${words.readFailed} ${words.readFailed} ${words.readFailed} ${words.readFailed}` }));
+    expect(moved(before).join('\n')).toMatch(/^message: /m);
     expect(moved(before).join('\n')).toMatch(/^list: /m);
+  });
+
+  it.each([[1280, 'en'], [1280, 'ta'], [390, 'en'], [390, 'ta']] as const)('%i wide, %s: two tables are read without a scroll of their own, and the list takes the height left', async (width, locale) => {
+    await mount(width, locale, 'atelier');
+    await come(overlapServer({ tables: [JG1, ALL_STAFF], names: NAMES.slice(0, 5) }));
+    const tables = block('tables');
+    expect(radios()).toHaveLength(2);
+    expect(tables.scrollHeight, 'both tables whole').toBeLessThanOrEqual(tables.clientHeight);
+    const body = dialog().querySelector<HTMLElement>('[data-drawer-body]')!;
+    const free = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) - block('message').getBoundingClientRect().bottom;
+    expect(free, 'no empty height under the last line').toBeLessThanOrEqual(1);
+    expect(block('list-heading').getBoundingClientRect().top - tables.getBoundingClientRect().bottom, 'none between the tables and "Select all"').toBeLessThanOrEqual(24);
+    const list = block('list');
+    if (width === 1280) {
+      expect(list.scrollHeight, 'five employees fit').toBeLessThanOrEqual(list.clientHeight);
+      expect(byId('entitlement-overlap-below').textContent).toBe('');
+    } else expect(list.clientHeight).toBeGreaterThan(180);
   });
 });
 

@@ -39,12 +39,12 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getBrowserCommandSession: async () => state.session,
 }));
 
-import { checkEntitlementTableOverlap } from '../core/entitlement-selection';
 import { followEntitlementTableAction, searchEntitlementOverlapAction } from '../app/admin/leave/entitlements/templates/overlap-actions';
 import { withTenant, type SessionContext } from '../db/client';
+import { uuidArrayParam } from '../db/sql-arrays';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso } from '../lib/roster-month';
-import { entitlementOverlapsAhead, takenOutOfSelections, type SelectionOp } from '../packs/leave/service';
+import { entitlementOverlapsAhead, entitlementOverlapsToday, takenOutOfSelections, type SelectionOp } from '../packs/leave/service';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { leaveTypeWith, type CoverageType } from './helpers/entitlement-coverage-fixture';
@@ -59,7 +59,7 @@ const BUDGETS = {
   followEntitlementTableAction: { transactions: 2, statements: 45 },
   entitlementOverlapsAhead: { transactions: 1, statements: 10 },
   takenOutOfSelections: { transactions: 1, statements: 4 },
-  checkEntitlementTableOverlap: { transactions: 1, statements: 4 },
+  entitlementOverlapsToday: { transactions: 1, statements: 3 },
 } as const;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
@@ -158,25 +158,43 @@ describe('1472380d: the Overlapped Tables panel at group scale (71 companies, 5,
     }
   }, 600_000);
 
-  it('the list of every leave type counts the shared employees of all its tables in one statement', async () => {
-    const extra: string[] = [type.id];
+  it('the list of every leave type counts the shared employees of all its tables in one statement, and of none it reads nobody', async () => {
+    const counts = new Map<Persona, ReadonlyMap<string, number>>();
+    for (const persona of PERSONAS) {
+      const one = await measure('entitlementOverlapsToday', 'one leave type', persona, () => entitlementOverlapsToday(ctxOf(persona)));
+      expect(one.value.get(type.tables['All companies'])).toBe(await overlapping(persona));
+      expect(one.value.has(type.tables.Soon), 'a table still to come has nobody yet').toBe(false);
+      expect(one.statements).toBe(BUDGETS.entitlementOverlapsToday.statements);
+      counts.set(persona, one.value);
+    }
+    const parts: CoverageType[] = [];
     for (let i = 0; i < 14; i++) {
-      const made = await leaveTypeWith(b, `List Leave ${i}`, [
-        { name: 'Wide', rules: [{ name: 'Wide', criteria: { companyIds: [...fixture.companyIds] } }] },
-        { name: 'Part', rules: [{ name: 'Part', criteria: { companyIds: fixture.companyIds.slice(i, i + 20) } }] },
-        { name: 'Everyone else', isDefault: true },
-      ]);
-      extra.push(made.id);
+      parts.push(
+        await leaveTypeWith(b, `List Leave ${i}`, [
+          { name: 'Wide', rules: [{ name: 'Wide', criteria: { companyIds: [...fixture.companyIds] } }] },
+          { name: 'Part', rules: [{ name: 'Part', criteria: { companyIds: fixture.companyIds.slice(i, i + 20) } }] },
+          { name: 'Everyone else', isDefault: true, rules: [{ name: 'Everyone else', criteria: {} }] },
+        ]),
+      );
     }
     for (const persona of PERSONAS) {
-      const one = await measure('checkEntitlementTableOverlap', 'one leave type', persona, () => checkEntitlementTableOverlap(ctxOf(persona), { leaveTypeIds: [type.id], asOf: TODAY }));
-      const every = await measure('checkEntitlementTableOverlap', 'fifteen leave types', persona, () => checkEntitlementTableOverlap(ctxOf(persona), { leaveTypeIds: extra, asOf: TODAY }));
-      expect(every.statements).toBe(one.statements);
+      const every = await measure('entitlementOverlapsToday', 'fifteen leave types', persona, () => entitlementOverlapsToday(ctxOf(persona)));
+      expect(every.statements).toBe(BUDGETS.entitlementOverlapsToday.statements);
       expect(every.ms, 'a page can wait for it').toBeLessThan(5000);
-      expect(one.value.conflictCountByTable.get(type.tables['All companies'])).toBe(await overlapping(persona));
-      for (const [lineageId, n] of one.value.conflictCountByTable) expect(every.value.conflictCountByTable.get(lineageId)).toBe(n);
-      expect(every.value.conflictCountByTable.has(type.tables.Soon), 'a table still to come has nobody yet').toBe(false);
+      for (const [lineageId, n] of counts.get(persona)!) expect(every.value.get(lineageId)).toBe(n);
+      // The default table never counts, although its own selection holds everybody.
+      for (const made of parts) {
+        expect(every.value.get(made.tables.Wide)).toBe(every.value.get(made.tables.Part));
+        expect(every.value.has(made.tables['Everyone else'])).toBe(false);
+      }
+      if (persona !== 'single') expect(every.value.size).toBeGreaterThanOrEqual(2 * parts.length);
     }
+    // No leave type with two tables in force that select: the configuration answers, and no employee is read.
+    const closed = sql`template_lineage_id = any(${uuidArrayParam([...parts, type].flatMap((made) => Object.entries(made.tables).flatMap(([name, lineageId]) => (['Wide', 'All companies'].includes(name) ? [] : [lineageId]))))})`;
+    await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = ${TODAY}::date where ${closed} and valid_from < ${TODAY}::date and valid_to is null`);
+    const none = await measure('entitlementOverlapsToday', 'nothing can overlap', 'group', () => entitlementOverlapsToday(ctxOf('group')));
+    expect([none.value.size, none.statements]).toEqual([0, 2]);
+    await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = null where ${closed} and valid_to = ${TODAY}::date`);
   }, 600_000);
 
   it('a move of everybody costs no more statements than a move of one, and is refused to an administrator of one company', async () => {

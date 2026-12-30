@@ -22,7 +22,7 @@ import { buildTemplateEntitlementResolver } from '../core/entitlement-template';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { resolveEntitlementOverlap, saveEntitlementTableSelection, searchEntitlementOverlap, searchEntitlementSelection, takenOutOfSelections, type SelectionOp } from '../packs/leave/service';
+import { resolveEntitlementOverlap, saveEntitlementTableSelection, searchEntitlementOverlap, searchEntitlementSelection, takenOutOfSelections, type SelectionInput, type SelectionOp } from '../packs/leave/service';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { leaveTypeWith, type CoverageType } from './helpers/entitlement-coverage-fixture';
@@ -163,7 +163,7 @@ describe('11150 entitlement_eligibility_exclusion at group scale (71 companies, 
       await expectBounded(`follow, insert | ${persona}`, 'write', statementOf(moved, INSERT), clear(wide));
 
       // A wider group saved over it keeps them out: the rows of the version it replaces, copied in one insert.
-      const selection = { mode: 'criteria', criteria: { companyIds: [...fixture.companyIds], employmentTypes: [] } } as const;
+      const selection: SelectionInput = { mode: 'criteria', criteria: { companyIds: [...fixture.companyIds], employmentTypes: [] } };
       const page = await searchEntitlementSelection(ctx, { templateLineageId: made.tables.Wide, selection });
       const saved = await observeStatements(() => saveEntitlementTableSelection(ctx, { templateLineageId: made.tables.Wide, selection, basis: page.check!.basis }));
       expect(await count(), 'they stay out').toBe(overview!.selected);

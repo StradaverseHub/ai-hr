@@ -172,8 +172,6 @@ export type TableOverlapReport = {
   conflictCountByType: Map<string, number>;
   /** The table lineages that hold at least one of those employees (the cards marked red). */
   conflictTables: Set<string>;
-  /** 1472380d — how many of those employees each of these tables holds, for the "Overlapped Tables" label. */
-  conflictCountByTable: Map<string, number>;
   /** Per table lineage in force on `asOf` with a selection: employees its selection holds on `asOf`. */
   membersByTable: Map<string, number>;
   /** Per leave type asked: active employees no (non-default) table's selection holds. */
@@ -225,7 +223,6 @@ export async function checkEntitlementTableOverlapTx(
     conflictCount: 0,
     conflictCountByType: new Map(),
     conflictTables: new Set(),
-    conflictCountByTable: new Map(),
     membersByTable: new Map(),
     uncoveredByType: new Map(),
     membersByTableYears: new Map(),
@@ -296,7 +293,7 @@ export async function checkEntitlementTableOverlapTx(
       conflict_count: number;
       by_type: Record<string, number> | null;
       conflicts: { id: string; name: string; code: string | null; lt: string; lineages: string[] }[] | null;
-      tables: Record<string, number> | null;
+      tables: string[] | null;
       members: Record<string, number> | null;
       uncovered: Record<string, number> | null;
       members_years: Record<string, Record<string, number>> | null;
@@ -315,7 +312,7 @@ export async function checkEntitlementTableOverlapTx(
            from (select m.employment_id as id, cp.full_name as name, ce.employee_code as code, m.leave_type_id as lt, m.lineages
                    from multi m join emp ce on ce.id = m.employment_id join person cp on cp.id = ce.person_id
                   order by cp.full_name, m.employment_id limit ${limit}) x) as conflicts,
-        (select jsonb_object_agg(t.l, t.n) from (select l, count(*)::int as n from multi, unnest(multi.lineages) l group by l) t) as tables,
+        (select array_agg(distinct l) from multi, unnest(multi.lineages) l) as tables,
         (select jsonb_object_agg(c.lineage_id, c.n) from (select lineage_id::text as lineage_id, count(distinct employment_id)::int as n from sel group by lineage_id) c) as members,
         (select jsonb_object_agg(u.lt, u.n) from (
            select lt.id::text as lt,
@@ -344,10 +341,7 @@ export async function checkEntitlementTableOverlapTx(
 
   report.conflictCount = Number(row?.conflict_count ?? 0);
   for (const [lt, n] of Object.entries(row?.by_type ?? {})) report.conflictCountByType.set(lt, Number(n));
-  for (const [l, n] of Object.entries(row?.tables ?? {})) {
-    report.conflictTables.add(l);
-    report.conflictCountByTable.set(l, Number(n));
-  }
+  for (const l of row?.tables ?? []) report.conflictTables.add(l);
   for (const [l, n] of Object.entries(row?.members ?? {})) report.membersByTable.set(l, Number(n));
   for (const [lt, n] of Object.entries(row?.uncovered ?? {})) report.uncoveredByType.set(lt, Number(n));
   for (const [l, byYears] of Object.entries(row?.members_years ?? {})) report.membersByTableYears.set(l, byYears ?? {});

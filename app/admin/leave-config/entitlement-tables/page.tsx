@@ -17,7 +17,7 @@ import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
 import { getScopeIds } from '@/lib/scope';
 import { cn } from '@/lib/utils';
 import type { CriteriaSection } from '@/core/org-criteria-form';
-import { entitlementCoverageSummary, entitlementOverlapsAhead, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
+import { entitlementCoverageSummary, entitlementOverlapsAhead, entitlementOverlapsToday, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { Card, ErrorBanner, Field, PageHeader, btnPrimary, inputCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
@@ -118,16 +118,18 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   // ea12f4c1 — a No Balance leave type has no Entitlement Table step: the address opens Basic Information, before the tables
   // are read.
   if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
-  // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report. 1472380d — the list of every
-  // leave type's tables reads that report (one statement), for the tables that share employees; if it cannot be read, the list
-  // stands without the label and says so.
-  const load = (selection: boolean) => loadEntitlementTablesData(s, { selection });
-  const data: EntitlementTablesData = screenType
-    ? await load(false)
-    : await load(true).catch((e: unknown) => {
-        console.error('entitlement tables: employees in more than one table', e);
-        return load(false);
-      });
+  const [data, overlaps]: [EntitlementTablesData, ReadonlyMap<string, number> | null] = await Promise.all([
+    // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report; nor does the list of every one.
+    loadEntitlementTablesData(s, { selection: false }),
+    // 1472380d — that list marks the tables that share employees, by a narrow read of its own. If it cannot be read, the list stands
+    // without the label and says so.
+    screenType
+      ? null
+      : entitlementOverlapsToday(s).catch((e: unknown) => {
+          console.error('entitlement tables: employees in more than one table', e);
+          return null;
+        }),
+  ]);
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');
@@ -260,7 +262,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
             · `showBenefitSchemes={false}` (995387c6) — who a table selects is chosen on the table.
           No prop here names `leaveTypeId`, and two guards read the mount text to prove it: this mount carries NO
           HARDCODED leave type. What `typeFilter` adds is the operator's own choice, read from the URL. */}
-      <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
+      <EntitlementTablesBlock data={data} overlaps={overlaps} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data)} />
       <GoToLinkedPart />
 

@@ -214,6 +214,7 @@ export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverage
 export {
   EntitlementOverlapError,
   entitlementOverlapsAhead,
+  entitlementOverlapsToday,
   resolveEntitlementOverlap,
   searchEntitlementOverlap,
   takenOutOfSelections,
