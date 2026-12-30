@@ -69,7 +69,7 @@ export async function gradehSelfOpen(ctx: SessionContext): Promise<boolean> {
   }
 }
 
-/** All the page draws. No final band: ai-hr holds no Grade H release yet, so nothing is released. */
+/** All the page draws. The final result is in `self.final`, and only once the unit is released. */
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx);

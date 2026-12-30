@@ -90,6 +90,12 @@ export default async function MyGradehPage() {
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-lg border p-3"><dt>{t('perf')}</dt><dd className="font-semibold">{perf}</dd></div>
                 <div className="rounded-lg border p-3"><dt>{t('potential')}</dt><dd className="font-semibold">{t('statements', { yes: r.yes, all: v.statements })}</dd></div>
+                {self.final && (
+                  <>
+                    <div className="rounded-lg border p-3"><dt>{t('finalPerf')}</dt><dd className="font-semibold">{words[`level.${(GRADEH_PERF_BANDS as readonly string[]).indexOf(self.final.perf) + 1}`] ?? self.final.perf}</dd></div>
+                    <div className="rounded-lg border p-3"><dt>{t('finalPot')}</dt><dd className="font-semibold">{t(`pot.${self.final.pot}`)}</dd></div>
+                  </>
+                )}
               </dl>
               <details className="text-sm">
                 <summary className="cursor-pointer font-medium">{t('details')}</summary>
@@ -103,7 +109,7 @@ export default async function MyGradehPage() {
                   )}
                 </div>
               </details>
-              <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{t('notFinal')}</p>
+              {!self.final && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{t('notFinal')}</p>}
             </div>
           </Card>
         )}

@@ -10,6 +10,7 @@ import { publicErrorMessage } from '@/lib/public-error';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
+import { changeGradehFinal, gradehFinalForm, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
 const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all', ...(SearchField | 'all')[]];
@@ -79,6 +80,42 @@ export async function reopenGradehAction(_before: ReopenGradehState, form: FormD
       part: part.success ? part.data : null, fresh: text('start') === 'fresh', reason: text('reason'), until: text('until'), seen: text('seen'),
     });
     revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export type GradehActionState = { error?: string; message?: string };
+
+/** The super admin's final bands for one person; null for anyone else. */
+export async function gradehFinalAction(employmentId: string) {
+  return gradehFinalForm(await requireOnehrAdminAccess(), employmentId);
+}
+
+export async function changeGradehFinalAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  try {
+    const done = await changeGradehFinal(s, {
+      cycleId: text('cycleId'), employmentId: text('employmentId'), perf: text('perf'), pot: text('pot'), remark: text('remark'), seen: text('seen'),
+    });
+    revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+/** Releases the ready units the page listed, or takes one back. */
+export async function gradehReleaseAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  const cycleId = text('cycleId'), revoke = text('revoke');
+  try {
+    const done = revoke ? await revokeGradeh(s, { cycleId, companyId: revoke })
+      : await releaseGradeh(s, { cycleId, companyIds: form.getAll('unit').map(String), expect: Number(text('expect')), email: form.get('email') === '1' });
+    revalidatePath(`/performance/${cycleId}/release`);
     return { message: done.message };
   } catch (error) {
     return { error: publicErrorMessage(error) };

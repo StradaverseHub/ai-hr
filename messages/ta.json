@@ -59139,7 +59139,14 @@
     "askHelp": "Pick a question or type one.",
     "askPlaceholder": "Type your question",
     "askButton": "Ask",
-    "askNone": "There is no answer for that here. Pick a question above, or ask your line manager."
+    "askNone": "There is no answer for that here. Pick a question above, or ask your line manager.",
+    "finalPerf": "Final performance",
+    "finalPot": "Final potential",
+    "pot": {
+      "Low": "Low",
+      "Mid": "Mid",
+      "High": "High"
+    }
   },
   "gradehAppraisal": {
     "teamTitle": "Grade H Appraisal · your team",
@@ -59403,5 +59410,49 @@
     "reopenFresh": "Start fresh and reopen",
     "reopenPass": "{count, plural, one {Reopen and give pass} other {Reopen and give passes}}",
     "confirm": "{clears} Reason: {reason}"
+  },
+  "gradehRelease": {
+    "title": "Grade H Appraisal · ready to release?",
+    "intro": "Release goes unit by unit, once that unit is signed off and every person in it has a final band. Staff then see their final result on their page. Nothing in a released unit changes after that.",
+    "empty": "Nobody is on the Grade H list for this cycle.",
+    "signed": "Units signed off",
+    "of": "{n} of {all}",
+    "submitted": "Submitted",
+    "acknowledged": "Acknowledged",
+    "changed": "Final bands changed by the super admin",
+    "released": "Units released",
+    "unit": "Unit",
+    "people": "People",
+    "signedOff": "Signed off",
+    "where": "Where it is",
+    "notYet": "Not yet",
+    "cannot": "Can’t",
+    "stand": {
+      "released": "Released {on}",
+      "ready": "Ready to release",
+      "noCeo": "No BU CEO seated, so nobody can sign it off",
+      "unsigned": "Not signed off by the BU CEO",
+      "waiting": "{n} of {all} have no final band yet"
+    },
+    "release": "Release {count}",
+    "releaseAsk": "{count, plural, one {Release # unit?} other {Release # units?}}",
+    "releaseConfirm": "{units}: {count, plural, one {# person sees their final result} other {# people see their final results}} at once, and nothing in the unit changes after that.",
+    "email": "Tell them by email",
+    "emailOn": "They are told by email, with a link and no band.",
+    "emailOff": "No email goes out.",
+    "revoke": "Revoke",
+    "revokeAsk": "Take back the release of {unit}?",
+    "revokeConfirm": "{count, plural, one {Its # person stops seeing their final result} other {Its # people stop seeing their final results}}, and everything in the unit can change again. No email goes out for this.",
+    "final": "Final band",
+    "finalIntro": "Change either band or both before the unit is released. The remark is kept with the change and in the audit.",
+    "finalFixed": "The unit is released, so nothing changes now.",
+    "perf": "Performance",
+    "pot": "Potential",
+    "change": "{axis} {from} to {to}",
+    "moved": "{axis} {from} to {to}, {on}",
+    "remark": "Remark",
+    "changeBand": "Change",
+    "finalAsk": "Change {name}’s final band?",
+    "finalConfirm": "{changes}. Remark: {remark}"
   }
 }

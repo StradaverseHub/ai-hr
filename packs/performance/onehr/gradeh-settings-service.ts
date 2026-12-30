@@ -38,8 +38,11 @@ const CARD_NAMES: Record<Exclude<GradehSettingAction, 'module' | 'cutoff' | 'rat
   points: ['gradeh_points', 'gradeh_pot_cuts'],
 };
 
-/** No release records yet: the release slice returns the MYT date of the cycle's first released Grade H unit. */
-export const gradehPointsReleasedOn = (_cycleId: string): string | null => null;
+/** The MYT date of each cycle's first released Grade H unit: its point values are fixed from then on. */
+async function pointsReleased(tx: Tx): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx.execute<{ cycle_id: string; released_on: string }>(sql`SELECT * FROM app.onehr_gradeh_first_released()`);
+  return new Map([...rows].map((r) => [r.cycle_id, r.released_on]));
+}
 
 async function superOnly(tx: Tx, ctx: SessionContext, refusal = 'Only the super admin changes Grade H settings.') {
   if (!gradehSwitchedOn()) throw new Error('Not found.');
@@ -158,7 +161,7 @@ export async function getGradehSettings(ctx: SessionContext, scope = '') {
       /** Which names have a stored value: a field with none shows the default as a placeholder only. */
       set: (Object.keys(GRADEH_DEFAULTS) as GradehSettingName[]).filter((n) => stored.get(n) || stored.get(`${n}@${id}`)),
       seen: Object.fromEntries(Object.entries(CARD_NAMES).map(([a, names]) => [a, snapshot(stored, names, id)])) as Record<string, string>,
-      points: { today: [points.dc, points.dn, points.vc, points.vn], default: [...get('gradeh_points', null)], max: gradehLpMax(points), releasedOn: gradehPointsReleasedOn(id) },
+      points: { today: [points.dc, points.dn, points.vc, points.vn], default: [...get('gradeh_points', null)], max: gradehLpMax(points), releasedOn: (await pointsReleased(tx)).get(id) ?? null },
     };
   });
 }
@@ -345,7 +348,7 @@ async function runSetting(ctx: SessionContext, action: GradehSettingAction, f: F
       if (vn < vc) throw new Error('Not yet at the next level must earn at least as much as at their level.');
       const when = f.when;
       if (when !== 'current' && when !== 'next') throw new Error('Pick when the points start: the current cycle, or from the next cycle on.');
-      const released = gradehPointsReleasedOn(id);
+      const releases = await pointsReleased(tx), released = releases.get(id);
       if (when === 'current' && released) throw new Error(`${cycle.name}'s first unit was released on ${released}, so its points are fixed. They can start from the next cycle on.`);
       const list = (p: ReturnType<typeof gradehPoints>) => [p.dc, p.dn, p.vc, p.vn];
       const old = list(gradehPoints(get('gradeh_points', null))), curOld = list(gradehPoints(get('gradeh_points')));
@@ -365,7 +368,7 @@ async function runSetting(ctx: SessionContext, action: GradehSettingAction, f: F
       const listed = await tx.selectDistinct({ cycleId: reviewCycle.id, status: reviewCycle.status, periodEnd: reviewCycle.periodEnd })
         .from(onehrGradehPerson).innerJoin(reviewCycle, eq(reviewCycle.id, onehrGradehPerson.cycleId));
       for (const { cycleId: other, status, periodEnd } of listed) {
-        if (other === id || !(status === 'closed' || periodEnd < cycle.periodEnd || gradehPointsReleasedOn(other))) continue;
+        if (other === id || !(status === 'closed' || periodEnd < cycle.periodEnd || releases.has(other))) continue;
         if (!stored.get(`gradeh_points@${other}`)) put(`gradeh_points@${other}`, old);
         if (!stored.get(`gradeh_pot_cuts@${other}`)) put(`gradeh_pot_cuts@${other}`, orgCuts);
       }

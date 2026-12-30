@@ -14,7 +14,9 @@ export type SelfResult = {
 };
 export type SelfStored = {
   route: 'A' | 'B'; lines: SelfLine[]; note: string | null; sentAt: string | null; submittedAt: string | null;
-  result: SelfResult | null; acknowledgedAt: string | null; talkedOn: string | null;
+  result: SelfResult | null;
+  /** The final bands, once their unit is released. */
+  final: { perf: string; pot: string } | null; acknowledgedAt: string | null; talkedOn: string | null;
 };
 export type SelfStep = 'kpi' | 'wait' | 'ack' | 'done';
 export type AckKind = 'self' | 'person' | 'deemed';
