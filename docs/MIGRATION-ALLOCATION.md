@@ -2,8 +2,7 @@
 
 Reserve `11140_leave_reason_two_settings`, journal index `14540`, timestamp `1795495011140`, SQL SHA-256
 `f5e69b1fbecff67001fd461903dc428b3f6d45043adaf07508f7235a6b63c28c`. PROVISIONAL: allocated by the release
-coordinator on 31 December 2026. Built on `11080_leave_type_schedule` (index `14480`). `11090` to `11130` are held for other items, so
-the gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11140 may
+coordinator on 31 December 2026. Follows `11130_attendance_requests_waiting` (index `14530`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11140 may
 be installed after it. It needs `10930_leave_type_reason` and none of its neighbours. Admission must recheck both installations'
 watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
@@ -14,6 +13,39 @@ Data only. A leave type whose Reason was Not shown becomes Optional, and the rea
 10930, with `scripts/count-leave-reason-settings-df384f3d.sql` (read only) and tell the owner what it says. Populated-table evidence:
 `test/leave-reason-settings-11140-upgrade.test.ts`. Decision: `docs/adr/2026-12-29-leave-reasons-by-type.md`, amendment. This record
 carries no deployment authority.
+
+# Attendance requests still waiting, by company (board 1d8bcf8e), 31 December 2026
+
+Reserve `11130_attendance_requests_waiting`, journal index `14530`, timestamp `1795495011130`, SQL SHA-256
+`f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11090_leave_cancellation_on_behalf` (index `14490`) in the same release. `11100` to `11120`
+were given back, so the gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11130 may
+be installed after it. It needs only the tables `attendance_workflow_request` and `attendance_correction` and none of its neighbours.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds `attendance_workflow_request_waiting_idx (tenant_id, company_id)`, partial on `current_stage < jsonb_array_length(stages)`,
+and the read rule `zz_attendance_visible_first` on both tables.
+Approve On Behalf (`core/attendance-on-behalf-pending.ts`) finds the waiting requests by it instead of asking the read rules of every
+request ever decided. It goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
+table. The rule repeats the condition on the visible people that both tables already have, under a name that is asked first, and only in a
+transaction that sets `app.attendance_visible_first`: nobody reads anything new. No row, grant or function changes; the previous build
+runs unchanged with it. `lock_timeout` is 5 seconds. Definition, use, identical answers with and without both, and their time:
+`test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts`. This record carries no deployment authority.
+
+# Approve on Behalf decides leave cancellations too (board 8c6b510b, revision 1), 30 December 2026
+
+Reserve `11090_leave_cancellation_on_behalf`, journal index `14490`, timestamp `1795495011090`, SQL SHA-256
+`792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7`. PROVISIONAL: allocated by the release
+coordinator on 30 December 2026. Built on `11080_leave_type_schedule` (index `14480`). A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 11090 may be installed after it. It needs `0132` and `0471`, whose tables it
+extends, and none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+as the restricted owner.
+
+Three nullable columns on `leave_cancellation_step` (`acting_mode`, `on_behalf_of_employment_id`, `decided_by_user_id`) and three on
+`leave_cancellation_request` (`decided_acting_mode`, `decided_on_behalf_of_employment_id`, `decided_by_user_id`), each pair of tables
+with a CHECK on the four acting modes of `10140_leave_on_behalf`. No backfill, no data script, no grant, policy or function changes and
+no existing row changes. `lock_timeout` is 5 seconds. The previous build ignores the columns. This record carries no deployment
+authority.
 
 # The Automatic Entitlement Scheduler of a leave type (board dea9ee30, revision 1), 29 December 2026
 

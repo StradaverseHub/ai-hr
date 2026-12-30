@@ -2920,9 +2920,20 @@ export function listLeaveRequests(
   ctx: SessionContext,
   companyIds?: string[],
   limit = 200,
-  opts?: { status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; requestId?:string; requestIds?:readonly string[] },
+  opts?: LeaveRequestListOptions,
 ) {
   return withTenant(ctx, async (tx) => {
+    // R51 (baf56348): keep delegation-routed rows whose subject sits OUTSIDE the delegation's org coverage
+    // out of the approver-facing list (row visibility itself is unchanged — see filterDelegationOrgScopeTx).
+    const scoped = await filterDelegationOrgScopeTx(tx, ctx, await leaveRequestListTx(tx, companyIds, limit, opts), (r) => r.employmentId);
+    return resolveLeaveWorkingDates(tx, scoped);
+  });
+}
+type LeaveRequestListOptions = { status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; requestId?:string; requestIds?:readonly string[] };
+/** The rows of that list in one statement of the caller's transaction, without what an approver's table does not show: the
+ *  dates each one counts, resolved employee by employee. Nor are a stand-in's rows trimmed: 8c6b510b's caller, Approve on
+ *  Behalf, names requests that its own check already narrowed. */
+export async function leaveRequestListTx(tx: Tx, companyIds: string[] | undefined, limit: number, opts?: LeaveRequestListOptions) {
     const rows = await tx
       .select({...leaveRequestSelection,personId:sql<string>`approval_subject.person_id`,employee:sql<string>`approval_subject.employee`,employeeCode:sql<string|null>`approval_subject.employee_code`})
       .from(leaveRequest)
@@ -2938,11 +2949,7 @@ export function listLeaveRequests(
       )
       .orderBy(desc(leaveRequest.createdAt))
       .limit(limit);
-    // R51 (baf56348): keep delegation-routed rows whose subject sits OUTSIDE the delegation's org coverage
-    // out of the approver-facing list (row visibility itself is unchanged — see filterDelegationOrgScopeTx).
-    const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return resolveLeaveWorkingDates(tx, scoped.map(withOpenSteps));
-  });
+    return rows.map(withOpenSteps);
 }
 
 /** One row of the leave-request history table (shared projection + resolved workingDates). */
@@ -3327,10 +3334,14 @@ export async function leaveRequestDateBreakdowns(
   leaveRequestIds: readonly string[],
 ): Promise<Map<string, LeaveRequestDateBreakdownRow[]>> {
   const ids = [...new Set(leaveRequestIds)];
+  return ids.length === 0 ? new Map() : withTenant(ctx, (tx) => leaveRequestDateBreakdownsTx(tx, ids));
+}
+/** The same inside the caller's transaction. */
+export async function leaveRequestDateBreakdownsTx(tx: Tx, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveRequestDateBreakdownRow[]>> {
+  const ids = [...new Set(leaveRequestIds)];
   const out = new Map<string, LeaveRequestDateBreakdownRow[]>();
   if (ids.length === 0) return out;
-  const rows = await withTenant(ctx, (tx) =>
-    tx
+  const rows = await tx
       .select({
         leaveRequestId: leaveRequestDate.leaveRequestId,
         id: leaveRequestDate.id,
@@ -3345,8 +3356,7 @@ export async function leaveRequestDateBreakdowns(
       .leftJoin(employment, eq(employment.id, leaveRequestDate.decidedByEmploymentId))
       .leftJoin(person, eq(person.id, employment.personId))
       .where(inArray(leaveRequestDate.leaveRequestId, ids))
-      .orderBy(leaveRequestDate.leaveRequestId, leaveRequestDate.leaveDate),
-  );
+      .orderBy(leaveRequestDate.leaveRequestId, leaveRequestDate.leaveDate);
   const byRequest = new Map<string, LeaveRequestDateBreakdownRow[]>();
   for (const { leaveRequestId, ...row } of rows) {
     const group = byRequest.get(leaveRequestId);
@@ -3364,7 +3374,11 @@ export async function leaveRequestDateBreakdowns(
  *  the company scope the inbox is viewing. The decide authorization (manager/admin, no self-approval) lives
  *  in decideLeaveCancellation. */
 export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: string[], locale?: string,requestId?:string,requestIds?:readonly string[]) {
-  return withTenant(ctx, async (tx) => {
+  // R51 (baf56348): same org-coverage trim as listLeaveRequests (a cancellation is a leave pending item).
+  return withTenant(ctx, async (tx) => filterDelegationOrgScopeTx(tx, ctx, await listPendingLeaveCancellationsTx(tx, companyIds, locale, requestId, requestIds), (r) => r.employmentId));
+}
+/** Its rows in one statement of the caller's transaction, untrimmed as leaveRequestListTx's are. */
+export async function listPendingLeaveCancellationsTx(tx: Tx, companyIds?: string[], locale?: string,requestId?:string,requestIds?:readonly string[]) {
     const rows = await tx
       .select({
         id: leaveCancellationRequest.id,
@@ -3399,9 +3413,7 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
         ),
       )
       .orderBy(desc(leaveCancellationRequest.createdAt));
-    // R51 (baf56348): same org-coverage trim as listLeaveRequests (a cancellation is a leave pending item).
-    const scoped = await filterDelegationOrgScopeTx(tx, ctx, rows, (r) => r.employmentId);
-    return scoped.map(withOpenSteps).map(({ i18n, cancelDates, ...r }) => {
+    return rows.map(withOpenSteps).map(({ i18n, cancelDates, ...r }) => {
       const cancel = (cancelDates as string[]) ?? [];
       const cancelSet = new Set(cancel);
       // The original full date span (every calendar day inclusive); remaining = original minus cancelled.
@@ -3420,7 +3432,6 @@ export function listPendingLeaveCancellations(ctx: SessionContext, companyIds?: 
         remainingDates: allDays.filter((d) => !cancelSet.has(d)),
       };
     });
-  });
 }
 
 /**

@@ -316,11 +316,11 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([...new Set([origin, requestId])])}) n)
     select l.part,l.step_index as "stepIndex",l.kind,l.status,l.decided_at::text as "decidedAt",l.acting_mode as "actingMode",
       coalesce((select n.full_name from named n where n.employment_id=l.decider limit 1),${actorDisplayNameSql(sql`l.decider_login`)}) as "decidedByName",
-      (select n.full_name from named n where n.employment_id=l.decided_for limit 1) as "onBehalfOfName",l.level_index as "levelIndex",l.open_together as "openTogether"
+      coalesce((select n.full_name from named n where n.employment_id=l.decided_for limit 1),(select p.full_name from employment fe join person p on p.id=fe.person_id where fe.id=l.decided_for)) as "onBehalfOfName",l.level_index as "levelIndex",l.open_together as "openTogether"
     from (select 'application' as part,s.level_index,s.open_together,s.step_index,s.approver_kind as kind,s.status::text as status,s.decided_at,s.acting_mode,s.decided_by_employment_id as decider,
         s.decided_by_user_id as decider_login,s.on_behalf_of_employment_id as decided_for from leave_approval_step s where s.leave_request_id=${origin}::uuid
       union all
-      select 'cancellation',s.level_index,s.open_together,s.step_index,s.approver_kind,s.status::text,s.decided_at,null,s.decided_by_employment_id,null,null
+      select 'cancellation',s.level_index,s.open_together,s.step_index,s.approver_kind,s.status::text,s.decided_at,s.acting_mode,s.decided_by_employment_id,s.decided_by_user_id,s.on_behalf_of_employment_id
         from leave_cancellation_step s join leave_cancellation_request c on c.id=s.cancellation_request_id where c.leave_request_id=${requestId}::uuid and c.status='pending') l
     order by l.part,l.step_index`);
   const waiting = row.status === 'pending' || row.cancelling ? await approversTx(tx, [requestId], 'waiting') : [];

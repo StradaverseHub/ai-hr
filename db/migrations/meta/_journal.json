@@ -9411,6 +9411,20 @@
       "breakpoints": true
     },
     {
+      "idx": 14490,
+      "version": "7",
+      "when": 1795495011090,
+      "tag": "11090_leave_cancellation_on_behalf",
+      "breakpoints": true
+    },
+    {
+      "idx": 14530,
+      "version": "7",
+      "when": 1795495011130,
+      "tag": "11130_attendance_requests_waiting",
+      "breakpoints": true
+    },
+    {
       "idx": 14540,
       "version": "7",
       "when": 1795495011140,

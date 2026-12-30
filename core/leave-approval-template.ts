@@ -1,4 +1,4 @@
-import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import {lockLeaveDependencyConfigurationWaitTx} from './leave-dependency-lock';
 import { assertAdminDelete } from './admin-delete-guard';
 import { refuseBesideWorkflowOrderTx, refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
@@ -222,7 +222,7 @@ export async function createApprovalTemplate(ctx: SessionContext, p: ApprovalTem
   const c = cleanTemplate(p);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     await assertCcEmployeesVisibleTx(tx, c.cc);
     let row: { id: string };
@@ -254,7 +254,7 @@ export async function updateApprovalTemplate(ctx: SessionContext, id: string, p:
   const c = cleanTemplate(p);
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     const [before] = await tx
       .select({ levels: leaveApprovalTemplate.levels, name: leaveApprovalTemplate.name, cc: leaveApprovalTemplate.cc })
@@ -290,7 +290,7 @@ export async function duplicateApprovalTemplate(ctx: SessionContext, id: string)
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     const [src] = await tx
       .select({
@@ -341,7 +341,7 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     if (!active) {
       // ba72bef2 (D6) — first, because this refusal names the leave types HR has to change.
@@ -396,7 +396,7 @@ export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     // ba72bef2 (D6) — a leave type that chose it holds it, with its own names in the refusal.
     await assertLeaveWorkflowNotChosenTx(tx, id, 'delete');
@@ -431,7 +431,7 @@ export async function setTenantDefaultTemplate(ctx: SessionContext, id: string |
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
     // Clear whoever currently holds the flag (there is at most one).
     await tx
@@ -674,7 +674,7 @@ export async function assignApprovalTemplate(
   if (minDays !== null && maxDays !== null && minDays > maxDays) throw new Error('The condition range starts after it ends');
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     const [tpl] = await tx
       .select({ id: leaveApprovalTemplate.id, active: leaveApprovalTemplate.active })
@@ -803,7 +803,7 @@ export async function unassignApprovalTemplate(ctx: SessionContext, ruleId: stri
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
-    await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseOldAssignmentWriteTx(tx);
     const [row] = await tx
       .select({ templateId: leaveApprovalPolicy.templateId, leaveTypeId: leaveApprovalPolicy.leaveTypeId })

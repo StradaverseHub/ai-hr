@@ -7450,7 +7450,7 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
   await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
   const [nominated] = await tx.select({ employmentId: leaveRequest.employmentId }).from(leaveRequest)
     .where(eq(leaveRequest.id, requestId)).limit(1);
-  if (!nominated) throw new Error('leave request not found (or not visible)');
+  if (!nominated) throw new Error(LEAVE_NOT_VISIBLE);
   await lockLeaveDependenciesTx(tx, ctx.tenantId, [nominated.employmentId]);
   const [current] = await readCurrent();
   if (!current || current.employmentId !== nominated.employmentId) throw new LeaveDependencyUnavailable();
@@ -7595,82 +7595,90 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
     return { status: p.decision, ...(returnEventId ? { eventId, stepId: null, stepIndex: null } : {}) };
 }
 
-/** 60c7dca0 — the request's own acting columns: written with the final decision (the step rows hold each level's). */
+/** 60c7dca0 — the request's own acting columns (an application's, or since 11090 a cancellation's): written with the final decision; the step rows hold each level's. */
 function actingColumnsOfRequest(acting: LeaveActing | undefined) {
   return acting ? { decidedActingMode: acting.mode, decidedOnBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId } : {};
 }
 
-type LeaveOnBehalfDecision = {
-  leaveRequestId: string;
+/** What every on-behalf decision says: for whom, why, and which step the caller saw. */
+type LeaveOnBehalfAct = {
   onBehalfOfEmploymentId: string;
-  decision: 'approved' | 'rejected';
-  rejectReason?: string;
   note: string;
   /** The pending step the caller saw (null: no step rows). Required: an on-behalf decision is always for a step. */
   expectedStepIndex: number | null;
 };
-/** What was asked, and what the checks of an on-behalf decision proved: the locked application, the steps that ask the named
- * approver, the acting record, and the acting person's own employment ("approved by"). */
-type LeaveOnBehalfTurn = {
-  asked: Readonly<LeaveOnBehalfDecision>; locked: LockedLeave; steps: (typeof leaveApprovalStep.$inferSelect)[]; approverSteps: (number | null)[];
-  acting: LeaveActing; deciderEmploymentId?: string; rejectReason: string | null;
+/** What readLeaveRequestWithDependenciesTx says of a request the caller cannot see. */
+const LEAVE_NOT_VISIBLE = 'leave request not found (or not visible)';
+/** The request a decision is about, locked: a leave application, or a request to cancel approved leave. */
+type LeaveOnBehalfSubject = {
+  id: string; employmentId: string; status: string;
+  /** Who filed the leave when it was not the employee. */
+  submittedByUserId: string | null;
+  steps: readonly LeaveStepState[];
+  /** What the approver's notice says about it. */
+  notice: { aggregateType: string; eventType: string; payload: Record<string, unknown> };
 };
+/** What the checks proved: the steps that ask the named approver, the acting record, and the acting person's own employment
+ * ("approved by"). */
+type LeaveOnBehalfTurn = { approverSteps: (number | null)[]; acting: LeaveActing; deciderEmploymentId?: string };
 
 /**
  * Board 60c7dca0 — APPROVE ON BEHALF. An HR holder of `leave.approve_on_behalf` decides the CURRENT step of a pending
  * application for its unavailable named approver (bf9cab9e: in a level that asks everybody at once, that approver's steps
  * and nobody else's). This is the one owner of who may: `decide` then takes the decision through the same path as the
- * approver's own, for the whole application (decideLeaveOnBehalf) or for its dates (decideLeaveDatesOnBehalf). Human
- * decisions still govern: this records a person's decision, named as such.
+ * approver's own, for the whole application (decideLeaveOnBehalf), for its dates (decideLeaveDatesOnBehalf) or for a request
+ * to cancel approved leave (decideLeaveCancellationOnBehalf, 8c6b510b). Human decisions still govern: this records a
+ * person's decision, named as such.
  *
  * Refused, writing nothing (typed, so each screen can say why):
- *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without a reason (both before any read);
- *   - notFound: the application is invisible, does not exist, or is in a company where the caller lacks the key
+ *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without its reason (both before any read);
+ *   - notFound: the request is invisible, does not exist, or is in a company where the caller lacks the key
  *     (one answer, so a company the caller may not act for is not revealed);
  *   - notPending: it is no longer pending; LeaveStaleStepError: the step the caller saw is no longer open;
  *   - self: the caller is the employee (Super Admin included);
- *   - submitter: the caller filed it on the employee's behalf (one person may not both file and approve it);
+ *   - submitter: the caller filed the leave on the employee's behalf (one person may not both file and approve it);
  *   - notApprover: the named employment is not an approver of an open step;
  *   - isApprover: the caller is that approver (decide it from Approvals as yourself).
  * The step (or the request, without steps) records acting_mode 'on_behalf', the approver it was decided for and the
  * acting user; the decision events carry the same and the note; the approver gets an information-only notice.
  */
-async function inLeaveOnBehalfTurn<T>(
-  supplied: SessionContext, input: LeaveOnBehalfDecision, decide: (tx: Tx, ctx: SessionContext, turn: LeaveOnBehalfTurn) => Promise<T>,
+async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
+  supplied: SessionContext, input: LeaveOnBehalfAct,
+  p: {
+    of: 'application' | 'cancellation';
+    /** What is decided, date by date where dates are; a rejection names its reason where one is asked for. */
+    answers: readonly { decision: 'approved' | 'rejected'; rejectReason?: string | null }[]; reasonAsked: boolean;
+    /** Takes the locks of the ordinary decision and reads the request under them. Null: not visible. */
+    lock: (tx: Tx, ctx: SessionContext) => Promise<S | null>;
+    decide: (tx: Tx, ctx: SessionContext, subject: S, turn: LeaveOnBehalfTurn) => Promise<T>;
+  },
 ): Promise<T> {
-  const p = structuredClone(input), ctx = captureLeaveDecisionContext(supplied);
+  const act = { onBehalfOfEmploymentId: input.onBehalfOfEmploymentId, note: input.note, expectedStepIndex: input.expectedStepIndex }, ctx = captureLeaveDecisionContext(supplied);
   if (!ctx.userId) throw new LeaveOnBehalfError('notAllowed');
-  const note = typeof p.note === 'string' ? p.note.trim() : '';
+  const note = typeof act.note === 'string' ? act.note.trim() : '';
   if (!note) throw new LeaveOnBehalfError('noteRequired');
   if (note.length > LEAVE_ON_BEHALF_NOTE_MAX) throw new LeaveOnBehalfError('invalid');
-  const rejectReason = p.rejectReason?.trim() || null;
-  if (p.decision === 'rejected' && !rejectReason) throw new MissingRejectReasonError();
-  if (p.decision !== 'approved' && p.decision !== 'rejected') throw new LeaveOnBehalfError('invalid');
+  if (p.reasonAsked && p.answers.some((d) => d.decision === 'rejected' && !d.rejectReason)) throw new MissingRejectReasonError();
+  if (!p.answers.length || p.answers.some((d) => d.decision !== 'approved' && d.decision !== 'rejected')) throw new LeaveOnBehalfError('invalid');
   return withTenant(ctx, async (tx) => {
-    // No key anywhere: refused as such, before anything about the application is read. Key held but not for this
-    // employee's company: below, the same answer as no application.
+    // No key anywhere: refused as such, before anything about the request is read. Key held but not for this
+    // employee's company: below, the same answer as no request.
     const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
     if (!companies.length) throw new LeaveOnBehalfError('notAllowed');
-    try {
-      await lockLeaveRequestDependenciesTx(tx, ctx, p.leaveRequestId);
-    } catch (e) {
-      if (e instanceof Error && e.message === 'leave request not found (or not visible)') throw new LeaveOnBehalfError('notFound');
+    const locked = await p.lock(tx, ctx).catch((e: unknown) => {
+      if (e instanceof Error && e.message === LEAVE_NOT_VISIBLE) return null;
       throw e;
-    }
-    const locked = await lockLeaveForDecisionTx(tx, p.leaveRequestId);
+    });
     if (!locked) throw new LeaveOnBehalfError('notFound');
-    const { req } = locked;
     const [subject] = await tx.select({ personId: employment.personId, companyId: employment.companyId })
-      .from(employment).where(eq(employment.id, req.employmentId)).limit(1);
+      .from(employment).where(eq(employment.id, locked.employmentId)).limit(1);
     if (!subject || !companies.some((c) => c.id === subject.companyId)) throw new LeaveOnBehalfError('notFound');
-    if (req.status !== 'pending') throw new LeaveOnBehalfError('notPending');
+    if (locked.status !== 'pending') throw new LeaveOnBehalfError('notPending');
     if (ctx.personId != null && subject.personId === ctx.personId) throw new LeaveOnBehalfError('self');
-    if (req.submittedByUserId != null && req.submittedByUserId === ctx.userId) throw new LeaveOnBehalfError('submitter');
-    const steps = await tx.select().from(leaveApprovalStep)
-      .where(eq(leaveApprovalStep.leaveRequestId, req.id)).orderBy(asc(leaveApprovalStep.stepIndex));
-    assertExpectedLeaveStep(req.status, steps, p.expectedStepIndex);
-    const approvers = await currentLeaveApproversTx(tx, req.id);
-    const named = approvers.find((a) => a.approverEmploymentId === p.onBehalfOfEmploymentId);
+    if (locked.submittedByUserId != null && locked.submittedByUserId === ctx.userId) throw new LeaveOnBehalfError('submitter');
+    assertExpectedLeaveStep(locked.status, locked.steps, act.expectedStepIndex);
+    const approvers = await currentLeaveApproversTx(tx, locked.id, p.of);
+    const named = approvers.find((a) => a.approverEmploymentId === act.onBehalfOfEmploymentId);
     if (!named) throw new LeaveOnBehalfError('notApprover');
     if (ctx.personId != null && named.personId === ctx.personId) throw new LeaveOnBehalfError('isApprover');
     // "Approved by" names the acting person: their own employment, the one in the employee's company first.
@@ -7678,54 +7686,89 @@ async function inLeaveOnBehalfTurn<T>(
       ? await tx.select({ id: employment.id }).from(employment).where(eq(employment.personId, ctx.personId))
         .orderBy(sql`(${employment.companyId}=${subject.companyId}::uuid) desc`, sql`(${employment.terminatedOn} is null) desc`, desc(employment.hiredOn), asc(employment.id)).limit(1)
       : [];
-    const result = await decide(tx, ctx, {
-      asked: p, locked, steps, approverSteps: approvers.filter((a) => a.personId === named.personId).map((a) => a.stepIndex),
+    const result = await p.decide(tx, ctx, locked, {
+      approverSteps: approvers.filter((a) => a.personId === named.personId).map((a) => a.stepIndex),
       acting: { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null, note },
-      deciderEmploymentId: me?.id, rejectReason,
+      deciderEmploymentId: me?.id,
     });
     // Information only: the approver it was decided for learns that it was, by whom and why. The employee's own
     // notices (approved / rejected) are the ordinary ones, unchanged.
+    const [first] = p.answers;
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
-      aggregateType: 'leave-request',
-      aggregateId: req.id,
-      eventType: 'leave-request.on-behalf-decided',
+      aggregateType: locked.notice.aggregateType,
+      aggregateId: locked.id,
+      eventType: locked.notice.eventType,
       actor: actorOf(ctx),
       subjectEmploymentId: named.approverEmploymentId,
       payload: {
-        decision: p.decision,
-        employmentId: req.employmentId,
+        // 8c6b510b — 'mixed': some dates approved and some rejected in one decision.
+        decision: p.answers.every((d) => d.decision === first.decision) ? first.decision : 'mixed',
+        employmentId: locked.employmentId,
         step: named.stepIndex,
         actingMode: 'on_behalf',
         onBehalfOfEmploymentId: named.approverEmploymentId,
         deciderEmploymentId: me?.id ?? null,
         actingNote: note,
-        leaveTypeId: req.leaveTypeId,
-        startDate: req.startDate,
-        endDate: req.endDate,
+        ...locked.notice.payload,
       },
     });
     return result;
   });
 }
 
-/** Decide the whole application for its approver. One that is decided date by date is refused (LeaveDecidedByDateError). */
-export function decideLeaveOnBehalf(ctx: SessionContext, p: LeaveOnBehalfDecision) {
-  return inLeaveOnBehalfTurn(ctx, p, (tx, actor, turn) => decideLeaveEffectTx(tx, actor,
-    { decision: turn.asked.decision, expectedStepIndex: turn.asked.expectedStepIndex, deciderEmploymentId: turn.deciderEmploymentId },
-    turn.rejectReason, turn.locked, turn.steps, false, { acting: turn.acting, steps: turn.approverSteps }));
+/** A leave application for an on-behalf decision, under the locks decideLeave takes. */
+async function lockLeaveOnBehalfApplicationTx(tx: Tx, ctx: SessionContext, leaveRequestId: string) {
+  await lockLeaveRequestDependenciesTx(tx, ctx, leaveRequestId);
+  const locked = await lockLeaveForDecisionTx(tx, leaveRequestId);
+  if (!locked) return null;
+  const { req } = locked, steps = await tx.select().from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, req.id)).orderBy(asc(leaveApprovalStep.stepIndex));
+  return { id: req.id, employmentId: req.employmentId, status: req.status, submittedByUserId: req.submittedByUserId, steps, locked,
+    notice: { aggregateType: 'leave-request', eventType: 'leave-request.on-behalf-decided', payload: { leaveTypeId: req.leaveTypeId, startDate: req.startDate, endDate: req.endDate } } };
 }
 
-/** 8c6b510b — the same decision for every date that still waits, for an application that is decided date by date: what the
- * approver would do in Approvals, date by date, in one transaction. An application without dates is refused. */
-export function decideLeaveDatesOnBehalf(ctx: SessionContext, p: LeaveOnBehalfDecision) {
-  return inLeaveOnBehalfTurn(ctx, p, async (tx, actor, turn) => {
-    if (!turn.locked.decidedByDate) throw new LeaveOnBehalfError('invalid');
-    const waiting = await tx.select({ leaveDate: leaveRequestDate.leaveDate }).from(leaveRequestDate)
-      .where(and(eq(leaveRequestDate.leaveRequestId, turn.locked.req.id), eq(leaveRequestDate.status, 'pending'))).orderBy(asc(leaveRequestDate.leaveDate));
-    return decideLeaveDatesEffectTx(tx, actor, turn.locked.req, waiting.map(({ leaveDate }) => ({ leaveDate, decision: turn.asked.decision, rejectReason: turn.rejectReason })),
-      turn.deciderEmploymentId, turn.acting);
-  });
+/** Decide the whole application for its approver. One that is decided date by date is refused (LeaveDecidedByDateError). */
+export function decideLeaveOnBehalf(ctx: SessionContext, input: LeaveOnBehalfAct & { leaveRequestId: string; decision: 'approved' | 'rejected'; rejectReason?: string }) {
+  const p = structuredClone(input), rejectReason = p.rejectReason?.trim() || null;
+  return inLeaveOnBehalfTurn(ctx, p, { of: 'application', answers: [{ decision: p.decision, rejectReason }], reasonAsked: true,
+    lock: (tx, actor) => lockLeaveOnBehalfApplicationTx(tx, actor, p.leaveRequestId),
+    decide: (tx, actor, { locked, steps }, turn) => decideLeaveEffectTx(tx, actor,
+      { decision: p.decision, expectedStepIndex: p.expectedStepIndex, deciderEmploymentId: turn.deciderEmploymentId },
+      rejectReason, locked, steps, false, { acting: turn.acting, steps: turn.approverSteps }) });
+}
+
+/** 8c6b510b — decide the dates of an application that is decided date by date, as its approver does in the Review dates window
+ * (decideLeaveDates): each date approved, or rejected with its own reason, in one transaction. An application without dates,
+ * a date that is not one of its own and a date named twice are refused; a date somebody decided meanwhile makes it stale. */
+export function decideLeaveDatesOnBehalf(ctx: SessionContext, input: LeaveOnBehalfAct & { leaveRequestId: string; decisions: { leaveDate: string; decision: 'approved' | 'rejected'; rejectReason?: string }[] }) {
+  const p = structuredClone(input), decisions = p.decisions.map((d) => ({ leaveDate: d.leaveDate, decision: d.decision, rejectReason: d.rejectReason?.trim() || null }));
+  return inLeaveOnBehalfTurn(ctx, p, { of: 'application', answers: decisions, reasonAsked: true,
+    lock: (tx, actor) => lockLeaveOnBehalfApplicationTx(tx, actor, p.leaveRequestId),
+    decide: async (tx, actor, { locked }, turn) => {
+      const status = new Map((await tx.select({ leaveDate: leaveRequestDate.leaveDate, status: leaveRequestDate.status }).from(leaveRequestDate)
+        .where(eq(leaveRequestDate.leaveRequestId, locked.req.id))).map((d) => [d.leaveDate, d.status]));
+      if (new Set(decisions.map((d) => d.leaveDate)).size !== decisions.length || decisions.some((d) => !status.has(d.leaveDate))) throw new LeaveOnBehalfError('invalid');
+      if (decisions.some((d) => status.get(d.leaveDate) !== 'pending')) throw new LeaveStaleStepError();
+      return decideLeaveDatesEffectTx(tx, actor, locked.req, decisions, turn.deciderEmploymentId, turn.acting);
+    } });
+}
+
+/** 8c6b510b — decide a request to cancel approved leave for its approver: the checks above, then decideLeaveCancellation's own
+ * effect. As in Approvals, a rejection asks for no reason; the note is recorded with either answer. */
+export function decideLeaveCancellationOnBehalf(ctx: SessionContext, input: LeaveOnBehalfAct & { cancellationRequestId: string; decision: 'approved' | 'rejected' }) {
+  const p = structuredClone(input);
+  return inLeaveOnBehalfTurn(ctx, p, { of: 'cancellation', answers: [{ decision: p.decision }], reasonAsked: false,
+    lock: async (tx, actor) => {
+      const leaveRequestId = await lockLeaveCancellationDependenciesTx(tx, actor, p.cancellationRequestId);
+      const locked = leaveRequestId === null ? null : await lockLeaveCancellationForDecisionTx(tx, leaveRequestId, p.cancellationRequestId);
+      if (!locked) return null;
+      const { cr, leave } = locked, steps = await tx.select().from(leaveCancellationStep).where(eq(leaveCancellationStep.cancellationRequestId, cr.id)).orderBy(asc(leaveCancellationStep.stepIndex));
+      return { id: cr.id, employmentId: cr.employmentId, status: cr.status, submittedByUserId: leave.submittedByUserId, steps, cr,
+        notice: { aggregateType: 'leave-cancellation-request', eventType: 'leave-cancellation.on-behalf-decided',
+          payload: { leaveRequestId: cr.leaveRequestId, leaveTypeId: leave.leaveTypeId, cancelDates: cr.cancelDates } } };
+    },
+    decide: (tx, actor, { cr, steps }, turn) => decideLeaveCancellationEffectTx(tx, actor,
+      { decision: p.decision, expectedStepIndex: p.expectedStepIndex, deciderEmploymentId: turn.deciderEmploymentId }, cr, steps, { acting: turn.acting, steps: turn.approverSteps }) });
 }
 
 /** UNMOUNTED reviewed assigned-work source. IDs nominate only; canonical authority is checked
@@ -8856,30 +8899,15 @@ export async function decideLeaveCancellation(
   existingTx?: Tx,
 ) {
   return withLeaveTx(ctx, existingTx, (tx) => {
-   let peek!: { leaveRequestId: string };
+   let leaveRequestId!: string;
    return inLeaveDecisionTurnTx(tx, { task: 'leave.cancellation', targetId: p.cancellationRequestId, concealed: concealedFromOutsideApprover, lock: async () => {
-    await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-    await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
-    // r301 hand-fix (verifier defect 1) — LOCKS, leave row first, then the cancellation: the order
-    // requestLeaveCancellation and adminCancelLeave take them in, so the three cannot deadlock. Two approvers
-    // pressing Approve at once used to both read 'pending'; the second now waits and reads the first's outcome.
-    const [nominated] = await tx
-      .select({ leaveRequestId: leaveCancellationRequest.leaveRequestId })
-      .from(leaveCancellationRequest)
-      .where(eq(leaveCancellationRequest.id, p.cancellationRequestId))
-      .limit(1);
-    if (!nominated) throw new Error('cancellation request not found (or not visible)');
-    peek = nominated;
-    await lockLeaveRequestDependenciesTx(tx, ctx, peek.leaveRequestId);
+    const nominated = await lockLeaveCancellationDependenciesTx(tx, ctx, p.cancellationRequestId);
+    if (nominated === null) throw new Error('cancellation request not found (or not visible)');
+    leaveRequestId = nominated;
    }, decide: async () => {
-    await tx.select({ id: leaveRequest.id }).from(leaveRequest).where(eq(leaveRequest.id, peek.leaveRequestId)).for('update');
-    const [cr] = await tx
-      .select()
-      .from(leaveCancellationRequest)
-      .where(eq(leaveCancellationRequest.id, p.cancellationRequestId))
-      .limit(1)
-      .for('update');
-    if (!cr) throw new Error('cancellation request not found (or not visible)');
+    const locked = await lockLeaveCancellationForDecisionTx(tx, leaveRequestId, p.cancellationRequestId);
+    if (!locked) throw new Error('cancellation request not found (or not visible)');
+    const { cr } = locked;
     if (p.expectedStepIndex !== undefined && cr.status !== 'pending') throw new LeaveStaleStepError();
     if (cr.status !== 'pending') throw new Error(`cancellation request is already ${cr.status}`);
 
@@ -8889,6 +8917,50 @@ export async function decideLeaveCancellation(
       .where(eq(leaveCancellationStep.cancellationRequestId, cr.id))
       .orderBy(asc(leaveCancellationStep.stepIndex));
     assertExpectedLeaveStep(cr.status, steps, p.expectedStepIndex);
+    return decideLeaveCancellationEffectTx(tx, ctx, p, cr, steps);
+   } });
+  });
+}
+
+/** Every lock of a cancellation decision that comes before its rows; answers the leave it is about. Null: not visible.
+ *  r301 hand-fix (verifier defect 1) — LOCKS, leave row first, then the cancellation: the order requestLeaveCancellation and
+ *  adminCancelLeave take them in, so the three cannot deadlock. Two approvers pressing Approve at once used to both read
+ *  'pending'; the second now waits and reads the first's outcome. */
+async function lockLeaveCancellationDependenciesTx(tx: Tx, ctx: SessionContext, cancellationRequestId: string): Promise<string | null> {
+  await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
+  await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
+  const [nominated] = await tx
+    .select({ leaveRequestId: leaveCancellationRequest.leaveRequestId })
+    .from(leaveCancellationRequest)
+    .where(eq(leaveCancellationRequest.id, cancellationRequestId))
+    .limit(1);
+  if (!nominated) return null;
+  await lockLeaveRequestDependenciesTx(tx, ctx, nominated.leaveRequestId);
+  return nominated.leaveRequestId;
+}
+
+/** The leave row, then the cancellation row, both locked. */
+async function lockLeaveCancellationForDecisionTx(tx: Tx, leaveRequestId: string, cancellationRequestId: string) {
+  const [leave] = await tx.select({ leaveTypeId: leaveRequest.leaveTypeId, submittedByUserId: leaveRequest.submittedByUserId })
+    .from(leaveRequest).where(eq(leaveRequest.id, leaveRequestId)).for('update');
+  const [cr] = await tx
+    .select()
+    .from(leaveCancellationRequest)
+    .where(eq(leaveCancellationRequest.id, cancellationRequestId))
+    .limit(1)
+    .for('update');
+  return cr && leave ? { cr, leave } : null;
+}
+
+/** The one effect owner of a cancellation decision, whose rows the caller locked in this same transaction. */
+async function decideLeaveCancellationEffectTx(
+  tx: Tx, ctx: SessionContext, p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string; expectedStepIndex?: number | null },
+  cr: typeof leaveCancellationRequest.$inferSelect, steps: (typeof leaveCancellationStep.$inferSelect)[],
+  /** 8c6b510b — Approve on Behalf: the acting record of a decision whose authority inLeaveOnBehalfTurn already proved. An
+   *  ordinary decision, whose authority is asked here, keeps no such record. */
+  onBehalf?: { acting: LeaveActing; steps: readonly (number | null)[] },
+) {
+    const acting = onBehalf?.acting;
     const stepOutcome = await decideCurrentChainStep(tx, ctx, {
       of: 'cancellation',
       requestId: cr.id,
@@ -8898,23 +8970,25 @@ export async function decideLeaveCancellation(
       taskType: 'leave.cancellation',
       decision: p.decision,
       expectedStepIndex: p.expectedStepIndex,
+      stepsOnBehalf: onBehalf?.steps,
       writeStepDecision: async (closed) => {
         await tx
           .update(leaveCancellationStep)
-          .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()` })
+          .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()`,
+            ...(acting ? { actingMode: acting.mode, onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId } : {}) })
           .where(inArray(leaveCancellationStep.id, closed.map((step) => step.id)));
       },
     });
     // Single-level chain: self-approval ban + manager/admin authorization — service-layer (RLS is symmetric,
     // §6(2)). Exactly the gate every cancellation was decided under before r301.
-    if (!stepOutcome) {
+    if (!stepOutcome && !onBehalf) {
       await assertCanDecide(tx, ctx, cr.employmentId, 'leave cancellation', scopeOf('leave.cancellation'));
     }
 
     if (p.decision === 'rejected') {
       await tx
         .update(leaveCancellationRequest)
-        .set({ status: 'rejected', decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()` })
+        .set({ status: 'rejected', decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting) })
         .where(eq(leaveCancellationRequest.id, cr.id));
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
@@ -8929,6 +9003,7 @@ export async function decideLeaveCancellation(
           // r301 — which level said no, and the type's name for the employee's notification.
           ...(stepOutcome ? { step: stepOutcome.current.stepIndex, ...closedStepsPayload(stepOutcome.closed), kind: stepOutcome.current.approverKind } : {}),
           leaveTypeName: await leaveTypeNameForRequest(tx, cr.leaveRequestId),
+          ...leaveActingPayload(acting),
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
       });
@@ -8949,6 +9024,7 @@ export async function decideLeaveCancellation(
           ...closedStepsPayload(stepOutcome.closed),
           kind: stepOutcome.current.approverKind,
           nextKind: stepOutcome.next.approverKind,
+          ...leaveActingPayload(acting),
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
       });
@@ -8959,6 +9035,7 @@ export async function decideLeaveCancellation(
       cr,
       deciderEmploymentId: p.deciderEmploymentId ?? null,
       actor: actorOf(ctx),
+      acting,
     });
     // Spelled out rather than spread: a spread is not normalised into the union the other returns form, and
     // callers read `restoredDays` off the result without first narrowing on `status`.
@@ -8968,8 +9045,6 @@ export async function decideLeaveCancellation(
       remainingDays: approved.remainingDays,
       remainingDates: approved.remainingDates,
     };
-   } });
-  });
 }
 
 /** r301 — the leave type's display name behind a leave request, for a decision event's notification. */
@@ -9002,6 +9077,8 @@ async function applyLeaveCancellationApprovalTx(
     actor: Actor;
     /** r301 — set when the leave type approves cancellations automatically; stamped on the approved event. */
     autoApproved?: boolean;
+    /** 8c6b510b — see decideLeaveCancellationEffectTx. */
+    acting?: LeaveActing;
   },
 ): Promise<{ restoredDays: number; remainingDays: number; remainingDates: string[] }> {
   const { cr } = p;
@@ -9373,7 +9450,7 @@ async function applyLeaveCancellationApprovalTx(
 
   await tx
     .update(leaveCancellationRequest)
-    .set({ status: 'approved', decidedByEmploymentId: p.deciderEmploymentId, decidedAt: sql`now()` })
+    .set({ status: 'approved', decidedByEmploymentId: p.deciderEmploymentId, decidedAt: sql`now()`, ...actingColumnsOfRequest(p.acting) })
     .where(eq(leaveCancellationRequest.id, cr.id));
   await appendEvent(tx, {
     tenantId: ctx.tenantId,
@@ -9394,6 +9471,7 @@ async function applyLeaveCancellationApprovalTx(
       leaveTypeName: decLt?.name ?? null,
       // r301 — an automatic approval says so, with the system as the actor above, in the audit trail itself.
       ...(p.autoApproved ? { autoApproved: true, reason: 'auto-approved by leave type setting' } : {}),
+      ...leaveActingPayload(p.acting),
       ...outsideTurnPayload(tx, () => outsideDateRange(cancelDates)),
     },
   });

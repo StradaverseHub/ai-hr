@@ -93,7 +93,7 @@ async function mount(width: Width, locale: Locale, over: Partial<EntitlementSele
   document.body.style.margin = '0';
   render(
     <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale] as never} timeZone="Asia/Kuala_Lumpur">
-      <EntitlementSelectionDrawer templateLineageId={OFFICE.lineageId} tableName={OFFICE.name} leaveTypeName="Fictional Annual Leave" savedMode="criteria" savedCriteria={{ gradeIds: ['Grade-1'] }} filterFields={FILTERS} limitFields={LIMITS} legacyRuleCount={1} onClose={() => undefined} {...over} />
+      <EntitlementSelectionDrawer templateLineageId={OFFICE.lineageId} tableName={OFFICE.name} leaveTypeName="Fictional Annual Leave" savedMode="criteria" savedCriteria={{ gradeIds: ['Grade-1'] }} filterFields={FILTERS} limitFields={LIMITS} legacyRuleCount={1} onClose={() => undefined} onSaved={() => undefined} {...over} />
     </NextIntlClientProvider>,
   );
   await document.fonts.ready;
@@ -223,11 +223,20 @@ describe('the panel holds still', () => {
     await press(byId('entitlement-selection-save'));
     expect(actions.saveEntitlementSelectionAction).toHaveBeenCalledTimes(1);
     step('saving');
-    await come({ ok: false, error: words.errorStale, stale: true });
-    step('refused');
-    await answer('plain');
-    expect(byId('entitlement-selection-message').textContent).toBe(words.errorStale);
-    step('refused, read again');
+    // 0daeb440: the longest things a refused save says, each with the choice kept and read again.
+    const refused = words.panel.refused;
+    const refusals = {
+      busy: [{ busy: { work: 'recalculating', done: 1046, total: 12345 } }, refused.notYet],
+      'changed by somebody else': [{ error: words.errorStale.replace('{leaveType}', 'Fictional Annual Leave'), stale: true }, refused.notSaved],
+    } as const;
+    for (const [name, [refusal, lead]] of Object.entries(refusals)) {
+      if (name !== 'busy') await press(byId('entitlement-selection-save'));
+      await come({ ok: false, error: '', ...refusal });
+      step(name);
+      await answer('plain');
+      expect(byId('entitlement-selection-message').textContent).toContain(lead);
+      step(`${name}, read again`);
+    }
     await press(block('mode').querySelectorAll('input')[0]);
     await answer('plain');
     step('by group again');

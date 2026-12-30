@@ -27,7 +27,7 @@ import { type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
 import { leaveType, payComponent } from '../db/schema';
 import { inTenantTransaction } from './tenant-transaction';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { annualLeaveTypeIdTx } from './leave-encashment';
 import { leaveTypeAllowsNegativeBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 import { BASIC_PAY_CODE, isStatutoryComponent } from '../packs/payroll/service';
@@ -180,7 +180,7 @@ export async function setLeaveTypeUnpaidPayItem(
   outerTx?: Tx,
 ): Promise<{ changed: boolean }> {
   return inTenantTransaction(ctx, outerTx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const thisType = and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, p.leaveTypeId));
     const [type] = await tx.select({ unpaidPayItemId: leaveType.unpaidPayItemId }).from(leaveType).where(thisType).limit(1);
     if (!type) throw new Error('Leave type not found.');
@@ -222,7 +222,7 @@ export async function setLeaveTypeResignationPayItems(
   outerTx?: Tx,
 ): Promise<{ changed: boolean }> {
   return inTenantTransaction(ctx, outerTx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const thisType = and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, p.leaveTypeId));
     const [before] = await tx
       .select({ encashment: leaveType.encashmentPayItemId, overtaken: leaveType.overtakenPayItemId })
@@ -262,7 +262,7 @@ export async function setLeaveTypeNegativePayItem(
   outerTx?: Tx,
 ): Promise<{ changed: boolean }> {
   return inTenantTransaction(ctx, outerTx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
     const thisType = and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, p.leaveTypeId));
     const [type] = await tx
       .select({ negativePayItemId: leaveType.negativePayItemId, allowNegativeBalance: leaveType.allowNegativeBalance, entitlementType: leaveType.entitlementType })
