@@ -21,6 +21,7 @@ import type { SessionContext, Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { entitlementEligibilityRule, leaveType } from '../db/schema';
 import { entitlementEditMode } from '../lib/entitlement-edit-mode';
+import { NEW_TABLE_ID } from '../lib/entitlement-table-draft';
 import {
   EmployeeSelectionError,
   IN_WORKFORCE_SCOPE,
@@ -138,6 +139,8 @@ export type SelectionSetup = {
   /** Versions of every table of the type, and rules naming one, that have not ended by today. */
   versions: EntitlementTemplateRow[];
   rules: SetupRule[];
+  /** 1472380d — the table is being created: this is what it will be, and `versions` does not have it. */
+  unsaved?: EntitlementTemplateRow;
 };
 
 const inForceOn = (day: string) => (x: { validFrom: string; validTo: string | null }) => x.validFrom <= day && (x.validTo === null || x.validTo > day);
@@ -152,7 +155,17 @@ export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templat
 }
 
 /** The same reads for a whole leave type (the overlap panel, core/entitlement-overlap.ts). */
-export type LeaveTypeSelections = Omit<SelectionSetup, 'templateLineageId'>;
+export type LeaveTypeSelections = Omit<SelectionSetup, 'templateLineageId' | 'unsaved'>;
+
+/** The same for a table that is being created (1472380d): nobody is in it, and it is no table of the leave type yet. */
+export function newTableSetup(setup: LeaveTypeSelections, p: { name: string; validFrom: string }): SelectionSetup & { unsaved: EntitlementTemplateRow } {
+  const unsaved = { id: NEW_TABLE_ID, lineageId: NEW_TABLE_ID, leaveTypeId: setup.leaveTypeId, name: p.name, serviceBands: [], carry: null, validFrom: p.validFrom, validTo: null, createdAt: new Date() };
+  return { ...setup, templateLineageId: NEW_TABLE_ID, unsaved };
+}
+
+/** The leave type with the table that is being created in it. */
+export const withUnsaved = (setup: SelectionSetup): SelectionSetup => (setup.unsaved ? { ...setup, versions: [...setup.versions, setup.unsaved], unsaved: undefined } : setup);
+
 export async function leaveTypeSelectionsTx(tx: Tx, ctx: SessionContext, p: { leaveType: SQL; today: string }): Promise<LeaveTypeSelections | null> {
   const [type] = await tx
     .select({
@@ -222,7 +235,9 @@ export type SelectionMoment = {
 /** When a save of this table's selection takes effect and what it replaces. Null: the table is stopped. */
 export function selectionMoment(setup: SelectionSetup): SelectionMoment | null {
   const { today } = setup;
-  const versions = setup.versions.filter((v) => v.lineageId === setup.templateLineageId).sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1));
+  const versions = withUnsaved(setup)
+    .versions.filter((v) => v.lineageId === setup.templateLineageId)
+    .sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1));
   if (versions.length === 0) return null;
   const opens = versions[0].validFrom > today ? versions[0].validFrom : today;
   const [primary = null, ...extras] = setup.rules.filter((r) => r.templateLineageId === setup.templateLineageId && r.validTo === null);
@@ -325,7 +340,7 @@ const NEW_RULE = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
 
 /** The rules after the save, in the resolver's input order: this table's open ones give way to the choice. A selection saved in
  *  place keeps its row, so it keeps its place in that order; a new version is the newest row. */
-function rulesAfter(setup: SelectionSetup, moment: SelectionMoment, proposal: SelectionProposal): { rules: EligibilityRuleRow[]; proposed: EligibilityRuleRow } {
+export function rulesAfter(setup: SelectionSetup, moment: SelectionMoment, proposal: SelectionProposal): { rules: EligibilityRuleRow[]; proposed: EligibilityRuleRow } {
   const { primary } = moment;
   const choice = {
     name: moment.name,
@@ -413,9 +428,11 @@ export async function selectionCheckTx(
   const first = cursor === null;
   const config = configOn(setup, asOf);
   const next = nothingChosen(moment, proposal) ? null : rulesAfter(setup, moment, proposal);
-  const configAfter = next && configOn(setup, asOf, next.rules);
+  const configAfter = next && configOn(withUnsaved(setup), asOf, next.rules);
   const laterOne = first && next ? laterTable(setup, moment) : null;
-  const laterConfig = laterOne && configOn(setup, laterOne.startsOn);
+  const laterConfig = laterOne && configOn(withUnsaved(setup), laterOne.startsOn);
+  /** Every table there is before or after the save: a table that is being created is one only after it. */
+  const tables = (configAfter ?? config).tables;
   const laterOthers = laterConfig?.tables.has(templateLineageId) ? otherSelections(laterConfig, templateLineageId) : [];
 
   const ops = proposal.mode === 'named' ? proposal.ops : [];
@@ -557,7 +574,7 @@ export async function selectionCheckTx(
             join emp e on e.id = r.id join company rc on rc.id = e.company_id left join job_grade rg on rg.id = e.grade_id) as rows`),
   );
 
-  const refOf = (lineageId: string | null): SelectionTableRef | null => (lineageId ? { lineageId, name: config.tables.get(lineageId)?.name ?? '' } : null);
+  const refOf = (lineageId: string | null): SelectionTableRef | null => (lineageId ? { lineageId, name: tables.get(lineageId)?.name ?? '' } : null);
   const rows = read.rows.slice(0, size).map((r): SelectionCheckRow => ({
     employmentId: r.id,
     name: r.name,
@@ -597,7 +614,7 @@ export async function selectionCheckTx(
           .sort((a, b) => b.employees - a.employees),
       },
       withoutTable: counted(null),
-      tables: [...config.tables.values()].map((t) => ({ lineageId: t.lineageId, name: t.name, ...counted(t.lineageId) })),
+      tables: [...tables.values()].map((t) => ({ lineageId: t.lineageId, name: t.name, ...counted(t.lineageId) })),
       later: laterOne && { ...laterOne, employees: read.later ?? 0 },
       ...(read.taken_out && read.taken_out.staying + read.taken_out.puttingBack > 0 ? { takenOut: read.taken_out } : {}),
       refusal:

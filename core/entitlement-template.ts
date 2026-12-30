@@ -173,6 +173,8 @@ export type EligibilityRuleRow = {
   /** 1472380d — HR took employees out of this version, from a day on (`entitlement_eligibility_exclusion`, migration 11150): it
    *  holds everybody it matches or names without them (core/entitlement-rule-people.ts). Absent when nobody was. */
   takenOut?: boolean;
+  /** 1472380d — the employees of a list that is not stored yet. No stored rule has it. */
+  names?: readonly string[];
 };
 
 /**
@@ -298,51 +300,64 @@ export async function createEntitlementTemplate(
     carry?: TableCarry;
   },
 ): Promise<EntitlementTemplateRow> {
+  const cleaned = cleanNewTable(p);
+  return withTenant(ctx, async (tx) => {
+    // Mutate the dependency graph only outside participating leave-command intervals.
+    // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
+    return createEntitlementTemplateTx(tx, ctx, cleaned);
+  });
+}
+
+type NewTable = Parameters<typeof createEntitlementTemplate>[1];
+
+/** What a new table needs of itself, asked before anything is locked. */
+export function cleanNewTable(p: NewTable): NewTable {
   const name = cleanName(p.name);
   // THE SHARED validator, moved out of core/admin.ts by this item so leave_policy and this table can never
   // disagree about what a legal band table is. It also enforces the 20-band ceiling, which must equal
   // `isWellFormedBands`' — a writer that accepts what the resolver rejects produces no band at all, i.e.
   // a wrong day count with nothing on screen to say so.
   validateServiceBands(p.serviceBands);
-  const postedCarry = p.carry ? validateTableCarry(p.carry) : null;
-  return withTenant(ctx, async (tx) => {
-    // Mutate the dependency graph only outside participating leave-command intervals.
-    // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
-    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
-    // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
-    // give it one, or a rule or a default for one; ending and deleting stay allowed.
-    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
-    const carry = postedCarry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
-    const [row] = await tx
-      .insert(entitlementTemplate)
-      .values({
-        tenantId: ctx.tenantId,
-        // Placeholder — overwritten with the row's own id immediately below. Drizzle has no
-        // `DEFAULT id` for a second column, and a lineage that is not the first version's id would make
-        // "the original" unfindable.
-        lineageId: sql`gen_random_uuid()`,
-        leaveTypeId: p.leaveTypeId,
-        name,
-        serviceBands: p.serviceBands,
-        ...tableCarryColumns(carry),
-        validFrom: p.validFrom,
-        validTo: null,
-      })
-      .returning();
-    await tx
-      .update(entitlementTemplate)
-      .set({ lineageId: row.id })
-      .where(eq(entitlementTemplate.id, row.id));
-    await appendEvent(tx, {
+  return { ...p, name, carry: p.carry ? validateTableCarry(p.carry) : undefined };
+}
+
+/** The same in the caller's transaction, which holds the configuration lock: a table can be created with its employees
+ *  (1472380d, core/entitlement-table-create.ts). `p` comes from `cleanNewTable`. */
+export async function createEntitlementTemplateTx(tx: Tx, ctx: SessionContext, p: NewTable): Promise<EntitlementTemplateRow> {
+  // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
+  // give it one, or a rule or a default for one; ending and deleting stay allowed.
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
+  const carry = p.carry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
+  const [row] = await tx
+    .insert(entitlementTemplate)
+    .values({
       tenantId: ctx.tenantId,
-      aggregateType: 'entitlement_template',
-      aggregateId: row.id,
-      eventType: 'entitlement-template.created',
-      payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name, validFrom: p.validFrom, carry },
-      actor: actorOf(ctx),
-    });
-    return toTemplateRow({ ...row, lineageId: row.id });
+      // Placeholder — overwritten with the row's own id immediately below. Drizzle has no
+      // `DEFAULT id` for a second column, and a lineage that is not the first version's id would make
+      // "the original" unfindable.
+      lineageId: sql`gen_random_uuid()`,
+      leaveTypeId: p.leaveTypeId,
+      name: p.name,
+      serviceBands: p.serviceBands,
+      ...tableCarryColumns(carry),
+      validFrom: p.validFrom,
+      validTo: null,
+    })
+    .returning();
+  await tx
+    .update(entitlementTemplate)
+    .set({ lineageId: row.id })
+    .where(eq(entitlementTemplate.id, row.id));
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'entitlement_template',
+    aggregateId: row.id,
+    eventType: 'entitlement-template.created',
+    payload: { lineageId: row.id, leaveTypeId: p.leaveTypeId, name: p.name, validFrom: p.validFrom, carry },
+    actor: actorOf(ctx),
   });
+  return toTemplateRow({ ...row, lineageId: row.id });
 }
 
 /**
