@@ -427,6 +427,14 @@ describe('the overtime beside the dates is one question', () => {
       await expect(leaveCreditDates(ctx, { employmentId: e.employmentId, dates })).rejects.toThrow(/valid date/);
   });
 
+  it('a damaged record is not looked for date by date: the question is asked once and none of its dates is read', async () => {
+    const e = await hire();
+    await breakAttendance([WORKED], 'XX001', 'invalid page in block 0');
+    const asked = await observeStatements(() => leaveCreditDates(ctx, { employmentId: e.employmentId, dates: [WORKED, NO_RECORDS, OFF_DAY] }));
+    expect(asked.result).toEqual([WORKED, NO_RECORDS, OFF_DAY].map((workedDate) => ({ workedDate, read: false })));
+    expect(asked.statements.filter((s) => /left join attendance day/.test(s.sql))).toHaveLength(1);
+  });
+
   it('a slow attendance table answers "not read" for every date, and the page goes on', async () => {
     const e = await hire();
     await breakAttendance([WORKED], '57014', 'canceling statement due to statement timeout');

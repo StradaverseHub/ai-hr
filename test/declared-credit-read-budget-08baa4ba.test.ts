@@ -24,7 +24,7 @@ import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-
 import { observeStatements } from './helpers/statement-observer';
 
 /** The largest (transactions, statements) allowed over every administrator. */
-const BUDGET = { transactions: 1, statements: 5 };
+const BUDGET = { transactions: 1, statements: 4 };
 const PERSONAS = ['group', 'multi', 'single'] as const;
 const DATES = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 5, 1 + i)).toISOString().slice(0, 10));
 let b: Base;

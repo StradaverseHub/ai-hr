@@ -12,7 +12,7 @@
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../db/client';
 import { isCalendarDate } from '../../lib/calendar-date';
-import { isStorageReadFailure, pgSqlState } from '../../lib/db-error';
+import { isStorageReadFailure } from '../../lib/db-error';
 
 export type OvertimeOnDate = {
   /** The first clock-in and the last clock-out, as the attendance row keeps them. */
@@ -51,36 +51,24 @@ type Question = { employmentId: string; dates: readonly string[] };
  * Every date asked for is answered, in the order asked; null is a date whose attendance could not be READ. A refusal (no
  * permission, a rule) is not that, and is thrown.
  *
- * One statement for all dates. Only when a broken record spoils that statement is each date asked by itself, to find the one it is.
- * The caller's transaction goes on after a failed read.
+ * ONE STATEMENT, whatever the number of dates, and never one a date: when it fails, none of its dates was read. The caller's
+ * transaction goes on after that.
  */
 export async function overtimeOnDatesTx(tx: Tx, ctx: SessionContext, p: Question): Promise<Map<string, OvertimeOnDate | null>> {
   const dates = [...new Set(p.dates)];
   if (dates.length === 0) return new Map();
   if (!dates.every(isCalendarDate)) throw new RangeError('Invalid date list');
-  const all = await attemptTx(tx, ctx, { ...p, dates });
-  if (all.read) return all.read;
-  const unread = new Map<string, OvertimeOnDate | null>(dates.map((date) => [date, null]));
-  if (dates.length === 1 || !/^(22|XX)/.test(all.state)) return unread;
-  for (const date of dates) unread.set(date, (await attemptTx(tx, ctx, { ...p, dates: [date] })).read?.get(date) ?? null);
-  return unread;
-}
-
-/** The read in a savepoint of its own. The driver never releases the one it opens for a nested transaction, and what the caller writes
- *  next must belong to its own transaction (core/toil.ts `attendanceUnreadableTx`), so it is released around it here. */
-async function attemptTx(tx: Tx, ctx: SessionContext, p: Question): Promise<{ read: Map<string, OvertimeOnDate> } | { read: null; state: string }> {
+  // In a savepoint of its own. The driver never releases the one it opens for a nested transaction, and what the caller writes next
+  // must belong to its own transaction (core/toil.ts `attendanceUnreadableTx`), so it is released around it here.
   await tx.execute(sql`savepoint overtime_on_dates`);
-  const answer = await tx
-    .transaction((probe) => readTx(probe, ctx, p))
-    .then(
-      (read) => ({ read }),
-      (error: unknown) => {
-        if (isStorageReadFailure(error)) return { read: null, state: pgSqlState(error) ?? '' };
-        throw error;
-      },
-    );
+  const read = await tx
+    .transaction((probe) => readTx(probe, ctx, { ...p, dates }))
+    .catch((error: unknown) => {
+      if (isStorageReadFailure(error)) return null;
+      throw error;
+    });
   await tx.execute(sql`release savepoint overtime_on_dates`);
-  return answer;
+  return read ?? new Map(dates.map((date) => [date, null]));
 }
 
 async function readTx(tx: Tx, ctx: SessionContext, p: Question): Promise<Map<string, OvertimeOnDate>> {
