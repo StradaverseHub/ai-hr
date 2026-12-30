@@ -20,7 +20,11 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
   if (all?.ok) ticks.add('super_admin');
   const { viewer } = await coreViewsRuntime(tx, ctx);
   if (viewer && can(viewer.roles, 'performance.admin_kpis.download')) ticks.add('kpi_list');
-  if ((await loadAccess(tx, ctx)).admin('f360.read')) ticks.add('f360');
+  const access = await loadAccess(tx, ctx);
+  if (access.admin('f360.read')) ticks.add('f360');
+  if (access.admin('pm.read')) ticks.add('pm_read');
+  if (access.admin('competency.read')) ticks.add('competency_read');
+  if (access.admin('people.read')) ticks.add('people_read');
   if (cycleId && z.uuid().safeParse(cycleId).success) {
     const [admin] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok`);
     const [row] = admin?.ok
