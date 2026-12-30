@@ -9364,3 +9364,5 @@ No live seed, registry update, deployment or provider approval is authorised by
 this source reservation.
 
 `12710_onehr_yearend_dept_review` (journal timestamp `1795495012710`, inside the 12700-12790 hold): two nullable columns on the cycle participant table and one read function for the department review.
+
+`12820_onehr_yearend_leader_reads` and `12830_onehr_yearend_calc_leader_release` (journal timestamps `1795495012820` and `1795495012830`): read policies for leaders on the Year-End tables, and one more column grant for the calculation login. After 12830 runs, the installation DBA runs `deploy/runner-control/yearend-calc-role.sql` again.
