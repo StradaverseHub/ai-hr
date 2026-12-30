@@ -9,7 +9,7 @@ import * as schema from '../db/schema';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {checkIn,checkOut,requestAttendanceCorrection,decideAttendanceCorrection} from '../core/attendance';
 import {saveAttendanceWorkflow,ownAttendanceSubmissionRoute} from '../core/attendance-workflow';
-import {attendanceOnBehalfApprovals} from '../core/attendance-on-behalf';
+import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
 import {sweepAttendanceWorkflowEscalations} from '../core/attendance-workflow-escalation';
 import {attendanceV4EditorLevels,type AttendanceV4WorkflowInput,type AttendanceV4Level} from '../lib/attendance-workflow-v4';
 import {adminCtx,createAppUser,owner,closeAll,migrateTestDb,resetDb,seedBase,type Base} from './harness';
@@ -161,7 +161,7 @@ describe('runtime: sources one by one',()=>{
   const hr=await actor('Fictional acting HR',{role:'hr_admin',roleCompanyId:base.companyId});
   // Source 3 (Z) is not active yet: neither Z's delegate nor HR on Z's behalf may act.
   expect(await slotOf(stand,f.id)).toBeNull();
-  expect((await attendanceOnBehalfApprovals(hr.ctx,f.z.employmentId))?.rows).toEqual([]);
+  expect((await attendanceOnBehalfPending(hr.ctx,{filters:{},open:f.z.employmentId}))?.opened).toBeNull();
   await expect(decideFor(hr,f.z,f.id,0,'0:3')).rejects.toThrow();
   await decideFor(hr,f.x,f.id,0,'0:0');
   await decide(f.boss,f.id,0,'0:2');

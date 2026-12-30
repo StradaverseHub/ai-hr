@@ -18,7 +18,7 @@ import { withTenant, type SessionContext } from '../db/client';
 import {
   adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, DuplicateLeaveApplicationError, getLeaveAttachment,
   InsufficientLeaveBalanceOnSubmitError, LeaveAdvanceNoticeRequiredError, LeaveBackdatingNotAllowedError, LeaveDocumentRequiredError, LeaveDocumentSizeError,
-  LeaveDocumentTypeError, LeaveDurationNotAllowedError, LeaveMinDaysPerApplicationError, LeaveOverrideConsentRequiredError, LeaveResubmissionRefusedError,
+  LeaveDocumentTypeError, LeaveDurationNotAllowedError, LeaveMinDaysPerApplicationError, LeaveResubmissionRefusedError,
   LeaveTypeApplicationTooLongError, LeaveTypeNotOfferedError, requestLeave, type LeaveResubmissionRefusal,
 } from '../core/leave';
 import { leaveOverrideConsentToken } from '../core/leave-override';
@@ -228,10 +228,8 @@ describe('every current rule is checked again, and a refusal leaves nothing', ()
     const original = await rejected();
     await refused(() => resubmit(original, { leaveTypeId: emergency, unpaidConsent: true }), 'type_is_split');
     await setType({ minAdvanceDays: 90, overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] } as never);
-    // The consent of the earlier application is never carried over: the employee is asked again.
-    const before = await counted();
-    await expect(resubmit(original)).rejects.toBeInstanceOf(LeaveOverrideConsentRequiredError);
-    expect(await counted()).toEqual(before);
+    // 559b2b0e: nothing is asked. It is Emergency Leave, which this form cannot send in parts, with or without an old agreement.
+    await refused(() => resubmit(original), 'type_is_split');
     await refused(() => resubmit(original, { overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] }), 'type_is_split');
   });
 });

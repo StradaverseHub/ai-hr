@@ -71,5 +71,6 @@
  "11050_work_email_generator.sql": "test/work-email-generator-11050-timing.test.ts",
  "11060_leave_workflow_order.sql": "test/leave-workflow-order-11060-policy-timing.test.ts",
  "11080_leave_type_schedule.sql": "test/leave-type-schedule-11080-timing.test.ts",
+ "11130_attendance_requests_waiting.sql": "test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts",
  "11150_entitlement_selection_exclusions.sql": "test/entitlement-exclusions-11150-timing.test.ts"
 }

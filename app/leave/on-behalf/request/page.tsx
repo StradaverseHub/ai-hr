@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
 import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
@@ -24,7 +24,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
   if (sp.employee) {
     const subject = await leaveOnBehalfPerson(s, 'request', sp.employee);
     if (!subject) notFound();
-    const types = await listEligibleLeaveTypesFor(s, subject.employmentId);
+    const types = await listEligibleLeaveTypesFor(s, subject.employmentId, await getLocale());
     const options = types.map((lt) => ({
       id: lt.id,
       label: lt.name,
@@ -33,6 +33,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
       applyNotice: (lt.customMessages as Record<string, string> | null)?.applyNotice ?? null,
       borrowsBalance: lt.balanceSourceTypeId != null,
       reasonRule: lt.reasonRule,
+      shortNotice: lt.shortNotice,
     }));
     // f03e1456 — the same form offers the same reason choices as the employee's own (Leave Settings > Leave Reasons):
     // one read, only when the form is shown. Empty until HR adds the first reason, and then the form keeps its typed box.

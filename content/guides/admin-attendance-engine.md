@@ -18,7 +18,7 @@ For a missed or incorrect punch, use the attendance request/correction workflow.
 
 ## Request or approve on behalf
 
-HR administrators, and superiors for people beneath them in their own reporting line, can act for someone else when they hold the matching permission. Open [Request On Behalf](/attendance/on-behalf/request), choose the employee, then file an attendance request or an overtime plan for them; it follows that employee's own approval workflow. Open [Approve On Behalf](/attendance/on-behalf/approve), choose the designated approver and decide the requests waiting at their level; each decision is recorded as made on that approver's behalf. Each screen lists only the people you may act for, and every request and decision is checked again when it is saved.
+HR administrators, and superiors for people beneath them in their own reporting line, can act for someone else when they hold the matching permission. Open [Request On Behalf](/attendance/on-behalf/request), choose the employee, then file an attendance request or an overtime plan for them; it follows that employee's own approval workflow. Open [Approve On Behalf](/attendance/on-behalf/approve) to see every approver with attendance requests waiting, longest wait first; open an approver to see the requests, choose Review to read one, then approve it or reject it with a remark. A request that waits for two approvers is listed under both. Requests waiting for you, or about you, are not on this page. History keeps both names: the assigned approver and you. Each screen lists only the people you may act for, and every request and decision is checked again when it is saved.
 
 ## Import clocking files
 
