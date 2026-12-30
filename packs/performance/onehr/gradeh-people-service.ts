@@ -98,6 +98,8 @@ export const addPersonSchema = z.object({
 
 export async function addGradehPerson(ctx: SessionContext, input: z.input<typeof addPersonSchema>) {
   const p = addPersonSchema.parse(input);
+  const userId = ctx.userId;
+  if (!userId) throw new Error('Sign in to add someone.');
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
     const refused = a.adminRefusal('gradeh.people');
@@ -116,7 +118,7 @@ export async function addGradehPerson(ctx: SessionContext, input: z.input<typeof
     if (why) throw new Error(why);
     const [row] = await tx.insert(T).values({
       tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId: p.employmentId, route: p.route,
-      addedBy: ctx.userId, addedReason: p.reason.trim(),
+      addedBy: userId, addedReason: p.reason.trim(),
     }).onConflictDoNothing().returning({ id: T.id });
     if (!row) throw new Error(`${person.name}'s Grade H row changed just now: open the page again.`);
     await appendEvent(tx, {
