@@ -1,0 +1,25 @@
+/** Production's words for the "Not relevant" control, English only until the control is wired and translated. */
+export const NR_WORDS = {
+  open: 'Not relevant',
+  openTitle: 'This KPI no longer applies this cycle: take it out of their score',
+  heading: 'Not relevant this cycle',
+  intro: (kpi: string, pct: string, who: string) =>
+    `${kpi} (${pct}) stops counting toward ${who}'s Total KPI score. Their figure and remark stay on the record.`,
+  why: 'Why it doesn\'t apply',
+  whyNote: (who: string) => `Required · the HOD and ${who} see it`,
+  words: (n: number, max: number) => `${n} / ${max} words`,
+  where: (pct: string) => `Where its ${pct} goes`,
+  equal: 'Spread equally',
+  equalSub: 'Shared equally over the other KPIs',
+  own: 'I\'ll set them',
+  ownSub: 'You type each weight; they add up to 100%',
+  kpi: 'KPI', now: 'Now', next: 'New', total: 'Total',
+  keeps: 'Keeps its weight (set for the unit)',
+  newWeight: (kpi: string) => `New weight for ${kpi}`,
+  cancel: 'Cancel',
+  confirm: 'Set as not relevant',
+  checkFailed: 'Couldn\'t check the weights. Please try again.',
+  putBack: 'Put it back',
+  putBackMessage: (kpi: string, was: string) => `${kpi} will count again at ${was}, and the weights it moved go back to what they were.`,
+  putBackFailed: 'Couldn\'t put it back. Please try again.',
+} as const;
