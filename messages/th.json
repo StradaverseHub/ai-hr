@@ -33802,6 +33802,26 @@
     "protectedOutline": {
       "title": "โครงร่างต้นฉบับที่ AI เรียงลำดับ",
       "help": "AI เลือกเฉพาะลำดับการอ่าน เนื้อหายังคงเป็นข้อเท็จจริงและข้อความเดิม ไม่สร้างคะแนน การตัดสินใจ หรือความหมายใหม่"
+    },
+    "latePass": {
+      "person": "Person",
+      "pick": "Pick a person",
+      "open": "Open",
+      "giveTitle": "Give a late pass",
+      "reopenTitle": "Reopen",
+      "part": "Part",
+      "until": "Until",
+      "managerUntil": "Line manager until (if needed)",
+      "reason": "Reason",
+      "days": "Days (1 to 14, once the step has closed)",
+      "give": "Give pass",
+      "reopen": "Reopen",
+      "end": "End pass",
+      "giveConfirm": "Give {name} a late pass for {parts}, until {until}?",
+      "reopenConfirm": "Reopen {name}'s {part}?",
+      "endConfirm": "End the late pass for {name}'s {part}?",
+      "openList": "Open late passes",
+      "none": "No late passes are open."
     }
   },
   "performanceCore": {
@@ -41116,7 +41136,8 @@
       "run": "Run",
       "settings": "Settings",
       "schedule": "Schedule",
-      "reports": "Reports"
+      "reports": "Reports",
+      "latePasses": "Late passes"
     },
     "pages": {
       "calendar": "Calendar",
@@ -41141,7 +41162,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "latePasses": "Late passes"
     },
     "state": {
       "on": "On for {cycle}",

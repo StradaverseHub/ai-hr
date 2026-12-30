@@ -14,13 +14,13 @@ export type ReopenPart = 'pm_results' | 'pm_approve' | 'tc_self' | 'tc_approve' 
 export type LatePart = ReopenPart | 'pm_hod' | 'pm_buceo' | 'tb_bgceo' | 'gradeh_lm' | 'gradeh_hod_pot' | 'gradeh_hod_perf' | 'gradeh_buceo';
 export type OpeningResult = { ok: true; ids: string[] } | { ok: false; refusal: string };
 
-const PART_NAME: Record<LatePart, string> = {
+export const PART_NAME: Record<LatePart, string> = {
   pm_results: 'KPI results', pm_approve: 'KPI review', tc_self: 'competency self-assessment', tc_approve: 'competency review',
   f360: '360 feedback', idp_self: 'career plan', idp_review: 'career plan review', pm_hod: 'department review', pm_buceo: 'calibration',
   tb_bgceo: 'Talent Box', gradeh_lm: 'Grade H rating', gradeh_hod_pot: 'Grade H potential', gradeh_hod_perf: 'Grade H performance',
   gradeh_buceo: 'Grade H calibration',
 };
-const REOPEN_TICK: Record<ReopenPart, AdminItem> = {
+export const REOPEN_TICK: Record<ReopenPart, AdminItem> = {
   pm_results: 'pm.reopen', pm_approve: 'pm.reopen', tc_self: 'competency.reopen', tc_approve: 'competency.reopen',
   f360: 'f360.reopen', idp_self: 'idp.reopen', idp_review: 'idp.reopen',
 };
