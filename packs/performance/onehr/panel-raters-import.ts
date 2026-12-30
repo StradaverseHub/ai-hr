@@ -6,19 +6,12 @@
  */
 import { sql } from 'drizzle-orm';
 import { assertModuleEnabled } from '../../../core/entitlements';
-import type { Tx } from '../../../db/client';
 import { loadAssessmentAdminCycleTx, auditAssessmentAdminTx } from './admin-context';
 import { ImportRefusal, registerImport, type Classified, type PlannedWrite, type RowError, type SpecRun } from './imports-model';
-import { effectiveAssessorCap } from './midyear-panel-model';
 import { population, state } from './panel-admin-service';
 import { panelRelationshipOf, type PanelRelationship } from './panel-build-model';
+import { panelRulesTx, raterLoadsTx } from './panel-rules';
 import { assignOnehrPanelTx } from './service';
-
-/**
- * Port for the super admin's rater cap (null: No maximum). ai-hr stores no such setting yet, so this is OneHR's answer
- * with nothing set; read the setting here once it exists.
- */
-const raterCap = async (_tx: Tx, _cycleId: string): Promise<number | null> => effectiveAssessorCap({}, null);
 
 const TARGET = 'onehr_panel';
 const SHOWN = 200;
@@ -31,13 +24,15 @@ interface Pair { row: number; subject: string; assessor: string; relationship: P
 type People = Awaited<ReturnType<typeof population>>;
 type Panels = Awaited<ReturnType<typeof state>>;
 interface Data {
-  cycleId: string; cycle: string; size: number; cap: number | null;
+  cycleId: string; cycle: string; size: number | null; cap: number | null;
+  /** People already rated over the whole cycle, by person: the panels in view are only part of it. */
+  loads: ReadonlyMap<string, number>;
   people: People; current: Panels; pairs: Pair[];
 }
 interface Planned extends Classified { all: string[][] }
 interface Add { reviewId: string; revision: number; subject: string; employmentId: string; relationship: PanelRelationship }
 
-async function openCycle({ tx, session }: SpecRun): Promise<{ id: string; name: string; size: number }> {
+async function openCycle({ tx, session }: SpecRun): Promise<{ id: string; name: string }> {
   assertModuleEnabled(session, 'performance');
   const open = [...await tx.execute<{ id: string; name: string }>(sql`SELECT c.id, c.name FROM public.review_cycle c
     JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id
@@ -46,8 +41,8 @@ async function openCycle({ tx, session }: SpecRun): Promise<{ id: string; name: 
   if (open.length !== 1) {
     throw new ImportRefusal(open.length ? 'More than one cycle with 360 is open: the import needs exactly one.' : 'There is no open cycle with 360.');
   }
-  const { policy } = await loadAssessmentAdminCycleTx(tx, open[0]!.id);
-  return { ...open[0]!, size: policy.panelTarget };
+  await loadAssessmentAdminCycleTx(tx, open[0]!.id);
+  return open[0]!;
 }
 
 function plan(data: Data): { adds: (Add & { pair: Pair })[]; rows: { pair: Pair; why: string; kind: 'cap' | 'unknown' | 'there' | 'other' }[]; fresh: number; topped: number } {
@@ -64,10 +59,9 @@ function plan(data: Data): { adds: (Add & { pair: Pair })[]; rows: { pair: Pair;
   };
   const reviews = new Map(current.reviews.map((r) => [r.employmentId, r]));
   const panels = new Map<string, Panels['panels']>();
-  const load = new Map<string, number>();
+  const load = new Map(data.loads);
   for (const p of current.panels) {
     panels.set(p.reviewId, [...(panels.get(p.reviewId) ?? []), p]);
-    if (!p.archivedAt) load.set(personOf(p.employmentId), (load.get(personOf(p.employmentId)) ?? 0) + 1);
   }
   const adds: (Add & { pair: Pair })[] = [];
   const rows: ReturnType<typeof plan>['rows'] = [];
@@ -114,9 +108,10 @@ function plan(data: Data): { adds: (Add & { pair: Pair })[]; rows: { pair: Pair;
     if (pair.relationship === 'direct_report' && assessor.managerId !== subject.id) { note('other', 'Not their direct report.'); continue; }
     const letter = !/^\d+$/.test(review.grade);
     if (letter && pair.relationship !== 'line_manager') { note('other', 'A letter grade is rated by the line manager only.'); continue; }
-    if (active.length + mine.length >= (letter ? 1 : size)) { note('other', 'The panel is full.'); continue; }
+    const limit = letter ? 1 : size;
+    if (limit !== null && active.length + mine.length >= limit) { note('other', 'The panel is full.'); continue; }
     const rates = load.get(assessor.personId) ?? 0;
-    if (cap !== null && rates >= cap) { note('cap', `Already rates ${rates}, the most allowed.`); continue; }
+    if (cap !== null && rates >= cap) { note('cap', `${assessor.name} (${assessor.code}) already rates ${rates}, the most allowed.`); continue; }
     load.set(assessor.personId, rates + 1);
     const add = { reviewId: review.id, revision: review.revision, subject: pair.subject, employmentId: assessor.id, relationship: pair.relationship, pair };
     planned.set(review.id, [...mine, add]);
@@ -166,9 +161,12 @@ registerImport<Data>({
     }
     const people = await population(run.tx, cycle.id);
     const current = await state(run.tx, cycle.id);
+    const { size, cap } = await panelRulesTx(run.tx, cycle.id);
+    const rates = await raterLoadsTx(run.tx, { cycleId: cycle.id, employmentIds: people.map((p) => p.id), hold: false });
+    const loads = new Map(people.map((p) => [p.personId, rates.get(p.id)?.rates ?? 0]));
     return {
       errors, rows: rows.length, valid: pairs.length + repeats, look: {},
-      data: { cycleId: cycle.id, cycle: cycle.name, size: cycle.size, cap: await raterCap(run.tx, cycle.id), people, current, pairs },
+      data: { cycleId: cycle.id, cycle: cycle.name, size, cap, loads, people, current, pairs },
     };
   },
 
@@ -222,6 +220,8 @@ registerImport<Data>({
     const cycleId = adds[0]!.cycleId;
     // Read again in the same transaction, the cycle and reviews already locked by the load.
     const { panels } = await state(tx, cycleId);
+    // Every rater locked at once, in one order; each panel's writer then asks the cap itself.
+    await raterLoadsTx(tx, { cycleId, employmentIds: adds.map((a) => a.employmentId), hold: true });
     const byReview = new Map<string, typeof adds>();
     for (const a of adds) byReview.set(a.reviewId, [...(byReview.get(a.reviewId) ?? []), a]);
     for (const [reviewId, mine] of byReview) {

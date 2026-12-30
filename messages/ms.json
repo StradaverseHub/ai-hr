@@ -32579,6 +32579,7 @@
     },
     "cycleArchived": "Kitaran ulasan ini telah diarkibkan.",
     "panelAdmin": {
+      "atCap": "Sudah mencapai bilangan maksimum orang yang dinilai: {names}",
       "title": "Panel penilai 360",
       "help": "Bina atau import panel penilai bagi kitaran ini. Semak perubahan sebelum menggunakannya.",
       "build": "Bina panel",
@@ -32975,6 +32976,24 @@
       "preview": "Semak matlamat asal yang dipilih dan perkataan anda sebelum menyimpannya dalam pelan peribadi.",
       "keepAspiration": "Simpan aspirasi jangka panjang",
       "keep": "Simpan draf pilihan"
+    },
+    "panelRules": {
+      "title": "Peraturan panel",
+      "help": "Bilangan orang dalam panel 360 dan bilangan orang yang boleh dinilai oleh seorang penilai dalam satu kitaran. Penilai sedia ada tidak dikeluarkan.",
+      "readonly": "Hanya pentadbir utama boleh mengubah peraturan ini.",
+      "defaultTitle": "Lalai untuk setiap kitaran",
+      "cycleTitle": "Kitaran ini",
+      "size": "Orang dalam satu panel",
+      "cap": "Bilangan maksimum orang yang dinilai oleh seorang",
+      "none": "Tiada maksimum",
+      "save": "Simpan",
+      "defaultConfirm": "Simpan peraturan panel lalai? Setiap kitaran terbuka tanpa peraturan sendiri akan mengikutinya.",
+      "cycleConfirm": "Simpan peraturan panel ini untuk kitaran ini sahaja?",
+      "own": "Kitaran ini mempunyai peraturan sendiri.",
+      "follows": "Kitaran ini mengikut lalai.",
+      "closed": "Kitaran ini telah diarkibkan, jadi peraturannya hanya boleh dibaca.",
+      "follow": "Ikut lalai",
+      "followConfirm": "Peraturan kitaran ini dikosongkan dan ia mengikut lalai."
     },
     "frameworkAdmin": {
       "title": "Rangka kerja kepimpinan",

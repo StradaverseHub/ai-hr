@@ -32579,6 +32579,7 @@
     },
     "cycleArchived": "This review cycle is archived.",
     "panelAdmin": {
+      "atCap": "At the most people one person rates: {names}",
       "title": "360 assessor panels",
       "help": "Build or import assessor panels for this cycle. Review the changes before applying them.",
       "build": "Build panels",
@@ -32975,6 +32976,24 @@
       "preview": "Review the selected native goals and your own words before keeping them in your private plan.",
       "keepAspiration": "Keep longer-term aspiration",
       "keep": "Keep selected draft"
+    },
+    "panelRules": {
+      "title": "Panel rules",
+      "help": "How many people sit on a 360 panel, and how many people one person may rate in a cycle. Nobody already on a panel is removed.",
+      "readonly": "Only the super admin changes these rules.",
+      "defaultTitle": "Default for every cycle",
+      "cycleTitle": "This cycle",
+      "size": "People on a panel",
+      "cap": "Most people one person rates",
+      "none": "No maximum",
+      "save": "Save",
+      "defaultConfirm": "Save the default panel rules? Every open cycle without its own rules follows them.",
+      "cycleConfirm": "Save these panel rules for this cycle only?",
+      "own": "This cycle has its own rules.",
+      "follows": "This cycle follows the default.",
+      "closed": "This cycle is archived, so its rules are read-only.",
+      "follow": "Follow the default",
+      "followConfirm": "This cycle's own rules are cleared and it follows the default."
     },
     "frameworkAdmin": {
       "title": "Leadership framework",
