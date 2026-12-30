@@ -36,7 +36,8 @@ const CARD = { 1280: 930, 390: 358 } as const;
 const id = (n: number) => `0b1c2d3e-4f50-4a6b-8c7d-${String(n).padStart(12, '0')}`;
 const FULL = { from: '2026-11-28', to: '2027-12-30', company: [id(1), id(2)], department: [id(11), id(12)], type: [id(21), id(22)], q: 'FIC-103', appliedFrom: '2026-11-28', approver: 'role:hr_admin' };
 
-const head = (locale: Locale, card: number, asked: Parameters<typeof parseApplicationStatusQuery>[0]) => {
+type Asked = Parameters<typeof parseApplicationStatusQuery>[0];
+const head = (locale: Locale, card: number, asked: Asked) => {
   const catalogue = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as unknown as typeof en;
   return (
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={catalogue as never}>
@@ -58,14 +59,14 @@ const head = (locale: Locale, card: number, asked: Parameters<typeof parseApplic
     </NextIntlClientProvider>
   );
 };
-async function mount(window_: keyof typeof CARD, locale: Locale, look: (typeof LOOKS)[number], asked = {}) {
+async function mount(window_: keyof typeof CARD, locale: Locale, look: (typeof LOOKS)[number], asked: Asked = {}) {
   await page.viewport(window_, 900);
   document.documentElement.setAttribute('data-ui-theme', look);
   document.documentElement.lang = locale;
   document.body.style.margin = '0';
   const drawn = render(head(locale, CARD[window_], asked));
   await document.fonts.ready;
-  return { again: (more: object) => drawn.rerender(head(locale, CARD[window_], more)) };
+  return { again: (more: Asked) => drawn.rerender(head(locale, CARD[window_], more)) };
 }
 const box = (testid: string) => screen.getByTestId(testid).getBoundingClientRect();
 const frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
