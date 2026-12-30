@@ -415,6 +415,7 @@ export const onehrYeSplitYear = pgTable('onehr_ye_split_year', {
 // Loader step 4 (migration 12020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.
 
 export const onehrYeCalibSession = pgTable('onehr_ye_calib_session', {
+  businessGroup: text('business_group').notNull().default(''),
   tenantId: tenantId(),
   axis: text('axis').notNull(),
   id: integer('id').generatedByDefaultAsIdentity(),
@@ -623,4 +624,20 @@ export const onehrYeCurvePass = pgTable('onehr_ye_curve_pass', {
   endedBy: integer('ended_by'),
   usedBuceoAt: text('used_buceo_at'),
   usedBgceoAt: text('used_bgceo_at'),
+});
+
+export const onehrYeTboxPerson = pgTable('onehr_ye_tbox_person', {
+  tenantId: tenantId(),
+  userId: integer('user_id').notNull(),
+  addedBy: integer('added_by'),
+  addedAt: text('added_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const onehrYeTboxSaved = pgTable('onehr_ye_tbox_saved', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  scopeKey: text('scope_key').notNull(),
+  axis: text('axis').notNull(),
+  savedBy: integer('saved_by'),
+  savedAt: text('saved_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });

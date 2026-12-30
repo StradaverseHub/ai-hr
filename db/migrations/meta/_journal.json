@@ -9397,62 +9397,6 @@
       "breakpoints": true
     },
     {
-      "idx": 14410,
-      "version": "7",
-      "when": 1795495011010,
-      "tag": "11010_onehr_yearend_release",
-      "breakpoints": true
-    },
-    {
-      "idx": 14420,
-      "version": "7",
-      "when": 1795495011020,
-      "tag": "11020_onehr_yearend_inputs",
-      "breakpoints": true
-    },
-    {
-      "idx": 14430,
-      "version": "7",
-      "when": 1795495011030,
-      "tag": "11030_onehr_yearend_repin_queue",
-      "breakpoints": true
-    },
-    {
-      "idx": 14440,
-      "version": "7",
-      "when": 1795495011040,
-      "tag": "11040_onehr_yearend_released_talent",
-      "breakpoints": true
-    },
-    {
-      "idx": 14445,
-      "version": "7",
-      "when": 1795495011045,
-      "tag": "11045_onehr_yearend_kpi_approval_guard",
-      "breakpoints": true
-    },
-    {
-      "idx": 14450,
-      "version": "7",
-      "when": 1795495011050,
-      "tag": "11050_onehr_seat_people",
-      "breakpoints": true
-    },
-    {
-      "idx": 14900,
-      "version": "7",
-      "when": 1795495011500,
-      "tag": "11500_onehr_seat_people_module_and_holder",
-      "breakpoints": true
-    },
-    {
-      "idx": 14901,
-      "version": "7",
-      "when": 1795495011501,
-      "tag": "11501_onehr_group_chief_group_read",
-      "breakpoints": true
-    },
-    {
       "idx": 15410,
       "version": "7",
       "when": 1795495012010,
@@ -9758,6 +9702,41 @@
       "version": "7",
       "when": 1795495012760,
       "tag": "12760_onehr_yearend_pbt_achievement",
+      "breakpoints": true
+    },
+    {
+      "idx": 16170,
+      "version": "7",
+      "when": 1795495012770,
+      "tag": "12770_onehr_yearend_cycle_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 16180,
+      "version": "7",
+      "when": 1795495012780,
+      "tag": "12780_onehr_yearend_tbox_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 16185,
+      "version": "7",
+      "when": 1795495012785,
+      "tag": "12785_onehr_yearend_tbox_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 16190,
+      "version": "7",
+      "when": 1795495012790,
+      "tag": "12790_onehr_yearend_unit_lock_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 16191,
+      "version": "7",
+      "when": 1795495012791,
+      "tag": "12791_onehr_yearend_tbox_round2_writes",
       "breakpoints": true
     },
     {
