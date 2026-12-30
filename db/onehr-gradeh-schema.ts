@@ -86,6 +86,12 @@ export const onehrGradehLpAnswer = pgTable('onehr_gradeh_lp_answer', {
   answer: text('answer').$type<'yes' | 'not_yet'>().notNull(),
 });
 
+export const onehrGradehHeld = pgTable('onehr_gradeh_held', {
+  ...person(),
+  heldAt: at('held_at').notNull().defaultNow(),
+  heldBy: uuid('held_by').notNull(),
+});
+
 export const onehrFormText = pgTable('onehr_form_text', {
   tenantId: uuid('tenant_id').notNull(),
   form: text('form').notNull(),

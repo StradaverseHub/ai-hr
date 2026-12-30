@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import {
-  onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
+  onehrGradehHeld as H, onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
   onehrGradehRating as RT, onehrGradehRecord as R, onehrGradehSetting as S,
 } from '../../../db/onehr-gradeh-schema';
 import { onehrCycle, reviewCycle } from '../../../db/schema';
@@ -51,7 +51,8 @@ function mine(tx: Tx, cycleId: string, me: string, employmentId?: string) {
   return tx.select({ employmentId: P.employmentId, route: P.route }).from(P).where(and(
     eq(P.cycleId, cycleId), employmentId ? eq(P.employmentId, employmentId) : undefined,
     sql`app.onehr_gradeh_appraises(${P.employmentId}, ${P.appraiserEmploymentId})`,
-    sql`${P.employmentId} <> ${me}::uuid`));
+    sql`${P.employmentId} <> ${me}::uuid`,
+    sql`NOT EXISTS (SELECT 1 FROM ${H} WHERE ${H.cycleId} = ${P.cycleId} AND ${H.employmentId} = ${P.employmentId})`));
 }
 
 async function drafts(tx: Tx, cycleId: string, rows: ReadonlyArray<{ employmentId: string; route: 'A' | 'B' }>): Promise<Map<string, Draft>> {
