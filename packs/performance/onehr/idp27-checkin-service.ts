@@ -10,6 +10,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAccess } from './access-store';
 import { isSelf, loadCycle } from './review-access';
 import { idp27QuarterDates, ownPlanCountsInstead, idp27PageOn } from './idp27-checkin-gates';
+import { queueIdp27Card } from './idp27-mail-service';
 import {
   CheckinRefused, NOTHING_RUNS, NO_CHECKIN, NO_PLAN, STALE_CHECKIN, askedItems, cleanCheckin, dayFull, isIn,
   quarterWindows, type Answer, type CheckinItem, type CheckinStatus, type Quarter, type QuarterWindow,
@@ -174,6 +175,7 @@ export async function writeIdp27Checkin(
       subjectEmploymentId: plan.employmentId,
       payload: { cycleId: plan.cycleId, employmentId: plan.employmentId, quarter: w.q, revision: next },
     });
+    if (submit) await queueIdp27Card(tx, plan.cycleId, w.q);
     return { revision: next };
   });
 }

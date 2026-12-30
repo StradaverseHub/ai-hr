@@ -10095,6 +10095,13 @@
       "when": 1795497017900,
       "tag": "18601_onehr_idp27_module_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 21500,
+      "version": "7",
+      "when": 1795498017900,
+      "tag": "18602_onehr_idp27_checkin_card",
+      "breakpoints": true
     }
   ]
 }

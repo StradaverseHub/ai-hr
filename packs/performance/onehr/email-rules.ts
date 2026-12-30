@@ -31,7 +31,7 @@ export const EMAIL_TIMING: Record<string, EmailTiming> = {
   idp27_ck_open: at('When the check-in opens', true, true),
   idp27_ck_remind7: at('7 days before the check-in closes', true, true),
   idp27_ck_due: at('On the closing day', true, true),
-  idp27_ck_card: at('When the card is ready', false),
+  idp27_ck_card: at('When the card is ready', false, true),
   idp27_ck_missed: at('After the check-in closes', true, true),
 };
 

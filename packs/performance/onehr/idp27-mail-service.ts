@@ -11,7 +11,7 @@ import { emailWaves } from './email-schedule';
 import { idp27QuarterDates } from './idp27-checkin-gates';
 import { QUARTERS, type Quarter } from './idp27-checkin-model';
 import {
-  IDP27_DAY_KINDS, drafts, datedQuarter, firesOn, population, stillInTime, type Idp27DayKind, type MailDraft, type MailFacts,
+  IDP27_DAY_KINDS, drafts, datedQuarter, firesOn, population, stillInTime, type Idp27DayKind, type MailDraft, type MailFacts, cardVals, type CardFacts,
 } from './idp27-mail-model';
 
 const MODULE_OFF = 'the IDP module was switched off before its wave came';
@@ -29,7 +29,7 @@ function link(kind: string): string | undefined {
   return base ? `${base}${kind === 'idp27_ck_missed' ? '/performance/team' : '/performance'}` : undefined;
 }
 
-function compose(draft: MailDraft, words: Readonly<Record<string, string>>): { subject: string; bodyHtml: string } {
+function compose(draft: Pick<MailDraft, 'vals' | 'names'> & { kind: string }, words: Readonly<Record<string, string>>): { subject: string; bodyHtml: string } {
   const entry = catalogueEntry(draft.kind);
   const p = (html: string, style: string) => `<p class="oh-t" style="margin:0 0 14px;${style}">${html}</p>`;
   const plain = "font:15px/1.6 Arial,Helvetica,sans-serif;color:#3a4060";
@@ -102,8 +102,43 @@ export async function idp27MailSweep(tx: Tx, tenantId: string, actorId: string, 
 }
 
 /** A queued check-in email worked out again just before it goes. False: it was dropped. */
+const cardMail = (vals: Record<string, string>, words: Readonly<Record<string, string>> | null) =>
+  compose({ kind: 'idp27_ck_card', vals, names: [] }, { ...catalogueEntry('idp27_ck_card').defaults, ...words });
+
+/** The submitted email, queued in the submit's own transaction: a failed submit queues nothing, and a failed email
+ *  never undoes the submit. */
+export async function queueIdp27Card(tx: Tx, cycleId: string, q: Quarter): Promise<void> {
+  try {
+    await tx.transaction(async (sp) => {
+      const [row] = [...await sp.execute<{ facts: CardFacts | null }>(
+        sql`select app.onehr_idp27_card_facts(${cycleId}::uuid, ${q}::int) as facts`)];
+      const facts = row?.facts;
+      if (!facts?.people?.mailable) return;
+      const mail = cardMail(cardVals(facts, q, todayInKualaLumpur(new Date())), facts.words);
+      await sp.execute(sql`select app.onehr_idp27_card_queue(${cycleId}::uuid, ${q}::int, ${mail.subject}, ${mail.bodyHtml})`);
+    });
+  } catch (error) {
+    console.error('onehr check-in email not queued', error instanceof Error ? error.name : 'unknown');
+  }
+}
+
+/** A queued submitted email keeps its words: it is dropped if the person can no longer be mailed, and loses the copy
+ *  if that line manager is no longer theirs or can no longer be mailed. */
+async function recheckCard(tx: Tx, tenantId: string, id: string, detail: unknown) {
+  const [row] = [...await tx.execute<{ subject: string; bodyHtml: string; cc: string | null; people: CardFacts['people'] }>(sql`
+    SELECT subject, body_html AS "bodyHtml", cc_user_id AS cc,
+      app.onehr_idp27_card_people(${(detail as { employmentId: string }).employmentId}::uuid) AS people
+    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND id = ${id}`)];
+  if (!row?.people?.mailable) return null;
+  if (row.cc && !(row.people.manager?.mailable && row.people.manager.userId === row.cc)) {
+    await tx.execute(sql`UPDATE public.onehr_email_queue SET cc_user_id = NULL WHERE tenant_id = ${tenantId} AND id = ${id}`);
+  }
+  return { subject: row.subject, bodyHtml: row.bodyHtml };
+}
+
 export async function recheckIdp27Mail(tx: Tx, tenantId: string, id: string, now: Date): Promise<boolean> {
   return recheckQueued(tx, tenantId, id, async (kind, userId, detail) => {
+    if (kind === 'idp27_ck_card') return recheckCard(tx, tenantId, id, detail);
     const { cycleId, q } = detail as { cycleId: string; q: Quarter };
     const today = todayInKualaLumpur(now);
     const facts = await readFacts(tx);

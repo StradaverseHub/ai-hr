@@ -3,7 +3,7 @@
  * `app.onehr_idp27_mail_facts()`, and nothing here holds a plan's words.
  */
 import { automaticUserRole, USER_ROLE_DEFAULTS, userRoleAllows, type UserRoleModule } from './access-user-role';
-import { askedItems, day, quarterWindows, type Quarter, type QuarterDates } from './idp27-checkin-model';
+import { askedItems, day, quarterWindows, type Quarter, type QuarterDates, STATUS_LABEL } from './idp27-checkin-model';
 
 export const IDP27_DAY_KINDS = ['idp27_ck_open', 'idp27_ck_remind7', 'idp27_ck_due', 'idp27_ck_missed'] as const;
 export type Idp27DayKind = (typeof IDP27_DAY_KINDS)[number];
@@ -117,4 +117,28 @@ export function drafts(kind: Idp27DayKind, people: readonly MailPlan[], dates: r
       },
     };
   });
+}
+
+export type CardFacts = {
+  employmentId: string; words: Record<string, string> | null; cycle: string; year: number;
+  counts: Partial<Record<'behind' | 'in_progress' | 'done', number>>;
+  people: { userId: string | null; name: string; mailable: boolean;
+    manager: { userId: string | null; name: string; mailable: boolean } | null } | null;
+};
+
+/** The words filled into the submitted email: counts only, never a remark. */
+export function cardVals(facts: CardFacts, q: number, today: string): Record<string, string> {
+  const { name, manager } = facts.people!;
+  const counts = (['done', 'in_progress', 'behind'] as const).map((s) => [STATUS_LABEL[s], facts.counts[s] ?? 0] as const);
+  const total = counts.reduce((sum, [, n]) => sum + n, 0);
+  const copied = manager?.mailable === true;
+  return {
+    person_first: firstName(name), person: name, display_name: name, quarter: `Q${q}`, year: String(facts.year),
+    submitted: emailDay(today), count: String(total), cycle: facts.cycle,
+    summary: [`${total} item${total === 1 ? '' : 's'}`, ...counts.filter(([, n]) => n).map(([l, n]) => `${n} ${l}`)].join(', '),
+    manager: manager?.name ?? '', manager_first: firstName(manager?.name ?? ''),
+    manager_line: copied ? `${manager!.name}, your line manager, has a copy and can add feedback.`
+      : 'Your line manager can add feedback.',
+    copy_to: copied ? `Copy to ${manager!.name}. ` : '',
+  };
 }
