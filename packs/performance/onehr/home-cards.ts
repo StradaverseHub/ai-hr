@@ -27,7 +27,7 @@ import { pmBands, type PMBand, type Policy, type WindowCell } from './model';
 import { assessmentWorkWindowOpen, reviewWorkspaceParts, type ReviewWorkPart } from './workspace-model';
 import { getOnehrReview, pendingOnehrFeedbackTaskMetadata } from './service';
 import { pendingPerformanceTasks, pendingPerformanceTasksFromStatement } from './tasks';
-import { stepDates, type HomePartDates } from './cycle-window-model';
+import { partTimes, stepDates, type HomePartDates } from './cycle-window-model';
 
 export { stepDates };
 export type { HomePartDates };
@@ -248,8 +248,8 @@ export function deriveHomeBlock(input: {
     }
   }
   if (!next) {
-    const opens = parts.filter((p) => p.state !== 'done').map((p) => policy.windows[p.cell]?.opensAt)
-      .filter((at): at is string => !!at && Date.parse(at) > now.getTime()).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    const opens = parts.filter((p) => p.state !== 'done').map((p) => partTimes(policy, p.cell, now)).filter((d) => d.state === 'before').map((d) => d.opensAt)
+      .filter((at): at is string => !!at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     next = { kind: 'none', nextDate: opens ? { kind: 'opens', on: klDate(opens) } : own.periodEnd >= todayInKualaLumpur(now) ? { kind: 'closes', on: own.periodEnd } : null };
   }
 

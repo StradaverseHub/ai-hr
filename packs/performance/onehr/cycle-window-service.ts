@@ -35,7 +35,7 @@ export async function partWindows(tx: Tx, session: SessionContext, cycleId: stri
     if (id === null) return NOBODY;
     const answer = partWindow(policy, part, now, openings.get(id, part, subjectEmploymentId));
     // A cycle that is not running is read-only, whatever its dates say.
-    return running ? answer : { ...answer, state: answer.state === 'not_dated' ? 'not_dated' : 'closed', canAct: false };
+    return running ? answer : { ...answer, state: 'closed', canAct: false };
   };
 }
 

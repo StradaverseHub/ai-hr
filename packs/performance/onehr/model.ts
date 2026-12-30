@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partState } from './access-rules';
 import type { AnonymousFeedbackReport } from './feedback-report';
 import { scaleError } from './kpi-scale';
 import { pctMechanismBBase, pctMechanismBExcellence, ratingMechanismA } from './source-scorers';
@@ -83,8 +84,7 @@ export function defaultPolicy(framework: Policy['framework']):Policy {
 }
 export function ratedPerformance(policy:Pick<Policy,'modules'|'kind'>):boolean {return policy.modules.pm&&policy.kind!=='quarterly';}
 export function assertWindow(policy:Pick<Policy,'windows'>,cell:WindowCell,now=new Date()):void {
-  const w=policy.windows[cell]; if(w?.opensAt&&now.getTime()<Date.parse(w.opensAt))throw Error('This step has not opened yet.');
-  if(w?.closesAt&&now.getTime()>=Date.parse(w.closesAt))throw Error('This step is closed.');
+  const w=policy.windows[cell],{refusal}=partState({opensAt:w?.opensAt??null,closesAt:w?.closesAt??null},now);if(refusal)throw Error(refusal);
 }
 export function frameworkFor(policy:Policy,grade:string):Statement[] {
   const g=grade.replace(/^JG\s*/i,'').trim();const n=/^\d+$/.test(g)?Number(g):null;

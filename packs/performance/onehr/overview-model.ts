@@ -1,3 +1,4 @@
+import {partTimes} from './cycle-window-model';
 import type {Policy,WindowCell} from './model';
 import type {ProgressModule} from './progress-model';
 export const overviewModules=['pm','f360','competency','calibration','idp'] as const;
@@ -13,10 +14,10 @@ export type OverviewCell={total:number;done:number;pct:number|null;state:'not_op
 export function buildAssessmentOverview(policy:Policy,cycleId:string,groups:OverviewCounts[],now=new Date()){
  const modules=overviewModules.filter(k=>overviewModuleOn(policy,k));
  const cell=(k:OverviewModule,total:number,done:number,group?:OverviewCounts):OverviewCell=>{
-  const w=policy.windows[policy.kind==='quarterly'&&k==='pm'?'pm_results':overviewWindows[k]],state=w?.opensAt&&now.getTime()<Date.parse(w.opensAt)?'not_open':w?.closesAt&&now.getTime()>=Date.parse(w.closesAt)?'closed':'open';
+  const w=partTimes(policy,overviewWindows[k],now),state=w.state==='before'?'not_open' as const:w.state;
   const query=new URLSearchParams({progressModule:overviewProgressModule[k],progressKind:k==='f360'?'assessors':'assessments'});
   if(group?.businessGroup)query.set('progressGroup',group.businessGroup);else if(group?.company)query.set('progressCompany',group.company);
-  return {total,done,pct:state==='not_open'&&!done||!total?null:Math.floor(done*100/total),state,opens:state==='not_open'?w?.opensAt??null:null,href:group&&total&&(state!=='not_open'||done>0)?'/performance/'+cycleId+'?'+query+'#progress':null};
+  return {total,done,pct:state==='not_open'&&!done||!total?null:Math.floor(done*100/total),state,opens:state==='not_open'?w.opensAt:null,href:group&&total&&(state!=='not_open'||done>0)?'/performance/'+cycleId+'?'+query+'#progress':null};
  };
  const rows=[...groups].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id)).map(g=>({...g,cells:Object.fromEntries(modules.map(k=>[k,cell(k,g.counts[k].total,g.counts[k].done,g)])) as Record<OverviewModule,OverviewCell>}));
  const totals={people:rows.reduce((n,r)=>n+r.people,0),cells:Object.fromEntries(modules.map(k=>[k,cell(k,rows.reduce((n,r)=>n+r.counts[k].total,0),rows.reduce((n,r)=>n+r.counts[k].done,0))])) as Record<OverviewModule,OverviewCell>};

@@ -11,12 +11,12 @@ export interface PartDates {
 export interface PartState { state: 'before' | 'open' | 'closed'; canAct: boolean; refusal: string | null }
 
 /** Open or locked by date. After the deadline a part is read only, unless this person's part was reopened or they hold a
- * late pass. A part with no dates has not opened. */
+ * late pass. A part with no dates is open for the whole cycle; no closing date means it stays open once it opens. */
 export function partState(p: PartDates, now: Date = new Date()): PartState {
   const t = now.getTime();
   const at = (s: string) => new Date(s).getTime();
-  if (!p.opensAt || !(at(p.opensAt) <= t)) return { state: 'before', canAct: false, refusal: 'This step has not opened yet.' };
-  if (p.closesAt && t < at(p.closesAt)) return { state: 'open', canAct: true, refusal: null };
+  if (p.opensAt && !(at(p.opensAt) <= t)) return { state: 'before', canAct: false, refusal: 'This step has not opened yet.' };
+  if (!p.closesAt || t < at(p.closesAt)) return { state: 'open', canAct: true, refusal: null };
   const extra = p.reopenUntil === null || (p.reopenUntil !== undefined && t < at(p.reopenUntil))
     || (!!p.latePassUntil && t < at(p.latePassUntil));
   return { state: 'closed', canAct: extra, refusal: extra ? null : 'This step is closed.' };
