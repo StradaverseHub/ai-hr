@@ -14919,7 +14919,7 @@
       "generateTitle": "生成假期额度",
       "generateHelp": "在最后一步按下“生成假期额度”之前，不会写入任何内容。",
       "generateButton": "生成假期额度",
-      "generateToast": "假期年度 {year}：已发放 {granted} 条权益记录（每位员工每种假别一条），{skipped} 条已发放，作废 {forfeits} 项。",
+      "generateToast": "假期年度 {year}：{count} 名员工获得了新的假期权益。",
       "generateToastMonth": "按月累积已生成至 {month}。",
       "generateToastAccrualAdded": "已为 {posted} 位员工增加累积年假，共 {days} 天；{upToDate} 位员工已是最新。",
       "generateToastAccrualAddedAny": "已为 {posted} 条假期记录增加累积假期，共 {days} 天；{upToDate} 条假期记录已是最新。",
@@ -15106,7 +15106,8 @@
         "failed": "运行已停止：{reason} 已处理的员工保留其数据。",
         "partial": "{count} 名员工无法处理，保持不变：{reason} 请再次运行以完成。",
         "alreadyRunning": "另一位管理员正在运行此操作。请在其完成后重试。",
-        "failedNothingChanged": "运行已停止：{reason} 未做任何更改。"
+        "failedNothingChanged": "运行已停止：{reason} 未做任何更改。",
+        "otherChoicesRunning": "本次生成没有开始。您先前的生成使用了不同的选择，并且仍在进行。请在其完成后再次生成。"
       },
       "workspaceSearchLabel": "搜索休假类型",
       "workspaceSearchPlaceholder": "按名称或代码搜索",
@@ -15176,7 +15177,10 @@
       "generateRunsResultsNone": "本次生成涉及的每位员工都已获发放或已有额度。",
       "generateRunsResultsNotIncluded": "{count, plural, other {# 名员工}}已选中但未纳入本次生成。",
       "generateRunsResultsTruncated": "仅显示前面的部分行。下载日志查看全部。",
-      "generateRunsResultsNotFound": "找不到该次生成记录。"
+      "generateRunsResultsNotFound": "找不到该次生成记录。",
+      "generateToastNone": "假期年度 {year}：无需发放新的假期权益。",
+      "generateToastReview": "仍有 {count} 名员工需要审核。",
+      "generateToastForfeits": "已记录 {count} 项结转作废。"
     },
     "holidays": {
       "pageTitle": "公共假期",

@@ -14919,7 +14919,7 @@
       "generateTitle": "Generate Entitlement",
       "generateHelp": "Nothing is written until you press Generate Entitlement on the last step.",
       "generateButton": "Generate Entitlement",
-      "generateToast": "Leave year {year}: {granted} entitlement record(s) granted (one per employee per leave type), {skipped} already granted, {forfeits} forfeit(s) posted.",
+      "generateToast": "Leave year {year}: {count, plural, one {# employee} other {# employees}} received new entitlement.",
       "generateToastMonth": "Monthly Accrual was generated until {month}.",
       "generateToastAccrualAdded": "Earned Annual Leave added for {posted} employee(s), {days} day(s) in total; {upToDate} employee(s) already up to date.",
       "generateToastAccrualAddedAny": "Earned leave added for {posted} leave record(s), {days} day(s) in total; {upToDate} leave record(s) already up to date.",
@@ -15106,7 +15106,8 @@
         "failed": "The run stopped: {reason} Employees already processed keep their figures.",
         "partial": "{count} employee(s) could not be processed and were left unchanged: {reason} Run it again to complete them.",
         "alreadyRunning": "Another administrator is already running this. Try again when it has finished.",
-        "failedNothingChanged": "The run stopped: {reason} Nothing was changed."
+        "failedNothingChanged": "The run stopped: {reason} Nothing was changed.",
+        "otherChoicesRunning": "This run did not start. Your earlier run has different choices and is still going. Generate again when it has finished."
       },
       "workspaceSearchLabel": "Search leave types",
       "workspaceSearchPlaceholder": "Search by name or code",
@@ -15176,7 +15177,10 @@
       "generateRunsResultsNone": "Every employee this run reached was granted or already had their entitlement.",
       "generateRunsResultsNotIncluded": "{count, plural, one {# employee was} other {# employees were}} selected but not included in this run.",
       "generateRunsResultsTruncated": "Only the first lines are shown. Download the log for all of them.",
-      "generateRunsResultsNotFound": "That run could not be found."
+      "generateRunsResultsNotFound": "That run could not be found.",
+      "generateToastNone": "Leave year {year}: no new entitlement was needed.",
+      "generateToastReview": "{count, plural, one {# employee still needs} other {# employees still need}} review.",
+      "generateToastForfeits": "{count, plural, one {# carry-forward forfeit was} other {# carry-forward forfeits were}} posted."
     },
     "holidays": {
       "pageTitle": "Public holidays",

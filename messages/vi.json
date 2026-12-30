@@ -14919,7 +14919,7 @@
       "generateTitle": "Tạo quyền lợi",
       "generateHelp": "Không có gì được ghi cho đến khi bạn nhấn Tạo quyền lợi ở bước cuối.",
       "generateButton": "Tạo quyền lợi",
-      "generateToast": "Năm nghỉ phép {year}: đã cấp {granted} bản ghi quyền lợi (mỗi nhân viên một bản ghi cho mỗi loại nghỉ), {skipped} đã được cấp, ghi nhận {forfeits} lần hủy.",
+      "generateToast": "Năm nghỉ phép {year}: {count} nhân viên nhận quyền lợi mới.",
       "generateToastMonth": "Tích lũy theo tháng đã được tạo đến {month}.",
       "generateToastAccrualAdded": "Đã cộng Nghỉ phép năm tích lũy cho {posted} nhân viên, tổng cộng {days} ngày; {upToDate} nhân viên đã được cập nhật đầy đủ.",
       "generateToastAccrualAddedAny": "Đã cộng ngày nghỉ tích lũy cho {posted} bản ghi nghỉ phép, tổng cộng {days} ngày; {upToDate} bản ghi nghỉ phép đã được cập nhật đầy đủ.",
@@ -15106,7 +15106,8 @@
         "failed": "Quá trình đã dừng: {reason} Các nhân viên đã được xử lý giữ nguyên số liệu.",
         "partial": "{count} nhân viên không thể xử lý và được giữ nguyên: {reason} Hãy chạy lại để hoàn tất.",
         "alreadyRunning": "Một quản trị viên khác đang chạy tác vụ này. Hãy thử lại khi tác vụ đó hoàn tất.",
-        "failedNothingChanged": "Quá trình đã dừng: {reason} Không có gì bị thay đổi."
+        "failedNothingChanged": "Quá trình đã dừng: {reason} Không có gì bị thay đổi.",
+        "otherChoicesRunning": "Đợt chạy này chưa bắt đầu. Đợt chạy trước của bạn có các lựa chọn khác và vẫn đang chạy. Hãy tạo lại khi đợt đó hoàn tất."
       },
       "workspaceSearchLabel": "Tìm loại nghỉ phép",
       "workspaceSearchPlaceholder": "Tìm theo tên hoặc mã",
@@ -15176,7 +15177,10 @@
       "generateRunsResultsNone": "Mọi nhân viên trong đợt chạy này đều đã được cấp hoặc đã có quyền lợi.",
       "generateRunsResultsNotIncluded": "{count, plural, other {# nhân viên}} đã được chọn nhưng không được đưa vào đợt chạy này.",
       "generateRunsResultsTruncated": "Chỉ hiển thị các dòng đầu. Tải nhật ký để xem tất cả.",
-      "generateRunsResultsNotFound": "Không tìm thấy đợt chạy đó."
+      "generateRunsResultsNotFound": "Không tìm thấy đợt chạy đó.",
+      "generateToastNone": "Năm nghỉ phép {year}: không cần cấp quyền lợi mới.",
+      "generateToastReview": "Còn {count} nhân viên cần xem xét.",
+      "generateToastForfeits": "Đã ghi nhận {count} lần hủy số ngày chuyển sang."
     },
     "holidays": {
       "pageTitle": "Ngày lễ",

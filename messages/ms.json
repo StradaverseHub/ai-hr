@@ -14919,7 +14919,7 @@
       "generateTitle": "Jana Kelayakan",
       "generateHelp": "Tiada apa-apa ditulis sehingga anda menekan Jana Kelayakan pada langkah terakhir.",
       "generateButton": "Jana Kelayakan",
-      "generateToast": "Tahun cuti {year}: {granted} rekod kelayakan diberikan (satu bagi setiap pekerja bagi setiap jenis cuti), {skipped} sudah diberikan, {forfeits} pelucutan dicatat.",
+      "generateToast": "Tahun cuti {year}: {count} pekerja menerima kelayakan baharu.",
       "generateToastMonth": "Akruan Bulanan dijana sehingga {month}.",
       "generateToastAccrualAdded": "Cuti Tahunan terakru ditambah untuk {posted} pekerja, {days} hari kesemuanya; {upToDate} pekerja sudah dikemas kini.",
       "generateToastAccrualAddedAny": "Cuti terakru ditambah untuk {posted} rekod cuti, {days} hari kesemuanya; {upToDate} rekod cuti sudah dikemas kini.",
@@ -15106,7 +15106,8 @@
         "failed": "Proses dihentikan: {reason} Pekerja yang telah diproses mengekalkan angka mereka.",
         "partial": "{count} pekerja tidak dapat diproses dan tidak diubah: {reason} Jalankan sekali lagi untuk melengkapkannya.",
         "alreadyRunning": "Pentadbir lain sedang menjalankan proses ini. Cuba lagi apabila ia selesai.",
-        "failedNothingChanged": "Proses dihentikan: {reason} Tiada apa-apa yang diubah."
+        "failedNothingChanged": "Proses dihentikan: {reason} Tiada apa-apa yang diubah.",
+        "otherChoicesRunning": "Larian ini tidak dimulakan. Larian anda yang terdahulu mempunyai pilihan yang berbeza dan masih berjalan. Jana semula apabila larian itu selesai."
       },
       "workspaceSearchLabel": "Cari jenis cuti",
       "workspaceSearchPlaceholder": "Cari mengikut nama atau kod",
@@ -15176,7 +15177,10 @@
       "generateRunsResultsNone": "Setiap pekerja yang dicapai oleh larian ini telah diberikan atau sudah mempunyai kelayakan mereka.",
       "generateRunsResultsNotIncluded": "{count, plural, other {# pekerja}} dipilih tetapi tidak disertakan dalam larian ini.",
       "generateRunsResultsTruncated": "Hanya baris pertama dipaparkan. Muat turun log untuk semuanya.",
-      "generateRunsResultsNotFound": "Larian itu tidak dapat ditemui."
+      "generateRunsResultsNotFound": "Larian itu tidak dapat ditemui.",
+      "generateToastNone": "Tahun cuti {year}: tiada kelayakan baharu diperlukan.",
+      "generateToastReview": "{count} pekerja masih perlu disemak.",
+      "generateToastForfeits": "{count} pelucutan baki bawa ke hadapan dicatat."
     },
     "holidays": {
       "pageTitle": "Cuti umum",

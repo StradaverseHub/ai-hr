@@ -9,6 +9,9 @@
  *   · `generationLinePasses` — THE one predicate for "this line counts as passed". core/leave-generation.ts
  *     counts `employeesPassed` with it, and the screen uses it to pick which lines to explain, so the per-
  *     employee list and the tiles cannot disagree;
+ *   · `generationLineVerdict` and `notIncludedVerdict` (fed8129b) — what a line, or being left out, came to, for
+ *     `generationPersonStatus` (lib/leave-generation-status.ts): THE one rule for the four statuses that step 3, the result, the
+ *     records, View Results and the log count employees by;
  *   · `generationLineReason` — the engine verdict → i18n key + where to fix it. Display only;
  *   · `notIncludedReason` — why a selected employment was never handed to the engine, from the SAME two
  *     dated selections `planLeaveGeneration` makes (1 January and the year's late edge) and the engine's own
@@ -42,11 +45,23 @@ export function notGrantedCode(l: { outcome: string; noEntitlementDetail?: strin
   return l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome);
 }
 
+/** fed8129b — what one line came to, as `generationPersonStatus` reads it: why it failed, 'added', 'up_to_date', or why nothing is due. */
+export function generationLineVerdict(l: Parameters<typeof notGrantedCode>[0] & Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual' | 'days' | 'failure'>): string {
+  if (l.failure) return l.failure;
+  if (!generationLinePasses(l)) return notGrantedCode(l);
+  return (l.outcome === 'granted' && l.days > 0) || l.earnedAccrual === 'topped_up' ? 'added' : 'up_to_date';
+}
+
+/** fed8129b — the same for an employee the run was asked for and the engine never saw. A correction waits for HR; the other reasons
+ *  are rules (the dates of the employment, or no leave type to give). */
+export const notIncludedVerdict = (reason: NotIncludedReason): string => (reason === 'information_correction_review' ? 'information_correction' : 'not_eligible');
+
 /** Where a reason can be fixed. Fixed admin addresses; the screen renders them as links. */
 export const GENERATION_FIX_LINKS = {
   entitlementTables: '/admin/leave-config/entitlement-tables',
   leaveTypes: '/admin/leave-config/types',
   earnedAccrual: '/admin/leave-config/earned-accrual',
+  leaveAdjustments: '/admin/leave-config/adjustments/new',
 } as const;
 export type GenerationFixLink = keyof typeof GENERATION_FIX_LINKS;
 
@@ -93,7 +108,11 @@ export function generationLineReason(
   }
 }
 
-export type NotIncludedReason = NonNullable<LeaveGenerationEmployee['notIncluded']>['reason'];
+/** Why somebody the run was asked for was never handed to the engine. A manual run keeps it as the outcome of their lines (fed8129b). */
+export const NOT_INCLUDED_REASONS = [
+  'joined_after_year', 'left_before_year', 'not_started_yet', 'joined_and_left_in_year', 'no_leave_type', 'not_reached', 'information_correction_review',
+] as const;
+export type NotIncludedReason = (typeof NOT_INCLUDED_REASONS)[number];
 
 /**
  * WHY A CHOSEN EMPLOYMENT NEVER REACHED THE ENGINE.

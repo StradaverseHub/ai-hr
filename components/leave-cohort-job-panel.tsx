@@ -5,19 +5,19 @@ import {useRouter} from 'next/navigation';
 import {useLocale, useTranslations} from 'next-intl';
 import {toast} from 'sonner';
 import {Card} from '@/components/ui';
-import {leaveCohortJobActive, leaveCohortJobPercent, type EarnedAccrualJobResult, type LeaveCohortJobProgress} from '@/lib/leave-cohort-job';
+import {leaveCohortJobActive, leaveCohortJobPercent, type EarnedAccrualJobResult, type LeaveCohortScreenJob, type LeaveGenerationJobResult} from '@/lib/leave-cohort-job';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
 import {leaveGenerationMessages} from '@/lib/leave-generation-message';
-import type {LeaveGenerationResult} from '@/core/leave-generation';
 
 const POLL_MS = 2000;
 
 /**
  * A running background leave processing job (Generate Entitlement, Run Earned Accrual), in the pattern of the leave
  * import's progress panel. When it finishes it says what the synchronous run's toast said, and anything left
- * undone, then refreshes the page and hands over to the caller.
+ * undone, then refreshes the page and hands over to the caller. `finishedAt`: the address that shows what the run did, when the
+ * page has one (fed8129b).
  */
-export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJobProgress; onDone?: (job: LeaveCohortJobProgress) => void}) {
+export function LeaveCohortJobPanel({job: initial, onDone, finishedAt}: {job: LeaveCohortScreenJob; onDone?: (job: LeaveCohortScreenJob) => void; finishedAt?: string}) {
   const t = useTranslations('admin.leave');
   const tj = useTranslations('admin.leave.processingJob');
   const locale = useLocale();
@@ -53,9 +53,11 @@ export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJob
       if (job.kind === 'leave_recalc' || job.kind === 'leave_a2c') {
         // Nothing to add: the save's own message stood alone when this ran inside it.
       } else if (job.kind === 'leave_generation') {
-        const message = leaveGenerationMessages((key, values) => t(key as never, values as never), job.result as LeaveGenerationResult, month => formatPayPeriodMonth(month, locale));
-        toast.success(message.toast);
-        if (message.error) toast.error(message.error);
+        const result = job.result as LeaveGenerationJobResult;
+        // A run that ended while the application was being updated has no counts in its result. Its record says what it did.
+        const message = result.people && leaveGenerationMessages((key, values) => t(key as never, values as never), result, month => formatPayPeriodMonth(month, locale));
+        if (message) toast.success(message.toast);
+        if (message?.error) toast.error(message.error);
       } else {
         const result = job.result as EarnedAccrualJobResult;
         toast.success(t('earnedRunToast', {granted: result.granted, forfeits: result.forfeits}));
@@ -65,9 +67,10 @@ export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJob
       // Generate Entitlement and the A2C correction are all-or-nothing: a stopped run changed nothing.
       toast.error(tj(job.kind === 'leave_generation' || job.kind === 'leave_a2c' ? 'failedNothingChanged' : 'failed', {reason: job.error ?? ''}));
     }
-    router.refresh();
+    if (finishedAt && job.state === 'completed') router.replace(finishedAt, {scroll: false});
+    else router.refresh();
     onDone?.(job);
-  }, [job, locale, onDone, router, t, tj]);
+  }, [finishedAt, job, locale, onDone, router, t, tj]);
   if (!leaveCohortJobActive(job.state)) return null;
   const stateText = tj(`state.${job.state}`);
   return (
