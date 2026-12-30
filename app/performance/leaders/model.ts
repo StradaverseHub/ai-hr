@@ -10,7 +10,7 @@ export type LeadersSeat = { id: string; seatType: LeaderSeatKind; companyId: str
 export type LeadersGroup = { id: string; name: string; members: number; chief: { seatId: string; employmentId: string; name: string | null } | null };
 export type LeadersData = {
   people: LeadersPerson[]; companies: LeadersCompany[]; hods: LeadersHod[]; seats: LeadersSeat[]; groups: LeadersGroup[];
-  canWriteHod: boolean; canWriteGroupChief: boolean;
+  canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean;
 };
 
 export type HodPreviewView = {
@@ -61,3 +61,7 @@ export function departmentRows(data: LeadersData, filter: string) {
   }
   return [...by.values()].sort((a, b) => a.companyName.localeCompare(b.companyName) || (a.departmentName ?? '￿').localeCompare(b.departmentName ?? '￿'));
 }
+
+export type LineKind = 'lm' | 'matrix';
+export type PersonLineView = { managerEmploymentId: string | null; name: string | null };
+export type PersonLinePreviewView = { currentManagerEmploymentId: string | null; currentName: string | null; moves: string[]; stays: { cycle: string; why: 'other-reviewer' | 'assessment-started' | 'finalised' }[] };

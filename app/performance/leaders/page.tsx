@@ -29,8 +29,9 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
     groups: groups.filter((g) => !g.retiredAt).map((g) => ({ id: g.id, name: g.name, members: g.members, chief: g.chief })),
     canWriteHod: roster.canWriteHod,
     canWriteGroupChief: roster.canWriteGroupChief,
+    canWriteLine: roster.canWriteLine,
   };
-  const initialTab = tab === 'bu' || tab === 'bg' ? tab : 'hod';
+  const initialTab = tab === 'bu' || tab === 'bg' || tab === 'lines' ? tab : 'hod';
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader back={{ href: '/performance', label: t('back') }} title={t('title')} description={t('description')} />

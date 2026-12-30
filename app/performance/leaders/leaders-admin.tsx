@@ -19,10 +19,11 @@ import {
   addCalibrationGroupMembersAction, appointLeaderSeatAction, applyHodChangeAction, calibrationGroupMembersAction, createCalibrationGroupAction,
   endCalibrationGroupMemberAction, endLeaderSeatAction, previewHodChangeAction, renameCalibrationGroupAction,
 } from './actions';
+import { LineTab } from './line-tab';
 import { departmentRows, hodCards, inCompany, type GroupMemberView, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
-type Tab = 'hod' | 'bu' | 'bg';
-const TABS: Tab[] = ['hod', 'bu', 'bg'];
+type Tab = 'hod' | 'bu' | 'bg' | 'lines';
+const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines'];
 const tdCls = 'px-3 py-2 align-top';
 
 function usePeople(data: LeadersData) {
@@ -52,21 +53,21 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
   const t = useTranslations('onehr.leaders');
   const [tab, setTab] = useState<Tab>(initialTab);
   const [company, setCompany] = useState('');
-  const readOnly = !data.canWriteHod && !data.canWriteGroupChief && !data.companies.some((c) => c.canWriteBuCeo || c.canWriteBgCeo);
+  const readOnly = !data.canWriteLine && !data.canWriteHod && !data.canWriteGroupChief && !data.companies.some((c) => c.canWriteBuCeo || c.canWriteBgCeo);
   return (
     <div className="space-y-4">
       {readOnly && <p className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{t('readOnly')}</p>}
       <div role="tablist" aria-label={t('tabs.label')} className="flex overflow-x-auto border-b border-border">
-        {TABS.map((key) => (
+        {TABS.filter((key) => key !== 'lines' || data.canWriteLine).map((key) => (
           <button key={key} type="button" role="tab" id={`leaders-tab-${key}`} aria-controls={`leaders-panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
-            onKeyDown={(e) => { const i = TABS.indexOf(key); const next = e.key === 'ArrowRight' ? TABS[(i + 1) % 3] : e.key === 'ArrowLeft' ? TABS[(i + 2) % 3] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
+            onKeyDown={(e) => { const shown = TABS.filter((k) => k !== 'lines' || data.canWriteLine); const i = shown.indexOf(key); const next = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
             className={`min-h-11 shrink-0 border-b-2 px-4 text-sm ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>
             {t(`tabs.${key}`)}
           </button>
         ))}
       </div>
-      {tab !== 'bg' && (
+      {(tab === 'hod' || tab === 'bu') && (
         <div className="flex flex-wrap items-end gap-3">
           <Field label={t('companyFilter')} className="w-full sm:w-72">
             <select value={company} onChange={(e) => setCompany(e.target.value)} className={inputCls}>
@@ -80,9 +81,15 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
         {tab === 'hod' && <HodTab data={data} company={company} />}
         {tab === 'bu' && <BuTab data={data} company={company} />}
         {tab === 'bg' && <BgTab data={data} />}
+        {tab === 'lines' && data.canWriteLine && <LinesPanel data={data} />}
       </section>
     </div>
   );
+}
+
+function LinesPanel({ data }: { data: LeadersData }) {
+  const { options, label } = usePeople(data);
+  return <LineTab options={options} label={label} />;
 }
 
 // ── HODs ────────────────────────────────────────────────────────────────────────────────────────────────
