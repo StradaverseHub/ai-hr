@@ -121,7 +121,7 @@ export async function releasedBands(
     const released = new Set((await store.resultReleases(cycleId, axis)).map((stamp) => Number(stamp.subject_id)));
     may = (id) => released.has(id);
   } else {
-    const released = new Set((await store.leaderReleasedIds(axis, cycleId)).map(Number));
+    const released = await store.leaderReleasedIds(axis, cycleId);
     may = (id) => leaderSeesFinal(audience.get(id) ?? null, axis, released.has(id));
   }
   const ids = [...new Set(subjectIds)].filter(may);

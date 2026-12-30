@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import { previewPartDates, savePartDates, type PartDatesChange, type PartDatesEffect } from '@/packs/performance/onehr/cycle-window-service';
-import { revalidateAssessmentWorkspace } from './onehr/workspace-revalidation';
+import { revalidateAssessmentWorkspace } from './workspace-revalidation';
 
 export async function previewPartDatesAction(change: PartDatesChange): Promise<{ effect?: PartDatesEffect; error?: string }> {
   const session = await getSession();

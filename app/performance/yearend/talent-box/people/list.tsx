@@ -28,7 +28,7 @@ export function PeopleList({ people }: { people: StepPerson[] }) {
     <>
       <div className="mt-3 flex items-center justify-end gap-2">
         <Combobox name="tbox_person" value={picked} onValueChange={setPicked} controlled ariaLabel="Person"
-          placeholder="Pick a person" searchPlaceholder="Search name or Employee ID"
+          placeholder="Pick a person" searchPlaceholder="Search name or Employee ID" noResultsLabel="No matches" legacySuffix=""
           options={free.map((p) => ({ value: String(p.id), label: `${p.name} (${p.employeeId})`, description: p.calibrates }))} />
         <button type="button" className="primary" disabled={busy || !chosen}
           onClick={() => chosen && setAsking({ person: chosen, add: true })}>Add</button>

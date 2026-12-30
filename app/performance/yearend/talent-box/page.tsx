@@ -30,7 +30,8 @@ export default async function YearendTalentBoxPage({ searchParams }: { searchPar
   // A person holding both seats gets the other seat's buttons too.
   const other = await withTableDeps({ seat: view.seat === 'bu' ? 'cg' : 'bu' }, {}, async (_tx, _deps, options) => options);
   const all = [...view.options, ...(other ?? [])];
-  const hrefOf = (p: SeatPick) => (p.seat === 'bu' ? `?unit=${encodeURIComponent(p.company ?? '')}` : `?group=${p.groupId}`);
+  const hrefOf = (p: SeatPick) => (p.seat === 'bu' ? `?unit=${encodeURIComponent(p.company ?? '')}`
+    : p.seat === 'cg' ? `?group=${p.groupId ?? ''}` : '');
   const nav = all.length > 1 ? (
     <nav className="mt-3 flex flex-wrap items-center gap-2 overflow-x-auto text-sm">
       <span className="text-muted-foreground">{all.every((o) => o.pick.seat === 'cg') ? 'Group' : 'BU'}</span>

@@ -1,7 +1,7 @@
 // The Group Chief's Year-End calibration: the people of their calibration group. No seat on the group, no page.
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireModule } from '@/lib/auth/require-module';
+import { requireModule } from '@/lib/authz';
 import { loadGroupChiefTable } from '@/packs/performance/onehr/yearend-calib-group-chief';
 import { withGroupChiefDeps } from '@/packs/performance/onehr/yearend-calib-host';
 import { GroupChiefScreen } from './screen';

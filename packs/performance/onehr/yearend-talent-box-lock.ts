@@ -2,7 +2,6 @@
 // The talent status ratio is not asked here: it holds only the BG CEO's lock (`ratioBgLockRefusal`).
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
-import * as y from '../../../db/schema/onehr_yearend';
 import type { LeaderAbility, LeaderCycle } from './access-leader';
 import type { CalibAxis } from './yearend-released-band';
 import { LOCK_ON_TALENT_BOX, NO_SEAT, SWITCHED_OFF } from './yearend-calib-table-model';

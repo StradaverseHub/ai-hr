@@ -1,7 +1,7 @@
 'use server';
 // The Group Chief's page actions. The seat is checked again on the server each time; each resolves to the words to show.
 import { revalidatePath } from 'next/cache';
-import { requireModule } from '@/lib/auth/require-module';
+import { requireModule } from '@/lib/authz';
 import type { Band } from '@/packs/performance/onehr/core-bands';
 import {
   lockGroupChiefPeople, moveGroupChiefBand, resetGroupChiefTable, type GroupChiefDeps, type GroupChiefResult,
