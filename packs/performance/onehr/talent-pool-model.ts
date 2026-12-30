@@ -1,5 +1,6 @@
 /** The talent pool list (OneHR `list_payload` and the list half of static/talent.js): order, counts and filters. Pure: client-safe. */
 import type { PMBand, PotentialBand } from './model';
+import type { Kind, Part } from './idp27-plan-model';
 
 export const TALENT_POOL_STATUSES = ['Super Star', 'Star'] as const;
 export type TalentPoolStatus = (typeof TALENT_POOL_STATUSES)[number];
@@ -11,6 +12,25 @@ export type TalentPoolPerson = {
   status: TalentPoolStatus; performance: PMBand | null; potential: PotentialBand | null;
 };
 export type TalentPoolList = { year: number | null; releasedOn: string | null; byUnit: boolean; people: TalentPoolPerson[] };
+
+export const TALENT_POOL_VIEWS = ['year', 'plan', 'kpis'] as const;
+export type TalentPoolView = (typeof TALENT_POOL_VIEWS)[number];
+export type TalentPoolKpi = { title: string; weightBp: number; unit: string; target: number | null };
+export type TalentPoolPlanItem = {
+  part: Part; kind: Kind; title: string; person: string; details: string; from: string | null; to: string | null; frequency: string; metric: string;
+};
+/** What the database returns for one person (`app.onehr_talent_pool_person`), all of it already released to this reader. */
+export type TalentPoolFacts = {
+  year: number; manager: string | null; joinedOn: string | null;
+  strengths: { competency: string[]; principle: string[] }; gaps: { competency: string[]; principle: string[] };
+  /** `too_few`: colleagues answered, but not enough of them to show without pointing at one. */
+  three60: 'shown' | 'too_few' | 'not_released';
+  plan: { state: 'set' | 'draft' | 'not_set' | 'none'; items: TalentPoolPlanItem[] };
+  nextKpis: { state: 'final' | 'draft' | 'none'; lines: TalentPoolKpi[] };
+  yearKpis: (TalentPoolKpi & { result: number | null })[] | null;
+};
+export type TalentPoolRecord = { person: TalentPoolPerson } & TalentPoolFacts;
+
 export type TalentPoolFilters = { status: TalentPoolStatus | ''; words: string; unit: string; department: string; grade: string };
 export const NO_FILTERS: TalentPoolFilters = { status: '', words: '', unit: '', department: '', grade: '' };
 

@@ -12,8 +12,12 @@ import { properName } from './source-guards';
 import { calcRun, liveDeps } from './yearend-released-host';
 import { releasedBands } from './yearend-released-band';
 import { createYearendReleaseStore } from './yearend-release-store';
-import { talentPoolOrder, talentPoolYear, type TalentPoolList, type TalentPoolPerson, type TalentPoolStatus, type TalentPoolYear } from './talent-pool-model';
+import {
+  talentPoolOrder, talentPoolYear, type TalentPoolFacts, type TalentPoolList, type TalentPoolPerson, type TalentPoolPlanItem,
+  type TalentPoolRecord, type TalentPoolStatus, type TalentPoolView, type TalentPoolYear,
+} from './talent-pool-model';
 
+type PerformanceTx = Parameters<Parameters<typeof withPerformanceTenant>[1]>[0];
 type Row = {
   id: number; name: string; title: string | null; grade: string | null; department: string | null; businessGroup: string | null;
   company: string | null; status: TalentPoolStatus;
@@ -49,35 +53,74 @@ async function complete(tenantId: string, y: TalentPoolYear): Promise<boolean> {
   }
 }
 
+/** The Year-End the pool shows now: every talent pool page reads this one. */
+async function poolYear(tx: PerformanceTx, tenantId: string): Promise<TalentPoolYear | null> {
+  const years = [...await tx.execute<{ y: TalentPoolYear }>(sql`select jsonb_build_object('cycleId', cycle_id, 'year', year,
+    'releasedAt', released_at, 'waiting', to_jsonb(waiting)) as y from app.onehr_talent_pool_years()`)].map((r) => r.y);
+  return talentPoolYear(years, (y) => complete(tenantId, y));
+}
+
+type Bands = Awaited<ReturnType<typeof bandsOf>>;
+/** Read as a BU CEO reads them, a BG CEO's too: a band shows only once it is released to leaders. */
+async function leaderBands(tenantId: string, cycleId: number, ids: readonly number[]): Promise<Bands | null> {
+  if (!ids.length || !process.env.YEAREND_CALC_DATABASE_URL) return null;
+  try { return await bandsOf(tenantId, cycleId, ids, 'buceo'); }
+  catch (error) { console.error('[talent pool] released bands unavailable', error); return null; }
+}
+
+const shown = (p: Row, bands: Bands | null): TalentPoolPerson => ({
+  id: p.id, name: p.name, title: proper(p.title), grade: p.grade?.trim() ?? '', department: proper(p.department),
+  unit: proper(p.company), businessGroup: proper(p.businessGroup), status: p.status,
+  performance: pmBands.find((b) => b === bands?.pm.get(p.id)) ?? null,
+  potential: potentialBands.find((b) => b === bands?.pot.get(p.id)) ?? null,
+});
+
 /** The list, or null for a login with no talent pool (the page answers "not found"). */
 export async function loadTalentPool(ctx: SessionContext): Promise<TalentPoolList | null> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return null;
   return withPerformanceTenant(ctx, async (tx) => {
     const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_open() as ok`);
     if (!open?.ok) return null;
-    const years = [...await tx.execute<{ y: TalentPoolYear }>(sql`select jsonb_build_object('cycleId', cycle_id, 'year', year,
-      'releasedAt', released_at, 'waiting', to_jsonb(waiting)) as y from app.onehr_talent_pool_years()`)].map((r) => r.y);
-    const year = await talentPoolYear(years, (y) => complete(ctx.tenantId, y));
+    const year = await poolYear(tx, ctx.tenantId);
     if (!year) return { year: null, releasedOn: null, byUnit: false, people: [] };
     const [row] = await tx.execute<{ pool: { byUnit: boolean; people: Row[] } | null }>(sql`select app.onehr_talent_pool(${year.cycleId}::int) as pool`);
     if (!row?.pool) return null;
     const { byUnit, people } = row.pool;
-    let bands: Awaited<ReturnType<typeof bandsOf>> | null = null;
-    if (people.length && process.env.YEAREND_CALC_DATABASE_URL) {
-      // Read as a BU CEO reads them, a BG CEO's too: a band shows only once it is released to leaders.
-      try { bands = await bandsOf(ctx.tenantId, year.cycleId, people.map((p) => p.id), 'buceo'); }
-      catch (error) { console.error('[talent pool] released bands unavailable', error); }
-    }
+    const bands = await leaderBands(ctx.tenantId, year.cycleId, people.map((p) => p.id));
     return {
       year: year.year,
       releasedOn: year.releasedAt ? todayInKualaLumpur(new Date(`${year.releasedAt.slice(0, 19).replace(' ', 'T')}Z`)) : null,
       byUnit,
-      people: talentPoolOrder(people.map((p): TalentPoolPerson => ({
-        id: p.id, name: p.name, title: proper(p.title), grade: p.grade?.trim() ?? '', department: proper(p.department),
-        unit: proper(p.company), businessGroup: proper(p.businessGroup), status: p.status,
-        performance: pmBands.find((b) => b === bands?.pm.get(p.id)) ?? null,
-        potential: potentialBands.find((b) => b === bands?.pot.get(p.id)) ?? null,
-      }))),
+      people: talentPoolOrder(people.map((p) => shown(p, bands))),
     };
+  });
+}
+
+type PersonRow = Row & Omit<TalentPoolFacts, 'plan'> & {
+  plan: { state: TalentPoolFacts['plan']['state']; items: (Omit<TalentPoolPlanItem, 'kind'> & { kind: TalentPoolPlanItem['kind'] | 'session' })[] };
+};
+
+/** One person of this reader's pool, or null for anyone else (the page answers "not found"). `view` is the part they opened;
+ * the look is logged after the answer is ready, so a page nobody may read leaves no line. */
+export async function loadTalentPoolPerson(ctx: SessionContext, id: number, view: TalentPoolView | null): Promise<TalentPoolRecord | null> {
+  if (!ctx.userId || !isModuleEnabled(ctx, 'performance') || !Number.isInteger(id) || id < 1 || id > 2147483647) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_open() as ok`);
+    if (!open?.ok) return null;
+    const year = await poolYear(tx, ctx.tenantId);
+    if (!year) return null;
+    const [row] = await tx.execute<{ facts: PersonRow | null }>(sql`select app.onehr_talent_pool_person(${year.cycleId}::int, ${id}::int) as facts`);
+    const p = row?.facts;
+    if (!p) return null;
+    const bands = await leaderBands(ctx.tenantId, year.cycleId, [id]);
+    const record: TalentPoolRecord = {
+      person: shown(p, bands), year: p.year, manager: p.manager, joinedOn: p.joinedOn, strengths: p.strengths, gaps: p.gaps, three60: p.three60,
+      // The database calls a programme's sitting a session.
+      plan: { state: p.plan.state, items: p.plan.items.map((i) => ({ ...i, kind: i.kind === 'session' ? 'programme' : i.kind })) },
+      nextKpis: p.nextKpis, yearKpis: p.yearKpis,
+    };
+    const [log] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_log(${year.cycleId}::int, ${id}::int, ${view}::text) as ok`);
+    if (!log?.ok) return null;
+    return record;
   });
 }
