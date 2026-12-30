@@ -1,3 +1,23 @@
+# Performance: people link, 30 December 2026
+
+Reserve four migrations. PROVISIONAL: for the release coordinator to confirm. They follow `12040_onehr_yearend_released_talent` in this order.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `12050_onehr_yearend_kpi_approval_guard` | `15450` | `1795495012050` | `11ac30fa53c01bdb59ce9333984a0502c99b8c36d4f12864feb930599258252d` |
+| `12060_onehr_seat_people` | `15460` | `1795495012060` | `71f0dfc0f4cbbb1bc55eb195b257470b5027f16c82c01e7e5854e0665d3429ba` |
+| `12070_onehr_seat_people_module_and_holder` | `15470` | `1795495012070` | `5c94fcd988d2b56a20ca7548dc729ceaf325d5511f1053c687ada4bf38596d32` |
+| `12080_onehr_group_chief_group_read` | `15480` | `1795495012080` | `a1edda2342ff678279199c2fac9e93f9e81c0540a0618fb9f4850a5387bd5681` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12080 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. They apply as the
+restricted owner. This record carries no deployment authority.
+
+- 12050: one trigger on `onehr_ye_kpi_approval`: the AI agent guard every decision table carries. Needs 12020.
+- 12060: one function, `app.onehr_seat_people()`: the people a leader seat covers.
+- 12070: the same function, asked only while the module is on and for a current holder.
+- 12080: two read policies: a Group Chief reads their own calibration group and its members.
+
 # Performance Year-End: release, inputs, re-pin queue, released talent status, 30 December 2026
 
 Reserve four migrations. PROVISIONAL: numbered on 30 December 2026 while preparing the Performance Year-End pull request, for the release
