@@ -35,6 +35,9 @@ const COLUMNS = 12;
 const amountHead = cn(thCls, 'w-20 min-w-20 text-right');
 /** The four counts. */
 const COUNTS = 4;
+/** The two links of a run, on one line each. Where a language's words are too long for that they go on to a second line, between
+ *  words, so the column stays in view. Every line of the list has the same two, so all of them are as tall. */
+const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:text-left [&>*]:whitespace-normal!';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {
@@ -195,7 +198,7 @@ export function GenerateRecords({
               <th scope="col" className={amountHead}>{tRecords('notGranted')}</th>
               <th scope="col" className={amountHead}>{tRecords('failed')}</th>
               <th scope="col" className={cn(thCls, 'w-26 min-w-26')}>{tRecords('status')}</th>
-              <th scope="col" className={cn(thCls, 'w-24')}><span className="sr-only">{tRecords('actions')}</span></th>
+              <th scope="col" className={cn(thCls, 'w-32 min-w-32')}><span className="sr-only">{tRecords('actions')}</span></th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
@@ -226,7 +229,7 @@ export function GenerateRecords({
                 )}
                 <td><RunStatus run={run} /></td>
                 <td>
-                  <div className="flex flex-col items-start">
+                  <div className={linksCls}>
                     <button
                       type="button"
                       aria-label={`${t('generateRunsViewResults')}: ${words.title(run)}`}
@@ -247,11 +250,18 @@ export function GenerateRecords({
                 </td>
               </tr>
             ) : null}
-            {spare > 0 ? (
-              <tr aria-hidden>
-                <td colSpan={COLUMNS} style={{ height: spare * ROW_HEIGHT }} />
+            {/* The lines a last page is short of, each as tall as a run, so Previous and Next stay where they are. */}
+            {Array.from({ length: spare }, (_, i) => (
+              <tr key={i} aria-hidden style={{ height: ROW_HEIGHT }} className="invisible border-transparent!">
+                <td colSpan={COLUMNS - 1} />
+                <td>
+                  <div className={linksCls}>
+                    <button type="button" tabIndex={-1} className={recordLinkCls}>{t('generateRunsViewResults')}</button>
+                    <button type="button" tabIndex={-1} className={recordLinkCls}>{t('generateRunsDownload')}</button>
+                  </div>
+                </td>
               </tr>
-            ) : null}
+            ))}
           </tbody>
         </table>
       </div>
@@ -266,7 +276,7 @@ export function GenerateRecords({
           {step(nextHref, tPage('next'))}
         </span>
       </nav>
-      <dl className="grid gap-3 border-t border-border p-4 text-sm sm:grid-cols-3" data-testid="generate-records-meaning">
+      <dl className="grid gap-3 border-t border-border p-4 text-sm lg:grid-cols-3" data-testid="generate-records-meaning">
         <Meaning word={tRecords('successful')}>{tRecords('successfulMeans')}</Meaning>
         <Meaning word={tRecords('notGranted')}>{tRecords('notGrantedMeans')}</Meaning>
         <Meaning word={tRecords('failed')}>{tRecords('failedMeans')}</Meaning>
@@ -288,7 +298,7 @@ export function GenerateRecords({
 
 function Meaning({ word, children }: { word: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
+    <div className="min-w-0 rounded-lg border border-border px-4 py-3 [overflow-wrap:anywhere]">
       <dt className="font-medium">{word}</dt>
       <dd className="text-muted-foreground">{children}</dd>
     </div>

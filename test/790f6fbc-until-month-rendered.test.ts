@@ -26,6 +26,7 @@ import { GENERATE_HREF } from '../lib/leave-generation-results';
 import en from '../messages/en.json';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+import { canDraw } from './helpers/script-fonts';
 import { lineOf, untilMonthWorld } from './helpers/until-month-world';
 
 const G = en.admin.leaveGenerate;
@@ -229,12 +230,16 @@ it('the month field, the six columns and the record, at three widths and in six 
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       const records = page.getByTestId('generate-records');
       expect(await records.innerText(), locale).toContain(generationMonthName(9, locale));
-      // a90db304: the month has a column of its own, and the twelve fit the screen in every language.
-      if (device === 'desktop') wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
+      // a90db304: the month has a column of its own, and the twelve fit the screen in every language this machine can draw.
+      if (device === 'desktop' && canDraw(locale)) wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
         if (el.querySelectorAll('thead th').length !== 12) throw new Error('The records table is not the one this measures.');
         return el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
       });
       spills[`${device} ${locale} records`] = await outOfTheirBox(page);
+      if (device !== 'phone' && ['en', 'ta'].includes(locale)) {
+        await records.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await shot(page, `08-records-${device}-${locale}`);
+      }
     }
     await context.close();
   }
