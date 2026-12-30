@@ -9383,41 +9383,6 @@
       "breakpoints": true
     },
     {
-      "idx": 14410,
-      "version": "7",
-      "when": 1795495011010,
-      "tag": "11010_onehr_yearend_release",
-      "breakpoints": true
-    },
-    {
-      "idx": 14420,
-      "version": "7",
-      "when": 1795495011020,
-      "tag": "11020_onehr_yearend_inputs",
-      "breakpoints": true
-    },
-    {
-      "idx": 14430,
-      "version": "7",
-      "when": 1795495011030,
-      "tag": "11030_onehr_yearend_repin_queue",
-      "breakpoints": true
-    },
-    {
-      "idx": 14440,
-      "version": "7",
-      "when": 1795495011040,
-      "tag": "11040_onehr_yearend_released_talent",
-      "breakpoints": true
-    },
-    {
-      "idx": 14445,
-      "version": "7",
-      "when": 1795495011045,
-      "tag": "11045_onehr_yearend_kpi_approval_guard",
-      "breakpoints": true
-    },
-    {
       "idx": 14450,
       "version": "7",
       "when": 1795495011050,
@@ -9425,31 +9390,10 @@
       "breakpoints": true
     },
     {
-      "idx": 14450,
-      "version": "7",
-      "when": 1795495011050,
-      "tag": "11050_onehr_seat_people",
-      "breakpoints": true
-    },
-    {
       "idx": 14460,
       "version": "7",
       "when": 1795495011060,
       "tag": "11060_leave_workflow_order",
-      "breakpoints": true
-    },
-    {
-      "idx": 14900,
-      "version": "7",
-      "when": 1795495011500,
-      "tag": "11500_onehr_seat_people_module_and_holder",
-      "breakpoints": true
-    },
-    {
-      "idx": 14901,
-      "version": "7",
-      "when": 1795495011501,
-      "tag": "11501_onehr_group_chief_group_read",
       "breakpoints": true
     },
     {
@@ -10181,27 +10125,6 @@
       "breakpoints": true
     },
     {
-      "idx": 21300,
-      "version": "7",
-      "when": 1795495018900,
-      "tag": "18900_onehr_admin_scope",
-      "breakpoints": true
-    },
-    {
-      "idx": 21300,
-      "version": "7",
-      "when": 1795496017900,
-      "tag": "18600_onehr_idp27_mail",
-      "breakpoints": true
-    },
-    {
-      "idx": 21400,
-      "version": "7",
-      "when": 1795497017900,
-      "tag": "18601_onehr_idp27_module_rule",
-      "breakpoints": true
-    },
-    {
       "idx": 21450,
       "version": "7",
       "when": 1795495018150,
@@ -10223,27 +10146,6 @@
       "breakpoints": true
     },
     {
-      "idx": 21500,
-      "version": "7",
-      "when": 1795498017900,
-      "tag": "18602_onehr_idp27_checkin_card",
-      "breakpoints": true
-    },
-    {
-      "idx": 21600,
-      "version": "7",
-      "when": 1795499017900,
-      "tag": "18603_onehr_idp27_active_cycle",
-      "breakpoints": true
-    },
-    {
-      "idx": 21700,
-      "version": "7",
-      "when": 1795500017900,
-      "tag": "18604_onehr_admin_notify",
-      "breakpoints": true
-    },
-    {
       "idx": 21800,
       "version": "7",
       "when": 1795495018500,
@@ -10251,17 +10153,59 @@
       "breakpoints": true
     },
     {
-      "idx": 21800,
-      "version": "7",
-      "when": 1795501017900,
-      "tag": "18605_onehr_admin_joiners",
-      "breakpoints": true
-    },
-    {
       "idx": 21801,
       "version": "7",
       "when": 1795495018501,
       "tag": "18501_onehr_blank_panel_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 21900,
+      "version": "7",
+      "when": 1795495018600,
+      "tag": "18600_onehr_idp27_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 21901,
+      "version": "7",
+      "when": 1795495018601,
+      "tag": "18601_onehr_idp27_module_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 21902,
+      "version": "7",
+      "when": 1795495018602,
+      "tag": "18602_onehr_idp27_checkin_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 21903,
+      "version": "7",
+      "when": 1795495018603,
+      "tag": "18603_onehr_idp27_active_cycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 21904,
+      "version": "7",
+      "when": 1795495018604,
+      "tag": "18604_onehr_admin_notify",
+      "breakpoints": true
+    },
+    {
+      "idx": 21905,
+      "version": "7",
+      "when": 1795495018605,
+      "tag": "18605_onehr_admin_joiners",
+      "breakpoints": true
+    },
+    {
+      "idx": 22200,
+      "version": "7",
+      "when": 1795495018900,
+      "tag": "18900_onehr_admin_scope",
       "breakpoints": true
     }
   ]
