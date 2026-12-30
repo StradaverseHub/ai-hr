@@ -63,12 +63,20 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import aiEn from '../messages/ai-centre/en.json';
+import aiMs from '../messages/ai-centre/ms.json';
+import aiTa from '../messages/ai-centre/ta.json';
+import aiTh from '../messages/ai-centre/th.json';
+import aiVi from '../messages/ai-centre/vi.json';
+import aiZh from '../messages/ai-centre/zh.json';
 import RequestOnBehalfPage from '../app/leave/on-behalf/request/page';
 import { resolveEssView } from '../core/ess-view';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { resolveServerTree } from './helpers/server-tree';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
+/** The words of "Why?" stand in the AI Centre's own files, which the application puts into the same catalog (i18n/catalogs.ts). */
+const AI = { en: aiEn, ms: aiMs, ta: aiTa, th: aiTh, vi: aiVi, zh: aiZh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
 /** The room the application's frame leaves: beside the side menu on a desktop, the whole width on a phone. */
@@ -133,7 +141,7 @@ async function mount(width: Width, { locale = 'en', sp = {}, data }: { locale?: 
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
   server.locale = locale;
-  server.messages = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]);
+  server.messages = fillOrganisationCatalog({ ...RAW[locale], today: AI[locale].today, why: AI[locale].why }, ORGANISATION_NAME_DEFAULTS[locale]);
   server.data = (data ?? fixture)();
   const tree: ReactNode = await resolveServerTree(await RequestOnBehalfPage({ searchParams: Promise.resolve({ employee: EMPLOYEE, ...sp }) }));
   render(
@@ -153,10 +161,16 @@ const openForm = async () => {
   return dialog;
 };
 const answered = (dialog: HTMLElement) => waitFor(() => expect(dialog.querySelector('[data-testid="leave-total"]')!.getAttribute('aria-busy')).toBe('false'));
-/** Where everything on the open form that is read, filled in or pressed stands, to half a pixel. */
+/** Where everything on the open form that is read, filled in or pressed stands. */
 const placesIn = (dialog: HTMLElement) => [...dialog.querySelectorAll('label, input, button, [role="combobox"], [data-testid="submitted-as"], [data-testid="submitted-as-figures"], [data-testid="approval-flow"]')]
   .filter((element) => (element as HTMLElement).offsetParent !== null)
-  .map((element) => { const box = element.getBoundingClientRect(); return [box.left, box.top + dialog.scrollTop, box.height].map((n) => Math.round(n * 2) / 2).join(' '); });
+  .map((element) => { const box = element.getBoundingClientRect(); return [box.left, box.top + dialog.scrollTop, box.height]; });
+/** What stands elsewhere than before, or has another height, by more than half a pixel. */
+const movedIn = (dialog: HTMLElement, before: number[][]) => {
+  const now = placesIn(dialog);
+  if (now.length !== before.length) return [`${before.length} parts became ${now.length}`];
+  return now.flatMap((box, i) => (box.every((n, side) => Math.abs(n - before[i]![side]!) <= 0.5) ? [] : [`${before[i]!.join(' ')} is now ${box.join(' ')}`]));
+};
 const typeField = () => document.querySelector<HTMLButtonElement>('[data-testid="leave-type-field"] [role="combobox"]')!;
 
 describe('it fits, and names the employee', () => {
@@ -256,7 +270,7 @@ describe('with the keyboard alone', () => {
     const before = placesIn(dialog);
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(button().disabled).toBe(true));
-    expect(placesIn(dialog), 'while it is sent').toEqual(before);
+    expect(movedIn(dialog, before), 'while it is sent').toEqual([]);
     await act(async () => { answer(); await slow; });
     await waitFor(() => expect(server.push).toHaveBeenCalledWith(`${PAGE}?employee=${EMPLOYEE}&toast=Done`));
     expect(sent).toHaveLength(1);
@@ -300,7 +314,7 @@ describe('too little notice (559b2b0e), as on the employee’s own form', () => 
     await setDate('startDate', ENOUGH);
     await says('chosen');
     expect(within(dialog).getByRole('button', { name: t('submitRequest') })).toBeTruthy();
-    expect(placesIn(dialog), 'with enough notice').toEqual(before);
+    expect(movedIn(dialog, before), 'with enough notice').toEqual([]);
   }, 60_000);
 
   it.each(WIDTHS)('%i: it is sent for the employee with the leave type that was chosen, and the server decides', async (width) => {
