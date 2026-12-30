@@ -296,8 +296,8 @@ export async function leaveRequestScreen({ session, employmentId, data, locale, 
    * enforces. Built from `sharedLeaveGroupBalances`, so the picker and the balance card can never disagree
    * about who is in the pool.
    *
-   * Empty on the on-behalf path (that read is self-service only), which simply means no grouping — the
-   * same flat list as before, rather than a half-grouped one.
+   * On Request on Behalf (8c6b510b) the groups are the chosen employee's, read for their employment. They are empty only
+   * where the caller may not read that employee's leave records, which means no grouping: the flat list of names.
    */
   const groupNameByTypeId = new Map(
     sharedGroupBalances.flatMap((g) => g.members.map((m) => [m.id, g.name] as const)),
@@ -412,7 +412,7 @@ export async function leaveRequestScreen({ session, employmentId, data, locale, 
         <Card className="p-5">
           <h2 className="text-sm font-semibold">{t('myLeave.upcomingTitle')}</h2>
           <div className="mt-2">
-            <UpcomingLeave rows={upcoming} locale={locale} emptyText={tOther?.('noUpcoming', who)} />
+            <UpcomingLeave rows={upcoming} locale={locale} emptyText={tOther?.('noUpcoming', who)} headings={onBehalf != null} />
           </div>
         </Card>
       )}
