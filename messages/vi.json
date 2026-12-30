@@ -60486,5 +60486,118 @@
     "refused": "Thay đổi này sẽ bị từ chối:",
     "more": "Còn {count} người khác cũng thay đổi và không được liệt kê ở đây.",
     "failed": "Không thể lập danh sách này. Bạn vẫn có thể lưu thay đổi."
+  },
+  "onehrSetup": {
+    "title": "Setup",
+    "cycle": "Cycle settings shown are those of {name}.",
+    "noCycle": "There is no cycle you can open.",
+    "nothing": "Setup holds no settings you can open.",
+    "search": "Search",
+    "area": "Area",
+    "applies": "Applies",
+    "all": "All",
+    "apply": "Apply",
+    "noMatch": "No setting matches.",
+    "setting": "Setting",
+    "current": "Now",
+    "rows": {
+      "modules": {
+        "name": "Modules",
+        "tip": "What runs in this cycle"
+      },
+      "scoring": {
+        "name": "Scoring",
+        "tip": "How each business group turns KPI results into a rating."
+      },
+      "achievement": {
+        "name": "Achievement to rating",
+        "tip": "Where each rating starts for a group that scores by achievement %."
+      },
+      "panelRules": {
+        "name": "Panel rules",
+        "tip": "How many raters a panel has and how many panels one person may sit on."
+      },
+      "tiers": {
+        "name": "Grade tiers",
+        "tip": "Which job grades answer which set of 360 questions."
+      },
+      "correction": {
+        "name": "Assessor correction",
+        "tip": "Whether a rater who marks everyone very high or very low is adjusted."
+      },
+      "weighting": {
+        "name": "Weighting",
+        "tip": "How much the 360 and the competency each count towards the potential score."
+      },
+      "thresholds": {
+        "name": "Low, Mid, High",
+        "tip": "The score each potential band starts from."
+      },
+      "curve": {
+        "name": "Curve rule",
+        "tip": "How close to the expected curve each band must be."
+      },
+      "keyPeople": {
+        "name": "Chairman's key people",
+        "tip": "Who is named as a key person for the Executive Chairman."
+      },
+      "planRules": {
+        "name": "Plan rules",
+        "tip": "How many goals and actions a Career Plan needs."
+      },
+      "waves": {
+        "name": "Mass emails in waves",
+        "tip": "How fast everyone's reminder and the release emails go out."
+      },
+      "holidays": {
+        "name": "Holidays",
+        "tip": "Learning and email share it."
+      }
+    },
+    "areas": {
+      "cycle": "Cycle",
+      "performance": "Performance",
+      "feedback": "360",
+      "potential": "Potential",
+      "calibration": "Calibration",
+      "career": "Career Plan",
+      "messages": "Messages"
+    },
+    "appliesTo": {
+      "thisCycle": "This cycle",
+      "byGroup": "Set by group",
+      "everyCycle": "Every cycle",
+      "everyone": "Everyone"
+    },
+    "now": {
+      "off": "Off",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "waves": "{size} every {gap} minutes",
+      "years": "{count, plural, one {# year listed} other {# years listed}}",
+      "byAchievement": "{count, plural, =0 {All by rating scale} one {# group by achievement %} other {# groups by achievement %}}",
+      "minima": "Ratings start at {list}",
+      "scales": "{count, plural, =0 {None} other {# scales}}",
+      "size": "Panel of {count}",
+      "sizeNone": "Panel size: No maximum",
+      "cap": "Up to {count} panels a rater",
+      "capNone": "Rater cap: No maximum",
+      "grades": "Grades {from} to {to}",
+      "correction": "On: bonus {bonus}, penalty {penalty}",
+      "weight": "{grade}: 360 {f360}%, competency {competency}%",
+      "thresholds": "Mid from {mid}%, High from {high}%",
+      "curvePeople": "Within {count, plural, one {# person} other {# people}}",
+      "curvePercent": "Within {percent}%",
+      "curveStrict": "Strict",
+      "goals": "{min} to {max} goals",
+      "allActions": "Every goal needs an action",
+      "module": {
+        "pm": "Performance management",
+        "tm": "Talent management",
+        "idp": "Development planning",
+        "evidence": "Evidence ledger",
+        "calibration": "Calibration",
+        "review": "Guided review"
+      }
+    }
   }
 }
