@@ -314,7 +314,7 @@ export function DeclaredCreditTable({
                 </button>
               </div>
               {/* Its line is always there, so the buttons stay where they are when it empties. */}
-              <p id={`${formId}-why`} className="min-h-4 text-xs text-muted-foreground" data-testid="leave-credit-why">
+              <p id={`${formId}-why`} className="min-h-8 text-xs text-muted-foreground sm:min-h-4" data-testid="leave-credit-why">
                 {waitsFor === null ? '' : why[waitsFor]}
               </p>
             </div>
@@ -379,7 +379,7 @@ function DateBlock({
       <span className={cardLabelCls}>
         {label} <span className="font-normal">({td('fromAttendance')})</span>
       </span>
-      <span className="flex min-h-9 items-center tabular-nums text-muted-foreground" data-testid={testId}>
+      <span className="flex min-h-10 items-center tabular-nums text-muted-foreground @4xl:min-h-9" data-testid={testId}>
         {row.attendance === 'checking' ? '…' : (clockTimeText(value, (at) => t('page.nextDay', { time: at })) ?? '-')}
       </span>
       <span className={captionCls}>{caption}</span>
@@ -465,8 +465,8 @@ function DateBlock({
       </tr>
       <tr className="mt-3 block @4xl:mt-0 @4xl:table-row">
         <td colSpan={6} className="block h-auto! @4xl:table-cell @4xl:px-3 @4xl:pb-3">
-          {/* Its room is there from the start, so an answer that arrives moves nothing. */}
-          <div id={notes} aria-live="polite" className="min-h-24 space-y-1 @4xl:min-h-16" data-testid="leave-credit-row-notes" data-attendance={row.attendance ?? 'none'}>
+          {/* Its room is there from the start, for a blue and a yellow note, so an answer that arrives moves nothing. */}
+          <div id={notes} aria-live="polite" className="min-h-36 space-y-1 @md:min-h-28 @2xl:min-h-21 @4xl:min-h-16" data-testid="leave-credit-row-notes" data-attendance={row.attendance ?? 'none'}>
             <DateNotes row={row} named={named} onRetry={onRetryAttendance} viewRecords={viewRecords} />
           </div>
         </td>

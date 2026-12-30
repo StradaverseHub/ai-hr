@@ -1557,8 +1557,8 @@ export async function bankToilCreditTx(
     .returning({ id: toilAccrual.id });
 
   const {readOvertimeSettlementForDayTx,reserveOvertimeSettlementTx}=await import('../packs/attendance/service');
-  const recordedSource=await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate});
-  if(recordedSource&&!p.declaredByHr)await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mode:'toil',toilAccrualId:acc.id});
+  const recordedSource=p.declaredByHr?null:await readOvertimeSettlementForDayTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate});
+  if(recordedSource)await reserveOvertimeSettlementTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate,mode:'toil',toilAccrualId:acc.id});
 
   await appendEvent(tx, {
     tenantId: ctx.tenantId,
