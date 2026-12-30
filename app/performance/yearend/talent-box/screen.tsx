@@ -5,16 +5,21 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import type { SeatPick } from '@/packs/performance/onehr/yearend-calib-host';
 import type { TalentBox } from '@/packs/performance/onehr/yearend-talent-box-service';
+import type { StepState } from '@/packs/performance/onehr/yearend-talent-box-step';
+import { StepBar } from './step-bar';
 import { YearendTalentBox, type TalentBoxConfirm } from '../../onehr/yearend-talent-box';
 import { lockOnTalentBox, moveOnTalentBox } from './actions';
 
-export function TalentBoxScreen({ pick, unit, nav, box }: { pick: SeatPick; unit: string; nav: ReactNode; box: TalentBox }) {
+export function TalentBoxScreen({ pick, unit, nav, box, step }: {
+  pick: SeatPick; unit: string; nav: ReactNode; box: TalentBox; step: StepState | null;
+}) {
   const router = useRouter();
   const [asking, setAsking] = useState<TalentBoxConfirm | null>(null);
   const answer = useRef<(yes: boolean) => void>(() => {});
   const done = (yes: boolean) => { setAsking(null); answer.current(yes); };
   return (
     <>
+      {step && <StepBar pick={pick} step={step} closed={box.closedReason !== null} />}
       <YearendTalentBox unit={unit} nav={nav} box={box}
         confirm={(next) => new Promise<boolean>((resolve) => { answer.current = resolve; setAsking(next); })}
         onMove={async (id, perf, pot, remark) => {

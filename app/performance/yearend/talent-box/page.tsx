@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/authz';
 import { withTableDeps, type SeatPick } from '@/packs/performance/onehr/yearend-calib-host';
 import { loadTalentBox } from '@/packs/performance/onehr/yearend-talent-box-service';
+import { loadStepState, showsStep } from '@/packs/performance/onehr/yearend-talent-box-step';
 import { TalentBoxScreen } from './screen';
 
 /** The BU CEO's and the calibrator's Talent Box; anyone without either seat gets not found. */
@@ -16,7 +17,8 @@ export default async function YearendTalentBoxPage({ searchParams }: { searchPar
     : unit !== undefined ? [{ seat: 'bu', company: unit }]
       : [{ seat: 'bu' }, { seat: 'cg' }];
   const load = (pick: SeatPick) => withTableDeps(pick, {}, async (tx, deps, options) => ({
-    box: await loadTalentBox(tx, deps), options, scopeKey: deps.scopeKey, seat: deps.seat,
+    box: await loadTalentBox(tx, deps), options, scopeKey: deps.scopeKey, seat: deps.seat, isSuper: deps.access.isSuper,
+    step: await loadStepState(tx, deps.cycle.id, deps.scopeKey),
   }));
   let view: Awaited<ReturnType<typeof load>> = null;
   for (const pick of asked) if ((view = await load(pick))) break;
@@ -41,5 +43,13 @@ export default async function YearendTalentBoxPage({ searchParams }: { searchPar
       })}
     </nav>
   ) : null;
-  return <TalentBoxScreen key={`${view.seat}-${chosen.key}`} pick={chosen.pick} unit={chosen.label} nav={nav} box={view.box} />;
+  return (
+    <>
+      {view.isSuper && (
+        <div className="flex justify-end text-sm"><Link href="/performance/yearend/talent-box/people">Who locks here</Link></div>
+      )}
+      <TalentBoxScreen key={`${view.seat}-${chosen.key}`} pick={chosen.pick} unit={chosen.label} nav={nav} box={view.box}
+        step={showsStep(view.step) ? view.step : null} />
+    </>
+  );
 }
