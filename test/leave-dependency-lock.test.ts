@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type Tx } from '../db/client';
-import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyReadConfigurationTx,lockLeaveReadOnlySourceConfigurationTx,lockLeaveReadOnlySourceDependenciesTx, LeaveDependencyUnavailable } from '../core/leave-dependency-lock';
+import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from '../core/access-configuration-lock';
+import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx, lockLeaveDependencyReadConfigurationTx,lockLeaveReadOnlySourceConfigurationTx,lockLeaveReadOnlySourceDependenciesTx, LeaveDependencyUnavailable } from '../core/leave-dependency-lock';
 import { adminCtx, closeAll, harnessSnapshot, migrateTestDb, resetDb, seedBase, type Base } from './harness';
+import { saveTakingItsTurn, savesWaiting } from './helpers/leave-settings-turn';
 
 const signal = () => {
   let resolve!: () => void, reject!: (error: unknown) => void;
@@ -123,6 +125,53 @@ describe('participating leave dependency locks, not universal fencing', () => {
     }
     await expect(withTenant(ctx, tx => lockLeaveDependencyConfigurationTx(tx, '11111111-1111-1111-1111-11111111111g')))
       .rejects.toThrow(LeaveDependencyUnavailable);
+  });
+  // 0daeb440: the waiting form, for a save a person is waiting for.
+  const refusedAfter = async (work: (tx: Tx) => Promise<unknown>) => {
+    const started = performance.now();
+    await expect(withTenant(adminCtx(base), work)).rejects.toMatchObject({ name: 'LeaveDependencyUnavailable', reason: 'busy' });
+    return performance.now() - started;
+  };
+  it('a save waits its turn behind a command and behind another save, and gets it when they are done', async () => {
+    const ctx = adminCtx(base), save = () => withTenant(ctx, async tx => { await lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId.toUpperCase()); return 'saved'; });
+    await expect(save(), 'nobody in front of it').resolves.toBe('saved');
+    expect(await saveTakingItsTurn(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [randomUUID()]), save)).toBe('saved');
+    expect(await saveTakingItsTurn(ctx, tx => lockLeaveDependencyConfigurationTx(tx, base.tenantId), save)).toBe('saved');
+  });
+  it('while it waits nothing new goes in front of it, so a long run of steps lets it in after the step it is on', async () => {
+    const ctx = adminCtx(base), order: string[] = [], other = randomUUID();
+    let step: Promise<unknown> | undefined;
+    await saveTakingItsTurn(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [randomUUID()]),
+      () => withTenant(ctx, async tx => { await lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId); order.push('save'); }),
+      async () => {
+        // A worker that does not wait is refused as busy and tries again; one that waits stands behind the save.
+        await expect(withTenant(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [other]))).rejects.toMatchObject({ reason: 'busy' });
+        step = withTenant(ctx, async tx => { await lockLeaveDependenciesWaitTx(tx, base.tenantId, [other]); order.push('step'); });
+        step.catch(() => {});
+        await new Promise(resolve => setTimeout(resolve, 200));
+        expect(order).toEqual([]);
+      });
+    await step;
+    expect(order).toEqual(['save', 'step']);
+    await withTenant(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [other]));
+  });
+  it('it waits about five seconds at most, half a second when it holds the exclusive Access lock, and never past a tighter limit of its caller', async () => {
+    await held(tx => lockLeaveDependenciesTx(tx, base.tenantId, [randomUUID()]), async () => {
+      const wait = (tx: Tx) => lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId);
+      const underAccess = await refusedAfter(async tx => { await lockAccessConfigurationWriteTx(tx, base.tenantId); await wait(tx); });
+      expect([underAccess >= 450, underAccess < 1000], `${underAccess} ms`).toEqual([true, true]);
+      const tighter = await refusedAfter(async tx => { await tx.execute(sql`set local lock_timeout='200ms'`); await wait(tx); });
+      expect([tighter >= 180, tighter < 700], `${tighter} ms`).toEqual([true, true]);
+      const plain = await refusedAfter(async tx => { await lockAccessConfigurationTx(tx, base.tenantId); await wait(tx); });
+      expect([plain >= 4900, plain < 7000], `${plain} ms`).toEqual([true, true]);
+      expect(await savesWaiting(base.tenantId), 'a refused save leaves nothing in the queue').toBe(0);
+    });
+  });
+  it('the waiting form refuses a foreign or malformed tenant, a read-only transaction and a snapshot at once', async () => {
+    const wait = (tenant: string) => (tx: Tx) => lockLeaveDependencyConfigurationWaitTx(tx, tenant);
+    await expect(withTenant(adminCtx(base), wait('invalid'))).rejects.toMatchObject({ reason: 'changed' });
+    for (const attempt of [() => withTenant(adminCtx(base), wait(randomUUID())), () => readonlySource(wait(base.tenantId)), () => withTenant(adminCtx(base), wait(base.tenantId), { readOnlySnapshot: true })])
+      await expect(attempt()).rejects.toBeInstanceOf(LeaveDependencyUnavailable);
   });
   it('refuses a foreign tenant carrier and empty or malformed subject sets', async () => {
     for (const [tenant, subjects] of [[randomUUID(), [randomUUID()]], [base.tenantId, []],

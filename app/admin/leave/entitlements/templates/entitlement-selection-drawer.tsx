@@ -476,6 +476,7 @@ export function EntitlementSelectionDrawer({
         <SelectionConfirm
           check={confirmStep}
           tableLineageId={templateLineageId}
+          saving={saving}
           onSeeLosing={() => {
             setView('losing');
             setConfirming(false);

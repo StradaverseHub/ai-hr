@@ -15,6 +15,7 @@ import {
   LEAVE_REASON_NAME_MAX,
 } from '@/packs/leave/service';
 import { fail, okToast } from '../../_redirects';
+import { leaveLockRefusal } from '../leave-busy-text';
 
 /** f03e1456 — the Leave Reasons page. Every save and refusal returns here, so the message lands beside the form. */
 const LEAVE_REASONS = '/admin/leave-config/reasons';
