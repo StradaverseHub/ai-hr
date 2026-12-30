@@ -20,7 +20,7 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, onehrUnitJoin, reviewCycle } from '../../../db/schema';
+import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrBuGroup, onehrBuGroupMember, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, onehrUnitJoin, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
@@ -43,7 +43,7 @@ import {
 
 const uuid = z.uuid();
 const BG_CEO_ROLE = 'BG CEO';
-const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
+export const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
 async function flag(tx: Tx, query: SQL): Promise<boolean> {
   const [row] = await tx.execute<{ ok: boolean | null }>(sql`select (${query}) as ok`);
   return !!row?.ok;
@@ -51,10 +51,10 @@ async function flag(tx: Tx, query: SQL): Promise<boolean> {
 async function requireHodWriter(tx: Tx) {
   if (!(await flag(tx, sql`app.onehr_hod_writer()`))) throw Error('A group-wide HR administrator manages heads of department and calibration groups.');
 }
-async function lockKey(tx: Tx, key: string) {
+export async function lockKey(tx: Tx, key: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`);
 }
-async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eventType: string, payload: Record<string, unknown>) {
+export async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eventType: string, payload: Record<string, unknown>) {
   // Administration history: no subject scoping, so only administrators read it (fail-closed).
   await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'performance-leader', aggregateId, eventType, actor: actorOf(ctx), payload });
 }
@@ -66,6 +66,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   performance_hod_assignment_one_hod: 'This person already has a head of department on that date.',
   performance_calibration_group_member_one_group: 'This person is already in a calibration group on that date.',
   performance_calibration_group_name_uq: 'A calibration group with this name already exists.',
+  performance_onehr_bu_group_name_uq: 'This unit has a group with that name already.',
+  performance_onehr_bu_group_member_one_uq: 'This person is in a calibration group already: a person sits in one group.',
   performance_onehr_calibration_anchor_uq: 'This calibration scope already exists for the cycle.',
 };
 function pgError(e: unknown): { code?: string; message?: string; constraint?: string } | null {
@@ -76,7 +78,7 @@ function pgError(e: unknown): { code?: string; message?: string; constraint?: st
   }
   return null;
 }
-async function guarded<T>(run: () => Promise<T>): Promise<T> {
+export async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
@@ -86,7 +88,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
-const live = (from: unknown, to: unknown, day: string) => sql`${from}<=${day}::date and (${to} is null or ${to}>${day}::date)`;
+export const live = (from: unknown, to: unknown, day: string) => sql`${from}<=${day}::date and (${to} is null or ${to}>${day}::date)`;
 
 // ── Seats ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -301,7 +303,7 @@ export type HodPlan = {
 };
 
 type OpenCycle = { id: string; policy: ReturnType<typeof policySchema.parse> };
-async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
+export async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
   const rows = await tx.select({ id: reviewCycle.id, policy: onehrCycle.policy }).from(reviewCycle)
     .innerJoin(onehrCycle, and(eq(onehrCycle.cycleId, reviewCycle.id), eq(onehrCycle.tenantId, reviewCycle.tenantId)))
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`coalesce((${onehrCycle.policy}->'modules'->>'calibration')::boolean,true)`))
@@ -309,7 +311,7 @@ async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
   return rows.flatMap((r) => { const parsed = policySchema.safeParse(r.policy); return parsed.success ? [{ id: r.id, policy: parsed.data }] : []; });
 }
 type Placed = { review_id: string; employment_id: string; session_id: string; entry_id: string; anchor_kind: string | null; anchor_employment_id: string | null; entry_locked: boolean; session_locked: boolean; decided: boolean };
-async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'group'): Promise<Placed[]> {
+export async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'group'): Promise<Placed[]> {
   return tx.execute<Placed>(sql`select * from app.onehr_calibration_placed(${cycleId}::uuid,${tier}::text) order by review_id, session_id`);
 }
 
@@ -637,14 +639,14 @@ export async function endCalibrationGroupMember(ctx: SessionContext, memberId: s
 
 // ── Calibration group units and rules ───────────────────────────────────────────────────────────────────
 
-async function requireSuper(tx: Tx, ctx: SessionContext) {
+export async function requireSuper(tx: Tx, ctx: SessionContext) {
   if (!(await loadSeatAuthority(tx, ctx)).isSuper) throw Error('Only the super admin sets up calibration groups.');
   await requireHodWriter(tx);
 }
 
 /** Calibration work of this group, or of this unit's own calibration, in the cycles still running. */
 async function calibrationWorkTx(tx: Tx, of: { groupId: string } | { companyId: string }): Promise<CalibrationWork[]> {
-  const where = 'groupId' in of ? sql`s.calibration_group_id=${of.groupId}::uuid` : sql`s.tier='bu' and s.company_id=${of.companyId}::uuid`;
+  const where = 'groupId' in of ? sql`s.calibration_group_id=${of.groupId}::uuid` : sql`s.tier='bu' and s.anchor_kind is distinct from 'bu_group' and s.company_id=${of.companyId}::uuid`;
   const rows = await tx.execute<{ cycle: string; locked: boolean; moved: boolean }>(sql`
     select c.name as cycle,
       bool_or(s.locked_at is not null or s.performance_locked_at is not null or s.potential_locked_at is not null
@@ -772,6 +774,7 @@ export async function setCalibrationGroupRules(ctx: SessionContext, groupId: str
 
 // ── Units calibrated together ───────────────────────────────────────────────────────────────────────────
 
+const HAS_GROUPS = 'it has calibration groups. Remove them on Leaders first';
 const SCOPES_MADE = 'its calibration scope is already made for this cycle';
 
 async function joinStateTx(tx: Tx, cycleId: string) {
@@ -780,11 +783,12 @@ async function joinStateTx(tx: Tx, cycleId: string) {
   const seats = await tx.select({ companyId: leaderSeat.companyId }).from(leaderSeat)
     .where(and(eq(leaderSeat.seatType, 'bu_ceo'), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
   const scopes = await tx.select({ companyId: onehrCalibration.companyId }).from(onehrCalibration)
-    .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.tier, 'bu')));
+    .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.tier, 'bu'), sql`${onehrCalibration.anchorKind} is distinct from 'bu_group'`));
+  const grouped = new Set((await tx.select({ companyId: onehrBuGroup.companyId }).from(onehrBuGroup).where(isNull(onehrBuGroup.retiredAt))).map((g) => g.companyId));
   const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
   const ceo = new Set(seats.map((x) => x.companyId)), made = new Set(scopes.map((x) => x.companyId));
   const units = new Map<string, JoinUnit>(rows.filter((r) => r.parent).sort((a, b) => a.name.localeCompare(b.name))
-    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: made.has(r.id) ? SCOPES_MADE : null }]));
+    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: grouped.has(r.id) ? HAS_GROUPS : made.has(r.id) ? SCOPES_MADE : null }]));
   return { units, joins, made, groupNames: new Map(rows.map((r) => [r.id, r.name])) };
 }
 
@@ -891,10 +895,10 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
     const companyOf = new Map(companies.map((c) => [c.id, c]));
     for (const tier of GENERATED_TIERS.filter((t) => p.tiers.includes(t))) {
       // anchor id → { companyId of the scope, name, reviews }
-      type Scope = { companyId: string | null; name: string; reviewIds: string[]; employmentOf: Map<string, string> };
+      type Scope = { companyId: string | null; name: string; buGroupId: string | null; reviewIds: string[]; employmentOf: Map<string, string> };
       const scopes = new Map<string, Scope>();
-      const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number]) => {
-        const scope: Scope = scopes.get(anchorId) ?? { companyId, name, reviewIds: [], employmentOf: new Map<string, string>() };
+      const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number], buGroupId: string | null = null) => {
+        const scope: Scope = scopes.get(anchorId) ?? { companyId, name, buGroupId, reviewIds: [], employmentOf: new Map<string, string>() };
         scope.reviewIds.push(r.reviewId); scope.employmentOf.set(r.reviewId, r.employmentId); scopes.set(anchorId, scope);
       };
       if (tier === 'hod') {
@@ -911,8 +915,14 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
       } else if (tier === 'bu') {
         // Units calibrated together share the lead unit's scope, named for all of them.
         const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
+        // People a calibration group of their unit holds go to that group's scope instead.
+        const grouped = await tx.select({ groupId: onehrBuGroup.id, name: onehrBuGroup.name, companyId: onehrBuGroup.companyId, employmentId: onehrBuGroupMember.employmentId }).from(onehrBuGroupMember)
+          .innerJoin(onehrBuGroup, and(eq(onehrBuGroup.id, onehrBuGroupMember.groupId), isNull(onehrBuGroup.retiredAt))).where(isNull(onehrBuGroupMember.endedAt));
+        const buGroupOf = new Map(grouped.map((g) => [g.employmentId, g]));
         const nameOf = (id: string) => companyOf.get(id)?.name ?? id;
         for (const r of reviews) {
+          const group = buGroupOf.get(r.employmentId);
+          if (group && group.companyId === r.companyId) { add(group.groupId, r.companyId, group.name, r, group.groupId); continue; }
           const join = joins.find((j) => j.companyId === r.companyId), lead = join?.leadCompanyId ?? r.companyId;
           const name = join ? `${joins.filter((j) => j.leadCompanyId === lead).map((j) => nameOf(j.companyId)).sort().join(' + ')} (PAT: ${nameOf(join.curveCompanyId)})` : nameOf(lead);
           add(lead, lead, name, r);
@@ -932,20 +942,20 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
       const rulesOfGroup = new Map(tier === 'group' ? (await tx.select({ id: calibrationGroup.id, mode: calibrationGroup.mode, bgWeight: calibrationGroup.bgWeight }).from(calibrationGroup))
         .map((g) => [g.id, { mode: g.mode as 'after' | 'replace' | 'blend', bgWeight: g.bgWeight }]) : []);
       const placed = new Set((await placedTx(tx, cycleId, tier)).map((e) => e.review_id));
-      const kind = anchorKindOf[tier];
       for (const [anchorId, scope] of [...scopes.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier];
         const inScope = await flag(tx, scope.companyId ? sql`app.onehr_admin(${scope.companyId}::uuid)` : sql`app.onehr_admin(null)`);
         if (!inScope) { out.skipped.push({ tier, anchorId, reason: 'outside_your_companies' }); continue; }
         const fresh = scope.reviewIds.filter((id) => !placed.has(id));
         const [existing] = await tx.select({ id: onehrCalibration.id }).from(onehrCalibration)
           .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.anchorKind, kind),
-            sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
+            sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.buGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
         if (!fresh.length) { if (!existing) out.skipped.push({ tier, anchorId, reason: 'already_placed' }); continue; }
         let sessionId = existing?.id;
         if (!sessionId) {
           const [created] = await tx.insert(onehrCalibration).values({
             tenantId: ctx.tenantId, cycleId, companyId: scope.companyId, name: scope.name.slice(0, 300), tier, reviewerUserIds: [], pbtAchievement: null, ...(tier === 'group' ? rulesOfGroup.get(anchorId)! : { mode: 'after' as const, bgWeight: 50 }),
-            anchorKind: kind, anchorEmploymentId: tier === 'hod' ? anchorId : null, calibrationGroupId: tier === 'group' ? anchorId : null,
+            anchorKind: kind, anchorEmploymentId: tier === 'hod' ? anchorId : null, calibrationGroupId: tier === 'group' ? anchorId : null, buGroupId: scope.buGroupId,
           }).returning({ id: onehrCalibration.id });
           sessionId = created.id;
         }
