@@ -25,6 +25,7 @@ export default async function RolesPage({ searchParams }: {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Roles & access" description="Give a role to an admin on Admins." />
+      <p className="text-right text-sm"><Link className="text-primary" href="/performance/onehr/admins">Admins</Link></p>
       <ErrorBanner message={sp.error} />
       {sp.done && <p role="status" className="rounded-lg border border-border bg-muted px-4 py-2 text-sm">{sp.done}</p>}
       <Card className="overflow-x-auto p-4">
