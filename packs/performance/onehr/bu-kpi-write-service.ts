@@ -9,12 +9,12 @@ import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { auditAssessmentAdminTx } from './admin-context';
-import { carrySave, carryTakeOff, coversPerson, heldLine, type Change, type HolderRow, type Total } from './bu-kpi-carry-model';
+import { carrySave, carryTakeOff, coversPerson, heldLine, totalOf, type Change, type HolderRow, type Total } from './bu-kpi-carry-model';
 import { carrierModes, weightBandSchema, weightModes } from './bu-kpi-service';
 import { loadKpiAdminAccess, ownsCompany } from './kpi-admin-access';
 import { scaleError } from './kpi-scale';
 import { kpiUnitNormalise } from './kpi-unit-model';
-import { draftScoringSchema, isEarlyYearCycle, kpiSchema } from './model';
+import { draftScoringSchema, isEarlyYearCycle, kpiSchema, scorecard, type Policy } from './model';
 import { loadCycle, touchReview } from './review-access';
 
 const figure = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? null : Number(v.replace(/,/g, ''))) : v ?? null), z.number().finite().nullable());
@@ -112,9 +112,14 @@ export async function buKpiRedoTx(tx: Tx, ctx: SessionContext, reviewId: string,
 }
 
 /** One write and one audit row a person. A line taken off or given back, or a total no longer 100%, is theirs to redo. */
-async function writeCarried(tx: Tx, ctx: SessionContext, setupId: string, rows: HolderRow[], changes: Change[], wrong: Total[]) {
+async function writeCarried(tx: Tx, ctx: SessionContext, unit: { policy: Policy; companyId: string }, setupId: string, rows: HolderRow[], changes: Change[], wrong: Total[]) {
   const latest = new Map(changes.map((c) => [c.reviewId, c.kpis]));
-  for (const [reviewId, kpis] of latest) await touchReview(tx, reviewId, { kpis });
+  const submitted = new Set(rows.filter((r) => r.submitted).map((r) => r.reviewId));
+  for (const [reviewId, kpis] of latest) {
+    // The one line Group People still had to fill came off: the rating follows, as it does when they fill it.
+    const final = submitted.has(reviewId) && kpis.every((k) => k.locked) && totalOf(kpis) === 10000 ? scorecard(kpis, unit.policy, unit.companyId, true) : null;
+    await touchReview(tx, reviewId, { kpis, ...(final?.score != null ? { managerPerformance: final.band, managerScore: String(final.score) } : {}) });
+  }
   for (const c of changes) await auditBuKpiLineTx(tx, ctx, setupId, c);
   const off = new Map(wrong.map((w) => [w.reviewId, w.totalBp]));
   const lost = new Set(changes.filter((c) => c.what === 'removed' || c.what === 'returned').map((c) => c.reviewId));
@@ -283,9 +288,9 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
       weightMode, weightBp, weightBands, ...(early ? { covers } : {}),
     }, rows);
     if (carried.submitted) {
-      throw Error(`'${name}': ${people(carried.submitted)} submitted their results, and changing a submitted KPI line is not built yet. Nothing was saved.`);
+      throw Error(`'${name}': ${people(carried.submitted)} submitted a result on this KPI, and changing a line they have answered is not built yet. Nothing was saved.`);
     }
-    await writeCarried(tx, ctx, id, rows, carried.changes, carried.wrongTotals);
+    await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, id, rows, carried.changes, carried.wrongTotals);
     const counts = { updated: carried.changes.length, held: carried.held, differs: carried.differs, released: carried.released };
     await auditAssessmentAdminTx(tx, ctx, id, 'bu-kpi-saved', { cycleId: v.cycleId, companyId: v.companyId, name, unit, scoring, weightBp, added: !old, ...counts });
     const note = `Saved. ${people(counts.updated)} updated.`
@@ -299,13 +304,13 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
 export async function takeOffBuKpi(ctx: SessionContext, input: unknown) {
   const v = z.object({ cycleId: z.uuid(), companyId: z.uuid(), setupId: z.uuid() }).parse(input);
   return withPerformanceTenant(ctx, async (tx) => {
-    await openCycle(tx, ctx, v.cycleId, v.companyId);
+    const { cycle } = await openCycle(tx, ctx, v.cycleId, v.companyId);
     const [old] = await tx.execute<{ name: string; library_id: string | null; made: string | null }>(sql`select name, library_id, carriers_config->>'made' as made
       from performance_onehr_bu_kpi where id = ${v.setupId}::uuid and cycle_id = ${v.cycleId}::uuid and company_id = ${v.companyId}::uuid and taken_off_at is null for update`);
     if (!old) throw Error('That BU KPI is no longer saved for this unit.');
     const rows = await unitRows(tx, v.cycleId, v.companyId);
     const carried = carryTakeOff(v.setupId, rows);
-    await writeCarried(tx, ctx, v.setupId, rows, carried.changes, carried.wrongTotals);
+    await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, v.setupId, rows, carried.changes, carried.wrongTotals);
     const removed = carried.changes.filter((c) => c.what === 'removed').length;
     const counts = { removed, returned: carried.changes.length - removed, held: carried.held };
     const note = `${counts.removed} taken off, ${counts.returned} given back as they were` + (counts.held ? `, ${counts.held} held: someone acted on them` : '') + '.' + totalsNote(carried.wrongTotals);

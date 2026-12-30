@@ -43,9 +43,16 @@ export function heldLine(kpis: KPI[], setupId: string | null, name: string): KPI
   return (setupId ? kpis.find((k) => k.buKpiId === setupId) : undefined) ?? kpis.find((k) => same(k.title) === same(name));
 }
 
+/** Group People's to fill in and still empty: a unit KPI may change it even once the person has submitted. */
+export function lineUnfilled(line: KPI): boolean {
+  return Boolean(line.hrOwned) && !line.locked && line.actual === null && !line.note && !line.checkIn
+    && line.approvedActual === null && !line.moderationRemark && !line.approvalChain?.some((a) => a.at);
+}
+
 /** Someone has acted on the line: a result (a draft included), a check-in or a moderation (_bu_line_locked). */
 export function lineActedOn(row: HolderRow, line: KPI): boolean {
   if (row.acted) return row.acted.has(line.id);
+  if (lineUnfilled(line)) return false;
   return row.submitted || line.locked || line.actual !== null || Boolean(line.note) || Boolean(line.checkIn)
     || line.approvedActual !== null || Boolean(line.moderationRemark) || Boolean(line.approvalChain?.some((a) => a.at));
 }
@@ -63,7 +70,7 @@ function weightFor(setup: CarrySetup, row: HolderRow, line: KPI | undefined): nu
 export type Change = { reviewId: string; kpis: KPI[]; what: 'added' | 'updated' | 'removed' | 'returned'; before: KPI | null; after: KPI | null };
 export type Total = { reviewId: string; name: string; code: string | null; totalBp: number };
 
-const totalOf = (kpis: KPI[]) => kpis.reduce((sum, k) => sum + k.weightBp, 0);
+export const totalOf = (kpis: KPI[]) => kpis.reduce((sum, k) => sum + k.weightBp, 0);
 
 /** Every holder whose scorecard would not add up to 100% afterwards; named, never rescaled. */
 function wrongTotals(rows: { row: HolderRow; kpis: KPI[] }[]): Total[] {
@@ -74,7 +81,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
   const changes: Change[] = [];
   const after: { row: HolderRow; kpis: KPI[] }[] = [];
   let held = 0, differs = 0, released = 0;
-  /** People whose submitted line would have to change: the database refuses that, so the whole save is refused. */
+  /** People whose submitted and answered line would have to change: the database refuses that, so the whole save is refused. */
   let submitted = 0;
   for (const row of rows) {
     const line = heldLine(row.kpis, setup.id, setup.name);
@@ -125,7 +132,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
     const moved = stable({ ...line, buPrev: undefined, category: line.category ?? '', libraryId: line.libraryId ?? null })
       !== stable({ ...next, buPrev: undefined });
     if (!moved) { after.push({ row, kpis: row.kpis }); continue; }
-    if (row.submitted && !row.acted) { submitted++; continue; }
+    if (row.submitted && !row.acted && !lineUnfilled(line)) { submitted++; continue; }
     const kpis = row.kpis.map((k) => (k.id === line.id ? next : k));
     changes.push({ reviewId: row.reviewId, kpis, what: 'updated', before: line, after: next });
     after.push({ row, kpis });
