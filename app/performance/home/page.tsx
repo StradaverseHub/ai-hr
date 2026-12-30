@@ -1,3 +1,4 @@
+import { DashboardHome } from '@/components/performance-home/dashboard-home';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { getPerformanceHome } from '@/packs/performance/service';
@@ -20,7 +21,7 @@ export default async function PerformanceHomePage({ searchParams }: { searchPara
   const view = await getPerformanceHome(s, scopeIds);
   return (
     <div className="mx-auto max-w-6xl">
-      <PerformanceAreaHome view={view} unit={unit} />
+      {view.mode === 'running' ? <DashboardHome view={view} unit={unit} /> : <PerformanceAreaHome view={view} unit={unit} />}
     </div>
   );
 }

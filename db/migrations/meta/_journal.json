@@ -9675,6 +9675,13 @@
       "when": 1795495012520,
       "tag": "12520_onehr_seat_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 16600,
+      "version": "7",
+      "when": 1795495013200,
+      "tag": "13200_onehr_late_pass_reopen",
+      "breakpoints": true
     }
   ]
 }

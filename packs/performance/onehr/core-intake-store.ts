@@ -19,6 +19,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import type { CoreScope } from './core-permissions';
 import type { CorePerson, ReachBasis } from './core-read-service';
 import type { IntakeGrant, IntakeSeatType, IntakeSnapshot } from './core-intake';
+import { hodHasRole } from './core-seats';
 import { createIntake } from './core-intake';
 import type { CoreImportFile } from './core-intake-import';
 import { onehrInstant } from './core-intake-import';
@@ -100,6 +101,13 @@ export async function loadAdminScopeSnapshot(tx: Tx, tenantId: string, viewerEmp
     })),
     lmLines: [], hodLinks: [], seats: [], groupMembers: [],
   };
+}
+
+/** OneHR `hod_has_role` for the viewer, under any employment of theirs: a calibrator or CEO holds no HOD role. */
+export async function viewerHoldsNoHodRole(tx: Tx, s: SessionContext): Promise<boolean> {
+  const snap = await loadIntakeSnapshot(tx, s.tenantId, todayInKualaLumpur());
+  const world = createIntake(snap).seatWorld();
+  return snap.employments.some((e) => e.tenantId === s.tenantId && e.personId === s.personId && !e.terminated && !hodHasRole(world, e.id));
 }
 
 /** The live resolver for one session: the people a viewer reaches, and the viewer's Core roles. */

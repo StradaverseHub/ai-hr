@@ -15,6 +15,7 @@
  *
  * A step whose state cannot be derived from those owners is omitted, never guessed.
  */
+import { loadOpenings, type Opening } from './late-pass-store';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { onehrCalibration, onehrPanel, onehrReview, reviewCycle } from '../../../db/schema';
@@ -26,13 +27,17 @@ import { pmBands, type PMBand, type Policy, type WindowCell } from './model';
 import { assessmentWorkWindowOpen, reviewWorkspaceParts, type ReviewWorkPart } from './workspace-model';
 import { getOnehrReview, pendingOnehrFeedbackTaskMetadata } from './service';
 import { pendingPerformanceTasks, pendingPerformanceTasksFromStatement } from './tasks';
+import { stepDates, type HomePartDates } from './cycle-window-model';
+
+export { stepDates };
+export type { HomePartDates };
 
 export type HomeStepKey = 'kpi' | 'kpiSetting' | 'feedback360' | 'competency' | 'careerPlan' | 'teamReview' | 'calibration' | 'results';
 /** The strip's state words. `waiting` carries a count ("12 waiting"); `yourTurn` may (colleagues owed feedback). */
 export type HomeStepState = 'done' | 'yourTurn' | 'waiting' | 'locked' | 'inProgress' | 'released' | 'notRequired';
 export type HomeStep = { key: HomeStepKey; state: HomeStepState; count?: number };
 export type HomeNextStep =
-  | { kind: 'kpi' | 'kpiSetting' | 'competency' | 'careerPlan'; done: number; total: number; dueOn: string | null; href: string }
+  | { kind: 'kpi' | 'kpiSetting' | 'competency' | 'careerPlan'; done: number; total: number; dueOn: string | null; href: string; remarkDue?: boolean }
   | { kind: 'feedback360'; colleagues: number; dueOn: string | null; href: string }
   | { kind: 'none'; nextDate: { kind: 'opens' | 'closes'; on: string } | null };
 export type HomeTeamChip = { kind: PackTaskKind; count: number };
@@ -53,6 +58,7 @@ export type HomeStanding = {
 export type PerformanceHomeBlock = {
   cycle: { id: string; name: string; closesOn: string };
   steps: HomeStep[]; done: number; total: number;
+  parts?: Partial<Record<HomeStepKey, HomePartDates>>;
   next: HomeNextStep; team: HomeTeam | null; standing: HomeStanding;
   detailsHref: string;
 };
@@ -88,10 +94,13 @@ export const sessionIdOfTask = (linkPath: string) => idAfter('/performance/asses
 export const requestIdOfTask = (linkPath: string) => idAfter('/performance/assessment/feedback/', linkPath);
 
 /** One own part as a strip step. An open part whose window is not open now cannot be acted on: Locked. */
-export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'>, now: Date): HomeStep {
+export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'>, now: Date, opening?: Opening): HomeStep {
   const key: HomeStepKey = part.module === 'pm' ? (part.stage === 'setting' ? 'kpiSetting' : 'kpi') : part.module === 'tm' ? 'competency' : 'careerPlan';
   const state = PART_STATE[part.state];
-  return { key, state: state === 'yourTurn' && !assessmentWorkWindowOpen(policy, part.cell, now) ? 'locked' : state };
+  const dates = stepDates(policy, part.cell, now, opening);
+  // A reopen records only, it does not un-submit: a live one makes a done part theirs again.
+  if (state === 'done' && dates.again && dates.canAct) return { key, state: 'yourTurn' };
+  return { key, state: state === 'yourTurn' && !dates.canAct ? 'locked' : state };
 }
 
 /** "N of M done": Done or Released, over every step required of this viewer. */
@@ -114,7 +123,7 @@ export async function getPerformanceHomeBlock(ctx: SessionContext, scopeIds: str
   if (!ctx.personId || !ctx.userId || !isModuleEnabled(ctx, 'performance')) return null;
   const own = await withPerformanceTenant(ctx, async (tx) => {
     const [row] = await tx
-      .select({ reviewId: onehrReview.reviewId, cycleId: reviewCycle.id, cycleName: reviewCycle.name, periodEnd: reviewCycle.periodEnd })
+      .select({ reviewId: onehrReview.reviewId, cycleId: reviewCycle.id, cycleName: reviewCycle.name, periodEnd: reviewCycle.periodEnd, employmentId: onehrReview.employmentId })
       .from(onehrReview).innerJoin(reviewCycle, eq(reviewCycle.id, onehrReview.cycleId))
       .where(and(
         inArray(reviewCycle.status, ['open', 'calibration']),
@@ -147,11 +156,12 @@ export async function getPerformanceHomeBlock(ctx: SessionContext, scopeIds: str
         sql`app.onehr_calibration_reviewer(${onehrCalibration.id}, app.current_user_id())`, sql`app.onehr_calibration_access(${onehrCalibration.id})`));
     const inCycle = linkedReviewIds.length ? await tx.select({ id: onehrReview.reviewId }).from(onehrReview)
       .where(and(eq(onehrReview.cycleId, own.cycleId), inArray(onehrReview.reviewId, linkedReviewIds))) : [];
-    return { panels, team, sessions, inCycle: new Set(inCycle.map((r) => r.id)) };
+    const openings = await loadOpenings(tx, ctx, own.cycleId, [own.employmentId]);
+    return { openings, panels, team, sessions, inCycle: new Set(inCycle.map((r) => r.id)) };
   });
   const thisCycle = new Set(cycleFacts.panels.map((p) => p.id));
   return deriveHomeBlock({
-    own, review, tasks, now, inCycle: cycleFacts.inCycle, team: cycleFacts.team, sessions: cycleFacts.sessions,
+    own, review, tasks, now, inCycle: cycleFacts.inCycle, opening: (cell) => cycleFacts.openings.get(own.employmentId, cell), team: cycleFacts.team, sessions: cycleFacts.sessions,
     feedbackOpen: feedbackTasks.filter((f) => thisCycle.has(requestIdOfTask(f.linkPath) ?? '')),
     feedbackSubmitted: cycleFacts.panels.filter((p) => p.submitted).length,
   });
@@ -170,6 +180,8 @@ export function deriveHomeBlock(input: {
   sessions: readonly { id: string; lockedAt: Date | null }[];
   inCycle: ReadonlySet<string>;
   now: Date;
+  /** The viewer's own late pass or reopen for a part (late-pass-store). */
+  opening?: (cell: WindowCell) => Opening;
   /** DQ-1. Tests pass both values; every caller in the app takes the default. */
   standingRule?: WhereYouStandRule;
 }): PerformanceHomeBlock {
@@ -184,12 +196,17 @@ export function deriveHomeBlock(input: {
   const part = (m: ReviewWorkPart['module']) => parts.find((p) => p.module === m);
   const pm = part('pm'), tm = part('tm'), idp = part('idp');
   const steps: HomeStep[] = [];
-  if (pm) steps.push(ownPartStep(pm, policy, now));
-  if (feedbackOpen.length) steps.push({ key: 'feedback360', state: 'yourTurn', count: feedbackOpen.length });
+  const dates: Partial<Record<HomeStepKey, HomePartDates>> = {};
+  if (pm) dates[pm.stage === 'setting' ? 'kpiSetting' : 'kpi'] = stepDates(policy, pm.cell, now, input.opening?.(pm.cell));
+  if (tm) dates.competency = stepDates(policy, tm.cell, now, input.opening?.(tm.cell));
+  if (idp) dates.careerPlan = stepDates(policy, idp.cell, now, input.opening?.(idp.cell));
+  if (feedbackOpen.length || input.feedbackSubmitted) dates.feedback360 = stepDates(policy, 'f360', now, input.opening?.('f360'));
+  if (pm) steps.push(ownPartStep(pm, policy, now, input.opening?.(pm.cell)));
+  if (feedbackOpen.length) steps.push(dates.feedback360!.canAct ? { key: 'feedback360', state: 'yourTurn', count: feedbackOpen.length } : { key: 'feedback360', state: 'locked' });
   else if (input.feedbackSubmitted) steps.push({ key: 'feedback360', state: 'done' });
-  if (tm) steps.push(ownPartStep(tm, policy, now));
+  if (tm) steps.push(ownPartStep(tm, policy, now, input.opening?.(tm.cell)));
   else if (policy.modules.tm && review.competencies.length === 0) steps.push({ key: 'competency', state: 'notRequired' });
-  if (idp) steps.push(ownPartStep(idp, policy, now));
+  if (idp) steps.push(ownPartStep(idp, policy, now, input.opening?.(idp.cell)));
   const teamWaiting = tasks.filter((t) => TEAM_KINDS.includes(t.kind) && inCycle.has(reviewIdOfTask(t.linkPath) ?? '')).length;
   if (team.length || teamWaiting) {
     steps.push(teamWaiting ? { key: 'teamReview', state: 'waiting', count: teamWaiting }
@@ -206,7 +223,8 @@ export function deriveHomeBlock(input: {
   steps.push({ key: 'results', state: released ? 'released' : 'locked' });
 
   const workspace = (module: 'pm' | 'tm' | 'idp') => `/performance/workspace?${new URLSearchParams({ cycle: own.cycleId, view: 'mine', module })}`;
-  const due = (cell: WindowCell) => { const at = policy.windows[cell]?.closesAt; return at ? klDate(at) : null; };
+  // A part open to them past its dates is due when their own opening ends.
+  const due = (cell: WindowCell) => { const d = stepDates(policy, cell, now, input.opening?.(cell)); return d.openUntil !== undefined ? d.openUntil : d.closesOn; };
   const results = review.drafts.map((d) => d.payload).find((p) => p.kind === 'results');
   const answers = review.drafts.map((d) => d.payload).find((p) => p.kind === 'competency_self');
   const mine = review.kpis.filter((k) => !k.hrOwned);
@@ -217,7 +235,9 @@ export function deriveHomeBlock(input: {
     else if (step.key === 'kpi' && pm) {
       const filled = policy.kind === 'quarterly' ? mine.filter((k) => !!k.checkIn).length
         : mine.filter((k) => k.actual != null || (results?.kind === 'results' && results.lines.some((l) => l.id === k.id && l.actual != null))).length;
-      next = { kind: 'kpi', done: filled, total: mine.length, dueOn: due(pm.cell), href: workspace('pm') };
+      next = { kind: 'kpi', done: filled, total: mine.length, dueOn: due(pm.cell), href: workspace('pm'),
+        // Every result is keyed and only the overall remark is left: its own step, told apart from the 360.
+        ...(policy.kind !== 'quarterly' && mine.length > 0 && filled === mine.length && !(results?.kind === 'results' && results.remark?.trim()) ? { remarkDue: true } : {}) };
     } else if (step.key === 'kpiSetting' && pm) {
       next = { kind: 'kpiSetting', done: mine.filter((k) => k.setting === 'proposed' || k.setting === 'approved').length, total: mine.length, dueOn: due(pm.cell), href: workspace('pm') };
     } else if (step.key === 'competency' && tm) {
@@ -250,7 +270,7 @@ export function deriveHomeBlock(input: {
     feedback360: review.result?.feedbackReleased ? 'released' : 'notReleased',
     careerTarget: target ? { state: 'set', title: target.jobTitle || target.name } : { state: 'notSet' },
   };
-  return { cycle: { id: own.cycleId, name: own.cycleName, closesOn: own.periodEnd }, steps, ...stripProgress(steps), next, team: teamRow, standing, detailsHref: '/me/performance' };
+  return { cycle: { id: own.cycleId, name: own.cycleName, closesOn: own.periodEnd }, parts: dates, steps, ...stripProgress(steps), next, team: teamRow, standing, detailsHref: '/me/performance' };
 }
 
 /**

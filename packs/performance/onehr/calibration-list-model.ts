@@ -44,8 +44,23 @@ export function calibrationWindowCells(policy: Pick<Policy, 'modules' | 'kind'>,
 
 /** One part's window: its own axis' cell, either of them for a Talent Box, open where the tier has none. */
 export function calibrationPartShut(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, axis: WorkspaceAxis, now = new Date()) {
-  const cells = calibrationWindowCells(policy, tier).filter((cell) => axis === 'both' || cell.startsWith(axis === 'performance' ? 'pm_' : 'pot_'));
+  const cells = calibrationPartCells(policy, tier, axis);
   return !!cells.length && !cells.some((cell) => assessmentWorkWindowOpen(policy, cell, now));
+}
+
+export type PartDays = { upcoming: boolean; opensOn: string | null; closesOn: string | null };
+
+/** The dates of one part's window cells (Malaysia days): earliest opening, latest close. */
+export function partDays(policy: Pick<Policy, 'windows'>, cells: readonly WindowCell[], now = new Date()): PartDays {
+  const at = (key: 'opensAt' | 'closesAt') => cells.map((cell) => policy.windows[cell]?.[key]).filter((v): v is string => !!v).sort((x, y) => Date.parse(x) - Date.parse(y));
+  const opens = at('opensAt')[0];
+  const closes = at('closesAt').at(-1);
+  return { upcoming: !!opens && now.getTime() < Date.parse(opens), opensOn: opens ? todayInKualaLumpur(new Date(opens)) : null, closesOn: closes ? todayInKualaLumpur(new Date(closes)) : null };
+}
+
+/** A calibration part's own cells: its axis', all of the tier's for a Talent Box. */
+export function calibrationPartCells(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, axis: WorkspaceAxis) {
+  return calibrationWindowCells(policy, tier).filter((cell) => axis === 'both' || cell.startsWith(axis === 'performance' ? 'pm_' : 'pot_'));
 }
 
 /** Window state for one session. A tier without a window cell (Group, Final) is open while the cycle is live. */
