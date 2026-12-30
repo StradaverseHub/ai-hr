@@ -41544,7 +41544,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "downloads": "பதிவிறக்கங்கள்"
     },
     "state": {
       "on": "On for {cycle}",
@@ -41566,6 +41567,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "பதிவிறக்கங்கள்",
+      "description": "நீங்கள் திறக்கக்கூடிய அனைத்து செயல்திறன் பதிவிறக்கங்கள். ஒவ்வொரு கோப்பும் Excel.",
+      "download": "பதிவிறக்கு",
+      "open": "திற",
+      "file": "கோப்பு",
+      "none": "இந்தச் சுழற்சியில் நீங்கள் பதிவிறக்க எதுவும் இல்லை.",
+      "people": "பணியாளர் அறிக்கைகள்"
     }
   },
   "ownLeaveChange": {

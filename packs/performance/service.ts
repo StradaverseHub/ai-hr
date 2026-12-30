@@ -67,8 +67,10 @@ export {saveAssessmentTalentRemark} from './onehr/service';
 export {askPerformanceGuide,getPerformanceGuideReport,exportPerformanceGuideReport,getPerformanceGuideFacts} from './onehr/guide-service';
 
 export {getAssessmentAdminAssistant,askAssessmentAdmin,runAssessmentAdminAction,getAssessmentAdminReadiness,getAssessmentAdminIndex} from './onehr/admin-agent-service';
-export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks,assessmentAdminReportCsv} from './onehr/admin-report-service';
+export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks} from './onehr/admin-report-service';
 export {buildAssessmentAdminWorkbook} from './onehr/admin-report-xlsx';
+export {reportRegistry,progressReportKey} from './onehr/report-registry';
+export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-access-service';
 
 export {getAssessmentOverview} from './onehr/overview-service';
 

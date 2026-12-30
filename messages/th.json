@@ -41544,7 +41544,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "downloads": "ดาวน์โหลด"
     },
     "state": {
       "on": "On for {cycle}",
@@ -41566,6 +41567,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "ดาวน์โหลด",
+      "description": "ไฟล์ดาวน์โหลดด้านผลการปฏิบัติงานทั้งหมดที่คุณเปิดได้ ทุกไฟล์เป็น Excel",
+      "download": "ดาวน์โหลด",
+      "open": "เปิด",
+      "file": "ไฟล์",
+      "none": "รอบนี้ไม่มีรายการให้คุณดาวน์โหลด",
+      "people": "รายงานบุคลากร"
     }
   },
   "ownLeaveChange": {

@@ -41544,7 +41544,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "downloads": "Muat turun"
     },
     "state": {
       "on": "On for {cycle}",
@@ -41566,6 +41567,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "Muat turun",
+      "description": "Semua muat turun Prestasi yang boleh anda buka. Setiap fail ialah Excel.",
+      "download": "Muat turun",
+      "open": "Buka",
+      "file": "Fail",
+      "none": "Tiada apa untuk anda muat turun dalam kitaran ini.",
+      "people": "Laporan kakitangan"
     }
   },
   "ownLeaveChange": {

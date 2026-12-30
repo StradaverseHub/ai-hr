@@ -41544,7 +41544,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "downloads": "Tải xuống"
     },
     "state": {
       "on": "On for {cycle}",
@@ -41566,6 +41567,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "Tải xuống",
+      "description": "Mọi tệp tải xuống về Hiệu suất mà bạn được mở. Mỗi tệp đều là Excel.",
+      "download": "Tải xuống",
+      "open": "Mở",
+      "file": "Tệp",
+      "none": "Không có gì để bạn tải xuống trong chu kỳ này.",
+      "people": "Báo cáo nhân sự"
     }
   },
   "ownLeaveChange": {

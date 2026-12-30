@@ -335,7 +335,7 @@ export async function performanceGuideReportAction(filters:unknown={}){
  const s=await getSession();try{return await perf.getPerformanceGuideReport(s,filters);}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideExportAction(filters:unknown={}){
- const s=await getSession();try{return {csv:await perf.exportPerformanceGuideReport(s,filters)};}catch(error){return {error:await actionError(error)};}
+ const s=await getSession();try{if(!await perf.reportOpen(s,'guide-questions'))return {error:await actionError(Error('Performance administrator access is required.'))};const file=await perf.exportPerformanceGuideReport(s,filters);return {bytes:new Uint8Array(file.bytes),type:file.contentType,name:perf.reportRegistry['guide-questions'].file};}catch(error){return {error:await actionError(error)};}
 }
 
 export async function performanceAdminAssistantAction(cycleId?:string){const s=await getSession();try{return await perf.getAssessmentAdminAssistant(s,cycleId);}catch(error){return {error:await actionError(error)};}}

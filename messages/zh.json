@@ -41544,7 +41544,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "downloads": "下载"
     },
     "state": {
       "on": "On for {cycle}",
@@ -41566,6 +41567,15 @@
       "noneLate": "No one is late.",
       "submitted": "{done} of {assigned} submitted",
       "more": "{count, plural, one {# more} other {# more}} in Run"
+    },
+    "downloads": {
+      "title": "下载",
+      "description": "您可以打开的全部绩效下载。每个文件都是 Excel。",
+      "download": "下载",
+      "open": "打开",
+      "file": "文件",
+      "none": "本周期没有可供您下载的内容。",
+      "people": "人员报表"
     }
   },
   "ownLeaveChange": {
