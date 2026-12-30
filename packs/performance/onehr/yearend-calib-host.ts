@@ -22,6 +22,7 @@ import { lockGate } from './yearend-calib-lock-gate';
 import { bgView } from './yearend-calib-bg-view';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
+import { round2Refusal } from './yearend-tbox-round2-gate';
 import type { DeptDeps } from './yearend-dept-review-service';
 import type { TableDeps } from './yearend-calib-table-service';
 import type { GroupChiefDeps } from './yearend-calib-group-chief';
@@ -297,9 +298,25 @@ export function withTableDeps<T>(
         leaderRefusal: (a: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move' | 'bu.lock' | 'cg.lock', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
       seatHeld: true, seat: pick.seat, scopeKey, name: pick.seat === 'bu' ? String(properName(followed(chosen.company) as never)) : chosen.label, memberKeys, people, pat,
-      // For a unit's table the database refuses a move closed above. The BG CEO's table shows which rows are.
-      closedByBg: (_axis: string, person?: { company: string }) => Promise.resolve(
-        pick.seat === 'bg' && person && lockedUnits.has(person.company) ? UNIT_LOCKED : null),
+      // Read afresh in this transaction, for the page and the writers alike; the database refuses the write too.
+      closedByBg: async (axis: string, person?: { id: number; company: string }) => {
+        // The BG CEO decides above the unit: a unit already locked on the Talent Box stays as it is.
+        if (pick.seat === 'bg') return person && lockedUnits.has(person.company) ? UNIT_LOCKED : null;
+        const reached = person ? [person] : people;
+        if (!reached.length) return null;
+        const ids = reached.map((p) => p.id);
+        const rows = (await tx.execute(sql`SELECT c.subject_id AS id, c.reason
+          FROM app.onehr_ye_calib_closed(${h.cycle.id}::integer, ${axis}::text, 'buceo'::text, ${ids}::integer[]) c`)) as unknown as Row[];
+        const read = new Map(rows.map((r) => [Number(r.id), r.reason as string | null]));
+        return round2Refusal({
+          seat: pick.seat,
+          reach: ids.map((id) => {
+            const u = h.users.find((x) => Number(x.id) === id);
+            const bg = String(u?.business_group ?? ''), company = String(u?.company ?? '');
+            return { id, unit: `${bg}\n${company}`, label: String(properName((company || bg) as never)), read: read.get(id) };
+          }),
+        });
+      },
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
       joinReadOnly: null,
       // Strict: any release for anyone on the table stops a reset.

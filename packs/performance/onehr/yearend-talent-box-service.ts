@@ -62,7 +62,7 @@ const scopeOf = (deps: TableDeps, axis: CalibAxis): CalibScope =>
 
 async function blocked(deps: TableDeps, person?: TablePerson): Promise<string | null> {
   for (const axis of AXES) {
-    const why = await deps.closedByBg(axis, person) ?? await deps.windowClosed(axis);
+    const why = await deps.windowClosed(axis) ?? await deps.closedByBg(axis, person);
     if (why) return why;
   }
   return deps.joinReadOnly;
