@@ -17,6 +17,8 @@ const PLAIN_FIELDS = [
 ] as const;
 /** Pay structure moves only an existing salary record (the service's `hasComp` rule). */
 const PAY_STRUCTURE_FIELDS = ['currency', 'payMode', 'paymentTerm'] as const;
+/** The Rate is money: compared to the cent, never as text ("150" and "150.00" are the same rate). */
+const cents = (amount: string) => Math.round(Number(amount) * 100);
 
 export function movementFormChangesNothing(
   posted: (name: string) => string | null,
@@ -42,7 +44,12 @@ export function movementFormChangesNothing(
   if (type && type !== (current.employmentType ?? null)) return false;
   const salary = value('basicSalary');
   if (salary && Number(salary) !== Number(current.basicSalary ?? NaN)) return false;
-  if (current.basicSalary != null && PAY_STRUCTURE_FIELDS.some(differs)) return false;
+  if (current.basicSalary != null) {
+    if (PAY_STRUCTURE_FIELDS.some(differs)) return false;
+    // An emptied Rate keeps the current one. Text that is no amount is a change, so Save reaches the service's own refusal.
+    const rate = value('rateAmount');
+    if (rate && (current.rateAmount == null || cents(rate.replace(/,/g, '')) !== cents(current.rateAmount))) return false;
+  }
   const confirmation = behaviour === 'confirmation' ? effectiveDate : value('confirmationDate');
   if (confirmation !== undefined && confirmation !== (current.confirmationDate ?? null)) return false;
   const periods = normalizedMovementEmploymentPeriods(Object.fromEntries(MOVEMENT_EMPLOYMENT_PERIOD_FIELDS

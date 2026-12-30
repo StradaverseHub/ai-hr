@@ -167,6 +167,14 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     note: 'The leave reasons ticked for the type (df384f3d, migration 10930). Removing the type removes its choice, never a reason: an application keeps the reason it recorded.',
   },
 
+  {
+    table: 'leave_type_schedule',
+    column: 'leave_type_id',
+    disposition: 'config',
+    onDeleteCascade: true,
+    note: 'When its leave is added by itself (dea9ee30, migration 11080). A setting: what the scheduler gave is in the ledger and in leave_generation_run_item, which refuse the delete.',
+  },
+
   // ── configVersions: every version goes with the type, for an administrator of all their companies ───
   {
     table: 'leave_approval_rule',

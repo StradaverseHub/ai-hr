@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Button, ErrorBanner, inputCls } from '@/components/ui';
+import { Button, ErrorBanner, buttonVariants, inputCls } from '@/components/ui';
 import { NoSearchResults } from '@/components/ui/no-search-results';
+import { SteadySubmit } from '@/components/ui/steady-submit';
 import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
 import { isHandledActionRedirect } from '@/lib/action-feedback-result';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
@@ -197,7 +198,7 @@ function HalfDayCompaniesForm({
       <p className="text-xs text-muted-foreground">{t('halfDayDeductionEmptyNote')}</p>
       <p className="text-xs text-muted-foreground">{t('halfDayDeductionFrozenNote')}</p>
       <div className="flex gap-2">
-        <Button type="submit" actionKind="saving" aria-busy={busy || undefined} data-testid="half-day-companies-save">{t('save')}</Button>
+        <SteadySubmit className={buttonVariants()} aria-busy={busy || undefined} data-testid="half-day-companies-save">{t('save')}</SteadySubmit>
         <Dialog.Close asChild>
           <Button type="button" variant="outline">{t('cancel')}</Button>
         </Dialog.Close>

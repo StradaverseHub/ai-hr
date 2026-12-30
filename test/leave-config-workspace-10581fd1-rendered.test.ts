@@ -145,6 +145,11 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await page.waitForLoadState('networkidle');
     // A streamed part first lies in a hidden box at the end of the page; read before it is moved, an element is there twice.
     await expect.poll(() => page.getByTestId(part).count(), { ...soon, message: what }).toBe(1);
+    // Drawn by the server, a control does nothing until React has taken it over: a press or a typed word would be lost.
+    await page.waitForFunction(() => {
+      const controls = [...document.querySelectorAll('main :is(button, input:not([type="hidden"]), select, textarea, a[href])')];
+      return controls.length > 0 && controls.every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')));
+    });
     expect(await page.locator('main').innerText(), what).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|admin\.leaveConfig/);
     await settled();
   };
@@ -302,6 +307,9 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await expect.poll(async () => { await field.fill('9'); await field.fill(value); await page.waitForTimeout(100); return save.isEnabled(); }, soon).toBe(true);
     expect(await field.inputValue()).toBe(value);
   };
+  // acf8325b — a maximum is asked for once it is Limited.
+  const consecutive = page.getByTestId('limit-consecutive');
+  await expect.poll(async () => { await consecutive.locator('input[type="radio"][value="limited"]').check(); return maximum.isVisible(); }, soon).toBe(true);
   await type(maximum, '7');
   const here = address();
   const question = page.getByRole('alertdialog');
@@ -334,8 +342,10 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   // ── A change, a refusal and a save hold still ────────────────────────────────────────────────────────────────────
   // The page itself scrolls on a phone; that case is measured in the browser test.
   for (const [width, height] of [[1280, 900], [768, 1024]] as const) {
-    // With the durations "no minimum" stands for: a leave type that kept other ones says so in the card until its next save.
-    await owner.db.update(s.leaveType).set({ minDaysPerApplication: null, durations: storedDurationsFor(null), maxConsecutiveDays: null, maxConsecutiveUnit: null }).where(eq(s.leaveType.id, study));
+    // With the durations its minimum stands for: a leave type that kept other ones says so in the card until its next save.
+    // acf8325b — both limits are set already, so what belongs to them is shown and only their figures change here.
+    await owner.db.update(s.leaveType).set({ minDaysPerApplication: '1.00', durations: storedDurationsFor(1), maxConsecutiveDays: '4.00', maxConsecutiveUnit: 'calendar_days' }).where(eq(s.leaveType.id, study));
+    const stored = await limits();
     await page.setViewportSize({ width, height });
     await openStep('leaveApplicationRules');
     // The whole card with the room of a message under it is on the screen, so a refusal has nothing to bring into view.
@@ -360,7 +370,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect(await saveBar.getByRole('alert').innerText()).toBe(en.admin.leaveConfigTypes.saveBar.failed);
     expect(await places(), `${width}: refused`).toEqual(before);
     expect([Number(await minimum.inputValue()), Number(await maximum.inputValue())], 'what HR entered is still there').toEqual([5, 2]);
-    expect(await limits()).toEqual(nothingStored);
+    expect(await limits()).toEqual(stored);
     await picture(`refused-${width}`);
 
     await type(maximum, '7');
@@ -368,8 +378,8 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await saveBar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
     await page.waitForLoadState('networkidle');
     expect(await places(), `${width}: saved`).toEqual(before);
-    const stored = await limits();
-    expect([Number(stored.min), Number(stored.max)]).toEqual([5, 7]);
+    const now = await limits();
+    expect([Number(now.min), Number(now.max)]).toEqual([5, 7]);
     await picture(`saved-${width}`);
 
     // Discard Changes shows what is saved again, at the same place.
