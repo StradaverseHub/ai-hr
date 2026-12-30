@@ -100,7 +100,7 @@ async function teamRows(tx: Tx, session: SessionContext): Promise<TeamRow[]> {
       && access.leaderMay('lm.plan', p.employmentId, leaderOf(plan.cycle));
     const waiting = may ? cis.filter((c) => !c.note?.body.trim() && c.inTime).map((c) => c.until).sort() : [];
     rows.push({
-      employmentId: p.employmentId, name: p.name, department: p.department,
+      employmentId: p.employmentId, name: p.name, department: p.department ?? '',
       quarter: open ? `Q${open.q} ${cis.some((c) => c.quarter === open.q) ? 'in' : 'not in yet'}`
         : cis.length ? `Q${cis[0].quarter} in` : 'No check-in yet',
       waiting: waiting.length, waitingUntil: waiting[0] ?? null, hasCheckin: cis.length > 0,

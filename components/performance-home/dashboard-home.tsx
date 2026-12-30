@@ -1,6 +1,8 @@
 /** The dashboard while a cycle runs: the frame, the employee's cards, then whatever the role supplies. */
 import { PerformanceTabStrip } from '@/components/performance-tabs';
 import type { PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
+import { idp27DashboardRows } from '@/packs/performance/onehr/idp27-dashboard-rows';
+import { scopedSession } from '@/lib/scope';
 import { getTranslations } from 'next-intl/server';
 import { DashboardAgent, HistoryCard, HistoryRows, NextCard, NotInCard, StandCard } from './dashboard-cards';
 import { DashboardFrame } from './dashboard-frame';
@@ -22,7 +24,7 @@ export async function DashboardHome({ view, unit }: { view: PerformanceHomeView;
       <DashboardFrame
         agent={await DashboardAgent({ view })}
         layout={layout}
-        next={role.next ?? await NextCard({ view })}
+        next={role.next ?? await NextCard({ view, first: view.mode === 'running' ? await idp27DashboardRows((await scopedSession()).s) : [] })}
         side={side}
         third={role.third}
         history={layout === 'cols' ? role.history ?? await HistoryCard({ view }) : null}

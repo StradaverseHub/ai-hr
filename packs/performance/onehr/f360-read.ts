@@ -50,7 +50,7 @@ export async function readF360(
   if (!rows.length) return [];
   const ids = rows.map((r) => r.reviewId);
 
-  const members = (await panelMembers(tx, ids)).filter((m) => !m.archivedAt);
+  const members = (await tx.select().from(panelMembers(tx, ids))).filter((m) => !m.archivedAt);
   const names = new Map(members.length
     ? (await tx.select({ id: peerFeedbackRequest.id, name: peerFeedbackRequest.peerName })
       .from(peerFeedbackRequest)
