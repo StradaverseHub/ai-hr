@@ -217,6 +217,8 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
     }
     const [existing]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+    // The Grade H switch is changed only on its settings page (super admin): a policy save keeps it.
+    policy.modules.gradeh=existing?policySchema.parse(existing.policy).modules.gradeh:undefined;
     if(raw!=null)await publishAssessmentCatalogueTx(tx,ctx,cycleId,existing?policySchema.parse(existing.policy):defaultPolicy(framework),policy);
     if(existing){revision(existing.revision,expected!);await tx.update(onehrCycle).set({policy,revision:existing.revision+1}).where(eq(onehrCycle.cycleId,cycleId));}
     else {if(expected!=null)throw Error('Reload before configuring this cycle.');await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});}
@@ -274,7 +276,7 @@ export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,
   const change=moduleChange({closed:cycle.native.status==='closed',half,year:Number(cycle.native.periodStart.slice(0,4)),
    was:all(cycle.policy.modules),wanted:all(wanted),started:await moduleStartedTx(tx,cycleId)});
   if('error' in change)throw Error(change.error);
-  const modules=change.modules;
+  const modules={...change.modules,gradeh:cycle.policy.modules.gradeh};
   await tx.update(onehrCycle).set({policy:earlyYearPolicy({...cycle.policy,modules}),revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'modules-updated',{previous:cycle.policy.modules,next:modules});
  });

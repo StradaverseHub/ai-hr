@@ -42,7 +42,7 @@ export type AdminPart = (typeof adminCards)[number]['parts'][number];
 /** Content a page draws that is not one of the cycle page's cards. */
 export type AdminExtra = 'overview' | 'allCycles' | 'policyPointer';
 /** An existing route under /performance/[cycleId] that a page stands for (it keeps its own address, D8). */
-export type AdminRoute = 'release' | 'records' | 'reports' | 'late-passes' | 'kpi-targets' | 'bu-kpis' | 'downloads';
+export type AdminRoute = 'release' | 'records' | 'reports' | 'grade-h' | 'late-passes' | 'kpi-targets' | 'bu-kpis' | 'downloads';
 export type AdminPage = { readonly key: string; readonly parts: readonly AdminPart[]; readonly extra?: AdminExtra; readonly route?: AdminRoute; readonly hidden?: boolean };
 export type AdminTab = { readonly key: string; readonly pages: readonly AdminPage[] };
 export type AdminSection = { readonly key: string; readonly group: 'top' | 'modules' | 'end'; readonly module?: OverviewModule; readonly tabs: readonly AdminTab[] };
@@ -54,6 +54,7 @@ export const adminSections = [
     { key: 'calendar', pages: [{ key: 'calendar', parts: ['cycleActions', 'policy', 'modules', 'windows'] }] },
     { key: 'participants', pages: [{ key: 'participants', parts: ['participants', 'units'] }] },
     { key: 'release', pages: [{ key: 'release', parts: [], route: 'release' }] },
+    { key: 'gradeh', pages: [{ key: 'gradeh', parts: [], route: 'grade-h' }] },
     { key: 'latePasses', pages: [{ key: 'latePasses', parts: [], route: 'late-passes' }] },
     { key: 'cycles', pages: [{ key: 'cycles', parts: [], extra: 'allCycles' }] },
   ] },

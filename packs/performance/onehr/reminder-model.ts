@@ -10,7 +10,7 @@ export const assessmentReminderRulesSchema=z.object({
 }).strict();
 export type AssessmentReminderRules=z.infer<typeof assessmentReminderRulesSchema>;
 export const defaultAssessmentReminderRules=assessmentReminderRulesSchema.parse({});
-const cellModule:Record<WindowCell,keyof Policy['modules']>={pm_setting:'pm',pm_setting_approve:'pm',pm_results:'pm',pm_approve:'pm',tc_self:'tm',tc_approve:'tm',f360:'tm',idp_self:'idp',idp_review:'idp',pm_hod:'pm',pot_hod:'calibration',pm_buceo:'pm',pot_buceo:'calibration',tb_bgceo:'calibration'};
+const cellModule:Record<WindowCell,keyof Policy['modules']>={pm_setting:'pm',pm_setting_approve:'pm',pm_results:'pm',pm_approve:'pm',tc_self:'tm',tc_approve:'tm',f360:'tm',idp_self:'idp',idp_review:'idp',pm_hod:'pm',pot_hod:'calibration',pm_buceo:'pm',pot_buceo:'calibration',tb_bgceo:'calibration',gradeh_kpi:'gradeh',gradeh_ack:'gradeh',gradeh_hod_pot:'gradeh',gradeh_hod_perf:'gradeh',gradeh_buceo:'gradeh'};
 export type AssessmentReminderReason={cell:WindowCell|null;kind:'opening'|'closing'|'repeat';days:number};
 const dayDifference=(later:string,earlier:string)=>Math.round((Date.parse(`${later}T00:00:00Z`)-Date.parse(`${earlier}T00:00:00Z`))/86_400_000);
 
@@ -20,6 +20,8 @@ export function assessmentReminderReasons(policy:Pick<Policy,'windows'|'modules'
  const reasons:AssessmentReminderReason[]=[];let anyDates=false;
  const noon=new Date(`${day}T12:00:00+08:00`);
  for(const cell of windowCells){
+  // Grade H staff are not in the reminder work list, so their dates start no reminder run.
+  if(cellModule[cell]==='gradeh')continue;
   if(policy.modules[cellModule[cell]]===false)continue;
   const {opensOn:opens,closesOn:closes}=stepDates(policy,cell,noon);
   anyDates||=!!(opens||closes);const isOpen=(opens?opens<=day:!policy.opensByDate)&&(!closes||closes>=day);

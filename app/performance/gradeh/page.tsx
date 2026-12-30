@@ -1,0 +1,82 @@
+import { requireOnehrAdminAccess } from '@/lib/authz';
+import Link from 'next/link';
+import { Card, PageHeader, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
+import { listGradehAction } from './actions';
+import { AddGradehPerson } from './add-person';
+
+type Query = { q?: string; in?: string; route?: string; company?: string };
+const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appraiser', 'HOD'];
+
+/** Grade H people: the list with Search in and filters, and "Add a person". */
+export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
+  await requireOnehrAdminAccess();
+  const q = await searchParams;
+  const v = await listGradehAction(q);
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader title="Grade H people" description={v.cycle ? v.cycle.name : 'No year-end cycle is running.'} />
+      {v.cycle && (
+        <Card className="space-y-4 p-5">
+          <form method="get" className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Search in</span>
+              <select name="in" defaultValue={q.in ?? 'all'} className={inputCls}>
+                <option value="all">All</option>
+                {Object.entries(SEARCH_FIELDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label className="min-w-40 flex-1 space-y-1 text-sm">
+              <span className="font-medium">Search</span>
+              <input name="q" defaultValue={q.q ?? ''} className={inputCls} />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Route</span>
+              <select name="route" defaultValue={q.route ?? ''} className={inputCls}>
+                <option value="">All routes</option>
+                {Object.entries(ROUTE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Company</span>
+              <select name="company" defaultValue={q.company ?? ''} className={inputCls}>
+                <option value="">All companies</option>
+                {v.companies.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <div className="ml-auto"><button type="submit" className={btnPrimary}>Search</button></div>
+          </form>
+          <p className="text-sm text-muted-foreground">{v.rows.length} of {v.total}</p>
+          <div className={tableWrapCls}>
+            <table className="w-full text-sm">
+              <thead className={theadCls}>
+                <tr>{COLUMNS.map((c) => <th key={c} className={thCls}>{c}</th>)}</tr>
+              </thead>
+              <tbody className={tbodyCls}>
+                {v.rows.map((r) => (
+                  <tr key={r.employmentId}>
+                    <td className="px-3 py-2">{r.employeeNo}</td>
+                    <td className="px-3 py-2"><Link href={`/performance/gradeh/${r.employmentId}`} className="text-primary">{r.name}</Link></td>
+                    <td className="px-3 py-2">{r.company}</td>
+                    <td className="px-3 py-2">{r.department}</td>
+                    <td className="px-3 py-2">{ROUTE_LABEL[r.route]}</td>
+                    <td className="px-3 py-2">{r.appraiser}</td>
+                    <td className="px-3 py-2">{r.hod}</td>
+                  </tr>
+                ))}
+                {!v.rows.length && <tr><td colSpan={COLUMNS.length} className="px-3 py-4 text-muted-foreground">Nobody to show.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {v.cycle && v.canAdd && (
+        <Card className="space-y-3 p-5">
+          <h2 className="text-base font-semibold">Add a person</h2>
+          <AddGradehPerson cycleId={v.cycle.id} cycleName={v.cycle.name} isSuper={v.isSuper}
+            people={v.candidates.map((c) => ({ value: c.employmentId, label: c.label }))} />
+        </Card>
+      )}
+    </div>
+  );
+}

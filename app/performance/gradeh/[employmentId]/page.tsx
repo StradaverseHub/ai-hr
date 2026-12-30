@@ -1,0 +1,40 @@
+import { requireOnehrAdminAccess } from '@/lib/authz';
+import { Card, PageHeader } from '@/components/ui';
+import { ROUTE_LABEL } from '@/packs/performance/onehr/gradeh-people-model';
+import { gradehFinalAction, gradehReopenAction, openGradehAction } from '../actions';
+import { FinalBand } from './final-band';
+import { ReopenGradeh } from './reopen';
+
+/** One person on the Grade H list. Where the appraisal stands is not shown until it can be worked out. */
+export default async function GradehPersonPage({ params }: { params: Promise<{ employmentId: string }> }) {
+  await requireOnehrAdminAccess();
+  const { cycle, row } = await openGradehAction((await params).employmentId);
+  const reopen = await gradehReopenAction(row.employmentId), final = await gradehFinalAction(row.employmentId);
+  const facts: [string, string | null][] = [
+    ['Employee ID', row.employeeNo],
+    ['Business group', row.businessGroup],
+    ['Company', row.company],
+    ['Department', row.department],
+    ['Route', ROUTE_LABEL[row.route]],
+    ['Appraiser', row.appraiser],
+    ['HOD', row.hod],
+    ['Taking part', `On the ${cycle.name} Grade H list`],
+  ];
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader title={row.name} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
+      <Card className="p-5">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd>{value ?? 'Not set'}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <FinalBand employmentId={row.employmentId} form={final} />
+      <ReopenGradeh employmentId={row.employmentId} form={reopen} />
+    </div>
+  );
+}

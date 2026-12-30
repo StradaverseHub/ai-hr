@@ -1,0 +1,190 @@
+'use client';
+/** One unit: the ratio, the two spreads, everyone's bands, and the sign-off. */
+import { Fragment, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Button, Card, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import type { GradehBuReview } from '@/packs/performance/onehr/gradeh-buceo-service';
+import { moveGradehBuAction, signGradehBuAction } from './actions';
+
+type Person = GradehBuReview['people'][number];
+
+export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
+  cycleId: string; companyId: string; unitName: string; review: GradehBuReview; signedOn: string | null;
+}) {
+  const t = useTranslations('gradehBuceo'), router = useRouter();
+  const [moving, setMoving] = useState<string | null>(null), [next, setNext] = useState({ pot: '', perf: '' }), [remark, setRemark] = useState('');
+  const [asking, setAsking] = useState(false), [error, setError] = useState<{ at: string; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const final = signedOn !== null, target = { cycleId, companyId };
+
+  const run = (at: string, write: () => Promise<{ error?: string }>) => start(async () => {
+    setAsking(false);
+    setError(null);
+    try {
+      const done = await write();
+      if (done.error !== undefined) { setError({ at, text: done.error }); return; }
+      setMoving(null);
+      router.refresh();
+    } catch {
+      setError({ at, text: t('failed') });
+    }
+  });
+  const shown = (p: Person, axis: 'pot' | 'perf') => p.bands.find((b) => b.axis === axis)?.shown ?? '';
+  const openMove = (p: Person) => { setMoving(p.employmentId); setNext({ pot: shown(p, 'pot'), perf: shown(p, 'perf') }); setRemark(''); setError(null); };
+  const refusal = (at: string) => error?.at === at && <p role="alert" className="text-sm font-medium">{error.text}</p>;
+
+  return (
+    <div className="space-y-6">
+      {review.ratio && (
+        <section className="space-y-3">
+          <h2 className="font-semibold">{t('ratio')}</h2>
+          <div className={tableWrapCls}>
+            <table className="w-full text-sm">
+              <thead className={theadCls}>
+                <tr>{[t('status'), t('people'), t('target'), t('now')].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr>
+              </thead>
+              <tbody className={tbodyCls}>
+                {review.ratio.map((r) => (
+                  <tr key={r.status}>
+                    <td className="px-4 py-3 font-medium">{r.status}</td>
+                    <td className="px-4 py-3">{r.count}</td>
+                    <td className="px-4 py-3">{`${r.target} ± ${r.allow}`}</td>
+                    <td className={r.fits ? 'px-4 py-3' : 'px-4 py-3 font-medium'}>{r.word}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {review.spreads.map((s) => (
+        <section key={s.axis} className="space-y-3">
+          <h2 className="font-semibold">{t(s.axis)}</h2>
+          <div className={tableWrapCls}>
+            <table className="w-full text-sm">
+              <thead className={theadCls}>
+                <tr>{[t('band'), t('people'), t('expected'), t('difference')].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr>
+              </thead>
+              <tbody className={tbodyCls}>
+                {s.rows.map((r) => (
+                  <tr key={r.band}>
+                    <td className="px-4 py-3 font-medium">{r.band}</td>
+                    <td className="px-4 py-3">{r.count}</td>
+                    <td className="px-4 py-3">{`${r.target}%`}</td>
+                    <td className={r.off ? 'px-4 py-3 font-medium' : 'px-4 py-3'}>
+                      {r.gap === 0 ? t('asExpected') : r.gap > 0 ? t('under', { n: r.gap }) : t('over', { n: -r.gap })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+      <section className="space-y-3">
+        <h2 className="font-semibold">{t('everyone')}</h2>
+        <div className={tableWrapCls}>
+          <table className="w-full text-sm">
+            <thead className={theadCls}>
+              <tr>
+                {[t('person'), t('route'), t('part'), t('manager'), t('hod'), t('yours'), t('status')].map((h) => <th key={h} className={thCls}>{h}</th>)}
+                {!final && <th className={thCls}><span className="sr-only">{t('move')}</span></th>}
+              </tr>
+            </thead>
+            <tbody className={tbodyCls}>
+              {review.people.map((p) => (
+                <Fragment key={p.employmentId}>
+                  {p.bands.map((b, i) => (
+                    <tr key={b.axis}>
+                      {i === 0 && (
+                        <>
+                          <td rowSpan={2} className="px-4 py-3">
+                            <div className="font-medium">{p.name}</div>
+                            <div className="opacity-70">{p.department}</div>
+                          </td>
+                          <td rowSpan={2} className="px-4 py-3">{p.route === 'A' ? t('routeA') : t('routeB')}</td>
+                        </>
+                      )}
+                      <td className="px-4 py-3">{t(b.axis)}</td>
+                      <td className="px-4 py-3">{b.lm === null ? t('noRating') : b.figure === null ? b.lm : `${b.figure} · ${b.lm}`}</td>
+                      <td className="px-4 py-3">
+                        <div>{b.hod ?? '-'}</div>
+                        {b.hodOpen && <div className="opacity-70">{t('waiting')}</div>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium">{b.isDefault ? t('byDefault', { band: b.shown }) : b.shown}</div>
+                        {b.moved && b.remark && <div className="opacity-70">{b.remark}</div>}
+                      </td>
+                      {i === 0 && (
+                        <>
+                          <td rowSpan={2} className="px-4 py-3">{p.status}</td>
+                          {!final && (
+                            <td rowSpan={2} className="px-4 py-3">
+                              <div className="flex justify-end">
+                                {p.self ? <span title={t('youTitle')}>{t('you')}</span> : (
+                                  <Button type="button" variant="outline" disabled={pending} onClick={() => openMove(p)}>{t('move')}</Button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                  {!final && moving === p.employmentId && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-3">
+                        <div className="space-y-3">
+                          {review.spreads.map((s) => (
+                            <label key={s.axis} className="block text-sm">
+                              {t(s.axis)}
+                              <select className={inputCls} value={next[s.axis]} onChange={(e) => setNext({ ...next, [s.axis]: e.target.value })}>
+                                {s.rows.map((r) => <option key={r.band} value={r.band}>{r.band}</option>)}
+                              </select>
+                            </label>
+                          ))}
+                          <label className="block text-sm">
+                            {t('remark')}
+                            <textarea className={inputCls} rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} />
+                          </label>
+                          <div className="flex flex-wrap items-center justify-end gap-3">
+                            {refusal(p.employmentId)}
+                            <Button type="button" variant="outline" disabled={pending} onClick={() => setMoving(null)}>{t('cancel')}</Button>
+                            <Button type="button" disabled={pending || (next.pot === shown(p, 'pot') && next.perf === shown(p, 'perf'))}
+                              onClick={() => run(p.employmentId, () => moveGradehBuAction({ ...target, employmentId: p.employmentId, ...next, remark }))}>
+                              {t('save')}
+                            </Button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <Card>
+        {final ? <p className="text-sm font-medium">{t('signedOn', { date: signedOn })}</p> : (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {review.block && <p className="text-sm">{review.block}</p>}
+            {refusal('sign')}
+            <Button type="button" disabled={pending || review.block !== null} onClick={() => setAsking(true)}>{t('sign')}</Button>
+          </div>
+        )}
+      </Card>
+      {asking && (
+        <ConfirmDialog
+          title={t('sign')} description={[
+            review.openHods.length > 0 && t('signOpen', { names: review.openHods.join(', ') }), t('signConfirm', { unit: unitName, n: review.people.length }),
+          ].filter(Boolean).join(' ')}
+          confirmLabel={t('sign')} cancelLabel={t('cancel')} variant="default"
+          onConfirm={() => run('sign', () => signGradehBuAction(target))} onCancel={() => setAsking(false)}
+        />
+      )}
+    </div>
+  );
+}

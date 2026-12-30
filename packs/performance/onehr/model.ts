@@ -12,7 +12,7 @@ export type PotentialBand = typeof potentialBands[number];
 export const potentialReferenceCurve:Record<PotentialBand,number>={Low:15,Mid:70,High:15};
 export type Talent = 'PIP/Improvement' | 'Solid Core' | 'Star' | 'Super Star';
 export const assessmentModuleKeys=['pm','tm','idp','evidence','calibration','review'] as const;
-export const windowCells = ['pm_setting','pm_setting_approve','pm_results','pm_approve','tc_self','tc_approve','f360','idp_self','idp_review','pm_hod','pot_hod','pm_buceo','pot_buceo','tb_bgceo'] as const;
+export const windowCells = ['pm_setting','pm_setting_approve','pm_results','pm_approve','tc_self','tc_approve','f360','idp_self','idp_review','pm_hod','pot_hod','pm_buceo','pot_buceo','tb_bgceo','gradeh_kpi','gradeh_ack','gradeh_hod_pot','gradeh_hod_perf','gradeh_buceo'] as const;
 export type WindowCell = typeof windowCells[number];
 const finite = z.number().finite();
 const text = z.string().trim().max(4000);
@@ -47,7 +47,9 @@ export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
   version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly','early_year']), kpiOneWay:z.boolean().optional(),
  half:z.union([z.literal(0),z.literal(1),z.literal(2)]).nullable().optional(),
-  modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
+  modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional(),gradeh:z.boolean().optional()}),
+  // Grade H: people confirmed after this day are held unless the super admin brings them in. None set holds nobody.
+  confirmCutoff:z.iso.date().optional(),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
   // Set on every new cycle: a part with no opening date stays shut. Absent (an earlier cycle) means open.
   opensByDate:z.boolean().optional(),

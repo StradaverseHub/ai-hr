@@ -99,6 +99,24 @@ export interface LatePassInput {
   reason: string;
 }
 
+/** The one insert of a late pass, with its audit row. The caller has checked who may give it. `unitId`: for one unit only. */
+export async function insertLatePass(tx: Tx, ctx: SessionContext, pass: {
+  cycleId: string; part: LatePart; holder: string; subject: string | null; until: Date; reason: string; parent?: string | null; unitId?: string;
+}, now = new Date()): Promise<string> {
+  const { cycleId, part, holder, subject, reason, unitId = null, parent = null } = pass, until = pass.until.toISOString();
+  const [open] = await tx.execute(sql`select 1 from performance_onehr_late_pass where tenant_id = ${ctx.tenantId}::uuid and cycle_id = ${cycleId}::uuid
+    and part = ${part} and holder_employment_id = ${holder}::uuid and subject_employment_id is not distinct from ${subject}::uuid
+    and (scope_key is null or ${unitId}::text is null or scope_key = ${unitId}::text)
+    and closed_at is null and until_at > ${now.toISOString()}::timestamptz limit 1`);
+  if (open) refuse(`A late pass for the ${PART_NAME[part]} is already open: end it first.`);
+  const [row] = await tx.execute<{ id: string }>(sql`insert into performance_onehr_late_pass
+    (tenant_id, cycle_id, part, holder_employment_id, subject_employment_id, scope_key, until_at, reason, given_by, parent_id)
+    values (${ctx.tenantId}::uuid, ${cycleId}::uuid, ${part}, ${holder}::uuid, ${subject}::uuid, ${unitId}, ${until}::timestamptz, ${reason}, ${ctx.userId}::uuid, ${parent}::uuid)
+    returning id`);
+  await audit(tx, ctx, row!.id, 'late-pass-given', { cycleId, part, holderEmploymentId: holder, subjectEmploymentId: subject, until, reason, ...(unitId ? { companyId: unitId } : {}) });
+  return row!.id;
+}
+
 async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePassInput, now: Date,
   denied: Denied = (tick, id) => openingDenied(access, tick, id)): Promise<string[]> {
   const notAllowed = "Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.";
@@ -122,17 +140,8 @@ async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePass
     };
     const ids: string[] = [];
     const insert = async (part: LatePart, holder: string, subject: string | null, end: Date, parent: string | null): Promise<string> => {
-      const [open] = await tx.execute(sql`select 1 from performance_onehr_late_pass where tenant_id = ${ctx.tenantId}::uuid and cycle_id = ${input.cycleId}::uuid
-        and part = ${part} and holder_employment_id = ${holder}::uuid and subject_employment_id is not distinct from ${subject}::uuid
-        and closed_at is null and until_at > ${now.toISOString()}::timestamptz limit 1`);
-      if (open) refuse(`A late pass for the ${PART_NAME[part]} is already open: end it first.`);
-      const [row] = await tx.execute<{ id: string }>(sql`insert into performance_onehr_late_pass
-        (tenant_id, cycle_id, part, holder_employment_id, subject_employment_id, until_at, reason, given_by, parent_id)
-        values (${ctx.tenantId}::uuid, ${input.cycleId}::uuid, ${part}, ${holder}::uuid, ${subject}::uuid, ${end.toISOString()}::timestamptz, ${reason}, ${ctx.userId}::uuid, ${parent}::uuid)
-        returning id`);
-      const id = row!.id;
+      const id = await insertLatePass(tx, ctx, { cycleId: input.cycleId, part, holder, subject, until: end, reason, parent }, now);
       ids.push(id);
-      await audit(tx, ctx, id, 'late-pass-given', { cycleId: input.cycleId, part, holderEmploymentId: holder, subjectEmploymentId: subject, until: end.toISOString(), reason });
       return id;
     };
     for (const part of parts) {
