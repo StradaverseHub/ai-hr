@@ -137,12 +137,16 @@ function SubmittedDate({ from: firstFrom, to: firstTo }: { from: string; to: str
 /** The line that says how many are waiting. When what had the keyboard has left the page (an approver whose last request was just
  *  decided), this line takes it, so the next Tab continues in the list and the new numbers are read out. */
 export function OnBehalfWaiting({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null), opened = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null), had = useRef<Element | null>(null);
   useEffect(() => {
-    if (opened.current && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
-    opened.current = true;
+    const note = () => { had.current = document.activeElement; };
+    document.addEventListener('focusin', note);
+    return () => document.removeEventListener('focusin', note);
+  }, []);
+  useEffect(() => {
+    if (had.current && !had.current.isConnected && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
   });
-  return <h2 ref={heading} id={id} tabIndex={-1} className={cn('outline-none', className)}>{children}</h2>;
+  return <h2 ref={heading} id={id} tabIndex={-1} className={cn('outline-none!', className)}>{children}</h2>;
 }
 
 /** Dimmed, never resized, while the view it opens is on its way. */

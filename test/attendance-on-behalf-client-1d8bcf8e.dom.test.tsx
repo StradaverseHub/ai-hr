@@ -55,10 +55,10 @@ describe('the filter', () => {
     expect(dates().textContent).toContain('Any date');
     fireEvent.click(dates());
     const panel = screen.getByRole('dialog');
-    fireEvent.change(screen.getByLabelText(words.filter.fromLabel), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText(new RegExp(`^${words.filter.fromLabel}`)), { target: { value: '2026-12-01' } });
     expect(dates().textContent).toContain('From 01-Dec-2026');
-    fireEvent.change(screen.getByLabelText(words.filter.toLabel), { target: { value: '2026-12-15' } });
-    expect(screen.getByLabelText(words.filter.fromLabel).getAttribute('max')).toBe('2026-12-15');
+    fireEvent.change(screen.getByLabelText(new RegExp(`^${words.filter.toLabel}`)), { target: { value: '2026-12-15' } });
+    expect(screen.getByLabelText(new RegExp(`^${words.filter.fromLabel}`)).getAttribute('max')).toBe('2026-12-15');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(panel.isConnected).toBe(false);
     expect(document.activeElement).toBe(dates());

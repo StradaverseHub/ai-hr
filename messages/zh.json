@@ -49300,7 +49300,7 @@
       "title": "筛选待审批申请",
       "approver": "审批人",
       "employee": "员工",
-      "person": "姓名或员工编号",
+      "person": "姓名或编号",
       "type": "申请类型",
       "anyType": "全部",
       "submitted": "提交日期",

@@ -49300,7 +49300,7 @@
       "title": "Filter waiting requests",
       "approver": "Approver",
       "employee": "Employee",
-      "person": "Name or employee ID",
+      "person": "Name or ID",
       "type": "Request Type",
       "anyType": "Any",
       "submitted": "Submitted Date",

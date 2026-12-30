@@ -118,7 +118,7 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
   /** The page to its end: `main` scrolls, not the window, so the window is made tall for the picture. */
   const whole = async (page: Page, name: string) => {
     const size = page.viewportSize()!;
-    await page.setViewportSize({ width: size.width, height: 2400 });
+    await page.setViewportSize({ width: size.width, height: size.width < 600 ? 3600 : 1600 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(evidence, `1d8bcf8e-${name}.png`) });
     await page.setViewportSize(size);
@@ -127,7 +127,8 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
   const open = async (page: Page, query: Record<string, string> = {}) => {
     const qs = new URLSearchParams(query).toString();
     expect((await page.goto(`${origin}${PATH}${qs ? `?${qs}` : ''}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('on-behalf-filter').waitFor();
+    // While a page streams in, its parts stand beside the frame of the page before they take their place.
+    await page.waitForFunction(() => { const found = document.querySelectorAll<HTMLElement>('[data-testid="on-behalf-filter"]'); return found.length === 1 && found[0]!.offsetParent !== null; });
     await page.waitForLoadState('networkidle');
     await page.waitForFunction(() => Object.keys(document.querySelector('[data-testid="on-behalf-filter"]')!).some((key) => key.startsWith('__reactFiber')));
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|attendanceApproveOnBehalf\.|\[\[/);
@@ -163,10 +164,12 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
 
   // ── What a person does ───────────────────────────────────────────────────────────────────────────────────────────────
   for (const size of Object.keys(SIZES) as Size[]) {
-    // On the laptop Nurul's two requests, on the phone Siti's two. What the first person approves waits for Citra next.
+    // On the laptop Nurul's two requests, on the phone Siti's two. What Ana approves herself waits for Citra next; what Hana
+    // approves for her leaves Hana's page, as nobody decides two levels of one request.
     const page = await as(hr, size), [id, other] = size === 'laptop' ? [ids[0]!, ids[1]!] : [ids[2]!, ids[3]!];
     await open(page);
-    expect(await words(page)).toContain('8 requests are waiting, with 3 approvers');
+    expect(await words(page)).toContain(`${size === 'laptop' ? 8 : 7} requests are waiting, with 3 approvers`);
+    expect(await page.evaluate(() => document.activeElement === document.body), 'nothing takes the keyboard when the page opens').toBe(true);
     // The filter: the dates open in their own panel, and no field moves while one is chosen.
     const before = await places(page);
     await page.getByRole('button', { name: /^Submitted Date/ }).click();
@@ -231,14 +234,14 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
     const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
     if (size === 'laptop') {
       expect(saved!.status, 'the second person is asked next').toBe('pending');
-      await soon(() => words(page)).toContain('8 requests are waiting, with 3 approvers');
+      await soon(() => words(page)).toContain('7 requests are waiting, with 3 approvers');
       expect(await focused(), 'the keyboard is on the approver, who has two left').toContain('Ana Contoh Lim');
     } else {
       expect(saved!.status).toBe('rejected');
       // That was Ana's last one: her card is gone, the page says so, and the keyboard is on the new number.
-      await soon(() => words(page)).toContain('7 requests are waiting, with 2 approvers');
+      await soon(() => words(page)).toContain('6 requests are waiting, with 2 approvers');
       expect(await words(page)).toContain('Nothing is waiting for this approver that you may decide.');
-      await soon(focused).toContain('7 requests are waiting');
+      await soon(focused).toContain('6 requests are waiting');
     }
     await page.context().close();
   }

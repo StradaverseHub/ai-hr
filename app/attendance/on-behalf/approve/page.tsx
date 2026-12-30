@@ -102,13 +102,13 @@ export default async function ApproveOnBehalfPage({ searchParams }: { searchPara
                       })}
                     </StackedBody>
                   </StackedTable>
-                  <Steps at={mine} first={mine.rows[0]?.correctionId} last={mine.rows.at(-1)?.correctionId} href={requests => onBehalfHref(query, { requests })} words={{ label: t('morePages', { name: approver.name }), previous: o('previous'), next: o('next') }} className="border-t border-border px-4 py-3" />
+                  <OtherPages at={mine} first={mine.rows[0]?.correctionId} last={mine.rows.at(-1)?.correctionId} href={requests => onBehalfHref(query, { requests })} words={{ label: t('morePages', { name: approver.name }), previous: o('previous'), next: o('next') }} className="border-t border-border px-4 py-3" />
                 </div>
               )}
             </Card>
           );
         })}
-        <Steps at={page} first={page.rows[0]?.employmentId} last={page.rows.at(-1)?.employmentId} href={approvers => onBehalfHref(query, { approvers, open: null })} words={{ label: t('approverPages'), previous: o('previous'), next: o('next') }} />
+        <OtherPages at={page} first={page.rows[0]?.employmentId} last={page.rows.at(-1)?.employmentId} href={approvers => onBehalfHref(query, { approvers, open: null })} words={{ label: t('approverPages'), previous: o('previous'), next: o('next') }} />
       </section>
     </div>
   );
@@ -146,7 +146,7 @@ function RequestRow({ row, href, reviewing, t, h }: { row: OnBehalfRequest; href
 }
 
 /** Previous and Next, by the first and last row shown; nothing when the list fits on one page. */
-function Steps({ at, first, last, href, words, className }: {
+function OtherPages({ at, first, last, href, words, className }: {
   at: { hasPrev: boolean; hasNext: boolean }; first?: string; last?: string; href: (position: NonNullable<OnBehalfHrefOver['approvers']>) => string;
   words: { label: string; previous: string; next: string }; className?: string;
 }) {

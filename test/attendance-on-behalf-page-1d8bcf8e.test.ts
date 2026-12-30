@@ -128,12 +128,14 @@ describe('a posted decision',()=>{
   expect(answer.refreshShellApprovals).toBe(true);
   expect(state.revalidated,'the app frame is not drawn again').toEqual([]);
   expect(await saidBy()).toEqual([{slot:'0:0',decision:'approved',how:'on_behalf',who:f.hr.personId,remarks:'Seen the gate log'}]);
-  const after=await open(f.hr,{approver:'Fictional',open:f.ana.employmentId});
+  // Who has decided one level decides no other: it has left their page, and waits for Citra on another administrator's.
+  expect((await open(f.hr)).text).not.toContain(f.citra.name);
+  const next=await person('Fictional Second HR','hr_admin',b.companyId),after=await open(next,{approver:'Fictional',open:f.ana.employmentId});
   expect(after.text).toContain('1 request is waiting, with 1 approver');
   expect(after.text).toContain(f.citra.name);
   for(const name of [f.ana.name,f.ben.name])expect(after.text).not.toContain(name);
   // The last level: the page says that nobody comes after, and the approval finishes the request.
-  const last=await open(f.hr,{open:f.citra.employmentId,review:f.id});
+  const last=await open(next,{open:f.citra.employmentId,review:f.id});
   expect(last.text).toContain('This is the last step.');
  },60_000);
  it('a rejection needs the remark, which is kept as the reason; a refusal changes nothing',async()=>{
