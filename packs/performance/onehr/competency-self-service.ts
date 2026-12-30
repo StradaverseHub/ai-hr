@@ -1,7 +1,8 @@
 /**
  * The employee's own competency self-assessment: read it, save answers, save the remark, submit. Each change runs
  * OneHR's own rules (midyear-competency-model.ts) on the locked review row, after review-access.ts has decided that it
- * is theirs, that they take part and that the cycle is open. Only submitCompetencySelf submits, and only the person's
+ * is theirs, that they take part and that the cycle is open. Until they submit, everything they save stays in their own
+ * private draft; the shared row gets it on submit. Only submitCompetencySelf submits, and only the person's
  * Confirm calls it.
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -14,8 +15,10 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import type { CompetencyCardData } from './competency-card-model';
 import type { CompetencyJourney } from './competency-journey-model';
 import { assignmentNumber, rowOf, SELF, selfCard, selfHooks, selfWindow, worldOf, type CompetencyRow } from './competency-self-world';
+import { competencySectionsFor } from './competency-section-model';
+import { ownSelf, saveSelfDraft, withSelfDraft, type SelfDraft } from './competency-self-draft';
 import { assessmentOf, cardRemarkTextError, tcDoSubmit, tcSelfEditable, tcSetCompetency, tcWriteOverallNote, type TcHooks, type TcWorld } from './midyear-competency-model';
-import { audit, isSelf, loadReview, touchReview, writable } from './review-access';
+import { audit, loadReview, touchReview, writable } from './review-access';
 
 const NOT_YOURS = 'This action is not assigned to you.';
 const answersSchema = z.record(z.string().min(1).max(100), z.enum(['yes', 'no'])).refine((a) => Object.keys(a).length <= 200, 'Too many answers.');
@@ -33,14 +36,17 @@ type Review = Awaited<ReturnType<typeof loadReview>>;
 const rowOfReview = (r: Review): CompetencyRow => ({
   competencies: r.competencies, competencyStatus: r.row.competencyStatus, competencySelfRemark: r.row.competencySelfRemark,
 });
+/** What the person has saved so far: their private draft until they submit, the row after. */
+const savedRow = (r: Review, draft: SelfDraft | null): CompetencyRow => withSelfDraft(rowOfReview(r), draft);
 
 /** Null when the person has no competencies this cycle, or the part is switched off. */
 export async function getCompetencySelf(ctx: SessionContext, reviewId: string): Promise<CompetencySelf | null> {
   return withPerformanceTenant(ctx, async (tx) => {
     const r = await loadReview(tx, reviewId);
-    if (!await isSelf(tx, r.row.employmentId)) throw Error(NOT_YOURS);
+    const mine = await ownSelf(tx, ctx, r.row.employmentId, reviewId);
+    if (!mine.isSelf) throw Error(NOT_YOURS);
     const now = new Date(), { policy } = r.cycle;
-    const card = policy.modules.tm ? selfCard(rowOfReview(r), policy, now) : null;
+    const card = policy.modules.tm ? selfCard(savedRow(r, mine.draft), policy, now) : null;
     return card && { firstName: r.native.name.trim().split(/\s+/)[0] ?? '', card, window: selfWindow(policy, now), closesOn: lastDay(policy.windows.tc_self?.closesAt), nobodyReviews: false };
   });
 }
@@ -48,19 +54,26 @@ export async function getCompetencySelf(ctx: SessionContext, reviewId: string): 
 type Change = { world: TcWorld; hooks: TcHooks; row: CompetencyRow };
 /** One change to the person's own row: locked, checked, run through the rules, written back in the same transaction.
  * `change` answers with a refusal, or null to keep what it did. */
-async function changeOwn(tx: Tx, reviewId: string, change: (c: Change) => Refused | null): Promise<{ ok: true; review: Review; row: CompetencyRow } | Refused> {
+async function changeOwn(tx: Tx, ctx: SessionContext, reviewId: string, change: (c: Change) => Refused | null): Promise<{ ok: true; review: Review; row: CompetencyRow } | Refused> {
   const review = await loadReview(tx, reviewId, true);
-  if (!await isSelf(tx, review.row.employmentId)) throw Error(NOT_YOURS);
+  const mine = await ownSelf(tx, ctx, review.row.employmentId, reviewId);
+  if (!mine.isSelf) throw Error(NOT_YOURS);
   const { policy } = review.cycle, hooks = selfHooks(policy, new Date());
   // The dates in OneHR's own words, before the shared check says it in general ones.
   const shut = hooks.moduleOff() ?? hooks.windowClosed('tc_self');
   if (shut) return { ok: false, error: shut };
   await writable(tx, review, 'tc_self', review.row.revision, 'self');
-  const before = rowOfReview(review), world = worldOf(before);
+  const { draft } = mine, before = savedRow(review, draft), world = worldOf(before);
   const refused = change({ world, hooks, row: before });
   if (refused) return refused;
   const row = rowOf(world, before);
-  if (!isDeepStrictEqual(stored(row), stored(before))) await touchReview(tx, reviewId, { ...row, competencies: [...row.competencies] });
+  const unchanged = isDeepStrictEqual(stored(row), stored(before));
+  if (row.competencyStatus === 'pending') {
+    if (!unchanged) await saveSelfDraft(tx, ctx, review, row, draft);
+  } else if (!unchanged) {
+    const sections = draft?.sections && { competencySelfSections: competencySectionsFor(draft.sections, review.competencies) };
+    await touchReview(tx, reviewId, { ...row, competencies: [...row.competencies], ...sections });
+  }
   return { ok: true, review, row };
 }
 
@@ -70,7 +83,7 @@ export async function saveCompetencyAnswers(ctx: SessionContext, reviewId: strin
   return withPerformanceTenant(ctx, async (tx) => {
     const refused: string[] = [];
     let why = '';
-    const done = await changeOwn(tx, reviewId, ({ world, hooks, row }) => {
+    const done = await changeOwn(tx, ctx, reviewId, ({ world, hooks, row }) => {
       for (const [id, answer] of answers) {
         const kept = tcSetCompetency(world, hooks, SELF, world.cycle, { assignment_id: assignmentNumber(row, id) ?? 0, answer });
         if (!kept.ok) { refused.push(id); why = kept.error; }
@@ -86,7 +99,7 @@ export async function saveCompetencyAnswers(ctx: SessionContext, reviewId: strin
 export async function saveCompetencyRemark(ctx: SessionContext, reviewId: string, raw: unknown): Promise<{ ok: true } | Refused> {
   const text = remarkSchema.parse(raw).trim();
   return withPerformanceTenant(ctx, async (tx) => {
-    const done = await changeOwn(tx, reviewId, ({ world, hooks }) => {
+    const done = await changeOwn(tx, ctx, reviewId, ({ world, hooks }) => {
       if (!world.assignments.length) return { ok: false, error: 'There are no competencies to add a remark to.' };
       const own = assessmentOf(world, world.cycle, SELF.id)!;
       if (!tcSelfEditable(SELF, own)) return { ok: false, error: "Your self-assessment is submitted, so the remark can't change." };
@@ -103,7 +116,7 @@ export async function saveCompetencyRemark(ctx: SessionContext, reviewId: string
 export async function submitCompetencySelf(ctx: SessionContext, reviewId: string): Promise<{ ok: true } | Refused> {
   return withPerformanceTenant(ctx, async (tx) => {
     let already = false;
-    const done = await changeOwn(tx, reviewId, ({ world, hooks }) => {
+    const done = await changeOwn(tx, ctx, reviewId, ({ world, hooks }) => {
       const own = assessmentOf(world, world.cycle, SELF.id)!;
       already = !tcSelfEditable(SELF, own) && !world.assignments.some((a) => a.addedOpen);
       if (already) return null;

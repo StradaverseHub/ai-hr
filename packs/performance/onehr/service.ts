@@ -4,6 +4,8 @@ import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
 import {calibrationFit,performanceFitPerson,potentialFitPerson,performanceFitCase,potentialFitCase,performanceFitReasons,potentialFitReasons,type PerformanceFitPerson,type PotentialFitPerson} from './calibration-fit-model';
 import {competencySectionsFor} from './competency-section-model';
+import {hideUnreleasedCalls,hideUnsubmittedCompetencies} from './competency-self-draft';
+import {lockCompetencyReviewTx} from './competency-lock';
 import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
 import { profitCurveFor } from './calibration-curve-model';
 import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } from './profit-service';
@@ -346,9 +348,10 @@ export async function submitOnehrCompetenciesTx(tx:Tx,ctx:SessionContext,reviewI
     assertOverallRemark(overallRemark,!manager);
     if(manager?r.row.competencyStatus!=='submitted':r.row.competencyStatus!=='pending')throw Error('Competencies are not awaiting this step.');
     if(Object.keys(answers).length!==r.competencies.length||r.competencies.some(c=>!answers[c.id]))throw Error('Answer every competency.');
-    const competencies=r.competencies.map(c=>{const a=answers[c.id];if(manager&&a.answer!==c.self&&!a.remark.trim())throw Error('Explain changed competency answers.');return manager?{...c,manager:a.answer,managerRemark:a.remark}:{...c,self:a.answer,selfRemark:a.remark};});
-    await clearAssessmentDraftTx(tx,ctx,reviewId,manager?'competency_manager':'competency_self');
-    await touchReview(tx,reviewId,{competencies,...(manager?{competencyManagerRemark:overallRemark,competencyManagerSections:sections}:{competencySelfRemark:overallRemark,competencySelfSections:sections}),competencyStatus:manager?'reviewed':'submitted'});await audit(tx,ctx,reviewId,manager?'competencies-reviewed':'competencies-submitted');
+    const competencies=r.competencies.map(c=>{const a=answers[c.id];return manager?{...c,manager:a.answer,managerRemark:a.remark}:{...c,self:a.answer,selfRemark:a.remark};});
+    if(manager){await lockCompetencyReviewTx(tx,ctx,r,{competencies,remark:overallRemark,sections});return;}
+    await clearAssessmentDraftTx(tx,ctx,reviewId,'competency_self');
+    await touchReview(tx,reviewId,{competencies,competencySelfRemark:overallRemark,competencySelfSections:sections,competencyStatus:'submitted'});await audit(tx,ctx,reviewId,'competencies-submitted');
 }
 
 export async function assignOnehrPanel(ctx:SessionContext,reviewId:string,expected:number,raw:unknown) {
@@ -483,7 +486,7 @@ export async function declineOnehrFeedback(ctx:SessionContext,requestId:string) 
 }
 
 type Inputs={reviewId:string;employmentId:string;companyId:string;department:string;businessGroupId:string;businessGroup:string;grade:string;name:string;performance:PMBand|null;managerScore:number|null;finalized:boolean;competencyStatus:string;competencyAssigned:boolean;competencies:Competency[];selfCompetencies:Competency[];submittedKpis:KPI[];leadership:{score:number;max:number}[];principles:{principle:string;pct:number}[]};
-async function assessment(tx:Tx,reviewId:string,policy:Policy) {
+export async function assessment(tx:Tx,reviewId:string,policy:Policy) {
   const [participant]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${reviewId}::uuid) as ok`);if(!participant?.ok)throw Error('This employee is not participating in the cycle.');
   const [r]=await tx.execute<{value:Inputs|null}>(sql`select app.onehr_assessment_inputs(${reviewId}::uuid) as value`);if(!r?.value)throw Error('Assessment not available to this calibration scope.');
   return assessmentFromInputs(r.value,policy);
@@ -1319,12 +1322,14 @@ export async function getOnehrReview(ctx:SessionContext,reviewId:string) {return
 export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string) {
     uuid.parse(reviewId);const [exists]=await tx.select().from(onehrReview).where(eq(onehrReview.reviewId,reviewId));if(!exists)return null;
     const r=await loadReview(tx,reviewId);const self=await isSelf(tx,r.row.employmentId),manager=!self&&await isManager(tx,reviewId),admin=!self&&await isAdmin(tx,r.row.cycleId),moderator=!self&&!manager&&await isModerator(tx,reviewId),reviewer=!self&&!manager&&await isEffectiveReviewer(tx,reviewId);if(!self&&!manager&&!admin&&!moderator&&!reviewer)throw Error('Assessment is not assigned to you.');
+    if(!self)hideUnsubmittedCompetencies(r);
     // D-P1-22: PM stays with the stored reviewer and the approvers; the one-level-up reviewer sees competencies and plans.
     const pmHidden=(moderator||reviewer)&&!admin,tmHidden=moderator&&!reviewer&&!admin;
     const name={name:r.native.name};const moderators=await moderatorChoices(tx,reviewId);
     const [stored]=await tx.select().from(onehrResult).where(eq(onehrResult.reviewId,reviewId));
     const [card]=self||admin?await tx.execute<{value:ResultCard|null}>(sql`select app.onehr_result_card(${reviewId}::uuid) as value`):[];
     const record=self||admin?card?.value:stored?{...stored,frozen:true}:null;
+    if(self&&['open','calibration'].includes(r.cycle.native.status)&&!record?.potentialReleasedAt)hideUnreleasedCalls(r);
     const result=record?.result as ResultCard['result']|undefined;
     // WP-E (E-1): a leader who is not a cycle administrator reads a frozen band only once it is released to
     // leaders. RLS still admits the row (the frozen-guards need it); the projection masks it.
