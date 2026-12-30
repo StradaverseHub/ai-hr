@@ -139,16 +139,10 @@ function weighted(lines:Weighted,missing:(i:number)=>string,value:(v:Figure,i:nu
  if(cmp(off.c<BigInt(0)?{c:-off.c,e:off.e}:off,{c:BigInt(1),e:-2})>0)throw new GradehRefusal(`The KPI weights total ${totalText(total)}%, not 100%.`);
  return{c:acc.c,e:acc.e-2};
 }
-/** OneHR prints a whole total through Decimal.normalize(), so 90 reads "9E+1". Copied as it is (see GRADE-H.md). */
+/** A plain number with no trailing zeros: 90 reads "90". OneHR can print it in scientific form (see GRADE-H.md). */
 function totalText(a:Dec):string{
  const s=text(a);
- if(!/^-?\d+(\.0*)?$/.test(s))return s;
- const whole=s.replace(/\..*$/,''),digits=whole.replace(/0+$/,'');
- if(!digits)return '0';
- if(digits===whole)return whole;
- const first=digits.startsWith('-')?2:1;
- const mantissa=digits.length>first?`${digits.slice(0,first)}.${digits.slice(first)}`:digits;
- return `${mantissa}E+${whole.length-first}`;
+ return s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;
 }
 /** py 185164. Lines are [weight, achievement %]. Whole %, half up, rounded once at the end. */
 export function gradehWeightedAchievement(lines:Weighted):number{
