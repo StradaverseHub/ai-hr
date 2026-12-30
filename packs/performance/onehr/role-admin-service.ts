@@ -1,6 +1,6 @@
 // The admin roles page's reads and writes (OneHR `admin_roles`, `_role_save`). Every call is the super admin's alone and runs in one
 // transaction: the role's row is locked, the page's stamp is checked, then the ticks and their audit row are written together.
-// It changes what a ROLE may do; who holds a role is not written here.
+// It changes what a ROLE may do; who holds a role is written in admin-holder-service.ts.
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
 import { onehrYeActivityLog } from '../../../db/onehr-yearend-schema';
@@ -22,7 +22,7 @@ export interface AdminRoleRow {
 }
 export type RoleResult = { ok: boolean; message: string };
 
-const NOT_YOURS = 'Only the super admin can do that.';
+export const NOT_YOURS = 'Only the super admin can do that.';
 const GONE = 'That role is no longer here. Nothing was saved.';
 const staleWords = (name: string) =>
   `Someone changed ${name} after you opened it, so nothing was saved. Here is how it is now: make your change again.`;
@@ -30,7 +30,7 @@ const staleWords = (name: string) =>
 export const isSuperSession = (session: SessionContext): boolean =>
   sessionGrants(session).some((g) => g.role === 'super_admin' && g.companyId === null);
 
-/** Holders are the people given the role by hand, plus, for BG and BU admin, those their grant puts on it (`app.onehr_my_access`). */
+/** Holders are the people given the role (`onehr_admin_role_holder`); nothing else puts anyone on a role. */
 async function readRoles(tx: Tx, only?: string, lock = false): Promise<AdminRoleRow[]> {
   if (lock && only) {
     await tx.execute(sql`SELECT 1 FROM public.onehr_admin_role
@@ -47,13 +47,6 @@ async function readRoles(tx: Tx, only?: string, lock = false): Promise<AdminRole
         SELECT h.app_user_id FROM public.onehr_admin_role_holder h
           JOIN public.app_user u ON u.tenant_id = h.tenant_id AND u.id = h.app_user_id AND u.archived_at IS NULL
           WHERE h.tenant_id = r.tenant_id AND h.role_id = r.id
-        UNION
-        SELECT a.app_user_id FROM public.role_assignment a
-          JOIN public.app_user u ON u.tenant_id = a.tenant_id AND u.id = a.app_user_id AND u.archived_at IS NULL
-          WHERE a.tenant_id = r.tenant_id AND a.company_id IS NOT NULL
-            AND ((r.builtin = 'bg' AND a.role::text = 'bg_admin') OR (r.builtin = 'bu' AND a.role::text = 'bu_admin'))
-            AND NOT EXISTS (SELECT 1 FROM public.onehr_admin_role_holder o
-              WHERE o.tenant_id = a.tenant_id AND o.app_user_id = a.app_user_id)
       ) x) AS holders
     FROM public.onehr_admin_role r
     WHERE r.tenant_id = app.current_tenant_id() AND (${only ?? null}::uuid IS NULL OR r.id = ${only ?? null}::uuid)
@@ -100,7 +93,7 @@ export async function listAdminRoles(session: SessionContext): Promise<AdminRole
 }
 
 /** Who did it: their OneHR person row when the login has exactly one, else the login named in the words. */
-async function audit(tx: Tx, session: SessionContext, action: string, detail: string): Promise<void> {
+export async function audit(tx: Tx, session: SessionContext, action: string, detail: string): Promise<void> {
   const rows = [...await tx.execute<{ id: number }>(sql`
     SELECT p.id FROM public.app_user u
       JOIN public.employment e ON e.tenant_id = u.tenant_id AND e.person_id = u.person_id AND e.voided_at IS NULL
@@ -124,7 +117,7 @@ async function current(tx: Tx, roleId: string, stamp: string): Promise<AdminRole
   return role;
 }
 
-async function superWrite(session: SessionContext, fn: (tx: Tx) => Promise<RoleResult>): Promise<RoleResult> {
+export async function superWrite(session: SessionContext, fn: (tx: Tx) => Promise<RoleResult>): Promise<RoleResult> {
   if (!isSuperSession(session)) return { ok: false, message: NOT_YOURS };
   return withTenant(session, async (tx) => {
     await lockRoles(tx);
