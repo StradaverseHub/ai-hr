@@ -43,9 +43,9 @@ async function leaveType(base:Base,values:Partial<typeof schema.leaveType.$infer
 }
 const ledger=(base:Base,employmentId:string,leaveTypeId:string,entryType:'accrual'|'debit'|'adjustment'|'in_lieu_accrual',days:string,effectiveOn:string,reason?:string)=>
  owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId,leaveTypeId,entryType,days,effectiveOn,reason:reason??null});
-async function hire(base:Base,name:string,hiredOn:string,personId?:string){
+async function hire(base:Base,name:string,hiredOn:string,personId?:string,employmentType='full_time'){
  return hireEmployee(adminCtx(base),{person:personId?{id:personId}:{fullName:name,primaryEmail:`bundle_${randomUUID().slice(0,8)}@example.invalid`},
-  companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn} as Parameters<typeof hireEmployee>[1]);
+  companyId:base.companyId,departmentId:base.deptA,employmentType,hiredOn} as Parameters<typeof hireEmployee>[1]);
 }
 async function employeeCtx(base:Base,personId:string):Promise<SessionContext>{
  const entitled=await entitledCtx(base,['employee']);
@@ -301,6 +301,23 @@ describe('Home Time Off from one bundled read',()=>{
    console.info('[home-time-off-resolver] '+JSON.stringify({subject:subject.name,liveResolverStatements:live.sent.length,bundledStatements:bundled.sent.length}));
    if(subject.name!=='noTemplates')expect(bundled.sent.length).toBeLessThan(live.sent.length);
   }
+ },120_000);
+ it('an employee HR took out of their only table costs no more than any employee no table reaches',async()=>{
+  // Whoever no table reaches has the reason read live. `without` is that employee as they are before anybody is taken out of a table,
+  // so the exclusions go for the second measurement (and stay gone: keep this one after every test that needs them).
+  const takenOut=subjects.find(s=>s.name==='takenOut')!,hired=await hire(b,'Intern bundle employee',`${YEAR-3}-05-02`,undefined,'intern');
+  await ledger(b,hired.employmentId,types.annual,'accrual','14.00',`${YEAR}-01-01`);
+  const without={ctx:await employeeCtx(b,hired.personId),employmentId:hired.employmentId};
+  const measured=async(subject:Pick<Subject,'ctx'|'employmentId'>)=>{
+   const staged=await statements(()=>stagedHomeTimeOff(subject.ctx,subject.employmentId,'en')),bundled=await statements(()=>readEmployeeHomeTimeOff(subject.ctx,subject.employmentId,'en'));
+   same(bundled.result,staged.result,subject.employmentId);
+   return bundled.sent.length;
+  };
+  const out=await measured(takenOut);
+  await owner.db.delete(schema.entitlementEligibilityExclusion);
+  const before=await measured(without);
+  console.info('[home-time-off-without-table] '+JSON.stringify({takenOut:out,anyEmployeeWithoutTable:before}));
+  expect(out).toBeLessThanOrEqual(before);
  },120_000);
  it('refuses a terminated or foreign employment before reading any leave figure',async()=>{
   const terminated=subjects.find(s=>s.name==='terminated')!,foreign=subjects.find(s=>s.name==='noTemplates')!;
