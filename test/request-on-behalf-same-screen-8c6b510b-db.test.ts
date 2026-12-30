@@ -373,31 +373,51 @@ describe('8c6b510b: nothing of the caller’s own, and nobody the caller may not
 });
 
 describe('8c6b510b: what the page costs', () => {
-  it('reads the same for 200 applications and 50 credits as for a few, and two short questions more than the employee’s own page', async () => {
+  const cost = async (name: string, run: () => Promise<Page>) => {
+    await run(); // the first render of a process prepares statements and caches; the second is what a visit costs
+    const seen = await observeStatements(run);
+    const text = seen.statements.map((statement) => statement.sql);
+    expect(text.filter((s) => /^\s*(insert|update|delete)\b/i.test(s)), `${name}: a page load writes nothing`).toEqual([]);
+    expect(text.filter((s) => /pg_advisory_xact_lock\(|pg_advisory_lock\(/i.test(s)), `${name}: no exclusive lock`).toEqual([]);
+    const row = { transactions: seen.transactions, statements: seen.statements.length };
+    measured[name] = { ...row, ms: Math.round(seen.ms) };
+    return { ...row, text, page: seen.result };
+  };
+
+  it('no more than the employee’s own page, and the same for more applications, credits, leave types and employees', async () => {
     const day = (i: number) => addDays('2026-03-01', i);
     await owner.db.insert(schema.leaveRequest).values(Array.from({ length: 200 }, (_, i) => ({ tenantId: b.tenantId, employmentId: busy.employmentId, leaveTypeId: types.birthday!, startDate: day(i), endDate: day(i), days: '1.00', status: 'pending' as const })));
     await owner.db.insert(schema.toilAccrual).values(Array.from({ length: 50 }, (_, i) => ({ tenantId: b.tenantId, employmentId: busy.employmentId, workedDate: addDays(TODAY, -i - 1), otMinutes: 480, daysCredited: '1.00',
       accrualBasis: 'hours_worked' as const, dayType: 'rest_day' as const, source: 'hr_manual_grant' as const, approvedOn: new Date(), expiresOn: addDays(TODAY, 60) })));
-    const cost = async (name: string, run: () => Promise<Page>) => {
-      await run(); // the first render of a process prepares statements and caches; the second is what a visit costs
-      const seen = await observeStatements(run);
-      const text = seen.statements.map((statement) => statement.sql);
-      expect(text.filter((s) => /^\s*(insert|update|delete)\b/i.test(s)), `${name}: a page load writes nothing`).toEqual([]);
-      expect(text.filter((s) => /pg_advisory_xact_lock\(|pg_advisory_lock\(/i.test(s)), `${name}: no exclusive lock`).toEqual([]);
-      const row = { transactions: seen.transactions, statements: seen.statements.length };
-      measured[name] = { ...row, ms: Math.round(seen.ms) };
-      return { ...row, screen: screenOf(seen.result) };
+    const both = async (label: string, who: Person) => {
+      const own = await cost(`own page, ${label}`, () => ownPage(who)), seen = await cost(`on behalf, ${label}`, () => onBehalfPage(hana.ctx, who.employmentId));
+      expect(screenOf(seen.page), label).toEqual(screenOf(own.page));
+      expect(seen.transactions, `${label}: transactions`).toBeLessThanOrEqual(own.transactions);
+      expect(seen.statements, `${label}: statements`).toBeLessThanOrEqual(own.statements);
+      return { ...seen, screen: screenOf(seen.page) };
     };
-    const own = await cost('own page, 200 applications', () => ownPage(busy));
-    const few = await cost('on behalf, a few', () => onBehalfPage(hana.ctx, aina.employmentId));
-    const many = await cost('on behalf, 200 applications', () => onBehalfPage(hana.ctx, busy.employmentId));
-    expect(many.screen).toEqual(own.screen);
+    const few = await both('a few', aina), many = await both('200 applications', busy);
     expect(many.screen.rows).toHaveLength(50);
     expect(many.screen.replacementCredits!.credits).toHaveLength(50);
-    expect(many.statements, 'no read per row').toBeLessThanOrEqual(few.statements);
+    expect(many.statements, 'no read per application or credit').toBeLessThanOrEqual(few.statements);
     expect(many.transactions).toBeLessThanOrEqual(few.transactions);
-    // The employee's own page asks who is signed in and whom they may apply for; this one asks who may be applied for.
-    expect(many.transactions).toBeLessThanOrEqual(own.transactions + 2);
-    expect(many.statements).toBeLessThanOrEqual(own.statements + 8);
+
+    const more = Array.from({ length: 30 }, (_, i) => `more${i}`);
+    for (const [i, key] of more.entries()) { await leaveType(key, `Fictional Leave ${i + 1}`); await grant(busy, key, i + 1); }
+    for (let i = 0; i < 5; i++) await hire(`Colleague ${i + 1}`, 'employee');
+    const wide = await both('30 more leave types, 5 more employees', busy);
+    expect(wide.screen.cards.length).toBe(many.screen.cards.length + 30);
+    expect(offerOf(wide.screen.types, 'more29')).toEqual({ kind: 'days', days: 30 });
+    expect(wide.statements, 'no read per leave type or employee').toBe(many.statements);
+    expect(wide.transactions).toBe(many.transactions);
+    // Who may be applied for is asked once: one transaction reads the permission, however the page goes on.
+    expect(wide.text.filter((sql) => /payroll_permission_grant/.test(sql))).toHaveLength(1);
+  }, 300_000);
+
+  it('reads no leave record before an employee is chosen', async () => {
+    state.session = hana.ctx;
+    const picker = await cost('nobody chosen', () => draw(RequestOnBehalfPage({ searchParams: Promise.resolve({}) })));
+    expect(picker.page.text).toContain(aina.name);
+    expect(picker.text.filter((sql) => /leave_ledger|leave_request|leave_type|toil_accrual/.test(sql))).toEqual([]);
   });
 });

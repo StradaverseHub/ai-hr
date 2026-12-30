@@ -50,14 +50,21 @@ Request on Behalf had a line of text and the apply form. HR saw neither the bala
 
 ## Read cost
 
-The approval page reads the queue, its rows, their dates and the earlier applications in one read-only transaction, whatever the number of
-rows. The recorded budget of the queue went down from 3 transactions to 2.
+The approval page reads the queue, its rows, their dates and the earlier applications in one read-only transaction, whatever the
+number of rows. The recorded budget of the queue went down from 3 transactions with 14 statements to 2 with 11. Several decisions
+at once cost one transaction for each ticked row, as on Approvals: each is checked and recorded on its own.
 
 **The budget of the Request on Behalf form is raised**, because the approved plan puts the employee's balances, credits and upcoming
-leave on that page, which had none of them. It is the employee's own page's read plus the question who may be applied for; its
-test holds it to that, for a few applications and for 200, and no read repeats per row.
+leave on that page, which had none of them. It may not cost more than the employee's own Leave Request page for the same employee.
+Its test holds it to that, and to the same number of statements for 200 applications, 50 credits, 30 more leave types and more
+employees. Who may be applied for is asked once, in one transaction, and the services after it are the ones of the employee's own
+page. Before an employee is chosen, no leave record is read.
 
 ## Known limits
 
 - The queue shows the newest 200 of each kind and says how many there are.
 - An approver who works only in a company the reader cannot see is not named in the history (10840 is unchanged).
+- The approval history lists the last decision on a cancellation, not its levels, whoever decides. Application Status names every
+  level, with both names.
+- "Submitted on behalf by" names the person only to a reader who may see that person. HR may see a name here that the approver's
+  own screen leaves out.

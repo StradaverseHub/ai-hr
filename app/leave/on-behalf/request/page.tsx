@@ -30,15 +30,17 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
   const { s, scopeIds } = await scopedSession(), sp = await searchParams;
   const t = await getTranslations('leaveOnBehalf');
   const header = (description: string) => <PageHeader title={t('requestTitle')} description={description} />;
-  const held = await leaveOnBehalfPurposesHeld(s);
-  if (!held.has('request')) return <div className={pageWideCls}>{header(t('requestHelp'))}<Card className="p-5"><p className="text-sm text-muted-foreground">{t('noPermission')}</p></Card></div>;
+  const notAllowed = () => <div className={pageWideCls}>{header(t('requestHelp'))}<Card className="p-5"><p className="text-sm text-muted-foreground">{t('noPermission')}</p></Card></div>;
+  const mayApply = async () => (await leaveOnBehalfPurposesHeld(s)).has('request');
   if (!sp.employee) {
+    if (!(await mayApply())) return notAllowed();
     return <div className={pageWideCls + ' space-y-5'}>{header(t('requestHelp'))}
       <LeaveOnBehalfPicker s={s} purpose="request" basePath={PAGE} query={parseQuery(sp.q)} after={parseAfter(sp.after)} chooseParam="employee" />
     </div>;
   }
+  // One question decides about this employee. Only a refusal asks whether the caller may apply for anybody at all.
   const subject = typeof sp.employee === 'string' ? await leaveOnBehalfApplicant(s, sp.employee) : null;
-  if (!subject) notFound();
+  if (!subject) return (await mayApply()) ? notFound() : notAllowed();
   const locale = await getLocale(), nav = await getTranslations('nav');
   const leaveYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;
   const data = await loadMyLeave({

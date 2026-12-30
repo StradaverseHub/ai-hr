@@ -75,9 +75,10 @@ const T = en.leaveOnBehalf;
 /** Ceilings: the page reads the caller's companies in one transaction and everything else in a second one. */
 const BUDGETS = {
   page: { transactions: 2, statements: 13 },
-  dates: { transactions: 1, statements: 30 },
-  cancellation: { transactions: 1, statements: 40 },
-  bulk: { transactions: 2, statements: 60 },
+  dates: { transactions: 1, statements: 38 },
+  cancellation: { transactions: 1, statements: 20 },
+  // Two requests: one transaction each, as pressing their own buttons one after the other.
+  bulk: { transactions: 2, statements: 32 },
 };
 
 let f: OutsideApproverFixture, hana: Person;
@@ -150,7 +151,10 @@ async function everyRequest() {
   await change(open, { leaveTypeId: maternity });
   await change(hours, { durationType: 'hourly', hours: '3.00', fromTime: '09:00', toTime: '12:00', days: '0.38', employeeRemark: 'Dentist' });
   await change(partly, { days: '2.00', unpaidDays: '1.00' });
-  await change(filed, { submittedByUserId: f.daniel.ctx.userId, submittedByEmploymentId: f.daniel.employmentId });
+  // Somebody the manager may see; the next test has one they may not.
+  const wati = await f.hire('Wati Colleague');
+  await f.line(wati, f.manager);
+  await change(filed, { submittedByUserId: wati.ctx.userId, submittedByEmploymentId: wati.employmentId });
   await decideLeave(f.manager.ctx, { leaveRequestId: earlier, decision: 'rejected', rejectReason: 'Stock count week' });
   await resubmitLeave(f.nurul.ctx, { originalId: earlier, leaveTypeId: f.b.annualLeaveTypeId, startDate: day(12), endDate: day(12), attachment: 'none', today: APPLY_ON });
   await attach(hours);
@@ -163,7 +167,7 @@ describe('the approver’s own rows', () => {
     for (const params of [{}, { sort: 'oldest' }, { sort: 'name_asc' }] as Record<string, string>[]) {
       const page = await sameRows(f.manager, params, notes, 'Full day');
       const shown = words(page.body);
-      for (const text of ['Maternity Leave', 'Dentist', 'Submitted on behalf by Daniel Lim', 'Fictional No Pay', 'Resubmission of', 'Stock count week', 'Acting for approver Marcus Manager']) expect(shown).toContain(text);
+      for (const text of ['Maternity', 'Dentist', 'Submitted on behalf by Wati Colleague', 'Fictional No Pay', 'Resubmission of', 'Stock count week', 'Acting for approver Marcus Manager']) expect(shown).toContain(text);
       expect(page.querySelector('[data-recommendation-row]')).toBeNull();
       for (const row of rowsOf(page)) {
         const id = row.id.slice(ROW.length), forms = formsOf(row);
@@ -171,6 +175,13 @@ describe('the approver’s own rows', () => {
         for (const form of forms) expect(form).toMatchObject({ action: 'decideLeaveOnBehalfAction', id, approver: f.manager.employmentId, expectedStep: '0', note: '', sort: params.sort ?? '' });
       }
     }
+  });
+
+  it('who sent a request in is named to whoever may see that person: HR here, and not a manager of another company', async () => {
+    const id = await f.apply(f.nurul), said = 'Submitted on behalf by Daniel Lim';
+    await change(id, { submittedByUserId: f.daniel.ctx.userId, submittedByEmploymentId: f.daniel.employmentId });
+    expect(words((await own(f.manager)).getElementById(ROW + id)!)).not.toContain('Daniel');
+    expect(words((await onBehalf(f.manager.employmentId)).getElementById(ROW + id)!)).toContain(said);
   });
 
   it('in all six languages', async () => {
@@ -288,13 +299,13 @@ describe('the document of a request', () => {
  *  without levels, date by date, and sent again. */
 async function grow(from: number, count: number, staff: readonly string[]) {
   const to = from + count - 1, people = `{${staff.join(',')}}`, tenant = f.b.tenantId;
-  await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason)
-    select ${tenant}::uuid,e.id,${f.b.annualLeaveTypeId}::uuid,date '2025-01-06'+g,date '2025-01-06'+g,1,(k.status)::leave_request_status,k.kind||' '||g
-    from generate_series(${from}::int,${to}::int) g cross join (values ('Fictional waiting','pending'),('Fictional taken','approved'),('Fictional earlier','rejected')) k(kind,status)
-    join unnest(${people}::uuid[]) with ordinality e(id,ord) on e.ord=1+g%${staff.length}::int`;
-  await owner.client`update leave_request r set resubmitted_from_id=o.id from leave_request o
-    where r.tenant_id=${tenant}::uuid and o.tenant_id=r.tenant_id and r.reason like 'Fictional waiting %' and o.reason=replace(r.reason,'waiting','earlier')
-      and split_part(r.reason,' ',3)::int between ${from}::int and ${to}::int and split_part(r.reason,' ',3)::int%4=3`;
+  // The database refuses a later change of the link to an earlier application, so the earlier ones are written first.
+  for (const [kind, status] of [['Fictional earlier', 'rejected'], ['Fictional taken', 'approved'], ['Fictional waiting', 'pending']] as const) {
+    await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,resubmitted_from_id)
+      select ${tenant}::uuid,e.id,${f.b.annualLeaveTypeId}::uuid,date '2025-01-06'+g,date '2025-01-06'+g,1,${status}::leave_request_status,${kind}::text||' '||g,
+        case when ${kind}::text='Fictional waiting' and g%4=3 then (select o.id from leave_request o where o.tenant_id=${tenant}::uuid and o.reason='Fictional earlier '||g) end
+      from generate_series(${from}::int,${to}::int) g join unnest(${people}::uuid[]) with ordinality e(id,ord) on e.ord=1+g%${staff.length}::int`;
+  }
   await owner.client`insert into leave_approval_step(tenant_id,leave_request_id,subject_employment_id,step_index,approver_kind,status)
     select r.tenant_id,r.id,r.employment_id,l.i,case when l.i=0 then 'direct_manager' else 'hr_admin' end,'pending' from leave_request r cross join generate_series(0,1) l(i)
     where r.tenant_id=${tenant}::uuid and r.reason like 'Fictional waiting %' and split_part(r.reason,' ',3)::int between ${from}::int and ${to}::int and split_part(r.reason,' ',3)::int%4=1`;

@@ -111,12 +111,19 @@ async function html(page: typeof LeavePage, params: Params) {
   return drawn.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '')
     .replace(/_R_[0-9a-zA-Z]*_|[«:]R[0-9a-zA-Z]*[»:]/g, (id) => ids.get(id) ?? (ids.set(id, `react-id-${ids.size}`), ids.get(id)!));
 }
+/** The first place where two pages differ, with what stands around it: a whole page in a report says nothing. */
+function firstDifference(before: string, after: string) {
+  let at = 0;
+  while (at < before.length && before[at] === after[at]) at++;
+  return before === after ? null : { before: before.slice(Math.max(0, at - 200), at + 300), after: after.slice(Math.max(0, at - 200), at + 300) };
+}
 /** Draws both pages for this person and compares them. `shows` are words that must be there, so nothing is compared empty. */
 async function same(ctx: SessionContext, params: Params, shows: readonly string[]) {
   held.session = ctx;
   const before = await html(BeforePage as typeof LeavePage, params), after = await html(LeavePage, params);
-  for (const text of shows) expect(before, `the page of before shows ${text}`).toContain(text);
-  expect(after).toBe(before);
+  expect.soft(shows.filter((text) => !before.includes(text)), `words the page of before does not show for ${JSON.stringify(params)}`).toEqual([]);
+  expect(firstDifference(before, after)).toBeNull();
+  expect(after === before).toBe(true);
 }
 
 describe('Leave Request draws the same HTML as before', () => {

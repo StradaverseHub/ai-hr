@@ -155,7 +155,8 @@ describe('both names, wherever the decision is read', () => {
 
     const { rows } = await approvalHistoryPage(hana.ctx, { module: 'leave' }, parseKeysetPageQuery({ size: '50' }));
     const lines = shapeApprovalHistoryItems(rows.filter((r) => r.aggregateId === id)).filter((item) => item.actingMode);
-    expect(lines.map((item) => [item.deciderName, item.onBehalfOfName, item.actingMode])).toEqual([['Hana Resources', 'Siti Senior', 'on_behalf'], ['Hana Resources', 'Marcus Manager', 'on_behalf']]);
+    // The history lists the last decision on a cancellation, whoever takes it; its levels are on Application Status, as above.
+    expect(lines.map((item) => [item.deciderName, item.onBehalfOfName, item.actingMode])).toEqual([['Hana Resources', 'Siti Senior', 'on_behalf']]);
 
     const query = parseInquiryQuery({ emp: f.nurul.employmentId }, 'balances');
     const history = await leaveInquirySnapshot(hana.ctx, [f.b.companyId], query, (tx, scope) => leaveManagementHistoryDetailsTx(tx, hana.ctx, scope, query, leaveRequestId));

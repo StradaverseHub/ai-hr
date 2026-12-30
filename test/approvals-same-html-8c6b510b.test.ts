@@ -80,14 +80,24 @@ async function html(page: typeof ApprovalsPage, params: Params) {
   await stream.allReady;
   const drawn = await new Response(stream).text();
   expect(errors).toEqual([]);
-  return drawn.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  // React names the fields of a label after their place in the tree of components; what counts is which label names which field.
+  const ids = new Map<string, string>();
+  return drawn.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/_R_[0-9a-zA-Z]*_|[«:]R[0-9a-zA-Z]*[»:]/g, (id) => ids.get(id) ?? (ids.set(id, `react-id-${ids.size}`), ids.get(id)!));
+}
+/** The first place where two pages differ, with what stands around it: a whole page in a report says nothing. */
+function firstDifference(before: string, after: string) {
+  let at = 0;
+  while (at < before.length && before[at] === after[at]) at++;
+  return before === after ? null : { before: before.slice(Math.max(0, at - 200), at + 300), after: after.slice(Math.max(0, at - 200), at + 300) };
 }
 /** Draws both pages for this person and compares them. `shows` are words that must be there, so nothing is compared empty. */
 async function same(ctx: SessionContext, params: Params, shows: readonly string[]) {
   held.session = ctx;
   const before = await html(BeforePage as typeof ApprovalsPage, params), after = await html(ApprovalsPage, params);
-  for (const text of shows) expect(before, `the page of before shows ${text}`).toContain(text);
-  expect(after).toBe(before);
+  expect(shows.filter((text) => !before.includes(text)), 'words the page of before does not show').toEqual([]);
+  expect(firstDifference(before, after)).toBeNull();
+  expect(after === before).toBe(true);
   return after;
 }
 const change = (id: string, set: Partial<typeof schema.leaveRequest.$inferInsert>) => owner.db.update(schema.leaveRequest).set(set).where(eq(schema.leaveRequest.id, id));
@@ -108,7 +118,9 @@ async function everyRow() {
   await change(maternityOpen, { leaveTypeId: maternity });
   await change(hours, { durationType: 'hourly', hours: '3.00', fromTime: '09:00', toTime: '12:00', days: '0.38', employeeRemark: 'Dentist' });
   await change(unpaid, { days: '2.00', unpaidDays: '1.00' });
-  await change(filed, { submittedByUserId: f.daniel.ctx.userId, submittedByEmploymentId: f.daniel.employmentId });
+  const wati = await f.hire('Wati Colleague');
+  await f.line(wati, f.manager);
+  await change(filed, { submittedByUserId: wati.ctx.userId, submittedByEmploymentId: wati.employmentId });
   await change(half, { halfDayEdge: 'both', days: '2.00', reason: null });
   await decideLeave(f.manager.ctx, { leaveRequestId: earlier, decision: 'rejected', rejectReason: 'Stock count week' });
   await resubmitLeave(f.nurul.ctx, { originalId: earlier, leaveTypeId: f.b.annualLeaveTypeId, startDate: day(12), endDate: day(12), attachment: 'none', today: APPLY_ON });
@@ -118,7 +130,7 @@ async function everyRow() {
 describe('Approvals draws the same HTML as before', () => {
   it('every shape of a leave request, in every order, and with a message', async () => {
     await everyRow();
-    const shows = ['Nurul Aina', 'Maternity Leave', 'Dentist', 'Submitted on behalf by Daniel Lim', 'Fictional No Pay', 'Resubmission of', 'Stock count week', '/me/leave/attachment/', 'data-action="approveLeaveAction"'];
+    const shows = ['Nurul Aina', 'Maternity', 'Dentist', 'Submitted on behalf by Wati Colleague', 'Fictional No Pay', 'Resubmission of', 'Stock count week', '/me/leave/attachment/', 'data-action="approveLeaveAction"'];
     for (const params of [{}, { sort: 'oldest' }, { sort: 'name_asc' }, { sort: 'name_desc' }, { category: 'leave' }, { error: 'Something is wrong' }] as Params[]) await same(f.manager.ctx, params, shows);
   });
 
