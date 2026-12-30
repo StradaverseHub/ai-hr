@@ -25,19 +25,22 @@ export const cleanDetail = (raw: string) =>
     .join('\n')
     .trim();
 
-export function detailRefusal(detail: string): string | null {
-  if (!detail) return 'Say what happened, in a line or two.';
+/** Why a report is not taken: a key under `onehr.help.refusal`, and its numbers. */
+export type HelpRefusal = { key: 'empty' | 'long' | 'shotSize' | 'shotType' | 'rate'; values?: Record<string, number> };
+
+export function detailRefusal(detail: string): HelpRefusal | null {
+  if (!detail) return { key: 'empty' };
   const length = [...detail].length;
-  return length > HELP_MAX_TEXT ? `Keep it to ${HELP_MAX_TEXT} characters (${length} now).` : null;
+  return length > HELP_MAX_TEXT ? { key: 'long', values: { max: HELP_MAX_TEXT, length } } : null;
 }
 
-export function shotRefusal(name: string, size: number): string | null {
-  if (size > HELP_SHOT_MAX_BYTES) return 'The screenshot is over 2 MB. Take a smaller one, or leave it out.';
-  return /\.(png|jpe?g)$/i.test(name) ? null : 'The screenshot must be an image: PNG or JPG.';
+export function shotRefusal(name: string, size: number): HelpRefusal | null {
+  if (size > HELP_SHOT_MAX_BYTES) return { key: 'shotSize' };
+  return /\.(png|jpe?g)$/i.test(name) ? null : { key: 'shotType' };
 }
 
-export const rateRefusal = (sent: number) =>
-  sent >= HELP_PER_HOUR ? `You've sent ${sent} reports in the last hour, and Group People has them.` : null;
+export const rateRefusal = (sent: number): HelpRefusal | null =>
+  sent >= HELP_PER_HOUR ? { key: 'rate', values: { sent } } : null;
 
 /** Browser and system, by name only, from the request's own header. */
 export function browserName(userAgent: string): string {

@@ -35020,6 +35020,46 @@
           "later": "not open yet"
         }
       }
+    },
+    "help": {
+      "link": "Help",
+      "title": "Help",
+      "intro": "Find an answer, or tell us what went wrong.",
+      "quickAnswers": "Quick answers",
+      "noAnswers": "No quick answers for you just now.",
+      "notHere": "Not here? Ask Group People.",
+      "report": "Report a problem",
+      "reportIntro": "Something not working, or a figure that looks wrong? Tell Group People and get a reference.",
+      "yourReports": "Your reports",
+      "about": "What's it about?",
+      "aboutOptions": {
+        "broken": "Something isn't working",
+        "figure": "A figure or result looks wrong",
+        "find": "I can't find or do something",
+        "access": "My sign-in or access",
+        "details": "My work details are wrong",
+        "other": "Something else"
+      },
+      "detail": "What happened?",
+      "detailHint": "What were you trying to do, and what happened instead?",
+      "count": "{count} / {max}",
+      "company": "Company",
+      "choose": "Choose",
+      "shot": "A screenshot",
+      "optional": "(optional)",
+      "addBrowser": "Add your browser and system for Group People. Never your results or remarks.",
+      "seen": "Group People sees your report with your name, to sort it out. You get a reference now and their reply when it's done.",
+      "send": "Send",
+      "sending": "Sending",
+      "thanks": "Thanks for telling us. Your reference is {reference}.",
+      "refusal": {
+        "about": "Pick what it's about.",
+        "empty": "Say what happened, in a line or two.",
+        "long": "Keep it to {max} characters ({length} now).",
+        "shotSize": "The screenshot is over 2 MB. Take a smaller one, or leave it out.",
+        "shotType": "The screenshot must be an image: PNG or JPG.",
+        "rate": "You've sent {sent} reports in the last hour, and Group People has them."
+      }
     }
   },
   "performanceCore": {

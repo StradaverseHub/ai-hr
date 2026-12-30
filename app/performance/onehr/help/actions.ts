@@ -12,7 +12,7 @@ import { parseKeysetPageQuery } from '@/lib/pagination';
 import {
   SupportTicketError, listMySupportTickets, stageSupportTicketUpload, submitSupportTicket,
 } from '@/packs/support-tickets/service';
-import { aboutFor, browserName, cleanDetail, detailRefusal, rateRefusal, shotRefusal } from '@/packs/performance/onehr/help-report-model';
+import { aboutFor, browserName, cleanDetail, detailRefusal, rateRefusal, shotRefusal, type HelpRefusal } from '@/packs/performance/onehr/help-report-model';
 
 const text = (data: FormData, name: string) => {
   const v = data.get(name);
@@ -20,15 +20,17 @@ const text = (data: FormData, name: string) => {
 };
 
 export async function reportProblemAction(data: FormData): Promise<{ error: string }> {
+  const words = await getTranslations('onehr.help');
+  const refuse = (r: HelpRefusal) => ({ error: words(`refusal.${r.key}`, r.values) });
   const about = aboutFor(text(data, 'about'));
-  if (!about) return { error: "Pick what it's about." };
+  if (!about) return { error: words('refusal.about') };
   const detail = cleanDetail(text(data, 'detail'));
   const badDetail = detailRefusal(detail);
-  if (badDetail) return { error: badDetail };
+  if (badDetail) return refuse(badDetail);
   const file = data.get('shot');
   const shot = file instanceof File && file.size > 0 ? file : null;
   const badShot = shot ? shotRefusal(shot.name, shot.size) : null;
-  if (badShot) return { error: badShot };
+  if (badShot) return refuse(badShot);
 
   let ticket: { id: string; ticketNo: string };
   try {
@@ -39,7 +41,7 @@ export async function reportProblemAction(data: FormData): Promise<{ error: stri
       page: parseKeysetPageQuery({ size: '25' }),
     });
     const tooMany = rateRefusal(mine.rows.filter((r) => r.submittedAt && Date.parse(r.submittedAt) >= hourAgo).length);
-    if (tooMany) return { error: tooMany };
+    if (tooMany) return refuse(tooMany);
 
     const uploadIds: string[] = [];
     if (shot) {
@@ -62,6 +64,6 @@ export async function reportProblemAction(data: FormData): Promise<{ error: stri
     if (error instanceof ModuleNotEnabledError) return { error: t('module') };
     throw error;
   }
-  const toast = `Thanks for telling us. Your reference is ${ticket.ticketNo}.`;
+  const toast = words('thanks', { reference: ticket.ticketNo });
   redirect(`/support/tickets/${ticket.id}?toast=${encodeURIComponent(toast)}`);
 }
