@@ -45,7 +45,7 @@ export function reviewWorkspaceParts(policy:Pick<Policy,'modules'|'kind'>,facts:
 export function ownPlanLocked(policy:Pick<Policy,'modules'|'kind'>,facts:Omit<ReviewWorkFacts,'planStatus'>){
  return reviewWorkspaceParts(policy,{...facts,planStatus:null},{self:true,manager:false,employmentIds:[]}).some(part=>part.module==='idp'&&part.locked);
 }
-export function assessmentWorkWindowOpen(policy:Pick<Policy,'windows'|'opensByDate'>,cell:WindowCell,now=new Date()){
+export function assessmentWorkWindowOpen(policy:Pick<Policy,'windows'|'opensByDate'|'kind'>,cell:WindowCell,now=new Date()){
  try{assertWindow(policy,cell,now);return true;}catch{return false;}
 }
 /** Completion belongs to this approver's steps, even while a colleague still owes their review. */

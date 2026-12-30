@@ -176,7 +176,7 @@ export interface ReopenInput {
   personId: string;
   part: ReopenPart;
   /** 360 only: the one rating form. */
-  requestId?: string;
+  requestId?: string | null;
   reason: string;
   /** 1 to 14, needed once the step's window has closed. */
   days?: number | null;

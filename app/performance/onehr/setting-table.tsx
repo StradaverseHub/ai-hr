@@ -137,7 +137,7 @@ export function SettingTable({ reviewId, revision: stored, name, year, kpis, lib
         <h2 className="font-semibold">{t('head', { name, year })}</h2>
         <div className="flex gap-1" role="group">
           {(['mid', 'end'] as const).map(h => (
-            <Button key={h} type="button" variant={half === h ? 'primary' : 'secondary'} aria-pressed={half === h} onClick={() => setHalf(h)}>{t(h === 'mid' ? 'midYear' : 'yearEnd')}</Button>
+            <Button key={h} type="button" variant={half === h ? 'default' : 'secondary'} aria-pressed={half === h} onClick={() => setHalf(h)}>{t(h === 'mid' ? 'midYear' : 'yearEnd')}</Button>
           ))}
         </div>
       </div>

@@ -97,7 +97,7 @@ export async function lockBgTalentBox(tx: Tx, deps: BoxDeps, seen: string): Prom
     if (why) return no(why);
   }
   if (!deps.wholeRefusal || !deps.ratioLock) return no(NO_CURVE);
-  const open = await deps.wholeRefusal() ?? await deps.releasedRefusal?.();
+  const open = await deps.wholeRefusal() ?? await deps.releasedRefusal?.('pm') ?? await deps.releasedRefusal?.('pot');
   if (open) return no(open);
   const box = await loadTalentBox(tx, deps);
   if (!box.people.length) return no(NOBODY_HERE);

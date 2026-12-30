@@ -84,7 +84,7 @@ export type Policy = z.infer<typeof policySchema>;
 /** The one Early Year test (app.py cycle_row_is_early_year). An unknown or missing kind is NOT one. SQL twin: app.onehr_is_early_year. */
 export function isEarlyYearCycle(policy:{kind?:unknown}|null|undefined):boolean { return policy?.kind==='early_year'; }
 export const LINKED_KPI_REFUSAL='BU KPIs change on the BU KPI page only.';
-type KpiDefinition={id:string;title:string;category?:string;description:string;weightBp:number;unit:string;scoring:unknown;libraryId?:string;buKpiId?:string};
+type KpiDefinition={id:string;title:string;category?:string;description:string;weightBp:number;unit:string;scoring:unknown;libraryId?:string|null;buKpiId?:string|null};
 /** A line's KPI details after one parsing, so a value sent back unchanged compares equal: text trimmed, line ends alike,
  *  a blank number the same as none, the multiplier whole as the form posts it. No node imports: client files use this module. */
 function kpiDetails(k:KpiDefinition):string {

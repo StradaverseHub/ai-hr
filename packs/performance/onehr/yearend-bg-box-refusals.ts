@@ -142,7 +142,7 @@ export function bgRefusals(tx: Tx, h: Host, bg: string, deps: () => BoxDeps, rat
       if (unit.some((r) => r.actual_pct !== null && r.actual_pct !== undefined)) {
         return 'Round 1 is locked as a record now the actual PAT is in: move people on Round 2.';
       }
-      if (await deps().releasedRefusal?.()) return "Results for this unit are released, so its bands can't be moved.";
+      if (await deps().releasedRefusal?.('pm') ?? await deps().releasedRefusal?.('pot')) return "Results for this unit are released, so its bands can't be moved.";
       return NO_LOCKED_R1_MOVE;
     },
 
