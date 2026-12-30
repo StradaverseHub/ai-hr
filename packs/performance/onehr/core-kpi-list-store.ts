@@ -15,6 +15,7 @@ import type { SessionContext, Tx } from '../../../db/client';
 import { uuidArrayParam } from '../../../db/sql-arrays';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery } from '../../../lib/pagination';
+import { loadAdminItems } from './access-store';
 import { createIntake } from './core-intake';
 import { loadAdminScopeSnapshot, sessionGrants } from './core-intake-store';
 import type { CoreRole, CoreScope } from './core-permissions';
@@ -46,6 +47,7 @@ export async function adminListForSession(tx: Tx, s: SessionContext, viewerEmplo
       const none: AdminPeoplePage = { people: [], hasResults: false, total: cappedTotal(0, 0), hasPrev: false, hasNext: false, anchorFound: true };
       const companyIds = [...intake.adminCompanyIds(reach, grants)];
       if (viewer !== viewerEmploymentId || !viewerPersonId || !companyIds.length) return none;
+      if (!(await loadAdminItems(tx, s)).has('pm.read')) return none;
 
       const search = kpiListSearch(q.search);
       const term = contains(search);
