@@ -24,6 +24,8 @@ vi.mock('../core/payroll', () => ({ listBatches: vi.fn() }));
 vi.mock('../core/entitlements', () => ({ isModuleEnabledOrFalse: vi.fn() }));
 vi.mock('../app/performance/actions', () => ({ openCycleAction: vi.fn(), calibrateAction: vi.fn(), closeAction: vi.fn(), closeReviewAction: vi.fn(), commitCalibrationAction: vi.fn(), declineAction: vi.fn(), enactAction: vi.fn(), openCalibrationAction: vi.fn(), proposeCalibrationAction: vi.fn(), releaseAction: vi.fn() }));
 vi.mock('../app/performance/onehr-actions', () => ({ onehrCycleAction: vi.fn(), enableOnehrAction: vi.fn() }));
+vi.mock('../lib/session', () => ({ getSession: async () => ({ tenantId: 'tenant' }) }));
+vi.mock('../packs/performance/onehr/imports-home-service', () => ({ isImportSuper: async () => false }));
 vi.mock('../app/performance/onehr/admin-assistant', () => ({ PerformanceAdminAssistant: () => <div data-stub="assistant" /> }));
 vi.mock('../app/performance/onehr/unit-exclusion-admin', () => ({ UnitExclusionAdmin: () => <div data-stub="units" /> }));
 vi.mock('../app/performance/onehr/progress-admin', () => ({ AssessmentProgressAdmin: ({ initial, fixed }: { initial?: { progressModule?: string; progressKind?: string; progressGroup?: string }; fixed?: boolean }) => <div data-stub="progress" data-module={initial?.progressModule ?? ''} data-kind={initial?.progressKind ?? ''} data-group={initial?.progressGroup ?? ''} data-fixed={String(!!fixed)} /> }));
