@@ -588,7 +588,7 @@ async function transitionCycle(
     if (!from.includes(cycle.status)) {
       throw new PerfError(`Cannot move a ${cycle.status} cycle to ${to}`);
     }
-    if (to === 'closed') await prepareAssessmentClosureTx(tx, cycle.id);
+    if (to === 'closed') await prepareAssessmentClosureTx(tx, ctx, cycle.id);
     await tx.update(reviewCycle).set({ status: to }).where(eq(reviewCycle.id, cycle.id));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

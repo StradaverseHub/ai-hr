@@ -165,8 +165,12 @@ async function blockersFromTx(tx: Tx, d: Data, ports: ReadinessPorts): Promise<C
   return { blocking, info };
 }
 
-export async function cycleCloseBlockersTx(tx: Tx, cycleId: string, ports: ReadinessPorts = {}) {
-  return blockersFromTx(tx, await loadTx(tx, cycleId), ports);
+/** The ports this app wires in. The close button and the server refusal both read it. */
+export const wiredPorts: ReadinessPorts = {};
+
+export async function cycleCloseBlockersTx(tx: Tx, cycleId: string, ports: ReadinessPorts = wiredPorts) {
+  const d = await loadTx(tx, cycleId);
+  return { name: d.cycle.name, ...(await blockersFromTx(tx, d, ports)) };
 }
 
 async function checksTx(tx: Tx, d: Data, ports: ReadinessPorts): Promise<ReadyCheck[]> {
@@ -269,7 +273,7 @@ export type CycleReadinessView = {
   names: Record<string, string>;
 };
 
-export async function cycleReadinessTx(tx: Tx, ctx: SessionContext, cycleId: string, ports: ReadinessPorts = {}): Promise<CycleReadinessView> {
+export async function cycleReadinessTx(tx: Tx, ctx: SessionContext, cycleId: string, ports: ReadinessPorts = wiredPorts): Promise<CycleReadinessView> {
   const d = await loadTx(tx, cycleId);
   const checks = await checksTx(tx, d, ports);
   const blockers = await blockersFromTx(tx, d, ports);

@@ -1,5 +1,7 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
 import { cycleModuleKeys, cycleModuleLabels, moduleUnused, isCycleSuper, moduleChange, SUPER_REFUSAL, type CycleHalf, type CycleModuleKey, type CycleModules } from './cycle-start-model';
+import { CLOSE_SUPER_REFUSAL, closeRefusal, closeRefusalFor } from './cycle-readiness-model';
+import { cycleCloseBlockersTx } from './cycle-readiness-service';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -154,10 +156,16 @@ export async function assertStandardCycleTx(tx:Tx,cycleId:string) {
   if(r)throw Error('Use the performance and talent review for this cycle.');
 }
 /** Archiving preserves incomplete work and the last signed rating ledger; it never finalizes results for Rewards. */
-export async function prepareAssessmentClosureTx(tx:Tx,cycleId:string) {
+export async function prepareAssessmentClosureTx(tx:Tx,ctx:SessionContext,cycleId:string) {
   const [configured]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+  if(!configured)return;
+  if(!isCycleSuper(ctx))throw Error(CLOSE_SUPER_REFUSAL);
+  await requireAdmin(tx,cycleId);
+  const gate=await cycleCloseBlockersTx(tx,cycleId),refusal=closeRefusal(gate.blocking);
+  if(refusal)throw Error(closeRefusalFor(gate.name,refusal));
   // D-P1-22 D8: a closed cycle keeps the unit exclusion that applied on its close day.
-  if(configured){await requireAdmin(tx,cycleId);await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);}
+  await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);
+  await audit(tx,ctx,cycleId,'cycle-closed',{info:gate.info.map(i=>({kind:i.kind,count:i.count}))});
 }
 export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expected:number|null,raw?:unknown) {
   return withPerformanceTenant(ctx,async tx=>{
