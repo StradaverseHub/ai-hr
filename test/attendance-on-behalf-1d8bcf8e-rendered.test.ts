@@ -213,7 +213,8 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
     const held = new Promise<void>((done) => { release = done; });
     await page.route(`${origin}${PATH}**`, async (route) => { if (route.request().method() === 'POST') await held; await route.continue(); });
     await approve.click();
-    await soon(() => approve.getAttribute('aria-busy')).toBe('true');
+    // Its words say Saving while the answer is awaited, so it is found by its state.
+    await soon(() => review.locator('button[aria-busy="true"]').count()).toBe(1);
     expect(await reject.innerText()).toBe('Reject On Behalf');
     await moved('while it is sent');
     release();
