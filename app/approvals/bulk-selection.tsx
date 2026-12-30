@@ -67,7 +67,7 @@ export function BulkSelectionProvider({
   category,
   claimSelectionScope,
   claimsOutsidePage = false,
-  onBehalf,
+  behalf: onBehalf,
   children,
 }: {
   rows: BulkRow[];
@@ -77,7 +77,7 @@ export function BulkSelectionProvider({
   category?: string;
   claimSelectionScope?: string;
   claimsOutsidePage?: boolean;
-  onBehalf?: BulkOnBehalf;
+  behalf?: BulkOnBehalf;
   children: React.ReactNode;
 }) {
   const [refused, setRefused] = useState<readonly BulkRefused[]>([]);
