@@ -51,6 +51,8 @@ export interface TableDeps {
   pat: number | null;
   /** The BG CEO's close, for any member unit, or (with a person) for that person's own unit. */
   closedByBg(axis: CalibAxis, person?: TablePerson): Promise<string | null>;
+  /** The same answer as `closedByBg(axis, person)` for many people, from one read. */
+  closedEach?(axis: CalibAxis, people: TablePerson[]): Promise<Map<number, string | null>>;
   /** The window is closed and no late pass runs. */
   windowClosed(axis: CalibAxis): Promise<string | null>;
   /** `_join_read_only_msg`: another BU CEO of units calibrated together. */

@@ -195,6 +195,16 @@ export function withTableDeps<T>(
       pool = inPopulation(h.users.filter(inPool));
     }
     const people = pool.sort(byName).map(asPerson);
+    const reachOf = async (axis: string, ids: number[]) => {
+      const rows = (await tx.execute(sql`SELECT c.subject_id AS id, c.reason
+        FROM app.onehr_ye_calib_closed(${h.cycle.id}::integer, ${axis}::text, 'buceo'::text, ${ids}::integer[]) c`)) as unknown as Row[];
+      const read = new Map(rows.map((r) => [Number(r.id), r.reason as string | null]));
+      return ids.map((id) => {
+        const u = h.users.find((x) => Number(x.id) === id);
+        const bg = String(u?.business_group ?? ''), company = String(u?.company ?? '');
+        return { id, unit: `${bg}\n${company}`, label: String(properName((company || bg) as never)), read: read.get(id) };
+      });
+    };
     const deps = {
       tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
@@ -208,19 +218,11 @@ export function withTableDeps<T>(
       closedByBg: async (axis: string, person?: { id: number }) => {
         const reached = person ? [person] : people;
         if (!reached.length) return null;
-        const ids = reached.map((p) => p.id);
-        const rows = (await tx.execute(sql`SELECT c.subject_id AS id, c.reason
-          FROM app.onehr_ye_calib_closed(${h.cycle.id}::integer, ${axis}::text, 'buceo'::text, ${ids}::integer[]) c`)) as unknown as Row[];
-        const read = new Map(rows.map((r) => [Number(r.id), r.reason as string | null]));
-        return round2Refusal({
-          seat: pick.seat,
-          reach: ids.map((id) => {
-            const u = h.users.find((x) => Number(x.id) === id);
-            const bg = String(u?.business_group ?? ''), company = String(u?.company ?? '');
-            return { id, unit: `${bg}\n${company}`, label: String(properName((company || bg) as never)), read: read.get(id) };
-          }),
-        });
+        return round2Refusal({ seat: pick.seat, reach: await reachOf(axis, reached.map((p) => p.id)) });
       },
+      closedEach: async (axis: string, those: { id: number }[]) => new Map(those.length
+        ? (await reachOf(axis, those.map((p) => p.id))).map((r) => [r.id, round2Refusal({ seat: pick.seat, reach: [r] })])
+        : []),
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
       joinReadOnly: null,
       // Strict: any release for anyone on the table stops a reset.

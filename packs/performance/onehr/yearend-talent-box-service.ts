@@ -25,7 +25,9 @@ export interface BoxAxis {
   remark: string;
   setByGroupPeople: boolean;
 }
-export interface BoxPerson { id: number; name: string; company: string; pm: BoxAxis; pot: BoxAxis; placed: boolean }
+export interface BoxPerson { id: number; name: string; company: string; pm: BoxAxis; pot: BoxAxis; placed: boolean;
+  /** Why a move of this person is refused, in the server's words; null when they can still be moved. */
+  reason: string | null }
 export interface TalentBox {
   /** Never the reader. */
   people: BoxPerson[];
@@ -68,6 +70,21 @@ async function blocked(deps: TableDeps, person?: TablePerson): Promise<string | 
   return deps.joinReadOnly;
 }
 
+/** `blocked` for each person, from one read an axis. */
+async function blockedEach(deps: TableDeps, people: TablePerson[]): Promise<Map<number, string | null>> {
+  const out = new Map<number, string | null>(people.map((p) => [p.id, null]));
+  for (const axis of AXES) {
+    const shut = await deps.windowClosed(axis);
+    const each = !shut && deps.closedEach ? await deps.closedEach(axis, people) : null;
+    for (const p of people) {
+      if (out.get(p.id)) continue;
+      out.set(p.id, shut ?? (each ? each.get(p.id) ?? null : await deps.closedByBg(axis, p)));
+    }
+  }
+  for (const [id, why] of out) out.set(id, why ?? deps.joinReadOnly);
+  return out;
+}
+
 export async function loadTalentBox(tx: Tx, deps: TableDeps): Promise<TalentBox> {
   const off = gate(deps);
   const others = deps.people.filter((p) => p.id !== deps.access.viewerId);
@@ -81,6 +98,7 @@ export async function loadTalentBox(tx: Tx, deps: TableDeps): Promise<TalentBox>
     .filter((r) => r.tier === 'buceo').map((r) => [r.subjectId, r]));
   const remarks = { pm: await own('pm'), pot: await own('pot') };
 
+  const shut = locked ? null : await blockedEach(deps, others);
   const people: BoxPerson[] = [];
   for (const p of others) {
     const person = live.get(String(p.id));
@@ -99,7 +117,7 @@ export async function loadTalentBox(tx: Tx, deps: TableDeps): Promise<TalentBox>
     const pm = axisOf('pm');
     const pot = axisOf('pot');
     const placed = pm.band !== null && pot.band !== null && !pm.isDefault && !pot.isDefault;
-    people.push({ id: p.id, name: p.name, company: p.company, pm, pot, placed });
+    people.push({ id: p.id, name: p.name, company: p.company, pm, pot, placed, reason: shut ? shut.get(p.id) ?? null : LOCKED_MSG });
   }
   return { people, pat: deps.pat, locked, closedReason };
 }

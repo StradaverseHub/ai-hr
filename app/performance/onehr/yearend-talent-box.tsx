@@ -95,12 +95,14 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <span className="block text-sm">{p.name}</span>
           <span className="block text-xs text-muted-foreground">
             {[p.company, p.placed ? talentCategory(p.pm.band, p.pot.band) : 'Not placed yet', moved(p) ? 'Moved' : null,
-              p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null].filter(Boolean).join(' · ')}
+              p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null,
+              p.reason !== null && box.closedReason === null ? 'Closed' : null].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
+      {open === p.id && p.reason && p.reason !== box.closedReason ? <p role="status" className="mt-1 text-sm">{p.reason}</p> : null}
       {open === p.id ? (
-        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={box.closedReason !== null} confirm={confirm} onMove={onMove} say={setWords} />
+        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} confirm={confirm} onMove={onMove} say={setWords} />
       ) : null}
     </li>
   );
