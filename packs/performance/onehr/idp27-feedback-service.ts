@@ -77,7 +77,8 @@ function reportsOf(access: Access) {
 export interface TeamRow {
   employmentId: string; name: string; department: string;
   quarter: string;
-  /** The check-in still open to the caller's feedback that closes first. */
+  /** How many check-ins still take the caller's feedback, and the last day of the one that closes first. */
+  waiting: number;
   waitingUntil: string | null;
   hasCheckin: boolean;
 }
@@ -97,13 +98,14 @@ async function teamRows(tx: Tx, session: SessionContext): Promise<TeamRow[]> {
     if (!dates.has(key)) dates.set(key, await idp27QuarterDates(tx, plan.cycle.native.id, plan.year));
     const open = quarterWindows(dates.get(key)!, today).find((w) => w.state === 'open');
     const cis = all.filter((c) => c.employmentId === p.employmentId).sort((a, b) => b.quarter - a.quarter);
-    const may = plan.writable && access.leaderMay('lm.idp_feedback', p.employmentId, leaderOf(plan.cycle));
-    const waiting = may ? cis.filter((c) => !c.feedback && c.inTime).map((c) => c.until).sort()[0] ?? null : null;
+    const may = plan.writable && access.leaderMay('lm.idp_feedback', p.employmentId, leaderOf(plan.cycle))
+      && access.leaderMay('lm.plan', p.employmentId, leaderOf(plan.cycle));
+    const waiting = may ? cis.filter((c) => !c.feedback && c.inTime).map((c) => c.until).sort() : [];
     rows.push({
       employmentId: p.employmentId, name: p.name, department: p.department,
       quarter: open ? `Q${open.q} ${cis.some((c) => c.quarter === open.q) ? 'in' : 'not in yet'}`
         : cis.length ? `Q${cis[0].quarter} in` : 'No check-in yet',
-      waitingUntil: waiting, hasCheckin: cis.length > 0,
+      waiting: waiting.length, waitingUntil: waiting[0] ?? null, hasCheckin: cis.length > 0,
     });
   }
   return rows;
@@ -112,6 +114,23 @@ async function teamRows(tx: Tx, session: SessionContext): Promise<TeamRow[]> {
 /** The line manager's own reports who hold a final 70-20-10, with where this quarter stands. */
 export async function listIdp27Checkins(session: SessionContext) {
   return withPerformanceTenant(session, (tx) => teamRows(tx, session));
+}
+
+/** The line manager's action-list item, from the same rows as the team page; null when nothing waits. */
+export async function idp27FeedbackAction(session: SessionContext) {
+  const rows = (await listIdp27Checkins(session)).filter((r) => r.waiting)
+    .sort((a, b) => a.waitingUntil!.localeCompare(b.waitingUntil!));
+  if (!rows.length) return null;
+  const count = rows.reduce((n, r) => n + r.waiting, 0);
+  const names = rows.map((r) => r.name);
+  return {
+    count,
+    title: `${count} IDP check-in${count === 1 ? '' : 's'} to read`,
+    sub: `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2} more` : ''} · feedback is optional`,
+    due: `Until ${dayFull(rows[0].waitingUntil!)}`,
+    button: 'Read their check-in',
+    href: `/performance/team/checkin27?person=${rows[0].employmentId}`,
+  };
 }
 
 async function gate(tx: Tx, session: SessionContext, employmentId: string) {
