@@ -81,12 +81,17 @@ export async function captureAssessmentRatingRecords(ctx:SessionContext,cycleId:
   return r.captured;
  });
 }
+/** Every record this reader may see, with each person's line manager and the organisation columns their scope makes pointless. */
+export async function ratingRecordsTx(tx:Tx,cycleId:string,filters:ReturnType<typeof filtersSchema.parse>=filtersSchema.parse({})){
+ const cycle=await cycleFor(tx,cycleId),managers=await managersOf(tx,cycleId),records=(await forReader(tx,cycle,await recordsQuery(tx,cycleId,filters))).map(r=>({...r,manager:managers.get(r.reviewId)??null}));
+ const [covers]=await tx.execute<{units:number;groups:number}>(sql`select count(*)::integer as units,count(distinct coalesce(c.parent_company_id,c.id))::integer as groups from company c where c.tenant_id=app.current_tenant_id() and app.onehr_admin(c.id)`);
+ const omit=[...(covers&&covers.groups===1?['Business group']:[]),...(covers&&covers.units===1?['Business unit']:[])];
+ return {cycle,managers,records,omit};
+}
 export async function exportAssessmentRatingRecords(ctx:SessionContext,cycleId:string,raw:RatingRecordFilters={}){
  const filters=filtersSchema.parse(raw);
  return withPerformanceTenant(ctx,async tx=>{
-  const cycle=await cycleFor(tx,cycleId),managers=await managersOf(tx,cycleId),records=(await forReader(tx,cycle,await recordsQuery(tx,cycleId,filters))).map(r=>({...r,manager:managers.get(r.reviewId)??null}));
-  const [covers]=await tx.execute<{units:number;groups:number}>(sql`select count(*)::integer as units,count(distinct coalesce(c.parent_company_id,c.id))::integer as groups from company c where c.tenant_id=app.current_tenant_id() and app.onehr_admin(c.id)`);
-  const omit=[...(covers&&covers.groups===1?['Business group']:[]),...(covers&&covers.units===1?['Business unit']:[])];
+  const {cycle,managers,records,omit}=await ratingRecordsTx(tx,cycleId,filters);
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'onehr',aggregateId:cycleId,eventType:'onehr.rating-records-exported',actor:actorOf(ctx),payload:{people:records.length,filters}});
   return {cycle:cycle.name,records,omit,scope:Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join('; ')||'All companies within your Performance administration scope',generatedAt:new Date()};
  });
