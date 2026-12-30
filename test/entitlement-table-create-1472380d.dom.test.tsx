@@ -112,7 +112,13 @@ beforeEach(() => {
   window.history.replaceState(null, '', ADDRESS);
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => { expect(faults.mock.calls, 'every word is there').toEqual([]); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  const wordless = faults.mock.calls.map(([fault]) => String(fault));
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  expect(wordless, 'every word is there').toEqual([]);
+});
 
 describe('the form', () => {
   it('blank: it starts today with one tier from 0, says what is still to do without red, and asks the server nothing', async () => {
