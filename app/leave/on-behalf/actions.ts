@@ -9,7 +9,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import type { ActionNavigation } from '@/lib/action-navigation';
-import { parseLeaveOnBehalfItems, type LeaveOnBehalfItem } from '@/lib/approvals-bulk';
+import { parseLeaveOnBehalfItems, runBulkDecide, type LeaveOnBehalfItem } from '@/lib/approvals-bulk';
 import { parseApprovalSort } from '@/lib/approvals-sort';
 import { getSession } from '@/lib/session';
 import { requestLeaveAction } from '@/app/leave/actions';
@@ -128,24 +128,24 @@ export async function decideLeaveCancellationOnBehalfAction(formData: FormData):
 }
 
 /**
- * Approve on Behalf: the ticked requests, one after another, each in its own transaction through the same two services as its
- * own buttons. One that is refused stops nothing; it is answered with its reason, and the page lists it by name. A list the
- * page does not post decides nothing.
+ * Approve on Behalf: the ticked requests, one after another as on Approvals (runBulkDecide), each in its own transaction through
+ * the same two services as its own buttons. One that is refused stops nothing; it is answered with its reason, and the page
+ * lists it by name. A list the page does not post decides nothing.
  */
 export async function bulkDecideLeaveOnBehalfAction(formData: FormData): Promise<ActionNavigation & { refused?: { type: LeaveOnBehalfItem['type']; id: string; reason: string }[] }> {
   const s = await getSession(), t = await getTranslations('leaveOnBehalf');
   const act = actOf(formData), decision = decisionOf(formData.get('decision')), items = parseLeaveOnBehalfItems(String(formData.get('items') ?? ''));
   if (!act || !decision || !items?.length || items.length > 2 * LEAVE_ON_BEHALF_QUEUE_LIMIT) return { navigate: backToApprover(formData, { error: t('errors.invalid') }) };
   const rejectReason = reasonOf(formData.get('rejectReason')), refused: { type: LeaveOnBehalfItem['type']; id: string; reason: string }[] = [];
-  for (const { type, id, expectedStepIndex } of items) {
+  const { approved: done } = await runBulkDecide(items, async ({ type, id, expectedStepIndex }) => {
     try {
       if (type === 'leave') await decideLeaveOnBehalf(s, { ...act, expectedStepIndex, leaveRequestId: id, decision, rejectReason });
       else await decideLeaveCancellationOnBehalf(s, { ...act, expectedStepIndex, cancellationRequestId: id, decision });
     } catch (e) {
       refused.push({ type, id, reason: await onBehalfErrorMessage(e) });
+      throw e;
     }
-  }
-  const done = items.length - refused.length;
+  });
   return {
     navigate: backToApprover(formData, done ? { toast: t(decision === 'approved' ? 'bulkApproved' : 'bulkRejected', { done }) } : { error: t('bulkNone') }),
     refreshShellApprovals: done > 0,

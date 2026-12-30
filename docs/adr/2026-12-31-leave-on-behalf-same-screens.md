@@ -35,9 +35,14 @@ for one task drift apart, and the person who helps out sees less than the approv
 ## Read cost
 
 The page reads the queue, its rows, their dates and the earlier applications in one read-only transaction, whatever the number of
-rows. The recorded budget of the queue went down from 3 transactions to 2.
+rows. The recorded budget of the queue went down from 3 transactions with 14 statements to 2 with 11. Several decisions at once cost
+one transaction for each ticked row, as on Approvals: each is checked and recorded on its own.
 
 ## Known limits
 
 - The queue shows the newest 200 of each kind and says how many there are.
 - An approver who works only in a company the reader cannot see is not named in the history (10840 is unchanged).
+- The approval history lists the last decision on a cancellation, not its levels, whoever decides. Application Status names every
+  level, with both names.
+- "Submitted on behalf by" names the person only to a reader who may see that person. HR may see a name here that the approver's
+  own screen leaves out.

@@ -72,7 +72,7 @@ const BUDGETS = {
   approvePicker: { transactions: 3, statements: 11 },
   // 8c6b510b — LOWERED from 3/14: the approver's requests and cancellations, with their dates and the words of the table, in one
   // transaction that also asks whether the caller holds the key.
-  approveQueue: { transactions: 2, statements: 12 },
+  approveQueue: { transactions: 2, statements: 11 },
   requestAction: { transactions: 5, statements: 33 },
   // Measured on CI (run 50235636337): 1/16.
   decideAction: { transactions: 1, statements: 16 },
