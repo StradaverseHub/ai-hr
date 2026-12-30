@@ -1,5 +1,9 @@
 /** Pure rules for starting a cycle and picking its modules. No I/O; OneHR's words and order. */
 
+/** The super admin: tenant-wide, not a company-scoped grant. */
+export const isCycleSuper = (s: { grants?: { role: string; companyId?: string | null }[] | null }) =>
+  !!s.grants?.some((g) => g.role === 'super_admin' && g.companyId == null);
+
 export const cycleModuleKeys = ['pm', 'tm', 'idp', 'calibration', 'evidence', 'review'] as const;
 export type CycleModuleKey = (typeof cycleModuleKeys)[number];
 export type CycleModules = Record<CycleModuleKey, boolean>;
@@ -66,8 +70,8 @@ export interface StartCheck {
 export function startRefusal(c: StartCheck): string | null {
   if (c.activeExists) return ACTIVE_CYCLE_REFUSAL;
   if (!c.name.trim()) return "Give the cycle a name and a short code (e.g. '2026 Year-End' / '2026-H2').";
-  if ((c.periodStart && !isDate(c.periodStart)) || (c.periodEnd && !isDate(c.periodEnd))) return DATES_REFUSAL;
-  if (c.periodStart && c.periodEnd && c.periodEnd <= c.periodStart) return ORDER_REFUSAL;
+  if (!isDate(c.periodStart) || !isDate(c.periodEnd)) return DATES_REFUSAL;
+  if (c.periodEnd <= c.periodStart) return ORDER_REFUSAL;
   if (c.nameTaken)
     return `A cycle named '${c.name.trim()}' already exists. Use a different name, or activate the existing one instead of creating a duplicate.`;
   const year = Number(c.periodStart.slice(0, 4));

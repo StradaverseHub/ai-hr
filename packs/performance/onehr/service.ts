@@ -1,4 +1,5 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
+import { isCycleSuper, moduleChange, SUPER_REFUSAL, type CycleHalf, type CycleModuleKey, type CycleModules } from './cycle-start-model';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -193,11 +194,41 @@ export async function updateAssessmentFramework(ctx:SessionContext,cycleId:strin
 }
 
 /** Operational module switches preserve all inputs, approvals and historical results. */
+/** People who have saved or submitted something in each module. Lists an admin loaded do not count. */
+async function moduleStartedTx(tx:Tx,cycleId:string):Promise<Record<CycleModuleKey,number>> {
+ const res=await tx.execute(sql`
+  WITH r AS (SELECT * FROM performance_onehr_review WHERE cycle_id=${cycleId})
+  SELECT
+   (SELECT count(DISTINCT r.employment_id) FROM r JOIN performance_assessment_conversation c ON c.review_id=r.review_id)::int AS review,
+   (SELECT count(DISTINCT r.employment_id) FROM r WHERE r.results_submitted_at IS NOT NULL OR coalesce(r.self_remark,'')<>'' OR coalesce(r.manager_remark,'')<>''
+     OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.kpis) k WHERE k->>'setting' IN ('proposed','returned') OR k->'checkIn' IS NOT NULL
+       OR coalesce(k->>'note','')<>'' OR (k->>'locked')::boolean OR jsonb_array_length(coalesce(k->'settingApprovals','[]'::jsonb))>0))::int AS pm,
+   (SELECT count(DISTINCT q.employment_id) FROM (
+     SELECT r.employment_id FROM r JOIN performance_onehr_evidence e ON e.review_id=r.review_id
+     UNION SELECT r.employment_id FROM r JOIN performance_assessment_attachment_link a ON a.review_id=r.review_id) q)::int AS evidence,
+   (SELECT count(DISTINCT q.employment_id) FROM (
+     SELECT r.employment_id FROM r WHERE r.competency_status IN ('submitted','reviewed')
+       OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.competencies) k WHERE k->>'self' IS NOT NULL OR k->>'manager' IS NOT NULL)
+     UNION SELECT r.employment_id FROM r JOIN performance_onehr_panel p ON p.review_id=r.review_id WHERE p.submitted_at IS NOT NULL) q)::int AS tm,
+   (SELECT count(DISTINCT r.employment_id) FROM r JOIN performance_onehr_plan p ON p.review_id=r.review_id)::int AS idp,
+   (SELECT count(DISTINCT e.employment_id) FROM performance_onehr_calibration_entry e JOIN performance_onehr_calibration s ON s.id=e.session_id
+     WHERE s.cycle_id=${cycleId} AND s.tier<>'hod' AND (e.locked_at IS NOT NULL OR e.performance_locked_at IS NOT NULL OR e.potential_locked_at IS NOT NULL
+       OR e.performance IS DISTINCT FROM e.original_performance OR e.potential IS DISTINCT FROM e.original_potential))::int AS calibration`);
+ return (res as unknown as Record<CycleModuleKey,number>[])[0];
+}
+
 export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,expected:number,raw:unknown) {
- const modules=policySchema.shape.modules.parse(raw);
+ const wanted=policySchema.shape.modules.parse(raw);
+ if(!isCycleSuper(ctx))throw Error(SUPER_REFUSAL);
  return withPerformanceTenant(ctx,async tx=>{
   uuid.parse(cycleId);await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
-  if(!['open','calibration'].includes(cycle.native.status))throw Error('Change modules only in an active cycle.');
+  if(!['open','calibration','closed'].includes(cycle.native.status))throw Error('Change modules only in an active cycle.');
+  const all=(m:typeof wanted)=>({pm:m.pm,tm:m.tm,idp:m.idp,evidence:m.evidence,calibration:m.calibration!==false,review:m.review!==false});
+  const half=cycle.policy.half!==undefined?cycle.policy.half:cycle.policy.kind==='mid_year'?1:cycle.policy.kind==='year_end'?2:null;
+  const change=moduleChange({closed:cycle.native.status==='closed',half,year:Number(cycle.native.periodStart.slice(0,4)),
+   was:all(cycle.policy.modules),wanted:all(wanted),started:await moduleStartedTx(tx,cycleId)});
+  if('error' in change)throw Error(change.error);
+  const modules=change.modules;
   await tx.update(onehrCycle).set({policy:{...cycle.policy,modules},revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'modules-updated',{previous:cycle.policy.modules,next:modules});
  });
@@ -1769,12 +1800,15 @@ export async function confirmAssessmentTalentList(ctx:SessionContext,sessionId:s
 }
 
 /** Used by the native cycle creator so a configured draft and its assessment policy appear atomically. */
-export async function configureAssessmentCycleTx(tx:Tx,ctx:SessionContext,cycleId:string) {
+export async function configureAssessmentCycleTx(tx:Tx,ctx:SessionContext,cycleId:string,start?:{half:CycleHalf;modules:CycleModules;kpiSetting:boolean}) {
  await requireAdmin(tx,cycleId);
  const [native]=await tx.select({companyId:reviewCycle.companyId}).from(reviewCycle).where(eq(reviewCycle.id,cycleId));if(!native)throw Error('Cycle not found.');
- const policy=await assessmentDefaultPolicyTx(tx,native.companyId);
+ const base=await assessmentDefaultPolicyTx(tx,native.companyId);
+ // Every module is stored, on or off, so nothing is left to a default.
+ const policy=start?policySchema.parse({...base,kind:start.half===1?'mid_year':start.half===2?'year_end':base.kind,half:start.half,
+  modules:start.modules,kpiOneWay:start.half===0?start.kpiSetting:undefined}):base;
  await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});
- await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy)});
+ await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy),...(start?{half:start.half,modules:start.modules,kpiSetting:start.kpiSetting}:{})});
 }
 
 /** The journey's single human confirmation publishes every assigned moderation draft atomically. */

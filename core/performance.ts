@@ -1,4 +1,5 @@
 import {withAiCentreFunction} from './ai-centre-control';
+import { ACTIVE_CYCLE_REFUSAL, isCycleSuper, startRefusal, STALE_REFUSAL, SUPER_REFUSAL, type CycleHalf, type CycleModules } from '../packs/performance/onehr/cycle-start-model';
 import { validateEvidenceFile } from '../packs/performance/onehr/evidence-file-model';
 import { uploadContentRefusal } from '../packs/performance/onehr/evidence-file-content';
 import {derivePerformancePostimageTx,assertPerformancePostimageTx} from './assistant-actions/performance-postimage-proof';
@@ -276,14 +277,18 @@ export async function createCycle(
     eligibilityRules?: EligibilityRules | null;
     stages?: CycleStage[];
     assessmentWorkflow?: boolean;
+    /** OneHR start: kind of cycle, its modules, and the head count the person confirmed. */
+    assessment?: { half: CycleHalf; modules: CycleModules; kpiSetting: boolean; expectedPeople: number };
   },
 ) {
   // Admin or a perf-comp partner scoped to the cycle's company (group-wide cycles need a group grant).
   if (!canAdminPerfCtx(ctx, p.companyId ?? null)) {
     throw new PerfError('Only an admin or performance & comp partner can create a review cycle');
   }
-  if (!p.name?.trim()) throw new PerfError('A cycle name is required');
-  if (p.periodEnd < p.periodStart) throw new PerfError('Cycle period end is before its start');
+  const start = p.assessmentWorkflow ? p.assessment : undefined;
+  if (p.assessmentWorkflow && !isCycleSuper(ctx)) throw new PerfError(SUPER_REFUSAL);
+  if (!start && !p.name?.trim()) throw new PerfError('A cycle name is required');
+  if (!start && p.periodEnd < p.periodStart) throw new PerfError('Cycle period end is before its start');
   const scale = p.ratingScale ?? DEFAULT_RATING_SCALE;
   if (!Array.isArray(scale) || scale.length < 2) throw new PerfError('A rating scale needs at least two points');
   const eligibilityRules = normalizeEligibilityRules(p.eligibilityRules);
@@ -301,6 +306,24 @@ export async function createCycle(
   // HR elects which lifecycle stages run; default = all three. Normalize + reject empty / unknown.
   const stages = cycleStages(p.stages);
   return withTenant(ctx, async (tx) => {
+    if (start) {
+      await lockCycleStartTx(tx, ctx.tenantId);
+      const name = (p.name ?? '').trim();
+      const [taken] = await tx.select({ id: reviewCycle.id }).from(reviewCycle).where(eq(reviewCycle.name, name)).limit(1);
+      const refusal = startRefusal({
+        activeExists: await activeAssessmentCycleTx(tx),
+        name,
+        periodStart: p.periodStart,
+        periodEnd: p.periodEnd,
+        nameTaken: !!taken,
+        half: start.half,
+        modules: start.modules,
+        kpiSetting: start.kpiSetting,
+      });
+      if (refusal) throw new PerfError(refusal);
+      const people = await cyclePeopleTx(tx, ctx.tenantId, p.companyId ?? null, eligibilityRules, p.periodStart);
+      if (people !== start.expectedPeople) throw new PerfError(STALE_REFUSAL);
+    }
     const [row] = await tx
       .insert(reviewCycle)
       .values({
@@ -316,7 +339,7 @@ export async function createCycle(
         stages,
       })
       .returning({ id: reviewCycle.id });
-    if(p.assessmentWorkflow)await configureAssessmentCycleTx(tx,ctx,row.id);
+    if(p.assessmentWorkflow)await configureAssessmentCycleTx(tx,ctx,row.id,start);
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'review-cycle',
@@ -328,6 +351,25 @@ export async function createCycle(
     });
     return { cycleId: row.id };
   });
+}
+
+/** One cycle start or opening at a time, so two cannot both become the active one. */
+async function lockCycleStartTx(tx: Tx, tenantId: string) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${'onehr-cycle-start:' + tenantId}, 0))`);
+}
+
+async function activeAssessmentCycleTx(tx: Tx): Promise<boolean> {
+  const res = await tx.execute(sql`SELECT 1 FROM review_cycle c JOIN performance_onehr_cycle o ON o.cycle_id=c.id
+    WHERE c.status IN ('open','calibration') LIMIT 1`);
+  return (res as unknown as unknown[]).length > 0;
+}
+
+/** People taking part: eligible today, with the cycle's start date as the cut-off. */
+async function cyclePeopleTx(tx: Tx, tenantId: string, companyId: string | null, rules: EligibilityRules | null, cutOff: string) {
+  const asOf = todayInKualaLumpur();
+  const candidates = await eligibilityCandidates(tx, tenantId, companyId, asOf);
+  const eligible = candidates.filter((c) => evaluateEligibility(c, rules, asOf).eligible).map((c) => c.employmentId);
+  return (await previewAssessmentParticipantsTx(tx, eligible, cutOff)).length;
 }
 
 /**
@@ -414,9 +456,15 @@ export async function openCycle(ctx: SessionContext, p: { cycleId: string }) {
 
     const rules = (cycle.eligibilityRules ?? null) as EligibilityRules | null;
     const asOf = todayInKualaLumpur();
+    const isAssessment = ((await tx.execute(sql`SELECT 1 FROM performance_onehr_cycle WHERE cycle_id=${cycle.id}`)) as unknown as unknown[]).length > 0;
+    if (isAssessment) {
+      if (!isCycleSuper(ctx)) throw new PerfError(SUPER_REFUSAL);
+      await lockCycleStartTx(tx, ctx.tenantId);
+      if (await activeAssessmentCycleTx(tx)) throw new PerfError(ACTIVE_CYCLE_REFUSAL);
+    }
     const candidates = await eligibilityCandidates(tx, ctx.tenantId, cycle.companyId, asOf);
     const nativeEligible = candidates.filter((c) => evaluateEligibility(c, rules, asOf).eligible);
-    const memberIds = await snapshotAssessmentParticipantsTx(tx, ctx, cycle.id, candidates.map(c=>c.employmentId), nativeEligible.map(c=>c.employmentId), asOf);
+    const memberIds = await snapshotAssessmentParticipantsTx(tx, ctx, cycle.id, candidates.map(c=>c.employmentId), nativeEligible.map(c=>c.employmentId), cycle.periodStart);
     const members = candidates.filter(c=>memberIds.includes(c.employmentId));
 
     let spawned = 0;
@@ -468,7 +516,7 @@ export async function ensureAssessmentCycleReviewTx(tx:Tx,ctx:SessionContext,cyc
  */
 export async function previewEligibleCount(
   ctx: SessionContext,
-  p: { companyId?: string | null; eligibilityRules?: EligibilityRules | null; assessmentWorkflow?: boolean },
+  p: { companyId?: string | null; eligibilityRules?: EligibilityRules | null; assessmentWorkflow?: boolean; periodStart?: string },
 ): Promise<{ count: number }> {
   // Same authorization as createCycle: only an admin / scoped partner may preview a company's roster.
   if (!canAdminPerfCtx(ctx, p.companyId ?? null)) {
@@ -488,7 +536,7 @@ export async function previewEligibleCount(
     const asOf = todayInKualaLumpur();
     const candidates = await eligibilityCandidates(tx, ctx.tenantId, p.companyId ?? null, asOf);
     const nativeEligible = candidates.filter((c) => evaluateEligibility(c, rules, asOf).eligible).map(c=>c.employmentId);
-    const count = p.assessmentWorkflow ? (await previewAssessmentParticipantsTx(tx,nativeEligible,asOf)).length : nativeEligible.length;
+    const count = p.assessmentWorkflow ? (await previewAssessmentParticipantsTx(tx,nativeEligible,p.periodStart||asOf)).length : nativeEligible.length;
     return { count };
   });
 }
