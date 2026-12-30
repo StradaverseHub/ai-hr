@@ -120,6 +120,29 @@ async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<
     }));
 }
 
+/** The signed-in viewer's leader seats above the unit, read from the server's rows, never from the request. */
+export interface LeaderSeats {
+  /** The Year-End user id; 0 for a super admin with no record of their own. */
+  viewerId: number;
+  isSuper: boolean;
+  /** The business group this viewer is BG CEO of (`bgceo_bg`), or null. */
+  bgCeoOf: string | null;
+  /** The calibration groups this viewer is Group Chief (calibrator) of. */
+  groupChiefGroupIds: number[];
+}
+export function leaderSeatsOf(users: readonly Row[], pmGroups: readonly Row[], viewerId: number, isSuper: boolean): LeaderSeats {
+  const me = viewerId ? users.find((u) => Number(u.id) === viewerId) : undefined;
+  return {
+    viewerId, isSuper, bgCeoOf: me?.bgceo_bg ? String(me.bgceo_bg) : null,
+    groupChiefGroupIds: viewerId
+      ? pmGroups.filter((g) => Number(g.calibrator_id) === viewerId).map((g) => Number(g.id)) : [],
+  };
+}
+/** Null when the viewer has no Year-End record or there is no active cycle. */
+export function withLeaderSeats<T>(fn: (tx: Tx, seats: LeaderSeats) => Promise<T>): Promise<T | null> {
+  return withHost((tx, h) => fn(tx, leaderSeatsOf(h.users, h.w.onehr_ye_pm_group, h.viewerId, h.access.isSuper)));
+}
+
 /** The HOD's Department Review. Null without an HOD role (a calibrator holds none). */
 export function withHodDeps<T>(wiring: CalibWiring, fn: (tx: Tx, deps: DeptDeps) => Promise<T>): Promise<T | null> {
   return withHost(async (tx, h) => {
