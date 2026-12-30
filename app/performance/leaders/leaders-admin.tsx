@@ -20,10 +20,12 @@ import {
   endCalibrationGroupMemberAction, endLeaderSeatAction, previewHodChangeAction, renameCalibrationGroupAction,
 } from './actions';
 import { LineTab } from './line-tab';
+import { GroupsTab } from './groups-tab';
 import { departmentRows, hodCards, inCompany, type GroupMemberView, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
-type Tab = 'hod' | 'bu' | 'bg' | 'lines';
-const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines'];
+type Tab = 'hod' | 'bu' | 'bg' | 'lines' | 'groups';
+const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines', 'groups'];
+const shownTab = (data: LeadersData) => (k: Tab) => (k !== 'lines' || data.canWriteLine) && (k !== 'groups' || data.board.canWrite);
 const tdCls = 'px-3 py-2 align-top';
 
 function usePeople(data: LeadersData) {
@@ -58,10 +60,10 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
     <div className="space-y-4">
       {readOnly && <p className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{t('readOnly')}</p>}
       <div role="tablist" aria-label={t('tabs.label')} className="flex overflow-x-auto border-b border-border">
-        {TABS.filter((key) => key !== 'lines' || data.canWriteLine).map((key) => (
+        {TABS.filter(shownTab(data)).map((key) => (
           <button key={key} type="button" role="tab" id={`leaders-tab-${key}`} aria-controls={`leaders-panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
-            onKeyDown={(e) => { const shown = TABS.filter((k) => k !== 'lines' || data.canWriteLine); const i = shown.indexOf(key); const next = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
+            onKeyDown={(e) => { const shown = TABS.filter(shownTab(data)); const i = shown.indexOf(key); const next = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
             className={`min-h-11 shrink-0 border-b-2 px-4 text-sm ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>
             {t(`tabs.${key}`)}
           </button>
@@ -82,6 +84,7 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
         {tab === 'bu' && <BuTab data={data} company={company} />}
         {tab === 'bg' && <BgTab data={data} />}
         {tab === 'lines' && data.canWriteLine && <LinesPanel data={data} />}
+        {tab === 'groups' && data.board.canWrite && <GroupsPanel data={data} />}
       </section>
     </div>
   );
@@ -95,6 +98,11 @@ function LinesPanel({ data }: { data: LeadersData }) {
 // ── HODs ────────────────────────────────────────────────────────────────────────────────────────────────
 
 type Change = { subjectEmploymentIds: string[]; hodEmploymentId: string | null };
+
+function GroupsPanel({ data }: { data: LeadersData }) {
+  const options = data.people.map((p) => ({ value: p.employmentId, label: [p.name, p.employeeCode].filter(Boolean).join(' · ') }));
+  return <GroupsTab board={data.board} chiefs={Object.fromEntries(data.groups.map((g) => [g.id, g.chief]))} options={options} />;
+}
 
 function HodTab({ data, company }: { data: LeadersData; company: string }) {
   const t = useTranslations('onehr.leaders');

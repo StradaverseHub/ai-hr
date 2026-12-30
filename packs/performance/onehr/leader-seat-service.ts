@@ -692,7 +692,7 @@ export async function getCalibrationGroupBoard(ctx: SessionContext) {
     const groups = [];
     for (const s of states) {
       groups.push({
-        id: s.group.id, was: s.was, frozen: groupFrozen(await calibrationWorkTx(tx, { groupId: s.group.id })),
+        id: s.group.id, name: s.group.name, was: s.was, frozen: groupFrozen(await calibrationWorkTx(tx, { groupId: s.group.id })),
         share: s.group.mode === 'blend' ? 100 - s.group.bgWeight : 100,
         units: [...units.values()].filter((u) => u.groupId === s.group.id).map((u) => ({ id: u.id, name: u.name, people: s.members.filter((m) => m.companyId === u.id).length })),
       });

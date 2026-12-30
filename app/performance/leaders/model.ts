@@ -11,6 +11,13 @@ export type LeadersGroup = { id: string; name: string; members: number; chief: {
 export type LeadersData = {
   people: LeadersPerson[]; companies: LeadersCompany[]; hods: LeadersHod[]; seats: LeadersSeat[]; groups: LeadersGroup[];
   canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean;
+  board: CalibrationBoardView;
+};
+
+export type CalibrationBoardView = {
+  canWrite: boolean;
+  units: { id: string; name: string; groupId: string | null; groupName: string | null; blocked: string | null }[];
+  groups: { id: string; was: string; frozen: string | null; share: number; name: string; units: { id: string; name: string; people: number }[] }[];
 };
 
 export type HodPreviewView = {

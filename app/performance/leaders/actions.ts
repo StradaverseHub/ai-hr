@@ -112,3 +112,18 @@ export async function applyPersonLineAction(input: LineRequest & { managerEmploy
   const s = await getSession();
   return run(true, () => perf.applyPersonLine(s, input));
 }
+
+export async function joinCalibrationUnitsAction(groupId: string, companyIds: string[], was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.joinCalibrationGroupUnits(s, groupId, { companyIds, was }); return null; });
+}
+
+export async function takeOutCalibrationUnitAction(groupId: string, companyId: string, was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.takeOutCalibrationGroupUnit(s, groupId, { companyId, was }); return null; });
+}
+
+export async function setCalibrationRulesAction(groupId: string, share: number, was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.setCalibrationGroupRules(s, groupId, { share, was }); return null; });
+}

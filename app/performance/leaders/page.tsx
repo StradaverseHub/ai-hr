@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PageHeader } from '@/components/ui';
-import { getLeaderRoster, listCalibrationGroups, listHodAssignments, listLeaderSeats } from '@/packs/performance/service';
+import { getCalibrationGroupBoard, getLeaderRoster, listCalibrationGroups, listHodAssignments, listLeaderSeats } from '@/packs/performance/service';
 import { LeadersAdmin } from './leaders-admin';
 import type { LeadersData } from './model';
 
@@ -15,11 +15,12 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
   const s = await requireOnehrAdminAccess();
   const t = await getTranslations('onehr.leaders');
   const { tab } = await searchParams;
-  const [roster, hods, seats, groups] = await Promise.all([
+  const [roster, hods, seats, groups, board] = await Promise.all([
     getLeaderRoster(s),
     listHodAssignments(s, { liveOnly: true }),
     listLeaderSeats(s, { liveOnly: true }),
     listCalibrationGroups(s),
+    getCalibrationGroupBoard(s),
   ]);
   const data: LeadersData = {
     people: roster.people,
@@ -30,8 +31,9 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
     canWriteHod: roster.canWriteHod,
     canWriteGroupChief: roster.canWriteGroupChief,
     canWriteLine: roster.canWriteLine,
+    board,
   };
-  const initialTab = tab === 'bu' || tab === 'bg' || tab === 'lines' ? tab : 'hod';
+  const initialTab = tab === 'bu' || tab === 'bg' || tab === 'lines' || tab === 'groups' ? tab : 'hod';
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader back={{ href: '/performance', label: t('back') }} title={t('title')} description={t('description')} />
