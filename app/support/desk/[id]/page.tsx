@@ -37,7 +37,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
   const { id } = await params;
   const found = await readSupportTicketForDesk(s, null, id);
   if (!found) notFound();
-  const { ticket, assignees, onehrAssignees, canAct, feedbackOpen } = found;
+  const { ticket, assignees, onehrAssignees, canAct, canClose, feedbackOpen } = found;
   const statusChoices = deskStatusChoices(ticket.status).filter((v) => !ticket.onehr || v !== 'assigned');
   const canResolve = !ticket.onehr && canMoveSupportTicket('desk', ticket.status, 'resolved');
   const hidden = <input type="hidden" name="ticketId" value={ticket.id} />;
@@ -100,7 +100,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
             </ActionNavigateForm>
           </Card>}
           {onehrAssignees.length > 0 && ticket.status !== 'closed' && <OnehrTicketAssignCard ticket={ticket} choices={onehrAssignees} />}
-          {ticket.onehr && canAct && <OnehrTicketCloseCard ticket={ticket} />}
+          {ticket.onehr && canClose && <OnehrTicketCloseCard ticket={ticket} />}
           {canResolve && (
             <Card className="p-5">
               <ActionNavigateForm action={deskResolveSupportTicketAction} className="space-y-3" data-desk-resolve-form>

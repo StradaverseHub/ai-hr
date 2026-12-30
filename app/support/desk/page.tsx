@@ -25,7 +25,7 @@ const FILTERS = ['source', 'companyId', 'ticketNo', 'category', 'moduleCode', 'p
 export default async function SupportDeskPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requireModule('support_tickets');
   const { s } = await scopedSession();
-  const { scopeIds, onehr } = await supportDeskScope(s);
+  const { scopeIds, onehr, onehrOverview } = await supportDeskScope(s);
   const t = await getTranslations('supportTickets');
   const sp = await searchParams;
   const active: Record<string, string> = {};
@@ -95,7 +95,7 @@ export default async function SupportDeskPage({ searchParams }: { searchParams: 
           </div>
         </form>
       </Card>
-      {onehr && <div className="flex justify-end"><Link href="/support/desk/overview" className={btnGhost}>{t('overview.title')}</Link></div>}
+      {onehrOverview && <div className="flex justify-end"><Link href="/support/desk/overview" className={btnGhost}>{t('overview.title')}</Link></div>}
       <SupportTicketTable rows={page.rows} view="desk" />
       <Pager basePath="/support/desk" params={active} state={state} maxPageSize={200} />
     </div>

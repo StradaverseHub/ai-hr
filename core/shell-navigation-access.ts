@@ -25,7 +25,7 @@ export function readShellNavigationAccess(ctx:SessionContext,includeWorkforce:bo
    ${includeWorkforce?workforceNavigationAllowedSql:sql`false`} as workforce,
    app.onboarding_status() as onboarded,
    ${includePeopleGeneral?sql`app.people_general_can_configure()`:sql`false`} as people_general,
-   ${includeSupportDesk?sql`((app.principal_snapshot_current() and cardinality(app.support_desk_company_ids())>0) or app.onehr_ticket_desk(false))`:sql`false`} as support_desk,
+   ${includeSupportDesk?sql`((app.principal_snapshot_current() and cardinality(app.support_desk_company_ids())>0) or app.onehr_ticket_door())`:sql`false`} as support_desk,
    ${includePayrollSubmission?sql`app.payroll_txn_my_page_available()`:sql`false`} as payroll_submission,
    ${includeApiBuilder?sql`(app.principal_snapshot_current() and cardinality(app.api_builder_company_ids('integration.api_view'))>0)`:sql`false`} as api_builder`);
   return {

@@ -92,9 +92,16 @@ export async function supportDeskCompanyIds(ctx: SessionContext): Promise<string
   }, { readOnlySnapshot: true });
 }
 
-/** Whether this person has OneHR's ticket desk (app.onehr_ticket_desk, 19400): its super administrator, or an OneHR admin role
- *  ticked to read tickets. Which tickets is the read rules' answer. */
+/** Whether OneHR's tickets are on this person's Support Desk (app.onehr_ticket_door, 19408): the admin role's ticket desk, or
+ *  a ticket assigned to them. */
 export async function onehrTicketDeskOpen(ctx: SessionContext): Promise<boolean> {
+  gate(ctx);
+  return withTenant(ctx, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.onehr_ticket_door() as ok`))[0]?.ok === true,
+    { readOnlySnapshot: true });
+}
+
+/** The admin role's own ticket desk (app.onehr_ticket_desk, 19400): the overview and its file, which an assignment never opens. */
+export async function onehrTicketRoleDesk(ctx: SessionContext): Promise<boolean> {
   gate(ctx);
   return withTenant(ctx, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.onehr_ticket_desk(false) as ok`))[0]?.ok === true,
     { readOnlySnapshot: true });
@@ -567,13 +574,13 @@ async function onehrHeadTx(tx: Tx, input: { ticketId: string; updatedAt: string 
 
 /** Close an OneHR ticket: what was done (optional, the desk's own), the reply to the writer, and the person signed in as who closed it.
  *  The database holds the reply and the closer (19401). It passes through Resolved inside this transaction and never rests there. */
-export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; done: string; reply: string }): Promise<void> {
+export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; done: string; reply: string }): Promise<{ stillReadable: boolean }> {
   const me = gate(ctx);
   const done = trimText(input.done, ONEHR_TICKET_TEXT_MAX);
   if (!done && input.done.trim()) throw new SupportTicketError('done'); // over the limit is refused, never cut
   const reply = trimText(input.reply, ONEHR_TICKET_TEXT_MAX);
   if (!reply) throw new SupportTicketError('reply');
-  await withTenant(ctx, async (tx) => {
+  return withTenant(ctx, async (tx) => {
     try {
       const head = await onehrHeadTx(tx, input);
       if (!canMoveSupportTicket('desk', head.status, 'resolved')) throw new SupportTicketError('status');
@@ -582,19 +589,24 @@ export async function closeOnehrTicket(ctx: SessionContext, input: { ticketId: s
       await guardedWriteTx(tx, sql`update support_ticket set status = 'closed', closed_by = ${me}::uuid, close_reason = 'desk' where id = ${head.id}::uuid`);
       await historyTx(tx, ctx, head, 'closed', 'all', { from: head.status, to: 'closed' });
       await domainEventTx(tx, ctx, head, 'support-ticket.closed', { reason: 'desk' });
+      // Someone who held it by assignment alone loses it on closing.
+      const [kept] = await tx.execute<{ ok: boolean }>(sql`select ${head.id}::uuid = any(app.onehr_ticket_role_ids(false)) as ok`);
+      return { stillReadable: kept?.ok === true };
     } catch (error) { translateDbError(error, 'status'); }
   });
 }
 
-export type OnehrTicketAssignee = { userId: string; name: string; refused: 'own' | 'manager' | 'hod' | null; current: boolean };
+export type OnehrTicketAssignee = { userId: string; name: string; refused: 'own' | 'manager' | 'hod' | null; current: boolean;
+  admin: 'bg' | 'bu'; units: string | null };
 
-/** Who an OneHR ticket may be given to (19406): the super administrator's list, empty for anyone else. */
+/** Who an OneHR ticket may be given to (19408): the super administrator's list, empty for anyone else. */
 async function onehrAssigneesTx(tx: Tx, ticketId: string): Promise<OnehrTicketAssignee[]> {
-  return [...await tx.execute<OnehrTicketAssignee>(sql`select user_id as "userId", name, refused, current
+  return [...await tx.execute<OnehrTicketAssignee>(sql`select user_id as "userId", name, refused, current, admin, units
     from app.onehr_ticket_assignees(${ticketId}::uuid)`)];
 }
 
-/** Give an open OneHR ticket to someone who may already act on it, or take it back. The database holds who and to whom. */
+/** Give an open OneHR ticket to a BG or BU admin of the writer's business group, or take it back: being assigned is the
+ *  permission to work on that one ticket. The database holds who and to whom. */
 export async function assignOnehrTicket(ctx: SessionContext, input: { ticketId: string; updatedAt: string; assigneeUserId: string }): Promise<void> {
   gate(ctx);
   await withTenant(ctx, async (tx) => {
@@ -948,8 +960,9 @@ export async function supportTicketCompanyChoices(ctx: SessionContext, companyId
 export async function readSupportTicketForDesk(ctx: SessionContext, deskCompanyIds: SupportDeskScope, ticketId: string) {
   const ticket = await readSupportTicket(ctx, ticketId, { view: 'desk', deskCompanyIds });
   if (!ticket) return null;
-  const { assignees, onehrAssignees, canAct } = await withTenant(ctx, async (tx) => ticket.onehr
-    ? { assignees: [], onehrAssignees: await onehrAssigneesTx(tx, ticket.id), canAct: (await tx.execute<{ ok: boolean }>(sql`select ${ticket.id}::uuid = any(app.onehr_ticket_ids(true)) as ok`))[0]?.ok === true }
-    : { assignees: await supportTicketAssigneeChoicesTx(tx, ticket.id), onehrAssignees: [], canAct: true }, { readOnlySnapshot: true });
-  return { ticket, assignees, onehrAssignees, canAct, feedbackOpen: !ticket.onehr && supportTicketFeedbackOpen(ctx) };
+  const { assignees, onehrAssignees, canAct, canClose } = await withTenant(ctx, async (tx) => ticket.onehr
+    ? { assignees: [], onehrAssignees: await onehrAssigneesTx(tx, ticket.id), ...(await tx.execute<{ canAct: boolean; canClose: boolean }>(sql`select ${ticket.id}::uuid = any(app.onehr_ticket_role_ids(true)) as "canAct",
+        ${ticket.id}::uuid = any(app.onehr_ticket_ids(true)) as "canClose"`))[0]! }
+    : { assignees: await supportTicketAssigneeChoicesTx(tx, ticket.id), onehrAssignees: [], canAct: true, canClose: false }, { readOnlySnapshot: true });
+  return { ticket, assignees, onehrAssignees, canAct, canClose, feedbackOpen: !ticket.onehr && supportTicketFeedbackOpen(ctx) };
 }

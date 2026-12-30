@@ -4,7 +4,7 @@ import { Card, Field, PageHeader, btnGhost, btnPrimary, inputCls, pageWideCls } 
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { ONEHR_TICKET_PERIODS, onehrTicketFilter, onehrTicketGroups, onehrTicketOverview } from '@/lib/support-tickets/onehr-overview';
-import { onehrTicketDeskOpen, readOnehrTicketReport } from '@/packs/support-tickets/service';
+import { onehrTicketRoleDesk, readOnehrTicketReport } from '@/packs/support-tickets/service';
 
 /**
  * OneHR's ticket overview: the counts, the most recurring issues and the tickets by business group, over the tickets
@@ -13,7 +13,7 @@ import { onehrTicketDeskOpen, readOnehrTicketReport } from '@/packs/support-tick
 export default async function OnehrTicketOverviewPage({ searchParams }: { searchParams: Promise<{ d?: string; by?: string; bg?: string }> }) {
   await requireModule('support_tickets');
   const { s } = await scopedSession();
-  if (!await onehrTicketDeskOpen(s)) notFound();
+  if (!await onehrTicketRoleDesk(s)) notFound();
   const t = await getTranslations('supportTickets.overview');
   const filter = onehrTicketFilter(await searchParams);
   const data = await readOnehrTicketReport(s);

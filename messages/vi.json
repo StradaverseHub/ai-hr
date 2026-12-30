@@ -59849,7 +59849,9 @@
       "take": "Ticket {ticketNo} will no longer be assigned to anyone.",
       "own": "raised this ticket",
       "manager": "the writer's line manager",
-      "hod": "the writer's HOD"
+      "hod": "the writer's HOD",
+      "bgAdmin": "BG admin",
+      "buAdmin": "BU admin, {units}"
     }
   },
   "overtimeRulesSwitch": {
