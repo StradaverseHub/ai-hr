@@ -59552,7 +59552,11 @@
       "resolutionSummary": "解决摘要",
       "rootCause": "根本原因",
       "correctiveAction": "纠正措施",
-      "resolvedAt": "解决时间"
+      "resolvedAt": "解决时间",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "系统错误",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "意见反馈菜单已关闭，因此无法复制。",
       "notEnhancement": "只有改进建议可以复制到意见反馈。",
       "alreadyCopied": "此工单已复制到意见反馈。",
-      "uploadFailed": "文件上传失败。请重试。"
+      "uploadFailed": "文件上传失败。请重试。",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "提交工单",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "分配给我",
         "none": "未分配"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "已复制到意见反馈板。",
       "feedbackOpen": "打开意见反馈",
       "feedbackCopy": "复制到意见反馈",
-      "feedbackClosed": "您的组织已关闭意见反馈菜单。"
+      "feedbackClosed": "您的组织已关闭意见反馈菜单。",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

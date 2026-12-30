@@ -120,6 +120,12 @@ export async function SupportTicketDetails({ ticket, view }: { ticket: SupportTi
           {row(t('fields.resolvedAt'), formatSupportTicketTime(ticket.resolvedAt))}
         </div>
       )}
+      {view === 'desk' && ticket.onehrDone && (
+        <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3" data-ticket-onehr-done>
+          {row(t('fields.onehrDone'), <span className="whitespace-pre-wrap">{ticket.onehrDone}</span>)}
+          {ticket.status === 'closed' && row(t('fields.closedBy'), ticket.closedByName ?? '—')}
+        </div>
+      )}
     </Card>
   );
 }

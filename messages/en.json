@@ -59552,7 +59552,11 @@
       "resolutionSummary": "Resolution summary",
       "rootCause": "Root cause",
       "correctiveAction": "Corrective action",
-      "resolvedAt": "Resolved"
+      "resolvedAt": "Resolved",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "System error",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "The Feedback menu is switched off, so this cannot be copied.",
       "notEnhancement": "Only an Enhancement Request can be copied to Feedback.",
       "alreadyCopied": "This ticket has already been copied to Feedback.",
-      "uploadFailed": "The file could not be uploaded. Try again."
+      "uploadFailed": "The file could not be uploaded. Try again.",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "Submit a Ticket",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "Assigned to me",
         "none": "Unassigned"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "Copied to the Feedback board.",
       "feedbackOpen": "Open Feedback",
       "feedbackCopy": "Copy to Feedback",
-      "feedbackClosed": "The Feedback menu is switched off for your organisation."
+      "feedbackClosed": "The Feedback menu is switched off for your organisation.",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

@@ -17,6 +17,7 @@ import {
   deskCloseOrReopenSupportTicketAction, deskCopySupportTicketToFeedbackAction, deskMessageSupportTicketAction,
   deskResolveSupportTicketAction, deskUpdateSupportTicketAction,
 } from '../actions';
+import { OnehrTicketCloseCard } from '../onehr-close-card';
 
 /**
  * Board 773bab8f — one ticket on the Support Desk: the details and the whole conversation (internal notes included, each
@@ -25,6 +26,8 @@ import {
  * menu is on. Reads: the ticket in one read-only transaction and the people who answer its company's tickets. Board
  * 132ddc4b: the ticket is found only for someone holding "Answer support tickets" for its company (the database
  * decides, app.support_desk_company_ids); anyone else gets "not found".
+ * An OneHR ticket (19400) opens for its super administrator or a role that reads tickets, inside its people; its tools show
+ * to a role that acts on them, and it closes on its own card.
  */
 export default async function SupportDeskTicketPage({ params }: { params: Promise<{ id: string }> }) {
   await requireModule('support_tickets');
@@ -33,9 +36,9 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
   const { id } = await params;
   const found = await readSupportTicketForDesk(s, null, id);
   if (!found) notFound();
-  const { ticket, assignees, feedbackOpen } = found;
-  const statusChoices = deskStatusChoices(ticket.status);
-  const canResolve = canMoveSupportTicket('desk', ticket.status, 'resolved');
+  const { ticket, assignees, canAct, feedbackOpen } = found;
+  const statusChoices = deskStatusChoices(ticket.status).filter((v) => !ticket.onehr || v !== 'assigned');
+  const canResolve = !ticket.onehr && canMoveSupportTicket('desk', ticket.status, 'resolved');
   const hidden = <input type="hidden" name="ticketId" value={ticket.id} />;
   const files = supportTicketFileLabels(t);
   return (
@@ -45,7 +48,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <SupportTicketConversation ticket={ticket} view="desk" />
-          {ticket.status !== 'closed' && (
+          {canAct && ticket.status !== 'closed' && (
             <Card className="p-5">
               <ActionNavigateForm action={deskMessageSupportTicketAction} className="space-y-3" data-desk-message-form>
                 {hidden}
@@ -66,10 +69,11 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
           )}
         </div>
         <div className="space-y-6">
-          <Card className="p-5">
+          {canAct && !(ticket.onehr && ticket.status === 'closed') && <Card className="p-5">
             <ActionNavigateForm action={deskUpdateSupportTicketAction} className="space-y-3" data-desk-update-form>
               {hidden}
               <h2 className="text-sm font-semibold">{t('deskForm.manage')}</h2>
+              {!ticket.onehr && <>
               <Field label={t('fields.assignee')}>
                 <ChoiceSelect name="assigneeUserId" aria-label={t('fields.assignee')} className={inputCls} defaultValue={ticket.assigneeUserId ?? 'none'}
                   options={[{ value: 'none', label: t('desk.unassigned'), uncounted: true }, ...assignees.map((a) => ({ value: a.userId, label: a.name || a.userId }))]} />
@@ -77,6 +81,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
               <Field label={t('fields.team')}>
                 <input name="assignedTeam" maxLength={SUPPORT_TICKET_TEAM_MAX} defaultValue={ticket.assignedTeam ?? ''} className={inputCls} />
               </Field>
+              </>}
               <Field label={t('fields.priority')}>
                 <select name="priority" defaultValue={ticket.priority} className={inputCls}>
                   {SUPPORT_TICKET_PRIORITIES.map((v) => <option key={v} value={v}>{t(`priority.${v}`)}</option>)}
@@ -92,7 +97,8 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
               )}
               <button type="submit" className={btnPrimary} data-desk-save>{t('deskForm.save')}</button>
             </ActionNavigateForm>
-          </Card>
+          </Card>}
+          {ticket.onehr && canAct && <OnehrTicketCloseCard ticket={ticket} />}
           {canResolve && (
             <Card className="p-5">
               <ActionNavigateForm action={deskResolveSupportTicketAction} className="space-y-3" data-desk-resolve-form>
@@ -112,7 +118,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
               </ActionNavigateForm>
             </Card>
           )}
-          {(ticket.status === 'resolved' || ticket.status === 'closed') && (
+          {!ticket.onehr && (ticket.status === 'resolved' || ticket.status === 'closed') && (
             <Card className="flex flex-wrap gap-3 p-5">
               {ticket.status === 'resolved' && (
                 <ActionNavigateForm action={deskCloseOrReopenSupportTicketAction}>
@@ -126,7 +132,7 @@ export default async function SupportDeskTicketPage({ params }: { params: Promis
               </ActionNavigateForm>
             </Card>
           )}
-          {ticket.category === 'enhancement' && (
+          {!ticket.onehr && ticket.category === 'enhancement' && (
             <Card className="space-y-2 p-5" data-desk-feedback>
               <h2 className="text-sm font-semibold">{t('deskForm.feedbackTitle')}</h2>
               {ticket.feedbackRequestId ? (

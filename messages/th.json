@@ -59552,7 +59552,11 @@
       "resolutionSummary": "สรุปการแก้ไข",
       "rootCause": "สาเหตุหลัก",
       "correctiveAction": "การดำเนินการแก้ไข",
-      "resolvedAt": "แก้ไขแล้วเมื่อ"
+      "resolvedAt": "แก้ไขแล้วเมื่อ",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "ข้อผิดพลาดของระบบ",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "เมนูข้อเสนอแนะถูกปิดอยู่ จึงไม่สามารถคัดลอกได้",
       "notEnhancement": "คัดลอกไปยังข้อเสนอแนะได้เฉพาะคำขอปรับปรุงเท่านั้น",
       "alreadyCopied": "ทิกเก็ตนี้ถูกคัดลอกไปยังข้อเสนอแนะแล้ว",
-      "uploadFailed": "อัปโหลดไฟล์ไม่สำเร็จ ลองอีกครั้ง"
+      "uploadFailed": "อัปโหลดไฟล์ไม่สำเร็จ ลองอีกครั้ง",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "ส่งทิกเก็ต",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "มอบหมายให้ฉัน",
         "none": "ยังไม่มอบหมาย"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "คัดลอกไปยังบอร์ดข้อเสนอแนะแล้ว",
       "feedbackOpen": "เปิดข้อเสนอแนะ",
       "feedbackCopy": "คัดลอกไปยังข้อเสนอแนะ",
-      "feedbackClosed": "เมนูข้อเสนอแนะถูกปิดสำหรับองค์กรของคุณ"
+      "feedbackClosed": "เมนูข้อเสนอแนะถูกปิดสำหรับองค์กรของคุณ",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

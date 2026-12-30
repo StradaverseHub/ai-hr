@@ -13,7 +13,8 @@ import type { SessionContext } from '@/db/client';
 import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
 import { ModuleNotEnabledError } from '@/core/entitlements';
 import {
-  SupportTicketError, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage, resolveSupportTicket,
+  SupportTicketError, closeOnehrTicket, closeOrReopenSupportTicket, copySupportTicketToFeedback, postSupportTicketDeskMessage,
+  reopenOnehrTicket, resolveSupportTicket,
   updateSupportTicketAsDesk,
 } from '@/packs/support-tickets/service';
 
@@ -76,6 +77,17 @@ export async function deskResolveSupportTicketAction(data: FormData): Promise<Ac
 export async function deskCloseOrReopenSupportTicketAction(data: FormData): Promise<ActionNavigation> {
   const to = text(data, 'to') === 'reopened' ? 'reopened' : 'closed';
   return deskSave(data, to === 'closed' ? 'toast.closed' : 'toast.reopened', (s, companies, ticketId) => closeOrReopenSupportTicket(s, companies, { ticketId, to }));
+}
+
+/** An OneHR ticket closes in one step, with what was done and the reply; the person signed in is who closed it. */
+export async function onehrCloseTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.closed', (s, _companies, ticketId) => closeOnehrTicket(s, {
+    ticketId, updatedAt: text(data, 'updatedAt'), done: text(data, 'done'), reply: text(data, 'reply'),
+  }));
+}
+
+export async function onehrReopenTicketAction(data: FormData): Promise<ActionNavigation> {
+  return deskSave(data, 'toast.reopened', (s, _companies, ticketId) => reopenOnehrTicket(s, { ticketId, updatedAt: text(data, 'updatedAt') }));
 }
 
 /** Enhancement Request → the Feedback board, only while this customer's Feedback menu is on. */

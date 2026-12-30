@@ -59552,7 +59552,11 @@
       "resolutionSummary": "தீர்வுச் சுருக்கம்",
       "rootCause": "மூலக் காரணம்",
       "correctiveAction": "திருத்த நடவடிக்கை",
-      "resolvedAt": "தீர்க்கப்பட்டது"
+      "resolvedAt": "தீர்க்கப்பட்டது",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "கணினிப் பிழை",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "கருத்துகள் பட்டியல் முடக்கப்பட்டுள்ளதால் இதை நகலெடுக்க முடியாது.",
       "notEnhancement": "மேம்பாட்டுக் கோரிக்கையை மட்டுமே கருத்துகளுக்கு நகலெடுக்கலாம்.",
       "alreadyCopied": "இந்த டிக்கெட் ஏற்கனவே கருத்துகளுக்கு நகலெடுக்கப்பட்டுள்ளது.",
-      "uploadFailed": "கோப்பைப் பதிவேற்ற முடியவில்லை. மீண்டும் முயலவும்."
+      "uploadFailed": "கோப்பைப் பதிவேற்ற முடியவில்லை. மீண்டும் முயலவும்.",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "டிக்கெட் சமர்ப்பி",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "எனக்கு ஒதுக்கப்பட்டவை",
         "none": "ஒதுக்கப்படவில்லை"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "கருத்துப் பலகைக்கு நகலெடுக்கப்பட்டது.",
       "feedbackOpen": "கருத்துகளைத் திற",
       "feedbackCopy": "கருத்துகளுக்கு நகலெடு",
-      "feedbackClosed": "உங்கள் நிறுவனத்துக்குக் கருத்துகள் பட்டியல் முடக்கப்பட்டுள்ளது."
+      "feedbackClosed": "உங்கள் நிறுவனத்துக்குக் கருத்துகள் பட்டியல் முடக்கப்பட்டுள்ளது.",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

@@ -59552,7 +59552,11 @@
       "resolutionSummary": "Ringkasan penyelesaian",
       "rootCause": "Punca utama",
       "correctiveAction": "Tindakan pembetulan",
-      "resolvedAt": "Diselesaikan"
+      "resolvedAt": "Diselesaikan",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "Ralat sistem",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "Menu Maklum Balas dimatikan, jadi ini tidak boleh disalin.",
       "notEnhancement": "Hanya Permintaan Penambahbaikan boleh disalin ke Maklum Balas.",
       "alreadyCopied": "Tiket ini telah disalin ke Maklum Balas.",
-      "uploadFailed": "Fail tidak dapat dimuat naik. Cuba lagi."
+      "uploadFailed": "Fail tidak dapat dimuat naik. Cuba lagi.",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "Hantar Tiket",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "Ditugaskan kepada saya",
         "none": "Belum ditugaskan"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "Disalin ke papan Maklum Balas.",
       "feedbackOpen": "Buka Maklum Balas",
       "feedbackCopy": "Salin ke Maklum Balas",
-      "feedbackClosed": "Menu Maklum Balas dimatikan untuk organisasi anda."
+      "feedbackClosed": "Menu Maklum Balas dimatikan untuk organisasi anda.",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

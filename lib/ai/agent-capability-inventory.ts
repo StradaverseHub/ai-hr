@@ -415,7 +415,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // Board 773bab8f Support Tickets (stage 1): a person writes, answers and confirms their own ticket, and the company's HR
  // administrators answer it on the Support Desk. None is registered with the agent; Confirm is the most it may get.
  "app/support/tickets/actions.ts":{"confirmSupportTicketAction":"backlog:confirm","deleteSupportTicketDraftAction":"backlog:confirm","replySupportTicketAction":"backlog:confirm","saveSupportTicketAction":"backlog:confirm"},
- "app/support/desk/actions.ts":{"deskCloseOrReopenSupportTicketAction":"backlog:confirm","deskCopySupportTicketToFeedbackAction":"backlog:confirm","deskMessageSupportTicketAction":"backlog:confirm","deskResolveSupportTicketAction":"backlog:confirm","deskUpdateSupportTicketAction":"backlog:confirm"},
+ "app/support/desk/actions.ts":{"deskCloseOrReopenSupportTicketAction":"backlog:confirm","deskCopySupportTicketToFeedbackAction":"backlog:confirm","deskMessageSupportTicketAction":"backlog:confirm","deskResolveSupportTicketAction":"backlog:confirm","deskUpdateSupportTicketAction":"backlog:confirm","onehrCloseTicketAction":"backlog:confirm","onehrReopenTicketAction":"backlog:confirm"},
  "app/support/uploads/route.ts#route":{"DELETE":"backlog:confirm","POST":"backlog:confirm"},
  "app/i18n-actions.ts":{"setLocale":"internal:session_and_presentation"},
  "app/identity-actions.ts":{"actAs":"handoff:access_and_authentication","signOutDemo":"handoff:access_and_authentication"},

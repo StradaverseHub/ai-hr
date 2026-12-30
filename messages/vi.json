@@ -59552,7 +59552,11 @@
       "resolutionSummary": "Tóm tắt cách giải quyết",
       "rootCause": "Nguyên nhân gốc",
       "correctiveAction": "Hành động khắc phục",
-      "resolvedAt": "Đã giải quyết"
+      "resolvedAt": "Đã giải quyết",
+      "source": "Tickets",
+      "onehrDone": "What was done (stays on the desk)",
+      "onehrReply": "Reply to the writer",
+      "closedBy": "Closed by"
     },
     "category": {
       "system_error": "Lỗi hệ thống",
@@ -59669,7 +59673,10 @@
       "feedbackClosed": "Menu Góp ý đang tắt nên không thể sao chép.",
       "notEnhancement": "Chỉ Đề xuất cải tiến mới có thể sao chép sang Góp ý.",
       "alreadyCopied": "Phiếu này đã được sao chép sang Góp ý.",
-      "uploadFailed": "Không tải tệp lên được. Hãy thử lại."
+      "uploadFailed": "Không tải tệp lên được. Hãy thử lại.",
+      "done": "Say what was done, in up to 1,000 characters.",
+      "reply": "Write the reply, in up to 1,000 characters.",
+      "stale": "This ticket changed since you opened it. Check it again, then save."
     },
     "form": {
       "title": "Gửi phiếu hỗ trợ",
@@ -59723,6 +59730,10 @@
       "assignee": {
         "me": "Giao cho tôi",
         "none": "Chưa phân công"
+      },
+      "source": {
+        "onehr": "OneHR",
+        "other": "Everything else"
       }
     },
     "deskForm": {
@@ -59745,7 +59756,11 @@
       "feedbackCopied": "Đã sao chép sang bảng Góp ý.",
       "feedbackOpen": "Mở Góp ý",
       "feedbackCopy": "Sao chép sang Góp ý",
-      "feedbackClosed": "Menu Góp ý đang tắt đối với tổ chức của bạn."
+      "feedbackClosed": "Menu Góp ý đang tắt đối với tổ chức của bạn.",
+      "onehrCloseTitle": "Close {ticketNo}?",
+      "onehrCloseText": "The reply goes to {name}. You are recorded as who closed it.",
+      "onehrReopenTitle": "Reopen {ticketNo}?",
+      "onehrReopenText": "The reply to {name} is cleared. What was done stays. Nobody is told."
     },
     "notifications": {
       "deskNew": {

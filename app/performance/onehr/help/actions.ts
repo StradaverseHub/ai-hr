@@ -50,6 +50,7 @@ export async function reportProblemAction(data: FormData): Promise<{ error: stri
     }
     const browser = text(data, 'addBrowser') === '1' ? browserName((await headers()).get('user-agent') ?? '') : null;
     ticket = await submitSupportTicket(ctx, {
+      onehr: true,
       companyId: text(data, 'companyId'),
       category: about.category,
       priority: 'normal',
