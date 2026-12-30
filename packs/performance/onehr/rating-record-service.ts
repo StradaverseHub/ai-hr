@@ -27,7 +27,7 @@ function recordsQuery(tx:Tx,cycleId:string,filters:ReturnType<typeof filtersSche
 }
 /**
  * The records as this reader may see them, for the page and the file alike. The database says who reads a record whole
- * (it returns the time to nobody else) and who may open the 360 (app.onehr_result_360_visible); the cycle's own 360
+ * (it returns the time to nobody else) and who may open the 360 (app.onehr_admin_360_open); the cycle's own 360
  * window has to be over as well. A band the lock filled in is listed in `defaults`.
  */
 async function forReader(tx:Tx,cycle:Awaited<ReturnType<typeof cycleFor>>,rows:Awaited<ReturnType<typeof recordsQuery>>):Promise<RatingRecord[]>{
@@ -35,7 +35,7 @@ async function forReader(tx:Tx,cycle:Awaited<ReturnType<typeof cycleFor>>,rows:A
  const ids=sql.join(rows.map(r=>sql`${r.reviewId}::uuid`),sql`, `);
  const entries=await tx.select({reviewId:onehrCalibrationEntry.reviewId,tier:onehrCalibration.tier,performance:onehrCalibrationEntry.performance,potential:onehrCalibrationEntry.potential,originalPotential:onehrCalibrationEntry.originalPotential,potentialPinned:onehrCalibrationEntry.potentialPinned,performanceFrom:onehrCalibrationEntry.performancePinSource,potentialFrom:onehrCalibrationEntry.potentialPinSource})
   .from(onehrCalibrationEntry).innerJoin(onehrCalibration,eq(onehrCalibration.id,onehrCalibrationEntry.sessionId)).where(and(eq(onehrCalibration.cycleId,cycle.id),sql`${onehrCalibrationEntry.reviewId} in (${ids})`));
- const visible=new Map((await tx.execute<{id:string;ok:boolean}>(sql`select r.id,app.onehr_result_360_visible(r.id) as ok from unnest(array[${ids}]) r(id)`)).map(r=>[r.id,r.ok]));
+ const visible=new Set((await tx.execute<{id:string}>(sql`select review_id as id from app.onehr_admin_360_open(array[${ids}])`)).map(r=>r.id));
  const closesAt=policySchema.parse(cycle.policy).windows.f360?.closesAt,over=!['open','calibration'].includes(cycle.status)||!!closesAt&&Date.now()>=Date.parse(closesAt);
  const moved=new Map<string,Set<string>>(),defaults=new Map<string,string[]>();
  for(const e of entries){
@@ -45,7 +45,7 @@ async function forReader(tx:Tx,cycle:Awaited<ReturnType<typeof cycleFor>>,rows:A
  }
  return rows.map(r=>{
   const snapshot=ratingRecordSnapshotSchema.parse(r.snapshot),whole=r.recordedAt!==null;
-  return {...r,lastEvent:whole?r.lastEvent:'',snapshot:whole||over&&visible.get(r.reviewId)===true?snapshot:withoutFeedback(snapshot,moved.get(r.reviewId)??new Set()),defaults:defaults.get(r.reviewId)??[]};
+  return {...r,lastEvent:whole?r.lastEvent:'',snapshot:whole||over&&visible.has(r.reviewId)?snapshot:withoutFeedback(snapshot,moved.get(r.reviewId)??new Set()),defaults:defaults.get(r.reviewId)??[]};
  });
 }
 async function managersOf(tx:Tx,cycleId:string){

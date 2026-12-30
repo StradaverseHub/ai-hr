@@ -2662,7 +2662,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_super_company_ids()',app:false},
    {fn:'app.onehr_panel_party_reviews(uuid)',app:true},{fn:'app.onehr_rating_records(uuid)',app:true},{fn:'app.onehr_freeze_result(uuid,jsonb)',app:true},
    // 12150: the one rule for a result's 360 part is internal; the release step's yes or no is the application's.
-   {fn:'app.onehr_360_minimum(text,jsonb)',app:false},{fn:'app.onehr_frozen_record(uuid)',app:false},{fn:'app.onehr_result_360_visible(uuid)',app:false},{fn:'app.onehr_result_resolves(uuid)',app:true},{fn:'app.onehr_frozen_results(uuid[],boolean)',app:true},{fn:'app.assessment_release_to_result()',app:false},{fn:'app.assessment_release_needs_result()',app:false},{fn:'app.onehr_panel_own_card()',app:false},
+   {fn:'app.onehr_360_minimum(text,jsonb)',app:false},{fn:'app.onehr_frozen_record(uuid)',app:false},{fn:'app.onehr_result_360_visible(uuid)',app:false},{fn:'app.onehr_admin_360_open(uuid[])',app:true},{fn:'app.onehr_result_resolves(uuid)',app:true},{fn:'app.onehr_frozen_results(uuid[],boolean)',app:true},{fn:'app.assessment_release_to_result()',app:false},{fn:'app.assessment_release_needs_result()',app:false},{fn:'app.onehr_panel_own_card()',app:false},
    {fn:'app.onehr_admin_panel_lock(uuid)',app:true},
    {fn:'app.onehr_admin_panel_member(uuid,text,text,text)',app:true},
    {fn:'app.onehr_panel_request(uuid)',app:true},

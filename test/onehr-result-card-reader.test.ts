@@ -140,7 +140,8 @@ describe('the result card by who is asking',()=>{
     expect(Object.keys(row).sort()).toEqual(['closed','performance','potential','talent']);
     for(const value of Object.values(row))expect(typeof value).toBe('boolean');
     for(const ctx of [self,mgr,peers[0].ctx])expect(await resolves(ctx)).toEqual([]);
-    for(const name of ['onehr_result_360_visible(uuid)'])expect((await owner.db.execute<{ok:boolean}>(sql`select has_function_privilege('ai_hr_app',${'app.'+name},'execute') as ok`))[0].ok).toBe(false);
+    // The reading rule stays its owner's; the application asks through the administrator's reader.
+    for(const [name,ok] of [['onehr_result_360_visible(uuid)',false],['onehr_admin_360_open(uuid[])',true]] as const)expect((await owner.db.execute<{ok:boolean}>(sql`select has_function_privilege('ai_hr_app',${'app.'+name},'execute') as ok`))[0].ok).toBe(ok);
   });
 
   describe('the closed result has one writer',()=>{

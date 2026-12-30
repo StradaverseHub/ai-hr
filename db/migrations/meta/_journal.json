@@ -10340,6 +10340,13 @@
       "when": 1795495019002,
       "tag": "19002_onehr_join_13_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 22303,
+      "version": "7",
+      "when": 1795495019003,
+      "tag": "19003_onehr_admin_360_open",
+      "breakpoints": true
     }
   ]
 }
