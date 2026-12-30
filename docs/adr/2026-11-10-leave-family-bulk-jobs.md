@@ -22,7 +22,8 @@ Entitlement, carry expiry and year-open the same shape or larger), and a busy em
   Entitlement: year-open batches, then the earned Annual Leave hand-over decided on the WHOLE run's year-open lines,
   then the processing log) and `leave_accrual` (Run Earned Accrual), both per-step, one per tenant (a person's own
   running job is rejoined). Whole-run refusals the synchronous run made before writing (the information-only
-  correction guard, an invalid year) are made in `prepare`, so they still refuse before anything is written. A busy
+  correction guard, an invalid year) are made in `prepare`, so they still refuse before anything is written. (Since
+  30 December 2026 that guard no longer refuses a Generate Entitlement run: see the last section.) A busy
   employee is retried; a batch that keeps failing is recorded and left unchanged (the engines are idempotent, so the
   next run completes it). Authority: admin at enqueue, the kernel's captured-grant fence on every transaction, and
   admin re-checked when the summary events and the log are written.
@@ -192,3 +193,53 @@ valid).
 | Leave ledger import (3,000 rows) | 331 ms | 148 ms | 288 ms | 230 ms |
 | TOIL expiry (3,000 credits, half converted to pay) | 366 ms | 250 ms | 342 ms | 321 ms |
 | Replacement-leave year close (1,500 settled, 1,500 carried) | 282 ms | 118 ms | 276 ms | 208 ms |
+
+## Generate Entitlement leaves out whoever needs review, and never grants twice (30 December 2026, board fed8129b)
+
+Status: built on branch `claude/generate-entitlement-never-blocks-fed8129b`, on top of the entitlement scheduler (migrations 11070 and
+11080). No migration of its own. Not installed. Approved plan, revision 1, decisions D1 to D5.
+
+**The whole-run refusal is gone; the guard is not.** One selected employee with an information-only correction dated after 1 January
+stopped a run for everybody. Now that employee is left out of the run, named with the reason, and everybody else is processed. HR checks
+the days and can add them in Leave Adjustments (D1).
+
+- `prepare` no longer refuses. Each batch, year-open and earned, reads who needs review under its own locks, which every writer of such a
+  correction takes too, and does not hand them to the engine. `assertInformationLeavePeriodTx` stays inside both engines and has nobody
+  left to refuse.
+- **Release checks again.** Somebody corrected after their batch was staged makes that batch compute again without them, like any other
+  change behind a staged batch. They are left out and reported, not granted.
+- The run made at once (`generate`) does the same: it reads who needs review, asks the engine for the rest, and reads again when the engine
+  refuses because a correction was saved in between, five times at most.
+- **An empty list means everyone to `openLeaveYear`.** So when every employee of a batch, or of the whole run, needs review, the engine is
+  not called. The run is still recorded, as Completed with nothing given.
+- Automatic runs left such an employee out already and record a failure for them (11070). That does not change.
+
+**Nothing is granted twice, and there is no unique index.** "Already granted" is the employee, the leave type and the leave year (D2). The
+entitlement table is left out on purpose: somebody whose table changed during the year is not granted again. A unique index on those three
+would be wrong. Leave earned by the month or by the day posts many rows a year for the same three (D3), and so do corrections. What
+prevents a second grant is that both engines read the ledger itself and post only what is missing, together with:
+
+1. one active run for each tenant (`bulk_job_one_active`, 5011), so two administrators cannot run side by side;
+2. a lock on each employee in every batch, which every other writer of leave takes as well;
+3. the re-check at release, which compares what each batch read and computes it again when anything changed.
+
+Pressing Generate again with the same choices follows the run that is going. Other choices are refused with a message; before, they joined
+the running one in silence and were never run.
+
+**One status for each employee.** `generationPersonStatus` (`lib/leave-generation-status.ts`) gives Ready to Generate, Already Granted, Not
+Eligible or Needs Review from what the run came to for each leave type. An employee is counted once, and is Ready while any leave type is
+missing (D5). The preview, the result, the records, View Results and the log all use it, for manual and automatic runs, so the four counts
+always add up to the total. A run keeps them in `leave_generation_run.summary` under `people`; employees left out have a line in the log
+with the reason. A run made before this has no such key, and the screen says "Not recorded for earlier runs". Nothing is worked out for it
+afterwards.
+
+**Read a page at a time.** The preview answers with the counts, one letter for each employee and the first twenty-five. Another page, a
+filter or a search asks the server, which works out those twenty-five again with the same calculation, and says so when something has
+changed since. A past run is read from its own record and lines.
+
+**An administrator of some companies** previews, generates and reads for the companies the role was given for. A manual run keeps its counts
+for each company, so they see the counts of theirs. A manual run made before this can be read whole by the person who made it and by an
+administrator of every company; others see that it was made, without its counts.
+
+**Unchanged on purpose.** For a leave type without an earning method the year-open still writes its mark of 0 days, on which carry-forward
+and expiry depend, and still applies the type's carry-forward limit (bc36c768). Such an employee reads as Needs Review and gets no days.
