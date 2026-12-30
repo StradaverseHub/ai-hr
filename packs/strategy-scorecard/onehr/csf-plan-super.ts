@@ -3,6 +3,8 @@
 // source_module_plan_edit (_need). Pure: the caller passes the facts, and a string back is the refusal to show. A plan writer asks `removalGate`
 // inside its transaction, before any row changes, whichever page or chat it is called from.
 import type { GroupOp } from "./csf-group-std";
+import type { PlanEditFacts } from "./csf-owner-lock";
+import { TARGET_FIELDS, targetMayChange, targetWhy } from "./csf-target-signed";
 
 export const SUPER_LINES = "Only the super admin adds, removes or puts back a KPI or a CSF.";
 export const SUPER_CSF = "Only the super admin changes a CSF.";
@@ -65,9 +67,10 @@ export function groupSaveGate(draftOps: ReadonlyArray<readonly GroupOp[]>, isSup
   return null;
 }
 
-/** _need: the words when planEditCan says no. */
-export function planEditRefusal(what: string, field: string | null): string {
+/** _need: the words when planEditCan says no. `kpiNumber` is the KPI's number, null for another kind of line. */
+export function planEditRefusal(what: string, field: string | null, f: PlanEditFacts, kpiNumber: string | null): string {
   if (what === "ap_remove") return SUPER_REMOVES_AP;
+  if (kpiNumber !== null && (what === "kpi_target" || (field !== null && TARGET_FIELDS.has(field))) && !targetMayChange(f)) return `KPI ${kpiNumber}: ${targetWhy(f)}`;
   return field === null ? "You can't change that on this plan." : `You can't change the ${field.replaceAll("_", " ")} on this plan.`;
 }
 

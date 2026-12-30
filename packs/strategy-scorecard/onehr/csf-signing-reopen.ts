@@ -54,7 +54,7 @@ export interface ReopenStore extends SigningStore {
   deleteGceoGroupTicksExcept(bg: string, fy: number, seated: number | null): void;
   /** signed_<role>_by / _at = NULL on the plan. */
   clearStamp(planId: number, role: string): void;
-  /** status 'draft', frozen_by / frozen_at NULL. */
+  /** status 'draft', frozen_by / frozen_at NULL, and target_signed NULL on every KPI row: the next freeze stamps them again. */
   unfreezePlan(planId: number): void;
   /** active csf_commit_copies of the group's year (only `companies` when given) go inactive; their queued copy emails are withdrawn. */
   retireCopies(bg: string, fy: number, companies: readonly string[] | null): void;

@@ -4,6 +4,7 @@
 // the caller passes in (the stage, whether the person coordinates the unit, owns the line, acts as an admin), so the table is one function.
 import { PyDate } from "./csf-py";
 import { csfFyMonthEnd } from "./csf-periods";
+import { TARGET_FIELDS, targetMayChange, type SignedStamp } from "./csf-target-signed";
 
 export const WHATS = ["csf_fields", "kpi_fields", "kpi_target", "kpi_months", "kpi_add", "kpi_remove", "ap_fields", "ap_months", "ap_add", "ap_move", "ap_remove"] as const;
 export type PlanEditWhat = (typeof WHATS)[number];
@@ -71,6 +72,9 @@ export interface PlanEditFacts {
   owns: boolean;
   /** For a kpi_fields owner change: the KPI row, null when there is none. */
   kpi: { ownerUserId: number | null } | null;
+  /** The plan's status, and csf_kpis.target_signed of the KPI (null when it has no stamp, or the line isn't a KPI). */
+  planStatus: string;
+  targetSigned: SignedStamp;
 }
 
 /** kpi_owner_locked: a held KPI owner is under the after-set-up lock in the check-in stage only. */
@@ -92,6 +96,8 @@ export function planEditCan(what: string, field: string | null, f: PlanEditFacts
   if (sup) return true;
   const phase = f.phase;
   if (phase === "signing") return false;
+  // a signed target, its unit and its year reading: the super admin alone; one blank when signed: the coordinator until set-up ends
+  if ((what === "kpi_target" || (what === "kpi_fields" && field !== null && TARGET_FIELDS.has(field))) && !targetMayChange(f)) return false;
   if ((what === "kpi_fields" || what === "ap_fields") && field !== null) {
     if (what === "kpi_fields" && KPI_USER_NO_FIELDS.has(field)) return false;
     if (what === "kpi_fields" && field === "weight" && phase !== "setup") return false;

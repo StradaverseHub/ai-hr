@@ -130,7 +130,8 @@ export interface SigningStore {
   insertSign(bg: string, company: string, fy: number, role: string, uid: number, signatureId: number, wording: string): boolean;
   stampPlan(planId: number, role: string, uid: number): void;
   setStatus(planId: number, status: string): void;
-  /** freeze_plan: sets the plan frozen (frozen_by the Approver); throws Refuse when it cannot (gaps). */
+  /** freeze_plan: sets the plan frozen (frozen_by the Approver) and, in the same write, every KPI row's target_signed (stampAtFreeze); throws
+   *  Refuse when it cannot (gaps). */
   freezePlan(plan: PlanRow, ecId: number): void;
   clearOwed(owedId: number): void;
   /** `extra` is event_audit's extra note (the reopen / reset un-freeze). */
