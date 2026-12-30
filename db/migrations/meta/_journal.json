@@ -9430,6 +9430,13 @@
       "when": 1795495012710,
       "tag": "12710_onehr_yearend_dept_review",
       "breakpoints": true
+    },
+    {
+      "idx": 16150,
+      "version": "7",
+      "when": 1795495012750,
+      "tag": "12750_onehr_yearend_curve_pass",
+      "breakpoints": true
     }
   ]
 }

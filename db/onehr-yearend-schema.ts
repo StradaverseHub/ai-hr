@@ -594,3 +594,18 @@ export const onehrYeRepinQueue = pgTable('onehr_ye_repin_queue', {
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
   lastError: text('last_error'),
 });
+
+export const onehrYeCurvePass = pgTable('onehr_ye_curve_pass', {
+  tenantId: tenantId(),
+  id: integer('id').generatedByDefaultAsIdentity(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  reason: text('reason').notNull(),
+  givenBy: integer('given_by'),
+  givenAt: text('given_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  endedAt: text('ended_at'),
+  endedBy: integer('ended_by'),
+  usedBuceoAt: text('used_buceo_at'),
+  usedBgceoAt: text('used_bgceo_at'),
+});
