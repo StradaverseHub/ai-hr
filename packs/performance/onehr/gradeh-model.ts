@@ -240,7 +240,8 @@ export function gradehAttributeAverage(ratings:Readonly<Record<string,Figure>>|r
 /** py 185310: 4 numbers, each 1 to 5 (both in), strictly rising. null is fine. */
 export function gradehPerfCutsError(cuts:readonly unknown[]):string|null{
  const parsed=cuts.map(parse);
- if(cuts.length!==4||parsed.some(d=>!d))return cuts.length!==4?'The performance cut-offs must be four numbers (BE, ME, AE, OU).':'The performance cut-offs must be four numbers.';
+ if(parsed.some(d=>!d))return 'The performance cut-offs must be four numbers.';
+ if(cuts.length!==4)return 'The performance cut-offs must be four numbers (BE, ME, AE, OU).';
  const v=(parsed as Dec[]).map(num);
  if(v.some((x,i)=>x<1||x>5||(i>0&&x<=(v[i-1] as number))))return 'The performance cut-offs must rise from one band to the next, between 1 and 5.';
  return null;
@@ -291,7 +292,8 @@ export function gradehPotentialScore(answers:Readonly<Record<string,GradehAnswer
 /** py 185390: Mid above 0, High at most the top, Mid below High. */
 export function gradehPotCutsError(cuts:readonly unknown[],top:number=gradehLpMax()):string|null{
  const parsed=cuts.map(parse);
- if(cuts.length!==2||parsed.some(d=>!d))return cuts.length!==2?'The potential cut-offs must be two numbers (Mid, High).':'The potential cut-offs must be two numbers.';
+ if(parsed.some(d=>!d))return 'The potential cut-offs must be two numbers.';
+ if(cuts.length!==2)return 'The potential cut-offs must be two numbers (Mid, High).';
  const [mid,high]=(parsed as Dec[]).map(num) as [number,number];
  if(mid<=0||high>top||mid>=high)return `The potential cut-offs must rise (Mid below High) and sit between 0 and ${g(top)}.`;
  return null;
