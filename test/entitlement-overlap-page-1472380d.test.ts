@@ -1,6 +1,6 @@
 /**
  * Board 1472380d — THE PAGES THAT DRAW THE "OVERLAPPED TABLES" LABEL, on the fictional group of 71 companies with 5,000
- * employments and fifteen leave types, for the group administrator:
+ * employments and fifteen leave types, for the group administrator (the times also for one who holds each company's role by itself):
  *  - the list of every leave type's tables marks the tables that share employees. It has a read for that, which it did not have
  *    before: the page is drawn with and without it, in turns, and both times are printed as one `OVERLAP_PAGE_1472380D {json}` line,
  *    for a list where every leave type has two tables and for one where three have. It does not read the report of every selection;
@@ -138,7 +138,8 @@ const draw = async (leaveType?: string) => drawn(await LeaveConfigEntitlementTab
 const of = (page: Drawn[], name: string) => page.filter((x) => x.name === name).map((x) => x.props);
 
 /** The list drawn without and with the read behind the label, in turns: the median of five each. */
-async function timed(list: string) {
+async function timed(list: string, administrator: 'group' | 'multi') {
+  state.session = { ...fixture.personas[administrator] };
   const times = { without: [] as number[], with: [] as number[] };
   for (let i = 0; i < 6; i++) {
     for (const [name, report] of [['without', 'skipped'], ['with', 'read']] as const) {
@@ -150,7 +151,8 @@ async function timed(list: string) {
     }
   }
   const median = (ms: number[]) => Math.round([...ms].sort((x, y) => x - y)[Math.floor(ms.length / 2)]);
-  const row = { list, companies: fixture.companyIds.length, employments: 5000, leaveTypes: TYPES, beforeMs: median(times.without), afterMs: median(times.with), before: times.without.map(Math.round), after: times.with.map(Math.round) };
+  state.session = { ...fixture.personas.group };
+  const row = { list, administrator, companies: fixture.companyIds.length, employments: 5000, leaveTypes: TYPES, beforeMs: median(times.without), afterMs: median(times.with), before: times.without.map(Math.round), after: times.with.map(Math.round) };
   console.log('OVERLAP_PAGE_1472380D ' + JSON.stringify(row));
   expect(row.afterMs, 'a page can wait for it').toBeLessThan(5000);
 }
@@ -165,11 +167,11 @@ describe('1472380d: the pages with the label', () => {
     expect(of(page, 'OverlapsUnread'), 'they were read').toEqual([]);
 
     // Then as most lists are: of three leave types two tables select, of the others one.
-    await timed('every leave type has two tables');
+    for (const administrator of ['group', 'multi'] as const) await timed('every leave type has two tables', administrator);
     const stopped = sql`template_lineage_id = any(${uuidArrayParam(made.slice(3).map((x) => x.tables.Part))})`;
     await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = ${TODAY}::date where ${stopped}`);
     expect(of(await draw(), 'OverlapMark')).toHaveLength(6);
-    await timed('three of fifteen have two tables');
+    for (const administrator of ['group', 'multi'] as const) await timed('three of fifteen have two tables', administrator);
     await owner.db.execute(sql`update entitlement_eligibility_rule set valid_to = null where ${stopped}`);
   }, 600_000);
 

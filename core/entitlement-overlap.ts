@@ -364,7 +364,7 @@ export async function entitlementOverlapsAhead(ctx: SessionContext, p: { leaveTy
  *
  * COST. One read of the configuration. A leave type can only overlap with two selecting tables in force, so when none has them that is
  * all. Otherwise one statement for all of them, which reads each employee once: their selections (`held`), the tables those give
- * (`tables`), and whether that is more than one (`several`); then it counts. `offset 0` keeps each of these one value per employee,
+ * (`tables`), and whether that is more than one (`several`); then it counts. `limit 1` keeps each of these one value per employee,
  * which the planner would otherwise work out again wherever it is used.
  */
 export async function entitlementOverlapsToday(ctx: SessionContext, p: { today?: string } = {}): Promise<ReadonlyMap<string, number>> {
@@ -446,9 +446,9 @@ export async function entitlementOverlapsToday(ctx: SessionContext, p: { today?:
            where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)})
           select ${list(counts)} as shared
             from emp as employment
-              cross join lateral (${ownRows(fields)}select ${list(held)} as held offset 0) h
-              cross join lateral (select ${list(inTable)} as tables offset 0) i
-              cross join lateral (select ${list(several)} as several offset 0) m`),
+              cross join lateral (${ownRows(fields)}select ${list(held)} as held limit 1) h
+              cross join lateral (select ${list(inTable)} as tables limit 1) i
+              cross join lateral (select ${list(several)} as several limit 1) m`),
       );
       return new Map(lineages.flatMap((lineageId, i) => (row.shared[i] > 0 ? [[lineageId, row.shared[i]] as const] : [])));
     },
