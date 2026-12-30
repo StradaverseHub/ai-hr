@@ -22,7 +22,7 @@ export async function lockOnTalentBox(pick: SeatPick): Promise<string> {
   await requireModule('performance');
   try {
     const res = await withTableDeps(pick, {}, async (tx, deps) =>
-      lockTalentBox(tx, deps, { step: stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey)) }));
+      lockTalentBox(tx, deps, { step: stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey)), curve: deps.boxCurve }));
     if (!res) return "You can't do this.";
     return res.ok ? res.message : res.error;
   } catch {
@@ -33,7 +33,7 @@ export async function lockOnTalentBox(pick: SeatPick): Promise<string> {
 export async function saveOnTalentBox(pick: SeatPick, axis: 'pm' | 'pot'): Promise<string> {
   await requireModule('performance');
   try {
-    const res = await withTableDeps(pick, {}, (tx, deps) => saveStepPart(tx, deps, axis === 'pot' ? 'pot' : 'pm', {}));
+    const res = await withTableDeps(pick, {}, (tx, deps) => saveStepPart(tx, deps, axis === 'pot' ? 'pot' : 'pm', { curve: deps.boxCurve }));
     return res ?? "You can't do this.";
   } catch {
     return "That part wasn't saved. Refresh the page and try again.";

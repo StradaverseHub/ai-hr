@@ -7,10 +7,11 @@ import * as y from '../../../db/onehr-yearend-schema';
 import type { Band } from './core-bands';
 import { chairOn, liveSnapshots, type LivePerson } from './core-live-result';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
+import type { LockRow } from './yearend-calib-lock-gate';
 import { shownBand, type CalibAxis, type NewlyConfirmed, type ScopedBandFacts } from './yearend-released-band';
 import { closedReasons, lockScope, moveBand, resetScope, scopeRemarks, unlockScope, type CalibScope } from './yearend-calibration-writes';
 import {
-  ALREADY_LOCKED, BG_NO_LOCK, chooseBand, curveRows, LOCK_DONE, LOCK_ON_TALENT_BOX, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
+  ALREADY_LOCKED, BG_NO_LOCK, chooseBand, curveRows, LOCK_DONE, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
   NOT_IN_SCOPE, OWN_BAND, OWN_BAND_BG, remarkOver, RESET_DONE, SCOPE_LOCKED, SET_BY_GROUP_PEOPLE, SWITCHED_OFF, TABLE_BANDS,
   UNLOCK_AFTER, UNLOCK_REMARK, UNLOCK_SUPER_ONLY, BG_NO_UNLOCK, waitingWords, type CurveRow, type TableRow,
 } from './yearend-calib-table-model';
@@ -62,8 +63,12 @@ export interface TableDeps {
   waitingOn(axis: CalibAxis): Promise<readonly string[]>;
   /** This seat locks on the Talent Box, not on this table. */
   lockedOnTalentBox: boolean;
+  /** Why this seat can't lock on this table: it locks on the Talent Box, or the cycle has no step list. */
+  tableLockRefusal(): Promise<string | null>;
   /** The curve rule with its tolerance, lifted by a running special pass. */
   curveRefusal(axis: CalibAxis, curve: readonly CurveRow[]): Promise<string | null>;
+  /** The same rule over the Talent Box's own rows. */
+  boxCurve(axis: CalibAxis, rows: readonly LockRow[]): Promise<string | null>;
   textRefusal(text: string): string | null;
   /** What the page shows of the table (the BG CEO's unit filter and curve); writes always take the whole table. */
   show?(axis: CalibAxis, table: CalibTable): CalibTable;
@@ -84,9 +89,13 @@ const tierOf = (deps: TableDeps) => (deps.seat === 'bg' ? 'bgceo' as const : 'bu
 const scopeOf = (deps: TableDeps, axis: CalibAxis, scopeKey = deps.scopeKey): CalibScope =>
   ({ cycleId: deps.cycle.id, axis, tier: tierOf(deps), scopeKey });
 
-function gate(deps: TableDeps, axis: CalibAxis): string | null {
+function seatGate(deps: TableDeps, axis: CalibAxis): string | null {
   if (!deps.access.module(axis === 'pm' ? 'pm' : 'calibration')) return SWITCHED_OFF;
-  if (!deps.seatHeld) return NO_SEAT;
+  return deps.seatHeld ? null : NO_SEAT;
+}
+function gate(deps: TableDeps, axis: CalibAxis): string | null {
+  const off = seatGate(deps, axis);
+  if (off) return off;
   const cycle = { name: deps.cycle.name, unitOut: null };
   if (deps.seat === 'bg') return deps.access.leaderRefusal('bg.view', cycle) ?? deps.access.leaderRefusal('bg.move', cycle);
   return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', cycle);
@@ -113,7 +122,10 @@ const isLocked = async (tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boole
   (await lockedKeys(tx, deps, axis)).length > 0;
 
 export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<CalibTable> {
-  const off = gate(deps, axis);
+  return tableFor(tx, deps, axis, gate(deps, axis));
+}
+/** The table with the closed reason already settled; a lock passes null, having asked its own switches. */
+export async function tableFor(tx: Tx, deps: TableDeps, axis: CalibAxis, off: string | null): Promise<CalibTable> {
   const ids = deps.people.map((p) => p.id);
   if (off || !ids.length) return { rows: [], curve: curveRows(axis, [], deps.pat), pat: deps.pat, locked: false, closedReason: off };
   const scope = scopeOf(deps, axis);
@@ -195,22 +207,23 @@ export async function resetCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis):
 
 export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<TableResult> {
   const no = (error: string): TableResult => ({ ok: false, error });
-  const off = gate(deps, axis);
+  // The lock asks its own switch, not the move switch.
+  const off = seatGate(deps, axis);
   if (off) return no(off);
   if (deps.seat === 'bg') return no(BG_NO_LOCK);
   const lockOff = deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.lock' : 'bu.lock', { name: deps.cycle.name, unitOut: null });
   if (lockOff) return no(lockOff);
-  if (deps.lockedOnTalentBox) return no(LOCK_ON_TALENT_BOX);
+  const box = await deps.tableLockRefusal();
+  if (box) return no(box);
   const already = await lockedKeys(tx, deps, axis);
   if (already.includes(deps.scopeKey)) return no(ALREADY_LOCKED);
   const blocked = waitingWords(await deps.waitingOn(axis)) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly
     ?? await deps.closedByBg(axis);
   if (blocked) return no(blocked);
-  const table = await loadCalibTable(tx, deps, axis);
+  const table = await tableFor(tx, deps, axis, null);
   if (axis === 'pot' && !table.rows.some((r) => r.shown !== null && !r.isDefault)) return no(NOBODY_SCORED);
   const curve = await deps.curveRefusal(axis, table.curve);
   if (curve) return no(curve);
-  // TALENT BOX CALL SITE: `directLockRefusal` (the Talent Box branch) is asked here, before anything is locked.
   // Units calibrated together lock as one, each with its own people only; a unit with nobody has nothing to lock.
   for (const part of unitParts(deps, table.rows.map((r) => r.subjectId))) {
     if (!already.includes(part.key)) await lockScope(tx, scopeOf(deps, axis, part.key), part.ids);

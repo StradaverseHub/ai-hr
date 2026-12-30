@@ -21,6 +21,7 @@ export async function TablePage({ seat, searchParams }: { seat: 'bu' | 'cg' | 'b
     const whole = await loadCalibTable(tx, deps, axis);
     return {
       table: deps.show ? deps.show(axis, whole) : whole, unlock: await unlockTarget(tx, deps), options, scopeKey: deps.scopeKey,
+      lockedOnTalentBox: deps.lockedOnTalentBox, waiting: await deps.waitingOn(axis),
       units: [...new Set(deps.people.map((p) => p.company).filter(Boolean))].sort(),
     };
   });
@@ -49,8 +50,9 @@ export async function TablePage({ seat, searchParams }: { seat: 'bu' | 'cg' | 'b
         <Link href={href(chosen.pick, 'pm', unit)} aria-current={axis === 'pm' ? 'page' : undefined}>Performance</Link>
         <Link href={href(chosen.pick, 'pot', unit)} aria-current={axis === 'pot' ? 'page' : undefined}>Potential</Link>
       </nav>
-      <TableScreen key={`${chosen.key}-${unit ?? ''}-${axis}`} axis={axis} pick={pick} table={view.table} nextHref={href(chosen.pick, 'pot', unit)}
-        unlock={view.unlock} />
+      <TableScreen key={`${chosen.key}-${unit ?? ''}-${axis}`} axis={axis} pick={pick} table={view.table}
+        nextHref={view.lockedOnTalentBox && axis === 'pot' ? `/performance/yearend/talent-box?${param}=${encodeURIComponent(keyOf(chosen.pick))}` : href(chosen.pick, 'pot', unit)}
+        unlock={view.unlock} waiting={view.waiting} lockedOnTalentBox={view.lockedOnTalentBox} />
     </>
   );
 }

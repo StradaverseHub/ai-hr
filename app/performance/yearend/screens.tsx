@@ -25,10 +25,11 @@ export function HodScreen({ axis, review }: { axis: CalibAxis; review: DeptRevie
   );
 }
 
-export function TableScreen({ axis, pick, table, nextHref, unlock }: {
+export function TableScreen({ axis, pick, table, nextHref, unlock, waiting, lockedOnTalentBox }: {
   axis: CalibAxis; pick: SeatPick; table: CalibTable; nextHref: string;
   /** The super admin only: the unit or group that can be unlocked. */
   unlock: string | null;
+  waiting: readonly string[]; lockedOnTalentBox: boolean;
 }) {
   const router = useRouter();
   const [box, setBox] = useState<Box | null>(null);
@@ -48,7 +49,7 @@ export function TableScreen({ axis, pick, table, nextHref, unlock }: {
   };
   return (
     <>
-      <YearendCalibTable axis={axis} seat={pick.seat} table={table} waiting={[]} lockedOnTalentBox={false}
+      <YearendCalibTable axis={axis} seat={pick.seat} table={table} waiting={waiting} lockedOnTalentBox={lockedOnTalentBox}
         confirm={ask}
         onMove={(id, band, remark) => then(moveBand(pick, axis, id, band, remark))}
         onReset={() => then(resetTable(pick, axis))}

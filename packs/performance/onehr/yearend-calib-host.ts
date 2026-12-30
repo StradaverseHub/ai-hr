@@ -17,8 +17,10 @@ import { hodPopulation, hodReviewSkip, seatWorldFrom } from './yearend-calibrati
 import {
   bgWhere, buceoSeats, buGroupOf, calibJoin, displayBg, displayMapOf, groupPeople, pmPopulation, populationOf, unitWhere, type UnitEnv,
 } from './yearend-calibration-unit-model';
-import { loadCalibTable } from './yearend-calib-table-service';
-import { lockGate } from './yearend-calib-lock-gate';
+import { tableFor } from './yearend-calib-table-service';
+import type { CalibAxis } from './yearend-released-band';
+import { lockGate, type LockRow } from './yearend-calib-lock-gate';
+import { loadStepState, tableLockRefusal } from './yearend-talent-box-step';
 import { bgView } from './yearend-calib-bg-view';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
@@ -275,15 +277,19 @@ export function withTableDeps<T>(
       write: () => Promise.reject(new Error('Read only.')),
       remove: () => Promise.reject(new Error('Read only.')),
     };
-    const gate: TableDeps['curveRefusal'] = async (axis) => {
-      const units = new Set(people.filter((p) => axis === 'pot' || targets.has(p.id)).map((p) => p.company).filter(Boolean));
+    // The BG CEO's lock is checked at its own tier, where the gate also asks the talent status ratio and refuses until it is given.
+    const curveGateFor = (rows: (a: CalibAxis) => Promise<readonly LockRow[]>, what?: string) => async (axis: CalibAxis) => {
+      const units = new Set(people.filter((p) => axis === 'pot' || h.targets.has(p.id)).map((p) => p.company).filter(Boolean));
       return lockGate({
-        tx, store: settings, cycleId: h.cycle.id, tier: 'buceo', scopeKey, subjectIds: people.map((p) => p.id),
-        rows: async (a) => (await loadCalibTable(tx, deps, a)).rows,
-        pat, groupUnits: pick.seat === 'cg' ? units.size : null, joinedUnits: memberKeys.length > 1 ? memberKeys : null,
+        tx, store: settings, cycleId: h.cycle.id, tier: pick.seat === 'bg' ? 'bgceo' : 'buceo', scopeKey, subjectIds: people.map((p) => p.id),
+        rows, what, pat, groupUnits: pick.seat === 'cg' ? units.size : null, joinedUnits: memberKeys.length > 1 ? memberKeys : null,
         businessGroup: chosen.bg, unitLabel: (company) => String(properName(company as never)),
       })(axis);
     };
+    const gate: TableDeps['curveRefusal'] = curveGateFor(async (a) => (await tableFor(tx, deps, a, null)).rows);
+    // A person named on the Talent Box step list locks there; units calibrated together lock on the table.
+    const step = pick.seat === 'bg' ? null : await loadStepState(tx, h.cycle.id, scopeKey);
+    const lockedOnTalentBox = !!step?.named && (pick.seat === 'cg' || memberKeys.length === 1);
     // The BG CEO's unit filter: a unit with nobody on the table is not found.
     const unit = pick.seat === 'bg' ? pick.company ?? null : null;
     if (unit !== null && !people.some((p) => p.company === unit)) return null;
@@ -293,7 +299,7 @@ export function withTableDeps<T>(
     const show: TableDeps['show'] = pick.seat !== 'bg' ? undefined : (axis, table) => bgView(axis, table, {
       unit, heading: `${chosen.label} overall`, patOf: (company) => patFor(followed(company)),
     });
-    const deps = {
+    const deps: TableDeps = {
       show, tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
         isSuper: h.access.isSuper, viewerId: h.viewerId,
@@ -328,7 +334,9 @@ export function withTableDeps<T>(
         [...h.w.onehr_ye_result_release, ...h.w.onehr_ye_talent_release].some((r) =>
           Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),
       waitingOn: () => Promise.resolve([]),
-      lockedOnTalentBox: false,
+      lockedOnTalentBox,
+      tableLockRefusal: () => tableLockRefusal(tx, deps),
+      boxCurve: (axis: CalibAxis, rows: readonly LockRow[]) => curveGateFor(() => Promise.resolve(rows), 'Talent Box')(axis),
       curveRefusal: wiring.curveRefusal ?? gate,
       textRefusal: h.textRefusal,
     } as unknown as TableDeps;
@@ -345,8 +353,9 @@ export function withGroupChiefDeps<T>(
   fn: (tx: Tx, deps: GroupChiefDeps, options: { id: number; label: string }[]) => Promise<T>,
 ): Promise<T | null> {
   return withHost(async (tx, h) => {
+    const own = leaderSeatsOf(h.users, h.w.onehr_ye_pm_group, h.viewerId, h.access.isSuper).groupChiefGroupIds;
     const options = h.w.onehr_ye_pm_group
-      .filter((g) => h.access.isSuper || (h.viewerId > 0 && Number(g.calibrator_id) === h.viewerId))
+      .filter((g) => h.access.isSuper || own.includes(Number(g.id)))
       .map((g) => ({ id: Number(g.id), label: String(g.name) }))
       .sort((a, b) => a.id - b.id);
     const chosen = groupId === null ? options[0] : options.find((o) => o.id === groupId);
