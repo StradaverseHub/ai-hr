@@ -59098,6 +59098,27 @@
       "foot": "Each year shows its talent status once it's released.",
       "empty": "Your past years appear here once you have one: each year's talent status once it's released, and its report card.",
       "notReleased": "Not released yet"
+    },
+    "lead": {
+      "title": "Your next step as a leader",
+      "team": "Your team",
+      "review": "Review with AI",
+      "reviewAria": "Review {name} with AI",
+      "progress": "{done} of {total} done",
+      "more": "{count} more",
+      "waiting": "{count, plural, one {# person waiting} other {# people waiting}}",
+      "openTeam": "Open team review",
+      "toDo": "{count} to do",
+      "toCalibrate": "{count} to calibrate",
+      "toLock": "{count, plural, one {# Talent Box to lock} other {# Talent Boxes to lock}}",
+      "state": {
+        "waiting": "Waiting",
+        "shut": "Not open now",
+        "done": "Nothing pending"
+      },
+      "goDept": "Move on to AI+ Dept Review",
+      "goCalibration": "AI+ Calibration",
+      "goTalentBox": "AI+ Talent Box"
     }
   }
 }

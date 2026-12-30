@@ -1592,7 +1592,7 @@ export async function linkAssessmentAttachmentTx(tx:Tx,ctx:SessionContext,review
   await audit(tx,ctx,reviewId,'kpi-evidence-linked',{attachmentId,kpiId});
 }
 
-export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;cell?:WindowCell,/** Its window is closed or not open yet: the chat never offers it. */shut?:boolean;count?:PartCount;relationship?:string};
+export type PerformanceWorkspaceItem={key:string;id:string;kind:'review'|'feedback'|'calibration';cycleId:string;cycle:string;periodEnd:string;view:'mine'|'team'|'dept'|'bu'|'bg'|'group';module:'pm'|'tm'|'idp'|'cal';axis?:WorkspaceAxis;state:'open'|'waiting'|'done'|'later';title:string;stage:string;locked:boolean;pending?:number;cell?:WindowCell,/** Its window is closed or not open yet: the chat never offers it. */shut?:boolean;count?:PartCount;relationship?:string};
 /** Current pending graph, read under the dispatcher's real tenant scope; no event-supplied recipients. */
 export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,task:'setting'|'results'|'competencies'|'plan'){
  uuid.parse(reviewId);z.enum(['setting','results','competencies','plan']).parse(task);
@@ -1686,7 +1686,7 @@ async function calibrationWorkspaceItemsTx(tx:Tx,ctx:SessionContext,sessions:Wor
    const [work]=await tx.execute<{entries:CalibrationWorkEntry[]}>(sql`select app.assessment_calibration_work(${session.id}::uuid) as entries`);
    const entries=(work?.entries??[]).filter(entry=>entry.personId!==ctx.personId);
    for(const part of parts)if(entries.length&&!leaderPendingEntries(policy,session.tier as Tier,part.axis,entries).length)part.state=session.tier==='group'&&!entries.some(entry=>entry.performanceLocked)&&entries.some(entry=>!entry.frozen)?'waiting':'done';
-   for(const part of parts)items.push({key:`${session.id}.${part.stage}`,id:session.id,kind:'calibration',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view,title:session.name,locked:false,...part,...(calibrationPartShut(policy,session.tier as Tier,part.axis)&&{shut:true})});
+   for(const part of parts)items.push({key:`${session.id}.${part.stage}`,id:session.id,kind:'calibration',cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view,title:session.name,locked:false,...part,pending:leaderPendingEntries(policy,session.tier as Tier,part.axis,entries).length,...(calibrationPartShut(policy,session.tier as Tier,part.axis)&&{shut:true})});
   }
   return items;
 }
