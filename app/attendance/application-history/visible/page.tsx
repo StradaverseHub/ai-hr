@@ -43,7 +43,7 @@ export default async function VisibleAttendanceApplications({ searchParams }: {
             {row.workflow && <details><summary className="min-h-11 cursor-pointer py-3 text-primary">{t('progress')}</summary><AttendanceWorkflowProgress workflow={row.workflow} status={row.status} /></details>}
           </td>
           <td className="max-w-sm whitespace-pre-wrap px-4 py-3">{row.reason ?? t('notRecorded')}</td>
-          <td className="px-4 py-3">{canAct ? <div className="min-w-56 space-y-4">{(['approved', 'rejected'] as const).map(decision => <form key={decision} action={decideCorrectionAction} className="space-y-2">
+          <td className="px-4 py-3">{canAct ? <div className="min-w-56 space-y-4">{(['approved', 'rejected'] as const).map(decision => <form key={decision} action={decideCorrectionAction as (data: FormData) => Promise<void>} className="space-y-2">
             <input type="hidden" name="correctionId" value={row.id} /><input type="hidden" name="workflowStage" value={row.workflow?.currentStage ?? ''} />
             <input type="hidden" name="returnTo" value="/attendance/application-history/visible" /><input type="hidden" name="decision" value={decision} />
             <input type="hidden" name="workflowParticipant" value={row.workflow?.currentParticipantSlot ?? ''} />

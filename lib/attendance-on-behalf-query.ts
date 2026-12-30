@@ -128,6 +128,3 @@ export function onBehalfReturnHref(raw: unknown, approver: string): string {
   }
   return onBehalfHref({ filters: {}, approvers: {}, requests: {} }, { open: approver });
 }
-/** The address with a message for the page's toast. */
-export const withOnBehalfFeedback = (href: string, key: 'toast' | 'error', message: string): string =>
-  `${href}${href.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(message)}`;

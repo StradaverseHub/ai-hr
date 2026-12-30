@@ -32,7 +32,7 @@ import { ON_BEHALF_APPROVERS_PER_PAGE, ON_BEHALF_REQUESTS_PER_PAGE, type OnBehal
 import { keysetSlice } from '../lib/pagination';
 import type { AttendanceRequestKind } from '../db/schema';
 import { administrativeDownline, permittedCompaniesTx } from './attendance-on-behalf-permission';
-import { employeeSearchSql } from './employee-selection';
+import { employeeSearchSql } from './employee-search-sql';
 
 export type OnBehalfApprover = {
   employmentId: string; name: string;

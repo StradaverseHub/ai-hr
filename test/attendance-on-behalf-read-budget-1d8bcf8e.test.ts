@@ -1,0 +1,93 @@
+/** Board 1d8bcf8e — what Attendance > Approve On Behalf costs the database at group size (ADR 0181 read budgets;
+ *  docs/SCALE-AND-RELEASE-RULES.md): 71 companies, 1,000 employments, 2,000 requests waiting and 20,000 already decided, for the
+ *  group administrator, one granted every company one by one, and one of a single company. The number of statements never
+ *  follows the number of companies, approvers or requests. Every measurement is printed as `ON_BEHALF_BUDGET {json}`. */
+import {randomUUID} from 'node:crypto';
+import {createElement} from 'react';
+import {sql} from 'drizzle-orm';
+import {afterAll,beforeAll,expect,it,vi} from 'vitest';
+
+const state=vi.hoisted(()=>({session:undefined as unknown}));
+vi.mock('next/headers',()=>({headers:async()=>new Headers({'x-pathname':'/attendance/on-behalf/approve'}),cookies:async()=>({get:()=>undefined,getAll:()=>[],has:()=>false})}));
+vi.mock('next-intl/server',()=>{
+ const translator=()=>{const t=(key:string,values?:Record<string,unknown>)=>`${key}${values?JSON.stringify(values,(_k,v)=>typeof v==='function'?undefined:v):''}`;return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});};
+ return{getLocale:async()=>'en',getTranslations:async()=>translator()};
+});
+vi.mock('../lib/session',async original=>({...(await original<typeof import('../lib/session')>()),getSession:async()=>state.session}));
+
+import type {SessionContext} from '../db/client';
+import * as schema from '../db/schema';
+import ApproveOnBehalfPage from '../app/attendance/on-behalf/approve/page';
+import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
+import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
+import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
+
+/** Budgets only go down; raising one needs an ADR note (ADR 0181). `review` also reads the one request under review. */
+const BUDGET={list:{transactions:2,statements:6},open:{transactions:2,statements:6},review:{transactions:6,statements:24}};
+/** Database time of one opening, summed over its statements (EXPLAIN ANALYZE on the runner). */
+const DB_MS=1000;
+const WAITING=2000,DECIDED=20_000;
+let b:Base,fixture:ScaleFixture;
+const day=(n:number)=>new Date(Date.parse('2024-01-01')+n*86_400_000).toISOString().slice(0,10);
+
+beforeAll(async()=>{
+ await migrateTestDb();await resetDb();b=await seedBase();fixture=await buildScaleFixture(b,{events:200});await setModule(b.tenantId,'attendance','active');
+ const staff=(await owner.client<{id:string;person_id:string;company_id:string;full_name:string}[]>`select e.id,e.person_id,e.company_id,p.full_name from employment e join person p on p.id=e.person_id
+  where e.tenant_id=${b.tenantId} and e.terminated_on is null and e.employee_code ~ '^FX-[0-9]{4}$' order by e.employee_code`);
+ const byCompany=new Map<string,typeof staff[number][]>();
+ for(const one of staff)byCompany.set(one.company_id,[...(byCompany.get(one.company_id)??[]),one]);
+ await owner.db.transaction(async tx=>{
+  // Written as the owner with triggers off, as the scale fixture is: only readers run over these rows.
+  await tx.execute(sql`set local session_replication_role = replica`);
+  const [template]=await tx.insert(schema.attendanceWorkflowTemplate).values({tenantId:b.tenantId,companyId:b.companyId,code:'FX-OBP',name:'Fictional workflow',applicationType:'irregularity',priority:1,criteria:{} as never,
+   stages:[{name:'Level 1',approvers:[]}] as never,version:1,lineageId:randomUUID()}).returning({id:schema.attendanceWorkflowTemplate.id});
+  const rows=Array.from({length:WAITING+DECIDED},(_,i)=>{
+   const who=staff[i%staff.length],near=byCompany.get(who.company_id)!,other=near[(i*3+1)%near.length],third=staff[(i+11)%staff.length],id=randomUUID(),waiting=i<WAITING;
+   const asked=(p:typeof staff[number],slot:string)=>({kind:'specific_employee',slot,sourceIndex:0,employmentId:p.id,personId:p.person_id,userId:null,name:p.full_name});
+   return{correction:{id,tenantId:b.tenantId,employmentId:who.id,attendanceDate:day(i),proposedCheckIn:'09:00:00',requestKind:'incomplete_entry' as const,status:(waiting?'pending':'approved') as 'pending'|'approved',createdAt:new Date(Date.now()-(i%45+1)*86_400_000)},
+    request:{id,tenantId:b.tenantId,correctionId:id,employmentId:who.id,companyId:who.company_id,templateId:template.id,templateCode:'FX-OBP',templateName:'Fictional workflow',templateVersion:1,applicationType:'irregularity' as const,routingVersion:4 as const,
+     stages:[{name:'Level 1',mode:i%3===0?'all_required':'any_one',sources:[],approvers:[asked(other,'0:0'),...(i%4===0?[asked(third,'0:1')]:[])]}] as never,currentStage:waiting?0:1,stageReachedAt:new Date(Date.now()-(i%45+1)*86_400_000)}};
+  });
+  for(let at=0;at<rows.length;at+=500){
+   const part=rows.slice(at,at+500);
+   await tx.insert(schema.attendanceCorrection).values(part.map(r=>r.correction));
+   await tx.insert(schema.attendanceWorkflowRequest).values(part.map(r=>r.request));
+  }
+ });
+ await owner.db.execute(sql`analyze public.attendance_correction, public.attendance_workflow_request, public.employment, public.person, public.company, public.role_assignment`);
+},600_000);
+afterAll(closeAll);
+
+async function databaseMs(label:string,statements:readonly Captured[]){
+ let total=0;
+ for(const e of await explainStatements(statements)){
+  expect(e.error,`${label}: ${e.sql.slice(0,120)}`).toBeUndefined();
+  total+=(e.executionMs??0)+(e.planningMs??0);
+  if((e.executionMs??0)>20)console.log('ON_BEHALF_EXPLAIN '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,jitMs:e.jitMs,hotspots:e.hotspots.slice(0,8)}));
+ }
+ return Math.round(total);
+}
+
+it('one opening costs the same few statements for one company and for all of them, and stays inside its time',async()=>{
+ const counts:Record<string,number[]>={list:[],open:[],review:[]};
+ for(const persona of ['group','multi','single'] as const){
+  const who=fixture.personas[persona] as SessionContext;state.session=who;
+  const all=(await attendanceOnBehalfPending(who,{filters:{}}))!;
+  expect(all.requests,persona).toBeGreaterThan(persona==='single'?0:WAITING*0.9);
+  const approver=all.page.rows[0].employmentId,review=(await attendanceOnBehalfPending(who,{filters:{},open:approver}))!.opened!.rows[0].correctionId;
+  for(const [step,query] of [['list',{}],['open',{open:approver}],['review',{open:approver,review}]] as const){
+   const render=()=>serverTreeSnapshot(createElement(ApproveOnBehalfPage,{searchParams:Promise.resolve({...query} as Record<string,string>)}));
+   await render();
+   const observed=await observeStatements(render),ms=await databaseMs(`${persona} ${step}`,observed.statements);
+   console.log('ON_BEHALF_BUDGET '+JSON.stringify({persona,step,requests:all.requests,approvers:all.approvers,transactions:observed.transactions,statements:observed.statements.length,wallMs:Math.round(observed.ms),databaseMs:ms}));
+   expect(JSON.stringify(observed.result),`${persona} ${step}`).toContain(step==='list'?'waiting':approver);
+   expect(observed.transactions,`${persona} ${step} transactions`).toBeLessThanOrEqual(BUDGET[step].transactions);
+   expect(observed.statements.length,`${persona} ${step} statements`).toBeLessThanOrEqual(BUDGET[step].statements);
+   expect(ms,`${persona} ${step} database time`).toBeLessThan(DB_MS);
+   counts[step].push(observed.statements.length);
+  }
+ }
+ for(const [step,seen] of Object.entries(counts))expect(new Set(seen).size,`${step}: ${seen.join(', ')}`).toBe(1);
+},600_000);

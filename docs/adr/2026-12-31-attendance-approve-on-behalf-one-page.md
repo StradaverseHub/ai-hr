@@ -1,0 +1,34 @@
+# Attendance: Approve On Behalf opens with everything that is waiting
+
+Date: 31 December 2026. Status: built on branch `claude/attendance-approve-on-behalf-1d8bcf8e` for review (board 1d8bcf8e, plan
+approved on the board). No migration. Not installed. This record grants no deployment authority.
+
+## Context
+
+Attendance > Approve On Behalf (board 96a54ed2, 2026-11-12) asked for an approver first: a search over everyone the
+signed-in person may act for, then a second page with that one approver's requests. Nobody could see who had requests
+waiting, or for how long, without opening each person in turn.
+
+## Decisions
+
+1. **One page, grouped by approver.** It opens with every approver who has requests waiting that this person may decide,
+   longest wait first, with the number of requests. An approver opens to their requests, a request to its details and the
+   decision, in place. A request that asks two people is listed under both, counted once, and says who else it waits for.
+
+2. **The rule of who may act is unchanged, and has one owner.** `app.attendance_workflow_on_behalf_slot` answers for one
+   request and one approver, and stays the authority of every decision. `core/attendance-on-behalf-pending.ts` states the
+   same rule once over all waiting requests, in one statement under the caller's own rights, because asking the function
+   request by request and person by person does not fit in a page load. `test/attendance-on-behalf-pending-1d8bcf8e.test.ts`
+   compares the two, pair by pair, over every mode, routing version, decision and reassignment, for five kinds of caller.
+   A change to the function needs the same change in the reader, and that test fails until it has it.
+
+3. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
+   (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,
+   and the person returns to the same place with the numbers read again. A malformed filter is refused, never dropped.
+
+4. **One remarks box.** Needed to reject, optional to approve; on a rejection it is stored as the reason, as before.
+
+5. **The earlier address still works.** `/attendance/on-behalf/approve/<approver>` opens the new page with that approver open.
+
+6. **The assistant's read is unchanged.** It still lists the people this person may decide for, with the same fields. Only its
+   description changed: it no longer says that the page lists the same people. The waiting requests are not offered to it.
