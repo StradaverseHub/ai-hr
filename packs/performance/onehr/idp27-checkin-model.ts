@@ -2,6 +2,9 @@
  * The quarterly check-in on the 70-20-10: its windows, what a quarter asks and what it takes. Pure.
  * OneHR's `onehr_idp27_checkin.py`, in its words and order. Days are Malaysian ISO days (`YYYY-MM-DD`).
  */
+import { KIND_LABEL, type Kind, type Part } from './idp27-plan-model';
+import { storedTextRefusal } from './source-screen';
+
 export type Quarter = 1 | 2 | 3 | 4;
 export const QUARTERS: readonly Quarter[] = [1, 2, 3, 4];
 
@@ -47,4 +50,111 @@ export function quarterWindows(dates: readonly QuarterDates[], today: string): Q
     if (!opens || !due || clash.has(q)) return { q, opens: null, due: null, state: 'no_date' };
     return { q, opens, due, state: today < opens ? 'not_yet' : today <= due ? 'open' : 'closed' };
   });
+}
+
+export type CheckinStatus = 'behind' | 'in_progress' | 'done';
+export const STATUSES: readonly (readonly [CheckinStatus, string])[] = [
+  ['behind', 'Behind'], ['in_progress', 'In progress'], ['done', 'Done'],
+];
+export const STATUS_LABEL: Readonly<Record<CheckinStatus, string>> = {
+  behind: 'Behind', in_progress: 'In progress', done: 'Done',
+};
+export const REMARK_PROMPTS = [
+  'What progress have you made?', 'What have you done so far?', 'How is it going?', 'Your feedback on it',
+  'What you plan to do next',
+] as const;
+export const CHECKIN_CAPS = { words: 300, chars: 3000, measure: 120 } as const;
+
+const QUARTER_SPAN: Readonly<Record<Quarter, readonly [string, string]>> = {
+  1: ['01-01', '03-31'], 2: ['04-01', '06-30'], 3: ['07-01', '09-30'], 4: ['10-01', '12-31'],
+};
+
+export class CheckinRefused extends Error {}
+const refuse = (words: string): never => { throw new CheckinRefused(words); };
+
+export const NO_PLAN = 'You have no development plan to check in on.';
+export const NO_CHECKIN = "There's no such check-in.";
+export const NOTHING_RUNS = 'Nothing in your plan runs this quarter.';
+export const UNREAD = "The check-in didn't come through. Reload and try again.";
+export const STALE_CHECKIN = 'Your check-in changed since you opened it. Refresh and try again.';
+export const isIn = (q: Quarter) => `Your Q${q} check-in is in. It can't be changed.`;
+
+/** One plan item as a check-in sees it, and as a submitted one keeps it. */
+export interface CheckinItem {
+  id: string;
+  kind: Kind;
+  part: Part;
+  personName: string | null;
+  personRole: string | null;
+  title: string | null;
+  metric: string | null;
+  fromOn: string | null;
+  toOn: string | null;
+}
+
+export interface Answer {
+  status: CheckinStatus | null;
+  remark: string;
+  measure: string;
+}
+
+export function itemLabel(it: CheckinItem): string {
+  const [head, tail] = it.kind === 'shadowing' || it.kind === 'mentor' || it.kind === 'coach'
+    ? [KIND_LABEL[it.kind], it.personName || it.personRole]
+    : [it.kind === 'project' ? 'Special project' : it.kind === 'programme' ? 'Programme' : 'Proposed training', it.title];
+  return tail ? `${head} · ${tail}` : head;
+}
+
+/** The items a quarter asks about: their dates overlap the quarter and none is Done in an earlier submitted check-in. */
+export function askedItems(
+  items: readonly CheckinItem[], planYear: number, q: Quarter, doneBefore: ReadonlySet<string>,
+): CheckinItem[] {
+  const [a, b] = QUARTER_SPAN[q].map((md) => `${planYear}-${md}`);
+  return items.filter((it) => !doneBefore.has(it.id) && !(it.fromOn && it.fromOn > b) && !(it.toOn && it.toOn < a));
+}
+
+const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
+const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * The answers the page sent, keyed by item, checked against what this quarter asks; throws `CheckinRefused`.
+ * A save keeps what is typed. A submit needs a status and a remark on every asked item.
+ */
+export function cleanCheckin(payload: unknown, asked: readonly CheckinItem[], submit: boolean): Map<string, Answer> {
+  if (!record(payload)) return refuse(UNREAD);
+  const by = new Map(asked.map((it) => [it.id, it]));
+  const out = new Map<string, Answer>();
+  for (const [id, raw] of Object.entries(payload)) {
+    const it = by.get(id);
+    if (!it) return refuse("That item isn't part of this quarter's check-in.");
+    const v = record(raw) ? raw : {};
+    const label = itemLabel(it);
+    const status = v.status || null;
+    if (status !== null && (typeof status !== 'string' || !Object.hasOwn(STATUS_LABEL, status))) {
+      refuse('Pick Behind, In progress or Done.');
+    }
+    let measure = '';
+    if (it.kind === 'project') {
+      measure = (typeof v.measure === 'string' ? v.measure : '').split(/\s+/).filter(Boolean).join(' ');
+      const size = [...measure].length;
+      if (size > CHECKIN_CAPS.measure) {
+        refuse(`${label}'s KPI now is ${size} characters; it holds ${CHECKIN_CAPS.measure} at most.`);
+      }
+      if (measure && storedTextRefusal(measure, 'self')) refuse(`${label}'s KPI now has words OneHR can't store. Reword it.`);
+    }
+    const remark = (typeof v.remark === 'string' ? v.remark : '').trim();
+    if ([...remark].length > CHECKIN_CAPS.chars || wordCount(remark) > CHECKIN_CAPS.words) {
+      refuse(`${label}'s remark is ${wordCount(remark)} words; it holds ${CHECKIN_CAPS.words} at most.`);
+    }
+    if (remark && storedTextRefusal(remark, 'self')) refuse(`${label}'s remark has words OneHR can't store. Reword it.`);
+    out.set(id, { status: status as CheckinStatus | null, remark, measure });
+  }
+  if (submit) {
+    for (const it of asked) {
+      const answer = out.get(it.id);
+      if (!answer?.status) refuse(`${itemLabel(it)}: pick Behind, In progress or Done.`);
+      if (!answer?.remark) refuse(`${itemLabel(it)}: write a remark.`);
+    }
+  }
+  return out;
 }
