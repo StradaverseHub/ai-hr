@@ -6,8 +6,8 @@
  *   · Leave › HR › Request on Behalf (app/leave/on-behalf/request/page.tsx), for the employee the caller may apply for.
  *
  * It reads nothing about a person: whose leave it is comes in `employmentId` and `data` (app/leave/my-leave-data.ts), which the
- * page has authorised, and the words that say "my" and "you" come in `words`. Called as a function, not mounted as a component,
- * so that the page's own tree is what it was.
+ * page has authorised, and with `onBehalf` the words name that employee instead of saying "my" and "you". Called as a function,
+ * not mounted as a component, so that the page's own tree is what it was.
  */
 import type { ComponentProps, ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';

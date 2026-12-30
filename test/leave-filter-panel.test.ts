@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { ownLeaveView, type OwnLeaveSearch } from '../lib/own-leave-list';
+import { leaveRequestSource } from './helpers/leave-request-source';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -32,7 +33,7 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
   // kept "My Leave" lit while an administrator read somebody else's leave record. So the panel assertions
   // follow the panel, and /leave is asserted to have kept none of it.
   const src = read('app/leave/tracker/page.tsx');
-  const leavePage = read('app/leave/page.tsx');
+  const leavePage = leaveRequestSource();
   const ownHistory = read('components/leave/own-leave-history.tsx');
   const balancesPage = read('app/leave/employee-balances/page.tsx');
 

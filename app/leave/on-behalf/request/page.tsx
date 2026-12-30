@@ -6,7 +6,7 @@ import { applicationStatusHref, parseApplicationStatusQuery } from '@/lib/leave-
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { scopedSession } from '@/lib/scope';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
-import { leaveOnBehalfPerson, leaveOnBehalfPurposesHeld } from '@/packs/leave/service';
+import { leaveOnBehalfApplicant, leaveOnBehalfPurposesHeld } from '@/packs/leave/service';
 import { leaveRequestScreen } from '@/app/leave/leave-request-screen';
 import { loadMyLeave } from '@/app/leave/my-leave-data';
 import { previewLeaveOnBehalfApprovalFlowAction, requestLeaveOnBehalfAction } from '../actions';
@@ -37,7 +37,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
       <LeaveOnBehalfPicker s={s} purpose="request" basePath={PAGE} query={parseQuery(sp.q)} after={parseAfter(sp.after)} chooseParam="employee" />
     </div>;
   }
-  const subject = typeof sp.employee === 'string' ? await leaveOnBehalfPerson(s, 'request', sp.employee) : null;
+  const subject = typeof sp.employee === 'string' ? await leaveOnBehalfApplicant(s, sp.employee) : null;
   if (!subject) notFound();
   const locale = await getLocale(), nav = await getTranslations('nav');
   const leaveYear = typeof sp.leaveYear === 'string' ? sp.leaveYear : undefined;

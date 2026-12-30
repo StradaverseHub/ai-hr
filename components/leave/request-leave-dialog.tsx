@@ -8,7 +8,7 @@ import { Plus } from 'lucide-react';
 import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
-import { ApplyingForContext } from './applying-for';
+import { ApplyingFor } from './applying-for';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
 
@@ -106,6 +106,25 @@ export function RequestLeaveDialog({
     router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
   }, [params, router, path]);
 
+  const fields = (
+    <LeaveDurationFields
+      types={types}
+      startDefault={startDefault}
+      endDefault={endDefault}
+      durationDefault={durationDefault}
+      defaultTypeId={defaultTypeId}
+      showDocumentFields
+      employeeOptions={employeeOptions}
+      ownEmploymentId={ownEmploymentId}
+      eligibleTypeIdsByEmployment={eligibleTypeIdsByEmployment}
+      action={previewAction}
+      summaryAction={summaryAction}
+      onZeroDaysChange={setZeroDays}
+      replacementCredits={replacementCredits}
+      approvalFlowAction={approvalFlowAction}
+      reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
+    />
+  );
   return (
     <Dialog.Root open={open} onOpenChange={next=>{if(!pending){setOpen(next);if(!next)setError('');}}}>
       <Dialog.Trigger asChild>
@@ -145,25 +164,7 @@ export function RequestLeaveDialog({
             className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"
           >
             <fieldset disabled={pending} className="contents">
-            <ApplyingForContext.Provider value={forEmployee ?? null}>
-            <LeaveDurationFields
-              types={types}
-              startDefault={startDefault}
-              endDefault={endDefault}
-              durationDefault={durationDefault}
-              defaultTypeId={defaultTypeId}
-              showDocumentFields
-              employeeOptions={employeeOptions}
-              ownEmploymentId={ownEmploymentId}
-              eligibleTypeIdsByEmployment={eligibleTypeIdsByEmployment}
-              action={previewAction}
-              summaryAction={summaryAction}
-              onZeroDaysChange={setZeroDays}
-              replacementCredits={replacementCredits}
-              approvalFlowAction={approvalFlowAction}
-              reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
-            />
-            </ApplyingForContext.Provider>
+            {forEmployee ? <ApplyingFor name={forEmployee}>{fields}</ApplyingFor> : fields}
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
             <div className="flex items-end justify-end gap-3 sm:col-span-2">
