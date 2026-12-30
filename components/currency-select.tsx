@@ -18,12 +18,13 @@ import { CURRENCY_OPTIONS } from '@/lib/currencies';
  * threshold, so it is the same searchable picker as before: the "Select currency" row first, a stored code
  * that left the master kept as a suffixed row under it, the same search copy.
  */
-export function CurrencySelect({ name, value }: { name: string; value: string | null | undefined }) {
+export function CurrencySelect({ name, value, onChange }: { name: string; value: string | null | undefined; onChange?: (value: string) => void }) {
   const t = useTranslations('currencySelect');
   return (
     <ChoiceSelect
       name={name}
       defaultValue={value ?? ''}
+      onChange={onChange}
       blank={t('placeholder')}
       legacy={legacyChoice(value, CURRENCY_OPTIONS, (code) => `${code} ${t('legacySuffix')}`)}
       options={CURRENCY_OPTIONS}

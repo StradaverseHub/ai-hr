@@ -52,16 +52,15 @@ const noop = () => {};
 function leaveType(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   return {
     id: 'lt-hospital', name: 'Hospitalisation Leave', code: 'HOSPITAL_FIC', description: null, paid: true,
-    eligibility: null, durations: null,
     requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024,
     employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null,
     maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null,
     customMessages: null, dayTypeInclusion: null, color: null, icon: null,
-    leaveUnit: 'day', yearCycleOverride: null, probationEligibility: null,
-    role: null, counting: 'working_days', perDateApproval: false, duplicateApplicationPolicy: 'allow',
-    overrideRules: null, allowNegativeBalance: false, maxNegativeBalance: null, balanceSourceTypeId: null,
+    leaveUnit: 'day', yearCycleOverride: null,
+    role: null, counting: 'working_days', perDateApproval: false,
+    allowNegativeBalance: false, maxNegativeBalance: null,
     allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false,
-    cancelNotify: false, sendToPayroll: false, rules: {},
+    cancelNotify: false, rules: {},
     ...over,
   };
 }
@@ -81,9 +80,8 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveType
   return withMessages(loc, (
     <LeaveTypeTabs
       type={data}
-      sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-      orgAssignmentOptions={{}}
-      balanceSourceOptions={[]}
+      sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+      checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
       openTab="identity"
       updateTypeAction={noop}
       setTypeRulesAction={noop}

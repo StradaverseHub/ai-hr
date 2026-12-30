@@ -15,6 +15,7 @@ import { LEAVE_HISTORY_TABS, applicationDateOutcomeRows, approvalProgress, appro
 import { LEAVE_LIST_STATUSES, OWN_LEAVE_LIST_PATH, ownLeaveDatesReversed, ownLeaveListHref, ownLeaveNarrowed, ownLeaveParams, ownLeaveView, type OwnLeaveFilter, type OwnLeaveSearch } from '@/lib/own-leave-list';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { requestRefOf } from '@/lib/leave-credit-history';
+import { leaveStepLevels } from '@/lib/leave-open-steps';
 import { Card, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
 import { CancelDatesDialog } from '@/components/leave/cancel-dates-dialog';
 import { EditLeaveDialog } from '@/components/leave/edit-leave-dialog';
@@ -204,9 +205,9 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
   const editReasons = shown.some(ownLeaveWithdrawable) ? (leaveReasons ?? (await listActiveLeaveReasons(session))) : [];
   const tApproval = await getTranslations('leaveApproval');
   const fmtInstant = (d: Date | null | undefined): string | null => (d ? formatDmyTime(d) : null);
-  const listNames = (names: string[]): string => {
+  const listNames = (names: string[], everyone = false): string => {
     try {
-      return new Intl.ListFormat(locale, { type: 'disjunction' }).format(names);
+      return new Intl.ListFormat(locale, { type: everyone ? 'conjunction' : 'disjunction' }).format(names);
     } catch {
       return names.join(' / ');
     }
@@ -271,6 +272,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
                 durations: lt.durations ?? null,
                 code: lt.code,
                 offer: editOffer(lt.id),
+                reasonRule: lt.reasonRule,
               })), locale)}
             current={{
               leaveTypeId: r.leaveTypeId,
@@ -316,7 +318,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
     const resubmitNote = refusal === 'apply_for_leave'
       ? t(facts!.emergencyPart ? 'resubmit.useApplyEmergency' : facts!.importedHistory ? 'resubmit.useApplyImported' : 'resubmit.useApplyPreviousEmployment')
       : refusal === 'partly_approved' || (isPartial && r.status === 'approved') ? t('resubmit.useApplyPartly') : null;
-    const firstWaiting = pendingCancellation?.levels.find((l) => l.status === 'pending')?.stepIndex ?? null;
+    const cancelLevels = leaveStepLevels(pendingCancellation?.levels ?? []), waitingAt = cancelLevels.findIndex((level) => level.some((step) => step.status === 'pending'));
     return {
       id: r.id,
       // An application brought in from another system keeps the reference it had there.
@@ -370,26 +372,26 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
                 }),
                 state: 'done' as const,
               },
-              ...(pendingCancellation.levels.length === 0
+              ...(cancelLevels.length === 0
                 ? [{ label: t('cancelProgress.waiting'), state: 'current' as const }]
-                : pendingCancellation.levels.map((l, i) => ({
+                : cancelLevels.map((level, i) => ({
                     label:
-                      l.status === 'approved'
-                        ? t('cancelProgress.levelApproved', { level: i + 1 })
-                        : l.stepIndex === firstWaiting
-                          ? t('cancelProgress.levelWaiting', { level: i + 1 })
+                      i === waitingAt
+                        ? t('cancelProgress.levelWaiting', { level: i + 1 })
+                        : level[0].status === 'approved'
+                          ? t('cancelProgress.levelApproved', { level: i + 1 })
                           : t('cancelProgress.levelUpcoming', { level: i + 1 }),
                     state:
-                      l.status === 'approved'
-                        ? ('done' as const)
-                        : l.stepIndex === firstWaiting
-                          ? ('current' as const)
+                      i === waitingAt
+                        ? ('current' as const)
+                        : level[0].status === 'approved'
+                          ? ('done' as const)
                           : ('upcoming' as const),
                   }))),
               { label: t('cancelProgress.cancelled'), state: 'upcoming' as const },
             ],
             dates: t('cancelProgress.dates', { dates: pendingCancellation.cancelDates.map((d) => formatDmy(d)).join(', ') }),
-            note: pendingCancellation.levels.length > 0 ? t('cancelProgress.sameChainNote') : null,
+            note: cancelLevels.length > 0 ? t('cancelProgress.sameChainNote') : null,
           }
         : null,
       // r302 (6c9802c9) — WHO it is waiting for and at which level ("Waiting for Marcus Manager · Level 2 of

@@ -9341,6 +9341,62 @@
       "breakpoints": true
     },
     {
+      "idx": 14290,
+      "version": "7",
+      "when": 1795495010890,
+      "tag": "10890_attendance_payroll_deduction",
+      "breakpoints": true
+    },
+    {
+      "idx": 14310,
+      "version": "7",
+      "when": 1795495010910,
+      "tag": "10910_leave_entitlement_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 14320,
+      "version": "7",
+      "when": 1795495010920,
+      "tag": "10920_leave_approval_levels_together",
+      "breakpoints": true
+    },
+    {
+      "idx": 14330,
+      "version": "7",
+      "when": 1795495010930,
+      "tag": "10930_leave_type_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 14340,
+      "version": "7",
+      "when": 1795495010940,
+      "tag": "10940_leave_earning_changed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 14350,
+      "version": "7",
+      "when": 1795495010950,
+      "tag": "10950_leave_minimum_decides_durations",
+      "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_work_email_generator",
+      "breakpoints": true
+    },
+    {
+      "idx": 14460,
+      "version": "7",
+      "when": 1795495011060,
+      "tag": "11060_leave_workflow_order",
+      "breakpoints": true
+    },
+    {
       "idx": 15410,
       "version": "7",
       "when": 1795495012010,

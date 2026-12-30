@@ -17,6 +17,7 @@ import {setLeaveApprovalPolicy} from '../packs/leave/service';
 import {adminCtx,closeAll,owner,resetDb,seedBase} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
+import {changedBy10950,minimumAfter10950} from './helpers/leave-minimum-10950';
 import {leaveCategoryFor} from '../lib/leave-category';
 beforeAll(async()=>{await resetDb();});afterAll(closeAll);
 
@@ -70,16 +71,21 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // 9600 (2e1666ba Part 3) appends three nullable Event / Lifetime Quota columns: present and null on every retained type.
   // 10030 (030d6d8d) appends the leave type category, placed by the one rule from the type's role and name: it must be
   // present and equal that rule, and placing it moves no rule version (checked below).
-  // 10170 (0a9934e0 stage 1) appends leave_type.min_days_per_application: present and null (no minimum) on every retained type.
+  // 10170 (0a9934e0 stage 1) appends leave_type.min_days_per_application, and 10950 (54667f1a) gives each type the minimum that
+  // stands for its durations: present and exactly that on every retained type, moving its rule version once (checked below).
   // 10370 (a32e894e Stages 2-3) appends the carry switch (its first leave year, who confirmed it and when) and the
   // unpaid-leave pay item: present and null on every retained type, so each keeps its own carry forward and payslip line.
   // 10670 (b3a88b4c) appends the Follow Replacement Credit switch: present and off on every retained type.
   // 10850 (c3d7050f) appends the full day for a half-day shift: present and off on every retained type.
   // 10820 (d5444f97) appends the three pay items for leave when an employee resigns: present and null on every retained type.
   // 10880 (ba72bef2) appends the leave type's own approval workflow: present and null (none chosen) on every retained type.
+  // 10910 (ea12f4c1) appends the Entitlement Type: present and Balance-Based on every retained type (none is unpaid with
+  // unpaid leave allowed, the only ones it marks).
+  // 10930 (df384f3d) appends reason_shown: present and true (the Reason field stays) on every retained type.
+  // 10940 (54667f1a) appends when HR last changed how the days arrive: present and null (no change recorded) on every one.
   const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
-  const MIN_DAYS_COLUMNS=['min_days_per_application'] as const;
   const APPROVAL_WORKFLOW_COLUMNS=['approval_template_id'] as const;
+  const EARNING_COLUMNS=['earning_changed_at'] as const;
   const TABLE_CARRY_COLUMNS=['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by'] as const;
   const RESIGNATION_COLUMNS=['encashment_pay_item_id','overtaken_pay_item_id','negative_pay_item_id'] as const;
   const withoutPendingYearCycle=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
@@ -87,24 +93,31 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(value.pending_year_cycle_job_id,'leave_type.pending_year_cycle_job_id').toBeNull();
    expect(Object.hasOwn(value,'ai_sensitive'),'leave_type.ai_sensitive added by the tail').toBe(true);
    expect(value.ai_sensitive,'leave_type.ai_sensitive derived from '+JSON.stringify(value.name)).toBe(legacyAiSensitive('leave_type',value));
-   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS]){
+   for(const column of [...EVENT_QUOTA_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS,...EARNING_COLUMNS]){
     expect(Object.hasOwn(value,column),'leave_type.'+column+' added by the tail').toBe(true);
     expect(value[column],'leave_type.'+column).toBeNull();
    }
+   expect(Object.hasOwn(value,'min_days_per_application'),'leave_type.min_days_per_application added by the tail').toBe(true);
+   expect(value.min_days_per_application,'leave_type.min_days_per_application from '+JSON.stringify(value.durations)).toBe(minimumAfter10950({...value,min_days_per_application:null}));
    expect(value.follow_replacement_credit,'leave_type.follow_replacement_credit added by the tail, off').toBe(false);
    expect(value.half_shift_full_deduction,'leave_type.half_shift_full_deduction added by the tail, off').toBe(false);
+   expect(value.entitlement_type,'leave_type.entitlement_type added by the tail, Balance-Based').toBe('balance');
+   expect(value.reason_shown,'leave_type.reason_shown added by the tail, shown').toBe(true);
    expect(Object.hasOwn(value,'category'),'leave_type.category added by the tail').toBe(true);
    expect(value.category,'leave_type.category placed from '+JSON.stringify([value.role,value.name])).toBe(leaveCategoryFor({role:value.role as string|null,name:value.name as string}));
-   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;delete original.half_shift_full_deduction;
-   for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS])delete original[column];
+   const original={...value};delete original.min_days_per_application;delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;delete original.half_shift_full_deduction;delete original.entitlement_type;delete original.reason_shown;
+   for(const column of [...EVENT_QUOTA_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS,...EARNING_COLUMNS])delete original[column];
    return {value:original};
   })});
   // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained
-  // template, and only then compared without it.
+  // template, and only then compared without it. 11060 (86f2a191) appends the place in the ordered list of workflows: this account
+  // has an active assignment, so it is not converted by the migration, and its template has no code, place, company or condition.
   const withoutTemplateCc=(out:Record<string,unknown>)=>({...out,leave_approval_template:(out.leave_approval_template as {value:Record<string,unknown>}[]).map(({value})=>{
    expect(Object.hasOwn(value,'cc'),'leave_approval_template.cc added by the tail').toBe(true);
    expect(value.cc,'leave_approval_template.cc').toEqual([]);
-   const original={...value};delete original.cc;return {value:original};
+   expect({code:value.code,priority:value.priority,all_companies:value.all_companies,eligibility:value.eligibility},'leave_approval_template columns of 11060')
+    .toEqual({code:null,priority:null,all_companies:false,eligibility:{}});
+   const original={...value};for(const column of ['cc','code','priority','all_companies','eligibility'])delete original[column];return {value:original};
   })});
   // 10020 (2e1666ba rev 4) gives a leave type with no cycle of its own (year_cycle_override NULL) the one cycle every
   // company of its tenant uses: c2c for calendar, a2a for anniversary; a tenant with mixed cycles or no company keeps NULL.
@@ -130,9 +143,10 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   const afterLedger=await target.db.execute<{hash:string;created_at:string}>(sql`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`);
   expect(afterLedger.slice(0,installed.length)).toEqual(beforeLedger);
   expect(afterLedger.slice(installed.length)).toEqual(tail.map(({tag,when})=>({hash:createHash('sha256').update(readFileSync(`db/migrations/${tag}.sql`)).digest('hex'),created_at:String(when)})));
-  // Versioned at 1 by the tail; a leave type 10020 backfilled moved once more, to 2 (its documented trigger effect).
+  // Versioned at 1 by the tail; a leave type 10020 backfilled moved once more, and one 10950 gave a minimum once more again
+  // (each its documented trigger effect).
   const typeVersions=Object.fromEntries(((await target.client.unsafe(`select id::text as id,rule_version from public.leave_type`)) as unknown as {id:string;rule_version:number}[]).map(row=>[row.id,row.rule_version]));
-  expect(typeVersions).toEqual(Object.fromEntries([...oldTypes.keys()].map(id=>[id,backfilled.has(id)?2:1])));
+  expect(typeVersions).toEqual(Object.fromEntries([...oldTypes.keys()].map(id=>[id,1+(backfilled.has(id)?1:0)+(changedBy10950(oldTypes.get(id)!)?1:0)])));
   for(const table of ['leave_approval_policy','leave_approval_template']){
    expect(await target.client.unsafe(`select distinct rule_version from public.${table}`)).toEqual([{rule_version:1}]);
   }

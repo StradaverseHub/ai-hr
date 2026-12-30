@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
 /**
  * One step of the bar. `summary` is what was chosen in it ("Annual Leave"), shown once the step is finished.
  *
- * ef42c78b — a step that is a PAGE OF ITS OWN carries its address in `href` (it is a link then, open whatever its state)
- * and one line about itself in `description`; the line under that says its state in words (Completed, Current, Upcoming,
- * Not completed). A step with neither is drawn exactly as before.
+ * ef42c78b — a step that is a PAGE OF ITS OWN carries its address in `href` (it is a link then, open whatever its state).
+ * 10581fd1 — steps with a `description` are drawn as boxes (`DescribedSteps` below). A step with neither is drawn exactly as
+ * before.
  */
 export type ProgressStep = { key: string; label: string; summary?: string | null; href?: string; description?: string };
 
@@ -26,11 +26,8 @@ export type ProgressStep = { key: string; label: string; summary?: string | null
  * a long label or summary is cut short, with the full words in its title. On a phone the columns carry only the number or the
  * tick, and one line below names the step HR is on.
  *
- * 565e61c4 — STEPS WITH A DESCRIPTION ARE READ IN FULL: their names, descriptions and states wrap instead of being cut. The
- * steps share three rows (name, description, state; a subgrid), each as tall as its longest text, so the states stand in one
- * line across the bar. The room of every name is that of its bold form, which only the current step shows, and the room of
- * every state is that of the longest one, so the bar is as tall on one step as on another and the page under it does not
- * move. Below `lg` the number stands over the name, which has the whole width of a narrow step to itself.
+ * Steps with a description are drawn by `DescribedSteps`, which shares nothing with the drawing below, so neither can change
+ * the other.
  */
 export function StepProgress({
   steps,
@@ -55,13 +52,12 @@ export function StepProgress({
 }) {
   const t = useTranslations('components.stepProgress');
   const at = steps.findIndex((s) => s.key === current);
-  const worded = steps.some((s) => s.description);
-  /** Every state a step with an address can say. */
-  const stateWords = [t('stateCurrent'), t('stateCompleted'), t('stateNotCompleted'), t('stateUpcoming')];
-  const threeRows = 'sm:row-span-3 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid';
+  if (steps.some((s) => s.description)) {
+    return <DescribedSteps steps={steps} current={current} finished={finished} ariaLabel={ariaLabel} className={className} />;
+  }
   return (
     <nav aria-label={ariaLabel} className={className} data-testid="step-progress">
-      <ol className={cn('grid', worded ? 'gap-x-2 lg:gap-x-4' : 'gap-2 sm:gap-4')} style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      <ol className="grid gap-2 sm:gap-4" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((step, i) => {
           const isCurrent = i === at;
           const done = !isCurrent && finished.includes(step.key);
@@ -73,7 +69,6 @@ export function StepProgress({
             : isCurrent ? t('current') : done ? step.summary || t('finished') : i === at + 1 ? t('next') : null;
           const look = cn(
             'relative block w-full border-t-4 pt-2 text-left text-sm transition-colors disabled:cursor-default',
-            worded && threeRows,
             state === 'finished' && 'border-emerald-700 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400',
             state === 'current' && 'border-foreground text-foreground',
             state === 'upcoming' && 'border-border text-muted-foreground',
@@ -86,44 +81,21 @@ export function StepProgress({
                   ? word
                   : isCurrent ? t('current') : done ? [t('finished'), step.summary].filter(Boolean).join(', ') : t('upcoming')}
               </span>
-              <span aria-hidden className={cn('flex min-w-0 gap-1.5', worded ? 'min-h-6 items-center sm:flex-col sm:items-start sm:gap-0 lg:flex-row lg:gap-1.5' : 'h-6 items-center')}>
-                <span className={cn('flex w-4 shrink-0 justify-center tabular-nums', worded && 'sm:h-5 sm:items-center', isCurrent && 'font-semibold')}>
+              <span aria-hidden className="flex min-w-0 gap-1.5 h-6 items-center">
+                <span className={cn('flex w-4 shrink-0 justify-center tabular-nums', isCurrent && 'font-semibold')}>
                   {done ? <Check className="size-4" /> : i + 1}
                 </span>
-                {worded ? (
-                  <span className="hidden w-full min-w-0 grid-cols-1 break-words *:col-start-1 *:row-start-1 sm:grid lg:w-auto lg:flex-1">
-                    <span className={cn('min-w-0', isCurrent && 'font-semibold')}>{step.label}</span>
-                    {/* Unseen: the room this name takes in bold. */}
-                    <span data-label={step.label} className="invisible min-w-0 font-semibold before:content-[attr(data-label)]" />
-                  </span>
-                ) : (
-                  <span title={step.label} className={cn('hidden truncate sm:block', isCurrent && 'font-semibold')}>
-                    {step.label}
-                  </span>
-                )}
+                <span title={step.label} className={cn('hidden truncate sm:block', isCurrent && 'font-semibold')}>
+                  {step.label}
+                </span>
               </span>
-              {worded ? (
-                <span aria-hidden className={cn('hidden break-words pb-0.5 text-xs sm:block', !isCurrent && 'text-muted-foreground')}>
-                  {step.description}
-                </span>
-              ) : null}
-              {worded ? (
-                <span aria-hidden className="hidden min-h-5 grid-cols-1 break-words text-xs *:col-start-1 *:row-start-1 sm:grid">
-                  <span className={cn('min-w-0', isCurrent && 'font-semibold')}>{note}</span>
-                  {/* Unseen: the room of the longest state. */}
-                  {stateWords.map((label) => (
-                    <span key={label} data-label={label} className="invisible min-w-0 font-semibold before:content-[attr(data-label)]" />
-                  ))}
-                </span>
-              ) : (
-                <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
-                  {note}
-                </span>
-              )}
+              <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
+                {note}
+              </span>
             </>
           );
           return (
-            <li key={step.key} data-step={step.key} data-state={state} className={worded ? threeRows : undefined}>
+            <li key={step.key} data-step={step.key} data-state={state}>
               {page ? (
                 // The step on screen is not a link to itself.
                 isCurrent ? (
@@ -151,6 +123,101 @@ export function StepProgress({
           {t('position', { step: at + 1, total: steps.length, label: steps[at].label })}
         </p>
       ) : null}
+    </nav>
+  );
+}
+
+/** The look of a step with a description, by its state: the box, and the circle with the number or the tick. */
+const DESCRIBED_LOOK = {
+  current: {
+    box: 'border-blue-700 bg-blue-50 text-blue-950 ring-1 ring-inset ring-blue-700 dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-50 dark:ring-blue-400',
+    circle: 'bg-blue-700 text-white dark:bg-blue-300 dark:text-blue-950',
+    note: 'text-blue-900 dark:text-blue-100',
+  },
+  finished: {
+    box: 'border-emerald-700/30 bg-emerald-50 text-foreground hover:border-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/35 dark:bg-emerald-500/10 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/20',
+    circle: 'bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950',
+    note: 'text-foreground/75',
+  },
+  upcoming: {
+    box: 'border-border bg-card text-foreground hover:border-muted-foreground hover:bg-accent',
+    circle: 'bg-muted text-foreground ring-1 ring-inset ring-border',
+    note: 'text-muted-foreground',
+  },
+} as const;
+
+/**
+ * 10581fd1 — THE STEPS OF A LEAVE TYPE (steps that carry a description): one row of boxes. The open step is blue, a completed
+ * one green with a tick, the rest grey with their number. The state is also a word, in what a screen reader says and in the
+ * box's title, so it never depends on colour. Every other step is a link, whatever its state.
+ *
+ * BY THE ROOM THE BAR HAS (not the window's: the left menu may be wide or narrow): each description under its name; with less
+ * room the names alone, and the open step's description on a line below; then the number over the name; and on a phone the
+ * number or tick alone, with the open step's name below. All the steps stay in the row.
+ *
+ * IT HOLDS STILL. Every name is equally bold, a border never changes its thickness (the open step's second pixel is drawn
+ * inside), and the line below keeps the room of the longest description, so the bar is as tall on one step as on another.
+ */
+function DescribedSteps({
+  steps,
+  current,
+  finished,
+  ariaLabel,
+  className,
+}: Pick<Parameters<typeof StepProgress>[0], 'steps' | 'current' | 'finished' | 'ariaLabel' | 'className'>) {
+  const t = useTranslations('components.stepProgress');
+  const at = steps.findIndex((s) => s.key === current);
+  return (
+    <nav aria-label={ariaLabel} className={cn('@container', className)} data-testid="step-progress">
+      <ol className="grid gap-1.5 @min-[60rem]:gap-2.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {steps.map((step, i) => {
+          const isCurrent = i === at;
+          const done = !isCurrent && finished.includes(step.key);
+          const state = isCurrent ? 'current' : done ? 'finished' : 'upcoming';
+          const word = isCurrent ? t('stateCurrent') : done ? t('stateCompleted') : at < 0 || i < at ? t('stateNotCompleted') : t('stateUpcoming');
+          const look = DESCRIBED_LOOK[state];
+          const box = cn(
+            'relative flex h-full min-h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border p-1.5 text-left transition-colors pointer-coarse:min-h-11',
+            'flex-col @md:items-start @md:justify-start @min-[38rem]:flex-row @min-[38rem]:items-center @min-[38rem]:gap-2 @min-[38rem]:px-2',
+            '@min-[60rem]:items-start @min-[60rem]:gap-2.5 @min-[60rem]:px-3 @min-[60rem]:py-2',
+            look.box,
+          );
+          const body: ReactNode = (
+            <>
+              <span className="sr-only">{step.label}: {word}</span>
+              <span aria-hidden className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums', look.circle)}>
+                {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+              </span>
+              <span aria-hidden className="hidden w-full min-w-0 @md:block @min-[38rem]:w-auto @min-[38rem]:flex-1">
+                <span className="block break-words text-xs font-semibold leading-4 @min-[60rem]:text-sm @min-[60rem]:leading-5">{step.label}</span>
+                <span className={cn('hidden break-words text-xs leading-4 @min-[60rem]:block', look.note)}>{step.description}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={step.key} data-step={step.key} data-state={state} className="min-w-0">
+              {/* The step on screen is not a link to itself. */}
+              {isCurrent || !step.href ? (
+                <span aria-current={isCurrent ? 'step' : undefined} title={word} className={box}>{body}</span>
+              ) : (
+                <Link href={step.href} title={word} className={box}>{body}</Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {at >= 0 ? (
+        <p aria-hidden className="mt-1.5 truncate text-sm font-semibold leading-5 @md:hidden">
+          {t('position', { step: at + 1, total: steps.length, label: steps[at].label })}
+        </p>
+      ) : null}
+      {/* The open step's description, in the room of the longest one (drawn unseen, never read out). */}
+      <p aria-hidden data-testid="step-progress-description" className="mt-1 grid grid-cols-1 text-xs leading-4 text-muted-foreground *:col-start-1 *:row-start-1 @min-[60rem]:hidden">
+        <span className="min-w-0">{at >= 0 ? steps[at].description : null}</span>
+        {steps.map((step) => (
+          <span key={step.key} data-label={step.description} className="invisible min-w-0 before:content-[attr(data-label)]" />
+        ))}
+      </p>
     </nav>
   );
 }

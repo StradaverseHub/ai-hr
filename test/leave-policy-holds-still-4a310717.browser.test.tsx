@@ -5,11 +5,13 @@
  *   · every control of the page is used once, in screen order (each list picked, each box ticked, each figure typed), and
  *     after each one every box, heading, field and button is where it was, to half a pixel;
  *   · opening a rule moves only what stands below it: not its own heading, the one beside it, nor anything above;
+ *   · 54667f1a: typing a minimum marks another row of the table under it, and only the mark moves: no row, column or word;
  *   · one Save: the same while it saves and once it has saved;
  *   · nothing runs over the edge of the screen.
  *
- * Two choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, and a custom rounding
- * table shows its rows. Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
+ * Three choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, a custom rounding
+ * table shows its rows, and the Reason setting shows what belongs to each of its answers (df384f3d, measured in
+ * test/leave-type-reasons-df384f3d.browser.test.tsx). Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -53,14 +55,16 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-00004a310717', name: 'Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c',
-            counting: 'calendar_days', durations: ['full_day'], rules: { accrualMethod: 'grant_on_hire_prorated' },
+            counting: 'calendar_days', offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' },
           })}
           sweep={{
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
             earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
+            refusal: null,
+            needsConfirming: false,
+            notInUse: false,
           }}
-          orgAssignmentOptions={{}}
-          balanceSourceOptions={[{ id: '0bbbbbbb-0000-4000-8000-00004a310717', name: 'Fictional Shared Leave' }]}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view={tab}
           updateTypeAction={noop}
           setTypeRulesAction={noop}
@@ -86,11 +90,11 @@ const isHeading = (what: string) => /^h[34] /.test(what);
 const nameOf = (el: Element) =>
   `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
 /** Every box, heading, field and button, from the top left corner of the page. The page is measured from its top: a field
- *  that takes the focus scrolls it, and the Save bar stands at the foot of the window wherever the page is. */
+ *  that takes the focus scrolls it, and on a phone the Save bar stays at the top of the window wherever the page is. */
 function places(main: HTMLElement): Place[] {
   window.scrollTo(0, 0);
   const from = main.getBoundingClientRect();
-  return [...main.querySelectorAll('section,details,summary,h3,h4,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
+  return [...main.querySelectorAll('section,details,summary,h3,h4,th,td,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
     const r = el.getBoundingClientRect();
     return { what: nameOf(el), at: [r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2) };
   });
@@ -108,7 +112,7 @@ const runsOver = (main: HTMLElement) =>
 
 /** Uses one control as HR would: another choice, the other state, a figure, some words. Returns false when it cannot be used. */
 async function use(el: Element): Promise<boolean> {
-  if (el.matches(':disabled') || el.closest('[aria-hidden="true"]')) return false;
+  if (el.matches(':disabled,[name="leaveReasonSetting"]') || el.closest('[aria-hidden="true"]')) return false;
   if (el instanceof HTMLSelectElement) {
     const next = [...el.options].find((o) => !o.disabled && o.value !== el.value && !(el.name === 'entitlementRoundingMethod' && o.value === 'custom'));
     if (!next) return false;
@@ -135,7 +139,7 @@ describe('Leave Policy and Application Rules hold still', () => {
 
     // Closed: opening a rule moves only what stands below it.
     const folds = [...main.querySelectorAll('details')];
-    expect(folds).toHaveLength(tab === 'application' ? 8 : 0);
+    expect(folds).toHaveLength(tab === 'application' ? 4 : 0);
     const headings = () => folds.map((fold) => {
       const r = fold.querySelector('summary')!.getBoundingClientRect();
       const top = main.getBoundingClientRect().top;
@@ -174,12 +178,25 @@ describe('Leave Policy and Application Rules hold still', () => {
         check(`${testId} → ${words?.slice(0, 30)}`);
       }
     }
+    // 54667f1a — every row of the table, and figures that are on none of them.
+    if (tab === 'application') {
+      const minimum = main.querySelector<HTMLInputElement>('input[name="minDaysPerApplication"]')!;
+      const rows: (string | undefined)[] = [];
+      for (const typed of ['1', '0.5', '0.3', '', '1.5', '']) {
+        act(() => { minimum.focus(); fireEvent.change(minimum, { target: { value: typed } }); minimum.blur(); });
+        await act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+        rows.push(main.querySelector<HTMLElement>('[data-minimum-row][aria-current="true"]')?.dataset.minimumRow);
+        check(`minimum ${typed === '' ? 'blank' : typed}`);
+      }
+      expect(rows).toEqual(['full', 'half', undefined, 'hours', 'full', 'hours']);
+    }
     // Everything else, in screen order. The list is read once: nothing is added or taken away by using it.
     let used = 0;
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 3);
+    // Leave Policy has three left beside its lists, since Balance Deduction Source is off the screen (54667f1a).
+    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 2);
     expect(jumps).toEqual([]);
 
     // One Save: while it saves, and once it has.

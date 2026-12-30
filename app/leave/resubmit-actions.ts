@@ -20,6 +20,7 @@ import type { ActionNavigation } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { halfDayEdgeFromForm } from '@/lib/leave-duration';
+import { offeredLeaveReasons } from '@/lib/leave-reason-choice';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import { LEAVE_DURATIONS, resubmissionDuration, resubmissionReason } from '@/lib/leave-resubmission';
 import { leaveSelfReturnUrl } from '@/lib/leave-return-context';
@@ -59,6 +60,7 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
       applyNotice: (type.customMessages as Record<string, string> | null)?.applyNotice ?? null,
       borrowsBalance: type.balanceSourceTypeId != null,
       eventQuota: type.eventQuota,
+      reasonRule: type.reasonRule,
     }));
     const type = form.typeState === 'offered' ? (offeredTypes.find((option) => option.id === original.leaveTypeId) ?? null) : null;
     const { durationType, halfDayEdge, durationLost, halfDayLost } = resubmissionDuration(original, type);
@@ -79,6 +81,11 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
     ]);
     const types = orderLeaveTypesByOffer(offeredTypes.map((option) => ({ ...option, offer: offers.get(option.id) ?? null })), locale);
     const reason = resubmissionReason(original, reasons);
+    // df384f3d — a reason still on the list, but not one this leave type offers: said too. The form keeps it in mind, for
+    // another leave type that does.
+    const offeredReasons = type?.reasonRule ? offeredLeaveReasons(type.reasonRule, reasons) : reasons;
+    const reasonNotOffered = reasons.length > 0 && reason.reason && !offeredReasons.some((r) => r.name === reason.reason) ? reason.reason : null;
+    const reasonToReplace = reason.lost ?? reasonNotOffered;
     const reference = requestRefOf(form.originalId);
     const refused = form.attachment?.refused;
     const splitTypes = form.types.filter((option) => option.splits).map((option) => option.name);
@@ -120,7 +127,7 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
             ? t('resubmit.durationNotOffered', { duration: t(`duration.${LEAVE_DURATIONS.find((d) => d === original.durationType) ?? 'full_day'}`) })
             : halfDayLost ? t('resubmit.halfDayNotOffered') : null,
           dates: form.dateRefusal ? t('resubmit.datesRefused', { reason: await localizeLeaveError(form.dateRefusal, type?.label) }) : null,
-          reason: reason.lost ? t('resubmit.reasonNotListed', { reason: reason.lost }) : null,
+          reason: reasonToReplace ? t('resubmit.reasonNotListed', { reason: reasonToReplace }) : null,
           document: refused ? t('resubmit.documentRefused', { fileName: form.attachment!.fileName, reason: await localizeLeaveError(refused, type?.label) }) : null,
         },
       },

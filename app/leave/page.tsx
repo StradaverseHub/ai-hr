@@ -39,11 +39,13 @@ import { waitingCreditDays } from './own-leave-offers';
 // 46afcc48 — the shared-group context lines interpolate day figures, and a day figure is printed one way
 // in this repo (4a1abc4a). Interpolating a raw Number would print "10" beside the card's "9.00".
 import { formatDays } from '@/lib/day-format';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { requestLeaveAction, previewLeaveApprovalFlowAction, previewLeaveDeductionAction, leaveApplySummaryAction } from './actions';
 
 /** 2e1666ba Part 3 — the Apply form's view of a type's Event / Lifetime Quota, or null for any other type. */
-function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
-  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null) return null;
+function eventQuotaOptionFor(type: { entitlementType?: string | null; yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
+  // ea12f4c1 — a No Balance type is given no days, so none per event: nothing is asked about the event.
+  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null || leaveTypeHasNoBalance(type)) return null;
   return {
     daysPerEvent: Number(type.eventDaysPerEvent),
     maxEvents: type.eventMaxEvents ?? null,
@@ -303,6 +305,8 @@ export default async function LeavePage({
     // c507f512 revision 5 — what stands beside the name: the days the submission will check, or what is said instead.
     // Absent when the figures could not be read; for a type whose available days HR hides it holds no figure.
     offer: offerOf(lt.id),
+    // df384f3d — what this type's Reason field asks, and which reasons it offers.
+    reasonRule: lt.reasonRule,
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
   // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is

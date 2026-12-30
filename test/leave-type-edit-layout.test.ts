@@ -108,14 +108,17 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
   });
 
   it('3ac01b97 — Save and Discard changes moved together into the tab\'s one save bar, out of this form', () => {
-    // The owner-approved plan: one Save per tab, in a bar at the bottom of the tab with "Discard changes" beside it.
+    // The owner-approved plan: one Save per tab, in one bar with "Discard Changes" beside it (above the tab since 10581fd1).
     // The identity form keeps no button of its own; the bar (tab-save.tsx) holds the pair, Discard then Save.
     expect(form).not.toContain("t('save')");
     expect(form).not.toContain("t('discardChanges')");
     expect(form).not.toContain('type="submit"');
     const bar = readFileSync(resolve(here, '../app/admin/leave-config/types/tab-save.tsx'), 'utf8');
-    const barStart = bar.indexOf('export function TabSaveBar()');
+    const barStart = bar.indexOf('function TopBar(');
     expect(barStart).toBeGreaterThan(-1);
+    // The tab's bar, and the one of the step whose tables save themselves, are both that one drawing.
+    expect(bar.match(/<TopBar\b/g)).toHaveLength(2);
+    expect(bar.indexOf('export function TabSaveBar(')).toBeGreaterThan(barStart);
     const discardIdx = bar.indexOf("{tLeave('discardChanges')}", barStart);
     const saveIdx = bar.indexOf("tLeave('save')", barStart);
     expect(discardIdx).toBeGreaterThan(barStart);

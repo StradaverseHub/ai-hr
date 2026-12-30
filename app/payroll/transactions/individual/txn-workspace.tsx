@@ -29,6 +29,7 @@ import {
   type TxnDailyRateBasis,
   type TxnScopeConfirm,
 } from './actions';
+import { AttendanceLineBadge, AttendanceLineDays, AttendanceLineNote } from './attendance-line';
 import { buildTxnGroups, type TxnPanel, type TxnPanelRow } from './existing-context';
 import {
   blankDayLine,
@@ -3003,6 +3004,7 @@ export function TxnWorkspace({
                         <td className="max-w-[16rem] truncate px-3 py-2 text-muted-foreground">
                           {r.componentName ?? '—'}
                           {r.submission && <div className="text-xs">{t('sourceValue.submission')} · <SubmissionLink of={r.submission} /></div>}
+                          {r.attendanceDeduction && <div className="mt-0.5"><AttendanceLineBadge /></div>}
                         </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                           {r.quantity != null ? `${Number(r.quantity)}${r.unit ? ` ${t(`unitLabel.${r.unit}` as never)}` : ''}` : '—'}
@@ -3014,7 +3016,7 @@ export function TxnWorkspace({
                           <div className="flex flex-wrap justify-end gap-1">
                             <RowAction label={t('view')} onClick={() => setExpandedId((id) => (id === r.id ? null : r.id))} />
                             <RowAction label={t('edit')} disabled={!r.editable || isPending} onClick={() => openFromRow(r, 'edit')} />
-                            <RowAction label={t('duplicate')} disabled={isPending} onClick={() => openFromRow(r, 'duplicate')} />
+                            <RowAction label={t('duplicate')} disabled={!!r.attendanceDeduction || isPending} onClick={() => openFromRow(r, 'duplicate')} />
                             <RowAction
                               label={t('delete')}
                               disabled={!r.editable || isPending}
@@ -3049,6 +3051,10 @@ export function TxnWorkspace({
             </div>
             )}
 
+            {listView === 'flat' && panel.rows.some((r) => r.attendanceDeduction) && (
+              <AttendanceLineNote className="border-t border-border px-4 py-2.5" />
+            )}
+
             {/* The pager belongs to the FLAT list. The grouped view is one line per month + pay item —
                 a handful of rows even for an employee with a year of daily overtime — and paging it
                 would split a month's groups across two pages for no benefit. */}
@@ -3078,7 +3084,7 @@ export function TxnWorkspace({
           the month, the pay item and its description, and — the point of the move — the REMARK typed on
           this transaction, which used to occupy the column the pay item's description now has. */}
       {viewRow && (
-        <TxnPrompt title={t('viewTxnTitle')} onClose={() => setExpandedId(null)} closeLabel={t('close')}>
+        <TxnPrompt wide={!!viewRow.attendanceDeduction} title={t('viewTxnTitle')} onClose={() => setExpandedId(null)} closeLabel={t('close')}>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs text-muted-foreground sm:grid-cols-4">
             <Detail label={t('monthLabel')} value={viewRow.payPeriod} />
             <Detail
@@ -3114,7 +3120,9 @@ export function TxnWorkspace({
               — genuinely frozen, in the app and by the 0011 triggers. A row on a processed run is still
               editable, and what the operator needs to know there is the price of editing it, not that
               they cannot. */}
-          {!viewRow.editable && (
+          {viewRow.attendanceDeduction && <AttendanceLineDays line={viewRow.attendanceDeduction} />}
+          {viewRow.attendanceDeduction && <AttendanceLineNote className="mt-3" />}
+          {!viewRow.editable && !viewRow.attendanceDeduction && (
             <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">{t('lockedHint')}</p>
           )}
           {/* 510f4bd1 — a THIRD statement, because `paidEditableHint` ("this has already been paid on a

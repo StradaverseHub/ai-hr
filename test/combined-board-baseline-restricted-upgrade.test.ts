@@ -24,6 +24,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {seedCatalogsAt} from '../scripts/seed-catalogs';
 import {closeAll,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
 import {assertApprovedUpgradeTail} from './helpers/approved-upgrade';
+import {changedBy10950,dropsBalanceRule10950,minimumAfter10950} from './helpers/leave-minimum-10950';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {PROJECT_INSTALLED_OWNERSHIP} from './helpers/installed-owner-projection';
 import {pgSqlState} from '../lib/db-error';
@@ -405,14 +406,22 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14270,version:'7',when:1795495010870,tag:'10870_leave_submission_approvers',breakpoints:true},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,version:'7',when:1795495010880,tag:'10880_leave_type_approval_workflow',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
- {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
- {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
- {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
- // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
- {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
+ // 28 Dec 2026 (board 9f9e4adb, 10890, PROVISIONAL) — Late In, Early Out and Absent payroll deductions from attendance: attendance_deduction_revision (dated, append only) and payroll_attendance_deduction_day (the dates behind a payroll line), one unique index on payroll_individual_txn (deferred on a large table), and the dates a leave decision reads. Nothing is switched on. Additive.
+ {idx:14290,version:'7',when:1795495010890,tag:'10890_attendance_payroll_deduction',breakpoints:true},
+ // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
+ {idx:14310,version:'7',when:1795495010910,tag:'10910_leave_entitlement_type',breakpoints:true},
+ // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
+ {idx:14320,version:'7',when:1795495010920,tag:'10920_leave_approval_levels_together',breakpoints:true},
+ // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant. No company key, no row changed.
+ {idx:14330,version:'7',when:1795495010930,tag:'10930_leave_type_reason',breakpoints:true},
+ // 29 Dec 2026 (board 54667f1a part 1, 10940, PROVISIONAL) — when HR last moved a leave type between days given up front and days earned over the year: leave_type.earning_changed_at (null allowed, no backfill). No row, policy, grant, function, trigger or index change.
+ {idx:14340,version:'7',when:1795495010940,tag:'10940_leave_earning_changed_at',breakpoints:true},
+ // 29 Dec 2026 (board 54667f1a, 10950, PROVISIONAL) — the minimum days per application decides the durations of a leave type: a value conversion of leave_type.min_days_per_application (1, 0.5 or none, from durations) and of an override rule that changed nothing. No table, column, key, policy, grant, function or trigger change.
+ {idx:14350,version:'7',when:1795495010950,tag:'10950_leave_minimum_decides_durations',breakpoints:true},
+ // 29 Dec 2026 (board 59c30760, 11050, PROVISIONAL) — Auto Email Address Generator: work_email_template and work_email_template_company (a template for all companies or for named ones, one active for each), work_email_setting (the switch, absent = off), app.work_email_shared_templates(uuid[]) for their rules, app.work_emails_taken(text[],uuid,uuid), which answers with taken addresses only, and two plain indexes on person and employee_draft (deferred on a large table). Nothing is switched on. Additive.
+ {idx:14450,version:'7',when:1795495011050,tag:'11050_work_email_generator',breakpoints:true},
+ // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
+ {idx:14460,version:'7',when:1795495011060,tag:'11060_leave_workflow_order',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -660,6 +669,14 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   expect(frozen.entries.filter(e=>e.tag==='0220_scheme_leave_combined_limit'||e.tag==='0240_employment_blacklist')).toEqual([
    {idx:220,version:'7',when:1781862219000,tag:'0220_scheme_leave_combined_limit',breakpoints:true},
    {idx:240,version:'7',when:1781862219000,tag:'0240_employment_blacklist',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12010, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:15410,version:'7',when:1795495012010,tag:'12010_onehr_yearend_release',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12020, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:15420,version:'7',when:1795495012020,tag:'12020_onehr_yearend_inputs',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12030, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:15430,version:'7',when:1795495012030,tag:'12030_onehr_yearend_repin_queue',breakpoints:true},
+ // 29 Dec 2026 (Performance Year-End, 12040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:15440,version:'7',when:1795495012040,tag:'12040_onehr_yearend_released_talent',breakpoints:true},
   ]);
   const expectedLedger=journal.entries.map(e=>({hash:sha(readFileSync(join(migrations,e.tag+'.sql'))),created_at:String(e.when)}));
   writeFileSync(join(migrations,'meta/_journal.json'),JSON.stringify({...journal,entries:frozen.entries}));
@@ -849,6 +866,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the cycle every company of its tenant uses, c2c for calendar and a2a for anniversary; a tenant with mixed cycles or
     // no company keeps NULL. The 0925/9500 trigger moves rule_version on each such row. Every original row is still
     // there, the expected cycle is derived here from the original company rows, and nothing else in any row changes.
+    // 10950 (54667f1a) is another: the minimum that stands for the row's durations, moving rule_version once more.
     if(table==='public.leave_type'){
      type TypeRow={id:string;tenant_id:string;year_cycle_override?:string|null;rule_version?:number};
      const cycles=new Map<string,Set<string>>();
@@ -857,7 +875,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
      const byId=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as TypeRow;return [value.id,value] as const;}));
      const before=byId(original.rows),after=byId(retained[table].rows);
      expect(before.size,table+' has one row per id').toBe(original.rows.length);expect(after.size,table+' keeps every leave type').toBe(before.size);
-     for(const [id,row]of before){const to=backfill(row);expect(after.get(id),table+' keeps '+id).toEqual(to===null?row:{...row,year_cycle_override:to,...('rule_version' in row?{rule_version:Number(row.rule_version)+1}:{})});}
+     for(const [id,row]of before){
+      const to=backfill(row);expect(dropsBalanceRule10950(row),table+' '+id+' has no rule 10950 drops').toBe(false);
+      const moves=(to===null?0:1)+(changedBy10950(row)?1:0);
+      expect(after.get(id),table+' keeps '+id).toEqual({...row,...(to===null?{}:{year_cycle_override:to}),...('min_days_per_application' in row?{min_days_per_application:minimumAfter10950(row)}:{}),...(moves>0&&'rule_version' in row?{rule_version:Number(row.rule_version)+moves}:{})});
+     }
      continue;
     }
     // 10800 (55958aa0) gives a new revision (and updated_at) to each customer whose active System or HR Administrators
@@ -918,6 +940,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.domain_event':row=>row.event_type==='access-configuration.api-builder-administrators-granted'?['id','occurred_at','hash']:[],
     'public.notification_event_processing':row=>apiBuilderEvents.has(String(row.event_id))?['event_id']:[],
     'public.access_configuration':()=>['revision','updated_at'],
+    // 11060 (86f2a191) starts the order of an account that has nothing to convert, stamped with the time it ran.
+    'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

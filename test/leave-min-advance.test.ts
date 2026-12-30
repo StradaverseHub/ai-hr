@@ -817,7 +817,7 @@ describe('the Day Type select lives INSIDE the advance-notice sub-form', () => {
     // 4a310717 — the box keeps its one sentence; the longer explanation opens beside its name. It is a sentence of its own
     // there, about THIS control, and it stands before the form (in the box's heading), not at another box.
     const heading = block.slice(0, block.indexOf('<TabCardForm'));
-    expect(heading).toContain("more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp')]}");
+    expect(heading).toContain("more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp')");
     expect(panel.match(/t\('minAdvanceDayTypeHelp'\)/g)).toHaveLength(1);
   });
 

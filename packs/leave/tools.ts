@@ -137,7 +137,7 @@ const balance=defineTool({
   // Still `never`: held as a record id (never sent as it is) so the agent runner can name the type by a per-run handle
   // (slice S7; core/agent-run/handles.ts declares the same path and kind).
   f('leaveTypeId','id','never','Record id of the leave type.',{handle:'leave_type'}),leaveTypeName('leaveType'),
-  f('annualLeave','boolean','full','Whether the type is annual leave: an entitlement earned through the year.'),
+  f('annualLeave','boolean','full','Whether the type is annual leave.'),
   f('canApplyFor','number','bands','Days that can still be applied for.'),f('pending','number','bands','Days waiting for approval.')]},
  refusals:[notAuthorised('subject_not_authorised')],
 });
@@ -428,6 +428,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
   +'the 0a9934e0 build (18 December 2026).',names:['assertMinDaysPerApplication']},
+ {reason:'The Employee filter of HR\'s Replacement Credit screen (board 939767d3): a search by name or Employee ID among the '
+  +'employees the administrator looks after, and the one an address names. It fills a field on that screen; the approved plan '
+  +'gives it no AI tool. Classified by the 939767d3 build (28 December 2026).',names:['creditEmployee','searchCreditEmployees']},
  {reason:'Pure Replacement Credit expiry rules (board 29246f3d stage 2): expiryAnchor picks the date a credit\'s expiry is '
   +'counted from out of dates and a policy its caller already holds, and grantEachOrRefuseExpired runs its caller\'s own grants '
   +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
@@ -474,26 +477,34 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
+ {reason:'The approver\'s own step in a level that asks everybody at once (board bf9cab9e), for the phone\'s task screen, which '
+  +'sends it back with the decision. It says which step number is the caller\'s and nothing else; no Leave tool needs it.',
+  names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
   names:['currentLeaveApproversSql','leaveStepApproversSql']},
  {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
   names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
+  +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
+  +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',
+  names:['leaveCalendar','leaveCalendarPeople','leaveCalendarScope']},
  {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
   +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
   names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
- {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '
+ {reason:'Leave Management\'s Leave History and Adjustment History tabs (boards a8ccc5ab and acb42d8f): the reads run inside the '
   +'Leave Inquiry snapshot the page already holds, for the one employee that snapshot admitted, so no tool call can run them on '
   +'their own; the pure helpers (the counting and reconciliation rules, the derived history status, the reference format) work over '
   +'values their caller already holds. countedDateWeightsForSpans is the leave owner\'s day-weight rule exposed read-only for '
   +'that read (schedule and holidays resolved once). A contract for any of them is the owner\'s decision, not the build\'s. '
-  +'Classified by the a8ccc5ab build (18 December 2026).',
+  +'Classified by the a8ccc5ab build (18 December 2026) and the acb42d8f build (29 December 2026: the years with leave, and the '
+  +'balance behind one open application).',
   names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
-   'leaveManagementAdjustmentsTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx','leaveManagementTakenTx','reconcileLeaveTaken',
-   'summariseLeaveTaken']},
+   'leaveManagementAdjustmentsTx','leaveManagementApplicationBalanceTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx',
+   'leaveManagementLeaveYearsTx','leaveManagementTakenTx','reconcileLeaveTaken','summariseLeaveTaken']},
  {reason:'The two reads behind Generate Entitlement\'s Recent Generation Records: a page of past runs (board ae9af453), and View '
   +'Results, one run\'s stored log with the not-granted employees only (board 9e2b2778 revision 2). Their siblings '
   +'(listLeaveGenerationRuns, leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s '
@@ -581,6 +592,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['pairsWithNextCycleStarted','startGenerationAccrual']},
  {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
   +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
+ {reason:'Pure rules of the "Offer Emergency Leave" box of Application Rules (board 54667f1a) over the leave types and the stored '
+  +'rules their caller already holds: which type is the Emergency Leave type, whether the box is ticked, and the rules after it is '
+  +'saved. They read nothing by themselves. Classified by the 54667f1a build (29 December 2026).',
+  names:['activeEmergencyTypeOf','offersEmergencyLeave','withEmergencyLeaveOffer']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

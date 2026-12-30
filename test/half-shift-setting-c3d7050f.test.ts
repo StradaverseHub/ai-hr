@@ -1,8 +1,8 @@
 /**
- * Board c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts", THE SETTING: who may save it, what a save of the Allowed
- * Durations card writes, its audit entry, and what the leave type's page reads for it. Real actions, driven with the posts the
- * card makes (app/admin/leave-config/types/leave-type-tabs.tsx); what it does to a deduction is in
- * test/half-shift-full-deduction-c3d7050f.test.ts.
+ * Board c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts", THE SETTING: who may save it, what a save of its card
+ * writes, its audit entry, and what the leave type's page reads for it. Real actions, driven with the posts of the page
+ * (app/admin/leave-config/types/leave-type-tabs.tsx; 54667f1a: a form of its own in Leave Duration Calculation, where it shared
+ * one with Allowed Durations, which is gone); what it does to a deduction is in test/half-shift-full-deduction-c3d7050f.test.ts.
  *
  *   · the box has a marker of its own (`halfShift=1`): a card that does not send it (the box greyed out, or a page opened
  *     before the box existed, which also names the tab `policy`) keeps the stored choice;
@@ -62,11 +62,11 @@ async function columnsOf(id: string) {
   const [row] = await owner.db.execute<{ j: Record<string, unknown> }>(sql`select to_jsonb(t) as j from public.leave_type t where t.id = ${id}::uuid`);
   return row.j;
 }
-/** What the Allowed Durations card posts: `box` undefined is a card whose box is greyed out, or an older page. */
-const card = (id: string, box?: boolean, durations: string[] = []): LeaveTypeTabCard => ({
+/** What the card posts, with the day types that count beside it: `box` undefined is a card whose box is greyed out. */
+const card = (id: string, box?: boolean, dayTypes: string[] = []): LeaveTypeTabCard => ({
   kind: 'type',
   entries: [
-    ['id', id], ['name', NAME], ['durations', '1'], ...durations.map((d): [string, string] => ['duration', d]),
+    ['id', id], ['name', NAME], ['dayTypeInclusion', '1'], ...dayTypes.map((d): [string, string] => [`dayType_${d}`, 'on']),
     ...(box === undefined ? [] : [['halfShift', '1'] as [string, string]]),
     ...(box ? [['halfShiftFullDeduction', 'on'] as [string, string]] : []),
   ],
@@ -88,30 +88,30 @@ describe('c3d7050f · saving the box', () => {
     const id = await newType();
     const start = await columnsOf(id);
     expect(start.half_shift_full_deduction, 'off by default').toBe(false);
-    expect(await save(id, card(id, true, ['half_day_am']))).toEqual({ ok: true, saved: 1 });
+    expect(await save(id, card(id, true, ['restDay']))).toEqual({ ok: true, saved: 1 });
     const ticked = await columnsOf(id);
     // rule_version counts every save of the type.
-    expect(ticked).toEqual({ ...start, half_shift_full_deduction: true, durations: ticked.durations, rule_version: ticked.rule_version });
-    expect(ticked.durations).toContain('half_day_am');
+    expect(ticked).toEqual({ ...start, half_shift_full_deduction: true, day_type_inclusion: ticked.day_type_inclusion, rule_version: ticked.rule_version });
+    expect(ticked.day_type_inclusion).toMatchObject({ restDay: true });
     expect(await latestEventPayload(b.tenantId, id, 'leave-type.updated')).toMatchObject({ before: { halfShiftFullDeduction: false }, after: { halfShiftFullDeduction: true } });
-    expect(await save(id, card(id, false, ['half_day_am']))).toEqual({ ok: true, saved: 1 });
+    expect(await save(id, card(id, false, ['restDay']))).toEqual({ ok: true, saved: 1 });
     expect((await columnsOf(id)).half_shift_full_deduction).toBe(false);
     expect(await latestEventPayload(b.tenantId, id, 'leave-type.updated')).toMatchObject({ before: { halfShiftFullDeduction: true }, after: { halfShiftFullDeduction: false } });
   });
 
   it.each(['application', 'policy'])('a card without the marker, sent as the tab %s, keeps the stored choice and says nothing about it', async (tab) => {
     const id = await newType({ halfShiftFullDeduction: true });
-    expect(await save(id, card(id, undefined, ['hourly']), tab)).toEqual({ ok: true, saved: 1 });
+    expect(await save(id, card(id, undefined, ['offDay']), tab)).toEqual({ ok: true, saved: 1 });
     const after = await columnsOf(id);
     expect(after.half_shift_full_deduction).toBe(true);
-    expect(after.durations).toContain('hourly');
+    expect(after.day_type_inclusion).toMatchObject({ offDay: true });
     expect(JSON.stringify(await latestEventPayload(b.tenantId, id, 'leave-type.updated'))).not.toContain('halfShiftFullDeduction');
   });
 
   it('a leave type that counts calendar days: saving its greyed-out card keeps what is stored', async () => {
     for (const stored of [true, false]) {
       const id = await newType({ counting: 'calendar_days', halfShiftFullDeduction: stored });
-      await save(id, card(id, undefined, ['half_day_pm']));
+      await save(id, card(id, undefined, ['restDay']));
       expect((await columnsOf(id)).half_shift_full_deduction).toBe(stored);
     }
   });

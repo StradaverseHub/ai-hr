@@ -30,6 +30,9 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
 import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
+import { leaveMinimumOf, leaveTypeAllowsDuration, meetsLeaveMinimum, type LeaveDurationSource } from '../lib/leave-durations';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { EARNED_METHODS, creditRunCovers, daysGivenBeforeEarning, earningNotInUse, earnsOverYear, isEarnedMethod, type GivenDays, type LeaveEarningRow } from '../lib/leave-earning';
 import {
   approversOf,
   FIXED_LEVEL_KINDS,
@@ -41,17 +44,22 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
-import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, superiorDepthOf } from '../lib/leave-approval-kinds';
+import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, isAskedTogether, placeApprovalSteps, superiorDepthOf, type ApprovalStepPlace } from '../lib/leave-approval-kinds';
 // bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
 import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
-import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
+import { LEAVE_WORKFLOW_ORDER_IN_USE } from './leave-approval-cutover';
+import { resolveLeaveRuleDecisionTx, subjectAsOf } from './leave-approval-rules';
+import { recordLeaveWorkflowUseTx, resolveLeaveWorkflowDecisionTx } from './leave-workflow-order';
 // ba72bef2 — the approval workflow a leave type chose for itself, asked before the assignments.
 import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-workflow';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
+import { leaveReasonSettingOf } from '../lib/leave-reason-choice';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
-import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
+import { inLeaveDecisionTurnTx, inStandInTurn, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
-import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, leaveStepApproversSql, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+// bf9cab9e — whose turn it is, and which of the open steps one decision closes: the application's one definition of both.
+import { leaveStepLevels, openLeaveSteps, stepsOfOneDecision, type LeaveStepState, type OpenStepApprover } from '../lib/leave-open-steps';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
 // derives from; a fixed-approver warning that used its own rule would disagree with the profile it points at.
 import { isEmploymentEnded } from './employment-status';
@@ -602,28 +610,24 @@ export class LeaveMinDaysPerApplicationError extends Error {
 }
 
 /** 0a9934e0 stage 1 — the pure minimum check shared by submission and edit. NULL ⇒ no minimum; Emergency Leave is
- *  exempt. Throws LeaveMinDaysPerApplicationError when the counted days fall short. */
+ *  exempt. Throws LeaveMinDaysPerApplicationError when the application falls short (lib/leave-durations.ts
+ *  `meetsLeaveMinimum`: 54667f1a, a full day on a half-day shift counts as 1 day against a minimum of 1 or less). */
 export function assertMinDaysPerApplication(
-  lt: {
+  lt: LeaveDurationSource & {
     name: string;
     role?: string | null;
     code?: string | null;
-    minDaysPerApplication?: string | number | null;
     customMessages?: Record<string, string> | null;
   },
-  days: number,
+  application: { days: number; duration: LeaveDurationType },
 ): void {
-  if (lt.minDaysPerApplication == null || leaveTypeIs(lt, 'emergency')) return;
-  const min = Number(lt.minDaysPerApplication);
-  if (!Number.isFinite(min) || min <= 0) return;
-  if (days < min) {
-    throw new LeaveMinDaysPerApplicationError({
-      leaveTypeName: lt.name,
-      minDays: min,
-      requestedDays: days,
-      customMessage: lt.customMessages?.minDaysPerApplication || undefined,
-    });
-  }
+  if (leaveTypeIs(lt, 'emergency') || meetsLeaveMinimum(lt, application)) return;
+  throw new LeaveMinDaysPerApplicationError({
+    leaveTypeName: lt.name,
+    minDays: leaveMinimumOf(lt.minDaysPerApplication)!,
+    requestedDays: application.days,
+    customMessage: lt.customMessages?.minDaysPerApplication || undefined,
+  });
 }
 
 // Application Limits (feedback c6ffa725, migration 0335): this leave TYPE sets a maximum number of days an
@@ -973,17 +977,6 @@ export class LeaveOverrideConsentRequiredError extends Error {
     this.minAdvanceDays = detail.minAdvanceDays;
     this.paidDays = detail.paidDays;
     this.unpaidDays = detail.unpaidDays;
-  }
-}
-
-/** Override Leave Application: a `convert_to_emergency` rule is enabled but the tenant has no Emergency
- *  Leave type to convert TO. Refusing loudly is the only safe answer — quietly falling back to the ordinary
- *  refusal would leave HR looking at a rule that is on and doing nothing, which is the config-trap this
- *  panel goes out of its way to avoid elsewhere (the hidden backdating / advance-notice fields for EL). */
-export class LeaveOverrideTargetMissingError extends Error {
-  constructor(targetCode: string) {
-    super(`This leave type's override rule converts to ${targetCode}, but no such leave type is configured.`);
-    this.name = 'LeaveOverrideTargetMissingError';
   }
 }
 
@@ -1532,14 +1525,23 @@ export class MarriageLeaveMaritalStatusWriteError extends Error {
 }
 
 
-// Supporting-document config: the applicant must supply a remark when the type sets employeeRemarkRequired.
+// Supporting-document config, df384f3d: the leave type's Reason is Required, and the application has neither a reason nor a
+// remark. Its name is older than the Reason setting; the leave tools' refusal code (remark_required) keeps it.
 export class LeaveRemarkRequiredError extends Error {
   readonly typeName?: string;
   constructor(typeName?: string) {
-    super(`An employee remark is required for ${typeName ?? 'this leave type'}.`);
+    super(`A reason or an employee remark is required for ${typeName ?? 'this leave type'}.`);
     this.name = 'LeaveRemarkRequiredError';
     this.typeName = typeName;
   }
+}
+
+/** df384f3d — a leave type whose Reason is Required (lib/leave-reason-choice.ts) holds a reason or a remark. The forms that
+ *  offer the list are held to a reason before this (resolveLeaveReasonForApplicationTx); this is the rule of every caller. */
+function assertLeaveReasonOrRemark(
+  type: { name: string; employeeRemarkRequired: boolean; reasonShown: boolean }, reason: string | null | undefined, remark: string | null,
+): void {
+  if (leaveReasonSettingOf(type) === 'required' && !remark && !reason?.trim()) throw new LeaveRemarkRequiredError(type.name);
 }
 
 // Supporting-document config: file type / size validation. Thrown at the /me action boundary BEFORE
@@ -2052,6 +2054,9 @@ async function readLeaveBalancePositionTx(tx:Tx,employmentId:string,leaveTypeId:
   return {balance:Number(row.balance),taken:Number(row.taken),pending:Number(row.pending)};
 }
 
+/** ea12f4c1 — what a No Balance type shows where a balance position is asked for. */
+const NO_BALANCE_POSITION = Object.freeze({ balance: 0, taken: 0, pending: 0 });
+
 /** The submission and edit guard uses the same source ledger and reservations as the Apply form.
  * An edit excludes its own pending request so only the new amount is tested. */
 export async function availableLeaveBalance(
@@ -2219,10 +2224,10 @@ export async function leaveTypeApplySummary(
     // Balance Deduction Source (cdf9ca48): report the balance the employee will actually spend. A borrowing
     // type has no ledger of its own, so reading its own would show a flat 0.0 Available directly above a real
     // day count — the same "0.0 / 0.0 / 0.0" nonsense the panel already suppresses for Emergency Leave.
-    const {balance,taken,pending}=await readLeaveBalancePositionTx(tx,p.employmentId,p.leaveTypeId);
     const [lt] = await tx
       .select({
         essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+        entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type, so no further read for them).
         yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
@@ -2230,7 +2235,10 @@ export async function leaveTypeApplySummary(
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
-    const eventConfig = eventQuotaConfig(lt);
+    // ea12f4c1 — a No Balance type keeps none: no ledger is read, and days left from an earlier setting are not shown.
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const {balance,taken,pending}=noBalance?NO_BALANCE_POSITION:await readLeaveBalancePositionTx(tx,p.employmentId,p.leaveTypeId);
+    const eventConfig = noBalance ? null : eventQuotaConfig(lt);
     const eventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
     const eventQuota = eventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate }, eventConfig)
@@ -2298,6 +2306,7 @@ export async function leaveTypeApplySummaries(
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
     const typeColumns = {
       id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+      entitlementType: leaveType.entitlementType,
       // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type).
       yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
       eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
@@ -2308,8 +2317,10 @@ export async function leaveTypeApplySummaries(
       : await typeQuery;
     const typeById = new Map(typeRows.map((r) => [r.id, r]));
     const sourceOf = new Map(ids.map((id) => [id, typeById.get(id)?.src ?? id]));
-    const sources = [...new Set(sourceOf.values())];
-    const [balanceRows, takenRows, borrowerRows] = own
+    // ea12f4c1 — a No Balance type names no ledger, as in the single read: its figures are 0 and none is read for it.
+    const measuredIds = ids.filter((id) => !leaveTypeHasNoBalance(typeById.get(id)));
+    const sources = [...new Set(measuredIds.map((id) => sourceOf.get(id)!))];
+    const [balanceRows, takenRows, borrowerRows] = sources.length === 0 ? ([[], [], []] as const) : own
       ? ([own.ledgerBalanceBySourceType(sources), own.ledgerTakenBySourceType(sources),
           own.typeRows<{ id: string; src: (typeof leaveType.$inferSelect)['balanceSourceTypeId'] }>({ id: leaveType.id, src: leaveType.balanceSourceTypeId },
             (type) => type.balanceSourceTypeId !== null && sources.includes(type.balanceSourceTypeId))] as const)
@@ -2343,7 +2354,7 @@ export async function leaveTypeApplySummaries(
         pairType.push(t);
       }
     }
-    const pendingRows = own ? own.pendingBySource(pairSrc, pairType) : (await tx.execute(
+    const pendingRows = pairSrc.length === 0 ? [] : own ? own.pendingBySource(pairSrc, pairType) : (await tx.execute(
       sql`select m.src::text as src, coalesce(sum(${leaveRequest.days} - coalesce(${leaveRequest.unpaidDays}, 0)), 0) as pending
           from unnest(${`{${pairSrc.join(',')}}`}::uuid[], ${`{${pairType.join(',')}}`}::uuid[]) as m(src, type_id)
           join ${leaveRequest} on ${leaveRequest.leaveTypeId} = m.type_id
@@ -2356,14 +2367,16 @@ export async function leaveTypeApplySummaries(
     let expiring: Promise<number> | null = null;
     // 2e1666ba Part 3 — an Event / Lifetime Quota type reads the quota a NEW event would have, as the Apply form does
     // before a date is entered: one more statement, and only when one of the asked types is on the event cycle.
-    const eventConfigs = new Map(ids.flatMap((id) => { const c = eventQuotaConfig(typeById.get(id)); return c ? [[id, c] as const] : []; }));
+    const eventConfigs = new Map(measuredIds.flatMap((id) => { const c = eventQuotaConfig(typeById.get(id)); return c ? [[id, c] as const] : []; }));
     const eventUses = await readEventQuotaUsesTx(tx, employmentId, [...eventConfigs.keys()]);
     const out = new Map<string, LeaveTypeApplySummary>();
     for (const id of ids) {
       const sourceTypeId = sourceOf.get(id)!;
-      const balance = balanceBy.get(sourceTypeId) ?? 0;
-      const pending = pendingBy.get(sourceTypeId) ?? 0;
       const lt = typeById.get(id);
+      const position = leaveTypeHasNoBalance(lt) ? NO_BALANCE_POSITION : {
+        balance: balanceBy.get(sourceTypeId) ?? 0, taken: Number(takenBy.get(sourceTypeId) ?? 0), pending: pendingBy.get(sourceTypeId) ?? 0,
+      };
+      const { balance, pending } = position;
       const eventConfig = eventConfigs.get(id);
       const eventQuota = eventConfig ? eventQuotaStatus(eventConfig, eventUses.get(id) ?? [], null) : undefined;
       const expiringSoon =
@@ -2372,7 +2385,7 @@ export async function leaveTypeApplySummaries(
           : null;
       out.set(id, {
         pending: round2(pending),
-        taken: round2(Number(takenBy.get(sourceTypeId) ?? 0)),
+        taken: round2(position.taken),
         balance: round2(balance),
         available: round2(balance - pending),
         expiringSoon,
@@ -3324,13 +3337,13 @@ function edgeAwareSpanDays(
 
 /**
  * b19e17cd — may this application carry `halfDayEdge`? Thrown before any day is counted, by submission and edit:
- * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs Second Half ticked
- * on the type, 'last' (morning off) needs First Half and 'both' needs the two; Maternity Leave (a run of whole
- * statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
+ * the edge needs a full-day application over more than one date; 'first' (afternoon off) needs a leave type that allows
+ * Second Half, 'last' (morning off) First Half and 'both' the two (lib/leave-durations.ts); Maternity Leave (a run of
+ * whole statutory days) and the Emergency Leave decomposition (requestEmergencyLeave refuses it itself) never take one.
  * Then D2: each edge date must be a day the type counts, else LeaveHalfDayEdgeNotWorkingDayError with every one that is not.
  */
 function assertLeaveHalfDayEdgeAllowed(
-  lt: { durations?: unknown; role?: string | null; code?: string | null } | null | undefined,
+  lt: (LeaveDurationSource & { role?: string | null; code?: string | null }) | null | undefined,
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
   durationType: LeaveDurationType,
 ): void {
@@ -3339,8 +3352,7 @@ function assertLeaveHalfDayEdgeAllowed(
     throw new LeaveDurationNotAllowedError();
   }
   if (leaveTypeIs(lt, 'maternity')) throw new LeaveDurationNotAllowedError();
-  const allow = (lt?.durations as string[] | null) ?? [];
-  if (!leaveHalfDayEdgeDays(p).every((half) => allow.includes(half.slot))) throw new LeaveDurationNotAllowedError();
+  if (!leaveHalfDayEdgeDays(p).every((half) => leaveTypeAllowsDuration(lt, half.slot))) throw new LeaveDurationNotAllowedError();
 }
 function assertLeaveHalfDayEdgeCounted(
   p: { startDate: string; endDate: string; halfDayEdge: LeaveHalfDayEdge | null },
@@ -3707,7 +3719,9 @@ const leaveTypeRequestColumns = {
   allowedMimeTypes: leaveType.allowedMimeTypes,
   maxDocBytes: leaveType.maxDocBytes,
   mandatoryAfterDays: leaveType.mandatoryAfterDays,
+  // df384f3d — the pair behind the Reason setting (lib/leave-reason-choice.ts): Required, Optional or Not shown.
   employeeRemarkRequired: leaveType.employeeRemarkRequired,
+  reasonShown: leaveType.reasonShown,
   durations: leaveType.durations,
   perDateApproval: leaveType.perDateApproval,
   backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -3729,7 +3743,8 @@ const leaveTypeRequestColumns = {
   allowNegativeBalance: leaveType.allowNegativeBalance,
   maxConsecutiveDays: leaveType.maxConsecutiveDays,
   maxConsecutiveUnit: leaveType.maxConsecutiveUnit,
-  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known.
+  // 0a9934e0 stage 1 — Minimum days per application (NULL ⇒ no minimum), checked once `days` is known. 54667f1a: it also
+  // decides which durations the type allows, with `durations` above (lib/leave-durations.ts).
   minDaysPerApplication: leaveType.minDaysPerApplication,
   maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
   maxDaysPeriod: leaveType.maxDaysPeriod,
@@ -3744,6 +3759,8 @@ const leaveTypeRequestColumns = {
   // Both are read here and used together below — see the balance guard.
   balanceSourceTypeId: leaveType.balanceSourceTypeId,
   allowUnpaidLeave: leaveType.allowUnpaidLeave,
+  // ea12f4c1 — No Balance: no balance is asked and every day charged is unpaid (leaveTypeHasNoBalance).
+  entitlementType: leaveType.entitlementType,
   // Override Leave Application (56910869): what HR has configured to happen when one of the rules above is
   // not met. NULL / empty ⇒ nothing at all changes — the refusals below stand exactly as they do today.
   overrideRules: leaveType.overrideRules,
@@ -3879,7 +3896,8 @@ function noticeConversionRule(lt: { code: string; role?: string | null; override
 }
 
 /**
- * The leave type such a rule converts an application into, or undefined when there is none.
+ * The leave type such a rule converts an application into, or undefined when it is not active (`noticeOfferTx` below then
+ * makes no offer).
  *
  * 65f466e2 — THE TARGET IS CONFIGURATION, NOT A CODE THE SOFTWARE ASSUMES. This used to look up `code = 'EMERGENCY'`
  * unconditionally. Production's Emergency Leave type is coded `EL`, so the query returned nothing and every employee who
@@ -3903,6 +3921,24 @@ async function noticeConversionTargetTx(tx: Tx, rule: { targetLeaveTypeId?: stri
 }
 
 /**
+ * 54667f1a — WHAT AN APPLICATION WITH TOO LITTLE NOTICE IS OFFERED: the leave type it may be sent as (HR's tick box
+ * "Offer Emergency Leave when the notice is too short"), or null when nothing is offered and the ordinary refusal stands.
+ * The one answer for submission, the form's preview, the approvers shown beforehand and an application opened again.
+ *
+ * WHEN THE EMERGENCY LEAVE TYPE IS MADE INACTIVE the stored rule stays and offers nothing: the employee reads that the
+ * notice is too short, as on a leave type without the box, and never that a setting they cannot change is wrong. It offers
+ * again once that leave type is active. An offer the employee had on screen when it was made inactive ends the same way.
+ */
+async function noticeOfferTx(
+  tx: Tx,
+  lt: { code: string; role?: string | null; overrideRules: unknown } | undefined,
+  leaveTypeId: string,
+): Promise<LeaveTypeRequestRow | null> {
+  const rule = noticeConversionRule(lt, leaveTypeId);
+  return rule ? ((await noticeConversionTargetTx(tx, rule)) ?? null) : null;
+}
+
+/**
  * c507f512 — why a leave starting on this date would be refused today for WHEN it starts: too long ago, too little
  * notice, or a leave year after this one; null when none of them applies. The refusals requestLeave throws, from the
  * same helpers and in its order, for a form that opens on dates chosen some time ago. Advisory: requestLeave decides.
@@ -3922,8 +3958,7 @@ export async function leaveStartDateRefusalTx(
   const minAdvance = lt.minAdvanceDays ?? null;
   const dayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
   const { given } = await resolveNoticeGivenTx(tx, { ...p, minAdvance, dayType });
-  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt.overrideRules), 'advance_notice_not_met');
-  if (minAdvance != null && given < minAdvance && rule?.action !== 'convert_to_emergency')
+  if (minAdvance != null && given < minAdvance && !(await noticeOfferTx(tx, lt, lt.id)))
     return new LeaveAdvanceNoticeRequiredError(minAdvance, lt.name, undefined, dayType);
   const year = Number(p.startDate.slice(0, 4));
   return year > Number(p.today.slice(0, 4)) ? new LeaveYearNotOpenError(year) : null;
@@ -3969,14 +4004,14 @@ export async function requestLeave(
     endDate: string;
     reason?: string;
     /** f03e1456 — a reason picked from Leave Settings > Leave Reasons. When given it wins over `reason`: it must be an
-     *  active reason of the tenant at submit, and its current name is recorded (resolveLeaveReasonForApplicationTx). */
+     *  active reason the leave type offers at submit, and its current name is recorded (resolveLeaveReasonForApplicationTx). */
     leaveReasonId?: string;
     /** f03e1456 — the caller's form offers the list, so typed `reason` text is refused while the tenant has an active
      *  reason. The web forms set it; the mobile app, importers and the assistant do not. */
     listedReasonOnly?: boolean;
     document?: { fileName: string; mimeType: string; content: Buffer }; // atomic native attachment
     hasDocument?: boolean; // 2A-2: asserts a supporting document accompanies this request
-    employeeRemark?: string; // doc-config: required when the type sets employeeRemarkRequired
+    employeeRemark?: string; // df384f3d: optional; it meets a Required reason only for callers without the list
     durationType?: LeaveDurationType; // ADR-0048: defaults to 'full_day'
     /** b19e17cd — a half day on the first date ('first', afternoon off), the last date ('last', morning off) or
      *  'both' of a multi-day full-day application. Absent/null ⇒ today's behaviour. */
@@ -4111,16 +4146,6 @@ export async function requestLeave(
       throw new LeaveDependencyUnavailable();
     }
 
-    // f03e1456 — the reason this application records, decided once, above both Emergency-Leave paths so every row
-    // the submission writes carries it. A listed reason is read here (active, this tenant) and recorded by its
-    // current name; typed text is recorded as given. Idempotent, so a retry with exclusive access re-resolves alike.
-    {
-      const decided = await resolveLeaveReasonForApplicationTx(tx, {
-        leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
-      });
-      p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
-    }
-
     // Day count depends on the leave type: working-days (excl weekends + holidays) vs calendar.
     const [lt0] = await tx
       .select(leaveTypeRequestColumns)
@@ -4147,6 +4172,17 @@ export async function requestLeave(
     // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
     // never ask about this one again.
     if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
+    // f03e1456, df384f3d — the reason this application records, decided once, above both Emergency-Leave paths so every
+    // row the submission writes carries it, and by the Reason setting of the leave type the employee CHOSE: an application
+    // rule that converts it below, or the Emergency Leave split, keeps the reason that was given. A listed reason is read
+    // here (active, offered by this type) and recorded by its current name; typed text is recorded as given. Idempotent, so
+    // a retry with exclusive access re-resolves alike.
+    {
+      const decided = await resolveLeaveReasonForApplicationTx(tx, {
+        leaveType: lt, leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
+      });
+      p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
+    }
     let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
     // c507f512 — a kept attachment is judged by today's file rules, as a new one is.
@@ -4267,21 +4303,16 @@ export async function requestLeave(
       //
       // THIS IS 65f466e2, SHIPPED AS A RULE RATHER THAN A BRANCH. Absent a rule — which is every leave type
       // until HR enables one — nothing below this block runs and the refusal is byte-identical to today's.
-      // An enabled `block` rule also lands on that same refusal, deliberately: HR having decided to refuse
-      // and nobody having decided yet must produce the same answer for the employee, and differ only in
-      // what the configuration screen can say about it.
-      const rule = noticeConversionRule(lt, p.leaveTypeId);
-      if (rule) {
+      // An enabled `block` rule also lands on that same refusal, and so does a rule whose Emergency Leave type is not
+      // active (54667f1a, noticeOfferTx).
+      const target = await noticeOfferTx(tx, lt, p.leaveTypeId);
+      if (target) {
         // ROUTE THROUGH THE EXISTING ENGINE. The target type is read with the SAME column shape, so every
         // rule the ordinary path applies is applied to the converted application too — including, crucially,
         // Emergency Leave's own BALANCE DEDUCTION SOURCE. That is the point of 65f466e2 and the reason the
         // conversion must not invent a second path: Emergency is a CATEGORY, not an entitlement, so a
         // converted application still deducts from whatever source HR pointed Emergency Leave at (Annual),
         // exactly as a directly-filed Emergency application does.
-        const target = await noticeConversionTargetTx(tx, rule);
-        // Still a real state, and still loud: the chosen type can be archived after the rule was written.
-        // The message names what was CHOSEN, so HR can see which configuration to repair.
-        if (!target) throw new LeaveOverrideTargetMissingError(rule.targetLeaveTypeId ?? EMERGENCY_LEAVE_CODE);
         // b3a88b4c — a rule may convert into Replacement Leave: nobody reaches it here who could not apply for it directly.
         await followingReplacementLeaveAllowedTx(tx, ctx, target, p.employmentId, p.today ?? todayInKualaLumpur());
         // 7daac043: the notice actually given, in the unit the rule was judged in — the same figure the gate
@@ -4378,16 +4409,16 @@ export async function requestLeave(
       ({ hours, fromTime, toTime } = hourlyLeaveWindow(p));
     }
 
-    // ADR-0048: a non-full-day duration must be enabled on the leave type's allow-list, and confined to a
-    // single day. (full_day is always allowed and keeps the original range path unchanged.)
+    // ADR-0048: a non-full-day duration must be one the leave type allows (54667f1a: its minimum days per application
+    // decides, lib/leave-durations.ts), and confined to a single day. (full_day is always allowed and keeps the original
+    // range path unchanged.)
     if (durationType !== 'full_day') {
-      const allow = (lt?.durations as string[] | null) ?? [];
-      if (!allow.includes(durationType)) throw new LeaveDurationNotAllowedError();
+      if (!leaveTypeAllowsDuration(lt, durationType)) throw new LeaveDurationNotAllowedError();
       if (p.startDate !== p.endDate) {
         throw new Error('Half-day and hourly leave must be a single day (start and end dates must match)');
       }
     }
-    // b19e17cd — a half day on the first or last date: allowed by the type's First/Second Half ticks, on a
+    // b19e17cd — a half day on the first or last date: allowed where the type allows that half, on a
     // multi-day full-day application only (the Emergency decomposition refused it before reaching here).
     const halfDayEdge: LeaveHalfDayEdge | null = p.halfDayEdge ?? null;
     assertLeaveHalfDayEdgeAllowed(lt, { startDate: p.startDate, endDate: p.endDate, halfDayEdge }, durationType);
@@ -4492,7 +4523,7 @@ export async function requestLeave(
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
     // 0a9934e0 stage 1 — Minimum days per application, on the days this application charges (Emergency exempt).
-    if (lt) assertMinDaysPerApplication(lt, days);
+    if (lt) assertMinDaysPerApplication(lt, { days, duration: durationType });
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit-time balance guard. When the leave type
     // has allow_negative_balance=false (the default), reject an application whose days exceed the employee's
@@ -4511,11 +4542,15 @@ export async function requestLeave(
     // Math.max(0, available) rather than `available` itself so an already-negative balance (permitted earlier
     // under allow_negative_balance) makes the whole request unpaid rather than manufacturing extra paid days.
     let unpaidDays = 0;
+    // ea12f4c1 — NO BALANCE. The type gives no days, so there is nothing to measure the application against: every day it
+    // charges is unpaid leave, and no ledger, event quota, balance rule or consent question is read for it. Its other
+    // rules (length, yearly limit, shared group, documents, approval) all run below as for any type.
+    const noBalance = leaveTypeHasNoBalance(lt);
     // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA. A type on the 'event' cycle has no ledger grant to measure: its
     // availability is the quota left for THIS event date (eventQuotaStatus), and that figure stands in for the
     // ledger figure in every branch below, so an Override rule or Allow Unpaid Leave splits against the quota
     // exactly as they split against a balance. With neither configured the quota refuses here, naming the rule.
-    const eventConfig = eventQuotaConfig(lt);
+    const eventConfig = noBalance ? null : eventQuotaConfig(lt);
     const eventQuota = eventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt?.name ?? 'This leave', p.eventDate) }, eventConfig)
       : null;
@@ -4532,11 +4567,13 @@ export async function requestLeave(
     // days), so there is exactly one splitter and the preview and the outcome cannot drift. What the rule
     // adds is (a) it works without `allow_unpaid_leave` being on, because HR configured the exception here
     // instead, and (b) it requires the employee's explicit confirmation first.
-    const balanceRule = resolveLeaveOverrideRule(
+    const balanceRule = noBalance ? null : resolveLeaveOverrideRule(
       normalizeLeaveOverrideRules(lt?.overrideRules),
       'insufficient_balance',
     );
-    if (balanceRule) {
+    if (noBalance) {
+      unpaidDays = days;
+    } else if (balanceRule) {
       const available = await submitAvailable();
       const shortfall = round2(Math.max(0, days - Math.max(0, available)));
       if (shortfall > 0) {
@@ -4635,11 +4672,11 @@ export async function requestLeave(
       }
     }
 
-    // Doc-config: mandatory employee remark.
+    // Doc-config, df384f3d — Reason is Required. A form that has the list was asked for a reason above. The callers that do
+    // not (the mobile app, the assistant, the leave tools) meet it with a typed reason or a remark, as before. So does an
+    // application that a rule above converted to a Required type: its form asked what the chosen type asks.
     const employeeRemark = normalizeLeaveEmployeeRemark(p.employeeRemark);
-    if (lt?.employeeRemarkRequired && !employeeRemark) {
-      throw new LeaveRemarkRequiredError(lt.name);
-    }
+    if (lt) assertLeaveReasonOrRemark(lt, p.reason, employeeRemark);
     // The bounded action promises the exact human text shown at review. Keep the canonical
     // normalization policy; refuse instead of silently saving a different remark from that review.
     if (reviewedOwnLeave && employeeRemark !== (p.employeeRemark ?? null)) {
@@ -5013,6 +5050,8 @@ export async function previewLeaveDeduction(
         // application will not touch.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // ea12f4c1 — No Balance, exactly as the submission reads it.
+        entitlementType: leaveType.entitlementType,
         // Override Leave Application (56910869): the configured exceptions + the notice rule trigger 1 fires
         // on + the name the pop-out says. Read here so the preview evaluates the SAME rules the submission
         // will, rather than the form guessing from what it happens to know.
@@ -5036,13 +5075,16 @@ export async function previewLeaveDeduction(
     // condition requestLeave branches on, so the preview never promises a split the submission will not make.
     const isEmergencySplit = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
     // 2e1666ba Part 3 — an event-cycle type has no ledger grant; the quota left for the event is its balance.
-    const previewEventConfig = eventQuotaConfig(lt);
+    // ea12f4c1 — a No Balance type is measured against nothing: its figures are 0 and every day below is unpaid.
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const previewEventConfig = noBalance ? null : eventQuotaConfig(lt);
     const previewEventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
     const eventQuota = previewEventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
       : undefined;
-    const previewAvailable = (): Promise<number> => eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
-    const balanceAvailable = eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
+    const previewAvailable = (): Promise<number> => noBalance ? Promise.resolve(0)
+      : eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+    const balanceAvailable = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
 
     let days = 0;
     let hasHalfScheduleDate = false;
@@ -5107,8 +5149,8 @@ export async function previewLeaveDeduction(
     // (ledger minus everything already reserved), not the raw ledger balance above, because a pending
     // application the employee already filed is a day they no longer have. Only computed for an opted-in
     // type, so no extra query on any other type.
-    const unpaidDays =
-      lt?.allowUnpaidLeave === true
+    const unpaidDays = noBalance ? days
+      : lt?.allowUnpaidLeave === true
         ? round2(Math.max(0, days - Math.max(0, await previewAvailable())))
         : 0;
 
@@ -5126,9 +5168,8 @@ export async function previewLeaveDeduction(
     if (lt) {
       const rules = normalizeLeaveOverrideRules(lt.overrideRules);
       const today = p.today ?? todayInKualaLumpur();
-      const advance = resolveLeaveOverrideRule(rules, 'advance_notice_not_met');
       const noticeMin = lt.minAdvanceDays ?? null;
-      if (advance && !isAdmin(ctx) && !leaveTypeIs(lt, 'emergency') && noticeMin != null) {
+      if (noticeMin != null && !isAdmin(ctx) && noticeConversionRule(lt, p.leaveTypeId)) {
         // 7daac043 — the SAME unit-aware measurement requestLeave makes, from the SAME two sources, behind
         // the SAME guards: no extra query on the calendar reading (every type until an administrator
         // changes one), and none for a backdated start whose notice window is empty either way. `hols` /
@@ -5145,17 +5186,14 @@ export async function previewLeaveDeduction(
           noticeHolidays = await resolveHolidaySet(tx, p.employmentId, today, p.startDate);
         }
         const noticeGiven = noticeDaysGiven(today, p.startDate, noticeDayType, noticeRoster, noticeHolidays, noticeRotation);
-        if (noticeGiven < noticeMin) {
-          let toTypeName: string | null = null;
-          if (advance.action === 'convert_to_emergency') {
-            toTypeName = (await noticeConversionTargetTx(tx, advance))?.name ?? null;
-          }
+        const target = noticeGiven < noticeMin ? await noticeOfferTx(tx, lt, p.leaveTypeId) : null;
+        if (target) {
           overrides.push({
-            toTypeName,
+            toTypeName: target.name,
             trigger: 'advance_notice_not_met',
-            action: advance.action,
-            consentToken: leaveOverrideConsentToken('advance_notice_not_met', advance.action),
-            needsConsent: leaveOverrideNeedsConsent(advance.action),
+            action: 'convert_to_emergency',
+            consentToken: leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency'),
+            needsConsent: leaveOverrideNeedsConsent('convert_to_emergency'),
             fromTypeName: lt.name ?? null,
             daysInAdvance: noticeGiven,
             minAdvanceDays: noticeMin,
@@ -5163,7 +5201,7 @@ export async function previewLeaveDeduction(
           });
         }
       }
-      const balanceRule = resolveLeaveOverrideRule(rules, 'insufficient_balance');
+      const balanceRule = noBalance ? null : resolveLeaveOverrideRule(rules, 'insufficient_balance');
       if (balanceRule) {
         const available = await previewAvailable();
         const shortfall = round2(Math.max(0, days - Math.max(0, available)));
@@ -5571,8 +5609,8 @@ async function requestEmergencyLeave(
  * flag and the assigned template could disagree and the flag always won. The flag is gone (the column
  * survives, unread — no migration); the resolved chain decides, exactly as the assignment screen implies.
  *
- * Returns the chain as resolved (the workflow the leave type chose, ba72bef2; else `resolveApprovalChain` — most-specific
- * matching active rule, else the tenant-default template, else the built-in direct_manager → hr_admin fallback) TOGETHER with the
+ * Returns the chain as resolved (the workflow the leave type chose, ba72bef2; else the first workflow of the ordered list that covers
+ * the requester, 86f2a191; else the built-in direct_manager → hr_admin fallback) TOGETHER with the
  * requester's scoping attributes, so the one resolution serves both callers (the per-date-approval gate in
  * requestLeave and generateApprovalSteps below) and the two can never disagree about a request's shape.
  * Null only when the employment row is not visible.
@@ -5580,7 +5618,14 @@ async function requestEmergencyLeave(
 async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTypeId: string, days: number) {
   const subject = await readApprovalSubjectTx(tx, employmentId, leaveTypeId);
   if (!subject) return null;
-  const { companyId, gradeGroupId, ownWorkflow, ...attr } = subject;
+  const { companyId, gradeGroupId, ownWorkflow, orderInUse, hiredOn, terminatedOn, ...attr } = subject;
+  const employee = { companyId, gradeGroupId, ...attr, days };
+
+  // 86f2a191 — THE WORKFLOWS AS ONE LIST. The first one, from the top, that covers the employee, after the leave type's own choice
+  // (core/leave-workflow-order.ts). In an account that is not converted to the list yet, the lookups below decide as they did.
+  const listed = orderInUse
+    ? await resolveLeaveWorkflowDecisionTx(tx, { employmentId, employee, own: ownWorkflow, asOf: subjectAsOf(todayInKualaLumpur(), hiredOn, terminatedOn) })
+    : null;
 
   // ba72bef2 — THE LEAVE TYPE'S OWN WORKFLOW COMES FIRST, for an employee it covers. It was read with the requester above, so a
   // leave type without a choice costs no statement and falls through to exactly the lookup below. Everything that needs a
@@ -5597,18 +5642,20 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   // priority rules decide (tab 5): first rule that fits, then the organisation default, then the built-in chain.
   // Before that, `resolveLeaveRuleDecisionTx` answers null and leave_approval_policy routes exactly as before.
   const decision =
-    leaveTypeWorkflowDecision(ownWorkflow, { companyId, gradeGroupId, ...attr, days }) ??
+    listed?.decision ??
+    leaveTypeWorkflowDecision(ownWorkflow, employee) ??
     (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
     (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
   // fda51b37 — `chain` is the steps the request runs: a sequential level counts once per step it compiles to, so the
   // per-date gate never treats a one-level template that needs two decisions as a single-approver request.
-  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr };
+  return { companyId, chain: expandApprovalChain(decision.resolvedLevels).map((l) => l.kind), decision, attr, firstUseOf: listed?.firstUseOf ?? null };
 }
 
 /** The requester's company and current assignment, read together (d2736b4c: shared with the template
  *  preview, which resolves a draft chain for an employee without matching any rule). The optional grade
  *  group is unique per tenant and grade, so it does not multiply the requester's assignment rows.
- *  ba72bef2 — with the workflow the leave type chose, in the same statement; the preview of a draft has no leave type. */
+ *  ba72bef2 — with the workflow the leave type chose, in the same statement; the preview of a draft has no leave type.
+ *  86f2a191 — and with whether the workflows are one ordered list in this account. */
 async function readApprovalSubjectTx(tx: Tx, employmentId: string, leaveTypeId: string | null = null) {
   const [subject] = await tx
     .select({
@@ -5620,6 +5667,9 @@ async function readApprovalSubjectTx(tx: Tx, employmentId: string, leaveTypeId: 
       employmentType: assignment.employmentType,
       businessUnitId: department.businessUnitId,
       ownWorkflow: leaveTypeWorkflowSql(leaveTypeId),
+      orderInUse: LEAVE_WORKFLOW_ORDER_IN_USE,
+      hiredOn: employment.hiredOn,
+      terminatedOn: employment.terminatedOn,
     })
     .from(employment)
     .innerJoin(company, eq(company.id, employment.companyId))
@@ -5914,14 +5964,17 @@ export function applyChainDropRules(
  *
  * fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for Everyone
  * Needs to Approve, one approver) that resolves to nobody and keeps the others.
+ *
+ * bf9cab9e — `places[i]` is the level step i belongs to, and whether that level asks all its people at once.
  */
 async function resolveChainStepsTx(
   tx: Tx,
   employmentId: string,
   resolved: NonNullable<Awaited<ReturnType<typeof resolveRequestApprovalChain>>>,
-): Promise<{ levels: ResolvedChainLevel[]; facts: ChainResolutionFacts }> {
-  const facts = await resolveChainFacts(tx, employmentId, resolved.attr, resolved.decision.resolvedLevels);
-  return { levels: applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts), facts };
+): Promise<{ levels: ResolvedChainLevel[]; places: ApprovalStepPlace[]; facts: ChainResolutionFacts }> {
+  const { resolvedLevels } = resolved.decision;
+  const facts = await resolveChainFacts(tx, employmentId, resolved.attr, resolvedLevels);
+  return { levels: applyChainDropRules(expandApprovalChain(resolvedLevels), facts), places: placeApprovalSteps(resolvedLevels), facts };
 }
 
 /** r293 — what the Approval Workflow builder's PREVIEW shows: the chain a real employee's request would
@@ -5929,8 +5982,8 @@ async function resolveChainStepsTx(
 export type ApprovalChainPreview = {
   /** Every level of the RESOLVED template chain, in order, kept or dropped. */
   levels: ResolvedChainLevel[];
-  /** Where the chain came from: the leave type's own workflow, a scoped rule, the org-wide default template, or the built-in
-   *  fallback. */
+  /** Where the chain came from: the leave type's own workflow, a workflow of the ordered list, a scoped rule, the org-wide default
+   *  template, or the built-in fallback. */
   source: ApprovalDecisionSource;
   /** The winning rule's id when `source === 'rule'`. */
   ruleId: string | null;
@@ -6044,7 +6097,7 @@ async function previewApprovalTemplateTx(
           ...l,
           approvers: approversOf(level).map(previewed),
           mode: level.mode ?? 'any_one',
-          sequential: !!level.sequentialSources,
+          sequential: !!level.sequentialSources && !isAskedTogether(level),
           sources: approvalSourcesOf(level).map((source) => source.map(previewed)),
           steps: applyChainDropRules(expandLevelToSteps(level), facts).filter((step) => step.kept).length,
         };
@@ -6093,7 +6146,7 @@ export type LeaveSubmissionFlow = { state: 'dates_needed' } | { state: 'flow'; p
  *
  * It decides nothing of its own. The subject is authorised as requestLeave authorises it; the leave type an application is
  * filed as, and the parts Emergency Leave is split into, come from the functions the submission calls
- * (noticeConversionRule, noticeConversionTargetTx, planEmergencyLeavePartsTx); the levels come from
+ * (noticeOfferTx, planEmergencyLeavePartsTx); the levels come from
  * resolveRequestApprovalChain, requiresApprovalSteps and resolveChainStepsTx, which write the steps. Nothing is stored: the
  * submission works it all out again, and an administrator may have changed a workflow in between.
  *
@@ -6127,34 +6180,39 @@ export async function leaveSubmissionApprovalFlow(
     if (applications === null) return null;
     if (!applications.length) return { state: 'dates_needed' };
 
-    const planned: { application: SubmissionApplication; levels: SubmissionLevel[]; skipped: string[] }[] = [];
+    const planned: { application: SubmissionApplication; levels: SubmissionStep[][]; skipped: string[] }[] = [];
     for (const application of applications) { // one, or the two or three of a split Emergency Leave
       const resolved = await resolveRequestApprovalChain(tx, employmentId, application.leaveTypeId, application.days);
       if (!resolved) return null;
-      const { levels, facts } = await resolveChainStepsTx(tx, employmentId, resolved);
+      const { levels, places, facts } = await resolveChainStepsTx(tx, employmentId, resolved);
       // The gate prepareApprovalSteps applies, before the drop rule.
-      const written = requiresApprovalSteps(resolved.decision.resolvedLevels) ? levels.filter((level) => level.kept) : [];
+      const written = requiresApprovalSteps(resolved.decision.resolvedLevels)
+        ? levels.flatMap((level, i) => (level.kept ? [{ level, stepIndex: i, status: 'pending', ...places[i] }] : [])) : [];
       planned.push({
         application,
         levels: written.length
-          ? written.map((level) => approversOf(level as ApprovalLevel)
+          // bf9cab9e — the steps of a level that asks everybody at once are one level on the form.
+          ? leaveStepLevels(written).map((steps) => steps.map(({ level }) => approversOf(level as ApprovalLevel)
               .filter((approver) => approverResolves(approver, facts) === null)
-              .map((approver) => ({ kind: approver.kind, person: approverPerson(approver, facts) })))
+              .map((approver) => ({ kind: approver.kind, person: approverPerson(approver, facts) }))))
           // An application without steps is decided by the employee's superior or by HR (core/approvals.ts assertCanDecide).
           // Where nobody is recorded as the superior, HR decides it.
-          : [[facts.manager ? { kind: 'direct_manager', person: facts.manager } : { kind: 'hr_admin', person: null }]],
+          : [[[facts.manager ? { kind: 'direct_manager', person: facts.manager } : { kind: 'hr_admin', person: null }]]],
         skipped: [...new Set(levels.filter((level) => !level.kept)
           .flatMap((level) => approversOf(level as ApprovalLevel).map((approver) => approver.kind as string)))],
       });
     }
 
     const people = await leaveSubmissionApproversTx(tx, employmentId,
-      planned.flatMap((part) => part.levels.flatMap((level) => level.flatMap((approver) => approver.person ?? []))));
+      planned.flatMap((part) => part.levels.flat(2).flatMap((approver) => approver.person ?? [])));
     const parts = planned.map(({ application, levels, skipped }): LeaveSubmissionFlowPart => ({
       leaveTypeName: application.name,
       leaveTypeI18n: application.i18n,
       days: application.days,
-      levels: levels.map((level) => ({ approvers: shownApprovers(level, people) })),
+      levels: levels.map((steps) => {
+        const approvers = shownApprovers(steps, people);
+        return steps.length > 1 && approvers.length > 1 ? { approvers, everyone: true } : { approvers };
+      }),
       skipped,
     }));
     // The applications of one Emergency Leave usually have the same approvers, and are then shown once.
@@ -6163,8 +6221,8 @@ export async function leaveSubmissionApprovalFlow(
   }, { readOnlySnapshot: true });
 }
 
-/** The approvers of one level who exist for this employee, each with the employment it is (null: a role). */
-type SubmissionLevel = { kind: ApprovalApprover['kind']; person: string | null }[];
+/** The approvers of one step who exist for this employee, each with the employment it is (null: a role). */
+type SubmissionStep = { kind: ApprovalApprover['kind']; person: string | null }[];
 type SubmissionApplication = { leaveTypeId: string; name: string; i18n: Record<string, { name: string }> | null; days: number };
 
 /**
@@ -6186,14 +6244,13 @@ async function submissionApplicationsTx(
   let filedAs = lt;
   let splits = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
   // Too little notice, where HR's rule files the application as another leave type (requestLeave, trigger 1).
-  const rule = !splits && span && !isAdmin(ctx) && lt.minAdvanceDays != null ? noticeConversionRule(lt, lt.id) : null;
-  if (rule && span) {
-    const minAdvance = lt.minAdvanceDays!;
+  const minAdvance = !splits && !isAdmin(ctx) && noticeConversionRule(lt, lt.id) ? lt.minAdvanceDays : null;
+  if (minAdvance != null && span) {
     const { given } = await resolveNoticeGivenTx(tx, {
       employmentId, startDate: span.startDate, today, minAdvance, dayType: resolveAdvanceNoticeDayType(lt.minAdvanceDayType),
     });
     if (given < minAdvance) {
-      const target = await noticeConversionTargetTx(tx, rule);
+      const target = await noticeOfferTx(tx, lt, lt.id);
       if (!target) return null;
       filedAs = target;
       splits = target.balanceSourceTypeId == null;
@@ -6245,18 +6302,22 @@ async function leaveSubmissionApproversTx(tx: Tx, employmentId: string, ids: str
 }
 
 /** What the form shows for one level: each person or role once. Somebody who cannot act is left out while another approver
- *  of the level can; when nobody else can, the level says that its approver is not available. */
-function shownApprovers(level: SubmissionLevel, people: ReadonlyMap<string, SubmissionApprover>): LeaveFlowApprover[] {
+ *  of their step can; when nobody else can, the level says that its approver is not available. A level has one step, or,
+ *  where everybody in it is asked at once, one step for each of them. */
+function shownApprovers(steps: readonly SubmissionStep[], people: ReadonlyMap<string, SubmissionApprover>): LeaveFlowApprover[] {
   const shown = new Map<string, LeaveFlowApprover>();
-  for (const approver of level) {
-    if (approver.person === null) {
-      shown.set(approver.kind, { type: 'role', role: approver.kind as LeaveFlowRole });
-      continue;
+  for (const step of steps) {
+    let somebody = false;
+    for (const approver of step) {
+      const found = approver.person === null ? null : people.get(approver.person);
+      if (approver.person === null) shown.set(approver.kind, { type: 'role', role: approver.kind as LeaveFlowRole });
+      else if (found?.full_name) shown.set(approver.person, { type: 'person', name: found.full_name, employeeCode: found.employee_code, position: found.position_title });
+      else continue;
+      somebody = true;
     }
-    const found = people.get(approver.person);
-    if (found?.full_name) shown.set(approver.person, { type: 'person', name: found.full_name, employeeCode: found.employee_code, position: found.position_title });
+    if (!somebody) shown.set('unavailable', { type: 'unavailable' });
   }
-  return shown.size ? [...shown.values()] : [{ type: 'unavailable' }];
+  return [...shown.values()];
 }
 
 /** Generate the approval chain for a new request whose resolved chain is multi-step (r79 0322 — the
@@ -6280,6 +6341,8 @@ async function prepareApprovalSteps(
     ? await resolveRequestApprovalChain(tx, employmentId, leaveTypeId, days)
     : preResolved;
   if (!resolved) return { steps: [], cc: [] };
+  // 86f2a191 — a workflow that has decided an application is archived when HR no longer wants it, never deleted.
+  if (resolved.firstUseOf) await recordLeaveWorkflowUseTx(tx, { tenantId, workflowId: resolved.firstUseOf });
   // d2736b4c — the CC people come from the SAME resolution as the steps, so they cannot disagree.
   const cc = await resolveRequestCcTx(tx, employmentId, resolved.decision);
   // The gate. Branching on the chain BEFORE the drop rules below is deliberate: a two-step template whose
@@ -6287,15 +6350,20 @@ async function prepareApprovalSteps(
   // chain that is one level BY CONFIGURATION collapses to the single-approver path.
   if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return { steps: [], cc };
 
-  const kept = (await resolveChainStepsTx(tx, employmentId, resolved)).levels.filter((l) => l.kept);
+  const { levels, places } = await resolveChainStepsTx(tx, employmentId, resolved);
+  const kept = levels.flatMap((level, i) => (level.kept ? [{ level, place: places[i] }] : []));
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
   // this is the single writer it is enforced in.
-  return { cc, steps: kept.map((level, stepIndex) => ({
+  return { cc, steps: kept.map(({ level, place }, stepIndex) => ({
     tenantId,
     leaveRequestId,
     subjectEmploymentId: employmentId,
     stepIndex,
+    // bf9cab9e — the level the step belongs to, and whether that level asks all its people at once. Snapshotted here like
+    // the approver, so a later change of the workflow does not touch a request that already waits.
+    levelIndex: place.levelIndex,
+    openTogether: place.openTogether,
     approverKind: level.kind,
     approverEmploymentId: level.employmentId,
     // r293 phase 4 — NULL, not [], when the level has one approver: "no alternates" and "an empty list
@@ -6511,12 +6579,101 @@ async function assertCanDecideLeaveStep(
       await assertCanDecideAsApprover(tx, ctx, subjectEmploymentId, approver.kind, label, approver.employmentId, taskType, standing);
       return;
     } catch (e) {
-      const normalized=e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e;
-      if(!isLeaveDecisionRefusal(normalized))throw e;
+      if(!isLeaveStepRefusal(e,label))throw e;
       refusals.push(e);
     }
   }
   throw refusals[0];
+}
+
+/** Whether a step's gate refused this caller, whichever record (`label`) it was asked about; any other error is a fault. */
+function isLeaveStepRefusal(e: unknown, label: string): boolean {
+  return isLeaveDecisionRefusal(e instanceof Error && e.constructor===Error ? new Error(e.message.replaceAll(label,'leave request')) : e);
+}
+
+/**
+ * bf9cab9e — THE OPEN STEPS THIS CALLER'S DECISION CLOSES, in order: the first is the step it is recorded under. Refuses
+ * with the gate's own words when none of the open steps is theirs to decide. Empty when no step is pending.
+ *
+ * One open step: that step, through the same gate as before and without another read. A level that asks everybody at once:
+ * every open step is put to the gate, and of those the caller may decide, `stepsOfOneDecision` (lib/leave-open-steps.ts)
+ * takes one person's. The decision, the reviewed decision of the assistant, the waiting lists and the native approver's
+ * card all ask here, so what a person is shown is what their decision closes.
+ */
+async function chooseOpenLeaveStepsTx<S extends ChainStepRow>(tx: Tx, ctx: SessionContext, p: {
+  of: 'application' | 'cancellation'; requestId: string; steps: readonly S[]; subjectEmploymentId: string; label: string;
+  taskType: LeaveDecisionTaskType;
+  /** The caller's standing for this employee, when a list has read it already for all its rows. */
+  known?: AdminStanding;
+}): Promise<S[]> {
+  const open = openLeaveSteps(p.steps);
+  const may = (step: S, known?: AdminStanding) => assertCanDecideLeaveStep(tx, ctx, p.subjectEmploymentId, step.approverKind, p.label,
+    step.approverEmploymentId, step.approverAlternates, p.taskType, known);
+  if (open.length < 2) {
+    for (const step of open) await may(step, p.known);
+    return open;
+  }
+  const standing = p.known ?? await adminStandingTx(tx, ctx, p.subjectEmploymentId);
+  const allowed: S[] = [];
+  let refused: unknown;
+  for (const step of open) {
+    try {
+      await may(step, standing);
+      allowed.push(step);
+    } catch (e) {
+      if (!isLeaveStepRefusal(e, p.label)) throw e;
+      refused ??= e;
+    }
+  }
+  if (!allowed.length) throw refused;
+  const approvers = await tx.execute<OpenStepApprover>(sql`select a.step_index as "stepIndex",a.kind,coalesce(e.person_id,a.approver_employment_id) as who
+    from (${leaveStepApproversSql({ of: p.of, requests: sql`lr.id=${p.requestId}::uuid`, roles: true })}) a left join employment e on e.id=a.approver_employment_id
+    order by a.step_index,a.ord,a.approver_employment_id`);
+  return stepsOfOneDecision({ allowed, approvers: [...approvers], me: ctx.personId ?? null, standIn: inStandInTurn(tx), administers: standing.admin });
+}
+
+/** Whether a pending request waits for the caller, for a list that only asks yes or no: through one of its open steps, or,
+ *  when it has no steps, through assertCanDecide. A refusal is a no; any other error is a fault and is thrown. */
+async function waitsForCallerTx(tx: Tx, ctx: SessionContext, open: readonly ChainStepRow[],
+  p: { employmentId: string; label: string; taskType: LeaveDecisionTaskType; standing: AdminStanding }): Promise<boolean> {
+  const { employmentId, label, taskType, standing } = p;
+  for (const step of open.length ? open : [null]) {
+    try {
+      if (step) await assertCanDecideLeaveStep(tx, ctx, employmentId, step.approverKind, label, step.approverEmploymentId, step.approverAlternates, taskType, standing);
+      else await assertCanDecide(tx, ctx, employmentId, label, scopeOf(taskType), standing);
+      return true;
+    } catch (e) {
+      if (!isLeaveStepRefusal(e, label)) throw e;
+    }
+  }
+  return false;
+}
+
+/**
+ * bf9cab9e — the step this caller's decision would be recorded under, for a level that asks everybody at once: what the
+ * phone sends back as the step its approver was shown. Null when none of the open steps is theirs to decide, when no step
+ * is pending, and for a request they cannot see. A read: it changes nothing, and the decision works it out again.
+ */
+export function callerOpenLeaveStep(ctx: SessionContext, p: { of: 'application' | 'cancellation'; requestId: string }): Promise<number | null> {
+  return withTenant(ctx, async (tx) => {
+    const cancelling = p.of === 'cancellation';
+    const [request] = cancelling
+      ? await tx.select({ employmentId: leaveCancellationRequest.employmentId, status: leaveCancellationRequest.status }).from(leaveCancellationRequest).where(eq(leaveCancellationRequest.id, p.requestId))
+      : await tx.select({ employmentId: leaveRequest.employmentId, status: leaveRequest.status }).from(leaveRequest).where(eq(leaveRequest.id, p.requestId));
+    if (request?.status !== 'pending') return null;
+    const steps: ChainStepRow[] = cancelling
+      ? await tx.select().from(leaveCancellationStep).where(eq(leaveCancellationStep.cancellationRequestId, p.requestId))
+      : await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, p.requestId));
+    const label = cancelling ? 'leave cancellation' : 'leave request';
+    try {
+      const [own] = await chooseOpenLeaveStepsTx(tx, ctx, { ...p, steps, subjectEmploymentId: request.employmentId, label,
+        taskType: cancelling ? 'leave.cancellation' : 'leave.application' });
+      return own?.stepIndex ?? null;
+    } catch (e) {
+      if (isLeaveStepRefusal(e, label)) return null;
+      throw e;
+    }
+  });
 }
 
 /** d2736b4c — who may decide a per-date request. Per-date rows exist only for one-level chains. A plain
@@ -6728,10 +6885,8 @@ async function finalizeLeaveApproval(
   /** 60c7dca0 — how the final decision was taken; absent on the per-date path (unlabelled). */
   acting?: LeaveActing,
 ) {
-  // Unpaid-leave payroll-impact: fetch the type's code + payroll-signal gate once — plus (cdf9ca48) the
-  // balance source, which the gate and the debit below both need. Both approval paths (multi-step final
-  // clearance and single-step) funnel through this function, so the enrichment fires exactly once at terminal
-  // approval and never at intermediate leave-request.step.approved.
+  // What the balance gate and the debit below need of the leave type, read once: its role and code, and (cdf9ca48) its
+  // balance source. Both approval paths (multi-step final clearance and single-step) funnel through this function.
   const [lt] = await tx
     .select({
       code: leaveType.code,
@@ -6741,8 +6896,9 @@ async function finalizeLeaveApproval(
       // register, leaving every credit 'active' for the expiry sweep to convert or lapse a second time.
       role: leaveType.role,
       paid: leaveType.paid,
-      sendToPayroll: leaveType.sendToPayroll,
       balanceSourceTypeId: leaveType.balanceSourceTypeId,
+      // ea12f4c1 — No Balance: nothing is measured or taken below, and every approved day is unpaid.
+      entitlementType: leaveType.entitlementType,
       // 9861b8a4 — the approval gate below now consults these. See its comment for why the pair, and not
       // the switch alone, is what unlocks it.
       allowNegativeBalance: leaveType.allowNegativeBalance,
@@ -6760,7 +6916,9 @@ async function finalizeLeaveApproval(
   // Balance Deduction Source (cdf9ca48): the ledger this approval actually moves. Resolved from the SAME
   // column availableLeaveBalance read at submission, so the gate below and the guard the employee already
   // passed are talking about one balance. NULL ⇒ the request's own type (every type until one is switched).
-  const balanceTypeId = lt?.balanceSourceTypeId ?? req.leaveTypeId;
+  // ea12f4c1 — a No Balance type asks nobody's balance, a stored source included: its 0-day row goes to its own ledger.
+  const noBalance = leaveTypeHasNoBalance(lt);
+  const balanceTypeId = (noBalance ? null : lt?.balanceSourceTypeId) ?? req.leaveTypeId;
   // Security (assessment 2026-09, finding M3). Serialise every balance-affecting approval for one
   // (employee, balance ledger) so two concurrent approvals cannot each read the same pre-debit balance,
   // both pass the check below, and jointly overshoot the (allow-negative) floor. Same transaction-scoped
@@ -6768,7 +6926,7 @@ async function finalizeLeaveApproval(
   // COMMIT. Whole-request double-processing is separately prevented by the FOR UPDATE row lock the decide
   // entry points take on the leave_request row.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`leave-balance:${ctx.tenantId}:${req.employmentId}:${balanceTypeId}`}, 0))`);
-  const balance = await leaveBalance(tx, req.employmentId, balanceTypeId);
+  const balance = noBalance ? 0 : await leaveBalance(tx, req.employmentId, balanceTypeId);
   // Allow Unpaid Leave (a7fab30b): only the covered part is a balance movement. The unpaid excess was
   // measured against the balance at submission and is settled through payroll, so debiting it here would
   // charge the employee twice — once in days, once in pay. NULL/absent ⇒ the full span, as before.
@@ -6778,7 +6936,9 @@ async function finalizeLeaveApproval(
   // separate matters because the combined-pool limit and the payroll advisory below count leave TAKEN, which
   // includes the unpaid days, while the ledger counts only what was paid for out of the balance.
   const approvedDays = daysOverride ?? Number(req.days);
-  const need = round2(Math.max(0, approvedDays - unpaid));
+  // ea12f4c1 — a No Balance type covers none of them, whatever the request recorded: one filed before HR chose No Balance,
+  // or Emergency Leave's unpaid part (which records no split), is unpaid in full like every other.
+  const need = noBalance ? 0 : round2(Math.max(0, approvedDays - unpaid));
   // 9861b8a4 — THE APPROVAL GATE FINALLY CONSULTS allow_negative_balance, and it is OPT-IN PER TYPE.
   //
   // Until now this refused ANY below-zero result without ever reading the flag, so a type set to "Yes"
@@ -6803,7 +6963,7 @@ async function finalizeLeaveApproval(
   // the days it is about to debit (EVENT_QUOTA_REASON, keyed to the event date so a cancellation of any request for
   // that event, a part-cancelled segment included, releases that event's credit and no other): the ledger records the leave as taken and never shows the type below zero. A request
   // filed before its type moved to the event cycle names no event and is decided on its ledger as before.
-  const eventConfig = eventQuotaConfig(lt);
+  const eventConfig = noBalance ? null : eventQuotaConfig(lt);
   const eventDate = eventConfig
     ? (req.eventDate !== undefined ? req.eventDate
       : (await tx.select({ eventDate: leaveRequest.eventDate }).from(leaveRequest).where(eq(leaveRequest.id, req.id)).limit(1))[0]?.eventDate ?? null)
@@ -6827,7 +6987,9 @@ async function finalizeLeaveApproval(
   }
   const negativeFloor = lt?.allowNegativeBalance === true ? Number(lt.maxNegativeBalance ?? Number.NaN) : Number.NaN;
   const negativeAllowed = Number.isFinite(negativeFloor) && negativeFloor > 0;
-  if (negativeAllowed) {
+  if (noBalance) {
+    // Nothing is taken from a balance, so there is no balance to fall below zero.
+  } else if (negativeAllowed) {
     if (round2(balance + eventCredit - need) < -negativeFloor) {
       throw new NegativeLeaveBalanceLimitExceededError({
         leaveTypeName: lt?.code ?? 'leave',
@@ -6892,7 +7054,9 @@ async function finalizeLeaveApproval(
   });
   await tx
     .update(leaveRequest)
-    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting) })
+    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting),
+      // ea12f4c1 — the record of an approved No Balance leave says every approved day is unpaid, however it was filed.
+      ...(noBalance && unpaid < approvedDays ? { unpaidDays: approvedDays.toFixed(2) } : {}) })
     .where(eq(leaveRequest.id, req.id));
   await markPayrollAfterLeaveApprovalTx(tx, req.id, 'approval', { changedDates:payrollChangedDates });
   // Marriage Leave (72fca31d rule 3) — the approval that grants the leave also records the fact it is
@@ -6952,25 +7116,6 @@ async function finalizeLeaveApproval(
       // the notification renderer emits a self-contained body listing the approved + rejected dates and the
       // rejection reason — the reporter's ask #5. Only spread when present ⇒ byte-identical for every other caller.
       ...(mixed && perDateOutcome ? { perDateOutcome } : {}),
-      // Optional advisory telemetry stays separate from Payroll's transactional stale/closed-run follow-up.
-      // Deductions still read the approved leave facts; this payload never supplies an amount. It names the leave type,
-      // and a login may read the events of its own decisions, so an approver who cannot see the employee leaves none
-      // (10420), a stand-in included.
-      ...(lt?.sendToPayroll && !decidesUnseenEmployee(tx)
-        ? {
-            payrollImpact: {
-              employmentId: req.employmentId,
-              leaveTypeId: req.leaveTypeId,
-              leaveTypeCode: lt.code,
-              // ADR-0068 §4E: for a per-date request the payroll-impact advisory reflects the APPROVED days,
-              // not the raw request span (approvedDays === sum of approved dates when daysOverride is passed).
-              days: daysOverride !== undefined ? approvedDays : req.days,
-              startDate: req.startDate,
-              endDate: req.endDate,
-              approvalStatus: 'approved' as const,
-            },
-          }
-        : {}),
     },
   }, { returnId: returnEventId });
 }
@@ -7005,16 +7150,19 @@ async function finalizeLeaveRejection(
  * r301 (board 83511d3b) — THE STEP-ADVANCE RULE, extracted out of decideLeave so a cancellation of approved
  * leave walks the ORIGINAL request's levels by the same rule, not by a copy of it.
  *
- * Given a chain's step rows (ordered by step_index), it decides the CURRENT step — the lowest-index pending
- * one — and says what happens next. Unchanged from decideLeave's inline version:
- *   · the current step is authorised through assertCanDecideLeaveStep (the per-kind decider gate, the
- *     any-one alternates, the self-approval ban on every kind, HR admins able to clear any step so a departed
+ * Given a chain's step rows (ordered by step_index), it decides the CALLER'S OPEN step — the lowest-index pending
+ * one, or, in a level that asks everybody at once (bf9cab9e), theirs — and says what happens next:
+ *   · it is chosen and authorised through chooseOpenLeaveStepsTx and assertCanDecideLeaveStep (the per-kind decider
+ *     gate, the any-one alternates, the self-approval ban on every kind, HR admins able to clear any step so a departed
  *     approver never strands a chain) — under the caller's delegation `taskType`;
- *   · the decision is written onto that step (by the caller's writer: the two chains live in two tables);
- *   · a rejection at ANY level is terminal; an approval advances to the next pending step, and only the LAST
- *     one is final.
+ *   · the decision is written onto that step (by the caller's writer: the two chains live in two tables), and onto
+ *     every other open step that asks the same person, who decides once;
+ *   · a rejection at ANY level is terminal, whatever the others in the level have said; an approval leaves the request
+ *     pending while any step is, and only the LAST one is final.
+ * The caller holds the request row FOR UPDATE and read the steps after that, so two decisions at the same moment come
+ * here one after the other and the second sees what the first closed.
  * Returns null when there is no chain to walk (no rows, or none pending) — the caller's single-step path,
- * exactly as before. It writes nothing but the step: finalising the request is the caller's business.
+ * exactly as before. It writes nothing but the steps: finalising the request is the caller's business.
  */
 type ChainStepRow = {
   id: string;
@@ -7023,51 +7171,63 @@ type ChainStepRow = {
   approverEmploymentId: string | null;
   approverAlternates: unknown;
   status: string;
+  /** bf9cab9e — the level the step belongs to, and whether it asks everybody at once; null before migration 10920. */
+  levelIndex: number | null;
+  openTogether: boolean | null;
 };
-type ChainStepOutcome<S extends ChainStepRow> =
-  | { outcome: 'rejected'; current: S }
-  | { outcome: 'advanced'; current: S; next: S }
-  | { outcome: 'final'; current: S };
+/** What deciding a step reads of its row, for a request's steps. */
+const chainStepColumns = {
+  id: leaveApprovalStep.id, stepIndex: leaveApprovalStep.stepIndex, status: leaveApprovalStep.status, approverKind: leaveApprovalStep.approverKind,
+  approverEmploymentId: leaveApprovalStep.approverEmploymentId, approverAlternates: leaveApprovalStep.approverAlternates,
+  levelIndex: leaveApprovalStep.levelIndex, openTogether: leaveApprovalStep.openTogether,
+};
+/** `current` is the step the decision is recorded under; `closed` has it first, then the same person's other open steps. */
+type ChainStepOutcome<S extends ChainStepRow> = { current: S; closed: S[] } & (
+  | { outcome: 'rejected' | 'final' }
+  | { outcome: 'advanced'; next: S });
+/** The steps a decision closed, for its event: named only when there was more than the one the event already names. */
+const closedStepsPayload = (closed: readonly ChainStepRow[]) => (closed.length > 1 ? { steps: closed.map((step) => step.stepIndex) } : {});
 
 async function decideCurrentChainStep<S extends ChainStepRow>(
   tx: Tx,
   ctx: SessionContext,
   p: {
+    of: 'application' | 'cancellation';
+    requestId: string;
     steps: readonly S[];
     subjectEmploymentId: string;
     label: string;
     taskType: LeaveDecisionTaskType;
     decision: 'approved' | 'rejected';
-    writeStepDecision: (stepId: string) => Promise<void>;
-    /** 60c7dca0 — Approve on Behalf only: the caller's authority was already proved for THIS step (the
-     *  leave.approve_on_behalf key for the company and the named approver of the current step), so the per-kind gate
-     *  below, which asks whether the CALLER is an approver, is not asked again. Every other caller leaves it unset. */
-    authorizedOnBehalf?: boolean;
+    writeStepDecision: (steps: readonly S[]) => Promise<void>;
+    /** The step the caller saw, where they said so (assertExpectedLeaveStep). */
+    expectedStepIndex?: number | null;
+    /** 60c7dca0 — Approve on Behalf only: the open steps of the approver it is decided for. The caller's authority was
+     *  already proved for them (the leave.approve_on_behalf key for the company and the named approver of an open step),
+     *  so the per-kind gate, which asks whether the CALLER is an approver, is not asked again. Every other caller leaves
+     *  it unset. */
+    stepsOnBehalf?: readonly (number | null)[];
   },
 ): Promise<ChainStepOutcome<S> | null> {
-  const current = p.steps.find((s) => s.status === 'pending');
-  if (p.steps.length === 0 || !current) return null;
   // 6fadb036 (gap-close): dispatch to the right decider-authority for the step's kind. r293 added
   // manager_manager (a second hop up the reporting line; since bf9cab9e also the third to the fifth) and specific_employee (the one FIXED kind);
   // each kind's resolver lives in assertCanDecideLeaveStep, and the step's OWN `approverEmploymentId`
   // — the snapshot, not the template — is what a fixed step routes on.
-  if (!p.authorizedOnBehalf) {
-    await assertCanDecideLeaveStep(
-      tx,
-      ctx,
-      p.subjectEmploymentId,
-      current.approverKind,
-      p.label,
-      current.approverEmploymentId,
-      current.approverAlternates,
-      p.taskType,
-    );
+  const closed = p.stepsOnBehalf
+    ? openLeaveSteps(p.steps).filter((step) => p.stepsOnBehalf!.includes(step.stepIndex))
+    : await chooseOpenLeaveStepsTx(tx, ctx, p);
+  const [current] = closed;
+  if (!current) {
+    // Only a request without a pending step is decided as a whole by the caller: never one that still asks somebody.
+    if (openLeaveSteps(p.steps).length) throw new LeaveStaleStepError();
+    return null;
   }
-  await p.writeStepDecision(current.id);
-  if (p.decision === 'rejected') return { outcome: 'rejected', current };
-  const next = p.steps.find((s) => s.stepIndex > current.stepIndex && s.status === 'pending');
-  if (next) return { outcome: 'advanced', current, next };
-  return { outcome: 'final', current };
+  // Somebody asked twice in different roles answers for one step at a time: never for another than the one they saw.
+  if (p.expectedStepIndex != null && !closed.some((step) => step.stepIndex === p.expectedStepIndex)) throw new LeaveStaleStepError();
+  await p.writeStepDecision(closed);
+  if (p.decision === 'rejected') return { outcome: 'rejected', current, closed };
+  const [next] = openLeaveSteps(p.steps.filter((step) => !closed.includes(step)));
+  return next ? { outcome: 'advanced', current, closed, next } : { outcome: 'final', current, closed };
 }
 
 /**
@@ -7082,18 +7242,19 @@ export class LeaveStaleStepError extends Error {
   }
 }
 /**
- * The expected-step check. `expected` undefined ⇒ not checked. Otherwise it is the `stepIndex` of the lowest
- * pending step the caller saw, or null for "no pending step row" (a single-level chain). A request that is no
- * longer pending, or whose current step differs, is stale.
+ * The expected-step check. `expected` undefined ⇒ not checked. Otherwise it is the `stepIndex` of the open step the
+ * caller saw, or null for "no pending step row" (a single-level chain). A request that is no longer pending, or
+ * where that step is no longer open, is stale. In a level that asks everybody at once (bf9cab9e) somebody else's
+ * decision does not make the caller's own step stale.
  */
 function assertExpectedLeaveStep(
   status: string,
-  steps: readonly { stepIndex: number; status: string }[],
+  steps: readonly LeaveStepState[],
   expected: number | null | undefined,
 ): void {
   if (expected === undefined) return;
-  const current = [...steps].sort((a, b) => a.stepIndex - b.stepIndex).find((st) => st.status === 'pending')?.stepIndex ?? null;
-  if (status !== 'pending' || current !== expected) throw new LeaveStaleStepError();
+  const open = openLeaveSteps(steps);
+  if (status !== 'pending' || (expected === null ? open.length > 0 : !open.some((step) => step.stepIndex === expected))) throw new LeaveStaleStepError();
 }
 /**
  * A leave cohort writer (year-open, earned accrual, carry expiry) run for ONE BATCH of employees by a background
@@ -7123,7 +7284,7 @@ export type EarnedAccrualRunInputs = {
   resolver: Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>;
   periodChecked: boolean;
 };
-/** Which of the scoped types the sweep accrues: Annual Leave, with a table in force, configured, earned method. */
+/** Which of the covered types (`creditRunCovers`) the sweep accrues: with a table in force, configured, earned method. */
 function earnedAccrualTypeIdsOf(types: readonly { id: string; code: string | null; role: string | null; accrualMethod: string | null; accrualUnconfigured?: Date | string | null }[], templateConfigured: ReadonlySet<string>) {
   return types
     .filter((t) => {
@@ -7140,7 +7301,7 @@ export async function readEarnedAccrualRunInputsTx(tx: Tx, p: { asOf: string; le
   const leaveTypeIds = (p.leaveTypeIds ?? []).filter(Boolean);
   const activeTypes = await readEarnedAccrualActiveTypesTx(tx, leaveTypeIds);
   const templateConfigured = await leaveTypeIdsWithTemplatesAt(tx, p.asOf);
-  const earnedTypeIds = earnedAccrualTypeIdsOf(activeTypes.filter((t) => isEarnedAccrualType(t)), templateConfigured);
+  const earnedTypeIds = earnedAccrualTypeIdsOf(activeTypes.filter((t) => creditRunCovers(t)), templateConfigured);
   const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: [...p.employmentIds], leaveTypeIds: earnedTypeIds, asOf: p.asOf });
   return { asOf: p.asOf, leaveTypeIds, activeTypes, templateConfigured, resolver, periodChecked: p.periodChecked };
 }
@@ -7302,38 +7463,41 @@ export async function decideLeave(
 /** One canonical effect owner for ordinary and human-reviewed decisions. Supplied rows are locked by
  * the caller in this SAME transaction; this is not an exported callback or generic effect executor. */
 async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
- p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string }, rejectReason: string | null,
+ p: { decision: 'approved' | 'rejected'; deciderEmploymentId?: string; expectedStepIndex?: number | null }, rejectReason: string | null,
  req: typeof leaveRequest.$inferSelect, steps: (typeof leaveApprovalStep.$inferSelect)[], returnEventId = false,
  /** 60c7dca0 — Approve on Behalf: the acting record of a decision whose authority decideLeaveOnBehalf already proved.
   *  Absent for every ordinary decision, whose authority is asked here as before and then labelled. */
- onBehalf?: LeaveActing) {
+ onBehalf?: { acting: LeaveActing; steps: readonly (number | null)[] }) {
     // 60c7dca0 — how this decision is being taken, recorded on the step (or the request) and on the events. Read
     // while the step is still pending (inside the writer, after its authority passed), so it labels THIS step.
-    let acting: LeaveActing | undefined = onBehalf;
+    let acting: LeaveActing | undefined = onBehalf?.acting;
     // Multi-step chain: decide the current step. r301 — the rule for WHICH step, WHO may clear it and WHAT
     // happens next lives in decideCurrentChainStep, shared with decideLeaveCancellation's copied chain, so
     // a cancellation walks its levels by this exact rule rather than a second copy of it.
     const stepOutcome = await decideCurrentChainStep(tx, ctx, {
+      of: 'application',
+      requestId: req.id,
       steps,
       subjectEmploymentId: req.employmentId,
       label: 'leave request',
       taskType: 'leave.application',
       decision: p.decision,
-      authorizedOnBehalf: onBehalf !== undefined,
-      writeStepDecision: async (stepId) => {
-        acting ??= await ordinaryLeaveActingTx(tx, ctx, req.id);
+      expectedStepIndex: p.expectedStepIndex,
+      stepsOnBehalf: onBehalf?.steps,
+      writeStepDecision: async (closed) => {
+        acting ??= await ordinaryLeaveActingTx(tx, ctx, req.id, closed.map((step) => step.stepIndex));
         await tx
           .update(leaveApprovalStep)
           .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()`,
             actingMode: acting.mode, onBehalfOfEmploymentId: acting.onBehalfOfEmploymentId, decidedByUserId: acting.userId })
-          .where(eq(leaveApprovalStep.id, stepId));
+          .where(inArray(leaveApprovalStep.id, closed.map((step) => step.id)));
       },
     });
     if (stepOutcome) {
-      const { current } = stepOutcome;
+      const { current, closed } = stepOutcome;
       if (stepOutcome.outcome === 'rejected') {
         // Partial Leave Approval (0131): stamp the mandatory reject reason onto the rejected event payload.
-        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, kind: current.approverKind, rejectReason }, returnEventId, acting);
+        const eventId = await finalizeLeaveRejection(tx, ctx, req, p.deciderEmploymentId, { step: current.stepIndex, ...closedStepsPayload(closed), kind: current.approverKind, rejectReason }, returnEventId, acting);
         return { status: 'rejected' as const, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
       if (stepOutcome.outcome === 'advanced') {
@@ -7345,7 +7509,7 @@ async function decideLeaveEffectTx(tx: Tx, ctx: SessionContext,
           eventType: 'leave-request.step.approved',
           actor: actorOf(ctx),
           subjectEmploymentId: req.employmentId,
-          payload: { step: current.stepIndex, kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
+          payload: { step: current.stepIndex, ...closedStepsPayload(closed), kind: current.approverKind, nextKind: next.approverKind, ...leaveActingPayload(acting), ...outsideTurnPayload(tx, () => req) },
         }, { returnId: returnEventId });
         return { status: 'pending' as const, advancedTo: next.approverKind, ...(returnEventId ? { eventId, stepId: current.id, stepIndex: current.stepIndex } : {}) };
       }
@@ -7371,17 +7535,18 @@ function actingColumnsOfRequest(acting: LeaveActing | undefined) {
 
 /**
  * Board 60c7dca0 — APPROVE ON BEHALF. An HR holder of `leave.approve_on_behalf` decides the CURRENT step of a pending
- * application for its unavailable named approver, through the one decision path above (decideLeaveEffectTx →
+ * application for its unavailable named approver (bf9cab9e: in a level that asks everybody at once, that approver's steps
+ * and nobody else's), through the one decision path above (decideLeaveEffectTx →
  * decideCurrentChainStep → finalize). Human decisions still govern: this records a person's decision, named as such.
  *
  * Refused, writing nothing (typed, so each screen can say why):
  *   - noteRequired: no acting note; MissingRejectReasonError: a rejection without a reason (both before any read);
  *   - notFound: the application is invisible, does not exist, or is in a company where the caller lacks the key
  *     (one answer, so a company the caller may not act for is not revealed);
- *   - notPending: it is no longer pending; LeaveStaleStepError: its current step is not the one the caller saw;
+ *   - notPending: it is no longer pending; LeaveStaleStepError: the step the caller saw is no longer open;
  *   - self: the caller is the employee (Super Admin included);
  *   - submitter: the caller filed it on the employee's behalf (one person may not both file and approve it);
- *   - notApprover: the named employment is not an approver of the current step;
+ *   - notApprover: the named employment is not an approver of an open step;
  *   - isApprover: the caller is that approver (decide it from Approvals as yourself).
  * The step (or the request, without steps) records acting_mode 'on_behalf', the approver it was decided for and the
  * acting user; the decision events carry the same and the note; the approver gets an information-only notice.
@@ -7439,7 +7604,8 @@ export async function decideLeaveOnBehalf(
         .orderBy(sql`(${employment.companyId}=${subject.companyId}::uuid) desc`, sql`(${employment.terminatedOn} is null) desc`, desc(employment.hiredOn), asc(employment.id)).limit(1)
       : [];
     const acting: LeaveActing = { mode: 'on_behalf', onBehalfOfEmploymentId: named.approverEmploymentId, userId: ctx.userId ?? null, note };
-    const result = await decideLeaveEffectTx(tx, ctx, { decision: p.decision, ...(me ? { deciderEmploymentId: me.id } : {}) }, rejectReason, req, steps, false, acting);
+    const result = await decideLeaveEffectTx(tx, ctx, { decision: p.decision, expectedStepIndex: p.expectedStepIndex, ...(me ? { deciderEmploymentId: me.id } : {}) }, rejectReason, req, steps, false,
+      { acting, steps: approvers.filter((a) => a.personId === named.personId).map((a) => a.stepIndex) });
     // Information only: the approver it was decided for learns that it was, by whom and why. The employee's own
     // notices (approved / rejected) are the ordinary ones, unchanged.
     await appendEvent(tx, {
@@ -7468,11 +7634,14 @@ export async function decideLeaveOnBehalf(
 
 /** UNMOUNTED reviewed assigned-work source. IDs nominate only; canonical authority is checked
  * BEFORE private request facts or subject/row ownership. The enclosing human command owns this Tx. */
-export type ReviewedLeaveDecisionSelection = { leaveRequestId: string; currentStepId: string | null;
+export type ReviewedLeaveDecisionSelection = { leaveRequestId: string;
+ /** The step the person decides (null: a request without steps). Left out by a caller that did not choose one: the review
+  * then names the step this person's decision closes, and the decision itself must name it. */
+ currentStepId?: string | null;
  decision: 'approved' | 'rejected'; rejectReason: string | null };
 const captureLeaveDecisionContext = (ctx: SessionContext): SessionContext => ({ ...ctx,
  roles: ctx.roles?.slice(), grants: ctx.grants?.map(g => ({ ...g })) });
-export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: SessionContext, selection: {leaveRequestId:string;currentStepId:string|null}, mode:'pending'|'recorded') {
+export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: SessionContext, selection: {leaveRequestId:string;currentStepId?:string|null}, mode:'pending'|'recorded') {
  const ctx = captureLeaveDecisionContext(supplied), p = structuredClone(selection);
  await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
  await assertAssignedWorkPrincipalTx(tx, ctx);
@@ -7481,13 +7650,17 @@ export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: Sessio
   const [row] = await tx.select({ id: leaveRequest.id, employmentId: leaveRequest.employmentId, status: leaveRequest.status })
    .from(leaveRequest).where(eq(leaveRequest.id, p.leaveRequestId)).limit(1);
   if (!row || mode==='pending' && row.status !== 'pending') throw new Error('Leave decision source unavailable');
-  const steps = await tx.select({ id: leaveApprovalStep.id, status: leaveApprovalStep.status, stepIndex: leaveApprovalStep.stepIndex, approverKind: leaveApprovalStep.approverKind, approverEmploymentId: leaveApprovalStep.approverEmploymentId, approverAlternates: leaveApprovalStep.approverAlternates }).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
-  const current = mode==='pending'?steps.find(step => step.status === 'pending'):steps.find(step=>step.id===p.currentStepId);
-  if (steps.length && !current || (current?.id ?? null) !== p.currentStepId || mode==='recorded' && current?.status==='pending') throw new Error('Leave decision source changed');
+  const steps = await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
+  // bf9cab9e — the steps a pending decision closes. It names the first of them, as pendingLeaveDecisionChoiceMetadataTx gives it.
+  const open = mode==='pending' ? openLeaveSteps(steps) : [];
+  const closing = open.length < 2 ? open : await chooseOpenLeaveStepsTx(tx, ctx, { of: 'application', requestId: row.id, steps,
+   subjectEmploymentId: row.employmentId, label: 'leave request', taskType: 'leave.application' });
+  const current = mode==='pending'?closing[0]:steps.find(step=>step.id===p.currentStepId);
+  if (steps.length && !current || p.currentStepId !== undefined && (current?.id ?? null) !== p.currentStepId || mode==='recorded' && current?.status==='pending') throw new Error('Leave decision source changed');
   if (current) await assertCanDecideLeaveStep(tx, ctx, row.employmentId, current.approverKind, 'leave request', current.approverEmploymentId, current.approverAlternates);
   else await assertCanDecide(tx, ctx, row.employmentId, 'leave request', scopeOf('leave.application'));
   const permittedSteps = await tx.select().from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, row.id)).orderBy(asc(leaveApprovalStep.stepIndex), asc(leaveApprovalStep.id));
-  return { row, steps: permittedSteps };
+  return { row, steps: permittedSteps, closes: closing.map(step => step.id) };
  };
  const before = await nominate();
  await lockLeaveDependenciesTx(tx, ctx.tenantId, [before.row.employmentId]);
@@ -7499,10 +7672,12 @@ export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: Sessio
  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Leave decision source changed');
  const [subject]=await tx.execute<{personId:string;companyId:string}>(sql`select person_id as "personId",company_id as "companyId" from app.delegated_approval_subject(${req.employmentId}::uuid,'leave','leave.application')`);
  if(!subject)throw new Error('Leave decision subject unavailable');
- return {ctx,req,steps:after.steps,subject};
+ return {ctx,req,steps:after.steps,closes:after.closes,subject};
 }
 async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext, selection: ReviewedLeaveDecisionSelection) {
- const p=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,p,'pending'),{ctx,req}=owned,after={steps:owned.steps};
+ const asked=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,asked,'pending'),{ctx,req,closes}=owned,after={steps:owned.steps};
+ // The step is named here when the caller left it out, and the digest reads the same either way.
+ const p={leaveRequestId:asked.leaveRequestId,currentStepId:closes[0]??null,decision:asked.decision,rejectReason:asked.rejectReason};
  if (p.decision === 'rejected' && !p.rejectReason?.trim() || p.decision === 'approved' && p.rejectReason !== null) throw new MissingRejectReasonError();
  const [type] = await tx.select({ id: leaveType.id, name: leaveType.name, balanceSourceTypeId: leaveType.balanceSourceTypeId }).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
  if (!type) throw new Error('Leave decision type unavailable');
@@ -7510,14 +7685,14 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
  const versions = await tx.execute(sql`select q.xmin::text as request_version, t.xmin::text as type_version,
   (select jsonb_agg(jsonb_build_array(s.id,s.xmin::text) order by s.step_index,s.id) from public.leave_approval_step s where s.leave_request_id=q.id) as step_versions
   from public.leave_request q join public.leave_type t on t.id=q.leave_type_id where q.id=${req.id}::uuid`);
- const current = after.steps.find(step => step.status === 'pending');
+ const current = after.steps.find(step => step.id === p.currentStepId);
  const review = { leaveRequestId: req.id, employmentId: req.employmentId, leaveTypeId: req.leaveTypeId,
   leaveTypeName: type.name, startDate: req.startDate, endDate: req.endDate, days: req.days,
   durationType: req.durationType, hours: req.hours, fromTime: req.fromTime, toTime: req.toTime,
   applicantReason: req.reason, employeeRemark: req.employeeRemark,
   currentStepId: current?.id ?? null, stepIndex: current?.stepIndex ?? null,
   decision: p.decision, rejectReason: p.rejectReason,
-  outcome: p.decision === 'rejected' ? 'rejection_if_confirmed' as const : after.steps.some(step => step.status === 'pending' && step.stepIndex > (current?.stepIndex ?? -1)) ? 'step_decision_if_confirmed' as const : 'approval_if_native_checks_pass' as const };
+  outcome: p.decision === 'rejected' ? 'rejection_if_confirmed' as const : after.steps.some(step => step.status === 'pending' && !closes.includes(step.id)) ? 'step_decision_if_confirmed' as const : 'approval_if_native_checks_pass' as const };
  const reviewedDigest = createHash('sha256').update(JSON.stringify(['reviewed-leave-decision:v1',
   { tenantId: ctx.tenantId, userId: ctx.userId, personId: ctx.personId ?? null }, p, req, after.steps, versions, balance, review])).digest('hex');
  return { ctx, p, req, steps: after.steps, review: { ...review, reviewedDigest } };
@@ -7555,7 +7730,8 @@ export async function readReviewedLeaveDecisionReferenceTx(tx: Tx, supplied: Ses
    and d.occurred_at=coalesce(s.decided_at,q.decided_at)
    and (s.id is null or s.status=case when d.event_type='leave-request.rejected' then 'rejected'::public.leave_request_status else 'approved'::public.leave_request_status end)
    and (d.event_type not in ('leave-request.step.approved','leave-request.rejected') or s.id is null or (d.payload->>'step')::integer=s.step_index)
-   and (d.event_type<>'leave-request.approved' or s.id is null or not exists(select 1 from public.leave_approval_step later where later.leave_request_id=q.id and later.step_index>s.step_index))`);
+   and (d.event_type<>'leave-request.approved' or s.id is null or not exists(select 1 from public.leave_approval_step later where later.leave_request_id=q.id
+    and (later.status='pending' or later.step_index>s.step_index and (later.open_together and s.open_together and later.level_index=s.level_index) is not true)))`);
  if (!event) return null;
  return { leaveRequestId: p.leaveRequestId, employmentId: row.employmentId, decisionEventId: p.decisionEventId,
   decisionStepId: p.decisionStepId, stepIndex: step?.stepIndex ?? null,
@@ -8471,7 +8647,8 @@ export async function requestLeaveCancellation(
     // is a NEW row with no steps of its own: consumptionRootRequestIdTx follows its leave-request.split
     // lineage (splitFromRequestId, 3fb1a611) back to the request that was approved, which holds them.
     // An automatic approval copies nothing: there is nobody to walk.
-    type CopiedStep = { stepIndex: number; approverKind: string; approverEmploymentId: string | null; approverAlternates: unknown };
+    // bf9cab9e — the level and whether it asks everybody at once are copied too, so a cancellation asks as the leave did.
+    type CopiedStep = Pick<ChainStepRow, 'stepIndex' | 'approverKind' | 'approverEmploymentId' | 'approverAlternates' | 'levelIndex' | 'openTogether'>;
     let copiedSteps: CopiedStep[] = [];
     if (!setting.autoApprove) {
       const root = await consumptionRootRequestIdTx(tx, ctx, req.id);
@@ -8481,6 +8658,8 @@ export async function requestLeaveCancellation(
           approverKind: leaveApprovalStep.approverKind,
           approverEmploymentId: leaveApprovalStep.approverEmploymentId,
           approverAlternates: leaveApprovalStep.approverAlternates,
+          levelIndex: leaveApprovalStep.levelIndex,
+          openTogether: leaveApprovalStep.openTogether,
         })
         .from(leaveApprovalStep)
         .where(eq(leaveApprovalStep.leaveRequestId, root))
@@ -8496,12 +8675,16 @@ export async function requestLeaveCancellation(
             approverEmploymentId: s.approverEmploymentId,
             // NULL, not [], exactly as generateApprovalSteps writes it (r293 phase 4).
             approverAlternates: s.approverAlternates ?? null,
+            levelIndex: s.levelIndex,
+            openTogether: s.openTogether,
           })),
         );
       }
     }
 
-    const firstStep = copiedSteps[0];
+    // Who is asked first: one step, or (bf9cab9e) every step of a first level that asks everybody at once.
+    const [firstStep, ...askedToo] = openLeaveSteps(copiedSteps.map((s) => ({ ...s, status: 'pending' })))
+      .map((s) => ({ kind: s.approverKind, employmentId: s.approverEmploymentId, alternates: s.approverAlternates ?? null }));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'leave-cancellation-request',
@@ -8520,13 +8703,8 @@ export async function requestLeaveCancellation(
         autoApproved: setting.autoApprove,
         notify: setting.notify,
         stepCount: copiedSteps.length,
-        firstStep: firstStep
-          ? {
-              kind: firstStep.approverKind,
-              employmentId: firstStep.approverEmploymentId,
-              alternates: firstStep.approverAlternates ?? null,
-            }
-          : null,
+        firstStep: firstStep ?? null,
+        ...(askedToo.length ? { alsoAskedFirst: askedToo } : {}),
       },
     });
 
@@ -8549,7 +8727,7 @@ export async function requestLeaveCancellation(
  * Decision on a cancellation request.
  *
  * r301 (board 83511d3b) — the decision walks the cancellation's COPY of the original request's approval chain
- * (leave_cancellation_step), level by level, through decideCurrentChainStep: the same step-advance rule and the
+ * (leave_cancellation_step), level by level (bf9cab9e: all at once where the level asked so), through decideCurrentChainStep: the same step-advance rule and the
  * same per-kind decider gate decideLeave uses, under the 'leave.cancellation' delegation scope. A rejection at
  * any level is terminal and leaves the leave exactly as it was (approved); an approval advances, and only the
  * last level applies the cancellation. No steps (a single-level chain) ⇒ today's single decision: the
@@ -8603,16 +8781,19 @@ export async function decideLeaveCancellation(
       .orderBy(asc(leaveCancellationStep.stepIndex));
     assertExpectedLeaveStep(cr.status, steps, p.expectedStepIndex);
     const stepOutcome = await decideCurrentChainStep(tx, ctx, {
+      of: 'cancellation',
+      requestId: cr.id,
       steps,
       subjectEmploymentId: cr.employmentId,
       label: 'leave cancellation',
       taskType: 'leave.cancellation',
       decision: p.decision,
-      writeStepDecision: async (stepId) => {
+      expectedStepIndex: p.expectedStepIndex,
+      writeStepDecision: async (closed) => {
         await tx
           .update(leaveCancellationStep)
           .set({ status: p.decision, decidedByEmploymentId: p.deciderEmploymentId ?? null, decidedAt: sql`now()` })
-          .where(eq(leaveCancellationStep.id, stepId));
+          .where(inArray(leaveCancellationStep.id, closed.map((step) => step.id)));
       },
     });
     // Single-level chain: self-approval ban + manager/admin authorization — service-layer (RLS is symmetric,
@@ -8637,7 +8818,7 @@ export async function decideLeaveCancellation(
           leaveRequestId: cr.leaveRequestId,
           cancelDates: cr.cancelDates,
           // r301 — which level said no, and the type's name for the employee's notification.
-          ...(stepOutcome ? { step: stepOutcome.current.stepIndex, kind: stepOutcome.current.approverKind } : {}),
+          ...(stepOutcome ? { step: stepOutcome.current.stepIndex, ...closedStepsPayload(stepOutcome.closed), kind: stepOutcome.current.approverKind } : {}),
           leaveTypeName: await leaveTypeNameForRequest(tx, cr.leaveRequestId),
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
         },
@@ -8656,6 +8837,7 @@ export async function decideLeaveCancellation(
         payload: {
           leaveRequestId: cr.leaveRequestId,
           step: stepOutcome.current.stepIndex,
+          ...closedStepsPayload(stepOutcome.closed),
           kind: stepOutcome.current.approverKind,
           nextKind: stepOutcome.next.approverKind,
           ...outsideTurnPayload(tx, () => outsideDateRange(cr.cancelDates as string[])),
@@ -9355,8 +9537,8 @@ type LeaveEditInput = {
   reason?: string;
   /** f03e1456 — a reason picked from the list (wins over `reason`; must be active at the edit). */
   leaveReasonId?: string;
-  /** f03e1456 — keep the reason the application already records (typed by hand, or a reason since renamed or
-   *  deactivated), text and id unchanged. Wins over both fields above. */
+  /** f03e1456 — keep the reason the application already records (typed by hand, or a reason since renamed, deactivated or
+   *  no longer ticked), text and id unchanged. Wins over both fields above. df384f3d: only while the leave type stays. */
   keepReason?: boolean;
   /** f03e1456 — the form offers the list: typed text is refused while the tenant has an active reason. */
   listedReasonOnly?: boolean;
@@ -9436,6 +9618,7 @@ async function editLeaveRequestInTransaction(
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
+        reasonShown: leaveType.reasonShown,
         durations: leaveType.durations,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,
@@ -9456,6 +9639,8 @@ async function editLeaveRequestInTransaction(
         // type, the dates, or the duration, any of which moves the boundary — carrying the old split forward
         // would leave the request claiming unpaid days it no longer has (or paying for days it cannot cover).
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // ea12f4c1 — No Balance: an edit measures nothing either, and every edited day is unpaid.
+        entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — an edit is measured against the Event / Lifetime Quota exactly as a submission is.
         yearCycleOverride: leaveType.yearCycleOverride,
         eventDaysPerEvent: leaveType.eventDaysPerEvent,
@@ -9584,8 +9769,7 @@ async function editLeaveRequestInTransaction(
       }
     }
     if (durationType !== 'full_day') {
-      const allow = (lt.durations as string[] | null) ?? [];
-      if (!allow.includes(durationType)) throw new LeaveDurationNotAllowedError();
+      if (!leaveTypeAllowsDuration(lt, durationType)) throw new LeaveDurationNotAllowedError();
       if (p.startDate !== p.endDate) {
         throw new Error('Half-day and hourly leave must be a single day (start and end dates must match)');
       }
@@ -9663,7 +9847,7 @@ async function editLeaveRequestInTransaction(
 
     if (days <= 0) throw new LeaveNoDaysInRangeError();
     // 0a9934e0 stage 1 — the same minimum on an edit, measured on the edited days (Emergency exempt).
-    assertMinDaysPerApplication(lt, days);
+    assertMinDaysPerApplication(lt, { days, duration: durationType });
 
     // Configurable Negative Leave Balance Validation (0ef0defd): submit/edit-time balance guard, mirroring the
     // requestLeave check. availableLeaveBalance EXCLUDES this very request (req.id) from its own pending
@@ -9674,11 +9858,14 @@ async function editLeaveRequestInTransaction(
     // reservation. Recomputed rather than carried, since the edit may have changed the days or the type.
     let unpaidDays = 0;
     // 2e1666ba Part 3 — an Event / Lifetime Quota type: the quota left for this event, this request excluded.
-    const editEventConfig = eventQuotaConfig(lt);
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const editEventConfig = noBalance ? null : eventQuotaConfig(lt);
     const editEventQuota = editEventConfig
       ? await readEventQuotaTx(tx, { employmentId: req.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt.name, p.eventDate ?? req.eventDate), excludeRequestId: req.id }, editEventConfig)
       : null;
-    if (lt.allowUnpaidLeave === true) {
+    if (noBalance) {
+      unpaidDays = days;
+    } else if (lt.allowUnpaidLeave === true) {
       const available = editEventQuota ? editEventQuota.available : await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
       unpaidDays = round2(Math.max(0, days - Math.max(0, available)));
     } else if (editEventQuota) {
@@ -9706,15 +9893,19 @@ async function editLeaveRequestInTransaction(
       if (!attachment) throw new LeaveDocumentRequiredError(lt.name, mandatoryAfter ?? undefined);
     }
     const employeeRemark = p.employeeRemark?.trim() || null;
-    if (lt.employeeRemarkRequired && !employeeRemark) throw new LeaveRemarkRequiredError(lt.name);
 
-    // f03e1456 — the reason the edited application records: kept as it is (text and id), a listed reason read now
-    // (active, this tenant; its current name), or typed text as before.
-    const editedReason = p.keepReason
-      ? { reason: req.reason, leaveReasonId: req.leaveReasonId }
-      : await resolveLeaveReasonForApplicationTx(tx, {
-        leaveReasonId: p.leaveReasonId, reason: p.reason?.trim() || null, listedOnly: p.listedReasonOnly,
-      });
+    // f03e1456, df384f3d — the reason the edited application records, by the Reason setting of the leave type it is on now:
+    // kept as it is (text and id) while the type stays, a listed reason read now (active, offered by this type; its current
+    // name), or typed text as before.
+    const editedReason = await resolveLeaveReasonForApplicationTx(tx, {
+      leaveType: lt,
+      leaveReasonId: p.leaveReasonId,
+      reason: p.reason?.trim() || null,
+      listedOnly: p.listedReasonOnly,
+      keep: p.keepReason,
+      recorded: { leaveTypeId: req.leaveTypeId, reason: req.reason, leaveReasonId: req.leaveReasonId },
+    });
+    assertLeaveReasonOrRemark(lt, editedReason.reason, employeeRemark);
 
     // Resolve the new chain under the existing subject/configuration locks before writing any rows.
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);
@@ -9910,8 +10101,8 @@ export async function cancelOwnLeaveTx(
 // ───────────────────── Leave-year boundary (STATUTORY-SOURCES §5) ─────────────────────
 
 /** Types granted as standing yearly entitlements; situational types are claimed per event.
- *  r299 (3de1453a): the EARNED ACCRUAL sweep no longer reads this — it covers Annual Leave only, through
- *  `isEarnedAccrualType`. `openLeaveYear` still does, deliberately; see that predicate's header. */
+ *  r299 (3de1453a): the EARNED ACCRUAL sweep no longer reads this — it asks `creditRunCovers` (lib/leave-earning.ts).
+ *  `openLeaveYear` still does, deliberately; see `isEarnedAccrualType`'s header. */
 export const STANDING_LEAVE_CODES = ['ANNUAL', 'SICK', 'HOSPITALIZATION'] as const;
 
 /**
@@ -10167,6 +10358,21 @@ export const serviceYearsMonthsDaysAt = (
 };
 
 /**
+ * 54667f1a — what "may this type earn over the year, and does it" is asked of (lib/leave-earning.ts), as a select shape. Spread
+ * beside `leaveTypeRuleColumns`, which holds the earning method itself. A select without it does not compile where the question
+ * is asked.
+ */
+export const leaveEarningColumns = {
+  role: leaveType.role,
+  code: leaveType.code,
+  yearCycleOverride: leaveType.yearCycleOverride,
+  entitlementType: leaveType.entitlementType,
+  followReplacementCredit: leaveType.followReplacementCredit,
+  balanceSourceTypeId: leaveType.balanceSourceTypeId,
+  earningChangedAt: leaveType.earningChangedAt,
+} as const;
+
+/**
  * Feedback 9816a5ad step 2 — the ten type-level rule columns as a drizzle select shape.
  *
  * ONE definition, spread into every repointed `select({...})`, so no call site can read a different
@@ -10305,7 +10511,9 @@ export type LeaveYearGrantOutcome =
    */
   | 'not_eligible'
   /** b3a88b4c: the type follows Replacement Credit, so only an approved credit gives its days. Counted in `skipped`. */
-  | 'follows_replacement_credit';
+  | 'follows_replacement_credit'
+  /** ea12f4c1: the type is No Balance, so it gives no days to anybody. Counted in `skipped`. */
+  | 'no_balance';
 
 /** One line of the per-employee generation log — the same row the preview shows and the CSV downloads. */
 export type LeaveYearGrantRow = {
@@ -10321,11 +10529,12 @@ export type LeaveYearGrantRow = {
   /** fa3f4ccb: advisory only — the resolved figure is under the statutory minimum for the type. */
   belowStatutoryFloor: boolean;
   /**
-   * r299 (3de1453a) — true only on an `earned_method` line whose leave type is NOT Annual Leave
-   * (`!isEarnedAccrualType`): a STRANDED earned method. The branch is the same one — the year-open skips an
-   * earned method either way — but the two are opposite facts for the operator. On Annual Leave the days come
-   * from Run Earned Accrual; on any other type nothing adds them, because Earned Accrual covers Annual Leave
-   * only. So the SCREEN'S LABEL branches on this, decided here beside the engine's own predicates.
+   * r299 (3de1453a), 54667f1a — true only on an `earned_method` line whose stored method is NOT IN USE
+   * (`earningNotInUse`, lib/leave-earning.ts): a STRANDED earned method, on a type that is not Annual Leave. The branch
+   * is the same one — the year-open skips an earned method either way — but the two are opposite facts for the operator.
+   * On a type that earns the days come from the credit run; on this one nothing adds them until HR chooses a method.
+   * So the SCREEN'S LABEL branches on this, decided here beside the engine's own predicates. (The name is from r299, when
+   * no other type could earn; it is part of stored previews and of two tool contracts, so it stays.)
    *
    * ⚠️ NOT A NEW OUTCOME, AND NOT STORED. `outcome` is persisted verbatim into
    * `leave_generation_run_item.outcome` (free text, no CHECK — 0400) and into the downloadable log, and the
@@ -10549,18 +10758,15 @@ export async function openLeaveYear(
       // `leaveTypeRuleColumns`: that map is the ENGINE RULES contract and the cycle override is not one.
       .select({
         id: leaveType.id,
-        code: leaveType.code,
-        // r299 (3de1453a) — read so the `earned_method` line can say whether this type is Annual Leave
-        // (`isEarnedAccrualType` asks the role first). Nothing about the grant reads it.
-        role: leaveType.role,
-        yearCycleOverride: leaveType.yearCycleOverride,
+        // r299 (3de1453a), 54667f1a — read so the `earned_method` line can say whether a run adds the days, and which
+        // types moved to leave given up front this year (`toppedUp` below).
+        ...leaveEarningColumns,
         // 508d3acd — WHO THE TYPE IS FOR. Read here so the grant loop can refuse a pair the type's own
         // "Who is eligible" conditions exclude. Until 783bf55a/baea8e5b this sweep only ever granted the
         // three standing codes, none of which carries an identity condition; widening it to every type
         // is what made this reachable, and it went unnoticed because the conditions were being honoured
         // everywhere else — the submit guard, the apply menu and the balance read all consult them.
         eligibility: leaveType.eligibility,
-        followReplacementCredit: leaveType.followReplacementCredit,
         ...leaveTypeRuleColumns,
       })
       .from(leaveType)
@@ -10600,13 +10806,15 @@ export async function openLeaveYear(
     // b3a88b4c — a Replacement Leave type that follows Replacement Credit has no leave year to open either: its days come
     // per credit. A table HR ended this year is still inside the window above, so the type is taken out by name, and the
     // preview says why wherever the type would have been visited or was picked on the form.
+    // ea12f4c1 — nor has a No Balance type, whatever tables it kept from before: it is taken out and named the same way.
     const following = await followingLeaveTypeIdsTx(tx, ctx, allTypes);
-    const followingTypes = allTypes.filter(
-      (t) => following.has(t.id) && (scopeTypeIds.length === 0 ? configuredIds.has(t.id) : scopeTypeIds.includes(t.id)),
+    const givesNoDays = (t: (typeof allTypes)[number]) => following.has(t.id) || leaveTypeHasNoBalance(t);
+    const skippedTypes = allTypes.filter(
+      (t) => givesNoDays(t) && (scopeTypeIds.length === 0 ? configuredIds.has(t.id) : scopeTypeIds.includes(t.id)),
     );
     const types = allTypes.filter(
       (t) =>
-        !following.has(t.id) &&
+        !givesNoDays(t) &&
         // 2e1666ba Part 3 — an Event / Lifetime Quota type has no leave year to open: its days come per event.
         t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE &&
         (standing.has(t.code) || configuredIds.has(t.id)) &&
@@ -10658,8 +10866,8 @@ export async function openLeaveYear(
           scopeEmpIds.length ? inArray(employment.id, scopeEmpIds) : undefined,
         ),
       );
-    const rows: LeaveYearGrantRow[] = followingTypes.flatMap((t) =>
-      emps.map((e) => logRow(e.employmentId, t.id, 'follows_replacement_credit')),
+    const rows: LeaveYearGrantRow[] = skippedTypes.flatMap((t) =>
+      emps.map((e) => logRow(e.employmentId, t.id, following.has(t.id) ? 'follows_replacement_credit' : 'no_balance')),
     );
     if (types.length === 0 || emps.length === 0) {
       return { granted: 0, skipped: rows.length, forfeits: 0, packBlocked: [], rows };
@@ -10681,6 +10889,14 @@ export async function openLeaveYear(
         ),
       );
     const openedSet = new Set(already.map((r) => `${r.employmentId}|${r.leaveTypeId}`));
+    // 54667f1a — a type HR moved from earning over the year to leave given up front DURING this year: the days earned so far
+    // count, and the rest of the year's days is what this run adds. Not Annual Leave, which keeps its own rule (already open).
+    const movedUpFrontOn = new Map(
+      types.flatMap((t) => {
+        const on = t.earningChangedAt && !isEarnedAccrualType(t) && !isEarnedMethod(t.accrualMethod) && !isAccrualUnconfigured(t) ? todayInKualaLumpur(t.earningChangedAt) : null;
+        return on && on >= yearStart && on <= yearEnd ? [[t.id, on] as const] : [];
+      }),
+    );
 
     // ADR-0069: skip any (employment, leave type) with an ACTIVE frozen encashment snapshot — the balance
     // is locked, so this sweep must not touch it. The DB trigger would reject the write anyway; skipping
@@ -10746,9 +10962,10 @@ export async function openLeaveYear(
     const balanceBy = new Map(balances.map((b) => [`${b.employmentId}|${b.leaveTypeId}`, Number(b.balance)]));
 
     // 790f6fbc — the preview's "Existing Entitlement": what each pair already holds for this leave year. One statement, on a
-    // dry run only; a real run neither reads nor returns it.
-    const heldForYearBy = new Map(
-      dryRun
+    // dry run only; a real run returns none of it, and reads it for the types of `movedUpFrontOn` alone, when there are any.
+    const heldTypeIds = dryRun ? typeIds : [...movedUpFrontOn.keys()];
+    const heldForYearBy = new Map<string, number>(
+      heldTypeIds.length
         ? (
             await tx
               .select({
@@ -10760,7 +10977,7 @@ export async function openLeaveYear(
               .where(
                 and(
                   inArray(leaveLedger.employmentId, empIds),
-                  inArray(leaveLedger.leaveTypeId, typeIds),
+                  inArray(leaveLedger.leaveTypeId, heldTypeIds),
                   entitlementGrantedRowCond(),
                   gte(leaveLedger.effectiveOn, yearStart),
                   lte(leaveLedger.effectiveOn, yearEnd),
@@ -10794,7 +11011,10 @@ export async function openLeaveYear(
         // this loop against `yearStart`; it cannot be, now that the date varies per type.
         const effectiveOn = effectiveGrantStart(yearStart, templateStarts.get(t.id), e.hiredOn);
         const years = serviceYearsAt(e.hiredOn, effectiveOn);
-        if (openedSet.has(key)) {
+        // 54667f1a — opened by days earned before the type moved to leave given up front: the rest of the year is still due,
+        // except to somebody who had left by then.
+        const movedOn = openedSet.has(key) ? movedUpFrontOn.get(t.id) : undefined;
+        if (openedSet.has(key) && (!movedOn || (e.terminatedOn != null && e.terminatedOn < movedOn))) {
           skipped += 1;
           rows.push(logRow(e.employmentId, t.id, 'already_open'));
           continue;
@@ -10914,6 +11134,7 @@ export async function openLeaveYear(
           years,
           untickedRaw: days,
           currentDays: fullYearDays,
+          overYear: creditRunCovers(t),
           cycleStart: yearStart,
           hiredOn: e.hiredOn,
           leaveCycle: null,
@@ -10944,8 +11165,8 @@ export async function openLeaveYear(
         // 2D (ADR-0040): earned types accrue through the year via accrueEarnedLeave, not this lump grant.
         if (isEarnedMethod(pol?.method)) {
           // r299 (3de1453a): the SAME skip for every type; the flag only tells the screen whether a run of
-          // Earned Accrual will add the days (Annual Leave) or nothing will (any other type — stranded).
-          rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));
+          // Earned Accrual will add the days (a type that earns) or nothing will (a stored method not in use).
+          rows.push(logRow(e.employmentId, t.id, 'earned_method', earningNotInUse(t)));
           if (figuresBase) rows[rows.length - 1].figures = leaveYearGrantFigures({ ...figuresBase, prorated: false });
           continue;
         }
@@ -11003,6 +11224,39 @@ export async function openLeaveYear(
         // carry and expiry running at all. The alternative (switching the carry rules off for the year)
         // would leave excess balances untouched and carried leave never expiring, which is worse.
         const grantRounded = isAccrualUnconfigured(t) ? 0 : grantRoundedRaw;
+        if (movedOn) {
+          // 54667f1a — the year's figure less what this year has already given (`entitlementGrantedRowCond`), which is also what
+          // a recalculation would post (`projectExpectedEntitlement`), with the same maximum. Nothing is carried or cut: this
+          // leave year was opened before. Dated the day of the change, and never less than nothing: no day is taken back.
+          const target = pol?.maxBalanceDays != null ? Math.min(grantRounded, Math.max(0, pol.maxBalanceDays)) : grantRounded;
+          const rest = round2(target - (heldForYearBy.get(key) ?? 0));
+          if (rest <= 0) {
+            skipped += 1;
+            rows.push(logRow(e.employmentId, t.id, 'already_open'));
+            continue;
+          }
+          if (!dryRun) {
+            await tx.insert(leaveLedger).values({
+              tenantId: ctx.tenantId,
+              employmentId: e.employmentId,
+              leaveTypeId: t.id,
+              entryType: 'accrual',
+              days: rest.toFixed(2),
+              effectiveOn: movedOn > effectiveOn ? movedOn : effectiveOn,
+            });
+          }
+          granted += 1;
+          rows.push({
+            ...logRow(e.employmentId, t.id, 'granted'),
+            days: rest,
+            carry: before,
+            belowStatutoryFloor,
+            ...(figuresBase
+              ? { figures: leaveYearGrantFigures({ ...figuresBase, splitByBenefitDate: split !== null && split.raw !== days, balance: { before, rawCarry: before, carry: before, forfeit: 0, calculated: grantRounded, grant: rest } }) }
+              : {}),
+          });
+          continue;
+        }
         // Feedback 9d8cf621 — Maximum Balance Days: clamp the carry-in AND this year's grant so the
         // resulting balance (carry + grant) never exceeds the resolved band's cap. Reducing the carry
         // increases the forfeit below by construction (forfeit = before − carry). No cap ⇒ pass-through.
@@ -11163,13 +11417,10 @@ function leaveYearGrantFigures(p: {
  *  always computed. Retiring a CHOICE and re-interpreting every value already stored under it are two
  *  different changes and only the first was asked for. Deleting the recognition here would collapse a
  *  stored 'earned_quarterly' onto the LUMP path, i.e. hand its holders a full year up front — the exact
- *  silent-downgrade class eee43966 already cost this codebase once. */
-export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'] as const;
-export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
-  return (
-    m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly' || m === 'earned_yearly_end'
-  );
-}
+ *  silent-downgrade class eee43966 already cost this codebase once.
+ *
+ *  54667f1a: defined in lib/leave-earning.ts, beside the question which leave types may use them. */
+export { EARNED_METHODS, isEarnedMethod };
 
 /**
  * a76bbe93 (migration 9640, ADR 2026-12-16-leave-entitlement-rounding-one-setting) — WHICH ROUNDING RULE OWNS A
@@ -11203,8 +11454,8 @@ export function creditRoundingFor(pol: ResolvedPolicy | null | undefined): {
  * 2e1666ba Part 2 — YEARLY ACCRUAL: "the year's entitlement is credited once the employee completes each full
  * year of service, on their joining anniversary. Nothing is credited before the first anniversary."
  *
- * It is an earned method like Monthly and Daily Accrual in every respect but its arithmetic: Annual Leave only
- * (`isEarnedAccrualType`), skipped by the year-open and the hire grant, credited by Run Earned Accrual, projected
+ * It is an earned method like Monthly and Daily Accrual in every respect but its arithmetic: for the types that may
+ * earn (lib/leave-earning.ts), skipped by the year-open and the hire grant, credited by Run Earned Accrual, projected
  * by the recalc kernel, and shaped by the same rounding, carry-forward and Maximum Balance rules — because all of
  * those ask `isEarnedMethod`, and the arithmetic lives in the one shared kernel, `earnedToDateFor`.
  *
@@ -11229,7 +11480,7 @@ export const YEARLY_ACCRUAL_METHOD = 'earned_yearly';
  *    credit days of Yearly Accrual differ in WHEN the days arrive and never in how many;
  *  - an Anniversary Year cycle opens in the hire month, so its first year is a whole year.
  *
- * It is an earned method in every other respect: Annual Leave only, skipped by the year-open and the hire grant,
+ * It is an earned method in every other respect: for the types that may earn, skipped by the year-open and the hire grant,
  * credited by Run Earned Accrual on a run dated the year's last day, projected by the recalc kernel, shaped by the
  * Earned to Date rounding, carry-forward and Maximum Balance rules. Like Yearly Accrual on the joining anniversary it
  * declines the Anniversary to Calendar up-front first year (`a2cFirstYearGrantApplies`): that grant is what "nothing
@@ -11280,15 +11531,20 @@ export function completedServiceYearsBetween(hiredOn: string, from: string, asOf
 }
 
 /**
- * r299 (3de1453a) — WHICH LEAVE TYPES THE EARNED ACCRUAL CONCEPT APPLIES TO, AS ONE PREDICATE.
+ * r299 (3de1453a) — IS THIS THE ANNUAL LEAVE? One predicate.
+ *
+ * ⚠️ 54667f1a — IT NO LONGER SAYS WHICH TYPES EARN OVER THE YEAR. That is `lib/leave-earning.ts` now: Annual Leave and
+ * every type HR has set to an earned method. This one decides what belongs to Annual Leave itself: the one Annual Leave,
+ * the share a joiner is given up front, the statutory minimum, carry forward and leaver figures. The rule below is how it
+ * came to be, and why it asks the role first.
  *
  * THE REPORTER'S RULE, verbatim: "Only Annual Leave (*Annual Leave) is subject to the Earned Accrual
  * concept. All other leave types are managed based on entitlement and should not be included in the
  * Earned Accrual process."
  *
- * It REPLACES `STANDING_LEAVE_CODES` wherever the earned sweep, or a screen describing that sweep, decides
+ * It REPLACED `STANDING_LEAVE_CODES` wherever the earned sweep, or a screen describing that sweep, decided
  * coverage — and it was wrong twice over. The constant let SICK and HOSPITALIZATION be earned (the
- * reporter's rule forbids it), and it asked the CODE, so a tenant's own Annual Leave on a code the pack
+ * reporter's rule of the time forbade it), and it asked the CODE, so a tenant's own Annual Leave on a code the pack
  * never seeded (production's `AL` "*Annual Leave") could never accrue a day. `leave_type.role` (65f466e2)
  * is the tenant-independent answer to "what IS this type", and `leaveTypeIs` asks it first, falling back to
  * the seeded code `ANNUAL` only for a row nobody has classified — which keeps every unclassified tenant's
@@ -11665,7 +11921,7 @@ export type EntitlementSplit = {
  * ONE FORMULA FOR EVERY EARNING METHOD: the unticked figure, less what today's table gives for the days before the date,
  * plus what the kept table gives for the same days. "What a table gives for the days before the date" (`before`) is asked
  * of the arithmetic the engines already have:
- *  · Annual Leave earned through the year: `earnedToDateFor` on the last of those days. Monthly and quarterly accrual
+ *  · Leave earned through the year: `earnedToDateFor` on the last of those days. Monthly and quarterly accrual
  *    count whole periods, so the period holding the date is on today's table; Daily Accrual uses the exact day.
  *  · Annual Leave given up front, and Yearly Accrual on the last day of the year: a twelfth of the table for each entitled
  *    month before the month of the date, the measure a joiner's first year already uses.
@@ -11681,7 +11937,8 @@ export type EntitlementSplit = {
  */
 export function splitEntitlement(
   p: Omit<EarnedToDateInput, 'annualDays'> & {
-    /** The tenant's Annual Leave, decided by `isEarnedAccrualType` (the role first, then the seeded code). */
+    /** The leave year is counted in parts: Annual Leave, whatever its method, and every type that earns over the year
+     *  (`creditRunCovers`, lib/leave-earning.ts). Any other type is given in full and steps on the date. */
     annual: boolean;
     /** The engine's own figure before rounding, with today's grade's table for the whole year. */
     untickedRaw: number;
@@ -11789,6 +12046,9 @@ export function legalMinimumLeaveCode(type: { role?: string | null; code?: strin
   return leaveTypeIs(type, 'hospitalization') ? 'HOSPITALIZATION' : null;
 }
 
+/** The role that names each of those minimums again; 'other' has none. */
+const MINIMUM_ROLE = { ANNUAL: 'annual', SICK: 'sick', HOSPITALIZATION: 'hospitalization', none: 'other' } as const;
+
 /** 7ee0135e revision 3 — the yearly legal minimum a reader hands the split: the company's country pack, 0 without one. */
 export const legalMinimumFor = (country: string | null | undefined) => (code: string, years: number): number =>
   packFor(country)?.leave.entitlement(code, years) ?? 0;
@@ -11804,6 +12064,8 @@ export function benefitDateSplit(
   p: Omit<EarnedToDateInput, 'annualDays' | 'method' | 'accrualDay' | 'typeCode'> & {
     kept: KeptTableBand | null;
     type: { role?: string | null; code?: string | null };
+    /** Is this leave year counted in parts (`creditRunCovers`)? See `splitEntitlement`'s `annual`. */
+    overYear: boolean;
     rules: LeaveTypeRules | null | undefined;
     policy: ResolvedPolicy | null | undefined;
     /** The country pack's yearly minimum, by its own leave code. */
@@ -11816,7 +12078,7 @@ export function benefitDateSplit(
   if (!p.kept?.band || !p.policy) return null;
   const legalCode = legalMinimumLeaveCode(p.type);
   return splitEntitlement({
-    annual: isEarnedAccrualType(p.type),
+    annual: p.overYear,
     method: p.policy?.method,
     accrualDay: p.policy?.accrualDay ?? null,
     typeCode: p.type.code ?? '',
@@ -11983,6 +12245,10 @@ export function displayEntitlementFor(p: {
    *  on each joining anniversary and never a part-year share, so its column is never prorated. Absent ⇒
    *  every other method, unchanged. */
   method?: string | null;
+  /** 54667f1a — a type that is not Annual Leave and earns over the year (`earnsOverYear`, lib/leave-earning.ts): a joiner
+   *  earns a part of the first calendar year, so the column shows that part. Its year-end method gives a joiner the whole
+   *  year (`hireYearGrantDays`), and a leave year that starts in the hire month is whole, so neither is prorated. */
+  earns?: { calendarYear: boolean };
 }): DisplayEntitlement {
   const annual = round2(p.annualEntitlementDays);
   const flat: DisplayEntitlement = {
@@ -11994,10 +12260,12 @@ export function displayEntitlementFor(p: {
     displayEntitlementDays: annual,
     roundingApplied: false,
   };
-  // Only the tenant's Annual Leave prorates. SICK and HOSPITALIZATION are per-calendar-year entitlements
+  // Given up front, only the tenant's Annual Leave prorates. SICK and HOSPITALIZATION are per-calendar-year entitlements
   // under EA-1955 s.60F and must reach a mid-year joiner IN FULL — day-slicing them would understate a
   // statutory floor, which is the same reason isA2cFirstYear carries an annual-only guard of its own.
-  if (!isEarnedAccrualType(p.type)) return flat;
+  // 54667f1a: a type that EARNS over the year does so from the hire date, whatever kind of leave it is.
+  const earnsPart = p.earns?.calendarYear === true && p.method !== YEARLY_END_ACCRUAL_METHOD;
+  if (!isEarnedAccrualType(p.type) && !earnsPart) return flat;
   if (annual <= 0) return flat;
   if (p.method === YEARLY_ACCRUAL_METHOD) return flat;
   // Joined before this leave year opened ⇒ the whole year's allowance, untouched and unrounded.
@@ -12024,8 +12292,9 @@ export function displayEntitlementFor(p: {
  * 7ee0135e revision 3 — THE DISPLAYED ENTITLEMENT OF A LEAVE YEAR A LEAVE BENEFIT DATE SPLITS: `displayEntitlementFor`'s
  * figure with part of the year on the table of the Job Grade the employee came from. The arithmetic is `splitEntitlement`'s,
  * asked for the whole leave year the way this column has always stated it:
- *  · a joiner's Annual Leave is the calendar-day share of the year, so the split counts calendar days too;
- *  · other Annual Leave is the year's figure under the type's own earning method, i.e. on the last day of the leave year;
+ *  · a joiner's part of the year (`displayEntitlementFor`) is its calendar-day share, so the split counts calendar days too;
+ *  · other Annual Leave, and any type that earns over the year, is the year's figure under the type's own earning method,
+ *    i.e. on the last day of the leave year;
  *  · every other type is given in full and steps to today's grade's table on the date, unrounded as the column shows it.
  *
  * null = nothing to add: no benefit date counts, the earlier grade has no table for the type, or no day of this year is on
@@ -12035,7 +12304,7 @@ export function displayEntitlementSplit(
   view: DisplayEntitlement,
   p: {
     kept: KeptTableBand | null;
-    type: { role?: string | null; code?: string | null } & LeaveTypeRules;
+    type: LeaveEarningRow & LeaveTypeRules;
     policy: ResolvedPolicy | null;
     /** The country pack's yearly minimum, by its own leave code. */
     floor: (code: string, years: number) => number;
@@ -12049,12 +12318,14 @@ export function displayEntitlementSplit(
   },
 ): { view: DisplayEntitlement; split: EntitlementSplit } | null {
   if (!p.kept?.band || !p.policy) return null;
-  const annual = isEarnedAccrualType(p.type);
+  const overYear = creditRunCovers(p.type);
   const split = benefitDateSplit({
     kept: p.kept,
-    type: view.prorated ? { role: 'annual', code: 'ANNUAL' } : p.type,
+    // A joiner's part year is counted in calendar days, by the code of Annual Leave; the legal minimum stays the type's own.
+    type: view.prorated ? { role: MINIMUM_ROLE[legalMinimumLeaveCode(p.type) ?? 'none'], code: 'ANNUAL' } : p.type,
+    overYear,
     rules: p.type,
-    policy: !annual ? { ...p.policy, method: undefined, entitlementRoundingMethod: undefined }
+    policy: !overYear ? { ...p.policy, method: undefined, entitlementRoundingMethod: undefined }
       : view.prorated ? { ...p.policy, method: undefined } : p.policy,
     floor: p.floor,
     years: p.years,
@@ -12063,7 +12334,7 @@ export function displayEntitlementSplit(
     cycleStart: p.cycleStart,
     hiredOn: p.hiredOn,
     leaveCycle: view.prorated ? null : p.leaveCycle,
-    asOf: annual && !view.prorated ? leaveCycleEnd(p.cycleStart) : p.asOf,
+    asOf: overYear && !view.prorated ? leaveCycleEnd(p.cycleStart) : p.asOf,
     yearCycleOverride: view.prorated ? A2C_OVERRIDE : p.yearCycleOverride,
     serviceEnd: p.serviceEnd,
   });
@@ -12259,13 +12530,10 @@ export type EarnedAccrualGroup = {
  * `forfeits` and every `entitlementGenerated` are byte-identical to what this engine produced before.
  *
  * In the order the engine decides them:
- *  • `type_not_swept`          the chosen type is NOT ANNUAL LEAVE (`isEarnedAccrualType` — role first,
- *                              code `ANNUAL` for an unclassified row). r299 (3de1453a): the earned sweep
- *                              covers Annual Leave and nothing else, whatever another type's accrual
- *                              method says; every other leave type is entitlement-based. It used to mean
- *                              "not one of STANDING_LEAVE_CODES", which let SICK / HOSPITALIZATION accrue
- *                              and declined the reporter's own `AL` "*Annual Leave". `sweptLeaveTypeNames`
- *                              is now the tenant's ACTIVE Annual Leave type name(s).
+ *  • `type_not_swept`          the chosen type does not earn over the year (`creditRunCovers`, lib/leave-earning.ts):
+ *                              it is not Annual Leave, and it is given up front, or its stored earned method is not in
+ *                              use. 54667f1a replaced r299's "Annual Leave and nothing else". `sweptLeaveTypeNames` is
+ *                              the tenant's ACTIVE types that the run does cover, Annual Leave among them.
  *  • `type_archived`           the chosen type is archived (reachable only from a stale screen — the
  *                              picker does not offer archived types, and deliberately must not).
  *  • `table_not_yet_in_force`  the type's entitlement table starts AFTER the as-at date. Names the date.
@@ -12528,19 +12796,17 @@ export async function accrueEarnedLeave(
     //
     // ⚠️ THE ARCHIVED HINT IS TWO FACTS, NOT A GUESS. (1) an archived type whose NAME collides with one the
     // scope asked for — "Annual Leave" against the "*Annual Leave" HR could pick — and (2) an archived
-    // ANNUAL LEAVE type carrying an earned method, which is a type this sweep would have covered were it not
+    // type that earns over the year, which is a type this sweep would have covered were it not
     // archived. On the reporting account both point at the same row, which is the point: an archived leave
     // type is invisible on every screen in the product, so an empty result has to say the word out loud.
-    // r299 (3de1453a): (2) asks `isEarnedAccrualType`, the same predicate as the filter below. `role` is
-    // selected for exactly that reason — without it every row reads as unclassified and falls back to code.
+    // r299 (3de1453a), 54667f1a: (2) asks `creditRunCovers`, the same predicate as the filter below.
     const archivedHintFor = async (scopedNames: string[]): Promise<ArchivedLeaveTypeHint[]> => {
       const archived = await tx
         .select({
           id: leaveType.id,
-          code: leaveType.code,
-          role: leaveType.role,
           name: leaveType.name,
           accrualMethod: leaveType.accrualMethod,
+          ...leaveEarningColumns,
         })
         .from(leaveType)
         .where(sql`${leaveType.archivedAt} is not null`);
@@ -12549,7 +12815,7 @@ export async function accrueEarnedLeave(
         .filter(
           (a) =>
             wanted.has(normaliseLeaveTypeName(a.name)) ||
-            (isEarnedAccrualType(a) && isEarnedMethod(a.accrualMethod)),
+            (creditRunCovers(a) && isEarnedMethod(a.accrualMethod)),
         )
         .map((a) => ({ id: a.id, code: a.code, name: a.name }))
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -12569,51 +12835,45 @@ export async function accrueEarnedLeave(
       pairs: [],
     });
 
-    // r299 (3de1453a) — WHICH TYPES THIS SWEEP TOUCHES AT ALL: ANNUAL LEAVE, AND NOTHING ELSE.
-    //
-    // This was `code IN STANDING_LEAVE_CODES`, in SQL. It is now `isEarnedAccrualType` over the active (and
-    // scoped) rows, in memory, for one reason: the predicate is ONE function shared with every screen that
-    // describes this sweep, and a second spelling of it in SQL is the drift r288 and r293 each paid for.
-    // `leave_type` is a small per-tenant table, so reading its active rows costs nothing measurable.
-    //
-    // `role` MUST ride in the select. Without it every row is unclassified to `leaveTypeIs`, the predicate
-    // silently falls back to the code, and the reporter's `AL` "*Annual Leave" — switched on by role — is
-    // declined exactly as before. Nothing would fail; the sweep would just stay wrong.
+    // WHICH TYPES THIS SWEEP TOUCHES AT ALL: Annual Leave, and every type that earns over the year (54667f1a). In memory, over
+    // the active (and scoped) rows: `creditRunCovers` (lib/leave-earning.ts) is ONE function shared with every screen that
+    // describes this sweep, and a second spelling of it in SQL is the drift r288 and r293 each paid for. `leave_type` is a
+    // small per-tenant table, so reading its active rows costs nothing measurable.
     const activeTypes = pre?.activeTypes ?? await readEarnedAccrualActiveTypesTx(tx, scopeTypeIds);
-    const types = activeTypes.filter((t) => isEarnedAccrualType(t));
+    const types = activeTypes.filter((t) => creditRunCovers(t));
     const typeIds = types.map((t) => t.id);
     if (typeIds.length === 0) {
       // feedback cf9dcb98 — EXIT 1, AND THE ONE THE REPORTER HIT. Nothing the scope asked for survived the
-      // `isEarnedAccrualType AND archived_at IS NULL` filter above, so this run was over before it read an
+      // `creditRunCovers AND archived_at IS NULL` filter above, so this run was over before it read an
       // employment. Re-ask for the SAME rows without that filter — the only way to name what was declined —
-      // and say which half of the filter declined it. Unscoped, "the same rows" are the Annual Leave types,
+      // and say which half of the filter declined it. Unscoped, "the same rows" are the types it covers,
       // archived ones included, which is what lets an archived Annual Leave be named.
       const declined = (
         await tx
           .select({
             id: leaveType.id,
-            code: leaveType.code,
-            role: leaveType.role,
             name: leaveType.name,
             archivedAt: leaveType.archivedAt,
+            accrualMethod: leaveType.accrualMethod,
+            ...leaveEarningColumns,
           })
           .from(leaveType)
           .where(scopeTypeIds.length ? inArray(leaveType.id, scopeTypeIds) : undefined)
-      ).filter((d) => scopeTypeIds.length > 0 || isEarnedAccrualType(d));
+      ).filter((d) => scopeTypeIds.length > 0 || creditRunCovers(d));
       const scopedNames = declined.map((d) => d.name);
-      const notSwept = declined.filter((d) => !d.archivedAt && !isEarnedAccrualType(d));
+      const notSwept = declined.filter((d) => !d.archivedAt && !creditRunCovers(d));
       const archivedPick = declined.filter((d) => d.archivedAt);
       if (notSwept.length) {
         // ⚠️ NAME WHAT *IS* SWEPT TOO. "Medical Leave is not accrued here" leaves the reader asking what is;
-        // "Earned Accrual applies only to Annual Leave (*Annual Leave)" is the sentence that ends the search.
-        // Read from the tenant's own rows, never hardcoded — Annual Leave carries whatever name the tenant
+        // "Earned Accrual works on *Annual Leave and Study Leave" is the sentence that ends the search.
+        // Read from the tenant's own rows, never hardcoded — a type carries whatever name the tenant
         // gave it. Same predicate, same active-only filter as the sweep itself.
         const swept = (
           await tx
-            .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role })
+            .select({ name: leaveType.name, accrualMethod: leaveType.accrualMethod, ...leaveEarningColumns })
             .from(leaveType)
             .where(isNull(leaveType.archivedAt))
-        ).filter((s) => isEarnedAccrualType(s));
+        ).filter((s) => creditRunCovers(s));
         return emptyResult(
           {
             kind: 'type_not_swept',
@@ -12775,6 +13035,12 @@ export async function accrueEarnedLeave(
       asOf: p.asOf,
     });
 
+    // 54667f1a — the types of this run that are not Annual Leave. Empty for an account whose other types are all given up front,
+    // and then nothing below differs from the run as it was: not a statement, not a row, not a figure.
+    const otherEarning = new Map(types.filter((t) => earnedTypeIds.includes(t.id) && !isEarnedAccrualType(t)).map((t) => [t.id, t] as const));
+    // Who the type is for, by the conditions the year opening asks (508d3acd, 73ddd5a1). Annual Leave has never asked them here.
+    const identityBy = [...otherEarning.values()].some((t) => t.eligibility != null) ? await readIdentityFactsTx(tx, empIds) : null;
+
     // Grade-name lookup for the grouped preview breakdown (feedback 2c7c6385). A null gradeId row is the
     // ungraded/company-default bucket — no jobGrade name.
     const gradeNameById = new Map<string, string>();
@@ -12811,6 +13077,7 @@ export async function accrueEarnedLeave(
         leaveTypeId: leaveLedger.leaveTypeId,
         days: leaveLedger.days,
         effectiveOn: leaveLedger.effectiveOn,
+        createdAt: leaveLedger.createdAt,
       })
       .from(leaveLedger)
       .where(
@@ -12825,14 +13092,15 @@ export async function accrueEarnedLeave(
           // r389 (62a1bec1): the SAME predicate, now named once and shared with the reprojection and the
           // read model (`entitlementGrantedRowCond`) — the identical SQL it spelled out here by hand.
           entitlementGrantedRowCond(),
-          gte(leaveLedger.effectiveOn, accrualFrom),
+          // 54667f1a: from 1 January where a type that is not Annual Leave earns (`daysGivenBeforeEarning`).
+          gte(leaveLedger.effectiveOn, otherEarning.size ? `${accrualFrom.slice(0, 4)}-01-01` : accrualFrom),
           lte(leaveLedger.effectiveOn, accrualTo),
         ),
       );
-    const accrualRowsBy = new Map<string, { days: number; effectiveOn: string }[]>();
+    const accrualRowsBy = new Map<string, GivenDays[]>();
     for (const r of accrualRows) {
       const k = `${r.employmentId}|${r.leaveTypeId}`;
-      const row = { days: Number(r.days), effectiveOn: r.effectiveOn };
+      const row = { days: Number(r.days), effectiveOn: r.effectiveOn, createdAt: r.createdAt };
       const arr = accrualRowsBy.get(k);
       if (arr) arr.push(row);
       else accrualRowsBy.set(k, [row]);
@@ -12934,6 +13202,15 @@ export async function accrueEarnedLeave(
         const cyc = cycleFor(typeId, e.leaveCycle);
         const cycleStart = earnedCycleStart(e.hiredOn, p.asOf, cyc);
         const years = serviceYearsAt(e.hiredOn, cycleStart);
+        const other = otherEarning.get(typeId);
+        // 54667f1a — not this employee's kind of leave: nothing is given, as when a year is opened.
+        if (other?.eligibility != null && !isProfileEligible(other.eligibility as LeaveEligibility, identityBy?.get(e.employmentId), 'exclude')) {
+          skipNoEntitlement += 1;
+          continue;
+        }
+        // 54667f1a — the day the days are worked out for. Nobody earns after the last day of service. Annual Leave still counts
+        // to the run's own day: a known gap with its own item, left as it is and not brought to other leave.
+        const earnedUntil = other && e.terminatedOn != null && e.terminatedOn < p.asOf ? e.terminatedOn : p.asOf;
         // This employee may resolve NO entitlement template even when the type is configured for somebody
         // else — accrue only when THEIR resolution yields an earned policy. A null carrier makes
         // `pol?.method` undefined and the gate below skips them, which is the same shape the grade-policy
@@ -12997,7 +13274,12 @@ export async function accrueEarnedLeave(
         // can be retained into the new cycle. null ⇒ pass-through.
         const retainedCarry =
           pol!.maxBalanceDays != null ? Math.min(baseCarry, Math.max(0, pol!.maxBalanceDays)) : baseCarry;
-        if (!forfeited.has(carryKey)) {
+        // 54667f1a — what this leave year was given before the type started to earn. Nothing for Annual Leave.
+        const rows = accrualRowsBy.get(`${e.employmentId}|${typeId}`) ?? [];
+        const earlier = other
+          ? daysGivenBeforeEarningOf({ type: other, rows, policy: pol!, annualDays: composed.days, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, serviceEnd: e.terminatedOn ?? null })
+          : null;
+        if (!forfeited.has(carryKey) && !earlier?.keepsEarlierDays && earnedUntil >= cycleStart) {
           const forfeit = Math.round((priorBalance - retainedCarry) * 100) / 100;
           if (forfeit > 0) {
             // dryRun (feedback 2c7c6385): compute the same forfeit but write NOTHING — preview == commit.
@@ -13065,7 +13347,7 @@ export async function accrueEarnedLeave(
               cycleStart,
               hiredOn: e.hiredOn,
               leaveCycle: cyc,
-              asOf: p.asOf,
+              asOf: earnedUntil,
               // 2e1666ba rev 4 — Yearly Accrual on the last day shapes a joiner's first year as the hire grant does.
               typeCode: a2cType?.code ?? '',
               yearCycleOverride: a2cType?.yearCycleOverride ?? null,
@@ -13092,17 +13374,20 @@ export async function accrueEarnedLeave(
           years,
           untickedRaw: earnedToDate,
           currentDays: entitlement,
+          overYear: true,
           cycleStart,
           hiredOn: e.hiredOn,
           leaveCycle: cyc,
-          asOf: p.asOf,
+          asOf: earnedUntil,
           yearCycleOverride: a2cType?.yearCycleOverride ?? null,
           serviceEnd: e.terminatedOn ?? null,
         })?.days ?? applyRounding(earnedToDate, pol!.roundingMethod, pol!.roundingThreshold, pol!.roundingBands);
         // Feedback 9d8cf621 — Maximum Balance Days: cap the cumulative earned so retainedCarry + earned
         // never exceeds the cap (i.e. the running balance stays ≤ cap across the cycle). null ⇒ no cap.
         if (pol!.maxBalanceDays != null) {
-          const room = Math.max(0, Math.round((Math.max(0, pol!.maxBalanceDays) - retainedCarry) * 100) / 100);
+          // 54667f1a: where the earlier days were not cut they are all still there; the ones counted below are part of the figure.
+          const brought = earlier?.keepsEarlierDays && !forfeited.has(carryKey) ? Math.max(0, priorBalance - earlier.ahead) : retainedCarry;
+          const room = Math.max(0, Math.round((Math.max(0, pol!.maxBalanceDays) - brought) * 100) / 100);
           earnedToDate = Math.min(earnedToDate, room);
         }
         // feedback cf9dcb98 — reason (c), and it is accumulated HERE because this is the only line that
@@ -13111,21 +13396,25 @@ export async function accrueEarnedLeave(
         // the ledger", and the two want opposite actions from HR. Σ earnedToDate is what tells them apart.
         earnedToDateTotal = Math.round((earnedToDateTotal + earnedToDate) * 100) / 100;
         if (dryRun) pair.earnedToDate = earnedToDate;
-        const rows = accrualRowsBy.get(`${e.employmentId}|${typeId}`) ?? [];
         // c8052ae3 — the SAME closed interval the profile recalc uses. This sum had a start and no end,
         // so a grant already written for the NEXT leave year counted as this cycle's accrual and the
         // monthly top-up went quiet for the rest of the year. `leaveCycleEnd` is the one definition of
         // where a cycle stops, shared with `projectExpectedEntitlement`, so the engine that CREDITS and
         // the kernel that PROJECTS cannot disagree about which rows belong to the window.
         const cycleEnd = leaveCycleEnd(cycleStart);
-        const already = rows.reduce(
+        const inCycle = rows.reduce(
           (s, r) => (r.effectiveOn >= cycleStart && r.effectiveOn <= cycleEnd ? s + r.days : s),
           0,
         );
+        // 54667f1a — with the days given up front for the months of this leave year up to 31 December. While they cover all of
+        // those months nothing is added on top of them, whatever the rounding makes of the figure.
+        const already = !earlier ? inCycle
+          : earlier.coveredUntil !== null && earnedUntil <= earlier.coveredUntil ? Math.max(earnedToDate, inCycle + earlier.ahead)
+            : inCycle + earlier.ahead;
         const toGrant = Math.round((earnedToDate - already) * 100) / 100;
         if (dryRun) {
           const byPeriod = !firstYearAtOnce && (pol!.method === 'earned_monthly' || pol!.method === 'earned_quarterly')
-            ? earnedPeriodWorking({ method: pol!.method, accrualDay: pol!.accrualDay ?? null, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, asOf: p.asOf })
+            ? earnedPeriodWorking({ method: pol!.method, accrualDay: pol!.accrualDay ?? null, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, asOf: earnedUntil })
             : null;
           pair.already = Math.round(already * 100) / 100;
           pair.working = {
@@ -13146,7 +13435,7 @@ export async function accrueEarnedLeave(
               leaveTypeId: typeId,
               entryType: 'accrual',
               days: toGrant.toFixed(2),
-              effectiveOn: p.asOf,
+              effectiveOn: earnedUntil,
             });
           }
           granted += 1;
@@ -13247,6 +13536,59 @@ export async function accrueEarnedLeave(
   }, snapshot);
 }
 
+/** 54667f1a — who an employee is, as `isProfileEligible` reads it: one statement for the whole run, made only when a type of the
+ *  run that is not Annual Leave says who it is for. */
+async function readIdentityFactsTx(tx: Tx, employmentIds: readonly string[]) {
+  const rows = await tx
+    .select({
+      employmentId: employment.id,
+      gender: person.gender,
+      marital: person.maritalStatus,
+      orgDivision: employment.orgDivision,
+      orgBranch: employment.orgBranch,
+      orgRegion: employment.orgRegion,
+      orgLine: employment.orgLine,
+      orgSection: employment.orgSection,
+      orgTeam: employment.orgTeam,
+      orgBase: employment.orgBase,
+      employmentCategory: employment.employmentCategory,
+    })
+    .from(employment)
+    .innerJoin(person, eq(person.id, employment.personId))
+    .where(inArray(employment.id, [...employmentIds]));
+  return new Map(rows.map((r) => [r.employmentId, r] as const));
+}
+/** 54667f1a — `daysGivenBeforeEarning` (lib/leave-earning.ts) for one employee's leave year, with the method's own arithmetic. The
+ *  credit run and the recalculation both ask it, so they count the same days as already given. Year-end accrual has given
+ *  nothing by 31 December of a leave year that ends later; its months are counted as monthly accrual counts them. */
+function daysGivenBeforeEarningOf(p: {
+  type: LeaveEarningRow;
+  rows: readonly GivenDays[];
+  policy: ResolvedPolicy;
+  annualDays: number;
+  cycleStart: string;
+  hiredOn: string;
+  leaveCycle: string | null | undefined;
+  serviceEnd: string | null;
+}) {
+  const { earningChangedAt } = p.type;
+  const yearly = p.policy.method === YEARLY_END_ACCRUAL_METHOD || p.policy.method === YEARLY_ACCRUAL_METHOD;
+  return daysGivenBeforeEarning({
+    changedAt: earningChangedAt,
+    changedOn: earningChangedAt ? todayInKualaLumpur(earningChangedAt) : null,
+    cycleStart: p.cycleStart,
+    given: p.rows,
+    wholeYear: p.annualDays,
+    earnedByYearEnd: (asOf) => {
+      const input: EarnedToDateInput = {
+        method: yearly ? 'earned_monthly' : p.policy.method, accrualDay: yearly ? null : p.policy.accrualDay, annualDays: p.annualDays,
+        cycleStart: p.cycleStart, hiredOn: p.hiredOn, leaveCycle: p.leaveCycle, asOf, serviceEnd: p.serviceEnd,
+      };
+      return earnedToDateFor(input);
+    },
+  });
+}
+
 /** Earned accrual's scoped active leave types, with the type's own rules (the one shared shape): read by the
  * engine, or once per run by `readEarnedAccrualRunInputsTx`. */
 function readEarnedAccrualActiveTypesTx(tx: Tx, scopeTypeIds: readonly string[]) {
@@ -13254,7 +13596,8 @@ function readEarnedAccrualActiveTypesTx(tx: Tx, scopeTypeIds: readonly string[])
     // Leave Year Type override (e1a51aea): yearCycleOverride is selected so the per-type effective cycle
     // can be resolved below (resolveLeaveYearCycle) — null on every pre-existing row ⇒ company cycle.
     // 9816a5ad step 2: the type's own rules ride along (see leaveTypeRuleColumns).
-    .select({ id: leaveType.id, code: leaveType.code, role: leaveType.role, name: leaveType.name, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
+    // 54667f1a: with what `creditRunCovers` asks, and who the type is for.
+    .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, ...leaveEarningColumns, ...leaveTypeRuleColumns })
     .from(leaveType)
     .where(
       and(
@@ -13300,6 +13643,9 @@ export function projectExpectedEntitlement(
     gradeId: string | null;
     companyId: string;
     terminatedOn?: string | null;
+    /** 54667f1a — the last day a type that is not Annual Leave earns for, when that is before `asOf`: the last day of service, as
+     *  the credit run counts it. The leave year is still the one that holds `asOf`. Absent ⇒ earned up to `asOf`. */
+    earnsUntil?: string | null;
   },
   typeCode: string,
   floor: (code: string, years: number) => number,
@@ -13409,6 +13755,7 @@ export function projectExpectedEntitlement(
 
   const pol = composed.policy;
   const days = composed.days;
+  const earnedUntil = earnedMethod && emp.earnsUntil != null && emp.earnsUntil < asOf ? emp.earnsUntil : asOf;
   let expected: number;
   if (a2cFirstYear) {
     // ⚠️ bc36c768 — THE a2c DIVERGENCE IS SCOPED HERE, NOT FIXED, AND THIS ITEM DOES NOT CLOSE IT. This
@@ -13438,7 +13785,7 @@ export function projectExpectedEntitlement(
       cycleStart: windowStart,
       hiredOn: emp.hiredOn,
       leaveCycle: emp.leaveCycle,
-      asOf,
+      asOf: earnedUntil,
       // 2e1666ba rev 4 — the same first-year shaping inputs the accrual engine passes.
       typeCode,
       yearCycleOverride: yearCycleOverride ?? null,
@@ -13472,10 +13819,12 @@ export function projectExpectedEntitlement(
     years,
     untickedRaw: expected,
     currentDays: days,
+    // 54667f1a: a type only comes here with an earned method when that method is in use (`readEntitlementPlanTx`).
+    overYear: earnedMethod || isEarnedAccrualType({ role: benefitDate?.role, code: typeCode }),
     cycleStart: windowStart,
     hiredOn: emp.hiredOn,
     leaveCycle: emp.leaveCycle,
-    asOf,
+    asOf: earnedUntil,
     yearCycleOverride: yearCycleOverride ?? null,
     serviceEnd: emp.terminatedOn ?? null,
   });
@@ -13863,13 +14212,11 @@ export type EntitlementPlanEmployment = {
   leaveCycle: string | null;
 };
 /** A leave type as the plan reads it: its own rules ride along (`leaveTypeRuleColumns`). */
-export type EntitlementPlanType = LeaveTypeRules & {
+export type EntitlementPlanType = LeaveTypeRules & LeaveEarningRow & {
   id: string;
   name: string;
   i18n: unknown;
   code: string;
-  role: string | null;
-  yearCycleOverride: string | null;
 };
 export type EntitlementPlanLine = {
   type: EntitlementPlanType;
@@ -13923,8 +14270,8 @@ export async function readEntitlementPlanTx(
   // Leave Year Type override (e1a51aea): yearCycleOverride resolves each type's effective cycle below.
   const types = await tx
     // 9816a5ad step 2: the type's own rules ride along and are handed to the projection kernel below.
-    // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
-    .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
+    // r299 (3de1453a), 54667f1a: with what `earningNotInUse` asks below.
+    .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, ...leaveEarningColumns, ...leaveTypeRuleColumns })
     .from(leaveType)
     .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined))
     // One order, whatever the database returns first: the Benefit Effective card shows the types in it, and Save compares the
@@ -13959,28 +14306,32 @@ export async function readEntitlementPlanTx(
   // the query from dragging years of future-dated rows into memory to be discarded in JS.
   const accrualFrom = `${Number(asOf.slice(0, 4)) - 1}-${asOf.slice(5, 7)}-01`;
   const accrualTo = `${Number(asOf.slice(0, 4)) + 1}-${asOf.slice(5, 7)}-01`;
+  /** 54667f1a — earns over the year and is not Annual Leave, whose recalculation is unchanged. */
+  const earnsAsOther = (type: EntitlementPlanType) => !isEarnedAccrualType(type) && earnsOverYear(type);
   const ledgerRows = await tx
     .select({
       leaveTypeId: leaveLedger.leaveTypeId,
       entryType: leaveLedger.entryType,
       days: leaveLedger.days,
       effectiveOn: leaveLedger.effectiveOn,
+      createdAt: leaveLedger.createdAt,
     })
     .from(leaveLedger)
     .where(
       and(
         eq(leaveLedger.employmentId, emp.employmentId),
         inArray(leaveLedger.leaveTypeId, typeIds),
-        gte(leaveLedger.effectiveOn, accrualFrom),
+        // 54667f1a: from 1 January where a type that is not Annual Leave earns, as the credit run reads them.
+        gte(leaveLedger.effectiveOn, types.some(earnsAsOther) ? `${accrualFrom.slice(0, 4)}-01-01` : accrualFrom),
         lte(leaveLedger.effectiveOn, accrualTo),
         // r389 (62a1bec1): the one shared "already granted" predicate — byte-identical to the
         // `accrual OR recalc adjustment` it replaces, and the base the read model's Earned is built on.
         entitlementGrantedRowCond(),
       ),
     );
-  const ledgerByType = new Map<string, { entryType: string; days: number; effectiveOn: string }[]>();
+  const ledgerByType = new Map<string, (GivenDays & { entryType: string })[]>();
   for (const r of ledgerRows) {
-    const row = { entryType: r.entryType, days: Number(r.days), effectiveOn: r.effectiveOn };
+    const row = { entryType: r.entryType, days: Number(r.days), effectiveOn: r.effectiveOn, createdAt: r.createdAt };
     const arr = ledgerByType.get(r.leaveTypeId);
     if (arr) arr.push(row);
     else ledgerByType.set(r.leaveTypeId, [row]);
@@ -13994,15 +14345,12 @@ export async function readEntitlementPlanTx(
 
   const considered = types.filter((type) => {
     if (following.has(type.id)) return false;
-    // r299 (3de1453a) — THE SAME BOUNDARY AS accrueEarnedLeave, OR THE PROMISE IS FALSE. Earned Accrual
-    // is Annual Leave only now, and the reporter was told that for every other leave type "nothing is
-    // calculated, added or changed". This kernel corrects any type with an accrual row this cycle, so a
-    // non-Annual type left on an earned method (e.g. a SICK type the old sweep had been topping up) would
-    // still be topped up here on an ordinary profile save — the one path left adding earned days to a type
-    // the sweep no longer touches. openLeaveYear skips it too (outcome 'earned_method'), so skipping it
-    // here makes all three engines agree: a STRANDED method posts nothing until HR changes it, and Leave
-    // Balance Health names it (earned_method_not_annual_leave).
-    if (isEarnedMethod(type.accrualMethod) && !isEarnedAccrualType(type)) return false;
+    // ea12f4c1 — a No Balance type gives no days, so days it granted before stay exactly as they are.
+    if (leaveTypeHasNoBalance(type)) return false;
+    // r299 (3de1453a), 54667f1a — THE SAME BOUNDARY AS accrueEarnedLeave. A stored earned method that is not in use posts
+    // nothing: the credit run does not visit the type and the year opening skips it (outcome 'earned_method'), so
+    // correcting it here would be the one path left adding days nobody chose. Leave Balance Health names it.
+    if (earningNotInUse(type)) return false;
     // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted by year, so there is nothing to re-project.
     return type.yearCycleOverride !== EVENT_CYCLE_OVERRIDE;
   });
@@ -14025,6 +14373,8 @@ export async function readEntitlementPlanTx(
         companyId: emp.companyId,
         // The a2c first year alone is capped at the last day of service, as the function that corrects it does.
         ...(isA2c(type) ? { terminatedOn: emp.terminatedOn } : {}),
+        // 54667f1a: nobody earns other leave after the last day of service. Annual Leave as it was.
+        ...(earnsAsOther(type) ? { earnsUntil: emp.terminatedOn } : {}),
       },
       type.code,
       (c, y) => pack.leave.entitlement(c, y),
@@ -14062,8 +14412,23 @@ export async function readEntitlementPlanTx(
     );
     // Materialized-only guard: no `accrual` row this cycle ⇒ nothing granted yet ⇒ nothing to correct.
     if (!inWindow.some((r) => r.entryType === 'accrual')) return { ...none, projected, state: 'not_given' };
-    const alreadyPosted = round2(inWindow.reduce((sum, r) => sum + r.days, 0));
-    return { type, projected, state: 'given', alreadyPosted, delta: round2(projected.expected - alreadyPosted), reversal: 0 };
+    const posted = round2(inWindow.reduce((sum, r) => sum + r.days, 0));
+    if (!earnsAsOther(type)) return { type, projected, state: 'given', alreadyPosted: posted, delta: round2(projected.expected - posted), reversal: 0 };
+    // 54667f1a — days given before the type started to earn count (`daysGivenBeforeEarning`). A recalculation takes back nothing
+    // because the method, or the table, has earned less by now: only what is above one year's entitlement is corrected, as for
+    // leave given up front. What is still to come this year is counted against it.
+    const policy = applyLeaveTypeRules(policyFromTemplateBand({ fromYears: 0, toYears: null, days: projected.annualDays }), type)!;
+    const { ahead } = daysGivenBeforeEarningOf({
+      type, rows: ledgerByType.get(type.id) ?? [], policy, annualDays: projected.annualDays, cycleStart: projected.windowStart,
+      hiredOn: emp.hiredOn, leaveCycle: resolveLeaveYearCycle(type.yearCycleOverride, emp.leaveCycle), serviceEnd: emp.terminatedOn,
+    });
+    const alreadyPosted = round2(posted + ahead);
+    const upFront = creditRoundingFor({ ...policy, method: undefined });
+    const wholeYear = Math.max(projected.annualDays, applyRounding(projected.annualDays, upFront.method, upFront.threshold, upFront.bands));
+    // Days credited after a last day of service that was recorded late were never earned.
+    const afterService = inWindow.reduce((sum, r) => (emp.terminatedOn != null && r.effectiveOn > emp.terminatedOn ? sum + r.days : sum), 0);
+    const expected = Math.max(projected.expected, Math.min(round2(alreadyPosted - afterService), wholeYear));
+    return { type, projected: { ...projected, expected }, state: 'given', alreadyPosted, delta: round2(expected - alreadyPosted), reversal: 0 };
   };
 
   return {
@@ -14826,12 +15191,9 @@ export function actionableLeaveRequests(ctx:SessionContext,{employmentIds,reques
     ]);
     const standing=await adminStandingsTx(tx,ctx,requests.map(r=>r.request.employmentId)),result=[];
     for(const {request:req,leaveTypeName} of requests){
-      const current=steps.find(s=>s.leaveRequestId===req.id&&s.status==='pending');
-      if(steps.some(s=>s.leaveRequestId===req.id)&&!current)continue;
-      try {
-        if(current)await assertCanDecideLeaveStep(tx,ctx,req.employmentId,current.approverKind,'leave request',current.approverEmploymentId,current.approverAlternates,'leave.application',standing(req.employmentId));
-        else await assertCanDecide(tx,ctx,req.employmentId,'leave request',scopeOf('leave.application'),standing(req.employmentId));
-      }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+      const chain=steps.filter(s=>s.leaveRequestId===req.id),open=openLeaveSteps(chain);
+      if(chain.length&&!open.length)continue;
+      if(!await waitsForCallerTx(tx,ctx,open,{employmentId:req.employmentId,label:'leave request',taskType:'leave.application',standing:standing(req.employmentId)}))continue;
       const requestedDates=dates.filter(d=>d.requestId===req.id);
       result.push({requestId:req.id,employmentId:req.employmentId,leaveTypeId:req.leaveTypeId,leaveType:leaveTypeName,startDate:req.startDate,
         endDate:req.endDate,days:Number(req.days),appliedAt:req.createdAt,
@@ -14856,17 +15218,19 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
    .orderBy(asc(leaveRequest.startDate),...(p.purpose==='allowance'?[asc(leaveRequest.id)]:[]));
   const ids=requests.map(r=>r.request.id);
   const dates=ids.length ? await tx.select().from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId,ids)).orderBy(...(p.purpose==='allowance'?[asc(leaveRequestDate.leaveDate),asc(leaveRequestDate.id)]:[])) : [];
+  const storedOf=new Map<string,typeof dates>(),requestsOf=new Map<string,typeof requests>();
+  for(const date of dates){const stored=storedOf.get(date.leaveRequestId);if(stored)stored.push(date);else storedOf.set(date.leaveRequestId,[date]);}
+  for(const row of requests){const own=requestsOf.get(row.request.employmentId);if(own)own.push(row);else requestsOf.set(row.request.employmentId,[row]);}
   const result=[];
-  for(const employmentId of [...new Set(requests.map(r=>r.request.employmentId))]){
-   const own=requests.filter(r=>r.request.employmentId===employmentId);
+  for(const [employmentId,own] of requestsOf){
    const from=p.purpose==='allowance'?p.from:own.reduce((a,r)=>r.request.startDate<a?r.request.startDate:a,own[0].request.startDate);
    const to=p.purpose==='allowance'?p.to:own.reduce((a,r)=>r.request.endDate>a?r.request.endDate:a,own[0].request.endDate);
-   const sched=await resolveSchedule(tx,employmentId),hols=await resolveHolidaySet(tx,employmentId,from,to);
+   // Only the team view places an old request on today's calendar. A recorded measurement never does (legacyDates below), so it
+   // reads neither, whatever the number of employees (9f9e4adb).
+   const calendar=p.purpose==='allowance'?null:{sched:await resolveSchedule(tx,employmentId),hols:await resolveHolidaySet(tx,employmentId,from,to)};
    for(const {request:req,type} of own){
-    const stored=dates.filter(d=>d.leaveRequestId===req.id);
+    const stored=storedOf.get(req.id)??[];
     const inclusion=normalizeDayTypeInclusion(type.dayTypeInclusion);
-    // c3d7050f — `sched` is shared by every request of this employee; each request weighs under its own stamped rule.
-    const ownSched=scheduleForRequest(sched,req);
     const session=req.durationType==='half_day_am' ? 'AM' as const : req.durationType==='half_day_pm' ? 'PM' as const : req.durationType==='hourly' ? 'hourly' as const : 'full_day' as const;
     // b19e17cd — a half day on the first or last date: that date weighs 0.5 (edgeAwareDayWeight) and carries its
     // own session (first → PM, the afternoon off; last → AM, the morning off). Every other date is the request's.
@@ -14875,7 +15239,8 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const atEdge=(date:string):{session?:'AM'|'PM'}=>{const half=halfOn(date);return half?{session:half.edge==='first'?'PM':'AM'}:{};};
     type ProjectedDate={date:string;days:number;status:'approved'|'pending';session?:'AM'|'PM';measurementUnknown?:true};
     const legacyDates=():ProjectedDate[]=>{
-      if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,ownSched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,ownSched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
+      // c3d7050f — `sched` is shared by every request of this employee; each request weighs under its own stamped rule.
+      if(calendar){const {sched,hols}=calendar,ownSched=scheduleForRequest(sched,req);return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,ownSched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,ownSched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));}
       // A financial reader cannot redistribute an old approval using today's company/calendar.
       // One known date or a full one-day-per-calendar-date amount has a recoverable allocation.
       // Otherwise keep each affected date explicitly Unknown rather than inventing charge dates.
@@ -14941,15 +15306,10 @@ export async function allowanceLeaveTypesTx(tx:Tx,companyId:string,includeArchiv
 }
 
 
-/** Shared canonical assignment gate for the inbox and the bounded Assistant chooser. Names or
- * private request bodies do not establish assignment; the CURRENT native step owner does. */
-async function assertPendingLeaveMetadataAssignmentTx(tx:Tx,ctx:SessionContext,employmentId:string,current:{kind:string;approverEmploymentId:string|null;alternates:unknown}|undefined,standing:AdminStanding){
- if(current)await assertCanDecideLeaveStep(tx,ctx,employmentId,current.kind,'leave request',current.approverEmploymentId,current.alternates,'leave.application',standing);
- else await assertCanDecide(tx,ctx,employmentId,'leave request',scopeOf('leave.application'),standing);
-}
 /** Bounded metadata-only chooser. At most1000 visible request nominations are examined and at most100
  * assigned choices returned. An unknown scan remainder REFUSES; only an additional permitted task
- * marks a truncated result. No unassigned candidate count or existence escapes the owner.
+ * marks a truncated result. No unassigned candidate count or existence escapes the owner. Names or private request
+ * bodies do not establish assignment; the open native steps do, and the step named is the one the caller's decision closes.
  * Applicant labels are selected ONLY AFTER the same native assignment check as pendingLeaveTaskMetadata. */
 export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionContext){
  await assertAssignedWorkPrincipalTx(tx,ctx);
@@ -14960,10 +15320,13 @@ export async function pendingLeaveDecisionChoiceMetadataTx(tx:Tx,ctx:SessionCont
  const tasks:{leaveRequestId:string;currentStepId:string|null;stepIndex:number|null;applicantLabel:string|null;createdAt:Date}[]=[];if(nominations.length>1000)throw Error('Assigned choices unavailable');let truncated=false;
  const standing=await adminStandingsTx(tx,ctx,nominations.map(row=>row.employmentId));
  for(const row of nominations.slice(0,1000)){
-  const steps=await tx.select({id:leaveApprovalStep.id,status:leaveApprovalStep.status,stepIndex:leaveApprovalStep.stepIndex,kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
-   .from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
-  const current=steps.find(step=>step.status==='pending');if(steps.length&&!current)continue;
-  try{await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));}catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
+  const steps=await tx.select(chainStepColumns).from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId,row.id)).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
+  if(steps.length&&!openLeaveSteps(steps).length)continue;
+  let current:ChainStepRow|undefined;
+  try{
+   if(steps.length)[current]=await chooseOpenLeaveStepsTx(tx,ctx,{of:'application',requestId:row.id,steps,subjectEmploymentId:row.employmentId,label:'leave request',taskType:'leave.application',known:standing(row.employmentId)});
+   else await assertCanDecide(tx,ctx,row.employmentId,'leave request',scopeOf('leave.application'),standing(row.employmentId));
+  }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
   if(tasks.length>=100){truncated=true;break;}
   const [applicant]=await tx.execute<{name:string}>(sql`select employee as name from app.delegated_approval_subject(${row.employmentId}::uuid,'leave','leave.application')`);
   tasks.push({leaveRequestId:row.id,currentStepId:current?.id??null,stepIndex:current?.stepIndex??null,applicantLabel:applicant?.name??null,createdAt:row.createdAt});
@@ -14997,7 +15360,7 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
  return withTenant(ctx,async tx=>{
   await assertAssignedWorkPrincipalTx(tx,ctx);
   // Resolve each native subject once per bounded batch, rather than once for every
-  // pending request. These are candidates only: all live current-step/alternate and
+  // pending request. These are candidates only: all live open-step/alternate and
   // decision checks below remain unchanged, including when the queue exceeds1000.
   const source=pendingLeaveCandidateSource(ctx);
   const id=sql<string>`pending_leave.id`,createdAt=sql<Date>`pending_leave.created_at`.mapWith(leaveRequest.createdAt);
@@ -15008,8 +15371,7 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
   const result:AssignedApprovalMetadata[]=[];
   for(let offset=0;offset<candidates.length;offset+=1000){
    const batch=candidates.slice(offset,offset+1000);
-   const steps=await tx.select({requestId:leaveApprovalStep.leaveRequestId,status:leaveApprovalStep.status,
-    kind:leaveApprovalStep.approverKind,approverEmploymentId:leaveApprovalStep.approverEmploymentId,alternates:leaveApprovalStep.approverAlternates})
+   const steps=await tx.select({requestId:leaveApprovalStep.leaveRequestId,...chainStepColumns})
     .from(leaveApprovalStep).where(inArray(leaveApprovalStep.leaveRequestId,batch.map(row=>row.id))).orderBy(asc(leaveApprovalStep.stepIndex),asc(leaveApprovalStep.id));
    const chains=new Map<string,typeof steps>();for(const step of steps){const chain=chains.get(step.requestId)??[];chain.push(step);chains.set(step.requestId,chain);}
    // Review H4: a request with no step chain is decided by assertCanDecide, whose subject lookup is made here once
@@ -15019,12 +15381,9 @@ export function pendingLeaveTaskMetadata(ctx:SessionContext,companyIds?:string[]
    const standing=await adminStandingsTx(tx,ctx,batch.filter(row=>!row.outside).map(row=>row.employmentId));
    for(const {outside,...row} of batch){
     if(outside){result.push(row);continue;}
-    const chain=chains.get(row.id)??[],current=chain.find(step=>step.status==='pending');if(chain.length&&!current)continue;
-    if(!current){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
-    try{
-     await assertPendingLeaveMetadataAssignmentTx(tx,ctx,row.employmentId,current,standing(row.employmentId));
-    }catch(error){if(isLeaveDecisionRefusal(error))continue;throw error;}
-    result.push(row);
+    const chain=chains.get(row.id)??[],open=openLeaveSteps(chain);if(chain.length&&!open.length)continue;
+    if(!open.length){const byRole=decideByRoleForKnownSubject(ctx,subjects.get(row.employmentId),standing(row.employmentId));if(byRole==='refused')continue;if(byRole==='allowed'){result.push(row);continue;}}
+    if(await waitsForCallerTx(tx,ctx,open,{employmentId:row.employmentId,label:'leave request',taskType:'leave.application',standing:standing(row.employmentId)}))result.push(row);
    }
   }
   return result;
@@ -15114,64 +15473,73 @@ function leaveStepAlternatesSql(alternates:SQL):SQL{
      where raw.kind=any(${known})) entry
     where not entry.fixed or (entry.shape='object' and entry.named is not null and entry.named<>'')`;
 }
-/** assertCanDecideLeaveStep for one current step as SQL: its primary approver, then its alternates, tried in order. The
+/** assertCanDecideLeaveStep for one step as SQL: its primary approver, then its alternates, tried in order. The
  * first approver that allows decides 'allow', a non-refusal error decides 'error' and refusals are skipped ('refuse' when
  * all refuse). An unsupported alternate reached first is 'defer'. An ambiguous approver (allow or refuse) is exact only
  * when every way it can resolve gives one answer, which is when the first later approver that does not refuse allows;
  * otherwise the step is 'defer'. A 'defer' or 'error' step is never answered here: the owner reads and decides (or
  * throws) itself. */
-export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
+function oneLeaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,step:{kind:SQL;approver:SQL;alternates:SQL},taskType:SQL,caller?:TaskCallerSql):SQL{
   return sql`(select case
      when folded.ambiguous_ord is not null and (folded.definite_ord is null or folded.ambiguous_ord<folded.definite_ord)
       then case when folded.definite='allow' then 'allow' else 'defer' end
      when folded.definite='unsupported' then 'defer'
      else coalesce(folded.definite,'refuse') end
-    from (select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
-      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
-      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
-     from (select approver.ord,case when approver.unsupported then 'unsupported'
+    from (with outcome as materialized (select approver.ord,case when approver.unsupported then 'unsupported'
        else ${leaveApproverDecisionSql(ctx,facts,subject,sql`approver.kind`,sql`approver.employment_id`,taskType,caller)} end as decision
       from (select 0::bigint as ord,${step.kind}::text as kind,${step.approver}::uuid as employment_id,false as unsupported
-       union all ${leaveStepAlternatesSql(step.alternates)}) approver) outcome) folded)`;
+       union all ${leaveStepAlternatesSql(step.alternates)}) approver)
+     select min(outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')) as definite_ord,
+      (array_agg(outcome.decision order by outcome.ord) filter(where outcome.decision in ('allow','error','unsupported')))[1] as definite,
+      min(outcome.ord) filter(where outcome.decision='ambiguous') as ambiguous_ord
+     from outcome) folded)`;
+}
+/** waitsForCallerTx for a request's OPEN steps as SQL. `open` is the from-item that yields them (app.leave_open_steps or
+ * its twin for cancellations, migration 10920): 'allow' when one of them is the caller's to decide, 'refuse' when none
+ * is, 'skip' when no step is open. When any of them is 'defer' or 'error' the whole answer is, and the owner decides. */
+export function leaveStepDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,open:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
+  // PostgreSQL plans a sub-select's column again for every place that names it. So the answers are collected once here, and
+  // `outcome` above and `request_decision` below are materialized: one plan and one evaluation for each row.
+  return sql`(select case when turns.decisions is null then 'skip' when 'error'=any(turns.decisions) then 'error' when 'defer'=any(turns.decisions) then 'defer'
+     when 'allow'=any(turns.decisions) then 'allow' else 'refuse' end
+    from (select array_agg(${oneLeaveStepDecisionSql(ctx,facts,subject,{kind:sql`open_step.approver_kind`,approver:sql`open_step.approver_employment_id`,
+      alternates:sql`open_step.approver_alternates`},taskType,caller)}) as decisions from ${open} open_step) turns)`;
 }
 
 /** pendingLeaveTaskMetadata(ctx, companyIds) and pendingLeaveCancellationTaskMetadata(ctx, companyIds) in one sub-select
  * for the account task read (core/account-task-bundle.ts), each with the owner's own company filter: the leave owner's
  * candidates and the cancellation owner's unchanged header query (actionableLeaveCancellationIds decides the same
- * pending requests under the same RLS), each with its chain's current step, decided by one leaveStepDecisionSql with the
+ * pending requests under the same RLS), each with its chain's open steps, decided by one leaveStepDecisionSql with the
  * candidate's own task type. A chain without a pending step is skipped; no chain is assertCanDecide in that task's
  * scope, as in the owners. jsonb {leave, cancellations}, each {defer, rows}: `rows` are the owner's result in its order;
  * `defer` is true when any of that owner's candidates is 'defer' or 'error', and then that owner itself runs (and
  * throws its own error). */
 /** pendingLeaveDecisionTasksBundleSql's decided candidates: `from` text yielding decision_candidate (section, id,
- * employment_id, person_id, employee, created_at, task_type, step kind) and decided.decision. */
+ * employment_id, person_id, employee, created_at, task_type) and decided.decision. */
 export function pendingLeaveDecisionCandidatesSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`,subject=sql`${candidate}.employment_id`;
   const {facts,lateral}=leaveSubjectFactsSql(ctx,sql`decision_subject`,subject,sql`${candidate}.company_id`,sql`${candidate}.task_type`,caller);
   const decision=sql`case
     when ${candidate}.outside then 'allow'
-    when ${candidate}.step_id is null and ${candidate}.present then 'skip'
-    when ${candidate}.step_id is null then case when ${facts.canDecide} then 'allow' else 'refuse' end
-    else ${leaveStepDecisionSql(ctx,facts,subject,{kind:sql`${candidate}.approver_kind`,approver:sql`${candidate}.approver_employment_id`,
-      alternates:sql`${candidate}.approver_alternates`},sql`${candidate}.task_type`,caller)} end`;
+    when not ${candidate}.present then case when ${facts.canDecide} then 'allow' else 'refuse' end
+    else ${leaveStepDecisionSql(ctx,facts,subject,sql`(select leave_turn.approver_kind,leave_turn.approver_employment_id,leave_turn.approver_alternates
+       from app.leave_open_steps(${candidate}.id) leave_turn where ${candidate}.section='leave'
+      union all select cancel_turn.approver_kind,cancel_turn.approver_employment_id,cancel_turn.approver_alternates
+       from app.leave_cancellation_open_steps(${candidate}.id) cancel_turn where ${candidate}.section='cancellations')`,sql`${candidate}.task_type`,caller)} end`;
   return sql`from (select 'leave'::text as section,pending_leave.id,pending_leave.employment_id,pending_leave.company_id,pending_leave.person_id,pending_leave.employee,pending_leave.created_at,pending_leave.outside,
-      'leave.application'::text as task_type,leave_chain.present,leave_current.id as step_id,leave_current.approver_kind,leave_current.approver_employment_id,leave_current.approver_alternates
+      'leave.application'::text as task_type,leave_chain.present
      from ${pendingLeaveCandidateSource(ctx)}
      cross join lateral (select exists(select 1 from public.leave_approval_step chain where chain.leave_request_id=pending_leave.id) as present) leave_chain
-     left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_approval_step step
-       where step.leave_request_id=pending_leave.id and step.status='pending' order by step.step_index,step.id limit 1) leave_current on true
      where not app.is_self_person(pending_leave.person_id)
       ${companyIds===undefined?sql``:sql`and (pending_leave.outside or pending_leave.company_id=ANY(${uuidArrayParam(companyIds)}))`}
     union all
     select 'cancellations'::text,cancel_header.id,cancel_header.employment_id,cancel_header.company_id,cancel_header.person_id,cancel_header.employee,cancel_header.created_at,cancel_header.outside,
-      'leave.cancellation'::text,cancel_chain.present,cancel_current.id,cancel_current.approver_kind,cancel_current.approver_employment_id,cancel_current.approver_alternates
+      'leave.cancellation'::text,cancel_chain.present
      from (${pendingLeaveCancellationHeadersQuery(tx,ctx,companyIds).getSQL()}) as cancel_header(id,employment_id,person_id,employee,created_at,outside,company_id)
      cross join lateral (select exists(select 1 from public.leave_cancellation_step chain where chain.cancellation_request_id=cancel_header.id) as present) cancel_chain
-     left join lateral (select step.id,step.approver_kind,step.approver_employment_id,step.approver_alternates from public.leave_cancellation_step step
-       where step.cancellation_request_id=cancel_header.id and step.status='pending' order by step.step_index,step.id limit 1) cancel_current on true
    ) ${candidate}
    cross join lateral ${lateral}
-   cross join lateral (select ${decision} as decision) decided`;
+   cross join lateral (with request_decision as materialized (select ${decision} as decision) select request_decision.decision from request_decision) decided`;
 }
 export function pendingLeaveDecisionTasksBundleSql(tx:Tx,ctx:SessionContext,companyIds?:string[],caller?:TaskCallerSql):SQL{
   const candidate=sql`decision_candidate`;
@@ -15229,20 +15597,13 @@ export function actionableLeaveCancellationIds(ctx:SessionContext,requestIds:rea
     .from(leaveCancellationRequest).where(and(inArray(leaveCancellationRequest.id,ids.slice(offset,offset+1000)),eq(leaveCancellationRequest.status,'pending')))
     .orderBy(leaveCancellationRequest.id);
    if(!requests.length)continue;
-   const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
+   const steps=await tx.select({id:leaveCancellationStep.id,cancellationRequestId:leaveCancellationStep.cancellationRequestId,stepIndex:leaveCancellationStep.stepIndex,status:leaveCancellationStep.status,approverKind:leaveCancellationStep.approverKind,approverEmploymentId:leaveCancellationStep.approverEmploymentId,approverAlternates:leaveCancellationStep.approverAlternates,levelIndex:leaveCancellationStep.levelIndex,openTogether:leaveCancellationStep.openTogether}).from(leaveCancellationStep).where(inArray(leaveCancellationStep.cancellationRequestId,requests.map(row=>row.id)))
     .orderBy(asc(leaveCancellationStep.stepIndex),asc(leaveCancellationStep.id));
    const standing=await adminStandingsTx(tx,ctx,requests.map(row=>row.employmentId));
    for(const row of requests){
-    const chain=steps.filter(step=>step.cancellationRequestId===row.id),current=chain.find(step=>step.status==='pending');
-    if(chain.length&&!current)continue;
-    try{
-     if(current)await assertCanDecideLeaveStep(tx,ctx,row.employmentId,current.approverKind,'leave cancellation',current.approverEmploymentId,current.approverAlternates,'leave.cancellation',standing(row.employmentId));
-     else await assertCanDecide(tx,ctx,row.employmentId,'leave cancellation',scopeOf('leave.cancellation'),standing(row.employmentId));
-     result.push(row.id);
-    }catch(error){
-     const normalized=error instanceof Error&&error.constructor===Error?new Error(error.message.replaceAll('leave cancellation','leave request')):error;
-     if(!isLeaveDecisionRefusal(normalized))throw error;
-    }
+    const chain=steps.filter(step=>step.cancellationRequestId===row.id),open=openLeaveSteps(chain);
+    if(chain.length&&!open.length)continue;
+    if(await waitsForCallerTx(tx,ctx,open,{employmentId:row.employmentId,label:'leave cancellation',taskType:'leave.cancellation',standing:standing(row.employmentId)}))result.push(row.id);
    }
   }
   return result.sort();

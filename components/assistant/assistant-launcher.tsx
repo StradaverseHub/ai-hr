@@ -16,6 +16,7 @@ import type {TurnStreamView} from './use-turn-stream';
 import { askFromLauncherAction } from '@/app/assistant/launcher-actions';
 import { aiCentreName } from '@/lib/ai-centre/brand';
 import { ASK_AI_CENTRE_EVENT, unclaimedAskQuestion } from '@/lib/command-bar-events';
+import { isLeaveConfigurationPath } from '@/lib/leave-configuration-tabs';
 
 const RECRUITMENT_KINDS:ReadonlySet<string>=new Set<string>(RECRUITMENT_TASK_KINDS);
 type Turn = { id: number; question: string; area: PageArea | null; stale?: true;
@@ -75,6 +76,9 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
   }, [turns, open, docked]);
   // Never on the Assistant itself, outside the closed area list, or in an area the administrator hid.
   const hidden = pathname === '/assistant' || pathname.startsWith('/assistant/') || !context || hiddenAreas.includes(context.area);
+  // 10581fd1 — on Leave Configuration only the round button is left out, so nothing floats over the form. A question typed in
+  // the search bar at the top still opens this window there (the listener below), and an open one stays open.
+  const buttonShown = !isLeaveConfigurationPath(pathname);
   // AI v2 W4: a question typed in the command bar (lib/command-bar-events.ts) opens this panel docked and is sent as
   // if typed here, with this page's context and this panel's chat. A panel that cannot continue starts a new chat
   // (as its New chat would); one still answering tells the bar it is busy. Where the panel is hidden it takes nothing.
@@ -134,11 +138,11 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
   sendRef.current = (typed, fresh) => { void send(undefined, typed, fresh); };
   const side = position === 'bottom-left' ? 'left-4' : 'right-4';
   return <AssistantChatBoundary value={{pending:pending||uncertain,setQuestionDraft:answer=>{if(inFlight.current||uncertain)return;awaitingClarification.current=null;setQuestion(answer);box.current?.focus();},clarify:async(id,answer)=>{await send({id,answer});},setClarificationDraft:(id,answer)=>{if(inFlight.current||uncertain)return;awaitingClarification.current=id;setQuestion(answer);box.current?.focus();}}}>
-    {!open && <button ref={button} type="button" onClick={() => { followLatest.current = true; setOpen(true); }} aria-label={tCentre('open', { name: centreName })} aria-haspopup="dialog"
+    {!open && buttonShown && <button ref={button} type="button" onClick={() => { followLatest.current = true; setOpen(true); }} aria-label={tCentre('open', { name: centreName })} aria-haspopup="dialog"
       className={`fixed bottom-4 ${side} z-40 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none`}>
       <Sparkles aria-hidden className="size-5"/>
     </button>}
-    {open && <section role="dialog" aria-modal="false" aria-labelledby={titleId}
+    {open && <section role="dialog" aria-modal="false" aria-labelledby={titleId} data-without-button={buttonShown ? undefined : ''}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}
       className={docked
         ? `fixed inset-y-0 ${position === 'bottom-left' ? 'left-0 border-r' : 'right-0 border-l'} z-40 flex w-full max-w-md flex-col border-border bg-background shadow-xl`

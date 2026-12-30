@@ -126,7 +126,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   expect(await page.getByTestId('follow-rl-credit-use').innerText()).toContain('Used by 2 of 3 companies.');
   const gone = ['policy-earning', 'step1-carry-forward', 'policy-tables', 'policy-negative-balance', 'policy-balance-source'];
   for (const id of gone) expect(await page.getByTestId(id).count(), id).toBe(0);
-  const rules = ['step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
+  const rules = ['step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation', 'step1-backdated-leave', 'step1-application-fields'];
   expect(await page.getByTestId('step1-leave-cycle').count()).toBe(1);
   for (const id of rules) expect(await page.getByTestId(id).count(), id).toBe(0);
   await shot('02-not-ticked');
@@ -167,10 +167,13 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   for (const id of gone) expect(await page.getByTestId(id).count(), id).toBe(0);
   await shot('04-ticked');
 
-  // ── Basic Information says the conditions rest; Entitlement Table is the companies' own choice, for reading (ef42c78b). ──
-  await open(page, `/admin/leave-config/types?leaveType=${w.rl}`);
-  expect(await page.getByTestId('eligibility-not-used').innerText()).toContain(words.conditionsNotUsed);
-  await shot('05-who-is-eligible');
+  // ── Entitlement Table says the saved conditions rest (ea12f4c1: they are read there) and shows the companies' own choice, for reading (ef42c78b). ──
+  const { eligibility } = await stored(w.rl);
+  await owner.db.update(s.leaveType).set({ eligibility: { gender: ['female'] } as never }).where(eq(s.leaveType.id, w.rl));
+  await open(page, `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`);
+  expect(await page.getByTestId('saved-conditions').innerText()).toContain(words.conditionsNotUsed);
+  await shot('05-conditions-rest');
+  await owner.db.update(s.leaveType).set({ eligibility }).where(eq(s.leaveType.id, w.rl));
   // An Employee Assignment link opens it too.
   await open(page, `/admin/leave-config/assignment?leaveType=${w.rl}`);
   expect(new URL(page.url()).pathname).toBe('/admin/leave-config/entitlement-tables');

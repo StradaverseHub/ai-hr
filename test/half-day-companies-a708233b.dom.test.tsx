@@ -1,6 +1,6 @@
 /**
- * Board a708233b: Half-day deduction, the company setting, as a line with a Change button in the Allowed Durations card of
- * Application Rules (app/admin/leave-config/types/half-day-companies.tsx), RENDERED:
+ * Board a708233b: Half-day deduction, the company setting, as a line with a Change button in the Leave Duration Calculation
+ * card of Application Rules (app/admin/leave-config/types/half-day-companies.tsx), RENDERED:
  *   · the line is there with none on, some on and all on, and for a leave type that counts calendar days: it is the only place
  *     to switch the setting on;
  *   · Change opens a dialog that starts from what is stored; one Save sends the WHOLE choice, the companies a search hides
@@ -244,17 +244,16 @@ describe('a708233b · the dialog', () => {
   });
 });
 
-describe('a708233b · inside the Allowed Durations card', () => {
+describe('a708233b · inside the Leave Duration Calculation card (54667f1a: it stood in Allowed Durations)', () => {
   function tabs(over: Partial<LeaveTypeTabsData>, companies: HalfDayCompany[] | undefined) {
     const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
     const save = vi.fn<SaveHalfDayCompanies>(async () => ({ ok: true }));
     render(
       <Shell>
         <LeaveTypeTabs
-          type={replacementLeaveType({ name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', durations: ['full_day'], ...over })}
-          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-          orgAssignmentOptions={{}}
-          balanceSourceOptions={[]}
+          type={replacementLeaveType({ name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', ...over })}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view="application"
           updateTypeAction={() => {}}
           setTypeRulesAction={() => {}}
@@ -264,14 +263,14 @@ describe('a708233b · inside the Allowed Durations card', () => {
         />
       </Shell>,
     );
-    return { saveTab, save, user: userEvent.setup(), card: screen.getByTestId('step1-allowed-durations') };
+    return { saveTab, save, user: userEvent.setup(), card: screen.getByTestId('step1-duration-calculation') };
   }
 
   it.each(['working_days', 'calendar_days'] as const)('%s: the line is in the card and outside its form, with no company on yet', (counting) => {
     const { card } = tabs({ counting }, none);
     const line = within(card).getByTestId('half-day-companies');
     expect(line.closest('form'), 'it saves by itself').toBeNull();
-    const form = card.querySelector('form')!;
+    const form = card.querySelector('input[name="halfShiftFullDeduction"]')!.closest('form')!;
     expect(form.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING, 'under the box').toBeTruthy();
     expect(state()).toBe('Not switched on for any company.');
   });

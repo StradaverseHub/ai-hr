@@ -372,7 +372,8 @@ describe('decision and control tables refuse an acting session (the triggers the
  it('lists the control tables, the approval routing and acknowledgements, and the legacy own-leave store, and refuses every write to them',async()=>{
   const rels=(await guards()).filter(row=>row.guard==='a_ai_agent_person_only');
   expect(rels.map(row=>row.rel).sort()).toEqual(['api_action','api_action_version','api_approval','api_connection','api_connection_version','api_run','api_run_batch','ai_own_team','ai_team_member','ai_team_setting','ai_team_standard_time','ai_control_policy','app.ai_agent','app.ai_centre_read_control','app.ai_spend_budget',
-   'app.assistant_own_leave_review','leave_approval_policy','leave_approval_rule','leave_approval_rule_cutover','leave_approval_template',
+   'app.assistant_own_leave_review','attendance_deduction_revision','leave_approval_policy','leave_approval_rule','leave_approval_rule_cutover','leave_approval_template',
+   'leave_approval_template_company','leave_approval_workflow_order',
    'notice_acknowledgement','overtime_claim_template','overtime_claim_template_version','overtime_claim_version_salary','overtime_rules_comparison_acceptance','overtime_rules_comparison_group_acceptance','overtime_rules_switch','payroll_check_acknowledgement','probation_delegate','reporting_line','reward_access_review','role_assignment',
    'teras_mandate','teras_mandate_control','teras_mandate_job_type_enablement'].sort());
   for(const {rel} of rels)

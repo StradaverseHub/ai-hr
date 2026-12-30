@@ -70,6 +70,7 @@ import {
 import { leaveBalances, leaveEntitlementBreakdowns, listLeaveRequestsPage, type LeaveEntitlementBreakdown } from './read';
 import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { balanceStoryTypeId, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { PRIMARY_CODES, SECONDARY_GROUPS, resolveSecondaryGroup } from '../lib/leave-groups';
 import type { EntitlementStatus } from '../lib/entitlement-status';
 import type { OwnLeaveInputs } from './own-leave-inputs';
@@ -381,15 +382,16 @@ async function buildMyLeaveDashboard(
   }
 
   const storyIds = [...new Set(balances.map((b) => balanceStoryTypeId(b)))];
-  const { hiredOn, companyCycle, overrides } = await read(async (tx) => {
+  const { hiredOn, companyCycle, overrides, noBalance } = await read(async (tx) => {
     if (own) {
       const [emp] = own.employmentRows<{ hiredOn: string; leaveCycle: string }>({ hiredOn: employment.hiredOn, leaveCycle: company.leaveCycle });
-      const types = own.typeRows<{ id: string; yearCycleOverride: string | null }>(
-        { id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride }, (type) => storyIds.includes(type.id));
+      const types = own.typeRows<{ id: string; yearCycleOverride: string | null; entitlementType: string }>(
+        { id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, entitlementType: leaveType.entitlementType }, (type) => storyIds.includes(type.id));
       return {
         hiredOn: emp?.hiredOn ?? null,
         companyCycle: emp?.leaveCycle ?? null,
         overrides: new Map(types.map((t) => [t.id, t.yearCycleOverride])),
+        noBalance: new Set(types.filter(leaveTypeHasNoBalance).map((t) => t.id)),
       };
     }
     const [emp] = await tx
@@ -399,13 +401,14 @@ async function buildMyLeaveDashboard(
       .where(eq(employment.id, employmentId))
       .limit(1);
     const types = await tx
-      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride })
+      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, entitlementType: leaveType.entitlementType })
       .from(leaveType)
       .where(inArray(leaveType.id, storyIds));
     return {
       hiredOn: emp?.hiredOn ?? null,
       companyCycle: emp?.leaveCycle ?? null,
       overrides: new Map(types.map((t) => [t.id, t.yearCycleOverride])),
+      noBalance: new Set(types.filter(leaveTypeHasNoBalance).map((t) => t.id)),
     };
   });
   if (hiredOn == null) {
@@ -453,8 +456,9 @@ async function buildMyLeaveDashboard(
       const view = b.essView as Record<string, boolean>;
       const shows = (k: string) => view[k] !== false;
       const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table' && bd.entitlementStatus !== 'from_credits';
+      // ea12f4c1 — a No Balance type is always "taken" and nothing else, days left from before it was one included.
       const takenOnly =
-        !b.fromCredits && bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
+        noBalance.has(b.leaveTypeId) || (!b.fromCredits && bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0);
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would
       // otherwise let a hidden figure be recovered by subtraction.
       const balanceShown = bd != null && !takenOnly && shows('available') && shows('taken');
@@ -535,6 +539,9 @@ export type OwnApprovalStep = {
   /** 60c7dca0 (migration 10140) — how this level was decided and for whom; present only when recorded. */
   actingMode?: string;
   onBehalfOfName?: string;
+  /** The step's level, when it asks everybody in it at once (migration 10920); absent on a step that is asked alone. */
+  levelIndex?: number;
+  openTogether?: true;
 };
 
 /** The application's per-date outcome (mixed outcomes only), dates ascending: the approval event's approved and
@@ -799,6 +806,8 @@ export function ownLeaveApprovalTrails(
       status: string;
       decided_by_name: string | null;
       decided_at: Date | string | null;
+      level_index: number | null;
+      open_together: boolean | null;
     }[];
     const answered = new Map<string, Omit<OwnApprovalTrail, 'lineage' | 'submittedAt' | 'perDateOutcome'>>();
     for (const r of res) {
@@ -828,6 +837,7 @@ export function ownLeaveApprovalTrails(
         decidedAt: toDate(r.decided_at),
         ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
         ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
+        ...(r.open_together && r.level_index != null ? { levelIndex: Number(r.level_index), openTogether: true as const } : {}),
       });
     }
     if (answered.size === 0) return out;

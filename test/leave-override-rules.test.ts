@@ -17,6 +17,12 @@
  *     configured on Emergency Leave (Annual) — because Emergency is a CATEGORY, not an entitlement — and it
  *     is permanently distinguishable from an application filed as Emergency Leave in the first place.
  *
+ * 54667f1a — the card that listed every rule is gone from the leave type screen; one rule, (notice not met, convert to
+ * Emergency Leave), is a tick box in Minimum Advance Notice now (test/leave-emergency-offer-54667f1a.test.ts). The engine and
+ * the service parameter below stay: rules already saved go on deciding. Two answers changed with it: `block` for a notice
+ * that is not met is "no offer", so the form no longer announces it, and a conversion whose Emergency Leave type is not
+ * active is refused like any application with too little notice, instead of naming a setting the employee cannot change.
+ *
  * Harness note (mirrors leave-min-advance / leave-balance-source-upl): requestLeave's WITH CHECK RLS is
  * app.can_see_employment, so the applicant ctx must OWN the employmentId. Balance is seeded with an accrual
  * leave_ledger row through the owner connection (bypasses RLS).
@@ -38,7 +44,6 @@ import {
   leaveTypeRuleColumns,
   LeaveAdvanceNoticeRequiredError,
   LeaveOverrideConsentRequiredError,
-  LeaveOverrideTargetMissingError,
   InsufficientLeaveBalanceOnSubmitError,
 } from '../core/leave';
 import {
@@ -445,20 +450,20 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
     expect(n?.advanceNoticeOverride).toBeUndefined();
   });
 
-  it('BLOCK is a first-class action: the application is refused, clearly, and nothing is persisted', async () => {
+  it('BLOCK is a first-class action: the application is refused, clearly, nothing is persisted, and nothing is offered', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     await emergencySetup();
     const typeId = await leaveType({
       minAdvanceDays: 7,
       overrideRules: [{ trigger: 'advance_notice_not_met', action: 'block', enabled: true }],
     });
-    await expect(
-      requestLeave(ctx, { employmentId, leaveTypeId: typeId, startDate: SHORT_START, endDate: SHORT_END, today: TODAY }),
-    ).rejects.toBeInstanceOf(LeaveAdvanceNoticeRequiredError);
+    const application = { employmentId, leaveTypeId: typeId, startDate: SHORT_START, endDate: SHORT_END, today: TODAY };
+    await expect(requestLeave(ctx, application)).rejects.toBeInstanceOf(LeaveAdvanceNoticeRequiredError);
     expect(await requestRows(employmentId)).toHaveLength(0);
+    expect((await previewLeaveDeduction(ctx, application)).overrides).toBeUndefined();
   });
 
-  it('a conversion rule with no Emergency Leave type to convert TO fails loudly, not silently', async () => {
+  it('a conversion rule with no Emergency Leave type to convert TO is the ordinary refusal, even for an employee who agreed', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const typeId = await leaveType({
       minAdvanceDays: 7,
@@ -473,7 +478,7 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
         today: TODAY,
         overrideConsent: [CONVERT],
       }),
-    ).rejects.toBeInstanceOf(LeaveOverrideTargetMissingError);
+    ).rejects.toBeInstanceOf(LeaveAdvanceNoticeRequiredError);
     expect(await requestRows(employmentId)).toHaveLength(0);
   });
 
@@ -771,15 +776,16 @@ describe('56910869 · the employee is TOLD before being asked', () => {
 
   it('a working-days type fires the rule on a date the calendar reading lets through', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
+    await emergencySetup();
     // Same dates, same requirement, same rule — only the unit differs.
     const calendarType = await leaveType({
       minAdvanceDays: 7,
-      overrideRules: [{ trigger: 'advance_notice_not_met', action: 'block', enabled: true }],
+      overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }],
     });
     const workingType = await leaveType({
       minAdvanceDays: 7,
       minAdvanceDayType: 'working_days',
-      overrideRules: [{ trigger: 'advance_notice_not_met', action: 'block', enabled: true }],
+      overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }],
     });
     const previewOf = (leaveTypeId: string) =>
       previewLeaveDeduction(ctx, {
@@ -798,24 +804,24 @@ describe('56910869 · the employee is TOLD before being asked', () => {
     expect(working.overrides).toHaveLength(1);
     expect(working.overrides![0]).toMatchObject({
       trigger: 'advance_notice_not_met',
-      action: 'block',
-      needsConsent: false,
+      action: 'convert_to_emergency',
+      needsConsent: true,
       minAdvanceDays: 7,
       daysInAdvance: 6,
       minAdvanceDayType: 'working_days',
     });
 
-    // …AND THE SUBMISSION AGREES. A preview that promised a refusal the submission does not make (or stayed
+    // …AND THE SUBMISSION AGREES. A preview that promised a question the submission does not ask (or stayed
     // silent about one it does) is the drift this pair exists to catch.
-    await expect(
-      requestLeave(ctx, {
-        employmentId,
-        leaveTypeId: workingType,
-        startDate: TUE_8_CAL_6_WORK,
-        endDate: TUE_8_CAL_6_WORK,
-        today: TODAY,
-      }),
-    ).rejects.toBeInstanceOf(LeaveAdvanceNoticeRequiredError);
+    const asked = await requestLeave(ctx, {
+      employmentId,
+      leaveTypeId: workingType,
+      startDate: TUE_8_CAL_6_WORK,
+      endDate: TUE_8_CAL_6_WORK,
+      today: TODAY,
+    }).catch((e: unknown) => e);
+    expect(asked).toBeInstanceOf(LeaveOverrideConsentRequiredError);
+    expect(asked).toMatchObject({ consentToken: CONVERT, minAdvanceDays: 7, daysInAdvance: 6 });
     const allowed = await requestLeave(ctx, {
       employmentId,
       leaveTypeId: calendarType,

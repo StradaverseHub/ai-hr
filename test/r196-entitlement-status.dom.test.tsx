@@ -53,7 +53,7 @@ const ALL_STATUSES: EntitlementStatus[] = [
   'granted',
   'not_generated',
   'earned_accrual',
-  // r299 (3de1453a) — a stranded earned method on a type that is not Annual Leave; its own copy, rendered here.
+  // r299 (3de1453a), 54667f1a — a stored earned method that is not in use; its own copy, rendered here.
   'earned_method_not_annual_leave',
   'zero_entitlement',
   'earning_method_missing',

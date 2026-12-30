@@ -27,11 +27,11 @@
  */
 import { isCalendarDate } from './calendar-date';
 
-/** The five names the HR Leave Credit screen uses, in its order (core/toil.ts `LeaveCreditStatus`). */
+/** The five names the HR Leave Credit screen uses, in its order (lib/leave-credit-movements.ts `LeaveCreditStatus`). */
 export type LeaveCreditStatusKey = 'available' | 'used' | 'expired' | 'paid_out' | 'reversed';
 
 /**
- * `toil_accrual_status` → the name on screen. The SAME mapping core/toil.ts `listLeaveCreditMovements` uses
+ * `toil_accrual_status` → the name on screen. The SAME mapping core/leave-credit-movements.ts uses
  * for HR (`statusOf`); test/r389-leave-credit-history.test.ts drives every enum value through it, so a sixth
  * register status cannot arrive without a name.
  */

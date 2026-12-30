@@ -73,12 +73,6 @@ export function reportingPeriodParams(period: Pick<ReportingPeriod, 'preset' | '
   return { period: period.preset };
 }
 
-/** The calendar year the period is exactly (1 January – 31 December of one year), or null. */
-export function wholeCalendarYear(period: Pick<ReportingPeriod, 'from' | 'to'>): number | null {
-  const y = period.from.slice(0, 4);
-  return period.from === `${y}-01-01` && period.to === `${y}-12-31` ? Number(y) : null;
-}
-
 /** "1 January 2026 – 31 December 2026" in the reader's locale (the HR date owner's long calendar-day format). */
 export function formatReportingPeriod(period: Pick<ReportingPeriod, 'from' | 'to'>, locale: string): string {
   return `${formatCalendarDayLong(period.from, locale)} – ${formatCalendarDayLong(period.to, locale)}`;

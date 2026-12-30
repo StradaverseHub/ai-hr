@@ -39,7 +39,7 @@ import { leaveGenerationJobHandler } from '../core/leave-cohort-worker';
 import { previewLeaveGeneration, runLeaveGeneration, type LeaveGenerationRequest, type LeaveGenerationResult } from '../core/leave-generation';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 import { NOW, TODAY, agreed, everyone, lineOf, untilMonthWorld, type UntilMonthWorld } from './helpers/until-month-world';
 
 let b: Base;
@@ -105,10 +105,15 @@ const comparable = async (r: LeaveGenerationResult) => {
 };
 
 /** Joiners, leavers, a carry limit and leave taken, over more employees than one batch holds. */
-async function mixture(twoParts: boolean) {
+async function mixture(twoParts: boolean, study = false) {
   await w.monthlyAnnual(12, { carryForwardMax: '5' });
   const sick = await w.upFront('FICT_SICK', 'Sick Leave', 14);
   if (twoParts) await w.otherAnnual('earned_daily', 36.5);
+  // 54667f1a: a type that is not Annual Leave, which HR set to earn by the month, for employees with six months of service.
+  if (study) {
+    const id = await w.addType('FICT_STUDY', 'Study Leave', { accrualMethod: 'earned_monthly', earningChangedAt: new Date('2026-01-05T04:00:00Z'), eligibility: { minServiceMonths: 6 } });
+    await seedEntitlement(w.ctx, { leaveTypeId: id, annualDays: 6, validFrom: '2020-01-01' });
+  }
   const hired = ['2019-03-04', '2023-01-02', '2025-05-20', '2026-02-10', '2026-09-10', '2026-10-05'];
   for (let i = 0; i < 36; i += 1) {
     const id = await w.hire(`Fictional ${String(i).padStart(2, '0')}`, hired[i % hired.length], i % 12 === 1 ? '2026-06-30' : i % 12 === 7 ? '2026-10-15' : null);
@@ -118,15 +123,15 @@ async function mixture(twoParts: boolean) {
 }
 
 describe('the job is the direct run', () => {
-  it.each([['one earned part', false], ['two earned parts', true]])('%s: the same rows, records, events and answer, and the preview said so', async (_what, twoParts) => {
-    await mixture(twoParts);
+  it.each([['one earned part', false, false], ['two earned parts', true, false], ['two earned parts and Study Leave that earns', true, true]])('%s: the same rows, records, events and answer, and the preview said so', async (_what, twoParts, study) => {
+    await mixture(twoParts, study);
     const direct = await runLeaveGeneration(w.ctx, everyone(9));
     const directSaid = await comparable(direct), directLeft = await left();
 
     await resetDb();
     b = await seedBase();
     w = untilMonthWorld(b);
-    await mixture(twoParts);
+    await mixture(twoParts, study);
     const rehearsed = await previewLeaveGeneration(w.ctx, everyone(9));
     const { result } = await throughWorker(everyone(9));
     expect(agreed(result)).toEqual(agreed(rehearsed));
@@ -137,6 +142,11 @@ describe('the job is the direct run', () => {
     expect(result.accrual!.posted).toBeGreaterThan(20);
     expect(result.forfeits).toBeGreaterThan(0);
     expect(result.lines.some((l) => l.joinedAfterMonth === '2026-10-05')).toBe(true);
+    // Study Leave: half a day a month to September for who has the service, nothing for the others, and the messages know.
+    expect(result.accrual!.otherTypes).toBe(study ? true : undefined);
+    const earned = result.accrual!.byLeaveType.find((t) => t.leaveTypeName === 'Study Leave');
+    if (study) expect([earned!.posted > 10, earned!.posted < 36, earned!.days > 0]).toEqual([true, true, true]);
+    else expect(earned).toBeUndefined();
     expect([...kinds].sort()).toEqual(['accrue', 'accrue_month', 'open']);
   }, 300_000);
 

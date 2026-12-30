@@ -98,6 +98,9 @@ import { SocsoEisFields } from '@/components/socso-eis-fields';
 // a72610af — the field groups this screen now SHARES with the Create New Employee draft, so a draft and
 // the record it becomes ask the same questions in the same words. Each has a `mode`; this screen is 'form'.
 import { PersonNameFields, PersonContactExtraFields } from '@/components/person-name-fields';
+import { WorkEmailRecordField } from './work-email-record-field';
+import { workEmailCompanies, workEmailCompanyIds } from '@/core/work-email-generator';
+import { suggestWorkEmailAction } from '../new/actions';
 import { EmployerBearsSwitch } from '@/components/employer-bears-fields';
 import { HrdfSubjectField } from '@/components/tax-relief-fields';
 import { SameAsPermanentAddress } from '@/components/same-as-permanent-address';
@@ -434,19 +437,22 @@ export default async function EmployeePage({
 
   // The assignment and Movement forms share the same company-scoped label readers (core/organisation-options.ts).
   const emptyOrganisationOptions: OrganisationOptions = [[], [], [], []];
-  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, leaveBenefitDate, businessGroup] = await Promise.all([
+  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, leaveBenefitDate, businessGroup, workEmailCovered] = await Promise.all([
     readProfileCards ? assignmentHistory(s, employmentId) : [],
     readMovementEditorChoices ? readOrganisationOptions(s, emp.companyId) : emptyOrganisationOptions,
     readProfileCards ? reportingLinesFor(s, employmentId, undefined, { administrativeAsOf: today }) : {managers:[],reports:[]},
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
     readMovementEditorChoices ? listJobGrades(s, { companyId: emp.companyId }) : [],
     readProfileCards ? delegationsFor(s, employmentId) : [],
-    // 7ee0135e — the benefit effective date leave follows now, for the Leave tab's Benefit Effective card. One indexed read;
-    // its comparison and its history are read when the card and the panel are opened.
+    // 7ee0135e — for the Leave tab's Benefit Effective card: the benefit effective date leave follows now, since when the
+    // employee is in their Job Grade and whether they have left. One read; its comparison is asked for once a date is in use or
+    // entered, and its history when the panel is opened.
     readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null,
     // f15cbbcc — the Employment tab's Business Group, read with the page (it used to load after it and move the card).
     // The reader needs maintenance access, so HR who may only view see the stored value.
     readProfileCards && canMaintainWorkforce ? businessGroupOf(emp.companyId, today) : null,
+    // 59c30760 — whether an email address template covers this company; null while the generator is off.
+    readProfileCards && canMaintainWorkforce ? workEmailCompanies(s) : null,
   ]);
   const [departments, positions, businessUnits, locations] = currentOrganisationOptions;
   // Pay + statutory (salary, IC, bank, tax) are HR-admin-only on this directory page — never load or
@@ -1294,9 +1300,12 @@ export default async function EmployeePage({
           <input type="hidden" name="personId" value={emp.personId} />
           {/* fullName is owned by the Personal Details card; carried through so this save keeps it. */}
           <input {...personnelCarry('profile.personal_details.fullname')} value={emp.name} />
+          {/* Board 59c30760 — with a Generate Email button while an email address template covers this company. */}
+          {workEmailCompanyIds(workEmailCovered,[emp.companyId]) ? <WorkEmailRecordField employmentId={emp.employmentId} value={emp.email} suggest={suggestWorkEmailAction} className="sm:col-span-4" /> : (
           <PersonnelField fieldId="profile.contact_and_permanent_address.primaryemail" mode="record">
             <input {...personnelInput('profile.contact_and_permanent_address.primaryemail','record')} defaultValue={emp.email} className={inputCls} />
           </PersonnelField>
+          )}
           {/* bf953339 — Phone renamed to Mobile Phone Number (label-only; the stored person.phone value is
               untouched) with an optional Home Phone Number beside it. The Correspondence block below keeps
               its OWN independent pair; the perm-/corr- prefixed ids let the "Same as Permanent Address"
@@ -2615,7 +2624,9 @@ export default async function EmployeePage({
       key={emp.employmentId}
       employmentId={emp.employmentId}
       gradeName={currentGradeName ?? t('gradeNone')}
-      inUse={leaveBenefitDate}
+      inUse={leaveBenefitDate?.inUse ?? null}
+      gradeStartedOn={leaveBenefitDate?.gradeStartedOn ?? null}
+      unavailable={leaveBenefitDate?.unavailable ?? null}
       canEdit={canCorrectMovement}
       movementHref={movementPageHref(emp.employmentId, 'new')}
       // ef42c78b — this employee's table under every leave type, on the Entitlement Table page.

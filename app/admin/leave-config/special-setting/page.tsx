@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 
 /**
  * a708233b — redirect stub. Special Setting is gone: its one setting, the half-day deduction, is on Leave Configuration ›
- * Application Rules › Allowed Durations, which every leave type has, so the address opens the list of leave types.
+ * Application Rules › Leave Duration Calculation, which every leave type has, so the address opens the list of leave types.
  *
  * No guard here: the page it opens enforces admin access, so the address left lib/permissions.ts with the page. The query
  * rides along, as on every stub in this area.

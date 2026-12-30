@@ -617,6 +617,13 @@ label[data-edited-field='true'] > span:first-child::after {
   }
 }
 
+/* 10581fd1 — on a phone a leave type's page scrolls under the bar with its four buttons (app/admin/leave-config/types/
+   tab-save.tsx): a field reached with the Tab key and a place a link opens stop below that bar. The page keeps its place by itself:
+   when Discard Changes draws the cards again, Safari would otherwise look for something to hold on to and move the page. */
+@media (max-width: 639px) {
+  [data-app-content] > main:has([data-leave-type-workspace]) { scroll-padding-top: 10rem; overflow-anchor: none; }
+}
+
 /* The Assistant's waiting dots (components/assistant/thinking-indicator.tsx). Applied through motion-safe only. */
 @keyframes thinking-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 

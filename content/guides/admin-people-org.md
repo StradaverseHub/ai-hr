@@ -3,7 +3,7 @@ Use [Organization](/admin/organization) and [Personnel](/admin/personnel) to mai
 ## Add people and organization data
 
 1. Create the company structure and reference lists before importing people. Review employer statutory identity under the company's statutory page.
-2. Configure [Hiring defaults](/admin/settings/hiring-defaults) and [Employee numbering](/admin/settings/employee-id) if needed. Both are cards on [People > Configuration > Settings](/admin/settings/people).
+2. Configure [Hiring defaults](/admin/settings/hiring-defaults), [Employee numbering](/admin/settings/employee-id) and the [Auto Email Address Generator](/admin/settings/work-email) if needed. They are cards on [People > Configuration > Settings](/admin/settings/people).
 3. Create the employee or open [Personnel import](/admin/personnel/import). Use the current template, preview the mapping and errors, and commit only after reviewing the selected company and records.
 4. Open the employee's profile and review personal details, employment, assignment, compensation, bank details and statutory information. Complete the hire workflow; an unfinished hire draft is not an active employment.
 
@@ -24,6 +24,23 @@ What HR types always wins over the template. The draft names the template that f
 After the draft is created, nothing links it back. Editing or deleting a template never changes an employee or a draft, and saving a draft never changes the template. **Deactivate** hides a template from HR and can be undone. **Delete** removes it for good; employees created with it keep all their information. When the switch is Off, employees are created as before and the saved templates are kept. Imports do not use templates.
 
 A template can hold a salary. Everyone who can manage the templates of that company can see it, and every company's HR administrators can see a template for all companies, so leave the salary out of those.
+
+## Fill in work email addresses automatically
+
+The [Auto Email Address Generator](/admin/settings/work-email) makes a new employee's work email from the name and the company, and checks that nobody else has it. It is Off until an administrator for all companies switches it on. Email addresses that employees already have never change by themselves.
+
+1. Open the page from **People > Configuration > Settings** and choose **New template**.
+2. Give the template a name and choose who it is for: **All Companies**, **Selected Company** or **Selected Multiple Companies**. Only an administrator for all companies can write a template for All Companies. A company administrator chooses from the companies they administer.
+3. Choose the **Username Condition**, what happens when the address is already taken (**Duplicate Handling**), and the **Default Domain**, such as example.com. The example at the bottom shows the result while you choose.
+4. Save, and switch the generator on. A company uses its own active template first; the one for All Companies covers every company without its own. A company can have one active template at a time. If it already has one, the page names it, and you deactivate that one first.
+
+When HR creates an employee, Work email is filled in once the company and the Full name are there. HR can change it; an address HR typed is never overwritten. On a draft and on an existing employee the address changes only when HR presses **Generate Email**, and nothing is saved until HR saves. An employee who comes from Recruitment keeps the candidate's address until HR presses the button.
+
+The first name is the first word of the Full name and the last name is its last word. Joining words such as bin, binti, a/l and a/p are left out. If a rule does not fit a name, for example a name of one word or without Latin letters, HR sees why and types the address.
+
+An address counts as taken when any employee in any company has it, including one who has left, or when an unfinished draft holds it. Capital letters make no difference. If somebody takes the address before HR saves, nothing is saved: the next free address is offered instead. HR is told that an address is taken, never by whom. While a template covers the company, a work email HR types must be free as well. Two employees who already share an address keep it, and the rest of their records can still be saved.
+
+**Duplicate** opens a copy that is Inactive until you say otherwise. **Deactivate** stops a template from making new addresses. **Delete** is offered only for an inactive template. Addresses a template made always stay on the employees. Imports keep the address in the file, and the generator never creates or changes a login.
 
 ## Export an organisation report
 

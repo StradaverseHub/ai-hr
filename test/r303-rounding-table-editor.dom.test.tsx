@@ -58,6 +58,9 @@ const SWEEP: EarnedSweepFacts = {
   annualSwitch: 'on',
   otherAnnualLeaveTypeNames: [],
   earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily'],
+  refusal: null,
+  needsConfirming: false,
+  notInUse: false,
 };
 
 /** Production's table as migration 0473 writes it. */

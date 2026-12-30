@@ -1,11 +1,13 @@
 /**
  * r293 — RUN EARNED ACCRUAL MARKS THE LEAVE TYPES IT CAN NEVER ACCRUE, RENDERED.
+ * 54667f1a — the run also covers every other leave type HR has set to earn over the year: such a row is enabled and tagged
+ * like Annual Leave, and the sentence lists the types by name. Which rows those are is the server's boolean.
  * r299 (3de1453a) — UPDATED, NOT DELETED. r293 pinned "MARK, DO NOT REMOVE AND DO NOT DISABLE". The
  * reporter's explicit rule — "Only Annual Leave (*Annual Leave) is subject to the Earned Accrual concept. All
  * other leave types are managed based on entitlement and should not be included in the Earned Accrual
  * process." — REVERSES the "do not disable" half. This file now pins the new decision:
  *
- *   §A  every non-Annual type is LISTED, DISABLED (cannot be ticked) and tagged Entitlement-based;
+ *   §A  every type the run does not cover is LISTED, DISABLED (cannot be ticked) and tagged Entitlement-based;
  *   §B  THE SECOND ARM — Annual Leave is enabled and tagged Earned accrual; the other pickers carry nothing;
  *   §C  Select all never ticks a disabled row; the scope the card posts can hold only Annual Leave ids;
  *   §D  the reporter's sentence with THE TENANT'S OWN Annual Leave name(s) — never an English default;
@@ -67,10 +69,12 @@ const LOCALES = [
  *
  * ⚠️ EACH ROW IS ANNOTATED WITH THE (role, code) IT STANDS FOR. core/leave.ts cannot be imported here (it
  * opens the database at load), so test/r293-earned-accrual-picker.test.ts reads these comments back and asks
- * the REAL `isEarnedAccrualType` whether `swept` is right for each row. Keep one row per line, in this shape.
+ * the REAL `creditRunCovers` whether `swept` is right for each row (`chosen`: HR chose its earned method). Keep one row per
+ * line, in this shape.
  */
 const ANNUAL_BY_ROLE = '*Cuti Tahunan';
 const OLD_ANNUAL_BY_NAME = 'Cuti Tahunan (lama)';
+const STUDY = 'Cuti Belajar';
 const FESTIVE = 'Hari Raya Day';
 const SICK = 'MC';
 const HOSP = 'Ward Leave';
@@ -79,6 +83,7 @@ const ENGLISH_DEFAULTS = ['Annual Leave', 'Medical Leave', 'Hospitalization Leav
 /** The reporter's tenant in miniature, after they switch "*Annual Leave" on. */
 const MIXED: EarnedLeaveTypeOption[] = [
   { id: 'lt-al', name: ANNUAL_BY_ROLE, swept: true }, // role=annual code=AL
+  { id: 'lt-study', name: STUDY, swept: true }, // role= code=STUDY chosen
   { id: 'lt-fest', name: FESTIVE, swept: false }, // role= code=FEST
   { id: 'lt-sick', name: SICK, swept: false }, // role= code=SICK
   { id: 'lt-hosp', name: HOSP, swept: false }, // role=hospitalization code=HOSPITALIZATION
@@ -129,7 +134,7 @@ const row = (name: string) => {
   };
 };
 
-describe('§A every type that is not Annual Leave is LISTED, DISABLED and tagged Entitlement-based', () => {
+describe('§A every type that does not earn over the year is LISTED, DISABLED and tagged Entitlement-based', () => {
   it('the rows stay in the list, cannot be ticked, and say why', async () => {
     mount(MIXED, ANNUAL_NAMES_OF(MIXED));
     await openPicker(captions(en).type);
@@ -157,10 +162,11 @@ describe('§A every type that is not Annual Leave is LISTED, DISABLED and tagged
   });
 });
 
-describe('§B the second arm — Annual Leave is enabled and tagged Earned accrual', () => {
+describe('§B the second arm — Annual Leave, and a type that earns, are enabled and tagged Earned accrual', () => {
   it('is selectable, carries the positive tag, and the scope reports it', async () => {
     mount(MIXED, ANNUAL_NAMES_OF(MIXED));
     await openPicker(captions(en).type);
+    expect(row(STUDY)).toMatchObject({ disabled: false, tag: en.admin.leave.earnedTypeEarnedTag, tone: 'positive' });
     const r = row(ANNUAL_BY_ROLE);
     // ⚠️ THE VACUOUS-GUARD ARM. A picker that disabled every row passes §A in full and fails here.
     expect(r.box).toBeEnabled();
@@ -185,25 +191,25 @@ describe('§B the second arm — Annual Leave is enabled and tagged Earned accru
   });
 });
 
-describe('§C Select all never ticks a disabled row — the posted scope holds Annual Leave only', () => {
-  it('Select all selects the one enabled row, and Preview posts exactly that id', async () => {
+describe('§C Select all never ticks a disabled row — the posted scope holds only types the run covers', () => {
+  it('Select all selects the enabled rows, and Preview posts exactly those ids', async () => {
     previewScopes.length = 0;
     mount(MIXED, ANNUAL_NAMES_OF(MIXED));
     await openPicker(captions(en).type);
     await userEvent.click(screen.getByRole('button', { name: en.admin.leave.multiSelectSelectAll }));
-    expect(row(ANNUAL_BY_ROLE).box).toBeChecked();
+    for (const name of [ANNUAL_BY_ROLE, STUDY]) expect(row(name).box, name).toBeChecked();
     for (const name of [FESTIVE, SICK, HOSP, OLD_ANNUAL_BY_NAME]) expect(row(name).box, name).not.toBeChecked();
     await openPicker(captions(en).type); // close
     await userEvent.click(screen.getByRole('button', { name: en.admin.leave.earnedPreviewButton }));
-    expect(previewScopes.map((s) => s.leaveTypeIds)).toEqual([['lt-al']]);
+    expect(previewScopes.map((s) => [...s.leaveTypeIds].sort())).toEqual([['lt-al', 'lt-study']]);
   });
 });
 
-describe('§D the reporter’s sentence, with the TENANT’S own Annual Leave name — never a default', () => {
-  it('is drawn whatever is selected, word for word, with the name in the brackets', () => {
+describe('§D the sentence names the types it works on, by the TENANT’S own names — never a default', () => {
+  it('is drawn whatever is selected, word for word, with the names in it', () => {
     mount(MIXED, ANNUAL_NAMES_OF(MIXED));
     expect(screen.getByTestId('earned-annual-only').textContent).toBe(
-      'Earned Accrual applies only to Annual Leave (*Cuti Tahunan). Other leave types are entitlement-based ' +
+      'Earned Accrual works on these leave types: *Cuti Tahunan and Cuti Belajar. Other leave types are entitlement-based ' +
         'and are excluded from this process.',
     );
   });
@@ -211,33 +217,32 @@ describe('§D the reporter’s sentence, with the TENANT’S own Annual Leave na
   it('the name slot and every row print what the server sent, never an English default name', async () => {
     mount(MIXED, ANNUAL_NAMES_OF(MIXED));
     await openPicker(captions(en).type);
-    // The sentence's CONCEPT is Annual Leave (the reporter's words); the NAME in brackets is the tenant's.
-    const bracket = /\(([^)]*)\)/.exec(screen.getByTestId('earned-annual-only').textContent ?? '')?.[1];
-    expect(bracket).toBe(ANNUAL_BY_ROLE);
+    const named = /leave types: (.*?)\. Other/.exec(screen.getByTestId('earned-annual-only').textContent ?? '')?.[1];
+    expect(named).toBe(`${ANNUAL_BY_ROLE} and ${STUDY}`);
     for (const label of document.querySelectorAll('label')) {
       const name = label.querySelector('span')?.textContent ?? '';
       for (const d of ENGLISH_DEFAULTS) expect(name, `a row printed "${d}"`).not.toBe(d);
     }
   });
 
-  it('two Annual Leave names are joined the reader’s way', () => {
+  it('two names are joined the reader’s way', () => {
     const two: EarnedLeaveTypeOption[] = [
       { id: 'a', name: 'Cuti A', swept: true },
       { id: 'b', name: 'Cuti B', swept: true },
     ];
     mount(two, ANNUAL_NAMES_OF(two));
-    expect(screen.getByTestId('earned-annual-only').textContent).toContain('(Cuti A and Cuti B)');
+    expect(screen.getByTestId('earned-annual-only').textContent).toContain(': Cuti A and Cuti B.');
   });
 });
 
-describe('§E no active Annual Leave — the sentence says so and names the switch', () => {
-  it('replaces the bracketed sentence rather than printing empty brackets', () => {
+describe('§E nothing earns and no active Annual Leave — the sentence says so and names what fixes it', () => {
+  it('replaces the sentence rather than printing an empty list', () => {
     const none = MIXED.filter((o) => !o.swept);
     mount(none, []);
     const text = screen.getByTestId('earned-annual-only').textContent ?? '';
     expect(text).toBe(en.admin.leave.earnedAnnualOnlyNoneActive);
     expect(text).toContain('switch on “Annual Leave”');
-    expect(text).not.toContain('()');
+    expect(text).toContain('Earning Method');
   });
 });
 
@@ -255,7 +260,7 @@ describe('§F all six locales — a tag that paints MISSING_MESSAGE is not a tag
       await openPicker(captions(m).type);
       const tags = screen.queryAllByTestId('multi-select-option-note');
       expect(tags, `${locale}: every row carries a tag`).toHaveLength(MIXED.length);
-      expect(tags.filter((t) => t.textContent === m.admin.leave.earnedTypeEarnedTag)).toHaveLength(1);
+      expect(tags.filter((t) => t.textContent === m.admin.leave.earnedTypeEarnedTag)).toHaveLength(2);
       expect(tags.filter((t) => t.textContent === m.admin.leave.earnedTypeEntitlementTag)).toHaveLength(4);
       for (const t of tags) expect(t.textContent, `${locale}: tag`).not.toMatch(/MISSING_MESSAGE|FORMATTING_ERROR/);
       expect(m.admin.leave.earnedAnnualOnlyNoneActive, `${locale}: none-active sentence`).toBeTruthy();

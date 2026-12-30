@@ -26,6 +26,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/sectionHome/myLeave/leaveApprovalStatus": {"id": "shell.leaveApprovalStatus", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveApprovalStatus", "status": "declared"},
   "audience/sectionHome/myLeave/leaveCreditHistory": {"id": "shell.leaveCreditHistory", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveCreditHistory", "status": "declared"},
   "audience/sectionHome/myLeave/leaveDetails": {"id": "shell.leaveDetails", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveDetails", "status": "declared"},
+  "audience/sectionHome/myLeave/leaveCalendar": {"id": "shell.leaveCalendar", "sourceOwner": "packs/leave/index.ts", "sourceKey": "shell-slot:leaveCalendar", "status": "declared"},
   "audience/sectionHome/myAttendance/attendanceClock": {"id": "shell.attendanceClock", "sourceOwner": "packs/attendance/index.ts", "sourceKey": "shell-slot:attendanceClock", "status": "declared"},
   "audience/sectionHome/myAttendance/attendanceCalendar": {"id": "shell.attendanceCalendar", "sourceOwner": "packs/attendance/index.ts", "sourceKey": "shell-slot:attendanceCalendar", "status": "declared"},
   "audience/sectionHome/myAttendance/attendanceRequest": {"id": "shell.attendanceRequest", "sourceOwner": "packs/attendance/index.ts", "sourceKey": "shell-slot:attendanceRequest", "status": "declared"},

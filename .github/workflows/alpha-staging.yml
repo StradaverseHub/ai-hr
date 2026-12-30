@@ -54,6 +54,11 @@ concurrency:
   group: alpha-ci-${{ inputs.candidate_ref || github.head_ref || github.ref }}-${{ inputs.build_only && 'build-only' || inputs.diagnostics_only && 'diagnostics' || inputs.test_clock && 'clock' || 'gate' }}
   cancel-in-progress: false
 env:
+  # GitHub sometimes serves one download at a small fraction of its usual 6 MB/s, or not at all, until the job's
+  # time is gone (29 December 2026: twice). Below 0.5 MB/s for a minute git gives up, and actions/checkout asks
+  # again, three times in all.
+  GIT_HTTP_LOW_SPEED_LIMIT: '500000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
   PYTHONDONTWRITEBYTECODE: '1'
   TZ: Asia/Kuala_Lumpur
   LANG: en_US.UTF-8

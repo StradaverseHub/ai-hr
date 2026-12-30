@@ -91,6 +91,10 @@ export {
   setLeaveBenefitDate,
 } from '../../core/leave-benefit-date';
 export * from '../../core/toil';
+// 939767d3 — HR's Replacement Credit screen: whose credits it may show, its employee search, and its Audit History. In BOTH drift
+// lists, no allowlist entry.
+export { ReplacementCreditAccessError, creditEmployee, searchCreditEmployees } from '../../core/replacement-credit-scope';
+export { listLeaveCreditMovements } from '../../core/leave-credit-movements';
 // 296fc027 — the replacement-leave request eligibility resolver (the as-of `assignment` join that
 // core/leave-org-criteria.ts documents as DEFERRED). In BOTH BOUNDARIES and ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts for the reason the 241817ef note above gives: a new leave-pack module that
@@ -231,6 +235,9 @@ export * from '../../core/leave-on-behalf';
 // 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-application-status';
+// ff39792c — Leave > Leave Calendar: approved leave by day, inside the one relation that says who sees whom, read only. In BOTH
+// drift lists.
+export * from '../../core/leave-calendar';
 // 10420 — a request that waits for an approver outside the reporting line: its reads and the neutral refusal. In BOTH drift
 // lists. The decision turn and the SQL pieces stay inside the pack (core/leave.ts) and the account task statement.
 export { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveCancellationTx, outsideLeaveFromJson,

@@ -312,6 +312,16 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/tracker'],
     hasScopeNote: true,
   },
+  // ff39792c — Leave > Leave Calendar: approved leave by day. Everybody can open it, and its reader decides whose leave each
+  // person sees, so it is one row for all of them and says so in its note.
+  {
+    screenKey: 'leaveCalendar',
+    href: '/leave/calendar',
+    labelKey: 'nav.leaveCalendar',
+    guard: 'scopedSession',
+    routes: ['/leave/calendar'],
+    hasScopeNote: true,
+  },
 
   {
     screenKey: 'myTeam', href: '/manage/my-team', labelKey: 'nav.myTeam',
@@ -811,8 +821,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       // redirect stub; test/function-access.test.ts fails BOTH ways, so the two halves land together.
       // `/admin/leave/generate/export` (the per-run CSV) is a route handler, was never listed, and stays.
       // a6fe37fc ROUND 5 (cutover) — `'/admin/leave/payroll'` STOOD HERE and is DELIBERATELY GONE. The
-      // screen is absorbed: F39 (send to payroll module) is on the leave TYPE screen's tab 1 and F40 (the
-      // encashment policy) is gone (a708233b). The old address is an unguarded redirect stub, so it left
+      // screen's two settings are gone: F39, send to payroll module (d5444f97), and F40, the encashment policy
+      // (a708233b). The old address is an unguarded redirect stub, so it left
       // `routes` in the SAME commit that emptied the page.
       // a6fe37fc ROUND 5 (cutover) — `'/admin/leave/replacement'` (645e67c4 / 296fc027) STOOD HERE and is
       // DELIBERATELY GONE. Replacement-leave CONFIGURATION is on Replacement Credit Configuration
@@ -1737,6 +1747,16 @@ export const SCREENS: readonly ScreenEntry[] = [
     labelKey: 'nav.employeeIdConfig',
     guard: 'scopedAdmin',
     routes: ['/admin/settings/employee-id'],
+  },
+  {
+    // Auto Email Address Generator (board 59c30760). scopedAdmin like its siblings: a company administrator manages the
+    // templates of their own companies; the switch and the templates for all companies need a group administrator, which
+    // core/work-email-generator.ts and row security decide.
+    screenKey: 'workEmailSettings',
+    href: '/admin/settings/work-email',
+    labelKey: 'nav.workEmailSettings',
+    guard: 'scopedAdmin',
+    routes: ['/admin/settings/work-email'],
   },
   {
     // HR-Admin Dashboard Card Master (feedback 1586d2f5) — the tenant-scoped catalog of dashboard cards HR

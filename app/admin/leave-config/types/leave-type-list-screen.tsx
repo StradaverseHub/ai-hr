@@ -3,9 +3,10 @@ import type { SessionContext } from '@/db/client';
 import { listJobGrades, listLeaveTypes } from '@/core/read';
 import { healthLeaveType } from '@/core/leave-config-health-input';
 import { listEligibilityRules, listEntitlementTemplates } from '@/core/entitlement-template';
-import { duplicateDropsEarnedMethod } from '@/core/leave-policy-review';
+import { earningNotInUse } from '@/lib/leave-earning';
 import { isModuleEnabled } from '@/core/entitlements';
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
 import { ActionButton } from '@/components/ui/action-button';
@@ -25,7 +26,18 @@ import { LeaveTypeAddButton, LeaveTypeList } from './leave-type-list';
  * Four reads for the whole list, none per row; whether a leave type may be deleted, and how many applications wait, is
  * asked for one leave type when its prompt opens.
  */
-export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionContext; error?: string; notFound?: boolean }) {
+export async function LeaveTypeListScreen({
+  s,
+  error,
+  notFound,
+  duplicateNow,
+}: {
+  s: SessionContext;
+  error?: string;
+  notFound?: boolean;
+  /** An older `?duplicate=` link: this leave type's Duplicate prompt is open on arrival. */
+  duplicateNow?: string;
+}) {
   const today = todayInKualaLumpur();
   const [t, tList, header, back, types, templates, rules, grades] = await Promise.all([
     getTranslations('admin.leave'),
@@ -56,9 +68,9 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   );
   // r126 9861b8a4 (F48) — active leave types that allow a negative balance with no limit: the decision is half made, so it
-  // is named here where every leave type is in view. Shown only when there is one.
+  // is named here where every leave type is in view. Shown only when there is one. A No Balance type has no balance to pass.
   const negativeBalanceNeedsLimit = types.filter(
-    (type) => type.allowNegativeBalance === true && type.maxNegativeBalance == null && !type.archivedAt,
+    (type) => type.allowNegativeBalance === true && type.maxNegativeBalance == null && !type.archivedAt && !leaveTypeHasNoBalance(type),
   );
 
   return (
@@ -109,7 +121,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
           />
         }
       />
-      <ErrorBanner message={notFound ? tList('notFound') : error} />
+      <ErrorBanner message={notFound || (duplicateNow && !nameOf.has(duplicateNow)) ? tList('notFound') : error} />
       <LeaveFollowUpJobs session={s} compact />
       {negativeBalanceNeedsLimit.length > 0 && (
         <CompactBanner tone="warning" summary={`${t('negativeBalanceNeedsLimitTitle')} (${negativeBalanceNeedsLimit.length})`}>
@@ -131,6 +143,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
       {/* The onboarding tour's anchor for its leave configuration step (lib/module-tours.json → leave · config). */}
       <div data-tour="leave-config">
         <LeaveTypeList
+          duplicateNow={duplicateNow}
           rows={ordered.map((type) => ({
             id: type.id,
             name: type.name,
@@ -139,8 +152,8 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
             color: type.color ?? null,
             icon: type.icon ?? null,
             reachesNobody: reachesNobody.has(type.id),
-            balanceSourceName: type.balanceSourceTypeId ? (nameOf.get(type.balanceSourceTypeId) ?? null) : null,
-            earnedNotCopied: duplicateDropsEarnedMethod(type.accrualMethod),
+            balanceSourceName: type.balanceSourceTypeId && !leaveTypeHasNoBalance(type) ? (nameOf.get(type.balanceSourceTypeId) ?? null) : null,
+            earnedNotCopied: earningNotInUse(type),
           }))}
         />
       </div>

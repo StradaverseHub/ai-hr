@@ -12,8 +12,8 @@
  * statements and transactions are counted with observeStatements. The driver's own array-type lookup on a newly opened
  * connection is counted apart (`connectionsOpened`), as the 16282297 budgets do. It proves:
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down;
- *  - the list costs the same with twenty more leave types, so no read is made per row, and fewer statements than one
- *    leave type's screen, which is what this address drew before (with every leave type's panel);
+ *  - the list costs the same with twenty more leave types, so no read is made per row, and no more statements than one
+ *    leave type's Basic Information, which is what this address drew before (with every leave type's panel);
  *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
  *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
  *    or written.
@@ -62,13 +62,15 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * run 52217533108. 565e61c4: the Review & Activate page and its budget (5 / 15) are gone; Application Rules is what was the
  * lower half of Leave Policy, drawn from the same reads, so it has the same budget. e0a606e2: the page no longer reads the leave type's AI name mark
  * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
- * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380. */
+ * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380.
+ * ea12f4c1: "Who is eligible" left Basic Information, so no tab reads the organisation choices any more, and only Application
+ * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:8,statements:16},
- policyScreen:{transactions:7,statements:14},
- applicationScreen:{transactions:7,statements:14},
- payrollScreen:{transactions:8,statements:16},
+ typeScreen:{transactions:6,statements:12},
+ policyScreen:{transactions:5,statements:10},
+ applicationScreen:{transactions:6,statements:12},
+ payrollScreen:{transactions:6,statements:12},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -162,7 +164,9 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- it('one leave type\'s screen, on the four tabs this page draws; the list makes fewer reads than any of them',async()=>{
+ // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, and Leave Policy costs
+ // less, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
+ it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
@@ -181,7 +185,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
     expect(text,key).toContain(`leaveType=${b.annualLeaveTypeId}`);
    }
    expect(cost.group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost.single);
-   expect(list.row.statements,`the list against ${key}`).toBeLessThan(cost.group);
+   if(key==='typeScreen')expect(list.row.statements,'the list against an opened leave type').toBeLessThanOrEqual(cost.group);
   }
  },600_000);
 
@@ -199,11 +203,13 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(await generateMetadata({searchParams:Promise.resolve({})})).toEqual({});
  },300_000);
 
- it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` and `duplicate` name the leave type',async()=>{
+ it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` names the leave type and `duplicate` opens its prompt on the list',async()=>{
   state.session=personaCtx('group');
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
-  expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',[LEAVE_POLICY_VIEW]:true}))).toBe(`/admin/leave-config/types?leaveType=${id}&openStep=eligibility`);
+  // ea12f4c1: "Who is eligible" is gone, and a saved address of it opens Basic Information.
+  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'},{view:'payroll'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  expect(JSON.stringify(await draw({leaveType:id,openStep:'eligibility'}))).toContain('"leave-type-header"');
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
   await owner.db.insert(schema.entitlementEligibilityRule).values({id:scheme,tenantId:b.tenantId,lineageId:scheme,name:'Fictional scheme',templateLineageId:lineageId,criteria:{},validFrom:'2026-01-01'});
@@ -231,7 +237,21 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   }
   // Already Basic Information: drawn there, not sent on.
   expect(JSON.stringify(await draw({leaveType:id,openStep:'review'}))).toContain('"leave-type-header"');
-  for(const search of [{openType:id},{duplicate:id}])expect(JSON.stringify(await draw(search))).toContain('"leave-type-header"');
+  expect(JSON.stringify(await draw({openType:id}))).toContain('"leave-type-header"');
+  // 10581fd1: Duplicate is on the list alone. Its older address opens the list with that prompt; beside a leave type or on another
+  // step it is sent there first, and reads nothing on the way.
+  const asked=(tree:unknown)=>nodesWith(tree,'duplicateNow').map(node=>node.duplicateNow);
+  const prompt=await draw({duplicate:id});
+  expect(rowsOf(prompt).length).toBeGreaterThan(0);
+  expect([...new Set(asked(prompt))]).toEqual([id]);
+  expect(JSON.stringify(prompt)).not.toContain('admin.leaveTypeList.notFound');
+  expect(JSON.stringify(await draw({duplicate:randomUUID()})),'one that is gone says so').toContain('admin.leaveTypeList.notFound');
+  expect(asked(await draw({duplicate:'../../x'})),'a malformed one opens nothing').not.toContain('../../x');
+  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'payroll'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
+   const sent=await observeStatements(()=>landing(()=>draw(search)));
+   expect(sent.result,JSON.stringify(search)).toBe(`/admin/leave-config/types?duplicate=${id}`);
+   expect(sent.statements,JSON.stringify(search)).toEqual([]);
+  }
  },300_000);
 
  it('the two prompts ask about one leave type, in one transaction, at the same cost over 71 companies as over one',async()=>{

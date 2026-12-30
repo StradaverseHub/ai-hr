@@ -201,9 +201,9 @@ describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step
     const entitlements = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(entitlements.items.map((i) => i.id)).toContain('entitlementTables');
     expect(entitlements.items.find((i) => i.id === 'entitlementTables')!.href).toBe('/admin/leave-config/entitlement-tables');
-    // a32e894e revision 4 — the steps are drawn by the leave type's one header, which this page mounts.
+    // a32e894e revision 4, 10581fd1 — the steps stand below the leave type's one header; this page mounts both.
     expect(entitlementsCode).toContain('<LeaveTypeScreenHeader');
-    expect(stripComments(read('/app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveTypeStepBar({ type, current })');
+    expect(entitlementsCode).toContain('stepBar={await LeaveTypeStepBar(at)}');
     expect(entitlementsCode).not.toContain("leaveConfigScreenHref('entitlementTables')");
   });
 

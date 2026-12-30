@@ -1,7 +1,7 @@
 /**
  * Board fda51b37 — THE LEVEL CARDS, THE CC CARDS AND THE PREVIEW, rendered and used.
  *
- * What a server render cannot show: when the Sequential Approval tick box can be used and when it is locked, what each
+ * What a server render cannot show: when the Sequential Approval tick box can be used, what each
  * combination posts, moving levels, sources and CC recipients with the keyboard, where the focus goes and what the live
  * region says after each change, and the warnings Preview puts beside a level. Text comes from the shipping catalogue;
  * the sentences the approved plan fixed word for word are written out here. All names are invented.
@@ -58,23 +58,29 @@ describe('fda51b37 — approval mode and Sequential Approval', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('Everyone Needs to Approve ticks and locks the box and says leave asks one after another; going back frees it', async () => {
+  it('Everyone Needs to Approve leaves the box to HR: not ticked asks everyone at once, ticked one after another, and the mode never changes it', async () => {
     const { save: action } = mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
     const box = () => level(1).getByRole('checkbox', { name: 'Sequential Approval' }) as HTMLInputElement;
+    const everyone = { kind: 'direct_manager', employmentId: null, source: 1, alternates: [{ kind: 'hr_admin', employmentId: null, source: 2 }], sequentialSources: true, mode: 'all_required' };
     await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
-    expect([box().checked, box().disabled]).toEqual([true, true]);
-    expect(box()).toHaveAccessibleDescription(/Always on with Everyone Needs to Approve\. Leave asks people one after another, not all at once\./);
-    expect(level(1).getByText('Everyone Needs to Approve · in order · 2 sources')).toBeTruthy();
+    expect([box().checked, box().disabled]).toEqual([false, false]);
+    expect(box()).toHaveAccessibleDescription('Process approver sources one by one, in the order shown.');
+    expect(level(1).getByText('Everyone Needs to Approve · 2 sources')).toBeTruthy();
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(postedLevels(action)).toEqual([{
-      kind: 'direct_manager', employmentId: null, source: 1, alternates: [{ kind: 'hr_admin', employmentId: null, source: 2 }], sequentialSources: true, mode: 'all_required',
-    }]);
+    expect(postedLevels(action)).toEqual([{ ...everyone, askTogether: true }]);
     cleanup();
-    mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
+    const { save: ticked } = mountLevels([{ kind: 'direct_manager', alternates: ['hr_admin'] }]);
     await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
+    await userEvent.click(box());
+    expect([box().checked, box().disabled]).toEqual([true, false]);
+    expect(level(1).getByText('Everyone Needs to Approve · in order · 2 sources')).toBeTruthy();
     await userEvent.click(level(1).getByRole('radio', { name: 'Any One Approver' }));
-    expect([box().checked, box().disabled]).toEqual([false, false]);
+    expect(box().checked, 'the mode does not untick it').toBe(true);
+    await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
+    await save();
+    await waitFor(() => expect(ticked).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(postedLevels(ticked)), 'exactly what was stored before the box could be unticked').toBe(JSON.stringify(sanitizeApprovalLevels([everyone])));
   });
 
   it('each level has a mode of its own', async () => {
@@ -167,6 +173,8 @@ describe('fda51b37 — sources, by keyboard', () => {
   it('Everyone Needs to Approve over one Selected Employees source stores each person as a source of their own, in the order shown', async () => {
     const { save: action } = mountLevels([{ ...person(ALICE), alternates: [person(BALA)] }]);
     await userEvent.click(level(1).getByRole('radio', { name: 'Everyone Needs to Approve' }));
+    expect(level(1).getByText('Everyone Needs to Approve · 1 source')).toBeTruthy();
+    await userEvent.click(level(1).getByRole('checkbox', { name: 'Sequential Approval' }));
     expect(level(1).getByText('Everyone Needs to Approve · in order · 1 source')).toBeTruthy();
     await press(fill(L.reviewEmployees, { position: 1, source: PEOPLE }));
     // The order says who is asked first, so it can be changed here, by keyboard.

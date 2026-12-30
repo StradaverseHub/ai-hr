@@ -1,5 +1,10 @@
 /**
- * r299 (board 3de1453a) — EARNED ACCRUAL APPLIES TO ANNUAL LEAVE, AND NOTHING ELSE.
+ * r299 (board 3de1453a) — WHICH TYPE IS THE ANNUAL LEAVE, AND AN EARNED METHOD THAT IS NOT IN USE.
+ *
+ * ⚠️ 54667f1a REPLACED THE RULE BELOW: every leave type may earn over the year now, once HR has chosen it
+ * (lib/leave-earning.ts; test/leave-earning-methods-54667f1a*.test.ts). What stays true, and is what this file holds: the
+ * Annual Leave is decided by its role first; and a type that stored an earned method BEFORE it could be used (every raw row
+ * `setMethod` writes here, `earning_changed_at` null) is credited by nothing until HR chooses a method.
  *
  * THE REPORTER'S RULE, verbatim: "Only Annual Leave (*Annual Leave) is subject to the Earned Accrual concept.
  * All other leave types are managed based on entitlement and should not be included in the Earned Accrual
@@ -14,7 +19,8 @@
  *
  *   §1  the predicate, pure.
  *   §2  the ENGINE, against a real database: the role arm, the SICK and HOSPITALIZATION arms (dry run AND
- *       commit), the unscoped run, the unclassified-ANNUAL fallback, and a crafted non-Annual scope.
+ *       commit; both hold a method that is not in use), the unscoped run, the unclassified-ANNUAL fallback, and a crafted
+ *       non-Annual scope.
  *   §3  the SERVICES: every refusal, the one-save switch-on, unarchive, create, and the audit event.
  *   §4  LEAVE BALANCE HEALTH: the stranded-method finding, pure and through the real page loader.
  *   §5  the screens DERIVE — source shape, because the derivations live inline in `page.tsx` defaults.
@@ -64,6 +70,7 @@ import {
 import { leaveTypeConfigHealth, type HealthLeaveType } from '../lib/leave-config-health';
 import { loadEntitlementTablesData } from '../app/admin/leave/entitlements/templates/entitlement-tables-block';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { LeaveTypeEarningError } from '../lib/leave-earning';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 // The page loader reads three label namespaces through next-intl's server API, which has no request context
@@ -205,7 +212,7 @@ describe('§1 the predicate — role first, the seeded code only for an unclassi
   });
 });
 
-describe('§2 the engine sweeps Annual Leave only', () => {
+describe('§2 the engine sweeps Annual Leave, and no type whose stored method is not in use', () => {
   it('ROLE ARM — a type switched on by role, on a non-ANNUAL code, IS swept (this was type_not_swept)', async () => {
     // The production shape: the seeded ANNUAL archived, the tenant's own `AL` "*Annual Leave" active.
     await setArchived(b.annualLeaveTypeId, true);
@@ -288,7 +295,7 @@ describe('§2 the engine sweeps Annual Leave only', () => {
     expect((await ledgerRowsFor(b.annualLeaveTypeId)).length, 'Annual Leave is still corrected').toBeGreaterThan(1);
   });
 
-  it('an UNSCOPED run ("All leave types") posts Annual Leave rows only', async () => {
+  it('an UNSCOPED run ("All leave types") posts nothing for a type whose stored method is not in use', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     const hosp = await mkType('HOSPITALIZATION', 'Hospitalisation Leave');
     for (const id of [b.annualLeaveTypeId, sick, hosp]) {
@@ -363,13 +370,12 @@ describe('§3 the services', () => {
     throw new Error('expected the save to be refused, and it was accepted');
   };
 
-  it('an earned method is REFUSED on a type that is not Annual Leave, and nothing is written', async () => {
+  it('54667f1a — an earned method on Medical Leave is refused until its warning is confirmed, and nothing is written', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
-    // 2e1666ba Part 2 — Yearly Accrual is Annual Leave only too; rev 4 — and so is its last-day-of-the-year credit.
     for (const method of ['earned_monthly', 'earned_daily', 'earned_yearly', 'earned_yearly_end']) {
       const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: method, accrualDay: 1 }));
-      expect(e).toBeInstanceOf(LeaveTypeRuleError);
-      expect((e as Error).message).toContain('Medical Leave is not your Annual Leave');
+      expect(e).toBeInstanceOf(LeaveTypeEarningError);
+      expect(e).toMatchObject({ reason: 'not_confirmed', leaveTypeName: 'Medical Leave' });
     }
     expect((await rowOf(sick)).accrualMethod).toBeNull();
     // CONTROL — the non-earned method on the same type saves, and so does an earned one on Annual Leave.
@@ -452,23 +458,36 @@ describe('§3 the services', () => {
     await createLeaveType(ctx(), { category: 'extended', code: 'STUDY', name: 'Study Leave' });
   });
 
-  it('switching OFF while an earned method is stored is refused — unless the same save changes the method', async () => {
+  it('54667f1a — switching OFF while an earned method is stored is accepted, and the type goes on earning', async () => {
     await setArchived(b.annualLeaveTypeId, true);
     const al = await mkType('AL', '*Annual Leave', 'annual');
-    await setMethod(al, 'earned_monthly');
+    await configure(al);
+    await hire();
     for (const save of [
       () => updateLeaveType(ctx(), { id: al, name: '*Annual Leave', isAnnualLeave: false }),
       () => setLeaveTypeRules(ctx(), { id: al, isAnnualLeave: false }),
       () => setLeaveTypeRules(ctx(), { id: al, isAnnualLeave: false, accrualMethod: 'earned_monthly' }),
     ]) {
-      const e = await refusal(save());
-      expect(e).toBeInstanceOf(LeaveTypeRuleError);
-      expect((e as Error).message).toContain('Change its earning method first');
+      await owner.db.update(schema.leaveType).set({ role: 'annual', accrualMethod: 'earned_monthly', earningChangedAt: null }).where(eq(schema.leaveType.id, al));
+      await save();
+      expect(await rowOf(al)).toMatchObject({ role: null, accrualMethod: 'earned_monthly' });
+      const res = await accrueEarnedLeave(ctx(), { asOf: MID, leaveTypeIds: [al], dryRun: true });
+      expect(res.emptyReason).toBeNull();
+      expect(res.breakdown.map((g) => g.leaveTypeId)).toEqual([al]);
     }
-    expect(await rowOf(al)).toMatchObject({ role: 'annual', accrualMethod: 'earned_monthly' });
-    // ONE save that also changes the method to a non-earned one is accepted.
-    await setLeaveTypeRules(ctx(), { id: al, isAnnualLeave: false, accrualMethod: 'grant_on_hire_prorated' });
+    // One save that also moves the method to leave given up front is accepted as before.
+    await setLeaveTypeRules(ctx(), { id: al, accrualMethod: 'grant_on_hire_prorated' });
     expect(await rowOf(al)).toMatchObject({ role: null, accrualMethod: 'grant_on_hire_prorated' });
+  });
+
+  it('54667f1a — …and refused where the type it becomes takes its days from another balance', async () => {
+    await setArchived(b.annualLeaveTypeId, true);
+    const other = await mkType('OTHER', 'Other Leave');
+    const al = await mkType('AL', '*Annual Leave', 'annual');
+    await owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_monthly', balanceSourceTypeId: other }).where(eq(schema.leaveType.id, al));
+    const e = await refusal(setLeaveTypeRules(ctx(), { id: al, isAnnualLeave: false }));
+    expect(e).toMatchObject({ name: 'LeaveTypeEarningError', reason: 'balance_source' });
+    expect(await rowOf(al)).toMatchObject({ role: 'annual', accrualMethod: 'earned_monthly' });
   });
 
   it('a DIFFERENT existing role is refused, and the role is untouched', async () => {
@@ -523,14 +542,17 @@ describe('§3 the services', () => {
     expect((e as Error).message).toContain('by its code');
   });
 
-  it('a STRANDED earned method is never rewritten: an unchanged re-post saves, a change to another earned method is refused', async () => {
+  it('a STRANDED earned method is never rewritten and never started: an unchanged re-post saves, a change on Medical Leave asks for its confirmation', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     await setMethod(sick, 'earned_monthly'); // saved before this rule existed
     // The earning form re-posts the stored value verbatim on a rounding-only save.
     await setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'earned_monthly', accrualDay: 1, roundingMethod: null });
     expect((await rowOf(sick)).accrualMethod).toBe('earned_monthly');
+    await configure(sick);
+    await hire();
+    expect((await accrueEarnedLeave(ctx(), { asOf: MID, leaveTypeIds: [sick] })).emptyReason?.kind).toBe('type_not_swept');
     const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'earned_daily' }));
-    expect(e).toBeInstanceOf(LeaveTypeRuleError);
+    expect(e).toBeInstanceOf(LeaveTypeEarningError);
     expect((await rowOf(sick)).accrualMethod).toBe('earned_monthly');
   });
 });
@@ -607,10 +629,9 @@ describe('§5 the screens derive from the predicate — they do not restate it',
     }
   });
 
-  it('Run Earned Accrual: one boolean per option, and the Annual Leave names, from the predicate', () => {
+  it('Run Earned Accrual: one boolean per option, and the names of the types it covers, from the predicate', () => {
     const page = read('app/admin/leave-config/earned-accrual/page.tsx');
-    expect(page).toContain("import { entitlementYearOptions, isEarnedAccrualType } from '@/core/leave';");
-    expect(page).toContain('swept: isEarnedAccrualType(lt),');
+    expect(page).toContain('swept: creditRunCovers(lt),');
     expect(page).toContain('const sweptLeaveTypeNames = accrualTypes');
   });
 
@@ -631,15 +652,16 @@ describe('§5 the screens derive from the predicate — they do not restate it',
     const engine = read('core/leave.ts');
     const start = engine.indexOf('export async function accrueEarnedLeave(');
     const body = engine.slice(start, engine.indexOf('\n}\n', start));
-    expect(body).toContain('const types = activeTypes.filter((t) => isEarnedAccrualType(t));');
+    expect(body).toContain('const types = activeTypes.filter((t) => creditRunCovers(t));');
     expect(codeOf(body)).not.toContain('STANDING_LEAVE_CODES');
     // 2c6f5183b (earned accrual job: run inputs read once) moved the select into one shared reader, used by the
-    // engine and by the once-per-run inputs alike. The role still rides in the rows the predicate filters.
+    // engine and by the once-per-run inputs alike. 54667f1a: the columns the predicate reads ride in the
+    // rows it filters.
     expect(body).toContain('const activeTypes = pre?.activeTypes ?? await readEarnedAccrualActiveTypesTx(tx, scopeTypeIds);');
     const readerStart = engine.indexOf('function readEarnedAccrualActiveTypesTx(');
     expect(readerStart).toBeGreaterThan(0);
     const reader = engine.slice(readerStart, engine.indexOf('\n}\n', readerStart));
-    expect(reader).toContain('role: leaveType.role, name: leaveType.name, yearCycleOverride');
+    expect(reader).toContain('...leaveEarningColumns, ...leaveTypeRuleColumns');
     expect(engine.match(/readEarnedAccrualActiveTypesTx\(tx, /g)?.length).toBe(2);
   });
 });
@@ -800,9 +822,9 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
 
   it('SOURCE — every screen reads the SERVER’s decision; no client component restates the predicate', () => {
     const readSrc = read('core/read.ts');
-    expect(readSrc).toContain('earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),');
+    expect(readSrc).toContain('earnedMethodNotAnnualLeave: earned && earningNotInUse(type),');
     const engine = read('core/leave.ts');
-    expect(engine).toContain("rows.push(logRow(e.employmentId, t.id, 'earned_method', !isEarnedAccrualType(t)));");
+    expect(engine).toContain("rows.push(logRow(e.employmentId, t.id, 'earned_method', earningNotInUse(t)));");
     // 9e2b2778 r2: the Generate screen's issues table became the per-employee results list. The r299 wording
     // now comes from ONE display rule (generationLineReason) that reads the server's flag; the form feeds it
     // the preview, the run history feeds it the server's flag from leaveGenerationRunResults, and the list
@@ -815,7 +837,7 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
     const history = read('core/leave-generation.ts');
     expect(history).toContain(
-      "i.outcome === 'earned_method' && !isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),",
+      "i.outcome === 'earned_method' && !creditRunCovers(i.type),",
     );
     expect(read('components/leave/generate-validation.tsx')).toContain('previewResultRows(result)');
     expect(read('components/leave/generate-records.tsx')).toContain('runResultRows(results)');
@@ -834,6 +856,7 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     ]) {
       const code = codeOf(read(rel));
       expect(code, rel).not.toContain('isEarnedAccrualType');
+      expect(code, rel).not.toMatch(/earnsOverYear|earningNotInUse|creditRunCovers/);
       expect(code, rel).not.toMatch(/'earned_(monthly|quarterly|daily)'/);
     }
   });
@@ -849,17 +872,17 @@ describe('§7 FIX PASS — a stranded LEGACY method can be replaced, and is stil
     throw new Error('expected the save to be refused, and it was accepted');
   };
 
-  it('earned_quarterly on SICK: re-posted unchanged it saves; None is ACCEPTED; another earned method is refused', async () => {
+  it('earned_quarterly on SICK: re-posted unchanged it saves; Full Entitlement is ACCEPTED; another earned method asks for the confirmation', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     await setMethod(sick, 'earned_quarterly');
     // The select's `legacy` choice re-posts the stored value verbatim on a rounding-only save.
     await setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'earned_quarterly', accrualDay: null, roundingMethod: null });
     expect((await rowOf(sick)).accrualMethod).toBe('earned_quarterly');
-    // A CHANGE to an earned method is still refused on a type that is not Annual Leave.
+    // 54667f1a — a CHANGE to an earned method on Medical Leave needs the warning confirmed.
     const e = await refusal(setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'earned_monthly', accrualDay: 1 }));
-    expect(e).toBeInstanceOf(LeaveTypeRuleError);
+    expect(e).toBeInstanceOf(LeaveTypeEarningError);
     expect((await rowOf(sick)).accrualMethod).toBe('earned_quarterly');
-    // THE FIX THE NOTE AND THE HEALTH FINDING NAME — None — goes through.
+    // THE FIX THE NOTE AND THE HEALTH FINDING NAME — Full Entitlement — goes through.
     await setLeaveTypeRules(ctx(), { id: sick, accrualMethod: 'grant_on_hire_prorated', accrualDay: null, roundingMethod: null });
     expect((await rowOf(sick)).accrualMethod).toBe('grant_on_hire_prorated');
     // …and the balance read stops calling it stranded.

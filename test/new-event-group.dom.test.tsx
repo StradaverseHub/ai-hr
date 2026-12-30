@@ -191,13 +191,13 @@ describe('the Business Group row', () => {
     await answer('none');
     pick('businessUnitId', 'bg-2');
     expect(saveButton()).toBeEnabled();
-    expect(screen.queryByTestId('movement-record-only'), 'the group changes').toBeNull();
+    expect(el('input[name="recordOnly"]'), 'the group changes').toBeDisabled();
     setDate('2026-07-01');
     expect(questions().map((question) => question.asOf)).toEqual(['2026-07-01', '2026-07-01']);
     expect(list()).toHaveValue('bg-2');
     expect(says()).toEqual([null, G.preparation]);
     expect(saveButton()).toBeDisabled();
-    expect(screen.queryByTestId('movement-record-only'), 'not offered while the choice is on screen').toBeNull();
+    expect(el('input[name="recordOnly"]'), 'not offered while the choice is on screen').toBeDisabled();
     await answer('none');
     expect(saveButton()).toBeEnabled();
     expect(await save()).toEqual([['businessUnitId', 'bg-2']]);
@@ -206,7 +206,7 @@ describe('the Business Group row', () => {
     setDate('2026-08-01');
     await answer('published');
     expect(says()).toEqual(words.published);
-    expect(screen.getByTestId('movement-record-only')).toBeTruthy();
+    expect(el('input[name="recordOnly"]')).toBeEnabled();
   });
 
   it('does not hold Save back for a group nobody touched, and posts nothing about it until the answer is there', async () => {

@@ -14,6 +14,7 @@ import type { Tx } from '../../db/client';
 import { holiday, leaveType } from '../../db/schema';
 import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
 import { leaveCategoryFor } from '../../lib/leave-category';
+import { NEW_LEAVE_TYPE_MINIMUM } from '../../lib/leave-durations';
 import { MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAY_CALENDARS } from './holidays';
 import { packHolidayValues } from '../../core/holiday-pack-rows';
@@ -41,7 +42,6 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         counting: lt.counting,
         eligibility: lt.eligibility ?? null,
         requiresDocument: lt.requiresDocument ?? false,
-        sendToPayroll: lt.sendToPayroll ?? !lt.paid,
         i18n: lt.i18n ?? null,
         // AI-native S6b: the frozen word-list rule migration 9500 applied to existing tenants, so a new tenant's
         // catalogue is marked exactly as an existing tenant's was (core/ai-sensitive-names.ts).
@@ -49,6 +49,8 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         // 030d6d8d: the category the one rule (lib/leave-category.ts) gives the type's name, as migration 10030 placed
         // an existing tenant's catalogue. The catalogue carries no role, so the name decides.
         category: leaveCategoryFor({ role: null, name: lt.name }),
+        // 54667f1a (D8): full days only, until HR says otherwise.
+        minDaysPerApplication: NEW_LEAVE_TYPE_MINIMUM,
       })
       .returning({ id: leaveType.id });
     leaveTypeIds[lt.code] = row.id;

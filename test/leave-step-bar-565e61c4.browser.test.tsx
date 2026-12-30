@@ -1,14 +1,16 @@
 /**
- * Board 565e61c4 — THE STEP BAR OF A LEAVE TYPE WITH FIVE STEPS, measured in a real engine (jsdom computes no layout), at
- * 1280, 768 and 390 pixels, in six languages:
+ * Board 565e61c4, drawn anew by 10581fd1 — THE STEP BAR OF A LEAVE TYPE, measured in a real engine (jsdom computes no layout) in
+ * the rooms the page leaves it from 1920 down to 375 pixels, with the side menu as icons and wide, in six languages:
  *
- *   · no name, description or state is cut: a long one goes on to the next line;
- *   · descriptions start on one line across the bar, and so do the states; at 1280 pixels every English text is at most two
- *     lines, and at 768 no English word is broken;
- *   · the bar and each of its steps stand at the same place and are as large whichever step is open, although the open one
- *     is in bold, so the page below does not move from tab to tab; with four steps (Replacement Leave) too;
- *   · on a phone: five numbers or ticks, and the open step's name below;
- *   · the keyboard goes through the other four steps in order, and shows where it is.
+ *   · all the steps stand in one row, as large as each other; no name or description is cut: a long one goes on to the next line,
+ *     and no English word is broken;
+ *   · with room every description stands under its name; with less only the open step's, on a line below; on a phone five numbers
+ *     or ticks, and the open step's name and description below;
+ *   · the bar and each of its steps stand at the same place and are as large whichever step is open, so the page below does not
+ *     move from step to step; with four steps (Replacement Leave) and three (No Balance) too;
+ *   · the open step is blue, a completed one green with a tick, the rest grey with their number, in light and dark, and every word
+ *     has the contrast text needs;
+ *   · the keyboard goes through the other steps in order, and shows where it is.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -34,14 +36,18 @@ import { StepProgress } from '../components/ui/step-progress';
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
-/** The window, and the room the application's frame leaves the bar beside the side menu (as 69d66f90-leave-config-rendered
- *  draws it). */
-const WIDTHS = [[1280, 968], [768, 456], [390, 358]] as const;
+/** The window, the room the page leaves the bar (side menu as icons, then wide), and how the bar is drawn in it. */
+const WIDTHS = [
+  [1920, 1824, 'all'], [1280, 1184, 'all'], [1280, 1000, 'all'],
+  [1024, 928, 'one'], [768, 672, 'one'], [768, 500, 'one'],
+  [375, 343, 'numbers'],
+] as const;
 const FIVE = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
 const FOUR = FIVE.filter((key) => key !== 'entitlementTables');
+const THREE = FOUR.filter((key) => key !== 'leavePolicy');
 type Step = (typeof FIVE)[number];
 
-async function mount(locale: Locale, [width, room]: (typeof WIDTHS)[number], current: Step, steps: readonly Step[] = FIVE, finished: readonly Step[] = steps) {
+async function mount(locale: Locale, [width, room]: readonly [number, number, ...unknown[]], current: Step, steps: readonly Step[] = FIVE, finished: readonly Step[] = steps) {
   await page.viewport(width, 800);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
@@ -64,6 +70,7 @@ async function mount(locale: Locale, [width, room]: (typeof WIDTHS)[number], cur
 afterEach(async () => {
   cleanup();
   document.documentElement.removeAttribute('data-ui-theme');
+  document.documentElement.classList.remove('dark');
   document.body.style.margin = '';
   await page.viewport(1280, 720);
 });
@@ -84,21 +91,45 @@ function cut(li: Element): string[] {
     return over || r.right > step.right + 0.5 || r.left < step.left - 0.5 || r.bottom > step.bottom + 0.5 ? [el.textContent!] : [];
   });
 }
+/** A colour as the screen paints it: red, green, blue (0 to 255) and how solid it is. */
+function paint(colour: string): [number, number, number, number] {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.fillStyle = colour;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return [red!, green!, blue!, alpha! / 255];
+}
+/** The contrast of an element's words against what is painted behind them. */
+function contrast(el: Element): number {
+  const layers: [number, number, number, number][] = [];
+  for (let at: Element | null = el; at; at = at.parentElement) layers.push(paint(getComputedStyle(at).backgroundColor));
+  const over = (top: readonly number[], under: readonly number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!));
+  const behind = layers.reverse().reduce<number[]>((under, layer) => over(layer, under), [255, 255, 255]);
+  const light = (colour: readonly number[]) => {
+    const [red, green, blue] = colour.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+  };
+  const [a, b] = [light(over(paint(getComputedStyle(el).color), behind)), light(behind)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
 /** On how many lines the words of an element stand. */
 function lineCount(el: Element): number {
   const range = document.createRange();
   range.selectNodeContents(el);
   return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
 }
-const cases = LOCALES.flatMap((locale) => WIDTHS.map((size) => [locale, size[0], size] as const));
+const cases = LOCALES.flatMap((locale) => WIDTHS.map((size) => [locale, size[0], size[1], size] as const));
+const line = () => screen.getByTestId('step-progress-description');
 
-describe('the step bar with five steps', () => {
-  it.each(cases)('%s at %i pixels: nothing is cut, and nothing moves from step to step', async (locale, width, size) => {
+describe('the step bar of a leave type', () => {
+  it.each(cases)('%s in a window of %i with %i for the bar: nothing is cut, and nothing moves from step to step', async (locale, _window, _room, size) => {
     const words = CATALOGUES[locale].admin.leaveConfigMap;
-    for (const steps of [FIVE, FOUR]) {
+    const drawing = size[2];
+    for (const steps of [FIVE, FOUR, THREE]) {
       let first: unknown = null;
       for (const current of steps) {
-        // Also with nothing completed but the first: "Not completed" and "Upcoming" are the long states.
         for (const finished of [steps, [steps[0]!]]) {
           await mount(locale, size, current, steps, finished);
           const items = screen.getAllByRole('listitem');
@@ -107,36 +138,72 @@ describe('the step bar with five steps', () => {
           expect(items.flatMap(cut), said).toEqual([]);
           const room = screen.getByTestId('room').getBoundingClientRect();
           expect(Math.max(...items.map((li) => li.getBoundingClientRect().right)), said).toBeLessThanOrEqual(room.right + 0.5);
-          const places = { bar: rect(screen.getByTestId('step-progress')), steps: items.map(rect), below: rect(screen.getByTestId('below')) };
+          const boxes = items.map((li) => rect(li.firstElementChild!));
+          expect(new Set(boxes.map(([, top]) => top)).size, `${said}: one row`).toBe(1);
+          expect(new Set(boxes.map(([, , , height]) => height)).size, `${said}: as high as each other`).toBe(1);
+          const places = { bar: rect(screen.getByTestId('step-progress')), steps: boxes, below: rect(screen.getByTestId('below')) };
           first ??= places;
           expect(places, said).toEqual(first);
-          if (width === 390) {
-            expect(items.map((li) => texts(li).map((el) => el.textContent).join('')).join('')).not.toContain(words.item[current]);
-            const below = [...screen.getByTestId('step-progress').querySelectorAll('p')].filter(shown);
-            expect(below.map((p) => p.textContent)).toEqual([expect.stringContaining(words.item[current])]);
-            expect(below[0]!.scrollWidth, 'its name is whole').toBeLessThanOrEqual(below[0]!.clientWidth);
-          } else {
-            for (const [i, li] of items.entries()) {
-              const drawn = texts(li).map((el) => el.textContent);
+
+          const named = items.map((li) => texts(li).map((el) => el.textContent));
+          const below = [...screen.getByTestId('step-progress').querySelectorAll(':scope > p')].filter(shown);
+          if (drawing === 'all') {
+            for (const [i, drawn] of named.entries()) {
               expect(drawn).toContain(words.item[steps[i]!]);
               expect(drawn).toContain(words.stepDescription[steps[i]!]);
             }
-            const lineOf = (pick: (li: Element) => Element) => new Set(items.map((li) => Math.round(pick(li).getBoundingClientRect().top)));
-            if (locale === 'en') {
-              for (const el of items.flatMap(texts)) {
-                const lines = lineCount(el);
-                if (width === 1280) expect(lines, el.textContent!).toBeLessThanOrEqual(2);
-                expect(lines, `${el.textContent}: no word is broken`).toBeLessThanOrEqual(el.textContent!.trim().split(/\s+/).length);
-              }
+            expect(below).toEqual([]);
+          } else {
+            // The open step's description alone, whole, on the line below.
+            expect(below.at(-1)).toBe(line());
+            expect(line()).toHaveTextContent(words.stepDescription[current]);
+            const sentence = line().firstElementChild!.getBoundingClientRect();
+            expect(sentence.right).toBeLessThanOrEqual(room.right + 0.5);
+            for (const [i, drawn] of named.entries()) {
+              expect(drawn).not.toContain(words.stepDescription[steps[i]!]);
+              if (drawing === 'one') expect(drawn).toContain(words.item[steps[i]!]);
+              else expect(drawn).not.toContain(words.item[steps[i]!]);
             }
-            expect(lineOf((li) => texts(li).at(-2)!).size, `${said}: descriptions on one line`).toBe(1);
-            expect(lineOf((li) => texts(li).at(-1)!).size, `${said}: states on one line`).toBe(1);
+            expect(below).toHaveLength(drawing === 'one' ? 1 : 2);
+            if (drawing === 'numbers') {
+              expect(below[0]).toHaveTextContent(words.item[current]);
+              expect(below[0]!.scrollWidth, 'its name is whole').toBeLessThanOrEqual(below[0]!.clientWidth);
+            }
+          }
+          if (locale === 'en') {
+            for (const el of items.flatMap(texts)) {
+              const lines = lineCount(el);
+              expect(lines, `${el.textContent}: no word is broken`).toBeLessThanOrEqual(el.textContent!.trim().split(/\s+/).length);
+              expect(lines, el.textContent!).toBeLessThanOrEqual(size[1] >= 1184 ? 3 : 4);
+            }
           }
           cleanup();
         }
       }
     }
-  }, 60_000);
+  }, 120_000);
+
+  it.each(['light', 'dark'])('%s: the open step is blue, a completed one green, the rest grey, and every word can be read', async (mode) => {
+    document.documentElement.classList.toggle('dark', mode === 'dark');
+    for (const size of [WIDTHS[1], WIDTHS[4], WIDTHS[6]]) {
+      await mount('en', size, 'leaveApplicationRules', FIVE, ['leaveTypes', 'leavePolicy']);
+      document.body.style.background = getComputedStyle(document.documentElement).getPropertyValue('--background');
+      const items = screen.getAllByRole('listitem');
+      const hue = (el: Element) => {
+        const [red, green, blue] = paint(getComputedStyle(el).backgroundColor);
+        if (Math.max(red, green, blue) - Math.min(red, green, blue) < 40) return 'grey';
+        return blue > green ? 'blue' : 'green';
+      };
+      const circles = items.map((li) => li.querySelector('.tabular-nums')!);
+      expect(circles.map(hue)).toEqual(['green', 'green', 'blue', 'grey', 'grey']);
+      expect(circles.map((el) => el.querySelector('svg') !== null || el.textContent)).toEqual([true, true, '3', '4', '5']);
+      for (const el of [...items.flatMap(texts), ...[...screen.getByTestId('step-progress').querySelectorAll(':scope > p')].filter(shown)]) {
+        expect(contrast(el), `${mode}, ${size[1]}: ${el.textContent}`).toBeGreaterThanOrEqual(4.5);
+      }
+      cleanup();
+    }
+    document.body.style.background = '';
+  });
 
   it('the keyboard goes through the other steps in order and shows where it is; each says its name and state', async () => {
     const words = en.admin.leaveConfigMap.item;

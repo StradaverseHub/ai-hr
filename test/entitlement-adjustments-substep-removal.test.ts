@@ -65,7 +65,8 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
     // the difference matters, because "an indexOf(-1) slice goes silently green" is a false lesson to
     // leave lying in a test file. It is anchored on the element's own closing `/>` instead.
     // a32e894e revision 4 — UPDATED ON PURPOSE: the page has two headers now. The list's holds "+ Add Leave", which the
-    // approved plan put there, and nothing else; a leave type's own holds its switch, Duplicate and Delete.
+    // approved plan put there, and nothing else; a leave type's own held its switch, Duplicate and Delete, and since 10581fd1
+    // holds no control at all.
     const list = stripComments(read('app/admin/leave-config/types/leave-type-list-screen.tsx'));
     const start = list.indexOf('<PageHeader');
     expect(start, 'the list must still render a PageHeader').toBeGreaterThan(-1);
@@ -74,7 +75,8 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
     expect(header, 'the slice must really be the header element').toContain('title={header.title}');
     expect(header.match(/actions=\{\s*<LeaveTypeAddButton/g) ?? [], 'the one thing it opens').toHaveLength(1);
     const own = stripComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'));
-    expect(own).toContain('<LeaveTypeHeaderControls');
+    expect(own, 'the slice must really be the header').toContain('data-testid="leave-type-header"');
+    expect(own).not.toMatch(/<Button|<button|<input|leave-type-controls/);
     // 962077a8's property: Run Earned Accrual is in neither header, nor on the page.
     for (const source of [header, own, stripComments(read(PAGE))]) {
       expect(source).not.toContain('EarnedAccrualDialog');

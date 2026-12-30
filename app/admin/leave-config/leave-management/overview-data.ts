@@ -66,7 +66,7 @@ type TypeRow = Parameters<typeof balanceStoryTypeId>[0];
  * and refusal as the header and as Employee Balances.
  *
  * ⚠️ 639fc85c — EVERY ROW COMES BACK, also those of leave types no entitlement table gives this employee. The page lists only
- * the employee's own (`applicableOverview`); the Leave Taken tab (./tab-data.ts) compares its total with all of them.
+ * the employee's own (`applicableOverview`) and counts the ones it leaves out.
  */
 export async function leaveEntitlementOverviewTx(
   tx: Tx,

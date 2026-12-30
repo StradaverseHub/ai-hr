@@ -3,8 +3,9 @@
  * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB of Leave Setting › Entitlements › (a leave type).
  *
  * Every card on a tab used to carry its own Save, each saving only that card, so changing two cards and pressing
- * one Save lost the other change. Now each tab has exactly one Save, in a bar fixed to the bottom of the tab with
- * "Discard changes" beside it, and it saves every changed card on the tab together:
+ * one Save lost the other change. Now each tab has exactly one Save, with "Discard Changes" beside it, and it saves every
+ * changed card on the tab together. 10581fd1 moved the pair from the bottom of the tab into the bar at the top of every step
+ * (`TopBar`), beside Previous Step and Next Step; what it saves, asks and says did not change:
  *
  *   · each card still posts exactly what its own Save posted (its hidden `id`/`name` and tri-state marker), so the
  *     server reads it with the same translation and the same service — see `saveLeaveTypeTabAction`
@@ -22,7 +23,7 @@
  * used. Changes a component makes to itself before anybody touches the card (a picker settling its hidden input)
  * refresh the snapshot instead.
  *
- * 5bd47b9c stage 1 — "Discard changes" asks before throwing the edits away, and each tab reports a failed Save to the
+ * 5bd47b9c stage 1 — "Discard Changes" asks before throwing the edits away, and each tab reports a failed Save to the
  * scope.
  *
  * 69d66f90 Stage 1 — every tab is one page (no step buttons): the panel is the whole tab, so its Save sends every changed
@@ -52,7 +53,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
-import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
+import { FLOATING_BAR_ATTR, visibleBand } from '@/components/ui/fit-to-view';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
@@ -180,17 +181,26 @@ function sectionOf(handle: CardHandle | undefined): string | null {
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 const EMPTY: ReadonlySet<string> = new Set();
 
+/** 10581fd1 — whether all of it, and a message under it, is on the screen now: below the bar and above the end of the part that
+ *  scrolls. Then a refused save scrolls nothing, so the fields HR is looking at stay where they are. */
+function inFullView(el: Element): boolean {
+  const { top, bottom, height } = el.getBoundingClientRect();
+  const band = visibleBand(el);
+  const bar = el.closest('[data-tab-save-panel]')?.querySelector(`[${FLOATING_BAR_ATTR}]`)?.getBoundingClientRect().bottom ?? 0;
+  return height > 0 && top >= Math.max(band.top, bar) && bottom + 32 <= band.bottom;
+}
 function scrollToCard(el: Element) {
+  if (inFullView(el)) return;
   if (typeof (el as HTMLElement).scrollIntoView === 'function') {
     (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 }
 
 /**
- * One tab's save: the registry of its cards and the state its bar shows. Wraps the tab's content; the bar itself is
- * <TabSaveBar />, placed inside the tab's card so it sits at the bottom of the tab.
+ * One tab's save: the registry of its cards and the state its bar shows. Wraps the tab's content and its bar, <TabSaveBar />,
+ * which stands above it.
  */
-export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: boolean; children: ReactNode }) {
+export function TabSavePanel({ tab, hidden, className, children }: { tab: string; hidden?: boolean; className?: string; children: ReactNode }) {
   const scope = useContext(ScopeContext);
   const router = useRouter();
   const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
@@ -380,7 +390,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   return (
     <PanelContext.Provider value={api}>
       <PanelStateContext.Provider value={state}>
-        <div hidden={hidden} data-tab-save-panel={tab}>
+        <div hidden={hidden} data-tab-save-panel={tab} className={className}>
           {children}
         </div>
         {confirming ? (
@@ -446,90 +456,135 @@ export function SectionMarker({ section }: { section: string }) {
   return null;
 }
 
-/** The tab's one Save, with Discard changes, the count of changed cards, "Saved", and other tabs' unsaved work. */
-export function TabSaveBar() {
+/**
+ * 10581fd1 — THE BAR AT THE TOP OF EVERY STEP: Previous Step and Next Step, what there is to say, then Discard Changes and Save.
+ * One drawing for all five steps, so the four buttons stand at the same place on each.
+ *
+ * IT HOLDS STILL. What it says stands in a place of fixed height, two lines, and a longer message scrolls in it: no word that
+ * comes or goes moves a button. The place is between the two groups of buttons when they leave room for it, else on a line of
+ * its own below them, which is kept while there is nothing to say.
+ *
+ * On a phone the page scrolls under it (leave-type-workspace.ts), so it stays at the top and carries the mark an open list
+ * reads to end beside it and not under it (components/ui/fit-to-view.ts). In Atelier it also covers the page's room of 1rem
+ * above it; the name of the leave type stands that far away, so nothing of it is covered before the page scrolls.
+ */
+function TopBar({
+  stepButtons,
+  says,
+  nothingToSave,
+  saving = false,
+  onDiscard,
+  onSave,
+  children,
+}: {
+  stepButtons: ReactNode;
+  says: ReactNode;
+  nothingToSave: boolean;
+  saving?: boolean;
+  onDiscard?: () => void;
+  onSave?: () => void;
+  children?: ReactNode;
+}) {
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  const tLeave = useTranslations('admin.leave');
+  return (
+    <div
+      role="region"
+      aria-label={tBar('label')}
+      data-testid="tab-save-bar"
+      {...{ [FLOATING_BAR_ATTR]: '' }}
+      className="@container shrink-0 bg-canvas monolith:bg-background max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:mt-2 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {stepButtons}
+        <div data-testid="tab-save-says" aria-live="polite" className="order-last flex h-9 w-full overflow-y-auto text-xs leading-4 @4xl:order-none @4xl:w-auto @4xl:min-w-0 @4xl:flex-1 @4xl:text-right">
+          <div className="my-auto w-full min-w-0">{says}</div>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={nothingToSave || saving} onClick={onDiscard}>
+            {tLeave('discardChanges')}
+          </Button>
+          {/* 4a310717 — the button is as wide as "Saving…" with its spinner from the start (an unseen copy holds the room), so
+              Discard Changes stays where it is while the page saves. */}
+          <span className="inline-grid">
+            <span
+              aria-hidden
+              data-label={tBar('saving')}
+              className={cn(buttonVariants({ size: 'sm' }), 'invisible col-start-1 row-start-1 after:content-[attr(data-label)]')}
+            >
+              {/* Its size only: nothing turns on the page while nothing is being saved. */}
+              <span className="action-spinner" style={{ animation: 'none' }} />
+            </span>
+            <Button type="button" size="sm" className="col-start-1 row-start-1" disabled={nothingToSave || saving} aria-busy={saving} onClick={onSave}>
+              {saving ? tBar('saving') : tLeave('save')}
+            </Button>
+          </span>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The tab's one Save, with Discard Changes, the count of changed cards, "Saved", and other tabs' unsaved work. */
+export function TabSaveBar({ stepButtons }: { stepButtons?: ReactNode }) {
   const state = useContext(PanelStateContext);
   const scope = useContext(ScopeContext);
   const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
   const tLeave = useTranslations('admin.leave');
   const tReview = useTranslations('admin.leaveConfigTypes.review');
   const tStep = useTranslations('admin.leaveConfigMap.item');
-  // 5bd47b9c — Discard changes asks first; it is only enabled while something on the tab has changed.
+  // 5bd47b9c — Discard Changes asks first; it is only enabled while something on the tab has changed.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   if (!state) return null;
   const { tab, changed, phase, general, requestSave, discard } = state;
-  const saving = phase === 'saving';
   const elsewhere = (scope?.tabs ?? []).filter((x) => x.key !== tab && (scope?.unsaved[x.key] ?? 0) > 0);
-  return (
-    <div
-      role="region"
-      aria-label={tBar('label')}
-      data-testid="tab-save-bar"
-      // d5444f97 — drawn over what scrolls under it, so an open list ends above it (components/ui/fit-to-view.ts).
-      {...{ [FLOATING_BAR_ATTR]: '' }}
-      className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[1.25rem] border-t border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
-    >
+  const says = (
+    <>
+      {phase === 'failed' ? (
+        <p role="alert" className="text-destructive">
+          {general?.message ?? tBar('failed')}
+          {/* 4a310717 — the tables whose employees overlap are on the Entitlement Table step: straight to those employees. */}
+          {general?.code === 'overlap' && scope ? (
+            <>
+              {' '}
+              <Link href={employeeCoverageHref(scope.leaveTypeId, { status: 'review' })} className="font-medium underline underline-offset-4">
+                {tReview('goTo', { step: tStep('entitlementTables') })}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : phase === 'saved' && changed === 0 ? (
+        <p role="status" className="text-emerald-700 dark:text-emerald-400">
+          {tBar('saved')}
+        </p>
+      ) : changed > 0 ? (
+        <p role="status" className="text-amber-800 dark:text-amber-300">
+          {tBar('changed', { count: changed })}
+        </p>
+      ) : null}
       {elsewhere.length > 0 ? (
-        <div data-testid="tab-save-reminder" className="flex w-full flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-300">
-          <span>{tBar('otherTabs')}</span>
+        <p data-testid="tab-save-reminder" className="text-amber-800 dark:text-amber-300">
+          {tBar('otherTabs')}{' '}
           {elsewhere.map((x) => (
-            <Button key={x.key} type="button" size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => scope?.goTo(x.key)}>
+            <Button key={x.key} type="button" size="sm" variant="link" className="mr-1.5 h-auto p-0 text-xs" onClick={() => scope?.goTo(x.key)}>
               {x.label}
             </Button>
           ))}
           <span className="text-muted-foreground">{tBar('otherTabsHelp')}</span>
-        </div>
+        </p>
       ) : null}
-      {/* 4a310717 — the room of "10 cards changed" is kept while there is nothing to say (drawn, never read out), so the bar
-          does not grow and lift its buttons on a phone in a language where those words take three lines. */}
-      <div
-        data-room={tBar('changed', { count: 10 })}
-        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center text-sm *:col-start-1 *:row-start-1 before:invisible before:col-start-1 before:row-start-1 before:content-[attr(data-room)]"
-        aria-live="polite"
-      >
-        {phase === 'failed' ? (
-          <p role="alert" className="text-destructive">
-            {general?.message ?? tBar('failed')}
-            {/* 4a310717 — the tables whose employees overlap are on the Entitlement Table step: straight to those employees. */}
-            {general?.code === 'overlap' && scope ? (
-              <>
-                {' '}
-                <Link href={employeeCoverageHref(scope.leaveTypeId, { status: 'review' })} className="font-medium underline underline-offset-4">
-                  {tReview('goTo', { step: tStep('entitlementTables') })}
-                </Link>
-              </>
-            ) : null}
-          </p>
-        ) : phase === 'saved' && changed === 0 ? (
-          <p role="status" className="text-emerald-700 dark:text-emerald-400">
-            {tBar('saved')}
-          </p>
-        ) : changed > 0 ? (
-          <p role="status" className="text-amber-800 dark:text-amber-300">
-            {tBar('changed', { count: changed })}
-          </p>
-        ) : null}
-      </div>
-      <div className="flex items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={changed === 0 || saving} onClick={() => setConfirmDiscard(true)}>
-          {tLeave('discardChanges')}
-        </Button>
-        {/* 4a310717 — the button is as wide as "Saving…" with its spinner from the start (an unseen copy holds the room), so
-            Discard changes stays where it is while the page saves. */}
-        <span className="inline-grid">
-          <span
-            aria-hidden
-            data-label={tBar('saving')}
-            className={cn(buttonVariants({ size: 'sm' }), 'invisible col-start-1 row-start-1 after:content-[attr(data-label)]')}
-          >
-            {/* Its size only: nothing turns on the page while nothing is being saved. */}
-            <span className="action-spinner" style={{ animation: 'none' }} />
-          </span>
-          <Button type="button" size="sm" className="col-start-1 row-start-1" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
-            {saving ? tBar('saving') : tLeave('save')}
-          </Button>
-        </span>
-      </div>
+    </>
+  );
+  return (
+    <TopBar
+      stepButtons={stepButtons}
+      says={says}
+      nothingToSave={changed === 0}
+      saving={phase === 'saving'}
+      onDiscard={() => setConfirmDiscard(true)}
+      onSave={requestSave}
+    >
       {confirmDiscard ? (
         <ConfirmDialog
           title={tBar('discardConfirmTitle')}
@@ -543,8 +598,16 @@ export function TabSaveBar() {
           onCancel={() => setConfirmDiscard(false)}
         />
       ) : null}
-    </div>
+    </TopBar>
   );
+}
+
+/**
+ * 10581fd1 — the same bar on the Entitlement Table step, where each table is saved in its own form: Discard Changes and Save
+ * stand at their place, greyed out, and `says` why, so the buttons never jump from step to step.
+ */
+export function NoSaveBar({ stepButtons, says }: { stepButtons: ReactNode; says?: ReactNode }) {
+  return <TopBar stepButtons={stepButtons} says={says ? <p className="text-muted-foreground">{says}</p> : null} nothingToSave />;
 }
 
 /**

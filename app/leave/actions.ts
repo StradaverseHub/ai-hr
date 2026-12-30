@@ -178,7 +178,7 @@ export async function requestLeaveAction(formData: FormData, inlineErrors = fals
   // type and ignores it for any other.
   const eventDateRaw = String(formData.get('eventDate') ?? '').trim();
   // Supporting-document config: read the optional file + remark (mirrors /me's myRequestLeave). The remark
-  // is required server-side only when the selected type sets employeeRemarkRequired; an empty box → undefined.
+  // is optional on every web form (df384f3d: Required is asked of the Reason field); an empty box → undefined.
   const file = formData.get('document');
   const hasFile = file instanceof File && file.size > 0;
   const employeeRemark = String(formData.get('employeeRemark') ?? '').trim() || undefined;

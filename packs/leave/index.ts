@@ -110,6 +110,7 @@
 import {
   CalendarClock,
   CalendarDays,
+  CalendarCheck2,
   CalendarPlus,
   CalendarRange,
   ClipboardList,
@@ -405,7 +406,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // sentence to an employee about why they cannot request replacement leave.
     // a708233b — COMPANY RULES (`/admin/leave-config/company-rules`) and SPECIAL SETTING
     // (`/admin/leave-config/special-setting`) STOOD IN THIS LIST and are DELIBERATELY GONE, at the administrators'
-    // request. The half-day deduction is on Leave Configuration › Application Rules › Allowed Durations; the encashment
+    // request. The half-day deduction is on Leave Configuration › Application Rules › Leave Duration Calculation; the encashment
     // policy and the minimum people present no longer exist. Both addresses are redirect stubs.
     // f1b994e3 — `{ '/admin/leave/audit', 'leaveAudit' }` STOOD HERE and is DELIBERATELY GONE.
     //
@@ -558,9 +559,12 @@ export const LEAVE_SELF_NAV: NavNodeGroupDescriptor = {
     {href:'/leave/approval-status', labelKey:'leaveApprovalStatus', icon:ListChecks, exactHref:true},
     {href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true},
     // r404 (42e55e2b) — My Leave › Leave Details: the employee's own balance for every leave type, laid out
-    // like HR's Employee Balances. Last, as the plan says. NOT module-gated:
+    // like HR's Employee Balances. NOT module-gated:
     // leave is core, and the page reads only the signed-in person's own employment (app/leave/details).
     {href:'/leave/details', labelKey:'leaveDetails', icon:ClipboardList, exactHref:true},
+    // ff39792c — Leave › Leave Calendar: approved leave by month, week or list. NOT module-gated, no role flag: everybody
+    // opens it and sees their own; who else is on it is decided by the page's reader (core/leave-calendar.ts), not here.
+    {href:'/leave/calendar', labelKey:'leaveCalendar', icon:CalendarCheck2, exactHref:true},
   ],
 };
 
@@ -593,6 +597,7 @@ export const leavePack: ModulePack = {
     { table: 'entitlement_eligibility_rule', note: 'who gets which entitlement template (core/org-criteria criteria, effective-dated)' },
     { table: 'entitlement_eligibility_member', note: 'the named employees of one eligibility rule version (16282297, migration 10040)' },
     { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
+    { table: 'leave_type_reason', note: 'the leave reasons an administrator ticked for a leave type (df384f3d, migration 10930)' },
     { table: 'entitlement_reset_archive', note: 'read-only text record of the scheme + policy configuration the reset clears' },
     // r88 1ef1cf95 — a shared group is tenant-level, not per benefit scheme (migration 0339), which is why
     // it outlived the scheme tables that used to own it rather than being dropped with them.
@@ -608,6 +613,10 @@ export const leavePack: ModulePack = {
     { table: 'leave_cancellation_step', note: 'the approval chain a cancellation of approved leave walks, copied from the original request' },
     { table: 'leave_approval_policy', note: 'per-type/grade approval-chain policy (levels, escalation)' },
     { table: 'leave_approval_template', note: 'reusable approval-workflow templates + assignments' },
+    // 86f2a191 (migration 11060) — the workflows as one ordered list.
+    { table: 'leave_approval_template_company', note: 'the companies a workflow of the ordered list is for' },
+    { table: 'leave_approval_workflow_order', note: 'one row per account whose ordered list of workflows decides, with the version of its order' },
+    { table: 'leave_workflow_use', note: 'the workflows an application has followed, which are archived and never deleted' },
     { table: 'toil_policy', note: 'time-off-in-lieu policy: accrual basis, expiry action, eligibility' },
     { table: 'toil_request_member', note: 'cc6006e7: the employees HR ticked as the only ones who may ask for a replacement credit, per company policy' },
     { table: 'toil_accrual', note: 'per-employment TOIL accruals (active / taken / converted / lapsed)' },

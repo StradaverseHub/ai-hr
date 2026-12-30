@@ -58,6 +58,9 @@
  * net sum does not. `core/leave.ts`'s own `wasCharged` asks a different question - "is there a charge
  * standing right now that a split must reverse" - and correctly uses the net sum; the two are not
  * duplicates and must not be merged.
+ *
+ * ea12f4c1 - a No Balance leave type gives nobody a balance, so its debit is 0.00 days, from an approval and from an import. It
+ * counts here all the same: the row says that this system settles the leave, and its unpaid days are deducted from pay.
  */
 import { eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';

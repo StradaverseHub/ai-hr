@@ -30,7 +30,8 @@ import * as leave from '../packs/leave/service';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '../packs/payroll/service';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { publicErrorMessage } from '../lib/public-error';
-import { applicationDateOutcomeRows, approverKindLabelKey, ownLeaveStatusKey, ownLeaveWithdrawable, pendingApprovalLine } from '../lib/my-leave-history';
+import { applicationDateOutcomeRows, approverKindLabelKey, ownLeaveStatusKey, ownLeaveWithdrawable, pendingApprovalLine, stepApproverNames } from '../lib/my-leave-history';
+import { leaveStepLevels, openLeaveSteps, type LeaveStepState } from '../lib/leave-open-steps';
 import { encodeCursor } from '../lib/mobile-api/v2/common';
 import {
   LEAVE_COMMAND_REFUSALS, LEAVE_REQUESTS_CURSOR, LEAVE_REQUEST_STATUSES, LeaveCancellationResult, LeaveWithdrawResult,
@@ -86,6 +87,8 @@ async function ownRow(ctx: SessionContext, employmentId: string, id: string): Pr
  * The approval levels as the employee reads them — the structure lib/my-leave-history.ts approvalProgress prints
  * for the web's View panel, as data: decided levels name who decided and when; the level a pending request waits
  * at names who it waits for; a single-level chain has no step rows and is level 1 of 1.
+ * A level that asks everybody at once (board bf9cab9e) is ONE entry, because the installed app keys its lines by the
+ * level's number: while it waits it names those who have not decided, and once decided everybody who approved it.
  */
 function approvalLevels(r: Row, trail: OwnApprovalTrail | undefined, kindLabel: KindLabel): LeaveRequestDetailV2['approvals'] {
   const label = (kind: string | null) => { const key = approverKindLabelKey(kind); return key ? kindLabel(key) : null; };
@@ -94,12 +97,22 @@ function approvalLevels(r: Row, trail: OwnApprovalTrail | undefined, kindLabel: 
     return trail.decidedByName && (r.status === 'approved' || r.status === 'cancelled')
       ? [{ level: 1, kindLabel: null, status: 'approved', names: [trail.decidedByName], decidedAt: iso(trail.decidedAt) }] : [];
   }
-  const steps = [...trail.steps].sort((a, b) => a.stepIndex - b.stepIndex);
-  if (steps.length > 0) {
-    const firstPending = r.status === 'pending' ? steps.findIndex((s) => s.status === 'pending') : -1;
-    return steps.map((s, i) => s.status === 'approved' || s.status === 'rejected'
-      ? { level: i + 1, kindLabel: label(s.kind), status: s.status, names: s.decidedByName ? [s.decidedByName] : [], decidedAt: iso(s.decidedAt) }
-      : { level: i + 1, kindLabel: label(s.kind), status: i === firstPending ? 'waiting' : 'not_reached', names: [s.approverName, ...s.alternateNames].filter((n): n is string => !!n), decidedAt: null });
+  if (trail.steps.length > 0) {
+    const open = r.status === 'pending' ? openLeaveSteps(trail.steps) : [];
+    return leaveStepLevels(trail.steps).map((steps, i) => {
+      const rejected = steps.find((s) => s.status === 'rejected'), asked = steps.filter((s) => s.status === 'pending');
+      const status: LeaveRequestDetailV2['approvals'][number]['status'] = rejected ? 'rejected' : steps.some((s) => open.includes(s)) ? 'waiting' : asked.length ? 'not_reached' : 'approved';
+      const shown = rejected ? [rejected] : asked.length ? asked : steps, decided = !asked.length || !!rejected;
+      const together = steps.length > 1, kinds = new Set(shown.map((s) => s.kind));
+      // A step without a person's name (a role's, or decided from a login without an employment) is named by its approver type
+      // beside the others. Alone, the entry's own label says it already.
+      const names = shown.flatMap((s) => {
+        const own = decided ? (s.decidedByName ? [s.decidedByName] : []) : stepApproverNames(s);
+        return own.length || kinds.size === 1 ? own : label(s.kind) ?? [];
+      });
+      return { level: i + 1, kindLabel: kinds.size === 1 ? label(shown[0].kind) : null, status, names: together ? [...new Set(names)].slice(0, 20) : names,
+        decidedAt: decided ? shown.map((s) => iso(s.decidedAt)).sort().at(-1) ?? null : null };
+    });
   }
   if (r.status === 'pending') {
     const line = pendingApprovalLine(trail);
@@ -132,7 +145,7 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
   const rejection = rejections.get(r.id);
   const cancellation = cancellations.get(r.id);
   const pending = progress.get(r.pendingCancellationId ?? '');
-  const firstWaiting = pending?.levels.find((l: { status: string }) => l.status === 'pending')?.stepIndex ?? null;
+  const cancelLevels = leaveStepLevels<LeaveStepState>(pending?.levels ?? []), waitingAt = cancelLevels.findIndex((level) => level.some((step) => step.status === 'pending'));
   const withdraw = ownLeaveWithdrawable(r);
   const hourly = r.durationType === 'hourly';
   return {
@@ -150,7 +163,7 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
       pendingCancellation: pending ? {
         requestedAt: iso(pending.requestedAt)!,
         cancelDates: pending.cancelDates,
-        levels: pending.levels.map((l: { stepIndex: number; status: string }, i: number) => ({ level: i + 1, status: l.status === 'approved' ? 'approved' : l.stepIndex === firstWaiting ? 'waiting' : 'not_reached' })),
+        levels: cancelLevels.map((level, i) => ({ level: i + 1, status: i === waitingAt ? 'waiting' : level[0].status === 'approved' ? 'approved' : 'not_reached' })),
       } : null,
       // The web offers Edit/Withdraw on a withdrawable row and otherwise the Cancel dates offer (null ⇒ none).
       actions: { withdraw, cancelDates: withdraw ? null : (offers.get(r.id) ?? null) },

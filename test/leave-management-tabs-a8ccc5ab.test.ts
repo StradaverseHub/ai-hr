@@ -1,4 +1,6 @@
-/** Board a8ccc5ab — Leave Management › Leave Taken, Leave History and Adjustment History, against the database.
+/** Board a8ccc5ab — Leave Management: the leave really taken, Leave History and Adjustment History, against the database.
+ * acb42d8f took the Leave Taken tab away; its read and its counting rules give each line of Leave History its figure, so they
+ * are asked here directly, with the numbers they always had. What Leave History shows: test/leave-history-acb42d8f.test.ts.
  *
  *  - Leave Taken: only approved leave counts; pending, rejected, withdrawn and cancelled never appear; approved future
  *    dates are apart; a partial cancellation counts its surviving dates only and its give-back is not deducted;
@@ -6,23 +8,24 @@
  *    2.00 + 1.00; a calendar-counted type counts every date; date-by-date approval counts only approved dates; a
  *    schedule change since application is NOT split (shown whole on its start date). Statements do not grow with
  *    the number of applications.
- *  - Leave History: Application date vs Leave date on an application made in December for January; Withdrawn vs
- *    Cancelled; a split application is one line; search by reference; the same rows as Employee Leave Record.
+ *  - Leave History: an application made in December for January is in the year of its leave; the Application date is the day it
+ *    was entered in Malaysia; Withdrawn vs Cancelled; a split application is one line; the same rows as Employee Leave Record.
  *  - Adjustment History: effective vs created date; a reversed adjustment; automatic system entries left out;
  *    the balance before and after.
  *  - Reconciliation with Leave Entitlement for a whole calendar year.
  *  - Authorization: another employee under the admitted scope, a company outside the selection and a non-admin are refused.
  * All names are invented; the HR date is fixed so the expected values are literal. */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import type { SessionContext, Tx } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { A2C_RECALC_REASON_PREFIX, CARRY_FORFEIT_REASON_CAP } from '../core/leave';
 import { leaveInquiryRecordsKeysetPageTx, leaveInquirySnapshot, type LeaveInquiryContext } from '../core/leave-inquiry';
-import { automaticAdjustmentSql, leaveManagementAdjustmentsTx, leaveManagementHistoryTx, leaveManagementTakenTx, summariseLeaveTaken } from '../core/leave-management';
+import { automaticAdjustmentSql, leaveManagementAdjustmentsTx, leaveManagementHistoryTx, leaveManagementTakenTx, reconcileLeaveTaken, summariseLeaveTaken } from '../core/leave-management';
 import { classifyLedgerAdjustment } from '../core/read';
+import { leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
 import { readReportTabTx } from '../app/admin/leave-config/leave-management/tab-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
 import { parseKeysetPageQuery } from '../lib/pagination';
@@ -53,8 +56,14 @@ const query = (employmentId = emp) => parseInquiryQuery({ emp: employmentId }, '
 function inSnapshot<T>(read: (tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext) => Promise<T>, companyIds?: string[], ctx: SessionContext = adminCtx(b)) {
   return leaveInquirySnapshot(ctx, companyIds ?? [b.companyId], query(), (tx, scope) => read(tx, ctx, scope));
 }
-const tab = (name: 'taken' | 'history' | 'adjustments', sp: Record<string, string | string[] | undefined> = {}) =>
+const tab = (name: 'history' | 'adjustments', sp: Record<string, string | string[] | undefined> = {}) =>
   inSnapshot((tx, ctx, scope) => readReportTabTx(tx, ctx, scope, query(), { tab: name, sp, today: TODAY, locale: 'en' }));
+const YEAR = { from: '2026-01-01', to: '2026-12-31' };
+/** The leave taken in a period, as Leave History asks for it. */
+const taken = async (period = YEAR, filters: { typeIds?: string[]; q?: string } = {}) => {
+  const { sources } = await inSnapshot((tx, ctx, scope) => leaveManagementTakenTx(tx, ctx, scope, query(), period));
+  return { sources, summary: summariseLeaveTaken(sources, { ...period, today: TODAY, ...filters }) };
+};
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
@@ -141,9 +150,7 @@ async function admin(name: string) {
 
 describe('a8ccc5ab Leave Taken', () => {
   it('counts only approved leave taken in the period, with the rules of the plan', async () => {
-    const data = await tab('taken');
-    if (data.kind !== 'taken') throw new Error(data.kind);
-    expect(data.period).toEqual({ preset: 'thisYear', from: '2026-01-01', to: '2026-12-31' });
+    const data = await taken();
     const byId = new Map(data.summary.records.map((r) => [r.source.requestId, r]));
     // Never: pending, rejected, withdrawn, cancelled, the cancelled segment, another employee's leave.
     for (const key of ['pending', 'rejected', 'withdrawn', 'cancelled', 'splitGone']) expect(byId.has(ids[key]), key).toBe(false);
@@ -178,8 +185,7 @@ describe('a8ccc5ab Leave Taken', () => {
     await ledger({ leaveTypeId: h.id, entryType: 'accrual', days: '5', effectiveOn: '2026-01-01' });
     const id = await request('hourly', { leaveTypeId: h.id, startDate: '2026-03-16', endDate: '2026-03-16', days: '0.5', durationType: 'hourly', hours: '4', status: 'approved', appliedAt: '2026-03-10T02:00:00Z' });
     await ledger({ leaveTypeId: h.id, entryType: 'debit', days: '-0.5', effectiveOn: '2026-03-16', sourceRequestId: id });
-    const data = await tab('taken');
-    if (data.kind !== 'taken') throw new Error(data.kind);
+    const data = await taken();
     expect(data.summary.units).toEqual(['day', 'hour']);
     // The day totals are exactly those of the first test; the Hours type's quantity is only in its own total.
     expect(data.summary.totals.day).toEqual({ taken: 16, deducted: 15, future: 2 });
@@ -188,9 +194,8 @@ describe('a8ccc5ab Leave Taken', () => {
   });
 
   it('splits 30 Dec – 2 Jan across the years: 2.00 in 2025 and 1.00 in 2026', async () => {
-    const y2025 = await tab('taken', { period: 'lastYear' });
-    const y2026 = await tab('taken', { type: working, period: 'custom', from: '2026-01-01', to: '2026-01-31' });
-    if (y2025.kind !== 'taken' || y2026.kind !== 'taken') throw new Error('not taken');
+    const y2025 = await taken({ from: '2025-01-01', to: '2025-12-31' });
+    const y2026 = await taken({ from: '2026-01-01', to: '2026-01-31' }, { typeIds: [working] });
     expect(y2025.summary.records.map((r) => [r.source.requestId, r.taken, r.takenDays.map((d) => d.date)]))
       .toEqual([[ids.boundary, 2, ['2025-12-30', '2025-12-31']]]);
     expect(y2026.summary.totals.day.taken).toBe(1);
@@ -198,30 +203,26 @@ describe('a8ccc5ab Leave Taken', () => {
   });
 
   it('filters by leave type and reference, and every total follows', async () => {
-    const byType = await tab('taken', { type: annual });
-    const byRef = await tab('taken', { q: `#${ids.calendar.slice(0, 8)}` });
-    if (byType.kind !== 'taken' || byRef.kind !== 'taken') throw new Error('not taken');
+    const byType = await taken(YEAR, { typeIds: [annual] });
+    const byRef = await taken(YEAR, { q: `#${ids.calendar.slice(0, 8)}` });
     expect(byType.summary.totals.day).toEqual({ taken: 8, deducted: 7, future: 2 });
     expect(byRef.summary.records.map((r) => r.source.requestId)).toEqual([ids.calendar]);
     expect(byRef.summary.totals.day).toEqual({ taken: 4, deducted: 4, future: 0 });
   });
 
-  it('shows the empty state for a period with no leave, and refuses an invalid range without reading', async () => {
-    const empty = await tab('taken', { period: 'custom', from: '2026-08-01', to: '2026-08-31' });
-    if (empty.kind !== 'taken') throw new Error(empty.kind);
-    expect(empty.summary.records).toEqual([]);
-    expect(await tab('taken', { period: 'custom', from: '2026-08-31', to: '2026-08-01' })).toMatchObject({ kind: 'refused', result: { reason: 'order' } });
-    expect(await tab('taken', { period: 'custom', from: '2026-08-01' })).toMatchObject({ kind: 'refused', result: { reason: 'missing' } });
+  it('finds nothing in a period with no leave', async () => {
+    expect((await taken({ from: '2026-08-01', to: '2026-08-31' })).summary.records).toEqual([]);
   });
 
   it('explains the difference from Leave Entitlement for a whole calendar year', async () => {
-    const data = await tab('taken');
-    if (data.kind !== 'taken') throw new Error(data.kind);
-    expect(data.reconciliation?.year).toBe(2026);
-    // Annual Leave: this tab 8 (calendar 4 + kept 2 + imported 1 + December's 1). Leave Entitlement as of today counts
+    const { sources } = await taken();
+    const overview = await inSnapshot((tx, ctx, scope) => leaveEntitlementOverviewTx(tx, ctx, scope, query(), { today: TODAY, rawYear: '2026', locale: 'en' }));
+    const figures = overview.rows.filter((r) => r.sharedBalance == null && r.taken != null && r.cycleStart != null)
+      .map((r) => ({ leaveTypeId: r.leaveTypeId, leaveType: r.leaveType, taken: Number(r.taken), cycleStart: r.cycleStart!, asOf: r.asOf }));
+    // Annual Leave: taken 8 (calendar 4 + kept 2 + imported 1 + December's 1). Leave Entitlement as of today counts
     // the debits of applications started by today: 4 + 2 + 1 = 7 (the imported day was never deducted; the future
     // application starts tomorrow, so neither screen counts it as taken yet).
-    const annualLine = data.reconciliation!.rows.find((r) => r.leaveTypeId === annual);
+    const annualLine = reconcileLeaveTaken(sources, 2026, TODAY, figures).find((r) => r.leaveTypeId === annual);
     expect(annualLine).toEqual({ leaveTypeId: annual, leaveType: 'Annual Leave', entitlement: 7, taken: 8, notYetTaken: 0, startedEarlier: 0, continuesLater: 0, notDeducted: 1, other: 0 });
   });
 
@@ -242,42 +243,29 @@ describe('a8ccc5ab Leave Taken', () => {
 });
 
 describe('a8ccc5ab Leave History', () => {
-  it('keeps Application date and Leave date apart: applied in December for January', async () => {
-    const applied2026 = await tab('history', { basis: 'applied' });
-    const leave2026 = await tab('history', { basis: 'leave' });
-    const applied2025 = await tab('history', { basis: 'applied', period: 'lastYear' });
-    if (applied2026.kind !== 'history' || leave2026.kind !== 'history' || applied2025.kind !== 'history') throw new Error('not history');
-    const lineIds = (d: typeof applied2026) => d.page.lines.map((l) => l.requestId);
-    expect(lineIds(applied2026)).not.toContain(ids.december);
-    expect(lineIds(leave2026)).toContain(ids.december);
-    expect(lineIds(applied2025)).toContain(ids.december);
-    // The boundary application: applied in 2025; its leave dates reach into 2026.
-    expect(lineIds(applied2025)).toContain(ids.boundary);
-    expect(lineIds(leave2026)).toContain(ids.boundary);
-    expect(lineIds(applied2026)).not.toContain(ids.boundary);
+  it('puts an application in the year of its leave, whenever it was applied for', async () => {
+    const y2026 = await tab('history');
+    const y2025 = await tab('history', { year: '2025' });
+    if (y2026.kind !== 'history' || y2025.kind !== 'history') throw new Error('not history');
+    const lineIds = (d: typeof y2026) => d.page.lines.map((l) => l.requestId);
+    // Applied for on 20 December 2025 for 5 January 2026.
+    expect(lineIds(y2026)).toContain(ids.december);
+    // The boundary application, 30 Dec – 2 Jan, is in both years; it is the only leave in 2025.
+    expect(lineIds(y2026)).toContain(ids.boundary);
+    expect(lineIds(y2025)).toEqual([ids.boundary]);
   });
 
-  it('shows as Applied on the same date the Application-date filter reads, even when submitted_on differs', async () => {
+  it('shows the Application date in Malaysia, even when submitted_on differs', async () => {
     // Entered 31 Dec 2025 23:30 UTC = 1 Jan 2026 07:30 in Malaysia; the employee's submitted_on says 28 Dec 2025.
-    const id = await request('submittedEarlier', { leaveTypeId: annual, startDate: '2026-01-12', endDate: '2026-01-12', days: '1', status: 'pending', appliedAt: '2025-12-31T23:30:00Z', submittedOn: '2025-12-28' });
-    const y2026 = await tab('history', { basis: 'applied' });
-    const y2025 = await tab('history', { basis: 'applied', period: 'lastYear' });
-    if (y2026.kind !== 'history' || y2025.kind !== 'history') throw new Error('not history');
-    const line = y2026.page.lines.find((l) => l.requestId === id);
-    expect(line?.appliedOn).toBe('2026-01-01');
-    expect(y2025.page.lines.some((l) => l.requestId === id)).toBe(false);
-    // Every line shown under a basis-applied period has its Applied on date inside that period.
-    for (const l of y2026.page.lines) expect(l.appliedOn >= '2026-01-01' && l.appliedOn <= '2026-12-31', l.requestId).toBe(true);
-    for (const l of y2025.page.lines) expect(l.appliedOn >= '2025-01-01' && l.appliedOn <= '2025-12-31', l.requestId).toBe(true);
-    // Leave Taken's details use the same Application date.
-    await owner.db.update(schema.leaveRequest).set({ status: 'approved' }).where(eq(schema.leaveRequest.id, id));
-    const taken = await tab('taken');
-    if (taken.kind !== 'taken') throw new Error(taken.kind);
-    expect(taken.summary.records.find((r) => r.source.requestId === id)?.source.appliedOn).toBe('2026-01-01');
+    const id = await request('submittedEarlier', { leaveTypeId: annual, startDate: '2026-01-12', endDate: '2026-01-12', days: '1', status: 'approved', appliedAt: '2025-12-31T23:30:00Z', submittedOn: '2025-12-28' });
+    const data = await tab('history');
+    if (data.kind !== 'history') throw new Error(data.kind);
+    expect(data.page.lines.find((l) => l.requestId === id)?.appliedOn).toBe('2026-01-01');
+    expect((await taken()).summary.records.find((r) => r.source.requestId === id)?.source.appliedOn).toBe('2026-01-01');
   });
 
   it('says what happened: Withdrawn, Cancelled, Partially cancelled (one line), Pending, Rejected', async () => {
-    const data = await tab('history', { basis: 'leave' });
+    const data = await tab('history');
     if (data.kind !== 'history') throw new Error(data.kind);
     const byId = new Map(data.page.lines.map((l) => [l.requestId, l]));
     expect(byId.get(ids.withdrawn)?.status).toBe('withdrawn');
@@ -285,7 +273,7 @@ describe('a8ccc5ab Leave History', () => {
     expect(byId.get(ids.pending)?.status).toBe('pending');
     expect(byId.get(ids.rejected)?.status).toBe('rejected');
     const split = byId.get(ids.splitKept);
-    expect(split).toMatchObject({ status: 'partiallyCancelled', grouped: true, days: 3, startDate: '2026-05-04', endDate: '2026-05-06' });
+    expect(split).toMatchObject({ status: 'partiallyCancelled', grouped: true, applied: [{ unit: 'day', amount: 3 }], startDate: '2026-05-04', endDate: '2026-05-06' });
     expect(split!.members.map((m) => [m.requestId, m.status])).toEqual([[ids.splitKept, 'approved'], [ids.splitGone, 'cancelled']]);
     // One line for the split application, never a second one for its cancelled segment.
     expect(data.page.lines.filter((l) => l.members.some((m) => m.requestId === ids.splitGone))).toHaveLength(1);
@@ -293,32 +281,18 @@ describe('a8ccc5ab Leave History', () => {
     expect(data.page.lines.every((l) => Object.values(ids).includes(l.requestId))).toBe(true);
   });
 
-  it('finds an application by its reference and opens its details', async () => {
-    const data = await tab('history', { basis: 'leave', q: `#${ids.cancelled.slice(0, 8)}`, open: ids.cancelled });
-    if (data.kind !== 'history') throw new Error(data.kind);
-    expect(data.page.lines.map((l) => l.requestId)).toEqual([ids.cancelled]);
-    expect(data.open?.details?.ledger.map((l) => l.days).sort()).toEqual([-1, 1]);
-    // A details id of another employee reads nothing.
-    const [theirs] = await owner.db.select({ id: schema.leaveRequest.id }).from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId, other));
-    const foreign = await tab('history', { open: theirs.id });
-    if (foreign.kind !== 'history') throw new Error(foreign.kind);
-    expect(foreign.open).toEqual({ requestId: theirs.id, details: null });
-  });
-
   it('reads the same rows as Employee Leave Record for the same filters', async () => {
-    for (const basis of ['applied', 'leave'] as const) {
-      const out = await inSnapshot(async (tx, ctx, scope) => {
-        const records = parseInquiryQuery({ emp, from: '2026-01-01', to: '2026-12-31', dateMode: basis, sort: 'applied', dir: 'desc', size: '50' }, 'records');
-        const keyset = parseKeysetPageQuery({ size: '50' });
-        const history = await leaveManagementHistoryTx(tx, ctx, scope, query(), { records, page: keyset });
-        const screen = await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, records, keyset);
-        return { history, screen };
-      });
-      expect(out.history.rowIds).toEqual(out.screen.rows.map((r) => r.id));
-      expect(out.screen.rows.length).toBeGreaterThan(0);
-      const shown = new Set(out.history.lines.flatMap((l) => l.members.map((m) => m.requestId)));
-      for (const r of out.screen.rows) expect(shown.has(r.id), r.id).toBe(true);
-    }
+    const out = await inSnapshot(async (tx, ctx, scope) => {
+      const records = parseInquiryQuery({ emp, from: '2026-01-01', to: '2026-12-31', dateMode: 'leave', sort: 'applied', dir: 'desc', size: '50' }, 'records');
+      const keyset = parseKeysetPageQuery({ size: '50' });
+      const history = await leaveManagementHistoryTx(tx, ctx, scope, query(), { records, page: keyset });
+      const screen = await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, records, keyset);
+      return { history, screen };
+    });
+    expect(out.history.rowIds).toEqual(out.screen.rows.map((r) => r.id));
+    expect(out.screen.rows.length).toBeGreaterThan(0);
+    const shown = new Set(out.history.lines.flatMap((l) => l.members.map((m) => m.requestId)));
+    for (const r of out.screen.rows) expect(shown.has(r.id), r.id).toBe(true);
   });
 });
 
@@ -342,6 +316,11 @@ describe('a8ccc5ab Adjustment History', () => {
     if (feb.kind !== 'adjustments' || jan.kind !== 'adjustments') throw new Error('not adjustments');
     expect(feb.rows.map((r) => r.ledgerId)).toEqual([ids.grantRow]);
     expect(jan.rows).toEqual([]);
+  });
+
+  it('refuses an invalid period without reading', async () => {
+    expect(await tab('adjustments', { period: 'custom', from: '2026-08-31', to: '2026-08-01' })).toMatchObject({ kind: 'refused', result: { reason: 'order' } });
+    expect(await tab('adjustments', { period: 'custom', from: '2026-08-01' })).toMatchObject({ kind: 'refused', result: { reason: 'missing' } });
   });
 
   it('leaves out in SQL exactly the entries the ledger owner\'s classifier calls automatic', async () => {
@@ -376,7 +355,7 @@ describe('a8ccc5ab authorization', () => {
     const staff: SessionContext = { tenantId: b.tenantId, userId: await createAppUser(b.tenantId, p.id, 'employee'), roles: ['employee'] };
     await expect(inSnapshot((tx, ctx, scope) => leaveManagementTakenTx(tx, ctx, scope, query(), period), undefined, staff)).rejects.toBeInstanceOf(InquiryQueryError);
     // A history records query naming another employee is refused even under this employee's admission.
-    const records = parseInquiryQuery({ emp: other, from: '2026-01-01', to: '2026-12-31' }, 'records');
+    const records = parseInquiryQuery({ emp: other, from: '2026-01-01', to: '2026-12-31', dateMode: 'leave' }, 'records');
     await expect(inSnapshot((tx, ctx, scope) => leaveManagementHistoryTx(tx, ctx, scope, query(), { records, page: parseKeysetPageQuery({}) }))).rejects.toBeInstanceOf(InquiryQueryError);
     // The pure rules never see other people's rows: summarising the admitted read finds only this employee's ids.
     const own = await inSnapshot((tx, ctx, scope) => leaveManagementTakenTx(tx, ctx, scope, query(), period));

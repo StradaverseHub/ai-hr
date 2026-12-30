@@ -64,13 +64,21 @@ async function makeType(): Promise<string> {
 
 describe('the declared referrer set matches the live schema', () => {
   it('declares EXACTLY the foreign keys the database carries to leave_type', async () => {
+    // The column that names the leave type is the one the key pairs with leave_type.id. A key that names the tenant as well
+    // (leave_type_reason, migration 10930) also has a tenant_id column, which names no leave type.
     const rows = (await owner.db.execute(sql`
-      select tc.table_name as table_name, kcu.column_name as column_name
-      from information_schema.table_constraints tc
-      join information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name
-      join information_schema.constraint_column_usage ccu on ccu.constraint_name = tc.constraint_name
-      where tc.constraint_type = 'FOREIGN KEY' and ccu.table_name = 'leave_type'
+      select referrer.relname::text as table_name, own.attname::text as column_name
+        from pg_catalog.pg_constraint fk
+        join pg_catalog.pg_class referrer on referrer.oid = fk.conrelid
+        cross join lateral unnest(fk.conkey, fk.confkey) as pair(own_key, type_key)
+        join pg_catalog.pg_attribute own on own.attrelid = fk.conrelid and own.attnum = pair.own_key
+        join pg_catalog.pg_attribute named on named.attrelid = fk.confrelid and named.attnum = pair.type_key
+       where fk.contype = 'f' and fk.confrelid = 'public.leave_type'::regclass and named.attname = 'id'
     `)) as unknown as { table_name: string; column_name: string }[];
+    const keys = (await owner.db.execute(sql`
+      select count(*)::int as n from pg_catalog.pg_constraint where contype = 'f' and confrelid = 'public.leave_type'::regclass
+    `)) as unknown as { n: number }[];
+    expect(rows.length, 'every foreign key to leave_type names the type by its id, so none is left out').toBe(keys[0].n);
 
     const live = [...new Set(rows.map((r) => `${r.table_name}.${r.column_name}`))].sort();
     // Referrers without a foreign key say so: through the template lineage, or a bare column (the next test's).
@@ -105,6 +113,18 @@ describe('the declared referrer set matches the live schema', () => {
   it('includes leave_generation_run_item — the twelfth referrer every written list had missed', () => {
     const declared = LEAVE_TYPE_REFERRERS.map((r) => r.table);
     expect(declared).toContain('leave_generation_run_item');
+  });
+
+  it('leaves to the database exactly the tables whose key is ON DELETE CASCADE, and only settings', async () => {
+    // One declared and not so in the database would strand its rows; one so in the database and not declared would lose rows in
+    // silence, history included.
+    const rows = (await owner.db.execute(sql`
+      select fk.conrelid::regclass::text as table_name from pg_catalog.pg_constraint fk
+       where fk.contype = 'f' and fk.confrelid = 'public.leave_type'::regclass and fk.confdeltype = 'c'
+    `)) as unknown as { table_name: string }[];
+    const declared = LEAVE_TYPE_REFERRERS.filter((r) => r.onDeleteCascade);
+    expect(declared.map((r) => r.table).sort()).toEqual(rows.map((r) => r.table_name).sort());
+    expect(declared.map((r) => r.disposition)).toEqual(declared.map(() => 'config'));
   });
 
   it('gives every referrer a disposition and a reason', () => {

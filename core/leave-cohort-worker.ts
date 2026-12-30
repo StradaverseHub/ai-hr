@@ -145,7 +145,7 @@ export const earnedAccrualJobHandler: BulkJobHandler<Batch> = {
 };
 
 // ── Generate Entitlement ───────────────────────────────────────────────────────────────────────────────────────────
-// All-or-nothing, as the synchronous run was: its year-open was one transaction and its earned Annual Leave part a
+// All-or-nothing, as the synchronous run was: its year-open was one transaction and its earned leave part a
 // second one, and a failure in either wrote nothing of that part. Here every batch writes STAGED rows
 // (core/leave-stage.ts): the year-open's under one stage, the earned part's under another, both visible to the
 // job's own transactions only. A year-open batch that is refused stops the job and discards both stages (the old

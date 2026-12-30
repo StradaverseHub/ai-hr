@@ -491,10 +491,12 @@ export function MovementNewEvent({
   /**
    * Board ba3d0460 — RECORD ONLY. When the After column still matches the employee's record, the event would change
    * nothing; it may then be saved only as a record-only event, with an explicit tick (Save waits for it). The form
-   * re-reads its own values after every change (a searchable pick updates a hidden input without a change event,
-   * hence the click and key captures); the service diffs again on save and honours the tick only if nothing differs.
+   * re-reads its own values after every change (a searchable pick updates a hidden input without a change event, hence
+   * `pick`, `touchedPick` and the form's click and key handlers); the service diffs again on save and honours the tick
+   * only if nothing differs.
    * Entity Transfer and Contract Renewal never offer it, and an Edit offers it only for a record-only event. A type
    * whose Field Controls mark a field Required to Change never offers it either: that rule asks for a change.
+   * Where it can be offered it has its place from the first paint and keeps it, so Save and what is below never move.
    */
   const formRef = useRef<HTMLFormElement | null>(null);
   const [formVersion, formChanged] = useReducer((version: number) => version + 1, 0);
@@ -801,7 +803,7 @@ export function MovementNewEvent({
         blank={t('form.none')} options={personnelFormChoices(movementField('paymentMethod')).map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
         searchPlaceholder={t('form.searchPlaceholder')} noResultsLabel={t('form.noResults')} />),
     row('currency', 'currency', label(movementField('currency')), current.currency,
-      <CurrencySelect name={personnelWorkflowControl(movementField('currency'), 'movement', 'edit').name} value={after.currency} />),
+      <CurrencySelect name={personnelWorkflowControl(movementField('currency'), 'movement', 'edit').name} value={after.currency} onChange={touchedPick('currency')} />),
     // Labels via the KNOWN option lists only — a stored value outside them falls back to itself rather
     // than rendering a raw i18n key (same rule as the event-type label map above).
     row('payMode', 'payMode', label(movementField('payMode')), payModeLabel(current.payMode),
@@ -869,8 +871,9 @@ export function MovementNewEvent({
     // pageAction itself, which keeps what the user entered on screen next to the explanation.
     <form aria-busy={pagePending||postingPending} action={posting && postingAction ? postingFormAction : pageContext ? undefined : saved ? submitPendingCorrection : edit ? editMovementEventAction : createMovementEventAction}
       ref={form=>{formRef.current=form;if(saved&&form&&!initialFields.current)initialFields.current=new Map(Array.from(new FormData(form).entries()).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));}}
-      onClickCapture={formChanged}
-      onKeyUpCapture={formChanged}
+      // Not in the capture phase: the form would draw itself again before a tick hears of its own press, and put it back.
+      onClick={formChanged}
+      onKeyUp={formChanged}
       onSubmit={event=>{
         if(pagePending||postingPending||groupPending){event.preventDefault();return;}
         // Every path that ends without preventDefault must go through here: with no `action` on a page form,
@@ -1156,11 +1159,11 @@ export function MovementNewEvent({
         </fieldset>
       ))}
 
-      {recordOnlyShown && (
+      {recordOnlyOffered && (
         <label data-testid="movement-record-only"
-          className="mx-4 mt-4 flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm">
-          <input type="checkbox" name="recordOnly" value="1" className="mt-0.5 h-4 w-4 accent-primary"
-            checked={recordOnlyTicked} onChange={(event) => setRecordOnlyTicked(event.target.checked)} />
+          className={cn('mx-4 mt-4 flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm', !changesNothing && 'invisible')}>
+          <input type="checkbox" name="recordOnly" value="1" className="mt-0.5 h-4 w-4 accent-primary" disabled={!changesNothing}
+            checked={changesNothing && recordOnlyTicked} onChange={(event) => setRecordOnlyTicked(event.target.checked)} />
           <span>
             <span className="font-medium text-foreground">{t('form.recordOnly')}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">{t('form.recordOnlyHint')}</span>

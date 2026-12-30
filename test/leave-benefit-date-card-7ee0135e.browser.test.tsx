@@ -1,7 +1,8 @@
 /**
  * 7ee0135e revision 3, stage 1 — "The card holds still", measured in a real engine (jsdom computes no layout), on a desktop and on
- * a 375 px phone, in six languages: ticking, unticking, changing the date, a comparison that is slow or fails, no date at all,
- * a refused save, a balance below zero and a saved date move no field, no box and no button by half a pixel. On the phone
+ * a 375 px phone, in six languages: ticking, unticking, entering, changing and clearing the date, a comparison that is slow, late
+ * or fails, a refused save, a balance below zero and a saved date move the Job Grade, the date and the box by no half pixel; and as
+ * long as the box stays ticked, or stays not ticked, nothing under them moves either (52307561 revision 2). On the phone
  * nothing runs over the edge of the card, and the line HR must tick before a balance goes below zero is always whole and in sight.
  * What the card says and sends is test/leave-benefit-date-card-7ee0135e.dom.test.tsx.
  */
@@ -29,6 +30,8 @@ import { ActionFeedbackProvider } from '../components/action-feedback';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import type { LeaveBenefitDatePreview } from '../lib/leave-benefit-date';
+import { boxPlaces, cardPlaces, fixedPlaces } from './helpers/leave-benefit-date-places';
 import { comparison, history, inUseNow, nextYearDate, noChange, noDate, toCome, toComeInUse } from './helpers/leave-benefit-date-preview';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -42,8 +45,16 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-/** The card on the page, with answers the test gives by hand. */
-async function mount(locale: Locale, width: 375 | 1360) {
+const box = () => document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!;
+const date = () => document.querySelector<HTMLInputElement>('input[name="benefitEffectiveDate"]')!;
+const reason = () => document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
+const tick = () => act(async () => { box().click(); });
+const change = (value: string) => act(async () => { fireEvent.change(date(), { target: { value } }); });
+const giveReason = () => act(async () => { fireEvent.change(reason(), { target: { value: 'Fictional letter' } }); });
+const submit = () => act(async () => { fireEvent.submit(reason().form!); });
+
+/** The card on the page, with answers the test gives by hand. Nothing is asked as it opens, unless a date is in use. */
+async function mount(locale: Locale, width: 375 | 1360, inUse: string | null = null) {
   await page.viewport(width, 1100);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
@@ -52,31 +63,28 @@ async function mount(locale: Locale, width: 375 | 1360) {
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
       <ActionFeedbackProvider><main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
-        <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" inUse={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
+        <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" gradeStartedOn="2026-07-01" inUse={inUse} unavailable={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
           preview={() => new Promise((resolve) => { asked.push(resolve); })} save={() => new Promise((resolve) => { saved.push(resolve); })}
           history={async () => history} />
       </main></ActionFeedbackProvider>
     </NextIntlClientProvider>,
   );
-  await waitFor(() => expect(asked).toHaveLength(1));
+  const answer = (value: LeaveBenefitDatePreviewAnswer, question = asked.length - 1) => act(async () => { asked[question](value); });
+  const waitAsked = (count: number) => waitFor(() => expect(asked).toHaveLength(count));
+  await waitAsked(inUse ? 1 : 0);
   return {
-    answer: (value: LeaveBenefitDatePreviewAnswer) => act(async () => { asked.at(-1)!(value); }),
+    answer,
+    waitAsked,
     answerSave: (value: LeaveBenefitDateSaveAnswer) => act(async () => { saved.at(-1)!(value); }),
-    waitAsked: (count: number) => waitFor(() => expect(asked).toHaveLength(count)),
+    /** Tick the box, enter the date the preview is for, and answer with it. */
+    fill: async (preview: LeaveBenefitDatePreview) => {
+      const asks = asked.length + 1;
+      await tick();
+      await change(preview.benefitOn!);
+      await waitAsked(asks);
+      await answer({ status: 'ok', preview });
+    },
   };
-}
-
-/** Every place on the card that must stay where it is: fields, buttons, links, headings and boxes. What is inside the notes and
- * inside the message's area comes and goes there; the two themselves stay. */
-function places() {
-  const card = screen.getByTestId('benefit-effective-card');
-  const boxes = ['not-ticked', 'ticked', 'notes', 'area'].map((name) => screen.getByTestId(`benefit-effective-${name}`));
-  const changing = boxes.slice(2);
-  const fields = [...card.querySelectorAll('input, button, a, h3, form, label')].filter((el) => !changing.some((area) => area.contains(el)));
-  const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' '); };
-  // A line of text may say something else and be longer or shorter; where it starts, and the height it takes, may not change.
-  const line = (el: Element) => { const [left, top, , height] = at(el).split(' '); return [left, top, height].join(' '); };
-  return Object.fromEntries([card, ...boxes, ...fields].map((el, i) => [`${i} ${el.tagName} ${el.getAttribute('data-testid') ?? el.getAttribute('name') ?? ''}`, ['A', 'H3', 'LABEL'].includes(el.tagName) ? line(el) : at(el)]));
 }
 
 const confirmation = () => document.querySelector<HTMLInputElement>('input[name="confirmBelowZero"]')!;
@@ -103,24 +111,34 @@ function expectConfirmationInSight(when: string) {
 describe('the card holds still', () => {
   it.each(CASES)('%s at %i px', async (locale, width) => {
     const run = await mount(locale, width);
-    const before = places();
-    expect(Object.keys(before).length).toBeGreaterThan(12);
-    const still = (when: string) => expect(places(), when).toEqual(before);
-    const box = () => document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!;
-    const date = () => document.querySelector<HTMLInputElement>('input[name="benefitEffectiveDate"]')!;
-    const reason = () => document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
-    const change = async (value: string) => { await act(async () => { fireEvent.change(date(), { target: { value } }); }); };
+    const [closed, top] = [cardPlaces(), fixedPlaces()];
+    expect(Object.keys(top).length).toBeGreaterThan(8);
+    await tick();
+    const open = cardPlaces();
+    expect(Object.keys(open).length).toBeGreaterThan(12);
+    let boxes: string[] | null = null;
+    const still = (when: string) => {
+      expect(fixedPlaces(), when).toEqual(top);
+      expect(cardPlaces(), when).toEqual(open);
+      const now = boxPlaces();
+      if (now) expect(now, when).toEqual(boxes ??= now);
+    };
+    still('ticked, without a date');
+    await tick();
+    expect(box().checked).toBe(false);
+    expect([fixedPlaces(), cardPlaces()], 'unticked').toEqual([top, closed]);
 
+    await tick();
+    await change('2026-10-01');
+    still('a date is entered');
+    await run.waitAsked(1);
     await run.answer({ status: 'ok', preview: comparison() });
     still('the comparison arrived');
-    await act(async () => { box().click(); });
-    expect(box().checked).toBe(true);
-    still('ticked');
-    await act(async () => { box().click(); });
-    still('unticked');
-    await act(async () => { box().click(); });
-    await act(async () => { fireEvent.change(reason(), { target: { value: 'Fictional letter' } }); });
+    await giveReason();
     still('a reason');
+    await change('');
+    expect(screen.queryByTestId('benefit-effective-ticked')).toBeNull();
+    still('the date is cleared');
 
     await change('2026-09-01');
     still('another date');
@@ -128,7 +146,7 @@ describe('the card holds still', () => {
     still('a comparison that is slow');
     await run.answer({ status: 'refused', message: 'Fictional reference: the figures could not be read this time.' });
     still('a comparison that failed');
-    await change('');
+    await change('2026-08-01');
     await run.waitAsked(3);
     await run.answer({ status: 'ok', preview: noDate() });
     still('a date that is refused');
@@ -142,13 +160,13 @@ describe('the card holds still', () => {
     });
     await run.answer({ status: 'ok', preview: long });
     still('a balance below zero');
-    await act(async () => { document.querySelector<HTMLInputElement>('input[name="confirmBelowZero"]')!.click(); });
+    await act(async () => { confirmation().click(); });
     still('confirmed');
-    await act(async () => { fireEvent.submit(reason().form!); });
+    await submit();
     still('saving');
     await run.answerSave({ status: 'refused', message: RAW[locale].people.detail.benefitEffective.refusal.previewChanged, preview: comparison() });
     still('a save that was refused');
-    await act(async () => { fireEvent.submit(reason().form!); });
+    await submit();
     await run.answerSave({ status: 'saved', message: 'Saved.' });
     await run.waitAsked(5);
     still('saved, and read again');
@@ -156,21 +174,56 @@ describe('the card holds still', () => {
     still('in use');
     await change('2026-09-01');
     await run.waitAsked(6);
-    await run.answer({ status: 'ok', preview: comparison({ benefitOn: '2026-09-01', notTicked: [], ticked: [], notSplit: ['Annual Leave', 'Medical Leave'], set: { ...set, changes: [] } }) });
+    await run.answer({ status: 'ok', preview: comparison({ inUse: '2026-10-01', benefitOn: '2026-09-01', notTicked: [], ticked: [], notSplit: ['Annual Leave', 'Medical Leave'], set: { ...set, changes: [] } }) });
     still('nothing differs, and why');
     expect(screen.getByTestId('benefit-effective-notes').textContent).toContain('Annual Leave, Medical Leave');
   });
 
+  it.each(CASES)('%s at %i px, a date in use that is unticked', async (locale, width) => {
+    const run = await mount(locale, width, '2026-10-01');
+    const [ticked, top] = [cardPlaces(), fixedPlaces()];
+    await run.answer({ status: 'ok', preview: inUseNow() });
+    const inUse = (when: string) => expect([fixedPlaces(), cardPlaces()], when).toEqual([top, ticked]);
+    inUse('the comparison arrived');
+    await tick();
+    expect([screen.queryByTestId('benefit-effective-ticked'), screen.queryByTestId('benefit-effective-notes')]).toEqual([null, null]);
+    const unticked = cardPlaces();
+    const still = (when: string) => expect([fixedPlaces(), cardPlaces()], when).toEqual([top, unticked]);
+    still('unticked');
+    await tick();
+    inUse('ticked again');
+    await change('2026-09-01');
+    await run.waitAsked(2);
+    await tick();
+    await run.waitAsked(3);
+    still('unticked while a comparison is on its way');
+    await run.answer({ status: 'ok', preview: comparison({ inUse: '2026-10-01', benefitOn: '2026-09-01' }) }, 1);
+    still('the late answer');
+    const clear = inUseNow().clear!;
+    await run.answer({ status: 'ok', preview: inUseNow({ clear: { ...clear, belowZero: true, notGivenYet: true, changes: [{ ...clear.changes[0], before: 1, after: -2 }, { ...clear.changes[0], year: 2027, ahead: true }] } }) });
+    still('a balance below zero');
+    await act(async () => { confirmation().click(); });
+    await giveReason();
+    await submit();
+    still('saving');
+    await run.answerSave({ status: 'refused', message: RAW[locale].people.detail.benefitEffective.refusal.previewChanged, preview: inUseNow() });
+    still('a save that was refused');
+    await submit();
+    await run.answerSave({ status: 'saved', message: 'Saved.' });
+    expect(fixedPlaces(), 'saved, and nothing below').toEqual(top);
+    expect(screen.queryByTestId('benefit-effective-area')).toBeNull();
+  });
+
   it.each(CASES)('%s at %i px, with a date still to come', async (locale, width) => {
     const run = await mount(locale, width);
-    const before = places();
-    const still = (when: string) => expect(places(), when).toEqual(before);
-    const box = () => document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!;
-    const change = async (value: string) => { await act(async () => { fireEvent.change(document.querySelector<HTMLInputElement>('input[name="benefitEffectiveDate"]')!, { target: { value } }); }); };
-    const reason = () => document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
+    const top = fixedPlaces();
+    await tick();
+    const open = cardPlaces();
+    const still = (when: string) => expect([fixedPlaces(), cardPlaces()], when).toEqual([top, open]);
 
+    await change('2026-07-01');
+    await run.waitAsked(1);
     await run.answer({ status: 'ok', preview: comparison({ asOf: '2026-08-15', benefitOn: '2026-07-01' }) });
-    await act(async () => { box().click(); });
     expect(screen.queryByTestId('benefit-effective-to-come')).toBeNull();
     await change('2026-10-01');
     await run.waitAsked(2);
@@ -189,8 +242,8 @@ describe('the card holds still', () => {
     await change('2026-10-01');
     await run.waitAsked(5);
     await run.answer({ status: 'ok', preview: toCome() });
-    await act(async () => { fireEvent.change(reason(), { target: { value: 'Fictional letter' } }); });
-    await act(async () => { fireEvent.submit(reason().form!); });
+    await giveReason();
+    await submit();
     still('saving');
     await run.answerSave({ status: 'saved', message: 'Saved.' });
     await run.waitAsked(6);
@@ -216,12 +269,10 @@ const severalBelowZero = () => {
 describe('a balance below zero', () => {
   it.each(CASES)('%s at %i px: the line to tick is always in sight, however long the message is', async (locale, width) => {
     const run = await mount(locale, width);
-    await run.answer({ status: 'ok', preview: severalBelowZero() });
-    const reason = document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
-    const save = reason.form!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(document.querySelector('input[name="confirmBelowZero"]')).toBeNull();
-    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
-    await act(async () => { fireEvent.change(reason, { target: { value: 'Fictional letter' } }); });
+    await run.fill(severalBelowZero());
+    const save = reason().form!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    await giveReason();
     expectConfirmationInSight('as it opens');
     // Only the message scrolls: to its last line, with the line to tick still under it.
     const message = screen.getByTestId('benefit-effective-message');
@@ -244,7 +295,7 @@ describe('a balance below zero', () => {
     expect(save.disabled).toBe(true);
     await act(async () => { confirmation().click(); });
     expect(save.disabled).toBe(false);
-    await act(async () => { fireEvent.submit(reason.form!); });
+    await submit();
     expect(confirmation().checked).toBe(true);
     expectConfirmationInSight('while it is being saved');
   });
@@ -255,8 +306,7 @@ describe('it fits', () => {
     const run = await mount(locale, width);
     // The approved picture's own sentence under the boxes names two leave types.
     const same = [...comparison().same, { leaveTypeId: 'hospital', leaveType: 'Hospitalisation Leave', days: 60 }];
-    await run.answer({ status: 'ok', preview: comparison({ same }) });
-    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    await run.fill(comparison({ same }));
     const card = screen.getByTestId('benefit-effective-card');
     const edge = card.getBoundingClientRect().right + 0.5;
     expect([...card.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
@@ -273,9 +323,9 @@ describe('it fits', () => {
   it.each(CASES)('%s at %i px, with a date still to come: what applies today is read first, and what is saved is read whole', async (locale, width) => {
     for (const preview of [toCome(), nextYearDate(), toComeInUse()]) {
       cleanup();
-      const run = await mount(locale, width);
-      await run.answer({ status: 'ok', preview });
-      await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+      const run = await mount(locale, width, preview.inUse);
+      if (preview.inUse) await run.answer({ status: 'ok', preview });
+      else await run.fill(preview);
       const card = screen.getByTestId('benefit-effective-card');
       const edge = card.getBoundingClientRect().right + 0.5;
       expect([...card.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
@@ -299,11 +349,23 @@ describe('it fits', () => {
     expect([message.scrollHeight, message.clientHeight], 'what is saved').toEqual([message.clientHeight, message.clientHeight]);
   });
 
+  it.each(CASES)('%s at %i px, a date in use that is unticked: its line is read whole, without scrolling', async (locale, width) => {
+    const run = await mount(locale, width, '2026-10-01');
+    await run.answer({ status: 'ok', preview: inUseNow() });
+    await tick();
+    const card = screen.getByTestId('benefit-effective-card');
+    const edge = card.getBoundingClientRect().right + 0.5;
+    expect([...card.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
+    const message = screen.getByTestId('benefit-effective-message');
+    expect(message.querySelectorAll('strong')).toHaveLength(4);
+    // Tamil is the longest, and may scroll on a phone.
+    if (locale !== 'ta' || width !== 375) expect([message.scrollHeight, message.clientHeight]).toEqual([message.clientHeight, message.clientHeight]);
+  });
+
   it.each(Object.keys(RAW) as Locale[])('%s on a desktop: one balance below zero and the line to tick are read together, without scrolling', async (locale) => {
     const run = await mount(locale, 1360);
     const set = comparison().set!;
-    await run.answer({ status: 'ok', preview: comparison({ set: { ...set, belowZero: true, changes: [{ ...set.changes[0], before: 1, after: -2 }] } }) });
-    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    await run.fill(comparison({ set: { ...set, belowZero: true, changes: [{ ...set.changes[0], before: 1, after: -2 }] } }));
     const message = screen.getByTestId('benefit-effective-message');
     expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight);
     expectConfirmationInSight('one balance');
@@ -324,8 +386,7 @@ describe('the pictures', () => {
     const one = comparison({ set: { ...set, belowZero: true, changes: [{ ...set.changes[0], before: 1, after: -2 }] } });
     for (const [name, preview] of [['below-zero', one], ['several-below-zero', severalBelowZero()]] as const) {
       const run = await mount('en', width);
-      await run.answer({ status: 'ok', preview });
-      await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+      await run.fill(preview);
       expect(screen.getByTestId('benefit-effective-below-zero').textContent).toBe(en.people.detail.benefitEffective.belowZeroConfirm);
       await shot(`${name}-${width}`, screen.getByTestId('benefit-effective-card'));
       cleanup();
@@ -333,20 +394,18 @@ describe('the pictures', () => {
   });
   it.each([375, 1360] as const)('a date still to come: before Save, after it, and in the next leave year, at %i px', async (width) => {
     for (const [name, preview] of [['to-come', toCome()], ['to-come-saved', toComeInUse()], ['to-come-next-year', nextYearDate()]] as const) {
-      const run = await mount('en', width);
-      await run.answer({ status: 'ok', preview });
-      await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+      const run = await mount('en', width, preview.inUse);
+      if (preview.inUse) await run.answer({ status: 'ok', preview });
+      else await run.fill(preview);
       await shot(`${name}-${width}`, screen.getByTestId('benefit-effective-card'));
       cleanup();
     }
   });
-  it.each([375, 1360] as const)('not ticked, ticked and View history at %i px', async (width) => {
+  // Not ticked, without a date, in use and unticked are printed by test/leave-benefit-date-any-date-card-52307561.browser.test.tsx.
+  it.each([375, 1360] as const)('ticked with a date, and View history, at %i px', async (width) => {
     const run = await mount('en', width);
-    await run.answer({ status: 'ok', preview: comparison() });
-    const card = screen.getByTestId('benefit-effective-card');
-    await shot(`not-ticked-${width}`, card);
-    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
-    await shot(`ticked-${width}`, card);
+    await run.fill(comparison());
+    await shot(`ticked-${width}`, screen.getByTestId('benefit-effective-card'));
     await act(async () => { screen.getByTestId('benefit-effective-view-history').click(); });
     const panel = await screen.findByTestId('benefit-effective-history');
     // The panel slides in from the right: measure it where it comes to rest.

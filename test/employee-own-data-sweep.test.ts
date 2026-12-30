@@ -44,6 +44,7 @@ import {closeBatch,createBatch,generatePayslips,myPayslipDetail} from '../core/p
 import {submitSupportTicket,listMySupportTickets,listDeskSupportTickets} from '../core/support-tickets';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {parseKeysetPageQuery} from '../lib/pagination';
+import {parseLeaveCalendarQuery} from '../lib/leave-calendar';
 // Readers, by screen.
 import {policiesView} from '../core/handbook/policies';
 import {rewardLimitControls} from '../packs/rewards/limit-controls';
@@ -84,6 +85,7 @@ import {rewardOrganisation} from '../packs/rewards/organisation';
 import {readOwnContext} from '../core/employee-today-reads';
 import {orgChartCompanies,orgChartSnapshot} from '../core/org-chart';
 import {leaveOnBehalfPerson,leaveOnBehalfPurposesHeld,leaveOnBehalfQueue} from '../core/leave-on-behalf';
+import {leaveCalendar} from '../core/leave-calendar';
 import {ownAttendanceRecordSubject} from '../app/attendance/my-records/subject';
 import {myAttendanceCalendarWindow} from '../packs/attendance/my-calendar';
 import {loadMobilePreview} from '../app/mobile-preview/data';
@@ -455,6 +457,12 @@ const SCREEN_PROBES:Record<string,Probe>={
   await probe('leaveTracker','plannedAbsences',f.foreign,()=>plannedAbsences(A.ctx,f.scope,{from:day(-60),to:day(90)}));
   await probe('leaveTracker','plannedAbsences(named colleagues)',f.foreign,()=>plannedAbsences(A.ctx,f.scope,{from:day(-60),to:day(90)},undefined,{personIds:[B.personId,M.personId,D.personId]}));
   await probe('leaveTracker','reportingLinesFor(colleague)',f.foreign,()=>reportingLinesFor(A.ctx,B.employmentId));
+ },
+ leaveCalendar:async f=>{
+  const companies={allowedIds:f.scope,scopeIds:f.scope},read=(params:Record<string,string>)=>leaveCalendar(A.ctx,companies,parseLeaveCalendarQuery(params,day(0)),'en');
+  await probe('leaveCalendar','leaveCalendar(month, today)',f.foreign,()=>read({day:day(0)}));
+  await probe('leaveCalendar','leaveCalendar(list)',f.foreign,()=>read({from:day(-60),to:day(90)}));
+  for(const who of [B,M,D])for(const id of seeds.get(who.name)!.leave)await probe('leaveCalendar',`leaveCalendar(typed leave of ${who.name})`,f.foreign,()=>read({leave:id}));
  },
  leaveRequestOnBehalf:async f=>{
   await probe('leaveRequestOnBehalf','leaveOnBehalfPurposesHeld',f.foreign,()=>leaveOnBehalfPurposesHeld(A.ctx));

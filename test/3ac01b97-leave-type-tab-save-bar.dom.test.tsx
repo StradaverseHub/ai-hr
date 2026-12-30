@@ -2,7 +2,7 @@
  * 3ac01b97 · One Save per tab of a leave type — RENDERED (app/admin/leave-config/types/tab-save.tsx).
  *
  * The owner-approved plan, as the administrator sees each of the five tabs:
- *   · the tab's only Save is in a bar at the bottom of the tab, with "Discard changes" beside it; no card has a Save
+ *   · the tab's only Save is in a bar above the tab's cards (10581fd1), with "Discard Changes" beside it; no card has a Save
  *     of its own; Save is greyed out until something changes, and the bar says how many cards changed;
  *   · Save sends every changed card on the tab in ONE call, in the order they appear, each exactly as its form posts
  *     it — a card nobody changed is not sent;
@@ -12,7 +12,7 @@
  *     no other card asks;
  *   · after saving the administrator stays on the same tab and sees "Saved";
  *   · changes survive a switch to another tab, and the bar there names the tab that still holds them;
- *   · Discard changes draws the tab again from what is stored.
+ *   · Discard Changes draws the tab again from what is stored.
  * What the server then writes is pinned in test/3ac01b97-leave-type-tab-save.test.ts.
  *
  * Mounted under the SHIPPING catalogues with next-intl's onError collected, so a missing message fails here.
@@ -69,8 +69,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    eligibility: null,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -90,21 +88,16 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
     cancelAutoApprove: false,
     cancelNotify: false,
-    sendToPayroll: false,
     rules: {},
     ...over,
   };
@@ -126,9 +119,8 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
-        balanceSourceOptions={[]}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
         openTab={openTab}
@@ -144,7 +136,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
 /** 69d66f90 Stage 1 — each workspace tab is ONE save panel: the Leave Type sections save in `identity`, the Leave Policy
  *  section in `policy`, Application Rules in `application` (565e61c4), Payroll Impact in `payroll`. */
 const PANEL_OF: Record<string, string> = {
-  identity: 'identity', eligibility: 'identity', approvers: 'identity',
+  identity: 'identity', approvers: 'identity',
   entitlement: 'policy', application: 'application', payroll: 'payroll',
 };
 const panel = (container: HTMLElement, tab: TabKey) =>
@@ -226,12 +218,6 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(replace, 'the page below the frame is drawn again').toHaveBeenCalledTimes(1);
   });
 
-  it('tab 2 — the eligibility card is the tab\'s one card', () => {
-    const { view } = mount('en', 'eligibility');
-    // 69d66f90 — the section, on the Leave Type page's one panel.
-    expect(view.container.querySelectorAll('[data-step-section="eligibility"] form[data-tab-card="type"]')).toHaveLength(1);
-  });
-
   // 4a310717 — the default table is chosen on the Entitlement Table step; the rounding is this page's card of the other kind.
   it('tab 3 — the earning rules and a leave type card go in one call, each with its kind', async () => {
     const user = userEvent.setup();
@@ -279,16 +265,16 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_same"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     const { cards } = saveTab.mock.calls[0][0];
     expect(cards).toHaveLength(2);
-    expect(fieldsOf(cards[0])).toMatchObject({ durations: '1', duration: 'half_day_am' });
-    expect(fieldsOf(cards[1])).toMatchObject({ duplicatePolicy: '1', duplicatePolicyValue: 'restrict_same' });
+    expect(fieldsOf(cards[0])).toMatchObject({ minAdvance: '1', minAdvanceDays: '3', minAdvanceDayType: 'calendar_days' });
+    expect(fieldsOf(cards[1])).toMatchObject({ dayTypeInclusion: '1', dayType_restDay: 'on' });
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
   });
 
@@ -316,7 +302,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
     // 69d66f90 — a second, valid change on the same page (backdating is on Leave Policy now).
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     const backdating = cardWith(view.container, 'backdating');
     const days = backdating.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.click(days);
@@ -329,20 +315,20 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
     // The valid card carries no problem.
-    expect(cardWith(view.container, 'durations').getAttribute('data-card-problem')).toBeNull();
+    expect(cardWith(view.container, 'minAdvance').getAttribute('data-card-problem')).toBeNull();
   });
 
   it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] }));
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
-    const refused = cardWith(view.container, 'duplicatePolicy');
+    const refused = cardWith(view.container, 'dayTypeInclusion');
     await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
-    expect(within(cardWith(view.container, 'durations')).queryByRole('alert')).toBeNull();
+    expect(within(cardWith(view.container, 'minAdvance')).queryByRole('alert')).toBeNull();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
@@ -353,7 +339,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: -1, error: 'Two tables (fictional).', code: 'overlap' }] }));
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const alert = await waitFor(() => within(visibleBar()).getByRole('alert'));
@@ -372,13 +358,13 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     const user = userEvent.setup();
     const { view } = mount('en', 'application');
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     expect(within(visibleBar()).queryByTestId('tab-save-reminder')).toBeNull();
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();
   });
 
-  it('Discard changes draws the tab again from what is stored (69d66f90: after "Discard your changes on this tab?")', async () => {
+  it('Discard Changes draws the tab again from what is stored (69d66f90: after "Discard your changes on this tab?")', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
@@ -404,17 +390,64 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     return input;
   };
 
-  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); the sections and their bar scroll', () => {
+  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
     const { view } = mount('en', 'identity');
     const body = within(view.container).getByTestId('leave-type-scroll-body');
     expect(within(view.container).queryByTestId('leave-type-fixed-header')).toBeNull();
     expect(within(view.container).queryByRole('list', { name: T.tabsLabel })).toBeNull();
     expect(view.container.querySelector('[aria-current="step"]')).toBeNull();
-    expect(body.className).toContain('lg:overflow-y-auto');
-    expect(body.className).toContain('lg:flex-1');
-    // The bar stays at the bottom of the scroll area, so the last field always stops above it.
-    expect(body.contains(visibleBar())).toBe(true);
-    expect(visibleBar().className).toContain('sticky bottom-0');
+    expect(body.className).toContain('sm:overflow-y-auto');
+    expect(body.className).toContain('sm:flex-1');
+    // The bar stands above the part that scrolls and is no part of it, so no field is ever under it; on a phone, where the
+    // page scrolls as one, it stays at the top.
+    expect(body.contains(visibleBar())).toBe(false);
+    expect(visibleBar().compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(visibleBar().className).toContain('max-sm:sticky max-sm:top-0');
+    expect(visibleBar().className).not.toContain('bottom-0');
+    expect(within(visibleBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discard Changes', 'Save']);
+  });
+
+  it('10581fd1 · the page\'s own parts stand in their places around the cards: buttons in the bar, the steps below it, a message under them', () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en}>
+        <LeaveTypeTabs
+          type={typeData()}
+          sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
+          approvalWorkflow={workflowField()}
+          checkWorkflowAction={nothingChanges}
+          openTab="application"
+          updateTypeAction={noop}
+          setTypeRulesAction={noop}
+          saveTabAction={saveSpy()}
+          stepButtons={<nav aria-label="buttons" />}
+          stepBar={<nav aria-label="steps" />}
+          notice={<p>A message of the page</p>}
+        />
+      </NextIntlClientProvider>,
+    );
+    const [buttons, steps, message, body] = [
+      screen.getByRole('navigation', { name: 'buttons' }), screen.getByRole('navigation', { name: 'steps' }),
+      screen.getByText('A message of the page'), within(container).getByTestId('leave-type-scroll-body'),
+    ];
+    expect(visibleBar().contains(buttons)).toBe(true);
+    for (const [before, after] of [[buttons, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(body.contains(before)).toBe(false);
+    }
+  });
+
+  it('10581fd1 · Discard Changes draws the cards again where the tab was scrolled to', async () => {
+    const user = userEvent.setup();
+    const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
+    const body = () => within(view.container).getByTestId('leave-type-scroll-body');
+    const before = body();
+    await editBackdating(user, view.container, '9');
+    before.scrollTop = 420;
+    await user.click(barDiscard());
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
+    expect(body(), 'drawn again').not.toBe(before);
+    expect(body().scrollTop).toBe(420);
   });
 
   it('a section with unsaved changes carries a marker on its heading, and loses it on Discard', async () => {

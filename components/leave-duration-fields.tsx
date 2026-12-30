@@ -7,6 +7,7 @@ import { Field, inputCls } from './ui';
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import type { LeaveApprovalFlowAction, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
+import type { LeaveReasonRule } from '@/lib/leave-reason-choice';
 import type { LeaveTypeOffer, ReplacementCreditLines } from '@/lib/leave-type-offer';
 import { ApprovalFlow } from './leave/approval-flow';
 import { LeaveFiguresStrip } from './leave/leave-figures-strip';
@@ -146,6 +147,8 @@ export type LeaveTypeOption = {
   /** c507f512 revision 5 — what stands beside the name in the list, worked out on the server for the signed-in person
    *  (lib/leave-type-offer.ts). Absent on every type ⇒ the plain list of names. */
   offer?: LeaveTypeOffer | null;
+  /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
+  reasonRule?: LeaveReasonRule;
 };
 
 /**
@@ -183,6 +186,8 @@ export type LeaveFormParts = {
   halfDays: ReactNode;
   /** Available, this application and what is left. */
   figures: ReactNode;
+  /** The caller's own Reason field, for the chosen leave type (`reasonField`). */
+  reason: ReactNode;
   /** What only the chosen leave type asks for or says. */
   typeDetails: ReactNode;
   /** What the count found: half days on rest days, unpaid days, rules to agree to, and the dates one by one. */
@@ -198,7 +203,9 @@ type DayPanel = { rows: LeaveApplyDayRow[]; start: string; end: string; halves: 
  * Hours input for 'hourly', the Start date, and the End date — which is shown only for full_day; for any
  * half/hourly value the End date is hidden and end is forced equal to start (single-day). The service-layer
  * LeaveDurationNotAllowedError remains the real guard. Field names are passed in so this fits both the
- * /leave and /me forms; extra controls (employee select, reason, document) stay in the parent <form>.
+ * /leave and /me forms; extra controls (employee select, document) stay in the parent <form>. The Reason field is the
+ * parent's too, but it follows the chosen leave type (df384f3d), so the parent hands it in as `reasonField` and it is
+ * drawn here, above the remark, with the type that is chosen at that moment.
  *
  * Supporting-document config (Leave-Tab standardization): when `showDocumentFields` is set (the /leave
  * form), this component additionally renders the Supporting-document <input type=file> + Employee-remark
@@ -225,6 +232,7 @@ export function LeaveDurationFields({
   arrange,
   replacementCredits,
   approvalFlowAction,
+  reasonField,
 }: {
   types: LeaveTypeOption[];
   /** 76dbcaa1 — the leave type to open on, when the employee arrived from a named Apply action. */
@@ -292,6 +300,8 @@ export function LeaveDurationFields({
   replacementCredits?: ReplacementCreditLines | null;
   /** 4ba2e127 — who would approve the application, shown below the dates. Given by Request and Request on Behalf only. */
   approvalFlowAction?: LeaveApprovalFlowAction;
+  /** df384f3d — the Reason field for the leave type chosen on this form (undefined while none is). */
+  reasonField?: (leaveType: LeaveTypeOption | undefined) => ReactNode;
 }) {
   const t = useTranslations('leave');
   // Cross-namespace reuse (already the convention on this page — app/leave/page.tsx holds two translators):
@@ -924,6 +934,7 @@ export function LeaveDurationFields({
           busy={isUpdating || isSummarizing}
         />
       ),
+      reason: reasonField?.(selected),
       typeDetails: (
         <>
           {offerDetails && <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">{offerDetails}</div>}
@@ -1135,21 +1146,24 @@ export function LeaveDurationFields({
           document or remark, so attaching one would dangle a file on a hidden child. The /leave action
           backstops this server-side (it ignores any posted file/remark when the type is EMERGENCY). */}
       {showDocumentFields && !isEmergency && (
-        <>
-          <Field label={t('documentLabel')}>
-            <input
-              type="file"
-              name="document"
-              accept="image/jpeg,image/png,application/pdf"
-              className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70"
-            />
-            <p className="mt-1 text-xs text-muted-foreground">{t('documentHint')}</p>
-          </Field>
-          <Field label={t('employeeRemarkLabel')}>
-            <textarea name="employeeRemark" rows={2} className={inputCls} />
-            <p className="mt-1 text-xs text-muted-foreground">{t('employeeRemarkRequiredHint')}</p>
-          </Field>
-        </>
+        <Field label={t('documentLabel')}>
+          <input
+            type="file"
+            name="document"
+            accept="image/jpeg,image/png,application/pdf"
+            className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">{t('documentHint')}</p>
+        </Field>
+      )}
+
+      {/* df384f3d — the Reason field, then the remark, which no leave type requires here any more. */}
+      {reasonField?.(selected)}
+
+      {showDocumentFields && !isEmergency && (
+        <Field label={t('employeeRemarkOptionalLabel')}>
+          <textarea name="employeeRemark" rows={2} className={inputCls} />
+        </Field>
       )}
     </>
   );

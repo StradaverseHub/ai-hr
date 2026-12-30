@@ -104,6 +104,9 @@ const BOUNDARIES = [
   'core/employee-selection',
   'core/replacement-credit-settings',
   'core/replacement-credit-details',
+  // 939767d3 — HR's Replacement Credit screen: whose credits it may show, and its Audit History. In BOTH lists, same reasoning.
+  'core/replacement-credit-scope',
+  'core/leave-credit-movements',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -124,6 +127,9 @@ const BOUNDARIES = [
   // 9fc1a7ab — the checks of a leave type's rules (the step bar and the activation guard in archiveLeaveType). BOTH
   // lists, same reasoning as its siblings; it reads the rounding validator of core/leave-compute.
   'core/leave-policy-review',
+  // ea12f4c1 — the rules of a No Balance leave type (who may be one, who still has a balance). BOTH lists, no allowlist
+  // entry, same reasoning as its siblings; its outside importers are core/admin and app/admin/, which import the pack already.
+  'core/leave-no-balance',
   'core/leave-split-review',
   'core/benefit-scheme',
   // 6e9a126e — the entitlement redesign's new layer + its archive reader. In BOTH lists, same reasoning as
@@ -160,6 +166,9 @@ const BOUNDARIES = [
   // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
   // app/api/leave/application-status) reach it through packs/leave/service.
   'core/leave-application-status',
+  // ff39792c — Leave > Leave Calendar (approved leave by day and who sees whom, read only). In BOTH lists for the reason every
+  // note above gives. No allowlist entry: its one outside caller, app/leave/calendar, reaches it through packs/leave/service.
+  'core/leave-calendar',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -193,6 +202,17 @@ const BOUNDARIES = [
   'core/leave-type-workflow',
   'core/leave-type-workflow-change',
   'core/leave-workflow-coverage',
+  // df384f3d: the leave reasons ticked for a leave type (migration 10930): what a save may store and what Leave Reasons may
+  // switch off. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, core/read) are already on it.
+  'core/leave-type-reasons',
+  // 86f2a191: the approval workflows as one ordered list: the resolver, the service of its pages, the values "Who it applies to" may
+  // hold, the conversion, and the fields both writers of a workflow share. BOTH lists, no allowlist entry: their importers outside
+  // the pack are its own routes and the operator form of the conversion.
+  'core/leave-workflow-order',
+  'core/leave-workflow-list',
+  'core/leave-workflow-values',
+  'core/leave-workflow-conversion',
+  'core/leave-approval-template-fields',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -220,11 +240,14 @@ const ALWAYS_ALLOWED = [
   'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-settings.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
+  'core/replacement-credit-scope.ts', // 939767d3 — see the BOUNDARIES note above
+  'core/leave-credit-movements.ts', // 939767d3 — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',
   'core/leave-management.ts', // 73772a36 — see the BOUNDARIES note above
   'core/leave-policy-review.ts', // 9fc1a7ab — see the BOUNDARIES note above
+  'core/leave-no-balance.ts', // ea12f4c1 — see the BOUNDARIES note above
   'core/leave-split-review.ts',
   'core/leave-credit-history.ts', // r389 bc3e203d — see the BOUNDARIES note above
   'core/benefit-scheme.ts',
@@ -237,6 +260,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
+  'core/leave-calendar.ts', // ff39792c — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above
@@ -249,6 +273,14 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-workflow.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-type-reasons.ts', // df384f3d: see the BOUNDARIES note above
+  'core/leave-workflow-order.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-list.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-values.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-workflow-conversion.ts', // 86f2a191: see the BOUNDARIES note above
+  'core/leave-approval-template-fields.ts', // 86f2a191: see the BOUNDARIES note above
+  // 86f2a191: the operator form of the conversion (per account, dry run unless told to apply), as the plan asks. Part of the feature.
+  'scripts/convert-leave-workflow-order.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

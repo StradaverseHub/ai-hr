@@ -58,9 +58,8 @@ async function mount(width: Width, locale: Locale, over: Partial<ApprovalWorkflo
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1016, padding: width === 375 ? '0 16px' : '0 32px' }}>
         <LeaveTypeTabs
           type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000ba72bef2', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null })}
-          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-          orgAssignmentOptions={{}}
-          balanceSourceOptions={[]}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           approvalWorkflow={workflowField(over)}
           checkWorkflowAction={check}
           openTab="approvers"
@@ -247,7 +246,7 @@ describe('the pictures', () => {
     ];
     for (const [name, over, after] of pictures) {
       const { main, section } = await mount(width, locale, over, CHANGE);
-      // The tab's Save bar stands at the foot of the window, which is on the card here, so it is left out of the picture.
+      // On a phone the tab's Save bar stays at the top of the window, which is on the card here, so it is left out of the picture.
       main.querySelector<HTMLElement>('[data-testid="tab-save-bar"]')!.style.visibility = name === 'confirmation' ? '' : 'hidden';
       await after?.();
       const element = name === 'confirmation' ? screen.getByRole('alertdialog') : section;

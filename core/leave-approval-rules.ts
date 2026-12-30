@@ -20,7 +20,7 @@
  * predicate Attendance's workflowTargets uses), plus grade groups (translated to their member grades). All rules of a
  * request are resolved in ONE statement (`resolveOrgCriteriaTargetsBatch`), never one query per rule.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
@@ -54,7 +54,7 @@ import {
 } from '../lib/leave-approval-rules';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
-import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
+import { leaveApprovalRulesActiveTx, refuseBesideWorkflowOrderTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import {
   LEAVE_APPROVAL_FALLBACK_CHAIN,
@@ -98,8 +98,8 @@ export async function readCurrentLeaveRulesTx(tx: Tx, p: { leaveTypeId?: string;
   return rows.map((r) => ({ ...r, companyIds: [...r.companyIds].sort(), criteria: (r.criteria ?? {}) as LeaveRuleCriteria }));
 }
 
-type TemplateFacts = { levels: Map<string, ApprovalLevel[]>; ccKey: Map<string, string>; tenantDefaultId: string | null };
-async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
+export type TemplateFacts = { levels: Map<string, ApprovalLevel[]>; ccKey: Map<string, string>; tenantDefaultId: string | null };
+export async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
   const rows = await tx.select({ id: leaveApprovalTemplate.id, levels: leaveApprovalTemplate.levels, cc: leaveApprovalTemplate.cc,
     isTenantDefault: leaveApprovalTemplate.isTenantDefault }).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.active, true));
   const levels = new Map<string, ApprovalLevel[]>(), ccKey = new Map<string, string>();
@@ -115,7 +115,7 @@ async function readActiveTemplatesTx(tx: Tx): Promise<TemplateFacts> {
 // ──────────────────────────── matching ────────────────────────────
 
 /** Grade group → its member grades, for the groups the rules name (one read). */
-async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'criteria'>[]): Promise<Map<string, string[]>> {
+export async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'criteria'>[]): Promise<Map<string, string[]>> {
   const ids = [...new Set(rules.flatMap((r) => leaveRuleGroups(r.criteria).flatMap((g) => g.gradeGroupIds ?? [])))];
   const out = new Map<string, string[]>(ids.map((id) => [id, []]));
   if (!ids.length) return out;
@@ -127,8 +127,8 @@ async function gradesOfGroupsTx(tx: Tx, rules: readonly Pick<LeaveRuleDraft, 'cr
 
 /** One group as an org-criteria resolution, or null when the group can match nobody (an empty grade intersection, or
  *  named employees outside the restriction). Employee ids are an intersected restriction, exactly as in Attendance. */
-function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly string[], grades: Map<string, string[]>,
-  asOf: string, employmentIds?: readonly string[]): OrgCriteriaResolution | null {
+export function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly string[], grades: Map<string, string[]>,
+  asOf: string | SQL, employmentIds?: readonly string[]): OrgCriteriaResolution | null {
   const { employeeIds = [], gradeGroupIds = [], groups: _groups, ...rest } = group as LeaveRuleCriteriaGroup & { groups?: unknown };
   const criteria = { ...rest, companyIds: [...companyIds] } as OrgCriteria;
   if (gradeGroupIds.length) {
@@ -149,7 +149,7 @@ function groupResolution(group: LeaveRuleCriteriaGroup, companyIds: readonly str
  * question is narrowed to those employments (submission passes the one requester).
  */
 export async function leaveRuleTargetsTx(tx: Tx, rules: readonly Pick<LeaveApprovalRuleRow, 'lineageId' | 'companyIds' | 'criteria'>[],
-  p: { asOf: string; employmentIds?: readonly string[] }): Promise<Map<string, Set<string>>> {
+  p: { asOf: string | SQL; employmentIds?: readonly string[] }): Promise<Map<string, Set<string>>> {
   const grades = await gradesOfGroupsTx(tx, rules);
   const asked: { lineageId: string; resolution: OrgCriteriaResolution }[] = [];
   for (const rule of rules)
@@ -178,11 +178,14 @@ export function firstFittingLeaveRule<R extends Pick<LeaveApprovalRuleRow, 'line
 
 /** The day the requester's criteria are read at: today, clamped into their employment (a leaver's last day, a future
  *  joiner's first), so a request for someone not employed today still finds the rule of their own assignment. */
-function subjectAsOf(today: string, hiredOn: string | null, terminatedOn: string | null): string {
+export function subjectAsOf(today: string, hiredOn: string | null, terminatedOn: string | null): string {
   if (hiredOn && hiredOn > today) return hiredOn;
   if (terminatedOn && terminatedOn < today) return terminatedOn;
   return today;
 }
+/** The same day for each row of `employment`, in a statement about people whose employment has not ended: today, or the first day of
+ *  whoever starts later (86f2a191). */
+export const subjectsAsOf = (today: string): SQL<string> => sql<string>`greatest(${employment.hiredOn}, ${today}::date)`;
 
 export type LeaveRuleDecision = ApprovalDecision & { rule: { lineageId: string; priority: number } | null };
 
@@ -203,7 +206,7 @@ export async function resolveLeaveRuleDecisionTx(tx: Tx, p: { employmentId: stri
   return decisionFor(rule, templates);
 }
 
-function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' | 'templateId'> | null, templates: TemplateFacts): LeaveRuleDecision {
+export function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' | 'templateId'> | null, templates: TemplateFacts): LeaveRuleDecision {
   if (rule) {
     const levels = templates.levels.get(rule.templateId) ?? [];
     if (levels.length) return { ...approvalDecisionOf(levels, rule.lineageId, 'rule', rule.templateId), rule: { lineageId: rule.lineageId, priority: rule.priority } };
@@ -305,6 +308,7 @@ export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveType
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':leave-approval-rules:' + leaveTypeId},0))`);
+    await refuseBesideWorkflowOrderTx(tx);
     if (!(await leaveApprovalRulesActiveTx(tx))) throw new LeaveRuleError('notConverted', 'Convert the current assignments before editing rules here.');
     const [type] = await tx.select({ id: leaveType.id }).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
     if (!type) throw new LeaveRuleError('invalid', 'The leave type is missing or outside your access.');
@@ -370,8 +374,8 @@ export type LeaveRuleConversionReport = {
   sample: LeaveRuleConversionDifference[];
 };
 
-type OldRule = Awaited<ReturnType<typeof readOldRulesTx>>[number];
-async function readOldRulesTx(tx: Tx) {
+export type OldRule = Awaited<ReturnType<typeof readOldRulesTx>>[number];
+export async function readOldRulesTx(tx: Tx) {
   return tx.select({
     id: leaveApprovalPolicy.id, companyId: leaveApprovalPolicy.companyId, leaveTypeId: leaveApprovalPolicy.leaveTypeId,
     businessUnitId: leaveApprovalPolicy.businessUnitId, departmentId: leaveApprovalPolicy.departmentId, positionId: leaveApprovalPolicy.positionId,
@@ -387,7 +391,7 @@ function oldSpecificity(r: OldRule): number {
   return [r.leaveTypeId, r.businessUnitId, r.departmentId, r.positionId, r.gradeId, r.gradeGroupId, r.employmentType].filter((v) => v !== null).length
     + (r.minDays !== null || r.maxDays !== null ? 1 : 0);
 }
-function compareOld(a: OldRule, b: OldRule): number {
+export function compareOld(a: OldRule, b: OldRule): number {
   const s = oldSpecificity(b) - oldSpecificity(a);
   if (s) return s;
   const width = (r: OldRule) => (r.maxDays ?? Number.POSITIVE_INFINITY) - (r.minDays ?? Number.NEGATIVE_INFINITY);
@@ -397,7 +401,7 @@ function compareOld(a: OldRule, b: OldRule): number {
   if (t) return t;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
-function oldCriteria(r: OldRule): LeaveRuleCriteria {
+export function oldCriteria(r: OldRule): LeaveRuleCriteria {
   const g: LeaveRuleCriteriaGroup = {};
   if (r.businessUnitId) g.businessUnitIds = [r.businessUnitId];
   if (r.departmentId) g.departmentIds = [r.departmentId];
@@ -429,6 +433,8 @@ export async function convertLeaveApprovalRules(ctx: SessionContext, p: { apply:
     return await withTenant(ctx, async (tx) => {
       await tx.execute(sql`select app.access_configuration_write_lock()`);
       await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+      // 86f2a191 — an ordered list has taken over: this conversion would switch off rows the previous build still reads.
+      await refuseBesideWorkflowOrderTx(tx);
       if (await leaveApprovalRulesActiveTx(tx)) throw new LeaveRuleError('invalid', 'The assignments were already converted.');
       const companies = await tx.select({ id: company.id }).from(company);
       // Who may convert is row security's answer (8990's cutover insert needs an administrator of every company). Ask it

@@ -45,7 +45,8 @@ import { personnelInput, personnelControl, personnelDisplay } from '@/lib/person
 import { missingToCreate } from '@/lib/employee-draft-schema';
 import { resolveEmployeeIdMode, type EmployeeIdRule } from '@/lib/employee-id-mode';
 import { formatDmy } from '@/lib/date-display';
-import { createDraftAction, checkEmployeeCodeAction } from './actions';
+import { useWorkEmail, WorkEmailRow, type WorkEmailInputProps } from '@/components/work-email-field';
+import { createDraftAction, checkEmployeeCodeAction, suggestWorkEmailAction } from './actions';
 
 export type Option = { id: string; label: string };
 
@@ -71,6 +72,7 @@ export function CreateEmployeeFields({
   initial,
   recruitmentApplicationId,
   templates = null,
+  workEmailCompanyIds = null,
 }: {
   companies: Option[];
   /** Item bd271009 — the Employee ID rule per company, PLAIN DATA (see the page's boundary note). */
@@ -88,6 +90,8 @@ export function CreateEmployeeFields({
   recruitmentApplicationId?: string;
   /** Null = Hiring Default Templates are Off: no dropdown, and this form is what it was before them. */
   templates?: CreateTemplates | null;
+  /** Board 59c30760 — the companies the Auto Email Address Generator fills in for. Null = none: this form is what it was. */
+  workEmailCompanyIds?: string[] | null;
 }) {
   const t = useTranslations('people.wizard');
   const [companyId, setCompanyId] = useState(initial?.companyId ?? '');
@@ -98,6 +102,18 @@ export function CreateEmployeeFields({
   const [templateId, setTemplateId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // Board 59c30760 — the address follows the company and the name until HR types one. A new hire from Recruitment keeps the
+  // candidate's own address, which counts as typed; HR presses the button.
+  const workEmailUse = !workEmailCompanyIds ? 'none' : !companyId ? 'waiting' : !workEmailCompanyIds.includes(companyId) ? 'none' : fullName.trim() ? 'ready' : 'waiting';
+  const workEmailAbout = `${companyId}\n${fullName.trim()}`;
+  const workEmail = useWorkEmail({
+    about: () => workEmailAbout,
+    ask: () => suggestWorkEmailAction({ companyId, fullName }),
+    fill: setPrimaryEmail,
+    follow: workEmailUse === 'ready' ? workEmailAbout : null,
+    typedAtFirst: !!initial?.primaryEmail,
+  });
 
   // This company's own templates first, then the all-companies ones under their own heading.
   const templateOptions = useMemo(() => {
@@ -171,7 +187,12 @@ export function CreateEmployeeFields({
           employeeCode,
           ...(recruitmentApplicationId ? { recruitmentApplicationId } : {}),
           ...(templateId ? { hiringTemplateId: templateId } : {}),
+          ...(workEmail.generated ? { workEmailGenerated: true } : {}),
         });
+        if ('workEmail' in res) {
+          workEmail.refused(res.workEmail, t('createDraft'));
+          return;
+        }
         if ('refused' in res) {
           setError(res.refused);
           return;
@@ -188,6 +209,17 @@ export function CreateEmployeeFields({
         setError((e as Error).message);
       }
     });
+
+  const emailField = (generator?: WorkEmailInputProps) => (
+    <PersonnelField fieldId="profile.contact_and_permanent_address.primaryemail" mode="create"  >
+      <input {...personnelInput('profile.contact_and_permanent_address.primaryemail', 'draft')}
+        className={inputCls}
+        {...generator}
+        value={primaryEmail}
+        onChange={(e) => { setPrimaryEmail(e.target.value); if (generator) workEmail.typed(); }}
+      />
+    </PersonnelField>
+  );
 
   const fields = (
     <>
@@ -337,17 +369,16 @@ export function CreateEmployeeFields({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <PersonnelField fieldId="profile.personal_details.fullname" mode="create"  >
+        <PersonnelField fieldId="profile.personal_details.fullname" mode="create" className={workEmailCompanyIds ? 'sm:col-span-2' : undefined}>
           <input {...personnelInput('profile.personal_details.fullname', 'draft')} className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </PersonnelField>
-        <PersonnelField fieldId="profile.contact_and_permanent_address.primaryemail" mode="create"  >
-          <input {...personnelInput('profile.contact_and_permanent_address.primaryemail', 'draft')}
-
-            className={inputCls}
-            value={primaryEmail}
-            onChange={(e) => setPrimaryEmail(e.target.value)}
-          />
-        </PersonnelField>
+        {/* Board 59c30760 — while the generator fills in for one of these companies, the address has its own row: the button beside
+            it and one line under it, whose places are there from the start. */}
+        {workEmailCompanyIds ? (
+          <WorkEmailRow className="sm:col-span-2" workEmail={workEmail} use={workEmailUse} hint="start">
+            {emailField}
+          </WorkEmailRow>
+        ) : emailField()}
       </div>
     </>
   );
@@ -363,7 +394,7 @@ export function CreateEmployeeFields({
       {framed ? <Card className="space-y-4 p-5">{fields}</Card> : <div className="space-y-4">{fields}</div>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button aria-busy={pending} onClick={create} disabled={pending || outstanding.length > 0}>
+        <Button aria-busy={pending} onClick={create} disabled={pending || workEmail.settling || outstanding.length > 0}>
           {pending ? t('creating') : t('createDraft')}
         </Button>
         {onCancel && (
@@ -388,12 +419,14 @@ export function CreateEmployeeForm({
   initial,
   recruitmentApplicationId,
   templates = null,
+  workEmailCompanyIds = null,
 }: {
   companies: Option[];
   employeeIdRules: Record<string, EmployeeIdRule>;
   initial?: { companyId: string; fullName: string; primaryEmail: string };
   recruitmentApplicationId?: string;
   templates?: CreateTemplates | null;
+  workEmailCompanyIds?: string[] | null;
 }) {
   const router = useRouter();
   return (
@@ -403,6 +436,7 @@ export function CreateEmployeeForm({
       initial={initial}
       recruitmentApplicationId={recruitmentApplicationId}
       templates={templates}
+      workEmailCompanyIds={workEmailCompanyIds}
       onCreated={(created) => router.push(`/admin/personnel/new?draft=${created.id}`)}
     />
   );

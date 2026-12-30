@@ -87,7 +87,7 @@ import {
 } from '@/lib/entitlement-criteria-summary';
 // r212 (8ebf77ae) — the leave type's OWN conditions, worded from the SAME criteria vocabulary the rule
 // builder below is generated from, so the inherited list and the pickers beside it cannot drift apart.
-import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-conditions';
+import { conditionLabels, inheritedConditions, type LeaveTypeEligibility, type ProfileOptionCatalogue } from './leave-type-conditions';
 // r212 — the one-click "everyone" rule. A CLIENT island because it must show the reach count before it
 // lets anybody save; see its header for why a bare form was the wrong shape for this one write.
 import { EveryoneRuleForm } from './everyone-rule-form';
@@ -193,6 +193,8 @@ export type EntitlementTablesData = {
    *  with the leave type, the window and the employee count in words, beside the Stop control. */
   templateDeleteBlocks: Map<string, EntitlementUsageBlock>;
   criteriaSections: CriteriaSection[];
+  /** ea12f4c1 — every organisation choice, switched off ones included: what names a leave type's saved conditions. */
+  profileOptions?: ProfileOptionCatalogue;
   /** ARCHIVED GROUPS INCLUDED, deliberately — `listGradeGroups` returns them with an `archived` flag and
    *  this list is used for two different jobs. The rule form OFFERS them (a saved rule may well have been
    *  built from a group that was archived afterwards, and hiding it would make the rule's own coverage
@@ -359,6 +361,7 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
     ruleCounts,
     templateDeleteBlocks: deleteBlocks.templates,
     criteriaSections,
+    profileOptions,
     // Plain data, including the scope needed to keep group expansion within the selected companies.
     gradeGroups: gradeGroups.map((g) => ({ id: g.id, name: g.name, gradeIds: g.gradeIds, scopeCompanyIds: g.scopeCompanyIds })),
     archivedMemberGrades,
@@ -893,31 +896,7 @@ export async function EntitlementTablesBlock({
           ...(scopedType.probationEligibility ? { probation: scopedType.probationEligibility } : {}),
         }
       : null;
-  const maritalLabel = (m: string) =>
-    m === 'single'
-      ? tLeave('eligibilityMaritalSingle')
-      : m === 'married'
-        ? tLeave('eligibilityMaritalMarried')
-        : m === 'divorced'
-          ? tLeave('eligibilityMaritalDivorced')
-          : m === 'widowed'
-            ? tLeave('eligibilityMaritalWidowed')
-            : m === 'separated'
-              ? tLeave('eligibilityMaritalSeparated')
-              : m === 'other'
-                ? tLeave('eligibilityMaritalOther')
-                : m;
-  const inherited = scopedEligibility
-    ? inheritedConditions(scopedEligibility, criteriaSections, {
-        maritalStatus: t('inheritedMarital'),
-        minService: t('inheritedMinService'),
-        // The unit is the leave type's own (`minServiceUnit`, absent ⇒ months) and it is NOT the criteria
-        // vocabulary's years-of-service band — near neighbours, different axes. See leave-type-conditions.ts.
-        minServiceValue: (n, unit) =>
-          unit === 'days' ? t('inheritedMinServiceDays', { count: n }) : t('inheritedMinServiceMonths', { count: n }),
-        maritalValue: maritalLabel,
-      })
-    : [];
+  const inherited = scopedEligibility ? inheritedConditions(scopedEligibility, criteriaSections, conditionLabels(t, tLeave)) : [];
 
   /**
    * A lineage's CURRENT version, by row id. Two readers need it and they need it for the same reason: a
@@ -1625,9 +1604,10 @@ export async function EntitlementTablesBlock({
                         ) : (
                           <select className={inputCls} name="leaveTypeId" required defaultValue="">
                             <option value="">{t('pickLeaveType')}</option>
-                            {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it). */}
+                            {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it).
+                                ea12f4c1 — a No Balance type gives no days, so a table for it would reach nobody. */}
                             {leaveTypes
-                              .filter((x) => !x.archived && !x.followsReplacementCredit)
+                              .filter((x) => !x.archived && !x.followsReplacementCredit && !x.noBalance)
                               .map((x) => (
                                 <option key={x.id} value={x.id}>
                                   {x.name}

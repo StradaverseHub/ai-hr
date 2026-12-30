@@ -107,6 +107,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
+ // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): Leave Management. acb42d8f: the leave guide links and explains
+ // it, closing its guide gap; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/leave-management',
  // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
  // ships with its guide link (admin-leave-attendance); a semantic read of it would be a new AI guidance purpose.
  'page:/admin/leave-config/leave-credit/new',
@@ -127,6 +130,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/personnel','page:/admin/personnel/duplicates','page:/admin/personnel/import','page:/admin/privacy',
  'page:/admin/rewards/access','page:/admin/scheduled-actions','page:/admin/settings/email',
  'page:/admin/settings/email-templates','page:/admin/settings/employee-id','page:/admin/settings/hiring-defaults',
+ // Board 59c30760 (the owner's standing "List like siblings"): the Auto Email Address Generator ships with its guide link
+ // (admin-people-org) and waits here beside Employee ID numbering; a semantic read would be a new AI guidance purpose.
+ 'page:/admin/settings/work-email',
  // arrived via 82748f92 (Irwin combined release 2026-11-12): the People > Settings card hub; no semantic read yet
  'page:/admin/settings/people',
  'page:/admin/settings/notifications','page:/admin/settings/profile-requests','page:/admin/settings/profile-requests/rules',
@@ -141,6 +147,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application Status, beside Employee Leave Inquiry
  // with the same two gaps; admin-leave-attendance links it.
  'page:/leave/application-status',
+ // Board ff39792c (the owner's standing "List like siblings"): Leave › Leave Calendar, beside the other own leave pages with the
+ // same two gaps; employee-leave and manager-overview link it.
+ 'page:/leave/calendar',
  'page:/leave/details','page:/leave/employee-balances','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
  'page:/manage/my-team','page:/me','page:/me/notifications','page:/me/performance','page:/me/tax-relief','page:/notices','page:/payroll',
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
@@ -177,9 +186,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
  'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import',
- // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
- // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
- 'page:/admin/leave-config/leave-management',
  // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the Leave Policy step of Leave Configuration ships
  // beside these Leave Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose.
  // ef42c78b: Employee Assignment, listed with it, is part of Entitlement Table now, so its entry is gone.

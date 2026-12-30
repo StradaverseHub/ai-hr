@@ -1,18 +1,15 @@
-# Performance Year-End: release, inputs, re-pin queue, released talent status, 29 December 2026
+# Performance Year-End: release, inputs, re-pin queue, released talent status, 30 December 2026
 
-Reserve four migrations. PROVISIONAL: numbered on 29 December 2026 while preparing the Performance Year-End pull request, for the release
-coordinator to confirm. Built on main `0e6847f1a0`, whose journal ends at `10880_leave_type_approval_workflow` (index `14280`). `10890` to
-`10950` are claimed by other branches, so gaps below 12010 are expected. They were 10720 to 10750 on the branch
-`claude/onehr-performance-ready`, then 10950 to 10980, never merged or installed; those numbers are given up (10950 is
-`10950_leave_minimum_decides_durations` on `claude/leave-policy-screens-54667f1a`). They need each other in this order and
-Performance Core (`10710_performance_core_record`) before them.
+Reserve four migrations. PROVISIONAL: numbered on 30 December 2026 while preparing the Performance Year-End pull request, for the release
+coordinator to confirm. Built on main, whose journal ends at `11060_leave_workflow_order`
+(index `14460`). They need each other in this order and Performance Core (`10710_performance_core_record`) before them.
 
 | Tag | Index | Timestamp | SQL SHA-256 |
 |---|---|---|---|
-| `12010_onehr_yearend_release` | `15410` | `1795495012010` | `286210e9921ae7d0cdb64825df3688fc6f028ae10ef14612a9143da5adcf9708` |
-| `12020_onehr_yearend_inputs` | `15420` | `1795495012020` | `10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7` |
-| `12030_onehr_yearend_repin_queue` | `15430` | `1795495012030` | `c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe` |
-| `12040_onehr_yearend_released_talent` | `15440` | `1795495012040` | `3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3` |
+| `12010_onehr_yearend_release` | `15410` | `1795495012010` | `d6fd6d76c5bde65816c5b4c0b2cd48085926c26a37e532338137b9c66a698092` |
+| `12020_onehr_yearend_inputs` | `15420` | `1795495012020` | `f26a83892d77368ccd2b8824e556fa73f46ecc9b2b13884197041c55e86293a1` |
+| `12030_onehr_yearend_repin_queue` | `15430` | `1795495012030` | `6a190d076ea9bfb9f058f5ec6e7de6afc1fab5c6a05780e2ea21b75a6ec43b54` |
+| `12040_onehr_yearend_released_talent` | `15440` | `1795495012040` | `dee9f7fa4ee1943bbecb48cc8411c22f1cc094d6399948fdd5af3c537befd069` |
 
 A lower number arriving after a higher one is applied would be silently skipped, so nothing below 12040 may be installed after it.
 Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. All four apply as the
@@ -32,6 +29,175 @@ The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-
 only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
 installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
 authority.
+
+# The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026
+
+Reserve `11060_leave_workflow_order`, journal index `14460`, timestamp `1795495011060`, SQL SHA-256
+`9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10920_leave_approval_levels_together` (index `14320`). `10930` to `10950` belong to
+release batch 50, `10960` to `11040` to two draft pull requests and `11050` to another item, so the gap below it is expected. A
+lower number arriving after a higher one is applied would be silently skipped, so nothing below 11060 may be installed after it. It
+needs `8990`, `10870` (whose function it replaces after checking that its body is the one it was written from) and `10880`. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Four columns on `leave_approval_template`: `code` (unique in the account whatever its letter case), `priority`, `all_companies` and
+`eligibility`. Three tables with row security: `leave_approval_template_company` (SELECT, INSERT, DELETE), `leave_approval_workflow_order`
+(SELECT, INSERT, UPDATE of its version) and `leave_workflow_use` (SELECT, INSERT). Three restrictive write rules on
+`leave_approval_template`: in an account that has an order, an administrator writes only a workflow whose companies are all theirs.
+`a_ai_agent_person_only` on the first two tables. `app.leave_submission_approvers(uuid,uuid[])` (10870) also names the people of a
+workflow the order may give the employee; its grants stay. One data step: an account without an active assignment, without a current
+rule and with an active default workflow, or with no active workflow at all, gets its order (the default covers every company and comes
+first), so nobody's approver changes. Every other account keeps its lookups until `scripts/convert-leave-workflow-order.ts` has
+replayed every employee and found no difference; that script is run separately and is not part of the installation. The step starts
+with DISCARD PLANS, because the rule-version trigger keeps the columns it saw first. `lock_timeout` is 5 seconds.
+
+The previous build ignores the columns and tables and keeps deciding by `leave_approval_policy`, `leave_approval_rule` and the default,
+which nothing here changes. Policy evidence: `test/leave-workflow-order-11060-policy-timing.test.ts`; the data step:
+`test/leave-workflow-order-11060-upgrade.test.ts`. This record carries no deployment authority.
+
+# Auto Email Address Generator (board 59c30760, revision 1), 29 December 2026
+
+Reserve `11050_work_email_generator`, journal index `14450`, timestamp `1795495011050`, SQL SHA-256
+`2b49aa76d77d72652262974b5432ee485f7e0a4b84463f8942826913a71ce1d9`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on release batch 49, whose journal ends at `10910_leave_entitlement_type` (index `14310`).
+`10920` to `10950` belong to release batch 50 and must reach an installation before this one; `10960` to `11040` are held for two
+draft pull requests. None of them is in this branch, so gaps below it are expected. A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 11050 may be installed after it. It needs none of its neighbours. Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Three tables: `work_email_template` (how a work email is formed), `work_email_template_company` (the companies a template names; its
+`active` follows the template through the foreign key, so one unique index holds "one active template for each company") and
+`work_email_setting` (the switch; no row means off). Forced row security: an administrator reads the templates that name one of
+their companies and every all-companies template, and changes one only when they administer every company it names; an all-companies
+template and the switch belong to group administrators; never an agent. The access rules are timed by
+`test/work-email-generator-11050-timing.test.ts`. Two functions: `app.work_email_shared_templates(uuid[])`, asked once for a statement
+by those rules, and `app.work_emails_taken(text[], uuid, uuid)`, SECURITY DEFINER, EXECUTE for `ai_hr_app` and nobody else: it checks
+that the caller may edit work emails, looks in the caller's tenant only and answers with the taken addresses and nothing else.
+
+Two plain indexes, `person_tenant_work_email_idx` and `employee_draft_tenant_work_email_idx`, on the lowercase trimmed address. NOT
+unique: people who share an address keep it. Each goes through `online_migration.index_or_defer`: built in the migration below 8 MB,
+otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` before the new version starts, with an ANALYZE of the table. `person` and
+`employee_draft` get no column, rule or trigger. No backfill, no data script, no existing row changes and nothing is switched on. The
+previous build ignores the tables and never calls the functions. This record carries no deployment authority.
+
+# The minimum days per application decides a leave type's durations (board 54667f1a, revision 1), 29 December 2026
+
+Reserve `10950_leave_minimum_decides_durations`, journal index `14350`, timestamp `1795495010950`, SQL SHA-256
+`e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10940_leave_earning_changed_at` (index `14340`), the first part of the same board item. A
+lower number arriving after a higher one is applied would be silently skipped, so nothing below 10950 may be installed after it. It
+needs none of its neighbours; it needs `10170_leave_type_min_days_per_application`, whose column it fills. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+A value conversion of `leave_type`, no schema change. Where no minimum is set, `min_days_per_application` becomes 1 for a leave type
+with full days only and 0.5 for one with both half days; one with half days and hours stays without a minimum. A leave type whose
+durations no minimum stands for is left as it is and named by its id in a WARNING. An enabled override rule that refuses a short
+balance is dropped where negative balance and unpaid leave are both off, because the application is refused all the same.
+`leave_type.durations` is not written. The rule version of a changed row moves once. `DISCARD PLANS` runs before the first row is
+written, so that the version trigger sees columns added earlier in the same transaction. No column default, grant, policy, function,
+trigger or index changes; the preflight stops when row security is forced on `leave_type`. BEFORE A RELEASE, on each installation:
+`scripts/count-leave-durations-54667f1a.sql` (read only, counts only); the release waits for the owner when one of the four counts
+named in its header is above 0. The previous build offers the same durations on a converted row; what it answers differently is in
+`docs/adr/2026-12-29-leave-minimum-decides-durations.md`. Populated-table evidence: `test/leave-durations-10950-upgrade.test.ts`. This
+record carries no deployment authority.
+
+# When a leave type's earning method was chosen (board 54667f1a, part 1), 29 December 2026
+
+Reserve `10940_leave_earning_changed_at`, journal index `14340`, timestamp `1795495010940`, SQL SHA-256
+`760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10930_leave_type_reason` (index `14330`), which goes in first or with it. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10940
+may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.earning_changed_at` (timestamptz): when HR last moved a leave type between days given up front and days
+earned over the year. No backfill, on purpose: an earned method stored on a type other than Annual Leave before this release is not in
+use until HR chooses a method. The table holds tens of rows per account and is locked briefly. No default, constraint, index, policy,
+function, trigger or grant changes: `leave_type` is granted as a table, and its version trigger (10030) compares whole rows and so covers
+the column. The previous build never names it. Evidence: `test/leave-earning-changed-at-10940-upgrade.test.ts`. This record carries no
+deployment authority.
+
+# The leave reasons of a leave type (board df384f3d, revision 2), 28 December 2026
+
+Reserve `10930_leave_type_reason`, journal index `14330`, timestamp `1795495010930`, SQL SHA-256
+`d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10910_leave_entitlement_type` (index `14310`) with release batch 48. `10920` is held for
+another item, so a gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so
+nothing below 10930 may be installed after it. It needs none of its neighbours; it needs `10190_leave_reason`, whose key it names.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+One column, `leave_type.reason_shown`: boolean, NOT NULL, default true. One unique key on `leave_type`,
+`leave_type_id_tenant_uq` (id, tenant). One table, `leave_type_reason`: a leave type and a leave reason of the same tenant, with
+who ticked it and when; both foreign keys name the tenant, and the ticks of a deleted leave type go with it. Row security on: the tenant reads, an administrator adds and removes,
+and there is no UPDATE grant. No backfill, no function or trigger, and no policy or grant of another table changes. The previous build
+ignores both: every leave type then offers every active reason. This record carries no deployment authority.
+
+# A leave level that asks everyone at once (board bf9cab9e, revision 2, stage 2), 29 December 2026
+
+Reserve `10920_leave_approval_levels_together`, journal index `14320`, timestamp `1795495010920`, SQL SHA-256
+`09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on batch 49, whose journal ends at `10890_attendance_payroll_deduction`
+(index `14290`) and `10910_leave_entitlement_type` (index `14310`). `10900` is held for another item, so that gap is expected. A lower number arriving after a higher one is applied would be
+silently skipped, so nothing below 10920 may be installed after it. It needs `10420`, `10430`, `10580` and `10830`, whose functions
+it replaces after checking that their bodies are the ones it was written from. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two nullable columns on `leave_approval_step` and on `leave_cancellation_step`: `level_index` and `open_together`. No default and no
+backfill: a step that has neither is asked one at a time, as before. Two new functions say whose turn it is,
+`app.leave_open_steps(uuid)` and `app.leave_cancellation_open_steps(uuid)`: SQL, with the caller's own rights and row security,
+EXECUTE for `ai_hr_app`. Seven functions ask them instead of finding the lowest pending step: `app.leave_request_outside_targets`,
+`app.leave_cancellation_outside_targets` (10420), `app.leave_stand_in_targets`, `app.own_leave_request_approvals` (10830),
+`app.leave_requests_waiting_outside` (10580), `app.leave_cancellations_waiting_outside` (10430) and
+`app.assistant_leave_decision_review_complete` (0622). The three readers that return new fields are dropped and created again with
+the grants they had. No policy, table grant, index or trigger changes, and no data script. `lock_timeout` is 5 seconds.
+
+The previous build never names the columns. It asks the people of a level that is asked at once one after another and approves a
+request only when no step is pending, so it cannot approve one that still waits for somebody. Evidence:
+`test/leave-approval-together-bf9cab9e-db.test.ts`; time and pages read: `test/leave-outside-approver-timing.test.ts`,
+`test/leave-stand-in-timing.test.ts` and `test/leave-approval-levels-10830-timing.test.ts`. This record carries no deployment
+authority.
+
+# Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
+
+Reserve `10910_leave_entitlement_type`, journal index `14310`, timestamp `1795495010910`, SQL SHA-256
+`c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 48, whose journal ends at `10880_leave_type_approval_workflow` (index
+`14280`). `10890` and `10900` are held for other items, so gaps below it are expected. A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 10910 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner.
+
+One column, `leave_type.entitlement_type`: text, NOT NULL, default `balance`, CHECK `balance` or `none`. One backfill statement marks
+`none` only on a leave type whose every day is already unpaid leave for everybody: unpaid, Allow Unpaid Leave on, no entitlement
+table, no override rule switched on, no balance source, no type that takes its days from it, not on the Event / Lifetime Quota
+cycle, not following Replacement Credit, not one of the seven kinds of leave No Balance is refused for, and no employee with a
+balance. Everything else stays `balance`. No grant, policy, function, trigger or index changes. The preflight stops when row security
+is forced on a table the backfill reads. The previous build ignores the column and gives a marked type the same results. Populated-table
+evidence, each condition on its own: `test/leave-entitlement-type-10910-upgrade.test.ts`. This record carries no deployment authority.
+
+# Late In, Early Out and Absent payroll deductions from attendance (board 9f9e4adb, plan revision 1), 28 December 2026
+
+Reserve `10890_attendance_payroll_deduction`, journal index `14290`, timestamp `1795495010890`, SQL SHA-256
+`edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10880_leave_type_approval_workflow` (index `14280`) with release batches 47 and 48 at
+`84913e1474`. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10890 may be installed
+after it. It needs none of its neighbours.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Two tables. `attendance_deduction_revision`: what a Schedule Group deducts from pay, append only and dated; SELECT and INSERT for the
+application, forced row security, read by the account and added by an administrator in their own name, a guard trigger and
+`a_ai_agent_person_only`. `payroll_attendance_deduction_day`: the dates behind an attendance line of payroll; SELECT, INSERT and DELETE, for
+the payroll administrators of the line's company; no amount. One unique index on `payroll_individual_txn`, built in the migration below 8 MB
+and otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` before the new version starts, through a new owner-only
+`online_migration.unique_index_or_defer` and the column `online_migration.deferred_index.is_unique`. One reader for leave decisions,
+`app.leave_attendance_deduction_days` (dates only; PUBLIC revoked). The access rules are timed by
+`test/attendance-deduction-10890-timing.test.ts`. `app.payroll_run_review(uuid)` (7100, restated in 10460) is restated once more and also
+returns `attendanceDeduction` and `overtimeLimit` (board e51a0471, which the job records and the result page reads but 10460 never
+returned), under the same payroll authority per company. No existing row or rule changes, no backfill, no data script and
+nothing is switched on. The previous build ignores both tables and keeps working after the migration; it would treat a line written by the new build as
+an ordinary one-off transaction, so after a code rollback process the open months again before closing them. This record carries no
+deployment authority.
 
 # A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026
 
@@ -5114,7 +5280,6 @@ when up to 1793330005424), none on 5725–5799 or when 1793330005425–179333000
 `claude/bulkjob-*` heads are already integrated under 50xx/51xx tags. If the recruitment lane is installed first this
 entry still sorts above it. The installed ledgers were not read by this session; recheck installed watermarks and peer
 claims at admission. This allocation grants no installation authority.
-
 
 # Board 4604dccc revision 4: the latest saved correction controls the SQL readers — 16 November 2026 MYT (unapplied, allocated)
 

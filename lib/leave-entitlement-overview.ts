@@ -51,8 +51,8 @@ const covered = (row: OverviewRowFacts) => !NO_TABLE.has(row.entitlementStatus) 
  * many. A type without a table for anybody says nothing about this employee and is not counted; nor is a type that uses
  * another one's balance, whose table is counted once already.
  *
- * ⚠️ FOR THE SCREEN ONLY. The Leave Taken tab compares its own total with every row of the same reader, and a leave type
- * missing there would hide the very difference it exists to show.
+ * ⚠️ FOR THE SCREEN ONLY. The reader itself keeps every row: a comparison with the leave really taken (reconcileLeaveTaken,
+ * core/leave-management.ts) needs them all, and a leave type missing there would hide the very difference it is asked for.
  */
 export function applicableOverview<R extends OverviewRowFacts>(rows: readonly R[]): { rows: R[]; notCovered: number } {
   const own = new Set(rows.filter((r) => !isPoolBorrower(r) && (covered(r) || r.perEvent || r.recorded)).map((r) => r.leaveTypeId));

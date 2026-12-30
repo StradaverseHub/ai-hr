@@ -21,6 +21,8 @@ import {assertCostAllocationTransferTx} from './employment-cost-allocations';
 import {lockAccessAdministratorSetTx,lockAccessConfigurationTx,lockProfileValueWritesTx} from './access-configuration-lock';
 import {joinWorkforceBarrierTx,lockEmploymentLeaveDependenciesTx,lockOrgReportingTx,lockPersonValueWritesTx} from './workforce-lock-mode';
 import {assertWorkforceCompanyTx,assertWorkforceEmploymentTx,assertWorkforcePersonTx} from './workforce-access';
+import { claimWorkEmailTx, workEmailTemplateForPersonTx } from './work-email-generator';
+import { normalizeWorkEmail } from '../lib/work-email-rule';
 import {assertContractPostingHistoryWriteTx} from './contract-posting-history-source';
 import {blockingAssignmentSourceTx,type AssignmentRecordField,type AssignmentRecordSource} from './assignment-record-source';
 import {reportingLineBlockersTx,type ReportingLineBlocker} from './reporting-line-blocker';
@@ -72,6 +74,7 @@ import { assertProfileValueAllowed, ProfileOptionValueError, type ProfileOptionC
 // 23ad620e — the emergency contact is a per-person register now, not five person columns.
 import { writeSingleEmergencyContactInTx } from './emergency-contacts';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { addEmploymentPeriod, EMPLOYMENT_PERIOD_UNITS } from '../lib/employment-period';
 import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../lib/payment-methods';
 import { contractPeriodIssues } from '../lib/contract-period';
@@ -624,7 +627,7 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
           // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
-          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, entitlementType: leaveType.entitlementType, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
@@ -634,6 +637,8 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
           // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
           if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
           if (followingCredit.has(lt.id)) continue;
+          // ea12f4c1 — a No Balance type gives no days, whatever table it kept from before.
+          if (leaveTypeHasNoBalance(typeRulesById.get(lt.id))) continue;
           const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({
@@ -2018,6 +2023,10 @@ const CATALOG_BACKED_COLUMNS: Partial<Record<keyof PersonProfileFields, ProfileO
   // rule now runs inside core/emergency-contacts.ts against the register row.
 };
 
+/** Board 59c30760 — asked for by the record page only: imports, activation and self-service keep their own rules. `employmentId`
+ *  is the record that is open and only orders the person's own employments; `generated` is what the form says. */
+export type WorkEmailCheck = { employmentId?: string; generated?: boolean };
+
 /**
  * Edit an employee's core person fields (name / email / phone) plus the redesigned Profile fields
  * (b4682879). A person is shared across all of their (possibly multi-company) employments, so this updates
@@ -2028,7 +2037,7 @@ const CATALOG_BACKED_COLUMNS: Partial<Record<keyof PersonProfileFields, ProfileO
  */
 async function writePersonProfile(
   ctx: SessionContext,
-  p: { personId: string; fullName?: string; primaryEmail?: string; phone?: string | null; via?: string } & PersonProfileFields,
+  p: { personId: string; fullName?: string; primaryEmail?: string; phone?: string | null; via?: string; workEmail?: WorkEmailCheck } & PersonProfileFields,
   /** Explicit enclosing transaction; ordinary callers retain their owned transaction. */
   outerTx?: Tx,
 ) {
@@ -2069,6 +2078,11 @@ async function writePersonProfile(
     };
     if (p.fullName!==undefined&&!after.fullName) throw new Error('Name is required');
     if (p.primaryEmail!==undefined&&!after.primaryEmail) throw new Error('Email is required');
+    // Board 59c30760 — a changed work email must be free while a template covers this person's company. An unchanged one is
+    // never judged: people who share an address keep it and the rest of the record is still saved.
+    const workEmail = p.workEmail && normalizeWorkEmail(after.primaryEmail) !== normalizeWorkEmail(before.primaryEmail)
+      ? await claimWorkEmailTx(tx, ctx, { template: await workEmailTemplateForPersonTx(tx, p.personId, p.workEmail.employmentId), email: after.primaryEmail, fullName: after.fullName, generated: p.workEmail.generated, except: { personId: p.personId } })
+      : null;
     // Only the profile fields explicitly PRESENT on the caller's payload (undefined = leave unchanged).
     const profileSet: Record<string, string | null> = {};
     const profileFields: string[] = [];
@@ -2132,6 +2146,7 @@ async function writePersonProfile(
         after,
         ...(profileFields.length > 0 ? { fields: profileFields } : {}),
         ...(p.via ? { via: p.via } : {}),
+        ...workEmail,
       },
     });
     return { id: p.personId };
@@ -2140,7 +2155,7 @@ async function writePersonProfile(
 }
 
 /** Existing full form contract, including its established omitted-phone clear semantics. */
-export function updatePerson(ctx:SessionContext,p:{personId:string;fullName:string;primaryEmail:string;phone?:string|null;via?:string}&PersonProfileFields,outerTx?:Tx){
+export function updatePerson(ctx:SessionContext,p:{personId:string;fullName:string;primaryEmail:string;phone?:string|null;via?:string;workEmail?:WorkEmailCheck}&PersonProfileFields,outerTx?:Tx){
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
  // Shared Access; the Workforce check joins it and writePersonProfile takes the person's value locks.

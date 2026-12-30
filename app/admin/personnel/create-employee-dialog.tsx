@@ -55,6 +55,7 @@ export function CreateEmployeeDialog({
   companies,
   employeeIdRules,
   templates = null,
+  workEmailCompanyIds = null,
 }: {
   /** `people.list.createNewEmployee`, resolved by the server page. Passed as PLAIN DATA rather than read
    *  here so this file stays on ONE message namespace (test/i18n-coverage.test.ts check C skips a file
@@ -64,6 +65,8 @@ export function CreateEmployeeDialog({
   employeeIdRules: Record<string, EmployeeIdRule>;
   /** Board 85115f2d — the same optional dropdown as on the full page; null while the switch is Off. */
   templates?: CreateTemplates | null;
+  /** Board 59c30760 — the companies the work email is filled in for, as on the full page. */
+  workEmailCompanyIds?: string[] | null;
 }) {
   const t = useTranslations('people.wizard');
   const router = useRouter();
@@ -162,6 +165,7 @@ export function CreateEmployeeDialog({
                 employeeIdRules={employeeIdRules}
                 framed={false}
                 templates={templates}
+                workEmailCompanyIds={workEmailCompanyIds}
                 onCreated={setCreated}
                 onCancel={() => change(false)}
               />

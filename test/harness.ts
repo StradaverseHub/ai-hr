@@ -97,6 +97,8 @@ const ALL_TABLES = [
   // ever cleared by accident.
   // 85115f2d (10630) — Hiring Default Templates, and which one a draft was filled in from.
   'employee_draft_hiring_template', 'employee_draft', 'hiring_default_template',
+  // 59c30760 (11050) — the Auto Email Address Generator: a surviving switch would refuse a shared address in a later test file.
+  'work_email_template_company', 'work_email_template', 'work_email_setting',
   // 476f23ed — the movement event-type catalogue (migration 0340). Explicit for the same reason as the
   // line above: a surviving overlay row would rename or switch off an event type for a later test file,
   // and the symptom would be a movement that "disappeared" from Employment History with no obvious cause.
@@ -150,6 +152,8 @@ const ALL_TABLES = [
   'entitlement_template', 'entitlement_eligibility_rule', 'entitlement_reset_archive',
   // 16282297 (10040) — a named selection's members. Cascades from its rule, listed explicitly per the convention above.
   'entitlement_eligibility_member',
+  // df384f3d (10930) — the reasons ticked for a leave type. Before the reasons and the leave types it names.
+  'leave_type_reason',
   // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
   'leave_reason',
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.
@@ -174,6 +178,8 @@ const ALL_TABLES = [
   'onehr_kpi_correction', 'onehr_kpi_line', 'onehr_kpi_plan', 'onehr_result_history',
   // b0cdd1da (10780) — OT Claimable Condition: the decision of each request, the templates, their versions and salary ranges.
   'overtime_claim_decision', 'overtime_claim_version_salary', 'overtime_claim_template_version', 'overtime_claim_template',
+  // 9f9e4adb (10890) — the dates behind an attendance line of payroll, and the settings they come from.
+  'payroll_attendance_deduction_day', 'attendance_deduction_revision',
   // 12010 to 12030 — Performance Year-End: the release, the calculation's inputs and the re-pin queue.
   'onehr_ye_person', 'onehr_ye_cycle', 'onehr_ye_user_role', 'onehr_ye_user_role_module', 'onehr_ye_cycle_exclusion', 'onehr_ye_cycle_participant',
   'onehr_ye_offline_result', 'onehr_ye_app_setting', 'onehr_ye_assignment', 'onehr_ye_buceo_seat', 'onehr_ye_chair_lock', 'onehr_ye_report_release',

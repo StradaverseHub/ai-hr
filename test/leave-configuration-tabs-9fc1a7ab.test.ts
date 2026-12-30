@@ -5,21 +5,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { storedDurationsFor } from '../lib/leave-durations';
 import { SCREENS } from '../lib/permissions';
 import {
   LEAVE_APPLICATION_RULES_HREF,
   LEAVE_ASSIGNMENT_HREF,
+  LEAVE_CONFIGURATION_RAIL_COOKIE,
   LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
+  isLeaveConfigurationPath,
   leaveAssignmentForwardHref,
   leaveConfigTabHref,
+  leaveTypeDuplicateHref,
   leaveTypeForwardHref,
   leaveWorkspaceStepIn,
   selectedLeaveTypeFrom,
 } from '../lib/leave-configuration-tabs';
 import {
-  duplicateDropsEarnedMethod,
   leaveApplicationStepCompleted,
   leavePolicyBlockingFindings,
   leavePolicyFindings,
@@ -72,16 +75,16 @@ describe('9fc1a7ab · the Leave Configuration tab row', () => {
 });
 
 describe('9fc1a7ab · which workspace tab draws which step', () => {
-  it('Leave Type keeps the type, who is eligible and who approves it; Leave Policy the rules; Application Rules what an application must meet (565e61c4)', () => {
-    expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'eligibility', 'approvers']);
+  it('Leave Type keeps the type and who approves it (ea12f4c1 removed who is eligible); Leave Policy the rules; Application Rules what an application must meet (565e61c4)', () => {
+    expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'approvers']);
     expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement']);
     expect(LEAVE_WORKSPACE_STEPS.application).toEqual(['application']);
     // a32e894e — Payroll Impact draws its one section.
     expect(LEAVE_WORKSPACE_STEPS.payroll).toEqual(['payroll']);
     // Every section is on exactly one tab.
     const all = Object.values(LEAVE_WORKSPACE_STEPS).flat();
-    expect(all).toHaveLength(6);
-    expect(new Set(all).size).toBe(6);
+    expect(all).toHaveLength(5);
+    expect(new Set(all).size).toBe(5);
   });
 
   it('a step of the other tab opens that tab\'s first step instead', () => {
@@ -98,7 +101,7 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
   it('the Leave Cycle has one home, Leave Policy\'s first section, and nothing links to Step 1 any more', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const tab3 = tabs.slice(tabs.indexOf("{drawn('entitlement') && ("), tabs.indexOf("{drawn('application') && ("));
-    const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('eligibility') && ("));
+    const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('approvers') && ("));
     expect(tab1.length).toBeGreaterThan(1000);
     expect(tab3.length).toBeGreaterThan(1000);
     expect(tab3).toContain('name="yearCycleValue"');
@@ -148,6 +151,32 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
   });
 });
 
+describe('10581fd1 · the pages of Leave Configuration, and the Duplicate address', () => {
+  it('names the list and every step of a leave type, and no other page', () => {
+    const steps = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items.map((i) => i.href.split('?')[0]);
+    for (const path of [...steps, '/admin/leave-config/types', '/admin/leave-config/types/anything']) expect(isLeaveConfigurationPath(path), path).toBe(true);
+    const others = LEAVE_CONFIG_MAP.filter((g) => g.id !== 'entitlements').flatMap((g) => g.items.map((i) => i.href.split('?')[0]!));
+    expect(others.length, 'non-vacuous').toBeGreaterThan(3);
+    for (const path of [...others, '/', '/leave', '/admin/leave', '/admin/leave-config', '/admin/leave-config/types-of-something', '/admin/leave-config/policyholders', null, undefined]) {
+      expect(isLeaveConfigurationPath(path), String(path)).toBe(false);
+    }
+  });
+
+  it('remembers the menu in a cookie of its own', () => {
+    expect(LEAVE_CONFIGURATION_RAIL_COOKIE).not.toBe('rail_collapsed');
+    // The server reads the same cookie the button writes, and only `0` (widened) opens the menu there.
+    expect(read('app/layout.tsx')).toContain("cookieStore.get(LEAVE_CONFIGURATION_RAIL_COOKIE)?.value !== '0'");
+    expect(read('app/layout.tsx')).toContain("cookieStore.get('rail_collapsed')?.value === '1'");
+  });
+
+  it('an older Duplicate link opens the list, and its fragment does not send it on to the leave type', () => {
+    expect(leaveTypeDuplicateHref(ID)).toBe(`/admin/leave-config/types?duplicate=${ID}`);
+    expect(leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search: `?duplicate=${ID}`, hash: `#type-${ID}` })).toBeNull();
+    // A malformed one asks for nothing, so the fragment is what the link means.
+    expect(leaveTypeForwardHref({ pathname: '/admin/leave-config/types', search: '?duplicate=x', hash: `#type-${ID}` })).toContain(`leaveType=${ID}`);
+  });
+});
+
 describe('ef42c78b · an Employee Assignment address opens Entitlement Table with its question', () => {
   const EMP = '7c1d2e3f-4a5b-4c6d-8e7f-a32e894eaa02';
   const TYPE = '5a0b1c2d-3e4f-4a5b-8c6d-ef42c78baa03';
@@ -187,10 +216,12 @@ describe('ef42c78b · an Employee Assignment address opens Entitlement Table wit
       expect(to.pathname).toBe(TABLES);
       expect([...to.searchParams.keys()].filter((k) => k.startsWith('explain'))).toEqual([]);
     }
-    // The Entitlement Table page sends an address on only for an `explain…` name, and to the same place.
+    // The Entitlement Table page sends an address on for an `explain…` name, to the same place, and for a No Balance leave
+    // type (ea12f4c1), which has no such step, to Basic Information. Nothing else.
     const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
-    expect(page.match(/redirect\(/g)).toHaveLength(1);
+    expect(page.match(/redirect\(/g)).toHaveLength(2);
     expect(page).toContain('redirect(leaveAssignmentForwardHref(sp0));');
+    expect(page).toContain("if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));");
     expect(page).not.toContain('LEAVE_ASSIGNMENT_HREF');
   });
 });
@@ -199,6 +230,9 @@ const facts = (over: Partial<LeavePolicyRuleFacts> = {}): LeavePolicyRuleFacts =
   role: null,
   code: 'FICT_LEAVE',
   accrualMethod: 'grant_on_hire_prorated',
+  earningChangedAt: null,
+  followReplacementCredit: false,
+  balanceSourceTypeId: null,
   yearCycleOverride: 'c2c',
   eventDaysPerEvent: null,
   accrualUnconfigured: null,
@@ -233,21 +267,21 @@ describe('9fc1a7ab · the checks behind activation and the step states', () => {
     ).toEqual(['entitlementRoundingInvalid']);
   });
 
-  it('blocks an Earned Accrual method on a type that is not the Annual Leave — the refusal setLeaveTypeRules makes', () => {
+  it('blocks an earned method that is not in use: nobody would get a day', () => {
     expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly' })).map((x) => x.code)).toEqual(['earnedMethodNotAnnual']);
     expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_yearly_end', code: 'ANNUAL_COPY' })).map((x) => x.code)).toEqual([
       'earnedMethodNotAnnual',
     ]);
-    // The Annual Leave itself (by role, or the seeded code with no role) may earn through the year.
+    // 54667f1a — one that HR chose for the type is in use, except where the days are not earned over a year.
+    const earningChangedAt = new Date('2026-01-05T00:00:00Z');
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', earningChangedAt }))).toEqual([]);
+    expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', earningChangedAt, balanceSourceTypeId: 'other' })).map((x) => x.code)).toEqual(['earnedMethodNotAnnual']);
+    // The Annual Leave itself (by role, or the seeded code with no role) always uses the method it stores.
     expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', role: 'annual' }))).toEqual([]);
     expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_daily', code: 'ANNUAL' }))).toEqual([]);
     expect(leavePolicyBlockingFindings(facts({ accrualMethod: 'earned_monthly', role: 'sick', code: 'ANNUAL' })).map((x) => x.code)).toEqual([
       'earnedMethodNotAnnual',
     ]);
-    // A copy never carries one over, and the confirmation says so before it is pressed.
-    expect(duplicateDropsEarnedMethod('earned_monthly')).toBe(true);
-    expect(duplicateDropsEarnedMethod('grant_on_hire_prorated')).toBe(false);
-    expect(duplicateDropsEarnedMethod(null)).toBe(false);
   });
 
   it('warns, without blocking, on what works today: the company cycle, no earning method, no table, gaps and overlaps', () => {
@@ -412,7 +446,9 @@ describe('9fc1a7ab follow-up · the checks and the Minimum days per application 
     expect(leavePolicyFindings(facts({ role: 'emergency', code: 'FICT_EL', minDaysPerApplication: 3, maxDaysPerLeaveYear: 2 }), tables)).toEqual([]);
   });
 
-  it('warns when half days are allowed and the minimum is above half a day (Step 1\'s own warning)', () => {
+  // 54667f1a — the minimum decides the durations, so this warning and the next stand only on a leave type that kept durations
+  // its minimum does not stand for (lib/leave-durations.ts): the fixtures below are such rows.
+  it('warns when half days are allowed and the minimum is above half a day', () => {
     for (const d of ['half_day_am', 'half_day_pm']) {
       const f = leavePolicyFindings(facts({ minDaysPerApplication: 1, durations: ['full_day', d] }), tables);
       expect(codes(f), d).toEqual([['minDaysRefusesHalfDay', 'warning', 'applicationLimits']]);
@@ -474,13 +510,24 @@ describe('9fc1a7ab follow-up · the checks and the Minimum days per application 
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 5 }), { ...tables, highestTableDays: 4 })).toEqual([]);
   });
 
+  it('54667f1a · and says neither once the minimum decides: no saved minimum refuses a duration it offers', () => {
+    for (const minimum of [null, 0.5, 1, 1.5, 3]) {
+      const f = leavePolicyFindings(facts({ minDaysPerApplication: minimum, durations: storedDurationsFor(minimum) }), tables);
+      expect(codes(f), String(minimum)).toEqual([]);
+    }
+  });
+
   it('Application Rules edits the minimum, in Application Limits, before the maximum consecutive leave', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
-    const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf('<TabSaveBar />', tabs.indexOf("{drawn('application') && (")));
+    const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf('</TabWorkspace>', tabs.indexOf("{drawn('application') && (")));
     expect(application.length).toBeGreaterThan(1000);
-    const minDays = application.indexOf('name="minDaysPerApplication"');
+    expect(application.match(/<ApplicationLimitsForm\b/g)).toHaveLength(1);
+    // 54667f1a — the three limits are one form, in a file of its own.
+    const limits = read('app/admin/leave-config/types/application-limits.tsx');
+    const minDays = limits.indexOf('name="minDaysPerApplication"');
     expect(minDays).toBeGreaterThan(0);
-    expect(application.indexOf('<MaxConsecutiveForm')).toBeGreaterThan(minDays);
+    expect(limits.indexOf('name="maxConsecutiveDays"')).toBeGreaterThan(minDays);
+    expect(limits.indexOf('name="maxDaysPerLeaveYear"')).toBeGreaterThan(limits.indexOf('name="maxConsecutiveDays"'));
     expect(tabs).not.toContain('moved-min-days');
   });
 

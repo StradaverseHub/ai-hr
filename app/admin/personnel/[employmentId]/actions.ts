@@ -9,6 +9,8 @@ import { CorrectionCompanyConflictError, MovementHistoryError, type HistoryDateF
 import { movementImportIssueText } from '@/lib/movement-import-issues';
 import {setEmploymentBlacklist,setEmploymentInfo,setReportingLine} from '@/core/workforce-commands';
 import { publicErrorMessage } from '@/lib/public-error';
+import { WorkEmailTakenError } from '@/core/work-email-generator';
+import { WORK_EMAIL_GENERATED_FIELD } from '@/lib/work-email-rule';
 import { amendDirectSuperior, InformationCorrectionError, withdrawInformationCorrection } from '@/core/information-correction';
 import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
@@ -1241,9 +1243,12 @@ const orNull = (v: FormDataEntryValue | null): string | null => {
 async function applyPersonSection(
   s: Awaited<ReturnType<typeof requireAdmin>>,
   formData: FormData,
+  /** Board 59c30760: this card carries Contact & Address's work email, so one save of both cards writes a new address here. */
+  workEmailGenerated = false,
 ): Promise<void> {
   const employmentId = String(formData.get('employmentId'));
   await updatePerson(s, {
+    workEmail: { employmentId, generated: workEmailGenerated },
     personId: String(formData.get('personId')),
     fullName: String(formData.get('fullName') ?? ''),
     primaryEmail: String(formData.get('primaryEmail') ?? ''),
@@ -1400,6 +1405,12 @@ export async function setEmploymentScheduleGroupAction(formData: FormData) {
  * on the Movement path — createMovementEventAction recomputes for every comparison kind, which is every
  * kind that can move a grade. */
 
+/** Board 59c30760 — what the record says when somebody has the address: the next free one when it was generated, never whose it is. */
+async function workEmailTakenText(e: WorkEmailTakenError): Promise<string> {
+  const t = await getTranslations('people.workEmail');
+  return e.suggestion ? t('nextFree', { email: e.email, suggestion: e.suggestion }) : t('taken');
+}
+
 /**
  * b4682879 Contact & Address — instant-write of the structured home address + personal email + phone via
  * the same one writer (updatePerson). fullName is carried through as a hidden field (updatePerson keeps
@@ -1417,6 +1428,7 @@ async function applyContactAddressSection(
 ): Promise<void> {
   const via = String(formData.get('addressCopyVia') ?? '') === 'copy-permanent' ? 'copy-permanent' : undefined;
   await updatePerson(s, {
+    workEmail: { employmentId: String(formData.get('employmentId')), generated: formData.get(WORK_EMAIL_GENERATED_FIELD) === '1' },
     personId: String(formData.get('personId')),
     fullName: String(formData.get('fullName') ?? ''),
     primaryEmail: String(formData.get('primaryEmail') ?? ''),
@@ -1452,7 +1464,7 @@ export async function setContactAddressAction(formData: FormData) {
   try {
     await applyContactAddressSection(s, formData);
   } catch (e) {
-    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(publicErrorMessage(e))}`));
+    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(e instanceof WorkEmailTakenError ? await workEmailTakenText(e) : publicErrorMessage(e))}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
   redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
@@ -2117,8 +2129,9 @@ export async function setPassportAction(formData: FormData) {
  */
 export async function saveProfileTabAction(formData: FormData): Promise<TabSaveResult> {
   const s = await requireAdmin();
+  const workEmailGenerated = formData.get(`${SECTION_FIELD_PREFIX}.contact.${WORK_EMAIL_GENERATED_FIELD}`) === '1';
   return runTabSave(s, formData, PROFILE_TAB_SECTION_ORDER, {
-    person: applyPersonSection,
+    person: (session, fd) => applyPersonSection(session, fd, workEmailGenerated),
     compliance: applyComplianceSection,
     contact: applyContactAddressSection,
     ic: applyIcSection,
@@ -2288,6 +2301,8 @@ async function runTabSave(
     } catch (e) {
       // Best-effort revalidate for whatever DID commit before the failure, then report which card broke.
       if (saved.length > 0) revalidatePath(`/admin/personnel/${employmentId}`);
+      // Board 59c30760: whichever card carried the work email, the field to correct is on Contact & Address.
+      if (e instanceof WorkEmailTakenError) return { ok: false, saved, failedSection: 'contact', error: await workEmailTakenText(e) };
       return { ok: false, saved, failedSection: section, error: publicErrorMessage(e) };
     }
   }

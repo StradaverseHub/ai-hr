@@ -15,6 +15,7 @@ import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
 import type {OvertimeClaimEntitlement} from '../lib/overtime-claim';
+import type { WorkEmailUsernameRule, WorkEmailWhenTaken } from '../lib/work-email-rule';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -894,7 +895,11 @@ export const person = pgTable(
     importPendingAttemptId: uuid('import_pending_attempt_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('person_tenant_idx').on(t.tenantId)],
+  (t) => [
+    index('person_tenant_idx').on(t.tenantId),
+    // Board 59c30760 (11050): who has this work email. NOT unique: people who share an address keep it.
+    index('person_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(primary_email))`).where(sql`voided_at is null`),
+  ],
 );
 
 export const position = pgTable(
@@ -1535,16 +1540,19 @@ export const leaveType = pgTable('leave_type', {
   //   maxDocBytes: per-file size ceiling. Replaces the previously hard-coded 10 MB; default keeps it.
   maxDocBytes: integer('max_doc_bytes').notNull().default(10 * 1024 * 1024),
   //   employeeRemarkRequired: require a non-empty employee remark on submission.
+  //     df384f3d: this is the stored REQUIRED of the Reason setting. On the web forms it asks for a reason; for a caller
+  //     that does not offer the list of reasons (the mobile app, the assistant) a remark satisfies it too, as before.
   employeeRemarkRequired: boolean('employee_remark_required').notNull().default(false),
+  //   reasonShown (df384f3d, migration 10930): false ⇒ the Reason setting is Not shown: the web forms have no Reason field
+  //     and nothing is recorded. Read with the flag above through lib/leave-reason-choice.ts, where Not shown wins. NOT NULL
+  //     DEFAULT true ⇒ every type that predates it keeps its Reason field.
+  reasonShown: boolean('reason_shown').notNull().default(true),
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
   hrRemarkRequired: boolean('hr_remark_required').notNull().default(false),
-  // Unpaid-leave payroll-impact integration: gates emission of the on-approval payroll signal (enriches the
-  // existing leave-request.approved event) — "activated once Payroll module integration is done". This column
-  // does NOT change what payroll deducts: payroll deduction itself is still driven by paid=false in
-  // core/payroll.ts (unpaidDaysByEmployment). The "Affects Payroll Deduction" flag the admin sees is derived
-  // read-only from !paid (no second stored column). Default false; the migration/seed backfill it true for
-  // existing unpaid (paid=false) types so they emit the signal by default.
+  // NOT USED since d5444f97: no code reads it or sets it, and the column waits for a later clean-up. It asked for a payroll
+  // note on the leave-request.approved event, which nothing read. What payroll deducts has always followed paid=false
+  // (core/payroll.ts unpaidDaysByEmployment).
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
   // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
   // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
@@ -1553,13 +1561,15 @@ export const leaveType = pgTable('leave_type', {
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
-  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for unused days (an earning item), for days
-  // taken beyond what was earned (a deduction item; stored, not used yet) and for a balance below zero (a deduction item).
-  // Set on Annual Leave only, all three together. Names HR chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the
-  // one that fits beside a leaver, and nothing computes with them or adds a line. NULL (every row today) ⇒ "Not set".
-  // Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same ON DELETE rule as the column above.
+  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for days earned but not taken (an earning
+  // item) and for days taken beyond what was earned (a deduction item). Set on Annual Leave only, both together. Names HR
+  // chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the one that fits beside a leaver, and nothing computes with
+  // them or adds a line. NULL ⇒ "Not set". Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same
+  // ON DELETE rule as the column above.
   encashmentPayItemId: uuid('encashment_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   overtakenPayItemId: uuid('overtaken_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // The deduction item for a balance that drops below zero: optional, on any leave type that allows a negative balance, by the
+  // same writer file. Saved and shown; payroll does not use it yet. Kept when the leave type stops allowing one.
   negativePayItemId: uuid('negative_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
@@ -1573,11 +1583,11 @@ export const leaveType = pgTable('leave_type', {
   // Wave 2 (ADR-0038 2F-2 / R37): per-locale display names, { ms: { name }, zh: { name }, ... }.
   // Mirrors kb_document.i18n. Reads resolve to the viewer's locale, falling back to `name`.
   i18n: jsonb('i18n').$type<Record<string, { name: string }>>(),
-  // ADR-0048: allow-list of duration types this leave type supports, e.g.
-  // ["full_day","half_day_am","half_day_pm","hourly"]. null ⇒ full-day-only (preserves existing types).
-  // requestLeave rejects a chosen duration not in this list.
+  // ADR-0048: the durations this leave type supports besides full days, e.g. ["half_day_am","half_day_pm","hourly"]; null ⇒
+  // full days only. 54667f1a: NOT A SETTING ANY MORE. minDaysPerApplication decides the durations, and every save of it writes
+  // them here, for the build before this one. Read in lib/leave-durations.ts and nowhere else; ask that module.
   durations: jsonb('durations').$type<string[]>(),
-  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in the Allowed durations card: a full-day
+  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in Leave Duration Calculation: a full-day
   // application on a half-day shift deducts 1 day instead of 0.5. Either this or company.leaveHalfDayFullDeduction is
   // enough. Read for a working-day type only (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
   halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
@@ -1855,6 +1865,14 @@ export const leaveType = pgTable('leave_type', {
    */
   followReplacementCredit: boolean('follow_replacement_credit').notNull().default(false),
   /**
+   * ea12f4c1 (migration 10910) — ENTITLEMENT TYPE, on Basic Information. 'balance' (every row that predates it, except the
+   * unpaid types the migration marked): employees are given days and each application uses them. 'none', No Balance: no days
+   * are given and every day taken is unpaid leave. Never compare the column: lib/leave-entitlement-type.ts
+   * `leaveTypeHasNoBalance` is the one question. NOT NULL DEFAULT 'balance'; a DB CHECK holds the two values. The
+   * service (core/admin.ts updateLeaveType) refuses 'none' for the types that need a balance and keeps `paid` false.
+   */
+  entitlementType: text('entitlement_type').$type<'balance' | 'none'>().notNull().default('balance'),
+  /**
    * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
    * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
    * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).
@@ -1911,6 +1929,11 @@ export const leaveType = pgTable('leave_type', {
   //     and only the first was asked for. The open contract is also what lets a pack introduce a cadence
   //     later without a schema change, which is why no CHECK is added here.
   accrualMethod: text('accrual_method'),
+  //   earningChangedAt — 54667f1a (migration 10940): when HR last moved this type between days given up front and days
+  //     earned over the year. Written with `accrual_method` by setLeaveTypeRules and duplicateLeaveType, read through
+  //     lib/leave-earning.ts only. NULL on a type that is not Annual Leave and stores an earned method = stored before it
+  //     could be used: no run credits it until HR chooses a method.
+  earningChangedAt: timestamp('earning_changed_at', { withTimezone: true }),
   //   carryForwardMax — `accrual.carryForwardMax`, the cap on days carried into the next leave year.
   carryForwardMax: numeric('carry_forward_max', { precision: 6, scale: 2 }),
   //   carryForwardPercent — 7cd914b1 (migration 0349): carry forward a PERCENTAGE of the balance the
@@ -2066,6 +2089,9 @@ export const leaveType = pgTable('leave_type', {
   //     0.5-day steps. NULL ⇒ no minimum (every row that predates it). Compared with the days the application
   //     CHARGES, after the type's counting rule. CHECK leave_type_min_days_per_application_check: NULL, or >= 0.5
   //     and a multiple of 0.5. updateLeaveType refuses a maximum below it.
+  //     54667f1a (migration 10950): it also decides which durations the type allows (lib/leave-durations.ts). No column
+  //     default on purpose: every writer that creates a leave type states 1, so the build before this one, which reads the two
+  //     columns as separate settings, never creates a type whose half days it would refuse.
   minDaysPerApplication: numeric('min_days_per_application', { precision: 6, scale: 2 }),
   //   maxBalanceDays — the Maximum Balance clamp (9d8cf621). NOTE its source: this exists TODAY only as a
   //     PER-SERVICE-BAND value inside `accrual.serviceBands[].maxBalanceDays`, never at policy level. The
@@ -2126,6 +2152,8 @@ export const leaveType = pgTable('leave_type', {
     columns: [t.tenantId, t.approvalTemplateId],
     foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id],
   }),
+  // df384f3d (migration 10930) — what leave_type_reason names a leave type and its tenant by.
+  unique('leave_type_id_tenant_uq').on(t.id, t.tenantId),
 ]);
 
 // Wave 2 (ADR-0041 2E): tenant grade catalog — seniority bands (Executive, Non-Executive, G1…).
@@ -2727,6 +2755,27 @@ export const leaveReason = pgTable(
   ],
 );
 
+// df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
+// > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
+// name the tenant, so a row never joins two accounts; the rows of a deleted leave type go with it. Row security: the tenant
+// reads, an administrator adds and removes; no UPDATE grant. Service: core/leave-type-reasons.ts.
+export const leaveTypeReason = pgTable(
+  'leave_type_reason',
+  {
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    leaveReasonId: uuid('leave_reason_id').notNull(),
+    tenantId: tenantId(),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by'),
+  },
+  (t) => [
+    primaryKey({ name: 'leave_type_reason_pk', columns: [t.leaveTypeId, t.leaveReasonId] }),
+    foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_reason_leave_reason_fk', columns: [t.leaveReasonId, t.tenantId], foreignColumns: [leaveReason.id, leaveReason.tenantId] }),
+    index('leave_type_reason_reason_idx').on(t.leaveReasonId),
+  ],
+);
+
 export const leaveRequest = pgTable(
   'leave_request',
   {
@@ -3031,7 +3080,7 @@ export const leaveRequestDate = pgTable(
 );
 
 // Wave 2 (ADR-0038 2B): instance approval steps generated for a leave request when its company runs a
-// multi-step chain. decideLeave advances the lowest-index pending step; the request is approved only
+// multi-step chain. decideLeave advances the open step (lib/leave-open-steps.ts); the request is approved only
 // when the final step clears, and rejected if any step is rejected. subject_employment_id is
 // denormalized from the request so RLS reuses can_see_employment (same rule as leave_request).
 export const leaveApprovalStep = pgTable(
@@ -3065,6 +3114,11 @@ export const leaveApprovalStep = pgTable(
     // to the escalation sweep's per-step dedup. Snapshotted here rather than re-read from the template for
     // the same reason approverEmploymentId is.
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): the level this step belongs to, counted from 0, and whether everybody in that level is
+     *  asked at once. Both NULL on a request submitted before it, which is asked one step at a time. Whose turn it is comes
+     *  from lib/leave-open-steps.ts or app.leave_open_steps, never from these columns alone. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -3142,6 +3196,9 @@ export const leaveCancellationStep = pgTable(
     approverKind: text('approver_kind').notNull(),
     approverEmploymentId: uuid('approver_employment_id').references(() => employment.id),
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): copied from the request's own steps; read as on leave_approval_step. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -3232,7 +3289,17 @@ export const leaveApprovalTemplate = pgTable(
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
+    /** false: archived. The column keeps its name; every screen says Archived (86f2a191). */
     active: boolean('active').notNull().default(true),
+    /** 86f2a191 (migration 11060) — read only in an account whose list decides (`leaveApprovalWorkflowOrder`). */
+    code: text('code'),
+    /** The place in the order; the screen numbers the active workflows 1, 2, 3. NULL: archived, or never placed. Fractions let an
+     *  administrator of some companies put a row between two workflows of others without writing those. */
+    priority: doublePrecision('priority'),
+    /** Every company, future ones included. Otherwise the companies are in `leaveApprovalTemplateCompany`. */
+    allCompanies: boolean('all_companies').notNull().default(false),
+    /** The eligibility groups (lib/leave-workflow-order.ts LeaveWorkflowEligibility): one flat group or {groups:[...]}. */
+    eligibility: jsonb('eligibility').notNull().default(sql`'{}'::jsonb`),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -3247,8 +3314,48 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
     // ba72bef2 (migration 10880) — what leave_type.approval_template_id refers to, tenant included.
     unique('leave_approval_template_tenant_id_uq').on(t.tenantId, t.id),
+    // 86f2a191 — a code is unique in the account, archived workflows included. That two active workflows never share a place is a
+    // deferrable exclusion constraint of migration 11060, which this builder cannot express.
+    uniqueIndex('leave_approval_template_code_uq').on(t.tenantId, sql`lower(${t.code})`),
   ],
 );
+
+/** 86f2a191 (migration 11060) — present once the account's list of workflows decides who approves: the first active workflow, by
+ *  priority, that covers the employee. Without it `leave_approval_policy` and `leave_approval_rule` decide as before. `version`
+ *  moves with every change of the order; an order read at an older one is refused. `report` is the conversion's evidence. */
+export const leaveApprovalWorkflowOrder = pgTable('leave_approval_workflow_order', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  version: integer('version').notNull().default(1),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  startedBy: uuid('started_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  changedBy: uuid('changed_by'),
+});
+
+/** 86f2a191 (migration 11060) — the companies of a workflow that is not for all of them. */
+export const leaveApprovalTemplateCompany = pgTable('leave_approval_template_company', {
+  templateId: uuid('template_id').notNull(),
+  companyId: uuid('company_id').notNull(),
+  tenantId: tenantId(),
+}, (t) => [
+  primaryKey({ columns: [t.templateId, t.companyId] }),
+  foreignKey({ name: 'leave_approval_template_company_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }).onDelete('cascade'),
+  foreignKey({ name: 'leave_approval_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId],
+    foreignColumns: [company.id, company.tenantId] }),
+  index('leave_approval_template_company_company_idx').on(t.companyId, t.tenantId),
+]);
+
+/** 86f2a191 (migration 11060) — a workflow that has decided an application. It is archived, never deleted. */
+export const leaveWorkflowUse = pgTable('leave_workflow_use', {
+  templateId: uuid('template_id').primaryKey(),
+  tenantId: tenantId(),
+  firstUsedAt: timestamp('first_used_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: 'leave_workflow_use_template_fk', columns: [t.tenantId, t.templateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id] }),
+]);
 
 /** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
  *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
@@ -8410,6 +8517,11 @@ export const payrollIndividualTxn = pgTable(
     uniqueIndex('payroll_individual_txn_source_ref_uq')
       .on(t.tenantId, t.employmentId, t.txnDate, t.componentId, t.source, t.sourceRef)
       .where(sql`source_ref is not null`),
+    // 10890 (9f9e4adb) — one line that payroll writes from attendance per employee, month, kind and Pay Item. The kinds are
+    // ATTENDANCE_LINE_REF in lib/attendance-deduction.ts. On a large table the post-migration step builds it.
+    uniqueIndex('payroll_individual_txn_attendance_line_uq')
+      .on(t.tenantId, t.companyId, t.employmentId, t.payPeriod, t.sourceRef, t.componentId)
+      .where(sql`source = 'attendance' and source_ref in ('deduction:late_early', 'deduction:absent')`),
     // 0db616f3 (0437) — PARTIAL, so it is empty the day it lands and only ever holds lines that have
     // actually been paid. Both readers want exactly this key: the fold ("consumed by nobody or by me")
     // and the reset/teardown clear ("everything this run consumed").
@@ -11053,6 +11165,8 @@ export const employeeDraft = pgTable(
       // Raw column name in the predicate, matching every other partial index in this file: the builder
       // qualifies a `${t.col}` reference, which is not what a CREATE INDEX ... WHERE clause accepts.
       .where(sql`reserved_employee_code is not null`),
+    // Board 59c30760 (11050): which draft holds this work email. Not unique either.
+    index('employee_draft_tenant_work_email_idx').on(t.tenantId, sql`lower(btrim(data -> 'profile' ->> 'primaryEmail'))`),
   ],
 );
 
@@ -11119,6 +11233,86 @@ export const employeeDraftHiringTemplate = pgTable(
       foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
     }).onDelete('set null'),
     index('employee_draft_hiring_template_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
+  ],
+);
+
+/**
+ * work_email_template = how the work emails of a company's new employees are formed (board 59c30760, migration 11050).
+ * `allCompanies`, or the companies in work_email_template_company. The rule itself is lib/work-email-rule.ts; rows are read and
+ * written through core/work-email-generator.ts only. Row security: an administrator reads the templates that name one of their
+ * companies and every all-companies template, and changes one only when they administer every company it names; an
+ * all-companies template belongs to group administrators; never an agent. Deleting a template changes no address.
+ */
+export const workEmailTemplate = pgTable(
+  'work_email_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    allCompanies: boolean('all_companies').notNull(),
+    usernameRule: text('username_rule').$type<WorkEmailUsernameRule>().notNull(),
+    whenTaken: text('when_taken').$type<WorkEmailWhenTaken>().notNull(),
+    domain: text('domain').notNull(),
+    active: boolean('active').notNull().default(true),
+    /** Goes up by one on every save; a save that names an older one is refused. */
+    version: integer('version').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id'),
+    createdAt: createdAt(),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('work_email_template_id_tenant_active_uq').on(t.id, t.tenantId, t.active),
+    // One active all-companies template in a tenant.
+    uniqueIndex('work_email_template_active_all_uq').on(t.tenantId).where(sql`all_companies and active`),
+    index('work_email_template_tenant_name_idx').on(t.tenantId, sql`lower(${t.name})`, t.id),
+    foreignKey({ name: 'work_email_template_created_by_fk', columns: [t.createdByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    foreignKey({ name: 'work_email_template_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
+    check('work_email_template_username_rule_check', sql`${t.usernameRule} in ('first', 'last', 'first_initial', 'last_initial', 'first_last', 'first_initial_last', 'first_last_initial', 'initials')`),
+    check('work_email_template_when_taken_check', sql`${t.whenTaken} in ('number', 'random_number', 'random_username')`),
+    check('work_email_template_domain_check', sql.raw(`char_length(domain) <= 189 and domain ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$'`)),
+    check('work_email_template_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+/** The companies of a template that is not for all companies (11050). `active` is the template's own: the foreign key keeps the
+ *  two equal, so the partial unique index can hold "one active template for each company". The application never updates a row. */
+export const workEmailTemplateCompany = pgTable(
+  'work_email_template_company',
+  {
+    templateId: uuid('template_id').notNull(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id').notNull(),
+    active: boolean('active').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'work_email_template_company_pk', columns: [t.templateId, t.companyId] }),
+    foreignKey({
+      name: 'work_email_template_company_template_fk',
+      columns: [t.templateId, t.tenantId, t.active],
+      foreignColumns: [workEmailTemplate.id, workEmailTemplate.tenantId, workEmailTemplate.active],
+    }).onUpdate('cascade').onDelete('cascade'),
+    foreignKey({ name: 'work_email_template_company_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    uniqueIndex('work_email_template_company_active_uq').on(t.tenantId, t.companyId).where(sql`active`),
+    index('work_email_template_company_company_idx').on(t.companyId, t.tenantId),
+  ],
+);
+
+/** The switch of the Auto Email Address Generator (11050): one row for each tenant, and no row means off. */
+export const workEmailSetting = pgTable(
+  'work_email_setting',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+    enabled: boolean('enabled').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'work_email_setting_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('work_email_setting_version_check', sql`${t.version} >= 1`),
   ],
 );
 
@@ -12533,6 +12727,42 @@ export const attendanceExceptionRevision = pgTable('attendance_exception_revisio
  id:id(),tenantId:tenantId(),ruleId:uuid('rule_id').notNull().references(()=>attendanceRule.id),
  effectiveFrom:date('effective_from').notNull(),enabled:boolean('enabled').notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
 },t=>[uniqueIndex('attendance_exception_revision_rule_date_uq').on(t.ruleId,t.effectiveFrom)]);
+
+/** 10890 (9f9e4adb) — what a Schedule Group deducts from pay for Late In, Early Out and Absent; one row per save, append
+ * only. packs/attendance/deduction-settings.ts writes it and says which row decides a date. */
+export const attendanceDeductionRevision = pgTable('attendance_deduction_revision',{
+ id:id(),tenantId:tenantId(),ruleId:uuid('rule_id').notNull(),ordinal:integer('ordinal').notNull(),
+ effectiveFrom:date('effective_from').notNull(),savedOn:date('saved_on').notNull(),
+ minutesComponentId:uuid('minutes_component_id'),minutesMethod:text('minutes_method').$type<'late_in'|'early_out'|'late_in_early_out'>(),
+ absentComponentId:uuid('absent_component_id'),createdBy:uuid('created_by').notNull(),createdAt:createdAt(),
+},t=>[
+ unique('attendance_deduction_revision_identity_uq').on(t.id,t.tenantId),
+ unique('attendance_deduction_revision_ordinal_uq').on(t.tenantId,t.ruleId,t.ordinal),
+ foreignKey({name:'attendance_deduction_revision_rule_fk',columns:[t.ruleId,t.tenantId],foreignColumns:[attendanceRule.id,attendanceRule.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_minutes_fk',columns:[t.minutesComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_absent_fk',columns:[t.absentComponentId,t.tenantId],foreignColumns:[payComponent.id,payComponent.tenantId]}).onDelete('restrict'),
+ foreignKey({name:'attendance_deduction_revision_created_by_fk',columns:[t.createdBy,t.tenantId],foreignColumns:[appUser.id,appUser.tenantId]}),
+ index('attendance_deduction_revision_minutes_idx').on(t.minutesComponentId).where(sql`minutes_component_id is not null`),
+ index('attendance_deduction_revision_absent_idx').on(t.absentComponentId).where(sql`absent_component_id is not null`),
+]);
+/** 10890 (9f9e4adb) — the dates and minutes behind one attendance line of Payroll Transaction Entry; no amount. The rows go
+ * with their line and are replaced when payroll is processed again. packs/payroll/attendance-deduction.ts writes them. */
+export const payrollAttendanceDeductionDay = pgTable('payroll_attendance_deduction_day',{
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull(),employmentId:uuid('employment_id').notNull(),
+ txnId:uuid('txn_id').notNull().references(()=>payrollIndividualTxn.id,{onDelete:'cascade'}),
+ kind:text('kind').$type<'late_early'|'absent'>().notNull(),attendanceDate:date('attendance_date').notNull(),
+ lateInMinutes:integer('late_in_minutes'),earlyOutMinutes:integer('early_out_minutes'),
+ leaveMinutes:integer('leave_minutes').notNull().default(0),leaveSession:text('leave_session').$type<'AM'|'PM'|'hourly'|'full_day'|'several'>(),
+ overtimeOffsetMinutes:integer('overtime_offset_minutes').notNull().default(0),exempted:boolean('exempted').notNull().default(false),
+ counted:integer('counted').notNull(),settingRevisionId:uuid('setting_revision_id').notNull(),createdAt:createdAt(),
+},t=>[
+ unique('payroll_attendance_deduction_day_line_uq').on(t.txnId,t.attendanceDate),
+ foreignKey({name:'payroll_attendance_deduction_day_company_fk',columns:[t.companyId,t.tenantId],foreignColumns:[company.id,company.tenantId]}),
+ foreignKey({name:'payroll_attendance_deduction_day_employment_fk',columns:[t.employmentId,t.tenantId],foreignColumns:[employment.id,employment.tenantId]}),
+ foreignKey({name:'payroll_attendance_deduction_day_setting_fk',columns:[t.settingRevisionId,t.tenantId],foreignColumns:[attendanceDeductionRevision.id,attendanceDeductionRevision.tenantId]}).onDelete('restrict'),
+ uniqueIndex('payroll_attendance_deduction_day_once_uq').on(t.tenantId,t.employmentId,t.kind,t.attendanceDate).where(sql`counted > 0`),
+ index('payroll_attendance_deduction_day_setting_idx').on(t.settingRevisionId),
+]);
 
 /** Company execution policies do not split the tenant-wide Schedule Group/shift catalogue.
  * Append-only starts partition the timeline; before the first version the group remains legacy. */

@@ -57,8 +57,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_LEAVE',
     description: 'For approved professional exams (fictional).',
     paid: true,
-    eligibility: null,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -78,21 +76,16 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: 'graduationcap',
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
     cancelAutoApprove: false,
     cancelNotify: false,
-    sendToPayroll: false,
     rules: {},
     ...over,
   };
@@ -111,9 +104,8 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
     >
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
-        balanceSourceOptions={[]}
+        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         openTab={openTab}
         updateTypeAction={noop}
         setTypeRulesAction={noop}
@@ -129,7 +121,7 @@ const identityForm = (container: HTMLElement) =>
   container.querySelector('input[name="identity"][value="1"]')!.closest('form') as HTMLFormElement;
 const hidden = (form: HTMLFormElement, name: string) =>
   (form.querySelector(`input[type="hidden"][name="${name}"]`) as HTMLInputElement | null)?.value;
-/** 3ac01b97 — the tab's one Save and Discard changes, in the bar at the bottom of the tab. */
+/** 3ac01b97 — the tab's one Save and Discard Changes, in its bar. */
 const bar = () => screen.getByTestId('tab-save-bar');
 const saveBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).save }) as HTMLButtonElement;
 const discardBtn = (loc: Locale) => within(bar()).getByRole('button', { name: L(loc).discardChanges }) as HTMLButtonElement;

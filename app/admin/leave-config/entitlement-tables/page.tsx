@@ -11,9 +11,10 @@ import type { SessionContext } from '@/db/client';
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { isCalendarDate } from '@/lib/calendar-date';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
-import { leaveAssignmentForwardHref, leaveConfigTabHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
+import { leaveAssignmentForwardHref, leaveConfigTabHref, leaveTypeScreenHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
 import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
 import { getScopeIds } from '@/lib/scope';
+import { cn } from '@/lib/utils';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import { entitlementCoverageSummary, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
@@ -34,9 +35,12 @@ import { EmployeeLookUp } from './look-up';
 import { OpenSelectionFromHash } from './open-selection-from-hash';
 import { ReplacementCreditAssignment } from './replacement-credit-assignment';
 import { TableCarryCard } from './table-carry-card';
+import { SavedConditionsBox, savedConditions } from '../types/eligibility-conditions';
 import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
 import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
-import { LeaveTypeStepLinks } from '../types/leave-type-steps';
+import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../types/leave-type-steps';
+import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_BODY_CLS, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from '../types/leave-type-workspace';
+import { NoSaveBar } from '../types/tab-save';
 
 /**
  * a6fe37fc — ENTITLEMENT TABLES (`/admin/leave-config/entitlement-tables`), and since ef42c78b THE ONE PAGE FOR WHO GETS HOW
@@ -107,14 +111,17 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
     redirect(leaveAssignmentForwardHref(sp0));
   }
   const sp: Search = sp0.coverage === '1' ? { ...sp0, table: undefined } : sp0;
+  // a32e894e revision 4 — with a leave type in the address this is that leave type's own step: its shared header stands
+  // above, and there is no leave type to choose. Without one it stays the list of every leave type's tables.
+  const screenType = await leaveTypeOfAddress(sp.leaveType);
+  // ea12f4c1 — a No Balance leave type has no Entitlement Table step: the address opens Basic Information, before the tables
+  // are read.
+  if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
   // ef42c78b — without the selection report of every leave type: this page counts one leave type, with its own summary.
   const data = await loadEntitlementTablesData(s, { selection: false });
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');
-  // a32e894e revision 4 — with a leave type in the address this is that leave type's own step: its shared header stands
-  // above, and there is no leave type to choose. Without one it stays the list of every leave type's tables.
-  const screenType = await leaveTypeOfAddress(sp.leaveType);
   /** The leave type the filter is actually on — resolved through the SAME pure function the block scopes
    *  itself with, so the caption and the table below it cannot disagree about whether a filter applied. An
    *  id naming nothing resolves to undefined here exactly as it does there, and the caption says "all". */
@@ -133,20 +140,33 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   const banner = <ErrorBanner message={sp.error ?? (badDay ? tCoverage('invalidAsOf', { value: badDay }) : undefined)} />;
 
   if (screenType && filteredType) {
+    // ea12f4c1 — the conditions saved on the leave type itself still decide who may take it; they are read here, with or
+    // without a table.
+    const conditions = <SavedConditionsBox conditions={await savedConditions(filteredType, data.profileOptions ?? {})} resting={following} />;
+    const at = { type: screenType, current: 'entitlementTables' } as const;
+    // Days per event or from Replacement Credits: no table is saved here.
+    const noTables = following || screenType.eventCycle;
     return (
-      <div className="space-y-6 lg:pt-3">
-        <LeaveTypeScreenHeader type={screenType} current="entitlementTables" />
+      // 10581fd1 — the same frame as the other steps (types/leave-type-workspace.ts). Each table is saved in its own form, so the
+      // bar's Discard Changes and Save are greyed out and it says why.
+      <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
+        <LeaveTypeScreenHeader type={screenType} />
+        <NoSaveBar stepButtons={await LeaveTypeStepLinks(at)} says={noTables ? undefined : tCoverage('eachTableSaves')} />
+        {await LeaveTypeStepBar(at)}
         {banner}
-        <LeaveFollowUpJobs session={s} />
-        {following ? (
-          <FollowingReplacementCredit s={s} data={data} />
-        ) : (
-          await oneLeaveType({ s, sp, data, type: filteredType, eventCycle: screenType.eventCycle, followingTypes })
-        )}
-        {/* Days per event or from Replacement Credits: no coverage list to open one employee in, so a link that names one
-            opens that employee's tables across leave types. */}
-        {following || screenType.eventCycle ? <EmployeeLookUp today={data.today} following={followingTypes} button={false} /> : null}
-        <LeaveTypeStepLinks type={screenType} current="entitlementTables" />
+        <div data-testid="leave-type-scroll-body" className={cn(WORKSPACE_BODY_CLS, 'space-y-6')}>
+          {following ? (
+            <>
+              {conditions}
+              <FollowingReplacementCredit s={s} data={data} />
+            </>
+          ) : (
+            await oneLeaveType({ s, sp, data, type: filteredType, eventCycle: screenType.eventCycle, followingTypes, conditions })
+          )}
+          {/* No coverage list to open one employee in, so a link that names one opens that employee's tables across leave types. */}
+          {noTables ? <EmployeeLookUp today={data.today} following={followingTypes} button={false} /> : null}
+        </div>
+        <div className={WORKSPACE_FOOT_CLS}><LeaveFollowUpJobs session={s} compact /></div>
       </div>
     );
   }
@@ -262,6 +282,7 @@ async function oneLeaveType({
   type,
   eventCycle,
   followingTypes,
+  conditions,
 }: {
   s: SessionContext;
   sp: Search;
@@ -269,6 +290,7 @@ async function oneLeaveType({
   type: EntitlementTablesData['leaveTypes'][number];
   eventCycle: boolean;
   followingTypes: FollowingTypes;
+  conditions: ReactNode;
 }): Promise<ReactNode> {
   const t = await getTranslations('admin.entitlementTemplates');
   // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try.
@@ -327,6 +349,7 @@ async function oneLeaveType({
           </Link>
         )}
       </div>
+      {conditions}
       {eventCycle ? null : <CoverageCards typeId={type.id} figures={summary} />}
       <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} step={step} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data, type.id)} />

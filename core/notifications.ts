@@ -277,6 +277,8 @@ export async function currentApproverEmploymentsTx(tx: Tx, source: string, itemI
 /** Notifications are a per-tenant module now (ADR-0077 slice 3), not a deployment flag. */
 const enabled = (ctx: SessionContext) => isModuleEnabled(ctx, 'notifications');
 
+/** One approver step as the leave-cancellation.requested event carries it. */
+type AskedStepPayload={kind?:unknown;employmentId?:unknown;alternates?:unknown};
 const webNotificationRecipients:NotificationRecipientReaders<Tx>={
   probation:(tx,ev)=>probationNotificationRecipientsTx(tx,ev),
   contract:(tx,ev)=>contractNotificationRecipientsTx(tx,ev.aggregateId),
@@ -328,19 +330,23 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       // WHO APPROVES: the first level of the cancellation's copied chain — resolved through the SAME per-kind
       // resolver the escalation fan-out uses, alternates included — or, for a single-level chain (no steps),
       // the subject's current administrative manager, who decides a single-level cancellation today.
-      const first = (payload.firstStep ?? null) as { kind?: unknown; employmentId?: unknown; alternates?: unknown } | null;
+      // bf9cab9e — a first level that asks everybody at once names its other steps in `alsoAskedFirst`.
+      const first = (payload.firstStep ?? null) as AskedStepPayload | null;
       let approvers: string[] = [];
       if (first && typeof first.kind === 'string') {
-        approvers = await approverEmploymentsForKind(
-          tx,
-          ev.subjectEmploymentId,
-          first.kind,
-          typeof first.employmentId === 'string' ? first.employmentId : null,
-        );
-        for (const alt of sanitizeApprovalLevels(Array.isArray(first.alternates) ? first.alternates : [])) {
-          approvers = approvers.concat(
-            await approverEmploymentsForKind(tx, ev.subjectEmploymentId, alt.kind, alt.employmentId),
-          );
+        for (const step of [first, ...(Array.isArray(payload.alsoAskedFirst) ? (payload.alsoAskedFirst as AskedStepPayload[]) : [])]) {
+          if (typeof step.kind !== 'string') continue;
+          approvers = approvers.concat(await approverEmploymentsForKind(
+            tx,
+            ev.subjectEmploymentId,
+            step.kind,
+            typeof step.employmentId === 'string' ? step.employmentId : null,
+          ));
+          for (const alt of sanitizeApprovalLevels(Array.isArray(step.alternates) ? step.alternates : [])) {
+            approvers = approvers.concat(
+              await approverEmploymentsForKind(tx, ev.subjectEmploymentId, alt.kind, alt.employmentId),
+            );
+          }
         }
       } else {
         approvers = await approverEmploymentsForKind(tx, ev.subjectEmploymentId, 'direct_manager');

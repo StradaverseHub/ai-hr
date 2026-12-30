@@ -15,6 +15,7 @@ import { LeaveCohortJobPanel } from '@/components/leave-cohort-job-panel';
 import { activeLeaveCohortJob, readLeaveCohortJob } from '@/core/leave-cohort-job';
 import { LEAVE_GENERATION_JOB_KIND, leaveCohortJobActive } from '@/lib/leave-cohort-job';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { GENERATE_HREF, GENERATION_RUNS_PARAMS } from '@/lib/leave-generation-results';
 import { pageHref, parseKeysetPageQuery } from '@/lib/pagination';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
@@ -110,7 +111,8 @@ export default async function LeaveConfigGeneratePage({
         years={entitlementYearOptions(currentYear)}
         defaultYear={currentYear}
         today={today}
-        leaveTypes={types.map((x) => ({ value: x.id, label: x.name, usesMonthlyAccrual: usesMonthlyAccrual(x) }))}
+        /* ea12f4c1 — a No Balance type is given no days, so it is not offered; a run that names one says so (`no_balance`). */
+        leaveTypes={types.filter((x) => !leaveTypeHasNoBalance(x)).map((x) => ({ value: x.id, label: x.name, usesMonthlyAccrual: usesMonthlyAccrual(x) }))}
         criteriaSections={criteriaSections}
       />
       {/* r281 — Run Earned Accrual is a page of its own, directly after this one, and is never mounted here. */}

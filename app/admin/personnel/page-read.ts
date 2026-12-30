@@ -7,6 +7,8 @@ import {administratorPhotoRowsSql, employmentPhotoIdsTx} from '@/core/person-pho
 import {listConfigs} from '@/core/employee-id-config';
 import {settingEnabledOrDefault} from '@/core/entitlements';
 import {listHiringTemplateChoices} from '@/core/hiring-templates';
+import {workEmailCompaniesSql, workEmailCompanyIds, type WorkEmailCompanies} from '@/core/work-email-generator';
+import {isAdmin as isAdministrator} from '@/lib/authz-model';
 import {rehiredAsForEmploymentsTx} from '@/core/rehire';
 import type {WorkforcePageRead} from '@/lib/workforce-authz';
 import {sql} from 'drizzle-orm';
@@ -14,8 +16,11 @@ import type {PageQuery} from '@/lib/pagination';
 import {readPersonnelDraftList} from './draft-list-read';
 import {draftListScope, headcountFilters, type PersonnelListQuery} from './list-query';
 
-/** The reader's saved Personnel columns, selected in the gate's bounds statement (see below). */
-export const personnelPageExtra = (session: SessionContext): SQL => session.userId ? LIST_PREFERENCES_SQL : sql`null::jsonb`;
+/** The reader's saved Personnel columns and, for an administrator, the companies the work email is filled in for (board
+ * 59c30760), selected in the gate's bounds statement (see below). */
+export const personnelPageExtra = (session: SessionContext): SQL => sql`jsonb_build_object('columns', ${session.userId ? LIST_PREFERENCES_SQL : sql`null::jsonb`},
+  'workEmail', ${isAdministrator(session) ? workEmailCompaniesSql : sql`null::jsonb`})`;
+type PersonnelPageExtra = {columns: unknown; workEmail: WorkEmailCompanies | null} | null;
 
 /** Everything the Personnel screen reads, inside the ONE read-only snapshot its Workforce gate opens.
  *
@@ -37,6 +42,7 @@ export async function readPersonnelPageTx(access: WorkforcePageRead, p: {
     attach: criteria ? {criteria} : undefined,
     pagePhotos: ids => administratorPhotoRowsSql(session, ids),
   });
+  const extra = access.extra as PersonnelPageExtra;
   const workforceIds = new Set(access.companyIds);
   const companies = (await listCompanies(session, {}, tx)).filter(row => workforceIds.has(row.id));
   const departments = scopeIds.length ? await listDepartments(session, {companyIds: scopeIds, usage: false}, tx) : [];
@@ -57,6 +63,7 @@ export async function readPersonnelPageTx(access: WorkforcePageRead, p: {
   return {
     session, scopeIds, maintainIds, canCreate, overview,
     privateCriteria: criteria ? personnelPrivateCriteriaFrom(overview.attached.criteria) : null,
-    companies, departments, drafts, savedColumns: employeeListColumnsFrom(access.extra), idConfigs, hiringTemplates, photoIds, rehiredAs,
+    companies, departments, drafts, savedColumns: employeeListColumnsFrom(extra?.columns), idConfigs, hiringTemplates, photoIds, rehiredAs,
+    workEmailCompanyIds: canCreate ? workEmailCompanyIds(extra?.workEmail, companies.filter(row => maintainIds.has(row.id)).map(row => row.id)) : null,
   };
 }
