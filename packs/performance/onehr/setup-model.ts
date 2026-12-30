@@ -1,4 +1,4 @@
-import type { AdminItem } from './access';
+import type { AdminItem } from './access-admin-items';
 
 /** The one table of settings Setup gathers. Each is edited only on its own page: this list holds no writer. */
 export const SETUP_AREAS = ['cycle', 'performance', 'feedback', 'potential', 'calibration', 'career', 'messages'] as const;
