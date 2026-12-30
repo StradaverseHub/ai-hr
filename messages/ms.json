@@ -58300,6 +58300,26 @@
     "noteHint": "Disimpan bersama setiap keputusan yang anda buat di halaman ini. Pelulus melihatnya dalam notis.",
     "newestOf": "Menunjukkan {shown} yang terbaharu daripada {total}. Yang lebih lama muncul selepas anda memutuskan yang ini.",
     "byDate": "Diputuskan mengikut tarikh",
+    "balanceTitle": "Baki Cuti {name}",
+    "balanceUnavailable": "Baki cuti {name} tidak dapat dimuatkan sekarang. Anda masih boleh memohon cuti; muat semula halaman untuk mencuba lagi.",
+    "balanceNotVisible": "Peranan anda tidak membenarkan anda melihat baki cuti {name}.",
+    "noBalances": "Belum ada jenis cuti untuk dipaparkan bagi {name}.",
+    "noUpcoming": "{name} tiada cuti akan datang.",
+    "statusLine": "Untuk melihat status permohonan cuti {name}, buka <link>{screen}</link>.",
+    "form": {
+      "otherLeave": "Diambil daripada cuti lain pekerja",
+      "noDays": "{name} tiada hari untuk jenis cuti ini. Semak hari cutinya sebelum memohon.",
+      "validOnApproval": "Kredit mesti masih sah pada hari cuti diluluskan.",
+      "noCredits": "{name} belum ada kredit yang diluluskan."
+    },
+    "why": {
+      "linkLabel": "Kenapa baki {leaveType} {name} angka ini?",
+      "title": "Baki {leaveType} {name}",
+      "canApplyFor": "{name} boleh memohon",
+      "prorated": "{name} tidak bekerja sepanjang tahun cuti, jadi {annual} setahun penuh diprorata kepada {display}.",
+      "withheld": "HR tidak menunjukkan sebahagian angka ini kepada pekerja.",
+      "takenOnly": "Jenis cuti ini tiada kelayakan; hanya yang telah diambil oleh {name} dikira."
+    },
     "submittedToast": "Permohonan cuti dihantar bagi pihak {name}.",
     "stepRecorded": "Peringkat diluluskan bagi pihak. Permohonan bergerak ke pelulus seterusnya.",
     "approvedToast": "Cuti diluluskan bagi pihak pelulus.",

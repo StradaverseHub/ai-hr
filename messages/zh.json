@@ -58300,6 +58300,26 @@
     "noteHint": "会随您在此页面作出的每项决定一并保存。审批人会在通知中看到。",
     "newestOf": "显示最新的 {shown} 项，共 {total} 项。处理这些后会显示较早的申请。",
     "byDate": "按日期逐一决定",
+    "balanceTitle": "{name} 的假期余额",
+    "balanceUnavailable": "暂时无法加载 {name} 的假期余额。您仍可申请休假；请刷新页面重试。",
+    "balanceNotVisible": "您的角色不能查看 {name} 的假期余额。",
+    "noBalances": "暂时没有可为 {name} 显示的假期类型。",
+    "noUpcoming": "{name} 没有即将到来的假期。",
+    "statusLine": "要查看 {name} 的休假申请进度，请打开<link>{screen}</link>。",
+    "form": {
+      "otherLeave": "从该员工的其他假期中扣除",
+      "noDays": "{name} 没有此类假期的天数。申请前请先核对其天数。",
+      "validOnApproval": "额度在休假获批当天必须仍然有效。",
+      "noCredits": "{name} 尚无已批准的额度。"
+    },
+    "why": {
+      "linkLabel": "为什么 {name} 的{leaveType}余额是这个数字？",
+      "title": "{name} 的{leaveType}余额",
+      "canApplyFor": "{name} 可申请",
+      "prorated": "{name} 并未在整个假期年度在职，因此全年 {annual} 按比例折算为 {display}。",
+      "withheld": "人力资源部未向员工显示其中部分数字。",
+      "takenOnly": "此假期类型没有应享额度，仅统计 {name} 已休的天数。"
+    },
     "submittedToast": "已代表 {name} 提交假期申请。",
     "stepRecorded": "已代为批准此级别。申请将转到下一位审批人。",
     "approvedToast": "已代表审批人批准假期。",
