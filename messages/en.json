@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "Toggle theme"
     },
+    "textSize": {
+      "label": "Text size",
+      "s": "Small",
+      "m": "Standard",
+      "l": "Larger",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "Theme",
       "monolith": "Monolith",

@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "Chuyển giao diện"
     },
+    "textSize": {
+      "label": "Cỡ chữ",
+      "s": "Nhỏ",
+      "m": "Chuẩn",
+      "l": "Lớn hơn",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "Giao diện",
       "monolith": "Monolith",

@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "สลับธีม"
     },
+    "textSize": {
+      "label": "ขนาดตัวอักษร",
+      "s": "เล็ก",
+      "m": "มาตรฐาน",
+      "l": "ใหญ่ขึ้น",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "ธีม",
       "monolith": "Monolith",
