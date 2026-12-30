@@ -178,8 +178,9 @@ answers with the typed times.
 - **(f) `ot_minutes` is days × 480 and is not time worked.** The column must hold minutes. The event says so (`hrGrant.declaredDays`,
   `conversionRule.days = 'declared'`), and `daysEnteredByHr` (`db/toil-accrual-sql.ts`) is how a reader tells. Details and My Leave show
   days and "Entered by HR", never hours. Declared days do not come from a conversion table.
-- **(g) A credited day no longer holds a payroll run.** A day whose overtime cannot be worked out holds the run for a person to correct.
-  With a live credit it pays no overtime and its attendance cannot be corrected, so holding the run would leave nothing to do.
+- **(g) A day HR entered days for does not hold a payroll run.** A day whose overtime cannot be worked out holds the run for a person to
+  correct. With such a credit it pays no overtime and its attendance cannot be corrected, so holding the run would leave nothing to do.
+  A day with any other credit holds the run as it did.
 
 Credits given before this stay as they are, and every reader understands both kinds. An employee's own request is unchanged: its times
 come from attendance (section 10).

@@ -1,8 +1,9 @@
 /** Overtime Pattern cash inputs and retained Attendance Formula cash evidence. */
 import {allowanceCents} from '../lib/attendance-allowance-rules';
-import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
 import { attendance, attendanceOvertimeSource, company, compensation, employment, payComponent, payrollBatch, payrollCycle, toilAccrual, type PayrollPolicyConfig } from '../db/schema';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { withPayrollTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import { appendEvent, actorOf } from '../db/events';
@@ -108,6 +109,17 @@ export async function assertNoHeldOvertimeDaysTx(tx:Tx,ctx:SessionContext,days:r
  throw new OvertimePayrollError('unavailable',overtimeHeldMessage(held),held);
 }
 
+/** 08baa4ba — which of these days have a Replacement Credit whose days HR entered. Such a day pays no overtime, whatever the overtime is,
+ * and its attendance cannot change while the credit stands: holding the run for it would leave nothing HR could do. Any other
+ * credited day holds the run as it did. One statement, and none where no held day has a credit. */
+async function daysCreditedByHrTx(tx:Tx,days:readonly {employmentId:string;date:string}[]):Promise<Set<string>>{
+ if(!days.length)return new Set();
+ const rows=await tx.select({employmentId:toilAccrual.employmentId,date:toilAccrual.workedDate}).from(toilAccrual).where(and(
+  sql`(${toilAccrual.employmentId},${toilAccrual.workedDate}) in (select * from unnest(${`{${days.map(d=>uuid(d.employmentId)).join(',')}}`}::uuid[],${`{${days.map(d=>date(d.date)).join(',')}}`}::date[]))`,
+  notInArray(toilAccrual.status,['lapsed','reversed']),daysEnteredByHr));
+ return new Set(rows.map(row=>row.employmentId+'|'+row.date));
+}
+
 /** All selected formula outcomes exclude legacy payment. Missing source identity is a durable refusal.
  * `refuseUnresolved` refuses the held days inside each employee's own overtime cut-off, by name; 'collect' returns them in
  * `held` instead, for a caller that asks in groups and names them all at once (assertNoHeldOvertimeDaysTx). */
@@ -118,11 +130,10 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const ids=[...new Set(days.map(r=>r.employmentId))];
  const covered=ids.length?await listCoveredOvertimeDaysTx(tx,ctx,{employmentIds:ids,from:p.from,to:p.to}):[];
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
- const unresolved:{employmentId:string;date:string}[]=[];
- for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);
-  // 08baa4ba — a day with a Replacement Credit pays no overtime, whatever the overtime is, and its attendance cannot change while the
-  // credit stands: holding the run for it would leave nothing HR could do.
-  if(day.cashEligible)unresolved.push(day);}}
+ const refused:typeof days=[];
+ for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);refused.push(day);}}
+ const enteredByHr=await daysCreditedByHrTx(tx,refused.filter(day=>!day.cashEligible));
+ const unresolved:{employmentId:string;date:string}[]=refused.filter(day=>!enteredByHr.has(day.employmentId+'|'+day.date));
  const held:HeldOvertimeDay[]=[];
  if(p.refuseUnresolved&&unresolved.length){
   const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});

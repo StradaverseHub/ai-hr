@@ -5,8 +5,8 @@
  * credit alone has to keep the pay out, so this pins, on real settings, clockings and payslips:
  *  - the credited day is paid by nobody: not moved into a payroll (refused in words, and by the database), not on the payslip;
  *  - overtime already reserved for pay refuses the credit, and a reversed credit gives the pay back;
- *  - a day whose overtime cannot be worked out is said to be unknown, does not hold the payroll run once it is credited, and is
- *    neither credited nor taken back after payroll started;
+ *  - a day whose overtime cannot be worked out is said to be unknown, does not hold the payroll run once HR entered days for it (a
+ *    credit worked out from times holds it as before), and is neither credited nor taken back after payroll started;
  *  - the reports say the day's overtime went to leave.
  * Everyone works 09:00 to 18:00 at RM 12 an hour × 1.5; 18:00 to 19:30 is RM 27.00. All names are invented.
  */
@@ -147,19 +147,29 @@ describe('overtime that is worked out', () => {
 });
 
 describe('overtime that cannot be worked out', () => {
-  it('is said to be unknown; a credited day no longer holds the run; nothing changes once payroll started', async () => {
-    const [who, control] = [await worker('Fictional A Credited'), await worker('Fictional B Held')];
-    for (const one of [who, control]) await steps.clocked(one.employmentId, DATE);
+  it('is said to be unknown; a day HR entered days for no longer holds the run, any other credited day still does; nothing changes once payroll started', async () => {
+    const [who, control, timed] = [await worker('Fictional A Credited'), await worker('Fictional B Held'), await worker('Fictional C From Times')];
+    for (const one of [who, control, timed]) await steps.clocked(one.employmentId, DATE);
     onDay(4);
-    for (const one of [who, control]) await correctClocks(one.employmentId);
+    for (const one of [who, control, timed]) await correctClocks(one.employmentId);
     expect(await markOf(who.employmentId, DATE)).toBe('refused');
     // Its clock times are there; only its overtime is not known.
     expect(await leaveCreditDates(ctx, { employmentId: who.employmentId, dates: [DATE] })).toMatchObject([{ read: true, clockIn: '09:00:00', clockOut: '18:45:00', overtime: 'unknown', overtimeClaimed: false }]);
     const added = await add(who.employmentId, '1');
     expect(await hrGrant(added.rows[0].accrualId)).toEqual({ declaredDays: 1, overtimeSuppressedMinutes: null });
 
+    // The same credit, worked out from times: it does not say HR entered the days.
+    const { id: _, ...credit } = (await credits(who.employmentId))[0];
+    const [other] = await owner.db.insert(schema.toilAccrual).values({ ...credit, employmentId: timed.employmentId }).returning({ id: schema.toilAccrual.id });
+    await owner.db.insert(schema.domainEvent).values({
+      tenantId: b.tenantId, aggregateType: 'toil-accrual', aggregateId: other.id, eventType: 'toil.accrued', actorType: 'user', actorId: ctx.userId, subjectEmploymentId: timed.employmentId,
+      payload: { conversionRule: { v: 1, days: 'given' } },
+    });
+
     const batch = await steps.runOf(DATE);
-    expect(await steps.heldBy(batch)).toEqual([['Fictional B Held', DATE, ['clock']]]);
+    const held = await steps.heldBy(batch);
+    expect(held?.map(([name]) => name)).toEqual(['Fictional B Held', 'Fictional C From Times']);
+    expect(held?.[0]).toEqual(['Fictional B Held', DATE, ['clock']]);
     expect((await refusal(reverseLeaveCredit(ctx, { accrualId: added.rows[0].accrualId, reason: 'Too late', today: TODAY }))).message).toMatch(/is not worked out yet, and payroll for that month has already been started/);
     expect((await refusal(add(control.employmentId, '1'))).message).toMatch(new RegExp(`^The overtime for ${DATE} is not known.*payroll for that month has already been started`));
     expect(await credits(control.employmentId)).toEqual([]);
