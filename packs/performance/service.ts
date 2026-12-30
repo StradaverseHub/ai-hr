@@ -73,6 +73,9 @@ export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminRe
 export {buildAssessmentAdminWorkbook} from './onehr/admin-report-xlsx';
 export {reportRegistry,progressReportKey,type ReportKey} from './onehr/report-registry';
 export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-access-service';
+export {exportGapList} from './onehr/gap-export-service';
+export {exportResultFile} from './onehr/result-files-service';
+export {readBgceoReport} from './onehr/bgceo-report-service';
 export {addWorkingDays,isWorkingDay} from './onehr/working-days';
 export type {WorkingDayBasis} from './onehr/working-days';
 export {workingDayCalendarTx} from './onehr/working-days-service';

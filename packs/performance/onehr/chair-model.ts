@@ -19,6 +19,10 @@ export const NO_CHAIR: ChairSeat = { chair: null, delegate: null, moderate: fals
 export const chairLeavesUnmoderated = (seat: ChairSeat, subject: string | null, manager: string | null): boolean =>
   chairUnmoderated({ managerIsChair: !!seat.chair && manager === seat.chair, subjectIsChair: subject === seat.chair, chairModerates: seat.moderate });
 
+/** `_chair_norev_ids(db, "plan")`: nobody reviews the Career Plan of his direct reports while his plan switch is off. */
+export const chairLeavesPlanUnreviewed = (seat: ChairSeat, subject: string, manager: string | null): boolean =>
+  !!seat.chair && manager === seat.chair && subject !== seat.chair && !seat.plan;
+
 /** `_pm_chair_delegate_barred`: the stored delegate may not moderate them either. */
 export const chairDelegateBarred = (seat: ChairSeat, subject: string, manager: string | null, actor: string): boolean =>
   !!seat.delegate && actor === seat.delegate && chairLeavesUnmoderated(seat, subject, manager);
