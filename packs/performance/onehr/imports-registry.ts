@@ -3,6 +3,7 @@
  *   import './my-import-spec';   // the spec file calls registerImport({...}) at its top level
  */
 import './confirmation-date-import';
+import './gradeh-kpi-import';
 import './gradeh-list-import';
 import './offline-result-import';
 import './panel-raters-import';
