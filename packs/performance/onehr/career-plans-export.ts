@@ -17,7 +17,7 @@ import type { Sheet } from './lock-status-export';
 import { careerSchema, goalSchema, policySchema } from './model';
 import { onehrLabel } from './person-labels';
 
-const IDENT = ['Business group', 'Business unit', 'Employee name', 'Employee ID', 'Job grade', 'Job title', 'Department', 'Line manager', 'Line manager employee ID'];
+export const IDENT = ['Business group', 'Business unit', 'Employee name', 'Employee ID', 'Job grade', 'Job title', 'Department', 'Line manager', 'Line manager employee ID'];
 const PROGRESS = { not_started: 'Not started', in_progress: 'In progress', done: 'Done', dropped: 'Dropped' };
 const STATUS: Record<string, string> = { draft: 'Draft', shared: 'Shared', closed: 'Approved' };
 const day = (at: string | Date | null | undefined) => (at ? todayInKualaLumpur(new Date(at)) : '');
