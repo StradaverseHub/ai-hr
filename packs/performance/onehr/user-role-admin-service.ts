@@ -1,12 +1,13 @@
 // The user roles page's reads and writes (OneHR `_user_roles_post`, `_role_save`). The super admin's alone, one transaction each:
 // one writer at a time, the page's stamp checked, then the change and its audit row together. It changes what a ROLE opens;
-// giving a person a role or a confirmation date is written elsewhere.
+// giving a person a role is `person-user-role-service.ts`.
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
 import { automaticUserRole, USER_ROLE_DEFAULTS, type BuiltInUserRole } from './access-user-role';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { cleanRoleName } from './role-admin-model';
 import { audit, isSuperSession, NOT_YOURS, type RoleResult } from './role-admin-service';
+import { CONFIRMATION_DATE } from './person-user-role-sql';
 import { holderWords, moduleWords, planUserTicks, userRoleStamp } from './user-role-admin-model';
 
 export interface UserRoleRow {
@@ -24,7 +25,7 @@ const BUILTINS: readonly [BuiltInUserRole, string][] = [['full', 'Full'], ['basi
 const GONE = 'That role is no longer here. Nothing was saved.';
 const BAD_NAME = 'Give the role a name (up to 60 characters).';
 
-const lockRoles = (tx: Tx) =>
+export const lockRoles = (tx: Tx) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('onehr_user_role:' || app.current_tenant_id()::text, 0))`);
 
 const nextId = sql`(SELECT COALESCE(max(id), 0) + 1 FROM public.onehr_ye_user_role WHERE tenant_id = app.current_tenant_id())`;
@@ -37,7 +38,7 @@ async function putModules(tx: Tx, roleId: number, modules: Iterable<string>): Pr
 }
 
 /** For a company made after the seeding migration. Ticks go only on a row made just now, so a later untick stays. */
-async function ensureBuiltInRoles(tx: Tx): Promise<void> {
+export async function ensureBuiltInRoles(tx: Tx): Promise<void> {
   for (const [key, label] of BUILTINS) {
     const made = [...await tx.execute<{ id: number }>(sql`
       INSERT INTO public.onehr_ye_user_role (tenant_id, id, builtin, name)
@@ -49,28 +50,41 @@ async function ensureBuiltInRoles(tx: Tx): Promise<void> {
   }
 }
 
-async function peopleByRole(tx: Tx, roles: readonly { id: number; builtin: BuiltInUserRole | null }[]): Promise<Map<number, number>> {
-  const people = await tx.execute<{ user_role_id: number | null; confirmation_date: string | null; years_of_service: number | null }>(sql`
-    SELECT user_role_id, confirmation_date, years_of_service FROM public.onehr_ye_person
-    WHERE tenant_id = app.current_tenant_id() AND left_at IS NULL
-      AND COALESCE(role, '') <> 'admin' AND COALESCE(is_demo::int, 0) = 0`);
+export interface RoleHolder { name: string; employeeId: string; how: 'hand' | 'automatic' }
+
+/** Who holds each role today. The count and the list are this one answer. */
+export async function holdersByRole(
+  tx: Tx, roles: readonly { id: number; builtin: BuiltInUserRole | null }[],
+): Promise<Map<number, RoleHolder[]>> {
+  const people = await tx.execute<{
+    full_name: string; employee_id: string | null; user_role_id: number | null;
+    confirmation_date: string | null; years_of_service: number | null;
+  }>(sql`
+    SELECT p.full_name, p.employee_id, p.user_role_id, ${CONFIRMATION_DATE} AS confirmation_date, p.years_of_service
+    FROM public.onehr_ye_person p
+    WHERE p.tenant_id = app.current_tenant_id() AND p.left_at IS NULL
+      AND COALESCE(p.role, '') <> 'admin' AND COALESCE(p.is_demo::int, 0) = 0
+    ORDER BY p.full_name, p.employee_id`);
   const service = [...await tx.execute(sql`SELECT 1 FROM public.onehr_ye_app_setting
     WHERE tenant_id = app.current_tenant_id() AND key = 'urole_service_counts' AND value = '1'`)].length > 0;
   const known = new Set(roles.map((r) => r.id));
   const builtin = new Map(roles.filter((r) => r.builtin).map((r) => [r.builtin!, r.id]));
   const today = todayInKualaLumpur();
-  const counts = new Map<number, number>();
+  const holders = new Map<number, RoleHolder[]>();
   for (const p of people) {
     const given = p.user_role_id === null ? null : Number(p.user_role_id);
     const id = given !== null && known.has(given) ? given : builtin.get(automaticUserRole(
       { confirmationDate: p.confirmation_date, yearsOfService: p.years_of_service }, today, service));
-    if (id !== undefined) counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (id === undefined) continue;
+    const row: RoleHolder = { name: p.full_name, employeeId: p.employee_id ?? '', how: given === id ? 'hand' : 'automatic' };
+    const list = holders.get(id);
+    if (list) list.push(row); else holders.set(id, [row]);
   }
-  return counts;
+  return holders;
 }
 
 /** Every role, retired ones too, so a person still pointing at one is counted against it. */
-async function readRoles(tx: Tx): Promise<UserRoleRow[]> {
+export async function readRoles(tx: Tx): Promise<UserRoleRow[]> {
   const rows = [...await tx.execute<{
     id: number; builtin: BuiltInUserRole | null; name: string | null; retired: boolean; modules: string[] | null;
   }>(sql`
@@ -80,13 +94,13 @@ async function readRoles(tx: Tx): Promise<UserRoleRow[]> {
     FROM public.onehr_ye_user_role r
     WHERE r.tenant_id = app.current_tenant_id()
     ORDER BY CASE r.builtin WHEN 'full' THEN 0 WHEN 'basic' THEN 1 ELSE 2 END, r.id`)];
-  const people = await peopleByRole(tx, rows.map((r) => ({ id: Number(r.id), builtin: r.builtin })));
+  const holders = await holdersByRole(tx, rows.map((r) => ({ id: Number(r.id), builtin: r.builtin })));
   return rows.map((r) => {
     const id = Number(r.id);
     const name = r.name ?? BUILTINS.find(([key]) => key === r.builtin)?.[1] ?? `Role ${id}`;
     const modules = r.modules ?? [];
     return {
-      id, builtin: r.builtin, name, retired: r.retired, modules, people: people.get(id) ?? 0,
+      id, builtin: r.builtin, name, retired: r.retired, modules, people: holders.get(id)?.length ?? 0,
       stamp: userRoleStamp(name, r.retired, modules),
     };
   });
@@ -183,10 +197,17 @@ export async function retireUserRole(session: SessionContext, input: { roleId: n
     const role = await current(tx, input.roleId, input.stamp);
     if ('ok' in role) return role;
     if (role.builtin) return { ok: false, message: 'A built-in role stays.' };
-    const [held] = [...await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM public.onehr_ye_person
+    const [held] = [...await tx.execute<{ n: number; uncounted: number }>(sql`SELECT count(*)::int AS n,
+      count(*) FILTER (WHERE COALESCE(role, '') = 'admin' OR COALESCE(is_demo::int, 0) <> 0)::int AS uncounted
+      FROM public.onehr_ye_person
       WHERE tenant_id = app.current_tenant_id() AND user_role_id = ${role.id} AND left_at IS NULL`)];
     const n = Number(held?.n ?? 0);
-    if (n > 0) return { ok: false, message: `${holderWords(n)} still ${n === 1 ? 'has' : 'have'} ${role.name}: give them another role first.` };
+    const uncounted = Number(held?.uncounted ?? 0);
+    if (n > 0) {
+      const beyond = uncounted === 0 ? '' : ` The number on this page leaves out admin and demo accounts, and ${
+        uncounted === n ? (n === 1 ? 'this is one' : 'these are all such accounts') : `${uncounted} of these ${uncounted === 1 ? 'is one' : 'are such accounts'}`}.`;
+      return { ok: false, message: `${holderWords(n)} still ${n === 1 ? 'has' : 'have'} ${role.name}: give them another role first.${beyond}` };
+    }
     await tx.execute(sql`UPDATE public.onehr_ye_user_role SET retired_at = now()
       WHERE tenant_id = app.current_tenant_id() AND id = ${role.id}`);
     await audit(tx, session, 'user_role_retire', `${role.name}: retired (nobody held it)`);

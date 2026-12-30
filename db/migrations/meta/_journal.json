@@ -9426,6 +9426,7 @@
     },
     {"idx": 16710, "version": "7", "when": 1795495013400, "tag": "13400_onehr_admin_role_holders", "breakpoints": true},
     {"idx": 16720, "version": "7", "when": 1795495013401, "tag": "13401_onehr_admin_role_scope", "breakpoints": true},
-    {"idx":16800,"version":"7","when":1795495013500,"tag":"13500_onehr_user_roles","breakpoints":true}
+    {"idx":16800,"version":"7","when":1795495013500,"tag":"13500_onehr_user_roles","breakpoints":true},
+    {"idx":16900,"version":"7","when":1795495013600,"tag":"13600_onehr_person_user_role","breakpoints":true}
   ]
 }
