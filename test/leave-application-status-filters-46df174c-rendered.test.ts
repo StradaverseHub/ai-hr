@@ -241,8 +241,8 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     await page.context().close();
   }
 
-  // ── 2. Choosing and applying, on a laptop and on a phone. ──
-  for (const [size, viewport] of [['1280', { width: 1280, height: 800 }], ['390', { width: 390, height: 844 }]] as const) {
+  // ── 2. Choosing and applying, on a laptop, a wider screen and a phone. ──
+  for (const [size, viewport] of [['1280', { width: 1280, height: 800 }], ['1440', { width: 1440, height: 900 }], ['390', { width: 390, height: 844 }]] as const) {
     const page = await as(viewport);
     await open(page);
     await button(page).click();
@@ -395,6 +395,12 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
         if (look === 'atelier') await shot(page, `more-${locale}`);
         await page.keyboard.press('Escape');
       }
+    }
+    if (look === 'atelier' && locale === 'ta') {
+      await open(page, `?q=contoh&company=${f.b.companyId}&company=${f.secondCompanyId}&type=${f.b.annualLeaveTypeId}&appliedFrom=2026-01-01`);
+      await button(page).click();
+      await form(page).waitFor();
+      await shot(page, 'in-use-ta-1280');
     }
     save();
     // Narrower screens: the fields go under each other and nothing slides sideways.
