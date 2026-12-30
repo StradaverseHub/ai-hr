@@ -13,6 +13,7 @@ import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import { panelMembers } from './panel-membership';
+import { statusColumnsTx } from './status-columns';
 
 async function cycleFor(tx:Tx,cycleId:string){
  const [allowed]=await tx.execute<{ok:boolean}>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok`);if(!allowed?.ok)throw Error('Performance administrator access is required.');
@@ -51,8 +52,8 @@ export async function exportAssessmentProgress(ctx:SessionContext,cycleId:string
  const f=z.object({module:z.enum(progressModules).default('pm'),state:z.string().max(40).default('all'),q:z.string().max(200).optional(),companyId:z.uuid().optional(),company:z.string().max(300).optional(),businessGroup:z.string().max(300).optional(),department:z.string().max(300).optional()}).parse(raw);
  const data=await getAssessmentProgress(ctx,cycleId,{module:f.module,companyId:f.companyId}),module=data.filter.module;
  const rows=filterProgressRows(data.rows,{...f,module,kind:data.kind});
- await withPerformanceTenant(ctx,tx=>auditAssessmentAdminTx(tx,ctx,cycleId,'progress-exported',{people:rows.length,filters:{...f,module}}));
- return toOpenXmlReport({filename:`${module}-progress`,title:`${data.cycle.name} progress`,columns:['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department','Job grade','Job title','Line manager','Status','Completed / total','Last change'],rows:rows.map(r=>progressPersonRow(r,module,status))});
+ const extra=await withPerformanceTenant(ctx,async tx=>{const columns=await statusColumnsTx(tx,module,rows.map(r=>r.reviewId));await auditAssessmentAdminTx(tx,ctx,cycleId,'progress-exported',{people:rows.length,filters:{...f,module}});return columns;});
+ return toOpenXmlReport({filename:`${module}-progress`,title:`${data.cycle.name} progress`,columns:['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department','Job grade','Job title','Line manager','Status','Completed / total','Last change',...extra.headings],rows:rows.map(r=>[...progressPersonRow(r,module,status),...extra.cells(r.reviewId)])});
 }
 
 export async function getAssessmentAssessorProgress(ctx:SessionContext,cycleId:string){
