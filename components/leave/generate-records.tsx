@@ -36,8 +36,8 @@ const amountHead = cn(thCls, 'w-20 min-w-20 text-right');
 /** The four counts. */
 const COUNTS = 4;
 /** The two links of a run, on one line each. Where a language's words are too long for that they go on to a second line, between
- *  words, so the column stays in view. Every line of the list has the same two, so all of them are as tall. */
-const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:text-left [&>*]:whitespace-normal!';
+ *  words, so the column stays in view; the lines of one link are closer than the two links. Every line of the list has the same two, so all of them are as tall. */
+const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {
