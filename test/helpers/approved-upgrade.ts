@@ -964,6 +964,11 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:15630,when:1795495012230,tag:'12230_onehr_360_readers_by_role'},
  // 30 Dec 2026 (360, 12240, PROVISIONAL) — An open assessment follows the person's line manager.
  {idx:15640,when:1795495012240,tag:'12240_onehr_360_reviewer_follows_line'},
+ // 29 Dec 2026 (Performance KPI results, 12250, PROVISIONAL) — KPI scores, totals and bands as OneHR works them out, a guard on wrong scales, and self scores wait for submission. No table; unfrozen records of unsubmitted results lose their self figures.
+ {idx:15650,when:1795495012250,tag:'12250_onehr_kpi_score_parity'},
+ // 12260: the competency self figure waits for submission (PROVISIONAL).
+ {idx:15660,when:1795495012260,tag:'12260_onehr_competency_self_waits'},
+ {idx:15670,when:1795495012270,tag:'12270_onehr_supporting_file_rules'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1627,6 +1632,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '12220_onehr_frozen_record_from_the_review':'552dc88b655eb9e68fbe822d78aebd3aebeb818da2662a9ccdd5cd4ddbb054cc',
  '12230_onehr_360_readers_by_role':'f69ae56ed13d66fe275b4688c579595052379d4c809ad74d8bb3ec67c44fe9e4',
  '12240_onehr_360_reviewer_follows_line':'d88d98dfda625138781c43b539e0d187b6fde49be00eba13737706ec8ad7ec00',
+ '12250_onehr_kpi_score_parity':'11179bd53467fbd0d4967ea85b63c2fe72f48e5a5837fe7ba7809a6a39483c83',
+ '12260_onehr_competency_self_waits':'5ced78a99810db95364b8ff5e28538827e05f8e0753715e926fbaf75ebb9c69c',
+ '12270_onehr_supporting_file_rules':'255f7334db822258658a2312a12bcede975f306a14b524bb78ae57d105f58914',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

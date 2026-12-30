@@ -48,7 +48,8 @@ describe('the review page for the reviewer one level up (D-P1-22)', () => {
   });
 
   it('renders the Career Plan review with a writable overall remark, the close step and the career comment', async () => {
-    await show(view({ reviewer: true, planReviewer: true, planRemarkWriter: true }));
+    // The comment is written on the career answers, so the person has to have them.
+    await show(view({ reviewer: true, planReviewer: true, planRemarkWriter: true, careerProfile: { career: sharedPlan.career, managerComment: '', revision: 1 } }));
     expect(action('plan-review')).not.toBeNull();
     expect(planRemark()).not.toBeNull();
     expect(planRemark()!.readOnly).toBe(false);

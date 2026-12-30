@@ -25,6 +25,6 @@ describe('source KPI number defaults and incomplete drafts',()=>{
   const incomplete=draftScoringSchema.parse({mechanism:'A',method:'more',rates:[null,20,null,40,null]});
   const line=kpiSchema.parse({id:randomUUID(),title:'Delivery',description:'',unit:'units',weightBp:10000,scoring:incomplete,moderatorEmploymentId:null,setting:'draft',settingRemark:'',actual:null,note:'',approvedActual:null,moderationRemark:'',locked:false});
   expect(line.scoring).toEqual(incomplete);expect(()=>validateScorecard([line])).toThrow(/target numbers/);expect(()=>scoreKPI(100,incomplete)).toThrow();
-  const unordered={...scoring,rates:[50,10,30,20,40] as [number,number,number,number,number]};expect(draftScoringSchema.safeParse(unordered).success).toBe(true);expect(()=>validateScorecard([{...line,scoring:unordered}])).toThrow(/threshold order/);
+  const unordered={...scoring,rates:[50,10,30,20,40] as [number,number,number,number,number]};expect(draftScoringSchema.safeParse(unordered).success).toBe(true);expect(()=>validateScorecard([{...line,scoring:unordered}])).toThrow(/Rate 2 must be higher than Rate 1/);
  });
 });

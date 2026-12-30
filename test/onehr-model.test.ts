@@ -21,6 +21,11 @@ describe('OneHR source-derived assessment rules',()=>{
     expect(bandFor(100.6,[0,51,81,101,121])).toBe('ME');
     expect(()=>scorecard([{...rows[0],scoring:{mechanism:'B',method:'more',variant:'base',threshold:0,target:100,multiple:100,excellence:null}}],policy,randomUUID(),true)).toThrow(/Configure/);
   });
+  it('refuses a KPI with no weight, as OneHR does, however the rest add up',()=>{
+    const k=(title:string,weightBp:number):KPI=>({id:randomUUID(),title,description:'',weightBp,unit:'',scoring:{mechanism:'A',method:'more',rates:[1,2,3,4,5]},moderatorEmploymentId:null,setting:'draft',settingRemark:'',actual:null,note:'',approvedActual:null,moderationRemark:'',locked:false});
+    expect(()=>validateScorecard([k('Invented empty',0),k('Invented full',10000)])).toThrow("'Invented empty' has no weight yet.");
+    expect(()=>validateScorecard([k('Invented small',1),k('Invented rest',9999)])).not.toThrow();
+  });
   it('requires exact answers, preserves future weighting, and treats missing reviewed technical inputs as absent',()=>{
     const statements=[{id:'current',principle:'P',text:'Current',future:false},{id:'future',principle:'P',text:'Future',future:true}];
     expect(scoreAnswers(statements,{current:'no',future:'yes'})).toEqual({score:1.5,max:2.5});
@@ -47,4 +52,14 @@ describe('OneHR source-derived assessment rules',()=>{
     expect(factsFromOnehr({...result,performance:null,talent:null},{...emptyFacts(),performance:'ME',talent:'STAR',reviewed:true})).toMatchObject({performance:'ME',talent:'STAR',reviewed:false});
     expect(factsFromOnehr({...result,pip:true},emptyFacts())).toMatchObject({talent:'PIP',pipCase:true,pipDecision:'pending',reviewed:false});
   });
+});
+
+// Guards the SQL band reader, which takes the highest start met and so needs rising starts.
+it('refuses band cutoffs that do not increase, for A and for each B set',()=>{
+  const policy=defaultPolicy(framework);
+  const refused=/Performance band cutoffs must increase/;
+  expect(()=>policySchema.parse(policy)).not.toThrow();
+  expect(()=>policySchema.parse({...policy,aBands:[1,2.51,1.51,3.51,4.51]})).toThrow(refused);
+  expect(()=>policySchema.parse({...policy,aBands:[1,1.51,1.51,3.51,4.51]})).toThrow(refused);
+  expect(()=>policySchema.parse({...policy,bBands:[{companyId:randomUUID(),minima:[0,90,80,110,120]}]})).toThrow(refused);
 });
