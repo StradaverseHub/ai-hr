@@ -62,6 +62,17 @@ function shut(o: Opened, cell: 'gradeh_kpi' | 'gradeh_ack'): string | null {
 const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpItems(await gradehHelpText(tx, locale)).filter((x) =>
   (x.id !== 'deadline' || o.deemedOn) && (x.id !== 'kpi_shared' || o.self.lines.some((l) => l.shared)));
 
+/** Whether the signed-in person has this page at all. */
+export async function gradehSelfOpen(ctx: SessionContext): Promise<boolean> {
+  if (process.env.ONEHR_GRADEH !== '1') return false;
+  try {
+    return await withPerformanceTenant(ctx, async (tx) => Boolean(await open(tx, ctx)));
+  } catch (error) {
+    if (error instanceof Error && error.message === NOT_FOUND) return false;
+    throw error;
+  }
+}
+
 /** All the page draws. No final band: ai-hr holds no Grade H release yet, so nothing is released. */
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
