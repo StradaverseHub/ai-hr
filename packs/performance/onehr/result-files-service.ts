@@ -18,6 +18,7 @@ import { ratingRecordCell, ratingRecordExportRow, ratingRecordHeaders, type Rati
 import { ratingRecordsTx } from './rating-record-service';
 import { reportReaderTx } from './report-access-service';
 import { reportAllowed, reportRegistry, type ReportKey } from './report-registry';
+import { careerPlanSheets } from './career-plans-export';
 import { latePassSheets } from './late-passes-export';
 import { lockStatusSheets, type Sheet } from './lock-status-export';
 
@@ -45,6 +46,8 @@ const LOCK_STATUS_WHAT = 'Each calibration scope in four sheets (HOD, Calibrator
 
 const LATE_PASSES_WHAT = 'Every late pass of the cycle, one row each: who has it, which part, until when, who gave it and why, and whether it is open, used or ended.';
 
+const CAREER_PLANS_WHAT = "Every Career Plan of the cycle's plan year: one row a plan on Plans, a row a goal on Goals, a row a dated check-in on Check-ins, and each person's career direction as it stands today. Drafts are in, marked Draft. For Group People only, never to send to the employee: it holds line managers' remarks that are not visible to them yet (Remark visible to them: Not yet) and other people's plans.";
+
 /** A file of one or more sheets read in one transaction, with its About sheet; null when this reader may not have it. */
 async function exportSheetFile(ctx: SessionContext, cycleId: string, kind: ReportKey, read: (tx: Tx, ctx: SessionContext, cycleId: string) => Promise<Sheet[]>, what: string) {
   if (!z.uuid().safeParse(cycleId).success) return null;
@@ -66,6 +69,7 @@ async function exportSheetFile(ctx: SessionContext, cycleId: string, kind: Repor
 /** The file, or null when this reader may not have it. */
 export async function exportResultFile(ctx: SessionContext, cycleId: string, rawKind: string): Promise<{ bytes: Uint8Array; contentType: string; filename: string } | null> {
   if (rawKind === 'lock-status') return exportSheetFile(ctx, cycleId, rawKind, lockStatusSheets, LOCK_STATUS_WHAT);
+  if (rawKind === 'career-plans') return exportSheetFile(ctx, cycleId, rawKind, careerPlanSheets, CAREER_PLANS_WHAT);
   if (rawKind === 'late-passes') return exportSheetFile(ctx, cycleId, rawKind, latePassSheets, LATE_PASSES_WHAT);
   const parsed = z.enum(kinds).safeParse(rawKind);
   if (!parsed.success || !z.uuid().safeParse(cycleId).success) return null;
