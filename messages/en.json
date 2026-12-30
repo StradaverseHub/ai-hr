@@ -32988,8 +32988,8 @@
     },
     "progressAdmin": {
       "title": "Review progress",
-      "help": "Track completion across the cycle. Private draft wording, conversations and rater answers remain private. CSV exports follow the selected filters.",
-      "export": "Export CSV",
+      "help": "Track completion across the cycle. Private draft wording, conversations and rater answers remain private. The Excel file follows the selected filters.",
+      "export": "Download Excel",
       "assessments": "Employee reviews",
       "assessors": "360 assessors",
       "module": "Review part",
@@ -33008,7 +33008,8 @@
         "all": "All",
         "pending": "Not started",
         "active": "In progress",
-        "done": "Done"
+        "done": "Done",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "Performance",
@@ -33035,8 +33036,36 @@
         "not_started": "Not started",
         "plan_closed": "Plan closed",
         "plan_shared": "Shared with manager",
-        "not_shared": "Not shared"
-      }
+        "not_shared": "Not shared",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "Potential reference distribution",
     "settingDraftSaving": "Saving scorecard draft…",

@@ -33008,7 +33008,8 @@
         "all": "அனைத்தும்",
         "pending": "தொடங்கவில்லை",
         "active": "செயல்பாட்டில்",
-        "done": "முடிந்தது"
+        "done": "முடிந்தது",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "செயல்திறன்",
@@ -33035,8 +33036,36 @@
         "not_started": "தொடங்கவில்லை",
         "plan_closed": "திட்டம் மூடப்பட்டது",
         "plan_shared": "மேலாளருடன் பகிரப்பட்டது",
-        "not_shared": "பகிரப்படவில்லை"
-      }
+        "not_shared": "பகிரப்படவில்லை",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "திறன் குறிப்பு விநியோகம்",
     "settingDraftSaving": "மதிப்பெண் அட்டை வரைவு சேமிக்கப்படுகிறது…",

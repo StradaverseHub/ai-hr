@@ -33008,7 +33008,8 @@
         "all": "Tất cả",
         "pending": "Chưa bắt đầu",
         "active": "Đang thực hiện",
-        "done": "Hoàn thành"
+        "done": "Hoàn thành",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "Hiệu suất",
@@ -33035,8 +33036,36 @@
         "not_started": "Chưa bắt đầu",
         "plan_closed": "Đã đóng kế hoạch",
         "plan_shared": "Đã chia sẻ với quản lý",
-        "not_shared": "Chưa chia sẻ"
-      }
+        "not_shared": "Chưa chia sẻ",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "Phân bố tham chiếu tiềm năng",
     "settingDraftSaving": "Đang lưu bản nháp thẻ điểm…",

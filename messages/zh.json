@@ -33008,7 +33008,8 @@
         "all": "全部",
         "pending": "未开始",
         "active": "进行中",
-        "done": "已完成"
+        "done": "已完成",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "绩效",
@@ -33035,8 +33036,36 @@
         "not_started": "未开始",
         "plan_closed": "计划已关闭",
         "plan_shared": "已与经理分享",
-        "not_shared": "未分享"
-      }
+        "not_shared": "未分享",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "潜力参考分布",
     "settingDraftSaving": "正在保存计分卡草稿…",

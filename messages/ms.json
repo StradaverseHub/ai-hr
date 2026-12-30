@@ -33008,7 +33008,8 @@
         "all": "Semua",
         "pending": "Belum bermula",
         "active": "Sedang berjalan",
-        "done": "Selesai"
+        "done": "Selesai",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "Prestasi",
@@ -33035,8 +33036,36 @@
         "not_started": "Belum bermula",
         "plan_closed": "Pelan ditutup",
         "plan_shared": "Dikongsi dengan pengurus",
-        "not_shared": "Belum dikongsi"
-      }
+        "not_shared": "Belum dikongsi",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "Taburan rujukan potensi",
     "settingDraftSaving": "Menyimpan draf kad skor…",

@@ -33008,7 +33008,8 @@
         "all": "ทั้งหมด",
         "pending": "ยังไม่เริ่ม",
         "active": "กำลังดำเนินการ",
-        "done": "เสร็จแล้ว"
+        "done": "เสร็จแล้ว",
+        "notdone": "Not done"
       },
       "modules": {
         "pm": "ผลงาน",
@@ -33035,8 +33036,36 @@
         "not_started": "ยังไม่เริ่ม",
         "plan_closed": "ปิดแผนแล้ว",
         "plan_shared": "แชร์กับผู้จัดการแล้ว",
-        "not_shared": "ยังไม่แชร์"
-      }
+        "not_shared": "ยังไม่แชร์",
+        "feedback_started": "Some feedback in",
+        "feedback_enough": "Enough to count",
+        "plan_draft": "Draft"
+      },
+      "steps": {
+        "checked_in": "Checked in",
+        "submitted": "Submitted",
+        "approved": "Approved",
+        "reviewed": "Reviewed",
+        "enough": "Enough to count",
+        "every": "Every rating in",
+        "shared": "Shared",
+        "closed": "Closed",
+        "calibrated": "Calibrated"
+      },
+      "byGroup": "By group",
+      "byPerson": "By person",
+      "people": "People",
+      "notYet": "Not yet",
+      "behind": "Furthest behind: {name} ({count} not yet)",
+      "allRows": "All",
+      "noneOnFile": "(none on file)",
+      "jobGrade": "Job grade",
+      "jobTitle": "Job title",
+      "manager": "Line manager",
+      "detail": "Completed / total",
+      "lastChange": "Last change",
+      "employeeId": "Employee ID",
+      "name": "Name"
     },
     "potentialReference": "การกระจายอ้างอิงศักยภาพ",
     "settingDraftSaving": "กำลังบันทึกร่างตารางคะแนน…",
