@@ -196,8 +196,9 @@ describe('1. who it applies to: nothing moves while it is filled in', () => {
     const [was, is] = [before[`field ${EMPLOYEES}`]!, place(boxOf(fields()[EMPLOYEES]!))];
     expect([is[0], is[1], is[2]], 'the field grows downwards').toEqual([was[0], was[1], was[2]]);
     expect(is[3], 'the second name stands under the first').toBeGreaterThan(was[3] + 20);
-    expect(outside(who())).toEqual([]);
+    // The open list may be wider than its field and end beside the section, inside the window (test/leave-workflow-list-86f2a191.browser.test.tsx).
     await closeList(EMPLOYEES);
+    expect(outside(who())).toEqual([]);
     expect(errors, errors.join('\n')).toEqual([]);
   }, 60_000);
 });
