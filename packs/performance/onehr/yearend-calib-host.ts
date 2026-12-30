@@ -295,7 +295,7 @@ export function withTableDeps<T>(
         module: (k: 'pm' | 'calibration') => partOn(h, k),
         leaderRefusal: (a: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move' | 'bu.lock' | 'cg.lock', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
-      seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat,
+      seatHeld: true, seat: pick.seat, scopeKey, name: pick.seat === 'bu' ? String(properName(followed(chosen.company) as never)) : chosen.label, memberKeys, people, pat,
       // For a unit's table the database refuses a move closed above. The BG CEO's table shows which rows are.
       closedByBg: (_axis: string, person?: { company: string }) => Promise.resolve(
         pick.seat === 'bg' && person && lockedUnits.has(person.company) ? UNIT_LOCKED : null),

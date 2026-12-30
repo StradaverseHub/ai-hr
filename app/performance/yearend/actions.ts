@@ -1,9 +1,9 @@
 'use server';
-/** Move, save, reset and lock. Every call works out the viewer's seat again on the server. */
+/** Move, save, reset, lock and unlock. Every call works out the viewer's seat again on the server. */
 import { requireModule } from '@/lib/authz';
 import { withHodDeps, withTableDeps, type SeatPick } from '@/packs/performance/onehr/yearend-calib-host';
 import { saveDeptBand } from '@/packs/performance/onehr/yearend-dept-review-service';
-import { lockCalibTable, moveCalibBand, resetCalibTable, type TableResult } from '@/packs/performance/onehr/yearend-calib-table-service';
+import { lockCalibTable, moveCalibBand, resetCalibTable, unlockCalibTable, type TableResult } from '@/packs/performance/onehr/yearend-calib-table-service';
 import type { TableDeps } from '@/packs/performance/onehr/yearend-calib-table-service';
 import type { CalibAxis } from '@/packs/performance/onehr/yearend-released-band';
 
@@ -50,3 +50,8 @@ export async function resetTable(pick: SeatPick, axis: CalibAxis): Promise<strin
 export async function lockTable(pick: SeatPick, axis: CalibAxis): Promise<string> {
   return onTable(pick, (tx, deps) => lockCalibTable(tx, deps, asAxis(axis)));
 }
+
+export async function unlockTable(pick: SeatPick, axis: CalibAxis, remark: string): Promise<string> {
+  return onTable(pick, (tx, deps) => unlockCalibTable(tx, deps, asAxis(axis), String(remark)));
+}
+

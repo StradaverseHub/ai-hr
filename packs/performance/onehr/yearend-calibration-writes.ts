@@ -47,6 +47,12 @@ export async function unlockScope(tx: Tx, s: Omit<CalibScope, 'axis'>, subjectId
   await tx.execute(sql`SELECT app.onehr_ye_calib_unlock(${s.cycleId}::integer, ${s.tier}::text, ${s.scopeKey}::text, ${people(subjectIds)}::integer[], ${remark}::text)`);
 }
 
+/** Why these people's scope is shut from above: 'released', 'unit', 'bg' or 'person'. */
+export async function closedReasons(tx: Tx, s: CalibScope, subjectIds: readonly number[]): Promise<string[]> {
+  const rows = rowsOf(await tx.execute(sql`SELECT c.reason FROM app.onehr_ye_calib_closed(${s.cycleId}::integer, ${s.axis}::text, ${s.tier}::text, ${people(subjectIds)}::integer[]) c WHERE c.reason IS NOT NULL`));
+  return rows.map((r) => String(r.reason));
+}
+
 /** The remarks this seat may read: its own, and the tier below's. Never one written about the reader. */
 export async function scopeRemarks(tx: Tx, s: CalibScope, subjectIds: readonly number[]): Promise<CalibRemark[]> {
   if (!subjectIds.length) return [];

@@ -8,11 +8,11 @@ import type { Band } from './core-bands';
 import { chairOn, liveSnapshots, type LivePerson } from './core-live-result';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
 import { shownBand, type CalibAxis, type NewlyConfirmed, type ScopedBandFacts } from './yearend-released-band';
-import { lockScope, moveBand, resetScope, scopeRemarks, type CalibScope } from './yearend-calibration-writes';
+import { closedReasons, lockScope, moveBand, resetScope, scopeRemarks, unlockScope, type CalibScope } from './yearend-calibration-writes';
 import {
   ALREADY_LOCKED, BG_NO_LOCK, chooseBand, curveRows, LOCK_DONE, LOCK_ON_TALENT_BOX, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
   NOT_IN_SCOPE, OWN_BAND, OWN_BAND_BG, remarkOver, RESET_DONE, SCOPE_LOCKED, SET_BY_GROUP_PEOPLE, SWITCHED_OFF, TABLE_BANDS,
-  waitingWords, type CurveRow, type TableRow,
+  UNLOCK_AFTER, UNLOCK_REMARK, UNLOCK_SUPER_ONLY, BG_NO_UNLOCK, waitingWords, type CurveRow, type TableRow,
 } from './yearend-calib-table-model';
 
 /** The part of the ACCESS.md shape this screen asks. */
@@ -42,6 +42,8 @@ export interface TableDeps {
   seat: 'bu' | 'cg' | 'bg';
   /** The company's name (units calibrated together: the lead), `grp:<id>`, or the business group. */
   scopeKey: string;
+  /** The unit's or group's name, for the unlock words. */
+  name?: string;
   /** Every member unit's scope key; a lock covers them all. */
   memberKeys: readonly string[];
   /** Unit: its members' people less calibration-group members and its own BU CEO. Group: its members. */
@@ -215,3 +217,46 @@ export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   }
   return { ok: true, message: LOCK_DONE, table: await loadCalibTable(tx, deps, axis) };
 }
+
+/** The unit or group the super admin can unlock here, by name; null when there is nothing to unlock. The BG CEO's lock
+ * is the Talent Box's and is not reopened from this table. */
+export async function unlockTarget(tx: Tx, deps: TableDeps): Promise<string | null> {
+  if (!deps.access.isSuper || deps.seat === 'bg') return null;
+  const locked = await isLocked(tx, deps, 'pm') || await isLocked(tx, deps, 'pot');
+  return locked ? deps.name ?? deps.scopeKey : null;
+}
+
+/** The super admin's reopen: performance and potential together, for every locked unit of the scope. Moves stay. All
+ * refusals come before the first write; the database clears the locks and writes the audit row. */
+export async function unlockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis, remarkIn: string): Promise<TableResult> {
+  const no = (error: string): TableResult => ({ ok: false, error });
+  if (!deps.access.isSuper) return no(UNLOCK_SUPER_ONLY);
+  if (deps.seat === 'bg') return no(BG_NO_UNLOCK);
+  const name = deps.name ?? deps.scopeKey;
+  const locked = new Set([...await lockedKeys(tx, deps, 'pm'), ...await lockedKeys(tx, deps, 'pot')]);
+  if (!locked.size) return no(`${name} isn't locked.`);
+  const parts = unitParts(deps, deps.people.map((p) => p.id)).filter((p) => locked.has(p.key));
+  // A locked unit with nobody left on it can't be reached: the database wants its people.
+  if (!parts.length) return no(`${name} has nobody to reopen it for, so it stays locked.`);
+  const shut: string[] = [];
+  for (const part of parts) {
+    for (const a of ['pm', 'pot'] as const) shut.push(...await closedReasons(tx, scopeOf(deps, a, part.key), part.ids));
+  }
+  if (shut.includes('released')) return no(`Results are released to leaders for ${name}, so it can't be unlocked.`);
+  if (shut.length) return no(`The BG CEO locked ${name}. The higher rank's lock wins: unlock it first.`);
+  // Past the deadline OneHR reopens with a late pass, which isn't given from here.
+  const late = await deps.windowClosed('pm') ?? await deps.windowClosed('pot');
+  if (late) return no(late);
+  const remark = String(remarkIn).trim();
+  if (!remark) return no(UNLOCK_REMARK);
+  const bad = remarkOver(remark) ?? deps.textRefusal(remark);
+  if (bad) return no(bad);
+  for (const part of parts) {
+    await unlockScope(tx, { cycleId: deps.cycle.id, tier: tierOf(deps), scopeKey: part.key }, part.ids, remark);
+  }
+  return {
+    ok: true, message: `${name} is unlocked, performance and potential together. ${UNLOCK_AFTER}`,
+    table: await loadCalibTable(tx, deps, axis),
+  };
+}
+

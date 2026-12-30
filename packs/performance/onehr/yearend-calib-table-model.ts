@@ -78,3 +78,9 @@ export function patChip(pat: number | null): string {
   if (pat === null) return 'PAT not entered';
   return `BU ${sourceRound(pat)}% · ${pat < 70 ? 'Negatively skewed' : pat > 130 ? 'Positively skewed' : 'Normal'} curve`;
 }
+
+export const UNLOCK_SUPER_ONLY = 'Only the super admin can unlock this.';
+export const BG_NO_UNLOCK = "The BG CEO's lock isn't reopened here.";
+export const UNLOCK_REMARK = 'Give your remark: the leader sees it.';
+export const UNLOCK_AFTER = 'They can move their people and lock again; what they moved stays.';
+

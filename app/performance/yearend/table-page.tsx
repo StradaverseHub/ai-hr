@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/authz';
 import { withTableDeps, type SeatPick } from '@/packs/performance/onehr/yearend-calib-host';
-import { loadCalibTable } from '@/packs/performance/onehr/yearend-calib-table-service';
+import { loadCalibTable, unlockTarget } from '@/packs/performance/onehr/yearend-calib-table-service';
 import { TableScreen } from './screens';
 
 export type TableSearch = Promise<Record<string, string | string[] | undefined>>;
@@ -20,7 +20,7 @@ export async function TablePage({ seat, searchParams }: { seat: 'bu' | 'cg' | 'b
   const view = await withTableDeps(asked, {}, async (tx, deps, options) => {
     const whole = await loadCalibTable(tx, deps, axis);
     return {
-      table: deps.show ? deps.show(axis, whole) : whole, options, scopeKey: deps.scopeKey,
+      table: deps.show ? deps.show(axis, whole) : whole, unlock: await unlockTarget(tx, deps), options, scopeKey: deps.scopeKey,
       units: [...new Set(deps.people.map((p) => p.company).filter(Boolean))].sort(),
     };
   });
@@ -49,7 +49,8 @@ export async function TablePage({ seat, searchParams }: { seat: 'bu' | 'cg' | 'b
         <Link href={href(chosen.pick, 'pm', unit)} aria-current={axis === 'pm' ? 'page' : undefined}>Performance</Link>
         <Link href={href(chosen.pick, 'pot', unit)} aria-current={axis === 'pot' ? 'page' : undefined}>Potential</Link>
       </nav>
-      <TableScreen key={`${chosen.key}-${unit ?? ''}-${axis}`} axis={axis} pick={pick} table={view.table} nextHref={href(chosen.pick, 'pot', unit)} />
+      <TableScreen key={`${chosen.key}-${unit ?? ''}-${axis}`} axis={axis} pick={pick} table={view.table} nextHref={href(chosen.pick, 'pot', unit)}
+        unlock={view.unlock} />
     </>
   );
 }
