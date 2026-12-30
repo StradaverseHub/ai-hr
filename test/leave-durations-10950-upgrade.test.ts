@@ -186,7 +186,8 @@ it('gives every leave type the minimum that stands for its durations, and change
     }
     expect(sent.size).toBe(5);
 
-    const digest = async (relation: string) => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg(to_jsonb(t)::text, '|' order by id)) as digest from public.${relation} t`)).map((r) => ({ ...r }));
+    // 11070 (board a90db304), in the same run, adds the ledger's generation_run_id; its own upgrade test reads that column.
+    const digest = async (relation: string) => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg((to_jsonb(t) - 'generation_run_id')::text, '|' order by id)) as digest from public.${relation} t`)).map((r) => ({ ...r }));
     const kept = async () => ({ applications: await digest('leave_request'), ledger: await digest('leave_ledger'), tables: await digest('entitlement_template'), companies: await digest('company'), employments: await digest('employment') });
     const types = async () => new Map((await db.client`select to_jsonb(t) as value from public.leave_type t`).map((r) => [(r.value as Row).id as string, r.value as Row] as const));
     const old = await kept(), oldTypes = await types();

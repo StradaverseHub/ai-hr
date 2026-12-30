@@ -2,10 +2,9 @@
 
 Reserve `11090_leave_cancellation_on_behalf`, journal index `14490`, timestamp `1795495011090`, SQL SHA-256
 `792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7`. PROVISIONAL: allocated by the release
-coordinator on 30 December 2026. Built on `11060_leave_workflow_order` (index `14460`). `11070` and `11080` belong to another item
-that is not merged yet, so the gap below it is expected. A lower number arriving after a higher one is applied would be silently
-skipped, so nothing below 11090 may be installed after it. It needs `0132` and `0471`, whose tables it extends, and none of its
-neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+coordinator on 30 December 2026. Built on `11080_leave_type_schedule` (index `14480`). A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 11090 may be installed after it. It needs `0132` and `0471`, whose tables it
+extends, and none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
 as the restricted owner.
 
 Three nullable columns on `leave_cancellation_step` (`acting_mode`, `on_behalf_of_employment_id`, `decided_by_user_id`) and three on
@@ -13,6 +12,43 @@ Three nullable columns on `leave_cancellation_step` (`acting_mode`, `on_behalf_o
 with a CHECK on the four acting modes of `10140_leave_on_behalf`. No backfill, no data script, no grant, policy or function changes and
 no existing row changes. `lock_timeout` is 5 seconds. The previous build ignores the columns. This record carries no deployment
 authority.
+
+# The Automatic Entitlement Scheduler of a leave type (board dea9ee30, revision 1), 29 December 2026
+
+Reserve `11080_leave_type_schedule`, journal index `14480`, timestamp `1795495011080`, SQL SHA-256
+`5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `11070_leave_generation_execution_records` (index `14470`), whose run records are this
+scheduler's own claims; the two go in together. A lower number arriving after a higher one is applied would be silently skipped, so
+nothing below 11080 may be installed after it. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+One table, `leave_type_schedule`: for each leave type whose schedule HR has saved, whether it runs, the hour, the employee groups, since
+when each is on, why the system turned it off, and when the scheduler last looked. The keys name the tenant; the row of a deleted leave
+type goes with it. Row security on: the tenant reads, an administrator adds and changes, and there is no DELETE grant, because turning a
+schedule off keeps its row. No row is written: every leave type starts without a schedule and keeps today's monthly run, and nothing
+is switched on at release. No existing row, policy, grant, function or trigger changes. The previous build ignores the table; under it
+the monthly run covers every leave type again. Populated-table evidence: `test/leave-type-schedule-11080-upgrade.test.ts`. The scheduler
+runs only where an operator names its job; see `docs/adr/2026-12-29-entitlement-scheduler.md`. This record carries no deployment
+authority.
+
+# The execution records of Generate Entitlement (board a90db304, revision 1), 29 December 2026
+
+Reserve `11070_leave_generation_execution_records`, journal index `14470`, timestamp `1795495011070`, SQL SHA-256
+`a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2`. PROVISIONAL: allocated by the release
+coordinator on 29 December 2026. Built on `10950_leave_minimum_decides_durations` (index `14350`). `11050` and `11060` belong to
+release batch 51 and must reach an installation before this one; `10960` to `11040` are held for two draft pull requests, so a gap below
+it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
+11070 may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner.
+
+Eleven columns on `leave_generation_run` (how a run was started, for which group and hour, how and when it ended, who failed, a summary
+for each leave type, and what a running automatic run is held by), a failure code on `leave_generation_run_item`, and
+`leave_ledger.generation_run_id`, the run that wrote a row. Defaults are constants and every other column is nullable, so no table is
+rewritten and rows that exist now read as Manual and Completed with their counts unchanged. One unique index lets an hour of one tenant
+and employee group be taken once. `leave_ledger` is the busiest leave table: its column has no default and no key, and its index (tenant, run and
+employee), over rows with a run only, goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
+table. No policy, grant, function or trigger changes. The previous build names none of the columns. Populated-table evidence:
+`test/leave-generation-11070-upgrade.test.ts`. This record carries no deployment authority.
 
 # The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026
 

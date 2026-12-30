@@ -16,7 +16,8 @@ import { sharedCalendarWindowInputs, stagedHomeReads, type CalendarWindowInputs 
 import { displayedLeavePresence, leaveEdgePresenceFlagSql } from './leave-edge-presence';
 import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
-import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
+import { assertLeaveDependenciesOwnedTx, lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
+import { dailyLeaveScheduleSql, dailyScheduleSince, type DailyLeaveSchedule } from './leave-daily-schedule';
 import { appendEvent, actorOf, type Actor } from '../db/events';
 import { administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import {assertMyTeamSubjectTx} from './my-team-scope';
@@ -66,6 +67,7 @@ import { isEmploymentEnded } from './employment-status';
 import { storedLeaveCcSources, type LeaveCcRecipient, type LeaveCcSource } from '../lib/leave-approval-cc';
 import type { LeaveApprovalFlowQuestion, LeaveFlowApprover, LeaveFlowPart, LeaveFlowRole } from '../lib/leave-approval-flow';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
 import { dayBefore } from '../lib/leave-benefit-date';
 import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
 // d272834b — the option sets the eligibility PICKER offers, needed by `eligibilityRuleList` below. A LEAF
@@ -3695,6 +3697,8 @@ export type RequestLeaveResult = {
 const leaveTypeRequestColumns = {
   id: leaveType.id,
   code: leaveType.code,
+  // dea9ee30 — Daily Accrual on a schedule: days may be waiting to be added (daysNotAddedTx). Null for every other type.
+  dailySchedule: dailyLeaveScheduleSql,
   // 65f466e2 — selected on every request path because the special-treatment gates below (Emergency's
   // advance-notice exemption, the balance-source guards, the conversion) now ask the ROLE, not the code.
   // Omitting it here would make every one of those gates read `undefined` and silently fall back to the
@@ -4554,7 +4558,15 @@ export async function requestLeave(
     const eventQuota = eventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt?.name ?? 'This leave', p.eventDate) }, eventConfig)
       : null;
-    const submitAvailable = (): Promise<number> => eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+    // dea9ee30 — a balance that does not cover the days is judged with the Daily Accrual days earned and not added yet, which this
+    // transaction then adds. Before every branch below, so covered days never become unpaid leave.
+    let earned = NO_DAYS_WAITING;
+    const submitAvailable = async (): Promise<number> => {
+      if (eventQuota) return eventQuota.available;
+      const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+      if (available < days) earned = await daysNotAddedTx(tx, ctx, { schedule: lt?.dailySchedule, employmentId: p.employmentId, today, write: true });
+      return round2(available + earned.days);
+    };
     // ── Override Leave Application (56910869) · TRIGGER 2: the balance does not cover the application ──
     //
     // THIS IS fef49b9a, SHIPPED AS A RULE. It sits AHEAD of the three legacy branches below rather than
@@ -4610,12 +4622,12 @@ export async function requestLeave(
       // 2e1666ba Part 3 — the quota is a ceiling, not a balance: Allow Negative Balance never lets an event type past it.
       assertEventQuotaCovers(lt?.name ?? 'This leave', eventQuota, days);
     } else if (lt?.allowNegativeBalance === false) {
-      const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+      const available = await submitAvailable();
       if (round2(available - days) < 0) throw new InsufficientLeaveBalanceOnSubmitError();
     } else if (lt?.allowNegativeBalance === true && lt.maxNegativeBalance != null) {
       // bc512dc3 — going negative is permitted, but not without end. Same balance the branch above reads,
       // resolved through the BALANCE SOURCE, so the two gates never talk about different ledgers.
-      const available = await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+      const available = await submitAvailable();
       enforceMaxNegativeBalance({ name: lt.name, maxNegativeBalance: lt.maxNegativeBalance }, { available, requestedDays: days });
     }
 
@@ -4848,6 +4860,7 @@ export async function requestLeave(
       overrideAudit,
       resolvedApprovalChain: resolvedChain,
     }, reviewedOwnLeave !== undefined);
+    await earned.record();
 
     // Replacement Leave deliberately has no per-date approval rows. Retain the canonical weights
     // computed by THIS submission so the earned-credit reader never guesses from a later calendar.
@@ -5050,6 +5063,8 @@ export async function previewLeaveDeduction(
         // application will not touch.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // dea9ee30 — days earned and not added yet count here too, as the submission counts them.
+        dailySchedule: dailyLeaveScheduleSql,
         // ea12f4c1 — No Balance, exactly as the submission reads it.
         entitlementType: leaveType.entitlementType,
         // Override Leave Application (56910869): the configured exceptions + the notice rule trigger 1 fires
@@ -5082,11 +5097,18 @@ export async function previewLeaveDeduction(
     const eventQuota = previewEventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
       : undefined;
-    const previewAvailable = (): Promise<number> => noBalance ? Promise.resolve(0)
-      : eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
-    const balanceAvailable = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
-
     let days = 0;
+    // dea9ee30 — what the submission would add first, worked out and not written: once, and only when a figure below does not cover
+    // the days. Every figure then has it, so what the form shows and what the submission is judged on are the same.
+    let waiting: Promise<DaysNotAdded> | undefined;
+    const withEarned = async (balance: number): Promise<number> => {
+      if (balance < days) waiting ??= daysNotAddedTx(tx, ctx, { schedule: lt?.dailySchedule, employmentId: p.employmentId, today: p.today ?? todayInKualaLumpur(), write: false });
+      return waiting ? round2(balance + (await waiting).days) : balance;
+    };
+    const previewAvailable = async (): Promise<number> => noBalance ? 0
+      : eventQuota ? eventQuota.available : withEarned(await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId));
+    const ledgerBalance = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
+
     let hasHalfScheduleDate = false;
     // b19e17cd — the edge only applies where submission would accept it (it refuses the rest).
     const previewEdge: LeaveHalfDayEdge | null =
@@ -5227,6 +5249,7 @@ export async function previewLeaveDeduction(
         ? (await readLeaveHolidayWarningWindows(tx, p.employmentId, p.startDate, p.endDate)).flatMap(window => window.warnings)
         : []
       : undefined;
+    const balanceAvailable = noBalance || eventQuota ? ledgerBalance : await withEarned(ledgerBalance);
     return {
       days,
       balanceAvailable,
@@ -5377,6 +5400,7 @@ type EmergencyLeavePart = {
  */
 async function planEmergencyLeavePartsTx(
   tx: Tx,
+  ctx: SessionContext,
   p: {
     employmentId: string;
     startDate: string;
@@ -5384,8 +5408,11 @@ async function planEmergencyLeavePartsTx(
     durationType?: LeaveDurationType;
     halfDayEdge?: LeaveHalfDayEdge | null;
     reasonCategory?: EmergencyReasonCategory;
+    today?: string;
   },
-): Promise<{ parts: EmergencyLeavePart[]; days: number }> {
+  /** dea9ee30 — the submission adds the Daily Accrual days it counts here; the leave form only counts them. */
+  addEarned: boolean,
+): Promise<{ parts: EmergencyLeavePart[]; days: number; earned: DaysNotAdded[] }> {
   // EL is full-day-range only (no durations allow-list) — reject a non-full-day request explicitly.
   // b19e17cd — and a half day on the first or last date: the decomposition carves whole days into its children.
   if ((p.durationType && p.durationType !== 'full_day') || p.halfDayEdge != null) {
@@ -5397,7 +5424,7 @@ async function planEmergencyLeavePartsTx(
   const childTypes = await tx
     .select({
       id: leaveType.id, code: leaveType.code, name: leaveType.name, i18n: leaveType.i18n,
-      counting: leaveType.counting, halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+      counting: leaveType.counting, halfShiftFullDeduction: leaveType.halfShiftFullDeduction, dailySchedule: dailyLeaveScheduleSql,
     })
     .from(leaveType)
     .where(inArray(leaveType.code, ['ANNUAL', 'UNPAID', 'SICK']));
@@ -5425,8 +5452,8 @@ async function planEmergencyLeavePartsTx(
 
   // Build the ordered list of PAID segments and the unpaid remainder. SICK is prepended only for an illness
   // emergency with a real SICK type + positive balance; ANNUAL always follows.
-  const sickBalance = isIllness && sickType ? await leaveBalance(tx, p.employmentId, sickType.id) : 0;
-  const alBalance = await leaveBalance(tx, p.employmentId, annualType.id);
+  let sickBalance = isIllness && sickType ? await leaveBalance(tx, p.employmentId, sickType.id) : 0;
+  let alBalance = await leaveBalance(tx, p.employmentId, annualType.id);
   // Feedback 31474452 (4d): date-boundary WEIGHT WALK, not a naive floor/index whole-day carve — a Half-day date
   // weighs 1.0 or 0.5 but can only ever be consumed WHOLE (never split across two paid segments or split paid/unpaid
   // mid-date). The date count and the weight are tracked SEPARATELY: the unpaid remainder must compare a date count to
@@ -5435,11 +5462,23 @@ async function planEmergencyLeavePartsTx(
   // c3d7050f D4 — each date weighs what the leave type it is taken from deducts (planEmergencyPaidParts).
   const sickSched = scheduleForLeaveType(sched, sickType);
   const annualSched = scheduleForLeaveType(sched, annualType);
-  const plan = planEmergencyPaidParts(
-    workingDates.map((date) => ({ sick: dayWeight(date, sickSched, hols), annual: dayWeight(date, annualSched, hols) })),
-    sickBalance,
-    alBalance,
-  );
+  const weights = workingDates.map((date) => ({ sick: dayWeight(date, sickSched, hols), annual: dayWeight(date, annualSched, hols) }));
+  let plan = planEmergencyPaidParts(weights, sickBalance, alBalance);
+  // dea9ee30 — dates a balance does not cover, before they go to the next kind of leave: with the Daily Accrual days earned and not added yet.
+  const earned: DaysNotAdded[] = [];
+  const more = async (schedule: DailyLeaveSchedule): Promise<number> => {
+    const found = await daysNotAddedTx(tx, ctx, { schedule, employmentId: p.employmentId, today: p.today ?? todayInKualaLumpur(), write: addEarned });
+    earned.push(found);
+    return found.days;
+  };
+  if (isIllness && sickType?.dailySchedule && plan.sick.dates < workingDates.length) {
+    sickBalance = round2(sickBalance + await more(sickType.dailySchedule));
+    plan = planEmergencyPaidParts(weights, sickBalance, alBalance);
+  }
+  if (annualType.dailySchedule && plan.sick.dates + plan.annual.dates < workingDates.length) {
+    alBalance = round2(alBalance + await more(annualType.dailySchedule));
+    plan = planEmergencyPaidParts(weights, sickBalance, alBalance);
+  }
 
   const parts: EmergencyLeavePart[] = [];
   let cursor = 0; // index into workingDates of the next un-assigned working-date
@@ -5468,7 +5507,7 @@ async function planEmergencyLeavePartsTx(
       halfShiftFullDeduction: null, // calendar days: no date of this part is weighed by the shift
     });
   }
-  return { parts, days: plan.days };
+  return { parts, days: plan.days, earned };
 }
 
 /**
@@ -5506,6 +5545,7 @@ async function requestEmergencyLeave(
     halfDayEdge?: LeaveHalfDayEdge | null;
     reasonCategory?: EmergencyReasonCategory;
     unpaidConsent?: boolean;
+    today?: string;
   },
   /** Override Leave Application (56910869): present when this EL submission is the result of an
    *  advance-notice conversion rather than the employee choosing Emergency Leave. Stamped on EVERY child's
@@ -5513,7 +5553,7 @@ async function requestEmergencyLeave(
    *  auditor can look at — the conversion has to be findable from any of them. */
   overrideAudit?: LeaveOverrideAudit | null,
 ): Promise<RequestLeaveResult> {
-  const plan = await planEmergencyLeavePartsTx(tx, p);
+  const plan = await planEmergencyLeavePartsTx(tx, ctx, p, true);
   const unpaidPart = plan.parts.find((part) => part.code === 'UNPAID');
 
   // Consent gate (Phase-B #12A): an UNPAID child requires explicit consent — throw BEFORE any insert so a
@@ -5538,6 +5578,7 @@ async function requestEmergencyLeave(
     });
     children.push({ id, code: part.code, days: part.days });
   }
+  for (const { record } of plan.earned) await record();
 
   const sickChild = children.find((c) => c.code === 'SICK');
   const alChild = children.find((c) => c.code === 'ANNUAL');
@@ -6260,9 +6301,9 @@ async function submissionApplicationsTx(
   if (splits) {
     if (!span) return [];
     if (durationType !== 'full_day' || halfDayEdge) return null;
-    const { parts } = await planEmergencyLeavePartsTx(tx, {
-      employmentId, ...span, reasonCategory: isEmergencyReasonCategory(input.reasonCategory) ? input.reasonCategory : undefined,
-    });
+    const { parts } = await planEmergencyLeavePartsTx(tx, ctx, {
+      employmentId, ...span, reasonCategory: isEmergencyReasonCategory(input.reasonCategory) ? input.reasonCategory : undefined, today,
+    }, false);
     return parts.map((part) => ({ leaveTypeId: part.typeId, name: part.name, i18n: part.i18n, days: part.days }));
   }
 
@@ -6897,6 +6938,8 @@ async function finalizeLeaveApproval(
       role: leaveType.role,
       paid: leaveType.paid,
       balanceSourceTypeId: leaveType.balanceSourceTypeId,
+      // dea9ee30 — Daily Accrual on a schedule: days may be waiting to be added.
+      dailySchedule: dailyLeaveScheduleSql,
       // ea12f4c1 — No Balance: nothing is measured or taken below, and every approved day is unpaid.
       entitlementType: leaveType.entitlementType,
       // 9861b8a4 — the approval gate below now consults these. See its comment for why the pair, and not
@@ -6926,7 +6969,7 @@ async function finalizeLeaveApproval(
   // COMMIT. Whole-request double-processing is separately prevented by the FOR UPDATE row lock the decide
   // entry points take on the leave_request row.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`leave-balance:${ctx.tenantId}:${req.employmentId}:${balanceTypeId}`}, 0))`);
-  const balance = noBalance ? 0 : await leaveBalance(tx, req.employmentId, balanceTypeId);
+  let balance = noBalance ? 0 : await leaveBalance(tx, req.employmentId, balanceTypeId);
   // Allow Unpaid Leave (a7fab30b): only the covered part is a balance movement. The unpaid excess was
   // measured against the balance at submission and is settled through payroll, so debiting it here would
   // charge the employee twice — once in days, once in pay. NULL/absent ⇒ the full span, as before.
@@ -6984,6 +7027,13 @@ async function finalizeLeaveApproval(
       });
       eventCredit = need;
     }
+  }
+  // dea9ee30 — the days were there when the employee applied, or were added then. A correction since may have taken some; what was earned
+  // meanwhile counts before the approval is refused.
+  let earned = NO_DAYS_WAITING;
+  if (round2(balance + eventCredit - need) < 0) {
+    earned = await daysNotAddedTx(tx, ctx, { schedule: lt?.dailySchedule, employmentId: req.employmentId, today: todayInKualaLumpur(), write: true });
+    balance = round2(balance + earned.days);
   }
   const negativeFloor = lt?.allowNegativeBalance === true ? Number(lt.maxNegativeBalance ?? Number.NaN) : Number.NaN;
   const negativeAllowed = Number.isFinite(negativeFloor) && negativeFloor > 0;
@@ -7093,6 +7143,7 @@ async function finalizeLeaveApproval(
       effectiveOn: req.startDate,
     });
   }
+  await earned.record();
   return appendEvent(tx, {
     tenantId: ctx.tenantId,
     aggregateType: 'leave-request',
@@ -9753,6 +9804,8 @@ async function editLeaveRequestInTransaction(
         // 3fb1a611 fix pass (D4): the refusal below is the DECOMPOSITION's, and requestLeave decomposes only a
         // type with no balance source — so the edit must read the same column to ask the same question.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
+        // dea9ee30 — Daily Accrual on a schedule: days may be waiting to be added.
+        dailySchedule: dailyLeaveScheduleSql,
         name: leaveType.name,
         archivedAt: leaveType.archivedAt,
         counting: leaveType.counting,
@@ -10009,21 +10062,28 @@ async function editLeaveRequestInTransaction(
     const editEventQuota = editEventConfig
       ? await readEventQuotaTx(tx, { employmentId: req.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt.name, p.eventDate ?? req.eventDate), excludeRequestId: req.id }, editEventConfig)
       : null;
+    // dea9ee30 — as requestLeave: with the Daily Accrual days earned and not added yet, when the balance does not cover the edited days.
+    let earned = NO_DAYS_WAITING;
+    const editAvailable = async (): Promise<number> => {
+      const available = await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
+      if (available < days) earned = await daysNotAddedTx(tx, ctx, { schedule: lt.dailySchedule, employmentId: req.employmentId, today, write: true });
+      return round2(available + earned.days);
+    };
     if (noBalance) {
       unpaidDays = days;
     } else if (lt.allowUnpaidLeave === true) {
-      const available = editEventQuota ? editEventQuota.available : await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
+      const available = editEventQuota ? editEventQuota.available : await editAvailable();
       unpaidDays = round2(Math.max(0, days - Math.max(0, available)));
     } else if (editEventQuota) {
       assertEventQuotaCovers(lt.name, editEventQuota, days);
     } else if (lt.allowNegativeBalance === false) {
-      const available = await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
+      const available = await editAvailable();
       if (round2(available - days) < 0) throw new InsufficientLeaveBalanceOnSubmitError();
     } else if (lt.allowNegativeBalance === true && lt.maxNegativeBalance != null) {
       // bc512dc3 — the floor applies to an EDIT too, or an application refused at submission could be
       // resubmitted as an edit and land past the limit. Excludes this request's own reservation, exactly
       // as the branch above does.
-      const available = await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
+      const available = await editAvailable();
       enforceMaxNegativeBalance({ name: lt.name, maxNegativeBalance: lt.maxNegativeBalance }, { available, requestedDays: days });
     }
 
@@ -10123,6 +10183,7 @@ async function editLeaveRequestInTransaction(
         diff[k] = { before: (before as Record<string, unknown>)[k], after: (after as Record<string, unknown>)[k] };
       }
     }
+    await earned.record();
     const eventId = await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'leave-request',
@@ -10853,19 +10914,30 @@ function yearOpenMarkerCond(yearStart: string, yearEnd: string) {
  */
 export async function openLeaveYear(
   ctx: SessionContext,
-  p: { year: number; leaveTypeIds?: string[]; employmentIds?: string[]; dryRun?: boolean },
+  p: {
+    year: number;
+    leaveTypeIds?: string[];
+    employmentIds?: string[];
+    dryRun?: boolean;
+    /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
+    generationRunId?: string;
+    /** dea9ee30 — a DRY RUN that asks who has something due. It answers for an employee under review too, whom the caller then
+     *  leaves out of the real run, which still refuses them. Ignored without `dryRun`. */
+    prePass?: boolean;
+  },
   run?: LeaveCohortStepRun,
 ): Promise<OpenLeaveYearResult> {
   const scopeTypeIds = (p.leaveTypeIds ?? []).filter(Boolean);
   const scopeEmpIds = (p.employmentIds ?? []).filter(Boolean);
   const dryRun = p.dryRun === true;
+  const generationRunId = p.generationRunId ?? null;
   p = { ...p, leaveTypeIds: p.leaveTypeIds?.slice(), employmentIds: p.employmentIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   const snapshot = dryRun && !run?.tx;
   return withLeaveTx(ctx, run?.tx, async (tx): Promise<OpenLeaveYearResult> => {
     await lockLeaveCohortDependenciesTx(tx, ctx, { employmentIds: scopeEmpIds.length ? scopeEmpIds : undefined }, !dryRun, snapshot);
     const yearStart = `${p.year}-01-01`;
-    await assertInformationLeavePeriodTx(tx,yearStart,{employmentIds:scopeEmpIds.length?scopeEmpIds:undefined});
+    if (!(dryRun && p.prePass)) await assertInformationLeavePeriodTx(tx,yearStart,{employmentIds:scopeEmpIds.length?scopeEmpIds:undefined});
     // r193 — the leave year is a WINDOW now, not the instant at its left edge. See `effectiveGrantStart`.
     const yearEnd = `${p.year}-12-31`;
 
@@ -11389,6 +11461,7 @@ export async function openLeaveYear(
               entryType: 'accrual',
               days: rest.toFixed(2),
               effectiveOn: movedOn > effectiveOn ? movedOn : effectiveOn,
+              generationRunId,
             });
           }
           granted += 1;
@@ -11423,6 +11496,7 @@ export async function openLeaveYear(
               // their carry for seven months before the replacement days arrived.
               effectiveOn,
               reason: CARRY_FORFEIT_REASON_CAP,
+              generationRunId,
             });
           }
           forfeits += 1;
@@ -11442,6 +11516,7 @@ export async function openLeaveYear(
             // (`yearOpenMarkerCond`). Moving this line without moving those double-grants entitlement.
             days: grantDays.toFixed(2),
             effectiveOn,
+            generationRunId,
           });
         }
         granted += 1;
@@ -12748,6 +12823,9 @@ export type EarnedAccrualResult = {
    * reached them — a question the grouped breakdown cannot answer. Empty on every empty-result exit.
    */
   pairs: EarnedAccrualPair[];
+  /** dea9ee30 — the pairs whose carry into this leave year is still to be cut to its limit. Such a pair may have no days due, or no
+   *  entitlement at all, and so not be in `pairs`. PRE-PASS ONLY. */
+  forfeitPairs?: Pick<EarnedAccrualPair, 'employmentId' | 'leaveTypeId'>[];
 };
 
 /** r301 (e5018593) — one pair `accrueEarnedLeave` counted. See `EarnedAccrualResult.pairs`. */
@@ -12763,6 +12841,8 @@ export type EarnedAccrualPair = {
   already?: number;
   /** 790f6fbc — how the figure came about, for the sentence under the preview's table. DRY RUN ONLY, display only. */
   working?: EarnedAccrualWorking;
+  /** dea9ee30 — the last day of the leave year that holds the as-at date, for this pair. PRE-PASS ONLY. */
+  cycleEnd?: string;
 };
 
 /** 790f6fbc — the numbers behind one pair's earned-to-date figure. */
@@ -12884,6 +12964,88 @@ export async function pairsWithNextCycleStarted(
   });
 }
 
+/** dea9ee30 — the runs `daysNotAddedTx` makes, and only those. The accrual below takes the exclusive Access lock and the employees'
+ * locks itself; an application holds the employee's lock and the SHARED Access lock, and two of them asking for the exclusive one would
+ * wait for each other. Not exported, so no other path can run the accrual without its locks. */
+type WithinInterval = {
+  /** Days of the leave year that ended which a run that writes nothing has just been told of: they are part of what is carried. */
+  priorDays: number;
+  /** What the run cut from the carry. */
+  cut: number;
+};
+const withinInterval = new WeakMap<LeaveCohortStepRun, WithinInterval>();
+/** A leave year that ended this long ago is not added to any more: as long as the scheduler looks back (core/leave-entitlement-scheduler.ts). */
+const YEAR_END_LOOK_BACK_DAYS = 35;
+type DaysNotAdded = {
+  /** By how much the balance is higher with them (a carry over its limit is cut in the same step, so it can be less than was earned). */
+  days: number;
+  /** The audit event of what was added. The caller writes it last: from there on the transaction holds the tenant's audit chain. */
+  record: () => Promise<void>;
+};
+const NO_DAYS_WAITING: DaysNotAdded = { days: 0, record: async () => undefined };
+
+/**
+ * dea9ee30, D5 — DAYS EARNED AND NOT ADDED YET, for somebody whose balance does not cover an application. With Daily Accrual on a
+ * schedule the days are added at month end; an employee who needs them earlier gets them at once. The engine is asked for this employee,
+ * this leave type and today, and adds what Generate Entitlement would on this day: what is earned to date, less what the leave year holds.
+ * So nothing is given twice, whatever adds next.
+ *
+ * `write` false works it out and writes nothing (a preview). `write` true needs the employee's lock, which the caller holds (the engine
+ * checks), and is undone with the caller's transaction, so a refused application leaves no row.
+ *
+ *  · NOBODY EARNS AFTER THE LAST DAY OF SERVICE: the day asked for is never later.
+ *  · THE LEAVE YEAR THAT ENDED COMES FIRST. If its last day was missed, those days would be lost once the new year has an entry
+ *    (`pairsWithNextCycleStarted`), and the carry is worked out on them.
+ *  · A CORRECTION THAT WAITS FOR HR'S REVIEW: the engine refuses, nothing is added, and the balance is judged as it stands.
+ */
+async function daysNotAddedTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { schedule: DailyLeaveSchedule | null | undefined; employmentId: string; today: string; write: boolean },
+): Promise<DaysNotAdded> {
+  if (!p.schedule) return NO_DAYS_WAITING;
+  const { schedule, employmentId } = p, { leaveTypeId } = schedule;
+  const [who] = await tx
+    .select({ hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn, leaveCycle: company.leaveCycle, yearCycleOverride: leaveType.yearCycleOverride })
+    .from(employment)
+    .innerJoin(company, eq(company.id, employment.companyId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveTypeId))
+    .where(eq(employment.id, employmentId))
+    .limit(1);
+  const today = who?.terminatedOn != null && who.terminatedOn < p.today ? who.terminatedOn : p.today;
+  if (!who || who.hiredOn > today || dailyScheduleSince(schedule, who.hiredOn, today) === null) return NO_DAYS_WAITING;
+  const added: Record<string, unknown>[] = [];
+  const ask = async (asOf: string, priorDays: number): Promise<number> => {
+    const run: LeaveCohortStepRun = { tx, onSummary: (payload) => { added.push(payload); } };
+    const within: WithinInterval = { priorDays, cut: 0 };
+    withinInterval.set(run, within);
+    const { pairs } = await accrueEarnedLeave(ctx, { asOf, employmentIds: [employmentId], leaveTypeIds: [leaveTypeId], dryRun: !p.write }, run);
+    return round2(pairs.reduce((sum, pair) => sum + pair.days, 0) - within.cut);
+  };
+  let days = 0;
+  try {
+    const lastDay = dayBefore(earnedCycleStart(who.hiredOn, today, resolveLeaveYearCycle(who.yearCycleOverride, who.leaveCycle)));
+    const since = lastDay >= addCalendarDays(today, -YEAR_END_LOOK_BACK_DAYS) && who.hiredOn <= lastDay ? dailyScheduleSince(schedule, who.hiredOn, lastDay) : null;
+    if (since !== null && todayInKualaLumpur(since) <= lastDay) {
+      const [started] = await tx.select({ id: leaveLedger.id }).from(leaveLedger)
+        .where(and(eq(leaveLedger.employmentId, employmentId), eq(leaveLedger.leaveTypeId, leaveTypeId), gt(leaveLedger.effectiveOn, lastDay))).limit(1);
+      if (!started) days = await ask(lastDay, 0);
+    }
+    days = round2(days + await ask(today, p.write ? 0 : days));
+  } catch (error) {
+    if (!(error instanceof LeaveInformationCorrectionReviewError)) throw error;
+  }
+  return {
+    days,
+    record: async () => {
+      for (const payload of added) {
+        if (!payload.granted && !payload.forfeits) continue;
+        await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-year', aggregateId: ctx.tenantId, eventType: 'leave.earned-accrual.run', actor: actorOf(ctx), payload });
+      }
+    },
+  };
+}
+
 /** ADR-0040: top every earned policy up to the amount accrued by `asOf`. Idempotent — only the
  *  shortfall is written — so it is safe to run repeatedly (admin button + monthly cron, 2D-2).
  *  The cycle is per company (`leave_cycle`): calendar (1 Jan, joiners pro-rate from their join month)
@@ -12916,6 +13078,11 @@ export async function accrueEarnedLeave(
     /** r301 — `undefined` ⇒ every employment; `[]` ⇒ NONE. See the header. */
     employmentIds?: string[];
     dryRun?: boolean;
+    /** a90db304 — the Generate Entitlement run these rows are written for, kept on each of them. It decides nothing. */
+    generationRunId?: string;
+    /** dea9ee30 — a DRY RUN that asks who has something due, as `openLeaveYear`'s. It also names the pairs a carry is due to be cut
+     *  for (`forfeitPairs`) and the last day of each pair's leave year. Ignored without `dryRun`. */
+    prePass?: boolean;
   },
   run?: LeaveCohortStepRun,
 ): Promise<EarnedAccrualResult> {
@@ -12926,15 +13093,21 @@ export async function accrueEarnedLeave(
   // blanks can empty a list that was not empty, and that too must stay "nobody", never become "everyone".
   const scopeEmpIds: string[] | null = p.employmentIds === undefined ? null : p.employmentIds.filter(Boolean);
   const dryRun = p.dryRun === true;
+  const prePass = dryRun && p.prePass === true;
+  const generationRunId = p.generationRunId ?? null;
   const accrualPeriod = Number(p.asOf.slice(0, 4));
   p = { ...p, companyIds: p.companyIds?.slice(), gradeIds: p.gradeIds?.slice(), leaveTypeIds: p.leaveTypeIds?.slice(), employmentIds: p.employmentIds?.slice() };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   // The run's once-per-run reads, when the caller made them for this same date and type scope.
   const pre = run?.preload && run.preload.asOf === p.asOf && run.preload.leaveTypeIds.join(',') === scopeTypeIds.join(',') ? run.preload : undefined;
   const snapshot = dryRun && !run?.tx;
+  // dea9ee30 — asked by `daysNotAddedTx` for one employee, inside the transaction of their application or its approval.
+  const within = run && withinInterval.get(run);
   return withLeaveTx(ctx, run?.tx, async (tx): Promise<EarnedAccrualResult> => {
-    await lockLeaveCohortDependenciesTx(tx, ctx, { employmentIds: scopeEmpIds === null ? undefined : scopeEmpIds, companyIds: scopeCompanyIds, gradeIds: scopeGradeIds }, !dryRun, snapshot);
-    if (!pre?.periodChecked) await assertInformationLeavePeriodTx(tx,p.asOf,{employmentIds:scopeEmpIds===null?undefined:scopeEmpIds,companyIds:scopeCompanyIds,gradeIds:scopeGradeIds});
+    if (!within) await lockLeaveCohortDependenciesTx(tx, ctx, { employmentIds: scopeEmpIds === null ? undefined : scopeEmpIds, companyIds: scopeCompanyIds, gradeIds: scopeGradeIds }, !dryRun, snapshot);
+    // The caller's locks are the ones this run would take, and nothing is written without them.
+    else if (!dryRun) assertLeaveDependenciesOwnedTx(tx, ctx.tenantId, scopeEmpIds ?? []);
+    if (!pre?.periodChecked && !prePass) await assertInformationLeavePeriodTx(tx,p.asOf,{employmentIds:scopeEmpIds===null?undefined:scopeEmpIds,companyIds:scopeCompanyIds,gradeIds:scopeGradeIds});
     const yearStart = `${p.asOf.slice(0, 4)}-01-01`;
 
     // ── feedback cf9dcb98 — the empty-preview explanation. Everything below this comment runs ONLY where
@@ -13326,6 +13499,7 @@ export async function accrueEarnedLeave(
     let earnedToDateTotal = 0;
     // r301 — the breakdown, unrolled per pair. Pushed beside `group.count += 1` and nowhere else.
     const pairs: EarnedAccrualPair[] = [];
+    const forfeitPairs: Pick<EarnedAccrualPair, 'employmentId' | 'leaveTypeId'>[] = [];
     for (const e of emps) {
       const pack = packFor(e.country);
       if (!pack) {
@@ -13410,7 +13584,7 @@ export async function accrueEarnedLeave(
         // an earned type and a lump-sum type must not disagree about how much carries, and two hand-written
         // copies of `min(balance, cap)` are exactly how they would come to.
         const carryKey = `${cycleStart}|${e.employmentId}|${typeId}`;
-        const priorBalance = priorBalanceBy.get(carryKey) ?? 0;
+        const priorBalance = (priorBalanceBy.get(carryKey) ?? 0) + (within?.priorDays ?? 0);
         // a32e894e Stage 2 — the carry into the cycle opening on `cycleStart`, from the employee's table once the type
         // is confirmed for that year (otherwise `pol` unchanged, byte-identical).
         // 7ee0135e revision 3 — the table in force on that day, which is another one before a leave benefit date.
@@ -13438,10 +13612,13 @@ export async function accrueEarnedLeave(
                 days: (-forfeit).toFixed(2),
                 effectiveOn: cycleStart,
                 reason: CARRY_FORFEIT_REASON_CAP,
+                generationRunId,
               });
             }
             forfeited.add(carryKey);
             forfeits += 1;
+            if (prePass) forfeitPairs.push({ employmentId: e.employmentId, leaveTypeId: typeId });
+            if (within) within.cut += forfeit;
           }
         }
         // Benefit Scheme (b83c6a3b): scheme band days supersede pol.days as the annual target. 6e9a126e:
@@ -13548,6 +13725,7 @@ export async function accrueEarnedLeave(
         // where a cycle stops, shared with `projectExpectedEntitlement`, so the engine that CREDITS and
         // the kernel that PROJECTS cannot disagree about which rows belong to the window.
         const cycleEnd = leaveCycleEnd(cycleStart);
+        if (prePass) pair.cycleEnd = cycleEnd;
         const inCycle = rows.reduce(
           (s, r) => (r.effectiveOn >= cycleStart && r.effectiveOn <= cycleEnd ? s + r.days : s),
           0,
@@ -13582,6 +13760,7 @@ export async function accrueEarnedLeave(
               entryType: 'accrual',
               days: toGrant.toFixed(2),
               effectiveOn: earnedUntil,
+              generationRunId,
             });
           }
           granted += 1;
@@ -13678,7 +13857,8 @@ export async function accrueEarnedLeave(
       }
       archivedHint = await archivedHintFor(scopedTypeNames);
     }
-    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs };
+    const asked = prePass ? { forfeitPairs } : {};
+    return { granted, forfeits, breakdown, packBlocked, emptyReason, archivedHint, earnedToDateTotal, pairs, ...asked };
   }, snapshot);
 }
 

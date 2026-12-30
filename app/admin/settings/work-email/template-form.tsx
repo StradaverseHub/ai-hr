@@ -181,7 +181,7 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
           </p>
           <Link href={listHref} scroll={false} className={buttonVariants({ variant: 'outline' })}>{t('cancel')}</Link>
           {/* Always as wide as its longest word, with room for the spinner: Cancel beside it stays where it is. */}
-          <Button type="submit" className="relative px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" aria-busy={pending} disabled={busy}>
+          <Button type="submit" className="relative px-8 monolith:px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" aria-busy={pending} disabled={busy}>
             <SameSpace center show={busy ? 'saving' : 'save'} options={[{ key: 'save', text: t('save') }, { key: 'saving', text: t('saving') }]} />
           </Button>
         </div>

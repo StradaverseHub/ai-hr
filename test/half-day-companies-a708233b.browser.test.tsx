@@ -3,7 +3,8 @@
  * and Leave Settings, MEASURED in a real engine (jsdom computes no layout) at 1360 and 375 pixels:
  *   · the line stands under the box of the leave type, inside the card, in every language;
  *   · with many companies the dialog fits the screen and its list scrolls by itself; on a desktop Save and Cancel are in view;
- *   · nothing in the dialog moves while companies are ticked, searched for or cleared, and nothing runs over an edge;
+ *   · nothing in the dialog moves while companies are ticked, searched for or cleared, or while it saves, and nothing runs over
+ *     an edge;
  *   · saving from the dialog moves nothing in the card;
  *   · Leave Settings has ten cards, and neither Company Rules nor Special Setting is one of them;
  *   · the pictures are printed once, to be compared with the approved ones.
@@ -36,6 +37,8 @@ vi.mock('../lib/nav-entitlements', () => ({ visibleModuleCodes: () => null }));
 
 import '../app/globals.css';
 import '../app/atelier.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
@@ -163,7 +166,8 @@ describe('a708233b · the line in Leave Duration Calculation', () => {
 
 describe('a708233b · the Change dialog with sixty companies', () => {
   it.each(cases)('%s at %i pixels: fits, scrolls inside its list, and holds still', async (locale, width) => {
-    const { main, card } = await mountCard(width, locale, 12);
+    let finish = () => {};
+    const { main, card } = await mountCard(width, locale, 12, () => new Promise((done) => { finish = () => done({ ok: true }); }));
     const cardBefore = places(main, '[data-testid="step1-duration-calculation"] *');
     expect(cardBefore.length).toBeGreaterThan(20);
     const dialog = await openDialog();
@@ -206,6 +210,9 @@ describe('a708233b · the Change dialog with sixty companies', () => {
     for (const box of within(list).getAllByRole('checkbox').slice(0, 12)) await click(box);
     expect(places(dialog, FRAME), 'back where it began').toEqual(before);
     await click(save);
+    await waitFor(() => expect(save.getAttribute('aria-busy')).toBe('true'));
+    expect(places(dialog, FRAME), 'while it saves').toEqual(before);
+    await act(async () => { finish(); });
     await waitFor(() => expect(screen.queryByTestId('half-day-companies-dialog')).toBeNull());
     await settle();
     await still(card);

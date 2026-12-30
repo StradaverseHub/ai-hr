@@ -28,7 +28,8 @@ export function TitleWithNote({ title, more, id, htmlFor }: { title: string; mor
   );
 }
 
-function Note({ label, more }: { label: string; more?: LongHelp }) {
+/** The small "i" alone, for a setting whose name is not a title. */
+export function Note({ label, more }: { label: string; more?: LongHelp }) {
   const lines = (more ?? []).filter((line): line is string => !!line);
   if (lines.length === 0) return null;
   return (
