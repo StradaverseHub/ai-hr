@@ -21,7 +21,6 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveRequest, payrollPermissionGrant } from '../db/schema';
-import { actorDisplayNameSql } from './actor-display-names';
 import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import { inStandInTurn } from './leave-outside-approver';
@@ -164,21 +163,6 @@ export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfP
   return withTenant(ctx, (tx) => leaveOnBehalfPersonTx(tx, ctx, purpose, employmentId), { readOnlySnapshot: true });
 }
 
-/**
- * THE NAMED APPROVERS OF EACH PENDING REQUEST'S OPEN STEPS, as rows (leave_request_id, step_index, ord, kind,
- * approver_employment_id). `requests` is a SQL predicate over `lr` (leave_request) that narrows which requests are
- * resolved. The open steps are app.leave_open_steps' answer (migration 10920): one step, or every step of a level whose
- * people are all asked at once; a request without one routes to its direct manager (the single-level path). Each approver of the step (the primary, ord 0, and every any-one alternate) is resolved
- * the way the decision gate resolves it: the snapshot employment for a named employee, the subject's current
- * administrative manager(s), the second to the fifth person above them through app.leave_superiors (walked once for every
- * request in the statement), and the department / business unit head through app.subject_head. Role steps (HR, payroll,
- * custom role) name nobody and yield no row. One statement; dates are the decision gate's own `current_date`, so this
- * always agrees with who may decide.
- */
-export function currentLeaveApproversSql(requests: SQL): SQL {
-  return leaveStepApproversSql({ of: 'application', requests });
-}
-
 /** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */
 const STEP_TABLES = {
   application: { request: sql.raw('leave_request'), step: sql.raw('leave_approval_step'), key: sql.raw('leave_request_id'), open: sql.raw('app.leave_open_steps') },
@@ -186,9 +170,17 @@ const STEP_TABLES = {
 } as const;
 
 /**
- * 40efe4ea — the rule above for either kind of request, so HR's Application Status and the decision screens cannot disagree
- * on who an approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that
- * row's own id.
+ * THE NAMED APPROVERS OF EACH PENDING REQUEST'S OPEN STEPS, as rows (leave_request_id, step_index, ord, kind,
+ * approver_employment_id). The open steps are app.leave_open_steps' answer (migration 10920): one step, or every step of a
+ * level whose people are all asked at once; a request without one routes to its direct manager (the single-level path). Each
+ * approver of the step (the primary, ord 0, and every any-one alternate) is resolved the way the decision gate resolves it:
+ * the snapshot employment for a named employee, the subject's current administrative manager(s), the second to the fifth
+ * person above them through app.leave_superiors (walked once for every request in the statement), and the department /
+ * business unit head through app.subject_head. Role steps (HR, payroll, custom role) name nobody and yield no row. One
+ * statement; dates are the decision gate's own `current_date`, so this always agrees with who may decide.
+ *
+ * 40efe4ea — for either kind of request, so HR's Application Status and the decision screens cannot disagree on who an
+ * approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that row's own id.
  *   levels 'current' (default): the steps that are open now. 'waiting': every step still to come, for a progress view.
  *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.
  */
@@ -289,66 +281,45 @@ export async function ordinaryLeaveActingTx(tx: Tx, ctx: SessionContext, leaveRe
   return { mode: 'delegate', onBehalfOfEmploymentId: first, userId };
 }
 
-export type LeaveOnBehalfQueueRow = {
-  leaveRequestId: string;
-  employmentId: string;
-  employeeName: string;
-  employeeCode: string | null;
-  company: string;
-  leaveType: string;
-  startDate: string;
-  endDate: string;
-  days: string;
-  reason: string | null;
-  createdAt: string;
+/** The most requests of one kind Approve on Behalf shows: as many as Approvals. */
+export const LEAVE_ON_BEHALF_QUEUE_LIMIT = 200;
+export type LeaveOnBehalfWaitingRow = {
+  id: string;
   /** The first open step that names the chosen approver; null for a request without steps. */
   stepIndex: number | null;
-  submittedByUserId: string | null;
-  /** Who filed it on the employee's behalf, when someone did. */
-  submittedByName: string | null;
+  /** The caller applied for this leave on the employee's behalf, so somebody else decides it. */
+  submittedByCaller: boolean;
 };
 
 /**
- * Approve on Behalf: the pending applications, in the caller's permitted companies, one of whose OPEN steps names the
- * chosen approver, each once. One statement (the approver resolution above, narrowed to the permitted companies), keyset by
- * (submitted at, id), one page. `after` is the last application shown.
+ * Approve on Behalf: the pending requests of one kind, in the caller's permitted `companies`, one of whose OPEN steps names
+ * the chosen approver, each once, the newest first as in Approvals, with how many there are. One statement (the approver
+ * resolution above, narrowed to those companies). Never the caller's own requests. `approverEmploymentId` is the answer of
+ * leaveOnBehalfApproverTx in the same transaction.
  */
-export async function leaveOnBehalfQueue(ctx: SessionContext, approverEmploymentId: string, after?: string | null) {
-  if (after != null && !UUID.test(after)) throw new LeaveOnBehalfError('invalid');
-  return withTenant(ctx, async (tx) => {
-    const approver = await leaveOnBehalfApproverTx(tx, ctx, approverEmploymentId);
-    if (!approver) return null;
-    const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
-    const anchor = after ?? null;
-    // 0bf0b3f9 D3 option A: the filer's employment->person join stays (identical where the reader can read that person);
-    // where row security hides it, the filing login (submitted_by_user_id) is named through app.actor_display_names inside
-    // this statement (actorDisplayNameSql), so the queue costs the same statements whoever filed its rows.
-    const rows = await tx.execute<LeaveOnBehalfQueueRow>(sql`select lr.id as "leaveRequestId",lr.employment_id as "employmentId",p.full_name as "employeeName",
-        e.employee_code as "employeeCode",c.legal_name as company,lt.name as "leaveType",lr.start_date::text as "startDate",lr.end_date::text as "endDate",
-        lr.days::text as days,lr.reason,lr.created_at::text as "createdAt",a.step_index as "stepIndex",lr.submitted_by_user_id as "submittedByUserId",
-        coalesce(sp.full_name,case when lr.submitted_by_employment_id is not null and sp.id is null then ${actorDisplayNameSql(sql`lr.submitted_by_user_id`)} end) as "submittedByName"
-      from (select q.leave_request_id,min(q.step_index) as step_index from (${currentLeaveApproversSql(sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))`)}) q
-        where q.approver_employment_id=${approver.employmentId}::uuid group by q.leave_request_id) a
-      join leave_request lr on lr.id=a.leave_request_id
-      join employment e on e.id=lr.employment_id and e.tenant_id=lr.tenant_id
-      join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
-      join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
-      join leave_type lt on lt.id=lr.leave_type_id and lt.tenant_id=lr.tenant_id
-      left join employment se on se.id=lr.submitted_by_employment_id and se.tenant_id=lr.tenant_id
-      left join person sp on sp.id=se.person_id and sp.tenant_id=se.tenant_id
-      where ${ctx.personId ? sql`e.person_id<>${ctx.personId}::uuid` : sql`true`}
-        and (${anchor}::uuid is null or (lr.created_at,lr.id)>(select x.created_at,x.id from leave_request x where x.id=${anchor}::uuid))
-      order by lr.created_at,lr.id limit ${LEAVE_ON_BEHALF_PAGE_SIZE + 1}`);
-    return { approver, rows: rows.slice(0, LEAVE_ON_BEHALF_PAGE_SIZE), more: rows.length > LEAVE_ON_BEHALF_PAGE_SIZE };
-  }, { readOnlySnapshot: true });
+export async function leaveOnBehalfWaitingTx(
+  tx: Tx, ctx: SessionContext, of: 'application' | 'cancellation', approverEmploymentId: string, companies: readonly PermittedCompany[],
+): Promise<{ rows: LeaveOnBehalfWaitingRow[]; total: number }> {
+  if (!companies.length) return { rows: [], total: 0 };
+  const { request } = STEP_TABLES[of], leaveId = of === 'application' ? sql`r.id` : sql`r.leave_request_id`;
+  const rows = await tx.execute<LeaveOnBehalfWaitingRow & { total: number }>(sql`select r.id,a.step_index as "stepIndex",
+      coalesce(applied.submitted_by_user_id=${ctx.userId ?? null}::uuid,false) as "submittedByCaller",(count(*) over ())::int as total
+    from (select q.leave_request_id as id,min(q.step_index) as step_index from (${leaveStepApproversSql({ of,
+      requests: sql`exists(select 1 from employment se where se.id=lr.employment_id and se.company_id=any(${uuidArray(companies.map((x) => x.id))}))` })}) q
+      where q.approver_employment_id=${approverEmploymentId}::uuid group by q.leave_request_id) a
+    join ${request} r on r.id=a.id
+    join leave_request applied on applied.id=${leaveId}
+    join employment e on e.id=r.employment_id and e.tenant_id=r.tenant_id
+    where ${ctx.personId ? sql`e.person_id<>${ctx.personId}::uuid` : sql`true`}
+    order by r.created_at desc,r.id desc limit ${LEAVE_ON_BEHALF_QUEUE_LIMIT}`);
+  return { rows: rows.map(({ id, stepIndex, submittedByCaller }) => ({ id, stepIndex, submittedByCaller })), total: rows[0]?.total ?? 0 };
 }
 
 /** The chosen (unavailable) approver: someone else, visible, in a company where the caller holds the approve key.
- *  Not required to be active: a departed approver is exactly who strands a chain. */
-export async function leaveOnBehalfApproverTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<LeaveOnBehalfPerson | null> {
-  if (!ctx.userId || typeof employmentId !== 'string' || !UUID.test(employmentId)) return null;
-  const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
-  if (!companies.length) return null;
+ *  Not required to be active: a departed approver is exactly who strands a chain. `companies`: those of
+ *  leaveOnBehalfCompaniesTx(tx, ctx, 'approve') in the same transaction. */
+export async function leaveOnBehalfApproverTx(tx: Tx, ctx: SessionContext, employmentId: string, companies: readonly PermittedCompany[]): Promise<LeaveOnBehalfPerson | null> {
+  if (!ctx.userId || !companies.length || typeof employmentId !== 'string' || !UUID.test(employmentId)) return null;
   const [row] = await tx.execute<LeaveOnBehalfPerson>(sql`select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company
     from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
     where e.id=${employmentId}::uuid and e.tenant_id=app.current_tenant_id() and e.company_id=any(${uuidArray(companies.map((c) => c.id))})

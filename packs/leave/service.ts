@@ -232,6 +232,9 @@ export * from '../../core/leave-reason';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
 // lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
 export * from '../../core/leave-on-behalf';
+// 8c6b510b — what Approve on Behalf shows for the chosen approver, read once through the approvals page's own readers. In BOTH
+// drift lists.
+export * from '../../core/leave-on-behalf-approvals';
 // 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-application-status';

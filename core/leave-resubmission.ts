@@ -358,8 +358,13 @@ export type LeaveResubmissionNote = {
  */
 export async function leaveResubmissionNotes(ctx: SessionContext, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveResubmissionNote>> {
   const ids = [...new Set(leaveRequestIds)].filter((id) => UUID.test(id));
+  return ids.length === 0 ? new Map() : withTenant(ctx, (tx) => leaveResubmissionNotesTx(tx, ids));
+}
+/** The same inside the caller's transaction. */
+export async function leaveResubmissionNotesTx(tx: Tx, leaveRequestIds: readonly string[]): Promise<Map<string, LeaveResubmissionNote>> {
+  const ids = [...new Set(leaveRequestIds)].filter((id) => UUID.test(id));
   if (ids.length === 0) return new Map();
-  const rows = await withTenant(ctx, (tx) => tx.execute<{
+  const rows = await tx.execute<{
     id: string; resubmitted_from_id: string; earlier_status: string | null; decided_on: string | null;
     event_type: string | null; event_on: string | null; actor_type: string | null; by_name: string | null; reject_reason: string | null; per_date: unknown;
   }>(sql`
@@ -378,7 +383,7 @@ export async function leaveResubmissionNotes(ctx: SessionContext, leaveRequestId
            and case earlier.status when 'rejected' then e.event_type = 'leave-request.rejected'
                  when 'cancelled' then e.event_type in ('leave-request.self-cancelled', 'leave-request.admin-cancelled', 'leave-request.cancelled') else false end
          order by e.sequence desc limit 1) ended on true
-     where r.id = any(${uuidArrayParam(ids)}) and r.resubmitted_from_id is not null`));
+     where r.id = any(${uuidArrayParam(ids)}) and r.resubmitted_from_id is not null`);
   return new Map(Array.from(rows, (row) => {
     const dates = rejectedDates(row.per_date);
     const outcome: LeaveResubmissionNote['outcome'] = row.earlier_status === 'rejected'
