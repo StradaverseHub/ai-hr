@@ -52,6 +52,8 @@ export interface ReleaseStore extends PinStore {
 export interface ReleasePorts extends PinHooks {
   /** Read these people in one batch before `finalResult` is called for each of them. */
   primeFinalResults?(cycleId: number, ids: number[]): Promise<void>;
+  /** Keep these people's department, grade, title and manager as they are at the release; only those with a frozen result, and only once. */
+  keepFacts?(cycleId: number, ids: readonly number[], by: number): Promise<void>;
   flash(message: string, category: string): void;
   /** `pm_final_overalls(db, cycle, ids)`: the PM overalls map handed to final_result / _result_pin (a later slice). */
   pmFinalOveralls(cycleId: number, ids: readonly number[]): Promise<unknown>;
@@ -186,6 +188,7 @@ export async function adminTalentRelease(s: ReleaseStore, p: ReleasePorts, me: R
     if (to === 'employees' || to === 'both') {
       for (const sid of ok) { await resultPin(s, p, key, byId.get(sid) as RelUser, kind, pinOv); await s.insertEmployeeRelease(kind, key, sid, meId); }
     }
+    if (ok.length) await p.keepFacts?.(key, ok, meId);   // after the freeze, in the same transaction
     done.set(kind, ok); skipped.set(kind, ids.length - nRes);
   }
   await s.commit();

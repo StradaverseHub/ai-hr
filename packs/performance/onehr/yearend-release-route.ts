@@ -16,6 +16,7 @@ import { cycleHasPotential, type CloseEnv, type CloseStore } from './yearend-lat
 import { talentReleaseView, type ReleaseViewPorts, type ViewCycle } from './yearend-release-board-service';
 import { releaseEmailWho, type EmailStore, type EmailUser } from './yearend-release-email-service';
 import { createYearendReleaseStore, lockYearendReleaseWrites, type YearendReleaseStore, type YearendStoreOptions } from './yearend-release-store';
+import { keepReleaseFacts } from './yearend-release-facts';
 import {
   adminRelease, adminTalentRelease, isReleaseSuper, ReleaseAbort, type BackParams, type ReleaseActor, type ReleasePorts, type ReleaseRedirect, type ReleaseRequest,
 } from './yearend-result-release-service';
@@ -202,6 +203,7 @@ async function post<O, F, X>(
       ratingRefresh: (c, ids, event) => tx.transaction((sp) => ext().ratingRefresh(sp, c, ids, event))
         .catch((e: unknown) => { ext().forgetFinalResults(c); throw e; }),
       warn: (m) => ext().warn(m),
+      keepFacts: async (c, ids, by) => { await keepReleaseFacts(tx, deps.tenantId, c, ids, by || null); },
       flash: (message, category) => { flashes.push({ message, category }); },
       pmFinalOveralls: (c, ids) => ext().pmFinalOveralls(c, [...ids]),
       roundHold: (periodId, subs) => tbRoundReleaseHold(store, r2, periodId, subs),
