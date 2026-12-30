@@ -9,7 +9,7 @@ import type { EntitlementOverlapPage } from './entitlement-overlap';
 export const NEW_TABLE_ID = 'ffffffff-ffff-4fff-bfff-fffffffffffe';
 
 /** Decisions one creation may carry. Each settles the overlap of any number of employees. */
-export const SETTLED_MAX = 10;
+export const SETTLED_MAX = 20;
 
 /** A name, a day and whom it is for: enough to say who would be in the table. `selection` is the choice of the Select Eligible
  *  Employees panel, `settled` HR's decisions; both are read as untrusted JSON. */

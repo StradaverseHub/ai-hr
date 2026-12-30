@@ -16,6 +16,7 @@ import {
   bandMaxBalance,
   carryEnabled,
   hasAnyLeaveTypeRule,
+  serviceBandRangeProblem,
   type LeaveTypeRules,
 } from '@/core/leave-compute';
 
@@ -26,6 +27,47 @@ export { serviceBandRangeProblem, type ServiceBandRangeProblem } from '@/core/le
 export type { TableCarry, TableCarryMethod } from '@/core/leave-table-carry';
 
 type Range = { fromYears: number; toYears: number | null };
+
+/** 1472380d — what is wrong with one tier as it is typed, and in which of its boxes. `missing` is not typed yet; the others are faults. */
+export type TierProblem = {
+  field: 'fromYears' | 'toYears' | 'days';
+  code: 'missing' | 'whole' | 'above' | 'days' | 'firstNotZero' | 'overlap' | 'gap' | 'lastNotOpen';
+  /** The years to enter, or (`above`) the years to stay above. */
+  years?: number;
+};
+
+const typed = (v: string): number | null => (v.trim() === '' ? null : Number(v));
+const wholeYears = (n: number | null): n is number => n !== null && Number.isInteger(n) && n >= 0;
+
+/**
+ * The first problem of every tier, null for a tier that is right. The rules are `validateServiceBands`' own, so a table without a
+ * problem here is one the save accepts (test/entitlement-tier-problems-1472380d.test.ts); only the half days are the boxes' rule.
+ * An empty `toYears` is no upper limit on the last tier, and on any other one a box that is not filled in yet.
+ */
+export function tierProblems(tiers: readonly { fromYears: string; toYears: string; days: string }[]): (TierProblem | null)[] {
+  const ends = tiers.map((x) => ({ from: typed(x.fromYears), to: typed(x.toYears) }));
+  const last = tiers.length - 1;
+  const own = tiers.map((x, i): TierProblem | null => {
+    const { from, to } = ends[i];
+    if (from !== null && !wholeYears(from)) return { field: 'fromYears', code: 'whole' };
+    if (to !== null && !(Number.isInteger(to) && to > (from ?? 0))) return { field: 'toYears', code: 'above', years: from ?? 0 };
+    const days = typed(x.days);
+    if (days !== null && !(days >= 0 && Number.isInteger(days * 2))) return { field: 'days', code: 'days' };
+    if (from === null) return { field: 'fromYears', code: 'missing' };
+    if (to === null && i < last) return { field: 'toYears', code: 'missing' };
+    return days === null ? { field: 'days', code: 'missing' } : null;
+  });
+  // The tiers above the first one without both ends can be compared with each other already.
+  const open = ends.findIndex(({ from, to }, i) => !wholeYears(from) || (to === null ? i < last : !(Number.isInteger(to) && to > from)));
+  const compared = open < 0 ? ends : ends.slice(0, open);
+  const range = serviceBandRangeProblem(compared.map(({ from, to }) => ({ fromYears: from!, toYears: to })));
+  if (!range || (range.code === 'lastNotOpen' && open >= 0)) return own;
+  const at: TierProblem =
+    range.code === 'lastNotOpen'
+      ? { field: 'toYears', code: 'lastNotOpen' }
+      : { field: 'fromYears', code: range.code === 'overlap' || range.code === 'gap' ? range.code : 'firstNotZero', years: range.startAt ?? 0 };
+  return own.map((x, i) => (i === range.index && (x === null || x.code === 'missing') ? at : x));
+}
 
 /** The one "Service Duration" wording: "0 to less than 2 years", "10 years and above". An i18n key and its values,
  *  so each caller formats it through its own translator. */

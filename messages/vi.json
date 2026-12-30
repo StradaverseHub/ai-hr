@@ -17137,7 +17137,6 @@
       "manageInTables": "Quản lý trong Bảng định mức →",
       "newTableElsewhere": "+ Bảng mới",
       "cancel": "Hủy",
-      "newTemplateTitle": "Bảng định mức mới",
       "editTemplateTitle": "Sửa bảng định mức",
       "templateName": "Tên bảng",
       "templateLeaveType": "Loại phép",
@@ -17469,9 +17468,7 @@
           "help": "Chọn khi nào các thiết lập này bắt đầu."
         },
         "employeesToday": "{count, plural, other {Hôm nay # nhân viên}}",
-        "ownSave": "Mở một bảng điều khiển có nút Lưu lựa chọn riêng.",
-        "saveFirst": "Hãy lưu bảng trước. Sau khi lưu, bạn có thể chọn nhân viên.",
-        "carryFromType": "Bảng mới bắt đầu với thiết lập chuyển tiếp của loại nghỉ phép. Có thể thay đổi sau khi lưu bảng."
+        "ownSave": "Mở một bảng điều khiển có nút Lưu lựa chọn riêng."
       }
     },
     "entitlementSelection": {
@@ -17666,7 +17663,20 @@
         "keepOut": "Giữ ở ngoài",
         "putBackName": "Đưa {name} trở lại bảng này",
         "keepOutName": "Giữ {name} ở ngoài bảng này",
-        "outFrom": "Ở ngoài từ {date}."
+        "outFrom": "Ở ngoài từ {date}.",
+        "draft": {
+          "use": "Dùng lựa chọn này",
+          "conflict": "Trước khi tạo bảng, bạn sẽ chọn bảng mà họ theo.",
+          "note": "Cũng có thể chọn nhân viên ở bảng khác. Trước khi tạo bảng này, bạn sẽ chọn bảng mà họ theo.",
+          "off": {
+            "failed": "Không đọc được các con số.",
+            "company": "Hãy chọn [[legalEntity.one]] trước. Bạn chỉ có thể chọn nhân viên ở các [[legalEntity.otherLower]] bạn quản lý.",
+            "scope": "Lựa chọn này có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý.",
+            "nothing": "Hãy chọn một bộ lọc, hoặc đánh dấu Tất cả nhân viên đang làm việc.",
+            "nobody": "Không ai khớp với nhóm này.",
+            "noName": "Chưa đánh dấu nhân viên nào."
+          }
+        }
       },
       "overlap": {
         "mark": "Bảng trùng nhau: {count, number} nhân viên",
@@ -17720,7 +17730,103 @@
         },
         "notByItself": "Số ngày đã cấp cho năm đó không tự thay đổi vào ngày này.",
         "bringUpToDate": "Để cập nhật số dư của họ, hãy mở “{open}” của {table} vào ngày đó hoặc sau đó rồi nhấn “{save}”.",
-        "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại."
+        "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại.",
+        "draft": {
+          "intro": "{count, number} nhân viên thuộc cả bảng mới và một bảng khác.",
+          "full": "Không thể giữ thêm lựa chọn. Hãy nhấn “Chọn lại” trên trang, rồi xử lý phần trùng với ít bước hơn.",
+          "emptied": "Sẽ không còn ai trong {tables}. Hãy để lại ít nhất một nhân viên trong bảng."
+        }
+      },
+      "create": {
+        "title": "Tạo bảng định mức",
+        "chooseType": "Tiếp tục",
+        "newTable": "Bảng mới",
+        "discard": "Bỏ bảng mới này? Những gì bạn đã nhập sẽ mất.",
+        "basic": "Thông tin cơ bản",
+        "name": "Tên bảng",
+        "from": "Ngày hiệu lực",
+        "tiers": "Các bậc định mức",
+        "tierBox": "Bậc {tier}: {box}",
+        "removeTier": "Xóa bậc {tier}",
+        "addTier": "Thêm bậc",
+        "tiersHelp": "Để trống ô kết thúc của bậc cuối nếu không có giới hạn trên. Tối đa {max} bậc.",
+        "tierProblem": {
+          "whole": "Hãy nhập số năm nguyên, từ 0 trở lên.",
+          "above": "Hãy nhập số năm nguyên lớn hơn {years}.",
+          "days": "Hãy nhập số ngày từ 0 trở lên, theo bước nửa ngày.",
+          "firstNotZero": "Bậc đầu tiên bắt đầu từ 0. Hãy nhập 0.",
+          "overlap": "Bắt đầu trước khi bậc trên kết thúc. Hãy nhập {years}.",
+          "gap": "Để lại khoảng trống sau bậc trên. Hãy nhập {years}.",
+          "lastNotOpen": "Hãy để trống: bậc cuối không có giới hạn trên."
+        },
+        "employees": "Điều kiện của nhân viên",
+        "nobodyChosen": "Chưa chọn nhân viên nào.",
+        "joinersAdded": "Nhân viên mới khớp sẽ được thêm tự động.",
+        "joinersNotAdded": "Nhân viên mới không được thêm cho đến khi bạn đánh dấu họ.",
+        "matching": "Nhân viên khớp",
+        "alsoIn": "Cũng thuộc {table}",
+        "alsoInOthers": "{count, plural, =0 {Cũng thuộc bảng khác} other {Cũng thuộc # bảng khác}}",
+        "only": "Chỉ thuộc bảng này",
+        "overlap": "<b>{count, number} nhân viên bị trùng.</b> Hãy chọn bảng mà họ theo trước khi tạo bảng này.",
+        "overlapChanged": "<b>{count, number} nhân viên bị trùng.</b> Nhân viên hoặc ngày đã thay đổi, nên hãy chọn lại bảng mà họ theo.",
+        "resolve": "Xem và xử lý",
+        "chooseAgain": "Chọn lại",
+        "settledHere": "{count, number} nhân viên theo bảng này.",
+        "settledOther": "{count, number} nhân viên theo {table}.",
+        "losing": "{count, number} nhân viên hôm nay có loại phép này sẽ không có bảng định mức. Hãy chọn họ cho bảng này, hoặc chọn một bảng mặc định.",
+        "refusal": {
+          "nobody": "Không ai khớp với lựa chọn này. Hãy thay đổi hoặc xóa lựa chọn.",
+          "company": "Hãy chọn [[legalEntity.one]] trong lựa chọn trước. Bạn chỉ có thể chọn nhân viên ở các [[legalEntity.otherLower]] bạn quản lý.",
+          "scope": "Lựa chọn này có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý.",
+          "scopeOther": "{tables} có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý, nên bạn không thể đưa nhân viên ra khỏi bảng đó.",
+          "emptied": "Tất cả nhân viên này theo bảng khác, nên sẽ không có ai trong bảng này.",
+          "emptiedOther": "Sẽ không còn ai trong {tables}. Hãy để lại ít nhất một nhân viên, hoặc ngừng dùng bảng đó trước."
+        },
+        "carry": "Chuyển tiếp và số dư tối đa",
+        "sameAsType": "Giống loại phép: {settings}",
+        "carryUpTo": "tối đa {days} ngày",
+        "carryPerTier": "chuyển tiếp đặt theo từng bậc",
+        "maxPerTier": "số dư tối đa đặt theo từng bậc",
+        "maxOfType": "số dư tối đa {days} ngày",
+        "carryWrong": "Có mục trong phần này cần sửa.",
+        "off": {
+          "sentence": "Chưa thể tạo: {reasons}.",
+          "name": "nhập tên bảng",
+          "date": "chọn ngày hiệu lực",
+          "tiers": "sửa bậc {tiers}",
+          "tiersOpen": "điền đủ bậc {tiers}",
+          "overlap": "chọn bảng cho {count, number} nhân viên",
+          "employees": "thay đổi lựa chọn nhân viên",
+          "carry": "sửa phần chuyển tiếp và số dư tối đa",
+          "unread": "đọc lại danh sách nhân viên"
+        },
+        "review": {
+          "open": "Kiểm tra và tạo",
+          "title": "Kiểm tra và tạo",
+          "create": "Tạo bảng",
+          "creating": "Đang tạo…",
+          "colService": "Số năm làm việc",
+          "colOther": "Các bảng khác",
+          "inTable": "<b>{count, number} nhân viên</b> sẽ thuộc bảng này.",
+          "nobody": "Chưa chọn nhân viên nào cho bảng này.",
+          "later": "Bảng bắt đầu từ {date}. Trước ngày đó không có gì thay đổi.",
+          "balances": "Số dư nghỉ phép được tính lại sau khi tạo bảng."
+        },
+        "refused": {
+          "stale": "Chưa tạo gì. Các bảng định mức hoặc nhân viên của chúng đã thay đổi trong lúc đó. Trang hiện hiển thị trạng thái mới nhất. Hãy kiểm tra rồi tạo bảng lại.",
+          "unsettled": "Chưa tạo gì. Một số nhân viên cũng thuộc {tables}. Hãy chọn bảng mà họ theo.",
+          "unknown": "Không nhận được phản hồi, nên không biết bảng đã được tạo hay chưa. Hãy xem danh sách bảng trước khi thử lại.",
+          "busy": "Chưa tạo.",
+          "again": "Những gì bạn đã nhập vẫn được giữ. Hãy thử lại sau khoảng một phút."
+        },
+        "done": {
+          "now": "Đã tạo {table} với {count, number} nhân viên.",
+          "nowEmpty": "Đã tạo {table}. Chưa chọn nhân viên nào cho bảng này.",
+          "later": "Đã tạo {table}. Từ {date}, bảng có {count, number} nhân viên.",
+          "laterEmpty": "Đã tạo {table}, bắt đầu từ {date}. Chưa chọn nhân viên nào cho bảng này.",
+          "see": "Xem trong danh sách",
+          "notStarted": "Bảng đã được tạo, nhưng việc tính lại số dư nghỉ phép chưa bắt đầu. Lần tính lại tiếp theo của loại phép này sẽ bao gồm nhân viên của bảng."
+        }
       }
     },
     "entitlementCoverage": {

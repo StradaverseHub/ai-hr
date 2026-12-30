@@ -13,6 +13,9 @@
  * "Select all" is one change ("everyone the search leaves"), never a list of employees held here.
  *
  * IT HOLDS STILL: every block has its height from the start, and a long table name, a message or the list scrolls in its own box.
+ *
+ * WHILE A TABLE IS BEING CREATED (./create-table.tsx, `draft`) the same list settles its overlap before there is anything to write:
+ * Follow This Table hands the choice to the page, and the review of the page confirms it with everything else.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -28,6 +31,7 @@ import { overlapDayOfHash, type EntitlementOverlapPage, type OverlapMove, type O
 import { leaveBusyWork } from '@/lib/leave-settings-busy';
 import { withSelectionOp } from '@/lib/selection-ops';
 import { cn } from '@/lib/utils';
+import type { SettledOverlap } from '@/lib/entitlement-table-draft';
 import type { SelectionCursor, SelectionOp } from '@/packs/leave/service';
 
 const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
@@ -84,7 +88,7 @@ export function OverlapPanel({ leaveTypeId, leaveTypeName, eligibilityOf }: { le
 }
 
 /** How HR brings balances up to date with a table: by saving its employees as they are, in the words of the buttons it takes. */
-function useSaveOf() {
+export function useSaveOf() {
   const t = useTranslations('admin.entitlementSelection.overlap');
   const tPanel = useTranslations('admin.entitlementSelection');
   return (key: 'bringUpToDate' | 'done.startAgain', table: string | null) => (table === null ? '' : t(key, { table, open: tPanel('selectButton'), save: tPanel('saveSelection') }));
@@ -92,13 +96,27 @@ function useSaveOf() {
 
 type Refusal = Extract<Awaited<ReturnType<typeof followEntitlementTableAction>>, { ok: false }>;
 
-function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose, onDone }: {
+/** What the panel asks for: a page of the list, for the choice as it stands. */
+export type OverlapQuestion = { keepLineageId: string | null; ops: SelectionOp[]; search: string; after: SelectionCursor | null; size?: number };
+
+/** The overlap of a table that is being created. */
+export type DraftOverlap = {
+  /** Another one for everything else the list rests on: the table's employees, its first day and HR's choices so far. */
+  key: string;
+  read: (p: OverlapQuestion) => ReturnType<typeof searchEntitlementOverlapAction>;
+  /** No further choice can be kept (`SETTLED_MAX`). */
+  full: boolean;
+  onFollow: (choice: SettledOverlap<SelectionOp>) => void;
+};
+
+export function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose, onDone, draft }: {
   leaveTypeId: string;
   leaveTypeName: string;
   day: string;
   eligibilityOf: (lineageId: string, asOf: string) => ReactNode;
   onClose: () => void;
-  onDone: (done: FollowedTable) => void;
+  onDone?: (done: FollowedTable) => void;
+  draft?: DraftOverlap;
 }) {
   const t = useTranslations('admin.entitlementSelection.overlap');
   const tPanel = useTranslations('admin.entitlementSelection');
@@ -122,8 +140,10 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
   const [confirming, setConfirming] = useState(false);
 
   const choice = useMemo(() => JSON.stringify([keep, ops]), [keep, ops]);
-  const wanted = useMemo(() => JSON.stringify([choice, search]), [choice, search]);
-  const listKey = useMemo(() => JSON.stringify([keep, search]), [keep, search]);
+  const draftKey = draft?.key;
+  const readDraft = draft?.read;
+  const wanted = useMemo(() => JSON.stringify([choice, search, draftKey]), [choice, search, draftKey]);
+  const listKey = useMemo(() => JSON.stringify([keep, search, draftKey]), [keep, search, draftKey]);
   const latest = useRef(wanted);
   const request = useRef(0);
   const shown = useRef<{ list: string; rows: number }>({ list: '', rows: 0 });
@@ -137,7 +157,8 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
       const again = after === null && shown.current.list === listKey;
       let res: Awaited<ReturnType<typeof searchEntitlementOverlapAction>>;
       try {
-        res = await searchEntitlementOverlapAction({ leaveTypeId, asOf: day, keepLineageId: keep, ops, search, after, ...(again ? { size: shown.current.rows } : {}) });
+        const question: OverlapQuestion = { keepLineageId: keep, ops, search, after, ...(again ? { size: shown.current.rows } : {}) };
+        res = await (readDraft ? readDraft(question) : searchEntitlementOverlapAction({ leaveTypeId, asOf: day, ...question }));
       } catch {
         res = { ok: false, error: t('readFailed') };
       }
@@ -162,7 +183,7 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
       if (value.overview) setPage({ asOf: value.asOf, startsLater: value.startsLater, overview: value.overview });
       setAnswered(wanted);
     },
-    [leaveTypeId, day, keep, ops, search, wanted, listKey, t],
+    [leaveTypeId, day, readDraft, keep, ops, search, wanted, listKey, t],
   );
   useEffect(() => {
     latest.current = wanted;
@@ -206,7 +227,7 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
     }
     setSaving(false);
     if (res.ok) {
-      onDone(res.value);
+      onDone?.(res.value);
       onClose();
       redrawPageKeepingFrame(router);
       return;
@@ -218,15 +239,29 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
     void load();
   };
 
+  /** Nothing is written yet, so nothing is confirmed here: the page keeps the choice, and the list goes on with who is left. */
+  const choose = () => {
+    if (!draft || !move || !overview) return;
+    draft.onFollow({ keepLineageId: move.keep.lineageId, ops, employees: move.employees });
+    if (move.employees === overview.employees) {
+      onClose();
+      return;
+    }
+    setKeep(null);
+    setOps([]);
+    setSearch('');
+  };
+
   /** Why Follow This Table is off, in one sentence; null when it is on. */
   const off = ((): { text: string; quiet?: boolean } | null => {
     if (error) return { text: t('off.failed') };
     if (!overview || !current) return { text: tPanel('panel.off.checking'), quiet: true };
     if (overview.employees === 0) return { text: t('off.none'), quiet: true };
+    if (draft?.full) return { text: t('draft.full') };
     // The table chosen may have left the overlap since: it is on no card then, and HR chooses again.
     if (!overview.tables.some((x) => x.lineageId === keep)) return { text: t('off.noTable'), quiet: true };
     if (!move) return { text: t('off.nobody'), quiet: true };
-    if (move.refusal) return { text: t(move.refusal.code === 'out_of_scope' ? 'off.scope' : 'off.emptied', { tables: move.refusal.tables.join(', ') }) };
+    if (move.refusal) return { text: t(move.refusal.code === 'out_of_scope' ? 'off.scope' : draft ? 'draft.emptied' : 'off.emptied', { tables: move.refusal.tables.join(', ') }) };
     return null;
   })();
   const refusal = refused?.choice === choice ? refused.refusal : null;
@@ -279,7 +314,14 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
       description={
         // Two lines from the start, so the number that comes with the first answer pushes nothing down.
         <span className="block h-8 overflow-y-auto leading-4">
-          {leaveTypeName}. {overview ? (page.startsLater ? t('introLater', { count: overview.employees, date: formatDmy(page.asOf) }) : t('intro', { count: overview.employees })) : null}
+          {leaveTypeName}.{' '}
+          {!overview
+            ? null
+            : draft
+              ? t('draft.intro', { count: overview.employees })
+              : page.startsLater
+                ? t('introLater', { count: overview.employees, date: formatDmy(page.asOf) })
+                : t('intro', { count: overview.employees })}
         </span>
       }
       className="lg:w-[44rem]"
@@ -315,7 +357,7 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
               <button type="button" className={selectionBtn} onClick={onClose}>
                 {tPanel('cancel')}
               </button>
-              <button type="button" className={selectionPrimaryBtn} aria-describedby="entitlement-overlap-off" disabled={off !== null} onClick={() => setConfirming(true)} data-testid="entitlement-overlap-follow">
+              <button type="button" className={selectionPrimaryBtn} aria-describedby="entitlement-overlap-off" disabled={off !== null} onClick={draft ? choose : () => setConfirming(true)} data-testid="entitlement-overlap-follow">
                 {t('follow')}
               </button>
             </div>

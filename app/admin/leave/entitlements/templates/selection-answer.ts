@@ -1,7 +1,8 @@
 /**
  * What the server actions of an entitlement table's employees answer when a save or a read is refused, in the page's language, and
- * the recalculation that follows a save. Shared by ./selection-actions.ts (the Select Eligible Employees panel) and
- * ./overlap-actions.ts (the Overlapped Tables panel, 1472380d). Server code only, and no action by itself.
+ * the recalculation that follows a save. Shared by ./selection-actions.ts (the Select Eligible Employees panel),
+ * ./overlap-actions.ts (the Overlapped Tables panel, 1472380d) and ./create-actions.ts (a table created with its employees, the same
+ * item). Server code only, and no action by itself.
  */
 import { getTranslations } from 'next-intl/server';
 import { publicErrorMessage } from '@/lib/public-error';
@@ -12,6 +13,7 @@ import type { LeaveSettingsBusy } from '@/lib/leave-settings-busy';
 import {
   EntitlementOverlapError,
   EntitlementSelectionError,
+  NewEntitlementTableError,
   OverlappingEntitlementSelectionError,
   reprojectEntitlementForLeaveTypeCohort,
   type OverlapConflict,
@@ -56,6 +58,23 @@ export async function selectionFailure(e: unknown): Promise<SelectionFailure> {
         return { ok: false, error: t('overlap.off.scope', { tables }) };
       case 'table_emptied':
         return { ok: false, error: t('overlap.off.emptied', { tables }) };
+    }
+  }
+  if (e instanceof NewEntitlementTableError) {
+    const tables = e.tables.join(', ');
+    switch (e.code) {
+      case 'stale':
+        return { ok: false, error: t('create.refused.stale'), stale: true };
+      case 'unsettled':
+        return { ok: false, error: t('create.refused.unsettled', { tables }), stale: true };
+      case 'nobody':
+        return { ok: false, error: t('create.refusal.nobody') };
+      case 'company_needed':
+        return { ok: false, error: t('create.refusal.company') };
+      case 'out_of_scope':
+        return { ok: false, error: tables ? t('create.refusal.scopeOther', { tables }) : t('create.refusal.scope') };
+      case 'emptied':
+        return { ok: false, error: tables ? t('create.refusal.emptiedOther', { tables }) : t('create.refusal.emptied') };
     }
   }
   if (e instanceof EntitlementSelectionError) {
