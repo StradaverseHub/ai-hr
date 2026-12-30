@@ -9071,3 +9071,5 @@ The number is renamed at the join if the shared list says so. It has not been ru
 against any database: this reservation is not installation or acceptance evidence.
 No live seed, registry update, deployment or provider approval is authorised by
 this source reservation.
+
+`12710_onehr_yearend_dept_review` (journal timestamp `1795495012710`, inside the 12700-12790 hold): two nullable columns on the cycle participant table and one read function for the department review.

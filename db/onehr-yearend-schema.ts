@@ -83,6 +83,8 @@ export const onehrYeCycleParticipant = pgTable('onehr_ye_cycle_participant', {
   cycleId: integer('cycle_id').notNull(),
   subjectId: integer('subject_id').notNull(),
   mode: text('mode').notNull(),
+  via: text('via'),
+  confPotential: text('conf_potential'),
 });
 
 export const onehrYeOfflineResult = pgTable('onehr_ye_offline_result', {
