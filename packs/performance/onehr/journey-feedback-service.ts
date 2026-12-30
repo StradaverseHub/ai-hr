@@ -7,7 +7,7 @@ import { myEmploymentsTx } from '../../../core/read';
 import { person } from '../../../db/schema';
 import { loadAccess } from './access-store';
 import {
-  FEEDBACK_COMMENT_MAX, feedbackPersonas, feedbackWhere, leaderFeedbackPersonas, leaderPartFinished, ownPartFinished,
+  FEEDBACK_COMMENT_MAX, feedbackPersonas, askedSignOffParts, feedbackWhere, leaderFeedbackPersonas, leaderPartFinished, ownPartFinished,
   teamPartFinished, wiredFeedbackPersonas, type FeedbackPersona, type FeedbackStatus, type WiredFeedbackPersona,
 } from './journey-feedback-model';
 import { isEarlyYearCycle } from './model';
@@ -52,7 +52,7 @@ export async function finishedFeedbackTx(tx: Tx, ctx: SessionContext) {
   for (const key of new Set(signedOff.map((l) => `${l.cycleId}.${l.persona}`))) {
     const roles = signedOff.filter((l) => `${l.cycleId}.${l.persona}` === key);
     const { cycleId, periodEnd, policy, persona } = roles[0];
-    if (leaderPartFinished(roles.flatMap((l) => l.parts))) finished.push({ cycleId, periodEnd, kind: policy.kind, persona });
+    if (leaderPartFinished(roles.flatMap((l) => askedSignOffParts(l.tier, l.parts)))) finished.push({ cycleId, periodEnd, kind: policy.kind, persona });
   }
   return finished;
 }

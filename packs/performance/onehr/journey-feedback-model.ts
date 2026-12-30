@@ -10,10 +10,10 @@ export const gradeHFeedbackPersonas = ['gh_employee', 'gh_lm', 'gh_hod', 'gh_buc
 export const feedbackPersonas = [...reviewFeedbackPersonas, ...gradeHFeedbackPersonas] as const;
 export type FeedbackPersona = (typeof feedbackPersonas)[number];
 /** The personas whose finish is connected to the card. Grade H's are not. */
-export const wiredFeedbackPersonas = ['employee', 'lm', 'hod'] as const;
+export const wiredFeedbackPersonas = ['employee', 'lm', 'hod', 'buceo'] as const;
 export type WiredFeedbackPersona = (typeof wiredFeedbackPersonas)[number];
 /** The role a calibration tier's sign-off asks as. A tier not listed asks nothing. */
-export const leaderFeedbackPersonas: Partial<Record<Tier, WiredFeedbackPersona>> = { hod: 'hod' };
+export const leaderFeedbackPersonas: Partial<Record<Tier, WiredFeedbackPersona>> = { hod: 'hod', bu: 'buceo' };
 
 export const FEEDBACK_COMMENT_MAX = 300;
 export const feedbackStatuses = ['asked', 'rated', 'commented', 'closed'] as const;
@@ -42,6 +42,10 @@ type Part = { state: 'open' | 'waiting' | 'done' | 'later' };
  */
 export const ownPartFinished = (parts: readonly Part[]) =>
   parts.some((p) => p.state === 'done') && !parts.some((p) => p.state === 'open' || p.state === 'waiting');
+
+/** A BU CEO's or named calibrator's finish is their calibration: their Talent Box asks nothing. */
+export const askedSignOffParts = <P extends { stage: string }>(tier: Tier, parts: readonly P[]) =>
+  tier === 'bu' ? parts.filter((p) => p.stage !== 'talent_box') : [...parts];
 
 /**
  * A leader has finished a role in a cycle when every part they sign off in it is locked, across all their sessions of that
