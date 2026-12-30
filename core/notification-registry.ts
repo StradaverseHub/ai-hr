@@ -118,7 +118,8 @@ export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:N
 }
 const ticketNo=(p:NotificationPayload)=>typeof p?.ticketNo==='string'&&/^TKT-\d{4}-\d{6,}$/.test(p.ticketNo)?p.ticketNo:'';
 // f092b402 (10160): the writer's five notices are the support_tickets email category (opt-in like every other email
-// type; the email carries only the Ticket ID, app.private_workflow_mail). Desk notices stay in the bell (category null).
+// type; the email carries only the Ticket ID, except OneHR's closing email, app.private_workflow_mail). Desk notices stay
+// in the bell (category null).
 function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reader>,email:{category:NotificationEmailCategory}):Record<string,NotificationSpec<Reader>>{
  const desk=(kind:string,key:string):NotificationSpec<Reader>=>({recipientAudience:'reader',kind,category:null,recipientPort:'supportDesk',recipients:readers.supportDesk,
   render:(p,event)=>({severity:'action',title:`supportTickets.notifications.${key}.title`,body:ticketNo(p),linkPath:`/support/desk/${event.aggregateId}`})});
