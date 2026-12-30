@@ -49,8 +49,8 @@ beforeAll(migrateTestDb);
 afterEach(() => { vi.useRealTimers(); });
 afterAll(closeAll);
 
-async function person(name: string, role: 'employee' | 'manager' = 'employee'): Promise<Person> {
-  const employmentId = await w.hire(name);
+async function person(name: string, role: 'employee' | 'manager' = 'employee', hiredOn?: string): Promise<Person> {
+  const employmentId = await w.hire(name, hiredOn);
   const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, employmentId));
   const userId = await createAppUser(b.tenantId, personId, role);
   return { employmentId, personId, ctx: { tenantId: b.tenantId, userId, personId, roles: [role], entitlements: harnessSnapshot(b.tenantId) } };
@@ -203,8 +203,8 @@ describe('what is shown before an application is sent', () => {
 });
 
 describe('one balance, explained', () => {
-  const read = async (who: Person, day: string, ctx: SessionContext = who.ctx) => {
-    const seen = await observeStatements(() => w.on(day, () => leaveEntitlementBreakdown(ctx, who.employmentId, w.annual, day, 'en', { derivation: true })));
+  const read = async (who: Person, day: string, ctx: SessionContext = who.ctx, leaveTypeId = w.annual) => {
+    const seen = await observeStatements(() => w.on(day, () => leaveEntitlementBreakdown(ctx, who.employmentId, leaveTypeId, day, 'en', { derivation: true })));
     const rule = seen.result!.derivation!.earned.byRule!;
     return { said: { balance: seen.result!.balance, next: rule.nextChangeOn, waiting: rule.waiting }, credits: seen.result!.derivation!.earned.credits.length, statements: seen.statements.map((s) => s.sql) };
   };
@@ -222,6 +222,43 @@ describe('one balance, explained', () => {
     await owner.db.update(schema.employment).set({ terminatedOn: '2026-07-20' }).where(eq(schema.employment.id, aina.employmentId));
     expect((await read(aina, '2026-07-12')).said).toEqual({ balance: 1.5, next: '2026-07-20', waiting: { days: 0.2, addedOn: '2026-07-20' } });
   }, 120_000);
+
+  it('on the last and the first day of a year, and of a month', async () => {
+    const none = { waiting: undefined };
+    expect((await read(aina, '2026-12-31')).said, '31 December, before its run').toEqual({ balance: 0.5, next: '2026-12-31', waiting: { days: 18.4, addedOn: '2026-12-31' } });
+    await w.look('2026-12-31T00:01');
+    expect((await read(aina, '2026-12-31')).said, 'after it: no more in this leave year').toEqual({ balance: 18.9, next: null, ...none });
+    expect((await read(aina, '2027-01-01')).said, '1 January, before its run').toMatchObject({ next: '2027-01-31', waiting: { days: 0.1, addedOn: '2027-01-31' } });
+    // The carry is cut to its 2 days that night, and the day's tenth comes with it.
+    await w.look('2027-01-01T00:01');
+    expect((await read(aina, '2027-01-01')).said).toEqual({ balance: 2.1, next: '2027-01-31', ...none });
+    expect((await read(aina, '2027-01-31')).said).toEqual({ balance: 2.1, next: '2027-01-31', waiting: { days: 3, addedOn: '2027-01-31' } });
+    await w.look('2027-01-31T00:01');
+    expect((await read(aina, '2027-01-31')).said).toEqual({ balance: 5.1, next: '2027-02-28', ...none });
+    expect((await read(aina, '2027-02-01')).said).toEqual({ balance: 5.1, next: '2027-02-28', waiting: { days: 0.1, addedOn: '2027-02-28' } });
+  }, 180_000);
+
+  it('for a joiner of this year whose leave year began on the day of joining: the group they are in on the day of the credit decides', async () => {
+    // Joined on 1 June 2026: 214 days to 31 December, 245 to 31 January. The leave year ends on 31 May 2027.
+    const joiner = await person('Fictional Joiner', 'employee', '2026-06-01');
+    const type = async (code: string, over: Parameters<ScheduleWorld['schedule']>[2]) => {
+      const id = await w.addType(code, `Fictional ${code} Leave`, { role: 'annual', accrualMethod: 'earned_daily', yearCycleOverride: 'a2a', carryForwardMax: '50' });
+      await seedEntitlement(w.ctx, { leaveTypeId: id, annualDays: 36.5, validFrom: '2020-01-01' });
+      await w.schedule(id, '2026-12-30T09:00', over);
+      return id;
+    };
+    const joinersOnly = await type('JOINERS', { existing: false }), both = await type('BOTH', {}), existingOnly = await type('EXISTING', { newJoiners: false });
+    const said = async (id: string, day: string) => (({ next, waiting }) => ({ next, waiting: waiting?.addedOn }))((await read(joiner, day, w.ctx, id)).said);
+    await w.look('2026-12-31T00:01');
+    expect([await said(joinersOnly, '2026-12-31'), await said(joinersOnly, '2027-01-01')], 'only New Joiners').toEqual([{ next: null, waiting: undefined }, { next: null, waiting: undefined }]);
+    expect(await said(both, '2026-12-31')).toEqual({ next: '2027-01-31', waiting: undefined });
+    expect(await said(existingOnly, '2026-12-31')).toEqual({ next: '2027-01-31', waiting: '2027-01-31' });
+    // And that is what the runs do.
+    for (const day of ['2027-01-01', '2027-01-31']) await w.look(`${day}T00:01`);
+    const given = async (id: string) => (await w.rows(joiner.employmentId, id)).filter((r) => r.endsWith('accrual'));
+    expect([await given(joinersOnly), await given(both), await given(existingOnly)])
+      .toEqual([['21.4 on 2026-12-31 accrual'], ['21.4 on 2026-12-31 accrual', '3.1 on 2027-01-31 accrual'], ['24.5 on 2027-01-31 accrual']]);
+  }, 180_000);
 
   it('without a schedule it is as it was: a day at a time, and not a statement more', async () => {
     const on = await read(aina, TODAY);

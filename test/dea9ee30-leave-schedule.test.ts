@@ -101,7 +101,7 @@ describe('Daily Accrual on a schedule: added at month end, and when somebody nee
   const on = (over: Partial<DailyLeaveSchedule> = {}): DailyLeaveSchedule =>
     ({ leaveTypeId: 'al', hour: 0, existingSince: '2026-03-10T09:00:00+08:00', newJoinersSince: '2026-04-20T09:00:00+08:00', ...over });
   const next = (day: string, over: Partial<Parameters<typeof nextDailyCreditOn>[1]> = {}, schedule = on()) =>
-    nextDailyCreditOn(schedule, { hiredOn: '2020-01-06', lastDay: null, day, waiting: true, ...over });
+    nextDailyCreditOn(schedule, { hiredOn: '2020-01-06', lastDay: null, day, waiting: true, yearEnd: `${day.slice(0, 4)}-12-31`, ...over });
 
   it('an employee is covered by the schedule of the group they are in on that day', () => {
     expect(dailyScheduleSince(on(), '2020-01-06', '2026-07-10')?.toISOString()).toBe('2026-03-10T01:00:00.000Z');
@@ -112,7 +112,7 @@ describe('Daily Accrual on a schedule: added at month end, and when somebody nee
   it('the next date is the last day of the month, the day itself while days wait', () => {
     expect(['2026-07-10', '2026-07-31', '2026-08-01', '2028-02-03', '2026-12-31'].map((day) => next(day)))
       .toEqual(['2026-07-31', '2026-07-31', '2026-08-31', '2028-02-29', '2026-12-31']);
-    expect(['2026-07-30', '2026-07-31', '2026-12-31'].map((day) => next(day, { waiting: false }))).toEqual(['2026-07-31', '2026-08-31', '2027-01-31']);
+    expect(['2026-07-30', '2026-07-31', '2026-12-31'].map((day) => next(day, { waiting: false })), 'no more in a leave year that ends on that day').toEqual(['2026-07-31', '2026-08-31', null]);
   });
   it('after switching on, the first run adds everything', () => {
     expect(next('2026-03-10'), 'saved at 9 in the morning, runs at midnight').toBe('2026-03-11');
@@ -126,8 +126,35 @@ describe('Daily Accrual on a schedule: added at month end, and when somebody nee
     expect(next('2026-07-20', { lastDay: '2026-07-20', waiting: false })).toBeNull();
     expect(next('2026-07-21', { lastDay: '2026-07-20' })).toBeNull();
   });
-  it('says nothing for a group that is off, or for a day before the schedule was on', () => {
-    expect(next('2026-07-10', {}, on({ existingSince: null }))).toBeUndefined();
+  it('none for a group that is off; for a day before the schedule was on, the earning method\'s own date holds', () => {
+    expect(next('2026-07-10', {}, on({ existingSince: null }))).toBeNull();
     expect(next('2026-03-09')).toBeUndefined();
+    expect(next('2026-04-01', { hiredOn: '2026-02-02' }), 'Existing Employees was on, New Joiners not yet').toBeUndefined();
+  });
+
+  describe('somebody who joined this year is an Existing Employee from the next 1 January: the group on the day of the credit decides', () => {
+    // Joined on 2 February 2026. The leave year runs with the calendar, or from the month of joining to 31 January 2027.
+    const joiner = (day: string, waiting: boolean, schedule: DailyLeaveSchedule, yearEnd = '2027-01-31') => next(day, { hiredOn: '2026-02-02', waiting, yearEnd }, schedule);
+    const both = on(), joinersOnly = on({ existingSince: null }), existingOnly = on({ newJoinersSince: null });
+
+    it('only New Joiners ticked: 31 December is the last one, and none follows, seen on that day or on 1 January', () => {
+      expect(joiner('2026-12-30', false, joinersOnly)).toBe('2026-12-31');
+      expect(joiner('2026-12-31', true, joinersOnly), 'the run of that day has not been').toBe('2026-12-31');
+      expect(joiner('2026-12-31', false, joinersOnly)).toBeNull();
+      for (const waiting of [true, false]) expect(joiner('2027-01-01', waiting, joinersOnly)).toBeNull();
+    });
+    it('both ticked: it goes on at the end of January', () => {
+      expect(joiner('2026-12-31', true, both)).toBe('2026-12-31');
+      for (const [day, waiting] of [['2026-12-31', false], ['2027-01-01', true], ['2027-01-01', false], ['2027-01-31', true]] as const) expect(joiner(day, waiting, both), day).toBe('2027-01-31');
+      expect(joiner('2027-01-31', false, both), 'their leave year has ended').toBeNull();
+    });
+    it('only Existing Employees ticked: covered from 1 January on, so the first one is at the end of January, if that is still the same leave year', () => {
+      for (const day of ['2026-07-10', '2026-12-31', '2027-01-01']) expect(joiner(day, true, existingOnly), day).toBe('2027-01-31');
+      for (const day of ['2026-07-10', '2026-12-31']) expect(joiner(day, true, existingOnly, '2026-12-31'), `${day}, calendar leave year`).toBeNull();
+      expect(joiner('2027-01-01', true, existingOnly, '2027-12-31')).toBe('2027-01-31');
+    });
+    it('turned on during 31 December: the first run is tomorrow\'s, which makes that day up', () => {
+      expect(joiner('2026-12-31', true, on({ existingSince: null, newJoinersSince: '2026-12-31T09:00:00+08:00' }), '2026-12-31')).toBe('2027-01-01');
+    });
   });
 });
