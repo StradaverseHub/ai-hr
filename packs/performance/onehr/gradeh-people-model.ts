@@ -7,19 +7,43 @@ export const PERSON_NOT_FOUND = 'Grade H person not found.';
 /** Grade H is a real grade that is not a number. GM is a separate grade and does not count. */
 export const isGradeH = (grade: string | null | undefined): boolean => (grade ?? '').trim().toUpperCase() === 'H';
 
+export const CUT_TICK = 'Bring them in despite the cut-off';
+export const NOT_ON_CYCLE = 'Grade H Appraisal is not running on the active cycle.';
+export const NO_CYCLE = "There's no active cycle to load Grade H Appraisal people into.";
+export const ADD_NOT_ALLOWED = 'Only the super admin, or an admin whose role includes Grade H people, adds a person to Grade H Appraisal.';
+export const OVERRIDE_SUPER_ONLY = 'Only the super admin brings someone in despite the confirmation cut-off.';
+export const CHOOSE_ROUTE = 'Choose the route: KPI or Line manager.';
+export const REASON_SCREENED = 'Reword the reason: it reads like an instruction rather than a reason.';
+
 export interface AddFacts {
   name: string;
+  cycleName: string;
   grade: string | null;
+  leftOn: string | null;
   confirmedOn: string | null;
-  openedOn: string | null;
+  /** The cycle's confirmation cut-off; with none, nobody is held for confirmation. */
+  cutoff: string | null;
   listed: boolean;
+  /** The super admin's "Bring them in despite the cut-off" tick. */
+  bringIn: boolean;
 }
-/** Why this person cannot be added, or null. An unconfirmed person, or one confirmed after participation opened, is refused. */
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (iso: string): string => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+/** Whether the confirmation cut-off holds this person back. */
+export const heldByCutoff = (confirmedOn: string | null, cutoff: string | null): boolean => !!cutoff && !(confirmedOn && confirmedOn <= cutoff);
+
+/** Why this person cannot be added, or null, in the order they are asked. */
 export function addRefusal(f: AddFacts): string | null {
-  if (!isGradeH(f.grade)) return `${f.name} isn't Grade H (their grade is ${f.grade?.trim() || 'empty'}). Only Grade H people take the Grade H appraisal.`;
-  if (f.listed) return `${f.name} is already on this year's Grade H list.`;
-  if (!f.openedOn) return "This year's participation isn't open yet.";
-  if (!f.confirmedOn || f.confirmedOn > f.openedOn) return `${f.name} wasn't confirmed by the cut-off, so they can't be added.`;
+  if (f.leftOn) return `${f.name} has left (${f.leftOn}), so they can't be added.`;
+  if (!isGradeH(f.grade)) return `${f.name} isn't Grade H in OneHR (their grade is ${f.grade?.trim() || 'empty'}). Only Grade H people take the Grade H appraisal.`;
+  if (f.listed) return `${f.name} is already on the ${f.cycleName} Grade H list. Open their row to change the appraiser.`;
+  if (heldByCutoff(f.confirmedOn, f.cutoff) && !f.bringIn) {
+    return f.confirmedOn
+      ? `${f.name} was confirmed ${day(f.confirmedOn)}, after the cut-off (${day(f.cutoff!)}). Tick "${CUT_TICK}" to add them.`
+      : `${f.name} has no confirmation date, so isn't confirmed by the cut-off (${day(f.cutoff!)}). Tick "${CUT_TICK}" to add them.`;
+  }
   return null;
 }
 
