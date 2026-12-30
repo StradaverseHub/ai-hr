@@ -119,8 +119,9 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
     await click(box);
     expect(places(main, card), 'unticked').toEqual(before);
     // 54667f1a: the choice that shows it is right above it. What stands above it and, on a desktop, beside it stays where it is.
+    // The box itself is off the page meanwhile (its form has no place then), and is back where it was below.
     const others = () => { const from = main.getBoundingClientRect();
-      return [count, heading.closest('form')!, ...(width === 1360 ? dayTypes : [])].map((el) => [at(el).left - from.left, at(el).top - from.top].map((n) => Math.round(n * 2) / 2).join(' ')); };
+      return [count, ...(width === 1360 ? dayTypes : [])].map((el) => [at(el).left - from.left, at(el).top - from.top].map((n) => Math.round(n * 2) / 2).join(' ')); };
     const stood = others();
     for (const choice of ['calendar_days', 'working_days']) {
       await act(async () => {

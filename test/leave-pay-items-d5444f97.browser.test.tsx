@@ -80,12 +80,13 @@ function places(main: HTMLElement): Places {
       return [el, [left!, top!, width!, height!]];
     }));
 }
-/** What stood above `line` and is somewhere else now, or has another size. What stood below it may have moved down, and nothing else. */
+/** What stood above `line` and is somewhere else now, or has another size. What stood below it may have moved down, and nothing else.
+ *  A section's heading gets its unsaved dot after its words: the words stay, so its width is not asked for. */
 const moved = (before: Places, after: Places, line = Infinity) => {
   const said = [...before].flatMap(([el, at]) => {
     const now = after.get(el);
     if (!now) return [`${nameOf(el)} is gone`];
-    const same = now.every((n, i) => Math.abs(n - at[i]!) <= 0.5 || (i === 1 && at[1] >= line - 0.5 && n > at[1]));
+    const same = now.every((n, i) => Math.abs(n - at[i]!) <= 0.5 || (i === 2 && el.matches('h3,h4')) || (i === 1 && at[1] >= line - 0.5 && n > at[1]));
     return same ? [] : [`${nameOf(el)}: ${at.join(' ')} → ${now.join(' ')}`];
   });
   return line === Infinity && after.size !== before.size ? [...said, `${before.size} things on the page became ${after.size}`] : said;

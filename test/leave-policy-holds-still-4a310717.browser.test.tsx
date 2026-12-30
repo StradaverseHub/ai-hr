@@ -9,13 +9,14 @@
  *   · one Save: the same while it saves and once it has saved;
  *   · nothing runs over the edge of the screen.
  *
- * Three choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, a custom rounding
+ * Four choices are left out because they ask for more: Allow Negative Balance shows its figure and its pay item (d5444f97,
+ * measured in test/leave-pay-items-d5444f97.browser.test.tsx), Event / Lifetime Quota shows its three figures, a custom rounding
  * table shows its rows, and the Reason setting shows what belongs to each of its answers (df384f3d, measured in
  * test/leave-type-reasons-df384f3d.browser.test.tsx). Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', () => ({
@@ -38,6 +39,7 @@ import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
+import { UNPAID, payItems } from './helpers/leave-pay-item-screens';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -49,12 +51,15 @@ type Tab = 'policy' | 'application';
 /** acf8325b — every choice that shows settings under it is made, so they are all there to be used. */
 const IN_USE = {
   counting: 'working_days', // 54667f1a: shows the tick for half-day shifts
+  // d5444f97: the furthest a balance may drop, and the pay item of unpaid leave, which either of its two ticks keeps on the page
+  allowNegativeBalance: true, maxNegativeBalance: 5, allowUnpaidLeave: true,
   minDaysPerApplication: 3, maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year', requiresDocument: true,
   customMessages: { minDaysPerApplication: 'Three days or more (fictional).', applyNotice: 'Hand over your work first (fictional).' }, employeeCancelApproved: true,
 } satisfies Partial<LeaveTypeTabsData>;
 /** Those choices: opening or closing moves what stands below the choice, which is measured in
- *  test/application-rules-when-needed-acf8325b.browser.test.tsx and test/half-shift-deduction-card-c3d7050f.browser.test.tsx. */
-const CHOICES = '[name="countingValue"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"]';
+ *  test/application-rules-when-needed-acf8325b.browser.test.tsx, test/half-shift-deduction-card-c3d7050f.browser.test.tsx and
+ *  test/leave-pay-items-d5444f97.browser.test.tsx. */
+const CHOICES = '[name="countingValue"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"],[data-testid="policy-negative-balance"] input[type="checkbox"]';
 async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, saveTab: SaveLeaveTypeTab) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -77,6 +82,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
           }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view={tab}
+          payItems={payItems({ unpaid: { ...UNPAID, active: true } })}
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveTab}
@@ -207,7 +213,7 @@ describe('Leave Policy and Application Rules hold still', () => {
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    // Leave Policy has three left beside its lists, since Balance Deduction Source is off the screen (54667f1a).
+    // Leave Policy has three left beside its lists: the furthest a balance may drop, and the two ticks of Unpaid Leave (d5444f97).
     expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 2);
     expect(jumps).toEqual([]);
 
@@ -217,6 +223,11 @@ describe('Leave Policy and Application Rules hold still', () => {
     const refused = [...main.querySelectorAll<HTMLInputElement>('input,select,textarea')].filter((el) => !el.checkValidity()).map(nameOf);
     expect(refused, 'the figures typed are ones the page accepts').toEqual([]);
     await act(async () => { save.click(); });
+    // "This leave type is unpaid" was ticked, which is asked about before it is saved.
+    if (tab === 'policy') {
+      const asked = within(await screen.findByRole('alertdialog')).getByRole('button', { name: RAW[locale].admin.leave.saveConfirmConfirm });
+      await act(async () => { asked.click(); });
+    }
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(save.getAttribute('aria-busy')).toBe('true');
     expect(save.querySelector('.action-spinner')!.getBoundingClientRect().width, 'measured with its spinner').toBeGreaterThan(5);
