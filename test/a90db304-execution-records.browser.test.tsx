@@ -125,6 +125,11 @@ const settled = async () => {
   await act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
   await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
 };
+/** Drawn once. In a page not drawn since its theme changed, WebKit answers with the colours of the theme before; the picture is right. */
+const drawn = async (element: HTMLElement) => {
+  await page.screenshot({ element, path: '../.vitest-attachments/a90db304-drawn.png', animations: 'disabled', scale: 'css', base64: true });
+  await settled();
+};
 
 describe('the list', () => {
   const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
@@ -160,7 +165,7 @@ describe('the list', () => {
 
   it.each(['light', 'dark'] as const)('%s: every word can be read', async (mode) => {
     const main = await mount(1280, 'en', { dark: mode === 'dark' });
-    await settled();
+    await drawn(main);
     const words = wordsOf(main);
     expect(words.length, 'non-vacuous').toBeGreaterThan(40);
     expect(words.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}`)).toEqual([]);
@@ -217,6 +222,7 @@ describe('View Results', () => {
 
   it.each(['light', 'dark'] as const)('%s: every word can be read, and Escape goes back to the line it was opened from', async (mode) => {
     const { dialog, button } = await openResults(1280, 'en', mode === 'dark');
+    await drawn(dialog);
     const words = wordsOf(within(dialog).getByTestId('generate-run-results'));
     expect(words.length, 'non-vacuous').toBeGreaterThan(60);
     expect(words.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}`)).toEqual([]);
