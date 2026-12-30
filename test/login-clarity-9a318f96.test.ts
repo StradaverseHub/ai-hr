@@ -111,11 +111,14 @@ describe('Organization Code check (board 9a318f96)', () => {
   });
   it('has its own per-source limit, separate from sign-in', async () => {
     const limits = { global: 600, perSource: 2 };
+    // takeRate counts in quarter-hours of the clock; three checks across the turn of one are two counts, and none is refused.
+    const quarter = 15 * 60_000, left = quarter - (Date.now() % quarter);
+    if (left < 10_000) await new Promise((resolve) => setTimeout(resolve, left + 50));
     expect(await organizationKnown('alpha', 'fictional-source-a', limits)).toBe(true);
     expect(await organizationKnown('missing-org', 'fictional-source-a', limits)).toBe(false);
     expect(await code(organizationKnown('alpha', 'fictional-source-a', limits))).toBe('rateLimited');
     expect(await organizationKnown('alpha', 'fictional-source-b', limits)).toBe(true);
     // Sign-in itself is unaffected by the check's limit.
     expect(await login(temp)).toMatchObject({ step: 'password' });
-  });
+  }, 60_000);
 });

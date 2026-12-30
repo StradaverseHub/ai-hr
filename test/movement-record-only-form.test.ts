@@ -59,6 +59,25 @@ describe('movementFormChangesNothing (ba3d0460)', () => {
     expect(movementFormChangesNothing(form({ currency: 'SGD', basicSalary: '' }), { ...current, basicSalary: null }, 'transfer', '2026-12-16')).toBe(true);
   });
 
+  it.each([
+    ['another rate', '160', '150.00', false],
+    ['one cent more', '150.01', '150.00', false],
+    ['a first rate', '160', null, false],
+    ['text that is no amount, which the service refuses by name', 'abc', '150.00', false],
+    ['no amount at all, refused the same way', '0', null, false],
+    ['the same rate written another way', ' 150 ', '150.00', true],
+    ['the same rate with a thousands comma', '1,500', '1500.00', true],
+    ['a difference below one cent', '150.004', '150.00', true],
+    ['an emptied box, which keeps the current rate', '', '150.00', true],
+  ])('reads the Rate as the service does: %s', (_what, typed, rateAmount, nothing) => {
+    expect(movementFormChangesNothing(form({ rateAmount: typed }), { ...current, rateAmount }, 'transfer', '2026-12-16')).toBe(nothing);
+  });
+
+  it('leaves the Rate alone when the form does not carry it, or the employee has no salary record yet', () => {
+    expect(movementFormChangesNothing(form(), { ...current, rateAmount: '150.00' }, 'transfer', '2026-12-16')).toBe(true);
+    expect(movementFormChangesNothing(form({ rateAmount: '160', basicSalary: '' }), { ...current, basicSalary: null }, 'transfer', '2026-12-16')).toBe(true);
+  });
+
   it('reads a Confirmation by its Effective Date against the current Confirmation Date', () => {
     expect(movementFormChangesNothing(form(), current, 'confirmation', '2026-03-01')).toBe(true);
     expect(movementFormChangesNothing(form(), current, 'confirmation', '2026-12-16')).toBe(false);
