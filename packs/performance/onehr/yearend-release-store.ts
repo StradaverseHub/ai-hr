@@ -14,6 +14,7 @@ import type { EmailStore, EmailUser, SeatHolder } from './yearend-release-email-
 import { inPopulation, populationFacts, UROLE_SERVICE_KEY, type PopulationFacts } from './yearend-tbox-round2-read-service';
 import type { JoinRow, R2Row } from './yearend-tbox-round2-model';
 import type { CycleRec } from './yearend-viewed-cycle';
+import { withConfirmed } from './yearend-confirmed';
 import { requireYearendSuper } from './yearend-super-gate';
 
 export interface YearendStoreOptions {
@@ -72,7 +73,7 @@ export function createYearendReleaseStore(tx: Tx, tenantId: string, opts: Yearen
   const personColumns = {
     id: P.id, role: P.role, full_name: P.fullName, employee_id: P.employeeId, email: P.email, business_group: P.businessGroup, company: P.company,
     department: P.department, job_grade: P.jobGrade, manager_id: P.managerId, hod_id: P.hodId, left_at: P.leftAt, is_demo: P.isDemo,
-    confirmation_date: P.confirmationDate, years_of_service: P.yearsOfService, user_role_id: P.userRoleId, bgceo_bg: P.bgceoBg,
+    years_of_service: P.yearsOfService, user_role_id: P.userRoleId, bgceo_bg: P.bgceoBg,
   };
 
   /** The rows `populationFacts` reads. */
@@ -179,7 +180,7 @@ export function createYearendReleaseStore(tx: Tx, tenantId: string, opts: Yearen
       const chairSeen = new Set<number>(locked.size
         ? (await tx.select({ id: P.id }).from(P).where(and(eq(P.tenantId, tenantId), inArray(P.id, [...locked]), ne(P.role, 'admin'), isNull(P.leftAt), eq(P.isDemo, 0)))).map((r) => r.id)
         : []);
-      const people = await tx.select(personColumns).from(P).where(eq(P.tenantId, tenantId)).orderBy(byName, asc(P.id));
+      const people = await withConfirmed(tx, await tx.select(personColumns).from(P).where(eq(P.tenantId, tenantId)).orderBy(byName, asc(P.id)));
       return people.map((u) => ({ ...u, job_grade: asStoredGrade(u.job_grade) })).filter((u) => chairSeen.has(u.id) || rule(u, f))
         .map((u) => ({
           id: u.id, job_grade: u.job_grade, manager_id: u.manager_id, hod_id: u.hod_id, business_group: u.business_group, company: u.company,
