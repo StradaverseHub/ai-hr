@@ -81,12 +81,17 @@ async function ensureBuiltInRoles(tx: Tx): Promise<void> {
   }
 }
 
+/** Every page that offers or writes roles starts here, so the built-in ones are there whichever page is opened first. */
+export async function readyRoles(tx: Tx): Promise<void> {
+  await lockRoles(tx);
+  await ensureBuiltInRoles(tx);
+}
+
 /** Built-ins first in OneHR's order, then the rest as made. Retired roles are left out. Null: not the super admin. */
 export async function listAdminRoles(session: SessionContext): Promise<AdminRoleRow[] | null> {
   if (!isSuperSession(session)) return null;
   return withTenant(session, async (tx) => {
-    await lockRoles(tx);
-    await ensureBuiltInRoles(tx);
+    await readyRoles(tx);
     const rank = (r: AdminRoleRow) => (r.builtin ? BUILT_IN_ORDER.indexOf(r.builtin) : BUILT_IN_ORDER.length);
     return (await readRoles(tx)).filter((r) => !r.retired).sort((a, b) => rank(a) - rank(b));
   });
@@ -120,8 +125,7 @@ async function current(tx: Tx, roleId: string, stamp: string): Promise<AdminRole
 export async function superWrite(session: SessionContext, fn: (tx: Tx) => Promise<RoleResult>): Promise<RoleResult> {
   if (!isSuperSession(session)) return { ok: false, message: NOT_YOURS };
   return withTenant(session, async (tx) => {
-    await lockRoles(tx);
-    await ensureBuiltInRoles(tx);
+    await readyRoles(tx);
     return fn(tx);
   });
 }
