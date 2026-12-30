@@ -47,7 +47,7 @@ export async function chairLeadersFor(s: SessionContext, group?: string): Promis
     return refused ? { refused } : { refused: null, view: got.view(group) };
   });
 }
-export const chairLeadersPage = async (group?: string) => chairLeadersFor(await scopedSession(), group);
+export const chairLeadersPage = async (group?: string) => chairLeadersFor((await scopedSession()).s, group);
 
 const no = (message: string): LeadersResult => ({ ok: false, message });
 

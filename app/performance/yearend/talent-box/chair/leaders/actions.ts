@@ -8,7 +8,7 @@ import { lockChairLeaders, moveChairLeader } from '@/packs/performance/onehr/cha
 export async function moveOnChairLeaders(subjectId: number, perf: string, potential: string, remark: string): Promise<string> {
   await requireModule('performance');
   try {
-    return (await moveChairLeader(await scopedSession(), Number(subjectId), String(perf), String(potential), String(remark))).message;
+    return (await moveChairLeader((await scopedSession()).s, Number(subjectId), String(perf), String(potential), String(remark))).message;
   } catch {
     return (await getTranslations('onehr.chairReview.leaders'))('failedMove');
   }
@@ -17,7 +17,7 @@ export async function moveOnChairLeaders(subjectId: number, perf: string, potent
 export async function lockOnChairLeaders(seen: string): Promise<string> {
   await requireModule('performance');
   try {
-    return (await lockChairLeaders(await scopedSession(), String(seen))).message;
+    return (await lockChairLeaders((await scopedSession()).s, String(seen))).message;
   } catch {
     return (await getTranslations('onehr.chairReview.leaders'))('failedLock');
   }
