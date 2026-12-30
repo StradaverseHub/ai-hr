@@ -8,7 +8,7 @@
  * `loadCoreImport` writes `scripts/onehr-core-extract.ts`'s import file into slice B's tables in one transaction:
  * batched inserts, idempotent on each table's unique keys (a re-run updates nothing it already holds).
  */
-import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Column } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
 import { onehrKpiLine, onehrResultHistory } from '../../../db/onehr-core-schema';
@@ -20,7 +20,7 @@ import type { CoreScope } from './core-permissions';
 import type { CorePerson, ReachBasis } from './core-read-service';
 import type { IntakeGrant, IntakeSeatType, IntakeSnapshot } from './core-intake';
 import { hodHasRole } from './core-seats';
-import { createIntake } from './core-intake';
+import { ADMIN_GRANT_ROLES, createIntake, SCOPE_ROLE } from './core-intake';
 import type { CoreImportFile } from './core-intake-import';
 import { onehrInstant } from './core-intake-import';
 
@@ -82,6 +82,16 @@ export const sessionGrants = (s: SessionContext): IntakeGrant[] =>
   [...(s.grants ?? (s.roles ?? []).map((role) => ({ role, companyId: null as string | null })))];
 
 /**
+ * The grants OneHR reads for the signed-in person. Admin reach is the super admin's tenant-wide grant, or the companies in
+ * OneHR's own scope table (`app.onehr_my_scope`, 13401). Any other Core admin grant is left out: it gives nothing here.
+ */
+export async function onehrGrants(tx: Tx, s: SessionContext): Promise<IntakeGrant[]> {
+  const core = sessionGrants(s).filter((g) => !ADMIN_GRANT_ROLES.has(g.role) || (g.role === 'super_admin' && g.companyId === null));
+  const scope = await tx.execute<{ companyId: string }>(sql`SELECT c AS "companyId" FROM app.onehr_my_scope() AS c`);
+  return [...core, ...[...scope].map((r) => ({ role: SCOPE_ROLE, companyId: r.companyId }))];
+}
+
+/**
  * What an admin's reach needs, and no more: the companies and the viewer's own employment (two queries, whatever the
  * size of the group). `createIntake` over it answers the grants and `adminCompanyIds`; it holds nobody else, so it gives
  * no leader role and no population.
@@ -116,7 +126,7 @@ export async function intakeForSession(tx: Tx, s: SessionContext): Promise<{
   peopleInReach(viewerEmploymentId: string, reach: CoreScope, basis: ReachBasis): Promise<CorePerson[]>;
 }> {
   const intake = createIntake(await loadIntakeSnapshot(tx, s.tenantId, todayInKualaLumpur()));
-  const grants = sessionGrants(s);
+  const grants = await onehrGrants(tx, s);
   return {
     rolesOf: (v) => intake.viewerRolesOf(v, grants),
     peopleInReach: async (v, reach, basis) => intake.peopleInReach(v, reach, grants, basis),

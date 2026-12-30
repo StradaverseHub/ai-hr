@@ -63,8 +63,13 @@ export interface IntakeSnapshot {
   groupMembers: readonly IntakeGroupMember[];
 }
 
-/** The ai-hr roles `app.onehr_admin` counts as a Group People admin (0529_onehr_native.sql). */
-export const ADMIN_GRANT_ROLES: ReadonlySet<string> = new Set(['super_admin', 'hr_admin', 'performance_comp_partner']);
+/** The role a company of an admin's OneHR scope is read as (`onehrGrants`); not a Core role. */
+export const SCOPE_ROLE = 'onehr_scope';
+/**
+ * The roles read as a Group People admin. A request's grants come from `onehrGrants`, which leaves only the super admin's
+ * grant and `SCOPE_ROLE`: a Core company grant gives nothing in OneHR.
+ */
+export const ADMIN_GRANT_ROLES: ReadonlySet<string> = new Set(['super_admin', 'hr_admin', 'performance_comp_partner', SCOPE_ROLE]);
 
 // ---- The exact Employee ID index ---------------------------------------------------------------------------------
 

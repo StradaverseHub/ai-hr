@@ -26,6 +26,12 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
+import { hodCandidateRefusal, seatChangeRefusal } from './access-rules';
+import { loadAccess, loadSeatAuthority } from './access-store';
+import { coreLineFollowers, lineChanged, lineChangesOfEvent } from './core-line-follow';
+import { giveUserRoleTx } from './person-user-role-service';
+import { isSuperSession } from './role-admin-service';
+import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
@@ -35,6 +41,7 @@ import {
 } from './leader-seat-model';
 
 const uuid = z.uuid();
+const BG_CEO_ROLE = 'BG CEO';
 const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
 async function flag(tx: Tx, query: SQL): Promise<boolean> {
   const [row] = await tx.execute<{ ok: boolean | null }>(sql`select (${query}) as ok`);
@@ -125,8 +132,30 @@ const appointSchema = z.object({
   validFrom: isoDate.optional(),
   /** Business unit CEO only: also end the holder's other unit seats (otherwise one person may hold several). */
   moveFromOtherUnits: z.boolean().default(false),
+  /** Who the page showed in the seat (null: vacant). A different holder now refuses the write. */
+  expectedHolderEmploymentId: uuid.nullable().optional(),
 }).refine((p) => (p.seatType === 'group_chief' ? !!p.calibrationGroupId && !p.companyId : !!p.companyId && !p.calibrationGroupId), 'Choose the company or calibration group this seat belongs to.');
 type AppointInput = z.infer<typeof appointSchema>;
+
+/** What follows a seat change, in its transaction (OneHR `_line_changed`). */
+async function followSeat(tx: Tx, ctx: SessionContext, eventType: string, payload: Record<string, unknown>) {
+  await lineChanged({ tx, ctx }, lineChangesOfEvent({ id: '', tenantId: ctx.tenantId, eventType, subjectEmploymentId: null, payload }),
+    coreLineFollowers<{ tx: Tx; ctx: SessionContext }>());
+}
+
+/** A newly seated BG CEO is given the "BG CEO" user role; where it can't be, the sentence that says so. */
+async function giveBgCeoRole(tx: Tx, ctx: SessionContext, employmentId: string): Promise<string> {
+  const ask = 'Ask the super admin to give the BG CEO user role.';
+  if (!isSuperSession(ctx)) return ask;
+  await lockRoles(tx);
+  await ensureBuiltInRoles(tx);
+  const role = (await readRoles(tx)).find((r) => !r.retired && r.name === BG_CEO_ROLE);
+  if (!role) return `There is no "${BG_CEO_ROLE}" user role yet, so none was given.`;
+  const [person] = await tx.execute<{ id: number }>(sql`SELECT id FROM public.onehr_ye_person
+    WHERE tenant_id = app.current_tenant_id() AND left_at IS NULL AND employment_id = ${employmentId}::uuid LIMIT 1`);
+  if (!person) return 'This person is not on the OneHR people list, so no user role was given.';
+  return (await giveUserRoleTx(tx, ctx, Number(person.id), role.id, 'Seated as BG CEO')).message;
+}
 
 async function endSeatRowTx(tx: Tx, ctx: SessionContext, row: typeof leaderSeat.$inferSelect, validTo: string, reason: string | null) {
   // Never before today (an end rewrites nobody's past access) and never before the row starts.
@@ -134,13 +163,31 @@ async function endSeatRowTx(tx: Tx, ctx: SessionContext, row: typeof leaderSeat.
   const ended = await tx.update(leaderSeat).set({ validTo: to, endedBy: ctx.userId!, endedAt: new Date(), endReason: reason })
     .where(and(eq(leaderSeat.id, row.id), isNull(leaderSeat.endedAt))).returning({ id: leaderSeat.id });
   if (!ended.length) throw Error('That seat is outside your companies or has already ended.');
-  await leaderEvent(tx, ctx, row.id, 'performance.leader-seat.ended', { seatType: row.seatType, companyId: row.companyId, calibrationGroupId: row.calibrationGroupId, holderEmploymentId: row.holderEmploymentId, validTo: to, reason });
+  const payload = { seatType: row.seatType, companyId: row.companyId, calibrationGroupId: row.calibrationGroupId, holderEmploymentId: row.holderEmploymentId, validTo: to, reason };
+  await leaderEvent(tx, ctx, row.id, 'performance.leader-seat.ended', payload);
+  // A replaced holder's loss is followed with the appointment.
+  if (reason !== 'replaced') await followSeat(tx, ctx, 'performance.leader-seat.ended', payload);
+}
+
+type SeatAuthority = Awaited<ReturnType<typeof loadSeatAuthority>>;
+
+/** OneHR's ticks and the admin's own scope, asked on top of the database's writer check. */
+function requireSeatTick(who: SeatAuthority, seat: LeaderSeatType, action: 'seat' | 'unseat', companyId: string | null) {
+  const refusal = seatChangeRefusal({ ...who, inScope: companyId !== null && who.companyIds.has(companyId) }, seat, action);
+  if (refusal) throw Error(refusal);
 }
 
 /** Appoints a holder, ending the current holder's row on the same day. The successor needs no other change. */
 async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput, source: 'admin' | 'import', sourceRef: string | null) {
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (source === 'admin' && validFrom < today) throw Error('A seat cannot start before today.');
+  const who = await loadSeatAuthority(tx, ctx);
+  requireSeatTick(who, p.seatType, 'seat', p.companyId);
+  // Only someone in the admin's own data is seated by them.
+  if (!who.isSuper && !(await loadAccess(tx, ctx)).adminFor(p.holderEmploymentId, 'leaders.seat')) throw Error('Pick a person from the data you manage.');
+  if (p.calibrationGroupId && (await flag(tx, sql`exists(select 1 from ${calibrationGroupMember} where ${calibrationGroupMember.groupId}=${p.calibrationGroupId}::uuid and ${calibrationGroupMember.employmentId}=${p.holderEmploymentId}::uuid and ${live(calibrationGroupMember.validFrom, calibrationGroupMember.validTo, validFrom)})`))) {
+    throw Error('This person is in the group, so they cannot be its chief.');
+  }
   if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${p.seatType}::text,${p.companyId}::uuid)`))) {
     throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints calibration group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
   }
@@ -152,6 +199,9 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
     .orderBy(asc(leaderSeat.validFrom)).for('update');
   if (anchorRows.some((r) => r.validFrom > validFrom)) throw Error('A later appointment is already scheduled for this seat. End it first.');
   const current = anchorRows.find((r) => r.validFrom <= validFrom) ?? null;
+  if (p.expectedHolderEmploymentId !== undefined && (current?.holderEmploymentId ?? null) !== p.expectedHolderEmploymentId) {
+    throw Error('This seat changed since the page was loaded. Reload and try again.');
+  }
   if (current?.holderEmploymentId === p.holderEmploymentId) return { id: current.id, unchanged: true as const };
   if (current) await endSeatRowTx(tx, ctx, current, validFrom, 'replaced');
   // One business group per CEO: appointing someone who leads another group leaves that group vacant.
@@ -161,17 +211,23 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
       .where(and(eq(leaderSeat.seatType, p.seatType), eq(leaderSeat.holderEmploymentId, p.holderEmploymentId), isNull(leaderSeat.endedAt),
         sql`${leaderSeat.companyId} is distinct from ${p.companyId}::uuid`, sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${validFrom}::date)`))
       .orderBy(asc(leaderSeat.validFrom)).for('update');
+    // Leaving another seat is an unseat there, with its own tick and scope.
+    for (const other of others) requireSeatTick(who, p.seatType, 'unseat', other.companyId);
     for (const other of others) await endSeatRowTx(tx, ctx, other, validFrom, 'moved');
   }
   const [created] = await tx.insert(leaderSeat).values({
     tenantId: ctx.tenantId, seatType: p.seatType, companyId: p.companyId, calibrationGroupId: p.calibrationGroupId,
     holderEmploymentId: p.holderEmploymentId, validFrom, source, sourceRef, createdBy: ctx.userId!,
   }).returning({ id: leaderSeat.id });
-  await leaderEvent(tx, ctx, created.id, 'performance.leader-seat.appointed', {
+  const appointed = {
     seatType: p.seatType, companyId: p.companyId, calibrationGroupId: p.calibrationGroupId, holderEmploymentId: p.holderEmploymentId,
     previousHolderEmploymentId: current?.holderEmploymentId ?? null, validFrom, source,
-  });
-  return { id: created.id, unchanged: false as const };
+  };
+  await leaderEvent(tx, ctx, created.id, 'performance.leader-seat.appointed', appointed);
+  await followSeat(tx, ctx, 'performance.leader-seat.appointed', appointed);
+  const note = p.seatType !== 'bg_ceo' ? null
+    : validFrom > today ? 'Give the BG CEO user role on the day the seat starts.' : await giveBgCeoRole(tx, ctx, p.holderEmploymentId);
+  return { id: created.id, unchanged: false as const, note };
 }
 
 /** Appoint or change a BU CEO, BG CEO or group chief. `validFrom` defaults to today; it may be later, never earlier. */
@@ -190,6 +246,7 @@ export async function endLeaderSeat(ctx: SessionContext, seatId: string, raw: un
     // Read first (readers see the seat), decide authority, then lock: FOR UPDATE applies the write policy.
     const [seen] = await tx.select().from(leaderSeat).where(eq(leaderSeat.id, seatId));
     if (!seen) throw Error('Seat not found.');
+    requireSeatTick(await loadSeatAuthority(tx, ctx), seen.seatType as LeaderSeatType, 'unseat', seen.companyId);
     if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${seen.seatType}::text,${seen.companyId}::uuid)`))) throw Error('You cannot change this seat.');
     const [row] = await tx.select().from(leaderSeat).where(eq(leaderSeat.id, seatId)).for('update');
     if (!row) throw Error('You cannot change this seat.');
@@ -256,7 +313,7 @@ async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'gr
 }
 
 /** One plan function shared by preview and apply, so apply refuses anything the preview did not show. */
-async function hodPlanTx(tx: Tx, p: HodChangeInput, source: 'admin' | 'import', now = new Date()): Promise<HodPlan> {
+async function hodPlanTx(tx: Tx, ctx: SessionContext, p: HodChangeInput, source: 'admin' | 'import', now = new Date()): Promise<HodPlan> {
   const today = todayInKualaLumpur(now), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A head of department change cannot start before today.');
   const picked = new Set(p.subjectEmploymentIds);
@@ -286,7 +343,11 @@ async function hodPlanTx(tx: Tx, p: HodChangeInput, source: 'admin' | 'import', 
   if (next && rows.length) {
     const nodes = await tx.execute<{ id: string; node: string | null }>(sql`select e.id, app.onehr_business_group_node(e.company_id) as node from app.onehr_employment e where e.id = any(${ids([next.employmentId, ...rows.map((r) => r.subjectEmploymentId)])}) and e.tenant_id=app.current_tenant_id()`);
     const nodeOf = new Map(nodes.map((n) => [n.id, n.node]));
-    if (rows.some((r) => nodeOf.get(r.subjectEmploymentId) !== nodeOf.get(next!.employmentId))) throw Error('A head of department can span business units but not business groups.');
+    const who = await loadSeatAuthority(tx, ctx);
+    const [chosen] = await tx.select({ companyId: onehrEmployment.companyId }).from(onehrEmployment).where(eq(onehrEmployment.id, next.employmentId));
+    const refused = hodCandidateRefusal({ isSuper: who.isSuper, managesCandidate: who.companyIds.has(chosen!.companyId) },
+      rows.every((r) => nodeOf.get(r.subjectEmploymentId) === nodeOf.get(next!.employmentId)));
+    if (refused) throw Error(refused);
   }
   const blockers: HodBlocker[] = [], warnings: HodWarning[] = [];
   const moved = rows.map((r) => r.subjectEmploymentId);
@@ -358,7 +419,7 @@ export async function previewHodChange(ctx: SessionContext, raw: unknown) {
   const p = hodChangeSchema.parse(raw);
   return withPerformanceTenant(ctx, async (tx) => {
     await requireHodWriter(tx);
-    const plan = await hodPlanTx(tx, p, 'admin');
+    const plan = await hodPlanTx(tx, ctx, p, 'admin');
     return { ...plan, rows: await previewRowsTx(tx, plan.rows) };
   });
 }
@@ -445,7 +506,7 @@ export async function applyHodChange(ctx: SessionContext, raw: unknown) {
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
     await requireHodWriter(tx);
     await lockKey(tx, `onehr-hod:${ctx.tenantId}`);
-    const plan = await hodPlanTx(tx, p, 'admin');
+    const plan = await hodPlanTx(tx, ctx, p, 'admin');
     if (plan.fingerprint !== a.fingerprint) throw Error('This change was previewed against different data. Preview it again.');
     if (plan.warnings.length && !a.acknowledged) throw Error('Confirm that you have read the warnings before applying this change.');
     const overrideReason = await admitOverride(tx, plan.blockers.length > 0, a.overrideReason);
@@ -666,7 +727,7 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
 
 const importApplySchema = z.object({ apply: z.boolean().default(false), fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(), acknowledged: z.boolean().default(false), overrideReason: z.string().trim().max(500).optional() });
 
-async function importPlanTx(tx: Tx, raw: LeaderImportInput) {
+async function importPlanTx(tx: Tx, ctx: SessionContext, raw: LeaderImportInput) {
   const today = todayInKualaLumpur();
   const employments = await tx.select({ id: onehrEmployment.id, code: onehrEmployment.employeeCode }).from(onehrEmployment)
     .where(sql`${onehrEmployment.employeeCode} is not null and (${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${today}::date)`);
@@ -683,7 +744,7 @@ async function importPlanTx(tx: Tx, raw: LeaderImportInput) {
     groupsByName: index(groups, (g) => [g.name], (g) => g.id),
   });
   const hod = [];
-  for (const change of plan.hod) hod.push(await hodPlanTx(tx, { subjectEmploymentIds: change.subjectEmploymentIds, departmentIds: [], hodEmploymentId: change.hodEmploymentId, only: 'all', validFrom: today }, 'import'));
+  for (const change of plan.hod) hod.push(await hodPlanTx(tx, ctx, { subjectEmploymentIds: change.subjectEmploymentIds, departmentIds: [], hodEmploymentId: change.hodEmploymentId, only: 'all', validFrom: today }, 'import'));
   const fingerprint = createHash('sha256').update(JSON.stringify({
     hod: hod.map((h) => h.fingerprint),
     seats: plan.seats.map((s) => [s.line, s.seatType, s.companyId, s.calibrationGroupId, s.holderEmploymentId, s.validFrom]),
@@ -706,7 +767,7 @@ export async function importLeaders(ctx: SessionContext, raw: LeaderImportInput,
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
     if ((raw.hodRows?.length ?? 0) > 0) await requireHodWriter(tx);
     await lockKey(tx, `onehr-hod:${ctx.tenantId}`);
-    const { plan, hod, fingerprint } = await importPlanTx(tx, raw);
+    const { plan, hod, fingerprint } = await importPlanTx(tx, ctx, raw);
     const blockers = hod.flatMap((h) => h.blockers), warnings = hod.flatMap((h) => h.warnings);
     if (!o.apply) return { applied: false as const, plan, hod: await Promise.all(hod.map(async (h) => ({ ...h, rows: await previewRowsTx(tx, h.rows) }))), errors: plan.errors, fingerprint };
     if (plan.errors.length) throw Error('Fix the rows with errors before applying the import.');
@@ -724,6 +785,7 @@ export async function importLeaders(ctx: SessionContext, raw: LeaderImportInput,
         if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${s.seatType}::text,${s.companyId}::uuid)`))) throw Error(`Seat row ${s.line}: you cannot change this seat.`);
         const current = await tx.select().from(leaderSeat).where(and(eq(leaderSeat.seatType, s.seatType), s.companyId ? eq(leaderSeat.companyId, s.companyId) : eq(leaderSeat.calibrationGroupId, s.calibrationGroupId!), isNull(leaderSeat.endedAt), sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date)`)).for('update');
         if (!current.length) { result.seats.unchanged++; continue; }
+        requireSeatTick(await loadSeatAuthority(tx, ctx), s.seatType, 'unseat', s.companyId);
         for (const row of current) await endSeatRowTx(tx, ctx, row, today, 'import');
         result.seats.ended++;
         continue;

@@ -13,6 +13,7 @@ import type { SessionContext } from '../../../db/client';
 import { company, department } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
+import { loadSeatAuthority } from './access-store';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 
@@ -30,6 +31,7 @@ export type LeaderRoster = {
   people: LeaderRosterPerson[]; companies: LeaderRosterCompany[];
   /** HOD changes and calibration groups (create, rename, members). */
   canWriteHod: boolean;
+  canWriteLine: boolean;
   canWriteGroupChief: boolean;
 };
 
@@ -67,10 +69,11 @@ export async function getLeaderRoster(ctx: SessionContext): Promise<LeaderRoster
     const currentOf = new Map<string, { departmentId: string; departmentName: string | null }>();
     for (const a of assignments) if (!currentOf.has(a.employmentId)) currentOf.set(a.employmentId, { departmentId: a.departmentId, departmentName: a.departmentName ?? null });
     const [caps] = await tx.execute<{ hod: boolean | null; chief: boolean | null }>(sql`select app.onehr_hod_writer() as hod, app.onehr_leader_seat_writer('group_chief'::text,null::uuid) as chief`);
+    const authority = await loadSeatAuthority(tx, ctx);
     return {
       companies,
       people: people.map((p) => ({ ...p, name: p.name ?? null, employeeCode: p.employeeCode ?? null, departmentId: currentOf.get(p.employmentId)?.departmentId ?? null, departmentName: currentOf.get(p.employmentId)?.departmentName ?? null })),
-      canWriteHod: !!caps?.hod, canWriteGroupChief: !!caps?.chief,
+      canWriteHod: !!caps?.hod, canWriteLine: authority.isSuper || authority.items.has('people.lm'), canWriteGroupChief: !!caps?.chief,
     };
   });
 }

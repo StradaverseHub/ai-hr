@@ -8,7 +8,7 @@ import { requireOnehrAdminAccess } from '@/lib/authz';
 import { getSession } from '@/lib/session';
 import { publicErrorMessage } from '@/lib/public-error';
 import * as perf from '@/packs/performance/service';
-import type { ActionResult, GeneratedScopesView, GroupMemberView, HodPreviewView, LeaderSeatKind } from './model';
+import type { ActionResult, GeneratedScopesView, GroupMemberView, HodPreviewView, LeaderSeatKind, LineKind, PersonLinePreviewView, PersonLineView } from './model';
 
 const PATH = '/performance/leaders';
 async function run<T>(write: boolean, body: () => Promise<T>): Promise<ActionResult<T>> {
@@ -45,11 +45,11 @@ export async function applyHodChangeAction(input: HodChangeRequest & { fingerpri
   });
 }
 
-export async function appointLeaderSeatAction(input: { seatType: LeaderSeatKind; companyId: string | null; calibrationGroupId: string | null; holderEmploymentId: string }): Promise<ActionResult<{ unchanged: boolean }>> {
+export async function appointLeaderSeatAction(input: { seatType: LeaderSeatKind; companyId: string | null; calibrationGroupId: string | null; holderEmploymentId: string; expectedHolderEmploymentId: string | null }): Promise<ActionResult<{ unchanged: boolean; note: string | null }>> {
   const s = await getSession();
   return run(true, async () => {
-    const r = await perf.appointLeaderSeat(s, { seatType: input.seatType, companyId: input.companyId, calibrationGroupId: input.calibrationGroupId, holderEmploymentId: input.holderEmploymentId });
-    return { unchanged: r.unchanged };
+    const r = await perf.appointLeaderSeat(s, { seatType: input.seatType, companyId: input.companyId, calibrationGroupId: input.calibrationGroupId, holderEmploymentId: input.holderEmploymentId, expectedHolderEmploymentId: input.expectedHolderEmploymentId });
+    return { unchanged: r.unchanged, note: 'note' in r ? r.note : null };
   });
 }
 
@@ -94,4 +94,21 @@ export async function generateCalibrationScopesAction(cycleId: string): Promise<
   } catch (error) {
     return { error: publicErrorMessage(error) };
   }
+}
+
+type LineRequest = { subjectEmploymentId: string; kind: LineKind };
+
+export async function readPersonLineAction(input: LineRequest): Promise<ActionResult<PersonLineView>> {
+  const s = await getSession();
+  return run(false, () => perf.readPersonLine(s, input));
+}
+
+export async function previewPersonLineAction(input: LineRequest & { managerEmploymentId: string }): Promise<ActionResult<PersonLinePreviewView>> {
+  const s = await getSession();
+  return run(false, () => perf.previewPersonLine(s, input));
+}
+
+export async function applyPersonLineAction(input: LineRequest & { managerEmploymentId: string; expectedManagerEmploymentId: string | null; reason: string }): Promise<ActionResult<{ moved: number }>> {
+  const s = await getSession();
+  return run(true, () => perf.applyPersonLine(s, input));
 }
