@@ -8,6 +8,7 @@ import { Plus } from 'lucide-react';
 import { Button, btnPrimary } from '../ui';
 import { LeaveDurationFields, type LeaveTypeOption } from '../leave-duration-fields';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { ApplyingForContext } from './applying-for';
 
 type Action = (fd: FormData, inlineErrors?: boolean) => void | Promise<void | {error?:string;redirectTo?:string}>;
 
@@ -33,6 +34,8 @@ export function RequestLeaveDialog({
   replacementCredits,
   approvalFlowAction,
   triggerLabel,
+  path = '/leave',
+  forEmployee,
 }: {
   types: LeaveTypeOption[];
   startDefault?: string;
@@ -64,6 +67,10 @@ export function RequestLeaveDialog({
   /** 12fbab87 — the button's own words ("Apply Leave" on My Leave Balance). The form's title stays `leave.requestLeave`,
    *  which is also the button's words where none are given (Request on Behalf). */
   triggerLabel?: string;
+  /** 8c6b510b — the page this form stands on, which stays when `?apply=1` has opened it. */
+  path?: string;
+  /** 8c6b510b — the employee somebody else applies for: what the form says to the applicant is then said about them. */
+  forEmployee?: string;
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -96,8 +103,8 @@ export function RequestLeaveDialog({
     const next = new URLSearchParams(params.toString());
     next.delete('apply');
     const qs = next.toString();
-    router.replace(qs ? `/leave?${qs}` : '/leave', { scroll: false });
-  }, [params, router]);
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  }, [params, router, path]);
 
   return (
     <Dialog.Root open={open} onOpenChange={next=>{if(!pending){setOpen(next);if(!next)setError('');}}}>
@@ -138,6 +145,7 @@ export function RequestLeaveDialog({
             className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2"
           >
             <fieldset disabled={pending} className="contents">
+            <ApplyingForContext.Provider value={forEmployee ?? null}>
             <LeaveDurationFields
               types={types}
               startDefault={startDefault}
@@ -155,6 +163,7 @@ export function RequestLeaveDialog({
               approvalFlowAction={approvalFlowAction}
               reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}
             />
+            </ApplyingForContext.Provider>
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
             {zeroDays&&<p role="status" className="text-sm text-muted-foreground sm:col-span-2">{t('zeroDaysHint')}</p>}
             <div className="flex items-end justify-end gap-3 sm:col-span-2">

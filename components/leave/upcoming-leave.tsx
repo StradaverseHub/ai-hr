@@ -26,9 +26,10 @@ export type UpcomingLeaveRow = {
   statusLabel: string;
 };
 
-export function UpcomingLeave({ rows, locale }: { rows: UpcomingLeaveRow[]; locale: string }) {
+/** 8c6b510b — `emptyText`: what is said without rows on somebody else's page. Absent: to the employee themself. */
+export function UpcomingLeave({ rows, locale, emptyText }: { rows: UpcomingLeaveRow[]; locale: string; emptyText?: string }) {
   const t = useTranslations('leave');
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{t('myLeave.upcomingEmpty')}</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{emptyText ?? t('myLeave.upcomingEmpty')}</p>;
   const fmtDate = (iso: string) => {
     try {
       return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
