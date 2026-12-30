@@ -156,8 +156,7 @@ export interface LockGateDeps {
 
 async function runningPasses(d: LockGateDeps, units: readonly string[]): Promise<PassRow[]> {
   if (!units.length) return [];
-  const res: unknown = await d.tx.execute(sql`SELECT company FROM public.onehr_ye_curve_pass
-    WHERE cycle_id = ${d.cycleId} AND business_group = ${d.businessGroup} AND ended_at IS NULL`);
+  const res: unknown = await d.tx.execute(sql`SELECT company FROM app.onehr_ye_curve_passes(${d.cycleId}, ${d.businessGroup})`);
   return (Array.isArray(res) ? res : (res as { rows: unknown[] }).rows) as PassRow[];
 }
 
@@ -185,7 +184,7 @@ export function lockGate(d: LockGateDeps): (axis: CalibAxis) => Promise<string |
       if (why) return why;
       // The ratio port supplies the rows it lifted; each unit is stamped once.
       const done = [...new Set(lifted.map((r) => String(r.company)))];
-      if (done.length) await usePass(d, done, d.what ?? 'Talent Box', lifted.map((r) => String(r._off ?? '')).join('; '));
+      if (done.length) await usePass(d, done, d.what ?? 'Talent Box', '');
       return null;
     }
 
@@ -197,11 +196,11 @@ export function lockGate(d: LockGateDeps): (axis: CalibAxis) => Promise<string |
     const { refusal, override } = curveGate(settings.rule, axis, breaches, d.overrideReason ?? null);
     if (refusal) {
       if (!held.length) return refusal;
-      await usePass(d, units, d.what ?? (axis === 'pm' ? 'Performance' : 'Potential'), passOffWords(axis, breaches));
+      const what = d.what ?? (axis === 'pm' ? 'Performance' : 'Potential');
+      await usePass(d, units, what, what === 'Talent Box' ? '' : passOffWords(axis, breaches));
     } else if (override && Object.keys(breaches).length) {
-      const word = 'locked';
       await d.tx.execute(sql`SELECT app.onehr_ye_curve_override_log(${d.cycleId}, ${d.tier}, ${d.scopeKey},
-        ARRAY[${sql.join(d.subjectIds.map((x) => sql`${x}`), sql`, `)}]::integer[], ${axis}, ${`${d.tier} ${d.scopeKey} ${word} off-framework: ${override.slice(0, 200)}`})`);
+        ARRAY[${sql.join(d.subjectIds.map((x) => sql`${x}`), sql`, `)}]::integer[], ${axis}, ${`${d.tier} ${d.scopeKey} locked off-framework: ${override.slice(0, 200)}`})`);
     }
     return null;
   };
