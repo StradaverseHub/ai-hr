@@ -1,4 +1,4 @@
-// OneHR's own email switches, saved words and queue (tables of migration 12900, super admin only). Nothing here sends:
+// OneHR's own email switches, saved words and queue (tables of migration 17401, super admin only). Nothing here sends:
 // no sweep reads onehr_email_queue. The hand-over to ai-hr's mail sweep is a go-live step (GO-LIVE.md).
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';

@@ -1,11 +1,11 @@
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
 -- The admin's 360 readers keep the closing rule and the minimum number of raters in the database too.
---   app.onehr_360_raters: as in 13130, and no row below the minimum number of raters or while a reopened response is waiting.
+--   app.onehr_360_raters: as in 17405, and no row below the minimum number of raters or while a reopened response is waiting.
 --   app.onehr_360_scores: new. Per review the added-up score for the Results download, under the same rules. A super
 --     administrator of the company reads it at any time, as on the admin page. No single rater's score leaves it.
 -- No table or column changes. Grants: EXECUTE on both to ai_hr_app only. Read cost: one query over the wanted reviews,
--- with the panel read once per review. Rollback: put app.onehr_360_raters back as 13130 left it and drop app.onehr_360_scores.
+-- with the panel read once per review. Rollback: put app.onehr_360_raters back as 17405 left it and drop app.onehr_360_scores.
 CREATE OR REPLACE FUNCTION app.onehr_360_raters(wanted_reviews uuid[])
  RETURNS TABLE(review_id uuid, answers jsonb, remark text, comments jsonb)
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp'

@@ -1,5 +1,5 @@
 -- A 360 report below the minimum number of raters may be released when the releaser has answered the warning with
--- "Release anyway": a super administrator, in the same transaction, naming the review and the count seen (13151).
+-- "Release anyway": a super administrator, in the same transaction, naming the review and the count seen (17408).
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.assessment_release_needs_result() RETURNS trigger
