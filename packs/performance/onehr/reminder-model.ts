@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { todayInKualaLumpur,timeInKualaLumpur } from '../../../lib/hr-date';
+import { stepDates } from './cycle-window-model';
 import { windowCells,type Policy,type WindowCell } from './model';
 
 export const assessmentReminderRulesSchema=z.object({
@@ -12,15 +13,15 @@ export const defaultAssessmentReminderRules=assessmentReminderRulesSchema.parse(
 const cellModule:Record<WindowCell,keyof Policy['modules']>={pm_setting:'pm',pm_setting_approve:'pm',pm_results:'pm',pm_approve:'pm',tc_self:'tm',tc_approve:'tm',f360:'tm',idp_self:'idp',idp_review:'idp',pm_hod:'pm',pot_hod:'calibration',pm_buceo:'pm',pot_buceo:'calibration',tb_bgceo:'calibration'};
 export type AssessmentReminderReason={cell:WindowCell|null;kind:'opening'|'closing'|'repeat';days:number};
 const dayDifference=(later:string,earlier:string)=>Math.round((Date.parse(`${later}T00:00:00Z`)-Date.parse(`${earlier}T00:00:00Z`))/86_400_000);
-const dateOf=(instant:string|null|undefined)=>instant?todayInKualaLumpur(new Date(instant)):null;
 
 /** Source scheduling: reasons combine into one run; only enabled module windows participate. */
 export function assessmentReminderReasons(policy:Pick<Policy,'windows'|'modules'|'opensByDate'>,cycleEnd:string,day:string,rules:AssessmentReminderRules):AssessmentReminderReason[]{
  z.iso.date().parse(day);z.iso.date().parse(cycleEnd);if(!rules.enabled)return [];
  const reasons:AssessmentReminderReason[]=[];let anyDates=false;
+ const noon=new Date(`${day}T12:00:00+08:00`);
  for(const cell of windowCells){
   if(policy.modules[cellModule[cell]]===false)continue;
-  const window=policy.windows[cell],opens=dateOf(window?.opensAt),closes=dateOf(window?.closesAt);
+  const {opensOn:opens,closesOn:closes}=stepDates(policy,cell,noon);
   anyDates||=!!(opens||closes);const isOpen=(opens?opens<=day:!policy.opensByDate)&&(!closes||closes>=day);
   if(rules.onOpen&&opens===day)reasons.push({cell,kind:'opening',days:0});
   const left=closes?dayDifference(closes,day):null;

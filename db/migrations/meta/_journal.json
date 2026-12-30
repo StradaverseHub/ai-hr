@@ -9962,6 +9962,13 @@
       "when": 1795495017400,
       "tag": "17400_onehr_split_year",
       "breakpoints": true
+    },
+    {
+      "idx": 20900,
+      "version": "7",
+      "when": 1795495017500,
+      "tag": "17500_onehr_reminder_openings",
+      "breakpoints": true
     }
   ]
 }

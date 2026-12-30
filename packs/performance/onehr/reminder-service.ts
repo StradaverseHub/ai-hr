@@ -16,6 +16,7 @@ import { setTenantSetting } from '../../../core/tenant-settings';
 import { isGroupAdmin } from '../../../lib/authz-model';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { assessmentReminderDue,assessmentReminderRulesSchema,defaultAssessmentReminderRules,nextAssessmentReminder } from './reminder-model';
+import { loadOpenings } from './late-pass-store';
 import { type ReminderWorkGraph,type ReminderWorkRecipient } from './reminder-work';
 
 const tenantScope='00000000-0000-0000-0000-000000000000';
@@ -33,7 +34,8 @@ async function work(tx:Tx,cycleId:string,ctx:SessionContext,now=new Date()){
  await access(tx,cycleId);
  const [row]=await tx.execute<{value:ReminderWorkGraph|null}>(sql`select app.assessment_pending_work(${cycleId}::uuid) as value`),graph=row?.value;
  if(!graph)return null;
- return assessmentReminderProjectionWork(graph,ctx,now);
+ const openings=await loadOpenings(tx,ctx,cycleId,graph.actors.flatMap(actor=>actor.employmentIds));
+ return assessmentReminderProjectionWork(graph,ctx,now,openings);
 }
 async function routes(tx:Tx,cycleId:string,ctx:SessionContext){
  const rows=await tx.execute<{user_id:string;employment_id:string;company_id:string}>(sql`select * from app.assessment_reminder_mail_routes(${cycleId}::uuid)`);
@@ -68,7 +70,7 @@ async function projection(tx:Tx,tenantId:string,cycleId:string,epochs:typeof ass
  const pending=(async()=>{
   const now=new Date(),state=await fresh(tx,tenantId),current=await work(tx,cycleId,state,now),mailRoutes=current?await routes(tx,cycleId,state):new Map<string,string>();
   const [expiry]=await tx.execute<{until:Date|null}>(sql`select min(expires_at) as until from tenant_module where tenant_id=app.current_tenant_id() and expires_at>now()`);
-  const expiresAt=assessmentReminderProjectionExpiry(now,current?.graph??null,expiry?.until??null);
+  const expiresAt=assessmentReminderProjectionExpiry(now,current?.graph??null,expiry?.until??null,current?.openings?.ends);
   return {state,current,mailRoutes,actors:new Map((current?.recipients??[]).map(actor=>[actor.userId,actor])),expiresAt};
  })();cache.set(key,pending);return pending;
 }
