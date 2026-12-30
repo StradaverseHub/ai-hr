@@ -60553,6 +60553,11 @@
     "noMatch": "No setting matches.",
     "setting": "Setting",
     "current": "Now",
+    "pages": {
+      "imports": "Import",
+      "importCheck": "What OneHR still needs",
+      "emails": "Email"
+    },
     "rows": {
       "modules": {
         "name": "Modules",

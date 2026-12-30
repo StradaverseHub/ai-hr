@@ -4,6 +4,7 @@ import { Button, Card, Field, PageHeader, inputCls } from '@/components/ui';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { SETUP_APPLIES, SETUP_AREAS, setupMatches } from '@/packs/performance/onehr/setup-model';
 import { readSetup } from '@/packs/performance/onehr/setup-service';
+import { AdminPageLinks } from '../admin-page-links';
 
 /** Every setting in one table. It reads only: a setting is changed on its own page, by that page's writer. */
 export default async function SetupPage({ searchParams }: { searchParams: Promise<{ q?: string; area?: string; applies?: string }> }) {
@@ -55,6 +56,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           </table>}
         </Card>
       </>}
+      <AdminPageLinks session={session} />
     </div>
   );
 }

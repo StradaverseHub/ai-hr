@@ -1,6 +1,7 @@
 import {PerformanceOverview} from './onehr/overview';
 import {PerformanceAdminAssistant} from './onehr/admin-assistant';
 import {PerformanceGuideReportPanel} from './onehr/guide-report';
+import {AdminPageLinks} from './onehr/admin-page-links';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -84,6 +85,7 @@ export default async function PerformancePage({
       <Link href="/performance/workspace" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-primary bg-primary/5 px-5 py-4 font-medium text-primary">{to('workspace.title')}<span className="text-sm font-normal">{to('workspace.description')} →</span></Link>
       {performanceAdmin&&<Link href="/performance/people" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tp('title')}</Link>}
       {performanceAdmin&&<Link href="/performance/onehr/setup" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{(await getTranslations('onehrSetup'))('title')}</Link>}
+      {performanceAdmin&&<AdminPageLinks session={s}/>}
       {isSuperSession(s)&&<Link href="/performance/onehr/admins" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">Admins</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">Roles &amp; access</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/user-roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">User roles</Link>}
