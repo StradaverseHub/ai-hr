@@ -7,7 +7,7 @@
  * it, and an unrelated movement is never refused over an older difference. A reversal follows to the facts as they then
  * stand, never to old values. What stays behind is caught up by the nightly run (`profile-change-catch-up.ts`). A unit that matches no OneHR unit moves
  * nothing and is named in OneHR's activity log.
- * No home in the tables yet, so not followed: a unit or department on KPI lines, BU KPI lines, the Grade H sign-off lock.
+ * No home in the tables yet, so not followed: the Grade H sign-off lock.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
@@ -110,7 +110,10 @@ function databaseStore(tx: Tx, employmentId: string, groupId: string, s: StateRo
       ];
     },
     moveReview: async () => { await tx.execute(sql`SELECT app.onehr_profile_move_review(${id})`); },
-    followUnit: async () => [],
+    followUnit: async (unitMoved) => {
+      const n = Number(await one<number>(tx, sql`SELECT app.onehr_profile_move_unit(${id}) AS v`) ?? 0);
+      return n ? [`${n} KPI line${n === 1 ? '' : 's'} now carr${n === 1 ? 'ies' : 'y'} their new ${unitMoved ? 'unit and department' : 'department'}`] : [];
+    },
     followGrade: async () => [],
     pickDrops: async () => s.drops,
     removePicks: async () => { await tx.execute(sql`SELECT app.onehr_profile_drop_picks(${id})`); },
