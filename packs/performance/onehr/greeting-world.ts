@@ -13,6 +13,8 @@ export type GreetingFacts<T extends Item> = {
   landing: boolean;
   /** Nothing said or saved here yet. */
   untouched: boolean;
+  /** The person asked for the welcome again. */
+  replay?: boolean;
   policy: Pick<Policy, 'windows' | 'kind'> | null;
   review: { buOnly: boolean; answered: number; total: number; remark: boolean; submitted: boolean; nextKpi?: string } | null;
   now: Date;
@@ -55,11 +57,11 @@ export function pageGreeting<T extends Item>(f: GreetingFacts<T>): PageGreeting 
     return item ? [{ name, item }] : [];
   });
   const has = { pm: mine.some(PARTS[0]!.is), tm: mine.some((i) => i.module === 'tm'), idp: mine.some((i) => i.module === 'idp') };
-  if (f.landing && f.untouched && todo.length && !mine.some((i) => i.state === 'done')) {
+  if (f.replay || (f.landing && f.untouched && todo.length && !mine.some((i) => i.state === 'done'))) {
     const links: Record<string, string> = { [QUESTION_CHIP]: f.composerHref };
     for (const { name, item } of todo) links[name] = f.hrefOf(item);
     links['KPI check-in (recommended)'] = links['KPI check-in'] ?? '';
-    links["Yes, let's begin"] = f.hrefOf(todo[0]!.item);
+    if (todo[0]) links["Yes, let's begin"] = f.hrefOf(todo[0].item);
     const pm = mine.find(PARTS[0]!.is);
     if (pm) links[BU_CHIP] = f.hrefOf(pm);
     return { welcome: true, links, lines: welcomeLines({
