@@ -48,6 +48,7 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
   const [note, setNote] = useState('');
   const [sharing, setSharing] = useState(false);
   const [dropping, setDropping] = useState<{ part: 70 | 20; choice: string; lose: PlanItem[] } | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const can = view.editable;
   const dirty = can && JSON.stringify(plan) !== kept;
@@ -57,9 +58,11 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
     const hold = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     // A link inside the app does not unload the page, so it asks here.
     const click = (e: MouseEvent) => {
-      if ((e.target as Element).closest('a[href]') && !window.confirm('Leave without saving what you typed?')) {
-        e.preventDefault(); e.stopPropagation();
-      }
+      const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
+      // Another tab keeps this page; another site is caught by the unload warning above.
+      if (!a || a.target === '_blank' || a.origin !== window.location.origin || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      setLeaving(a.pathname + a.search + a.hash);
     };
     window.addEventListener('beforeunload', hold);
     document.addEventListener('click', click, true);
@@ -209,6 +212,8 @@ export function Idp27Editor({ cycleId, employmentId, view }: { cycleId: string; 
           <Button type="button" disabled={busy} onClick={share}>Share</Button>
         </div>
       )}
+      {leaving && <ConfirmDialog title="Leave without saving?" description="What you typed since the last save will be lost."
+        confirmLabel="Leave" cancelLabel="Stay" onConfirm={() => { setLeaving(null); router.push(leaving); }} onCancel={() => setLeaving(null)} />}
       {sharing && <ConfirmDialog variant="default" title={`Share their ${view.year} 70-20-10 as final?`}
         description="They can then read it, and it can't be changed." confirmLabel="Share"
         onConfirm={() => { setSharing(false); send(true); }} onCancel={() => setSharing(false)} />}
