@@ -311,8 +311,14 @@ function otherSelections(config: CoverageConfig, templateLineageId: string): Eli
   return config.ranked.filter((r) => r.templateLineageId !== templateLineageId && isSelecting(config, r));
 }
 
-/** In another table on the save's day, over the unaliased `employment`; undefined when there is no such table. */
+/** 1472380d — "Tick all matching" passes over the employees another table has, because the save would refuse them. A table that is
+ *  being created takes them as well: before the creation HR chooses, for each of them, which table they follow. */
+const passesOver = (templateLineageId: string): boolean => templateLineageId !== NEW_TABLE_ID;
+
+/** What "Tick all matching" passes over: in another table on the save's day, over the unaliased `employment`; undefined when that is
+ *  nobody. */
 export function takenElsewhereCondition(setup: SelectionSetup, asOf: string): SQL | undefined {
+  if (!passesOver(setup.templateLineageId)) return undefined;
   const others = otherSelections(configOn(setup, asOf), setup.templateLineageId);
   // A rule asking for a detail an employee does not have answers null, which is not "taken".
   return others.length ? sql`coalesce(${sql.join(others.map((r) => holds(r, asOf)), sql` or `)}, false)` : undefined;
@@ -495,7 +501,7 @@ export async function selectionCheckTx(
     ? sql`false`
     : proposal.mode === 'criteria'
       ? sql`(${orgCriteriaPredicate({ criteria: proposal.criteria, asOf })}${without(asOf)})`
-      : sql`(${activeOn(asOf)} and ${selectedCondition(templateLineageId, ops, asOf, others.size ? sql`(s.other is not null)` : undefined)})`;
+      : sql`(${activeOn(asOf)} and ${selectedCondition(templateLineageId, ops, asOf, others.size && passesOver(templateLineageId) ? sql`(s.other is not null)` : undefined)})`;
   const chosenKept =
     next && byGrade && proposal.mode === 'criteria'
       ? sql`(${selectedByGrade(proposal.criteria).kept} and ${orgCriteriaPredicate({ criteria: { ...proposal.criteria, gradeIds: undefined }, asOf })}${without(asOf)})`

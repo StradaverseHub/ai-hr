@@ -163,6 +163,8 @@ function CreateForm({
   // ── The draft ──
   const tiers = useEntitlementRanges();
   const [name, setName] = useState('');
+  /** What the panels and the review call it, before it has a name as well. */
+  const tableName = name.trim() || t('newTable');
   const [validFrom, setValidFrom] = useState(today);
   const [choice, setChoice] = useState<EmployeeChoice | null>(null);
   const [settled, setSettled] = useState<SettledOverlap<SelectionOp>[]>([]);
@@ -196,10 +198,10 @@ function CreateForm({
   /** One page of the employees HR has not chosen a table for, for the overlap panel. */
   const readDraft = useCallback<DraftOverlap['read']>(
     async (p) => {
-      const res = await checkNewEntitlementTableAction({ draft: { ...draft, name }, ...p });
+      const res = await checkNewEntitlementTableAction({ draft: { ...draft, name: tableName }, ...p });
       return res.ok ? { ok: true, value: res.value.page } : res;
     },
-    [draft, name],
+    [draft, tableName],
   );
   useEffect(() => {
     const mine = ++request.current;
@@ -263,6 +265,7 @@ function CreateForm({
     openTiers.length ? t('off.tiersOpen', { count: openTiers.length, tiers: and.format(openTiers) }) : null,
   ].filter((x) => x !== null);
   const reasons = [...missing, ...faults];
+  const offWords = reasons.length ? t('off.sentence', { reasons: and.format(reasons) }) : null;
   // The review reads the figures of a table without employees, so it opens before they are here.
   const ready = reasons.length === 0 && !(waiting && choice !== null);
   const refusal = refused?.draft === typedKey ? refused.refusal : null;
@@ -293,7 +296,6 @@ function CreateForm({
   const refusalText = refusal ? (refusal.busy ? `${t('refused.busy')} ${leaveBusyWork(tBusy, refusal.busy)} ${t('refused.again')}` : refusal.error) : null;
 
   // ── The employees in words ──
-  const tableName = name.trim() || t('newTable');
   const limits = useMemo(() => {
     const offered = new Set(filterFields.map((f) => f.name));
     return choice?.mode === 'criteria' ? splitGroupLimits(choice.criteria, offered) : null;
@@ -333,15 +335,16 @@ function CreateForm({
     if (readError) return { look: 'fault', text: readError, button: { label: tPanel('panel.tryAgain'), on: () => setAttempt((n) => n + 1), testId: 'entitlement-create-retry' } };
     if (!choice) return reach ? { look: 'warn', text: reach } : null;
     if (!check) return null;
+    const again = settled.length ? { label: t('chooseAgain'), on: () => { setSettled([]); setChanged(false); }, testId: 'entitlement-create-choose-again' } : undefined;
+    // First what no choice of a table can put right.
+    if (check.refusal) return { look: 'fault', text: refusalWords(check), button: again };
     if (check.overlapping.employees > 0) {
       return {
         look: 'warn',
         text: t.rich(changed ? 'overlapChanged' : 'overlap', { count: check.overlapping.employees, b: (chunks) => <b className="font-semibold">{chunks}</b> }),
-        button: { label: t('resolve'), on: () => setOpen('overlap'), testId: 'entitlement-create-resolve' },
+        button: settled.length >= SETTLED_MAX ? again : { label: t('resolve'), on: () => setOpen('overlap'), testId: 'entitlement-create-resolve' },
       };
     }
-    const again = settled.length ? { label: t('chooseAgain'), on: () => { setSettled([]); setChanged(false); }, testId: 'entitlement-create-choose-again' } : undefined;
-    if (check.refusal) return { look: 'fault', text: refusalWords(check), button: again };
     const words = follow.map((x) => (x.lineageId === NEW_TABLE_ID ? t('settledHere', { count: x.employees }) : t('settledOther', { count: x.employees, table: x.name }))).join(' ');
     if (check.losing > 0) return { look: 'warn', text: [words, t('losing', { count: check.losing })].filter(Boolean).join(' '), button: again };
     return words ? { look: 'plain', text: words, button: again } : null;
@@ -442,7 +445,11 @@ function CreateForm({
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3" aria-busy={waiting} data-block="figures">
-          <Figure n={figure(check?.matching)} label={t('matching')} dim={dim} testId="entitlement-create-matching" />
+          <Figure n={figure(check?.matching)} label={t('matching')} dim={dim} testId="entitlement-create-matching">
+            <button type="button" className={cn('text-xs leading-4 text-primary underline underline-offset-2', !check?.matching && 'invisible')} onClick={() => setOpen('select')} data-testid="entitlement-create-names">
+              {tPanel('panel.seeTakenOut')}
+            </button>
+          </Figure>
           <Figure
             n={figure(also?.employees)}
             label={also?.tables.length === 1 ? t('alsoIn', { table: also.tables[0].name }) : t('alsoInOthers', { count: also?.tables.length ?? 0 })}
@@ -502,7 +509,7 @@ function CreateForm({
           hidden={!carryOpen}
           onChange={() => setCarryEdits((n) => n + 1)}
           className={cn('gap-4 lg:grid-cols-2 [&_:is(input,select):invalid]:border-destructive!', carryOpen && 'grid')}
-          data-testid="entitlement-create-carry"
+          data-testid="entitlement-create-carry-section"
         >
           <Section name="carry" title={tTable('form.carry.title')}>
             <TableCarryFields initial={seedCarry} usedFromYear={carryFromYear}>
@@ -523,7 +530,7 @@ function CreateForm({
           className={cn('h-16 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-10 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
         >
           {refusalText ? `${refusalText} ` : null}
-          {reasons.length ? t('off.sentence', { reasons: and.format(reasons) }) : waiting && choice !== null ? tPanel('panel.off.checking') : null}
+          {offWords ?? (waiting && choice !== null ? tPanel('panel.off.checking') : null)}
         </p>
         <div className="flex shrink-0 justify-end gap-2">
           <button type="button" className={selectionBtn} onClick={() => (!dirty || window.confirm(t('discard')) ? onCancel() : undefined)} data-testid="entitlement-create-cancel">
@@ -573,6 +580,7 @@ function CreateForm({
           follow={follow}
           current={current}
           readError={readError}
+          off={offWords}
           reach={choice ? null : reach}
           refusal={refusal ? { busy: refusal.busy !== undefined, text: refusalText ?? '' } : null}
           creating={creating}
@@ -597,17 +605,18 @@ function Section({ n, name, title, children }: { n?: number; name: string; title
   );
 }
 
-function Figure({ n, label, dim, warn = false, testId }: { n: string; label: string; dim: string; warn?: boolean; testId: string }) {
+function Figure({ n, label, dim, warn = false, testId, children }: { n: string; label: string; dim: string; warn?: boolean; testId: string; children?: ReactNode }) {
   return (
     <div
       data-testid={testId}
       className={cn(
-        'h-28 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:h-20',
+        'h-32 overflow-y-auto rounded-md border px-3 py-2 [overflow-wrap:anywhere] sm:h-24',
         warn ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100' : 'border-border',
       )}
     >
       <p className={cn('text-2xl font-semibold leading-7 tabular-nums', dim)}>{n}</p>
       <p className={cn('text-xs leading-4', !warn && 'text-muted-foreground')}>{label}</p>
+      {children}
     </div>
   );
 }

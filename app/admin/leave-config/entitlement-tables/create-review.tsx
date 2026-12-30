@@ -41,6 +41,8 @@ export type CreateReviewProps = {
   /** `check` is the answer to the draft on screen. */
   current: boolean;
   readError: string | null;
+  /** Why the table cannot be created any more, when something changed while the review was open. */
+  off: string | null;
   /** What a table without employees does on this leave type, when it reaches nobody. */
   reach: string | null;
   refusal: { busy: boolean; text: string } | null;
@@ -50,7 +52,7 @@ export type CreateReviewProps = {
   onCreate: () => void;
 };
 
-export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees, carry, check, follow, current, readError, reach, refusal, creating, onRetry, onBack, onCreate }: CreateReviewProps) {
+export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees, carry, check, follow, current, readError, off, reach, refusal, creating, onRetry, onBack, onCreate }: CreateReviewProps) {
   const t = useTranslations('admin.entitlementSelection.create');
   const tOverlap = useTranslations('admin.entitlementSelection.overlap');
   const tPanel = useTranslations('admin.entitlementSelection');
@@ -64,8 +66,6 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
     ...(has('carryForwardDays') ? [{ key: 'carryForwardDays', heading: tTable('bandCarry') }] : []),
     ...(has('maxBalanceDays') ? [{ key: 'maxBalanceDays', heading: tTable('bandMaxBalance') }] : []),
   ];
-  const blocked = check !== null && (check.overlapping.employees > 0 || check.refusal !== null);
-  const off = !current || readError !== null || blocked;
   return (
     <Drawer
       open
@@ -78,7 +78,7 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
           <div
             aria-live="polite"
             data-testid="entitlement-create-review-message"
-            className={cn('h-20 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-15 sm:flex-1', refusal?.busy ? 'text-amber-900 dark:text-amber-200' : refusal || readError ? 'text-destructive' : 'text-muted-foreground')}
+            className={cn('h-20 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-15 sm:flex-1', refusal?.busy ? 'text-amber-900 dark:text-amber-200' : refusal || readError || off ? 'text-destructive' : 'text-muted-foreground')}
           >
             {readError ? (
               <>
@@ -87,10 +87,10 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
                   {tPanel('panel.tryAgain')}
                 </button>
               </>
-            ) : refusal ? (
-              refusal.text
-            ) : current ? null : (
-              tPanel('panel.off.checking')
+            ) : (
+              <>
+                {refusal?.text} {current ? off : tPanel('panel.off.checking')}
+              </>
             )}
           </div>
           <div className="flex shrink-0 justify-end gap-2">
@@ -98,7 +98,7 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
               {tOverlap('confirm.back')}
             </button>
             {/* A double click on Review and Create must not answer the review it opened. */}
-            <button type="button" className={selectionPrimaryBtn} onClick={(e) => (e.detail > 1 ? undefined : onCreate())} disabled={off || creating} data-testid="entitlement-create-confirm">
+            <button type="button" className={selectionPrimaryBtn} onClick={(e) => (e.detail > 1 ? undefined : onCreate())} disabled={!current || off !== null || creating} data-testid="entitlement-create-confirm">
               <SameSpace
                 center
                 show={creating ? 'creating' : 'create'}
