@@ -47,6 +47,7 @@
  "currentLeaveApproversSql",
  "currentLeaveApproversTx",
  "currentLeaveStepKindsTx",
+ "decideLeaveDatesOnBehalf",
  "decideLeaveOnBehalf",
  "decideReplacementLeaveRequestTx",
  "decideReviewedLeaveTx",
