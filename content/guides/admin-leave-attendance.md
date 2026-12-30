@@ -34,13 +34,13 @@ Who may take a leave type is no longer set on Basic Information. Conditions set 
 
 ## The order of approval workflows
 
-[Approval workflow](/admin/leave-config/approval-chains) reads its list from the top. A workflow fits an employee when it covers their company and the employee matches any one of its eligibility groups. Inside a group every filled field has to match, and any value chosen in a field is enough. A workflow without eligibility covers everyone in its companies.
+[Approval workflow](/admin/leave-config/approval-chains) reads its list from the top. A workflow fits an employee when it covers their company and the employee matches any one of its groups. Inside a group every chosen field has to match, and any value chosen in a field is enough. A workflow without a chosen field covers everyone in its companies.
 
 - **Changing the order.** Drag the six dots of a row up or down. With the keyboard, move to the dots, press Space, use the up and down arrow keys, and press Space again; Escape puts the row back. Nothing changes until you choose Save Order. If somebody else changed the list meanwhile, the save is refused; reload the list and change the order again.
 - **Not reached.** A workflow that says this can never be used, because one above it already covers everyone. Drag it above that one.
 - **Nobody fits.** Leave of an employee whom no workflow covers goes to the Direct Superior, then HR.
 - **Searching.** Type part of a workflow's name or code, or at least three characters of an Employee ID to see which workflow decides that employee's leave. The order cannot be changed while the list is searched.
-- **Who it applies to.** Choose the companies first. The eligibility lists then show only what those companies use. If you take a company away and a chosen value belongs to none of the others, it is marked and has to be removed before saving.
+- **Who it applies to.** Choose the companies first: several, or All companies. The filters below stay grey until then, and their lists show only what the chosen companies use. The line at the end of each group says whom it matches. Use + Add OR group for other employees who should follow the same workflow. If you take a company away and a chosen value belongs to none of the others, it is marked and has to be removed before saving.
 - **Archive and Restore.** An archived workflow is not used for new applications and keeps its history. The question before it says how many employees no other workflow covers. A restored workflow goes to the bottom of the list. Only a workflow that no application has used can be deleted.
 - **Who can change what.** An administrator of some companies can change and move only workflows that are for those companies alone. All companies can be chosen only by an administrator of every company.
 
@@ -62,7 +62,15 @@ Per-date approval is below the field and works as before.
 
 ## Several approvers in one approval level
 
-In [Approval workflow](/admin/leave-config/approval-chains), each level has an Approval Mode and, below its approver sources, the Sequential Approval box.
+In [Approval workflow](/admin/leave-config/approval-chains), each level has an Approval Mode, its approver sources and, below them, two boxes: one that lets HR approve instead of a superior, and Sequential Approval.
+
+An approver source is a Direct Superior, from the first to the fifth level, or Selected Employees.
+
+- **HR can approve instead of this superior.** For a level with one Direct Superior source and Any One Approver. It is not ticked at first. Ticked, the superior or HR can approve, and the request goes to HR when the employee has no superior at that level. Not ticked, a level without a superior is skipped. If every level is skipped, the request waits until the Direct Superior or HR decides it.
+- **Older source.** A workflow saved earlier can hold HR, HR Manager, Payroll, Department Head, Business Unit Head or Custom Role. It keeps working and can be saved with it. Once you change or remove the source it cannot be chosen again. A copy of the workflow can be saved only after the older source is replaced.
+- **HR as the last approval.** Add a last level and name the HR people as Selected Employees. The workflow marks somebody who has left; HR can still act on the request meanwhile.
+
+What the Approval Mode and Sequential Approval do:
 
 - **Any One Approver.** One approval is enough. With Sequential Approval ticked, the sources are asked one by one in the order shown, and one person of each source approves.
 - **Everyone Needs to Approve, box not ticked.** Everyone in the level is asked at once and can approve in any order. The request moves on when all have approved.
