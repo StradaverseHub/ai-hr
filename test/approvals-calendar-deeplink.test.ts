@@ -265,13 +265,19 @@ describe('drift guards (source assertions)', () => {
 
   it('every supported approval queue gives its actual row a focusable stable anchor', () => {
     const src = read('app/approvals/page.tsx');
-    for(const [queue,row] of [['sortedLeave','r'],['sortedCancellations','c'],['sortedReplacement','r'],
-      ['sortedClaims','c'],['correctionRows','c'],['sortedResignations','r'],
-      ['sortedManagerReviews','r'],['sortedHrReviews','r']]){
+    // 8c6b510b: the two leave queues are drawn by the tables Approvals shares with Approve on Behalf.
+    expect(src).toMatch(/<LeaveRequestsTable\s+rows=\{sortedLeave\}/);
+    expect(src).toMatch(/<LeaveCancellationsTable\s+rows=\{sortedCancellations\}/);
+    const tables = read('app/approvals/leave-tables.tsx'), cancellations = tables.indexOf('export function LeaveCancellationsTable(');
+    expect(cancellations).toBeGreaterThan(0);
+    const leaveRows = tables.slice(0, cancellations), cancellationRows = tables.slice(cancellations);
+    for(const [queue,row,source] of [['rows','r',leaveRows],['rows','c',cancellationRows],['sortedReplacement','r',src],
+      ['sortedClaims','c',src],['correctionRows','c',src],['sortedResignations','r',src],
+      ['sortedManagerReviews','r',src],['sortedHrReviews','r',src]]){
       const marker=`{${queue}.map((${row}) => (`;
-      const start=src.indexOf(marker);
+      const start=source.indexOf(marker);
       expect(start,queue).toBeGreaterThanOrEqual(0);
-      const opening=src.slice(start+marker.length,start+marker.length+400);
+      const opening=source.slice(start+marker.length,start+marker.length+400);
       expect(opening,queue).toContain(`id={approvalRowDomId(${row}.id)}`);
       expect(opening,queue).toContain('tabIndex={-1}');
     }

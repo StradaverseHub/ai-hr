@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { Button, inputCls } from '@/components/ui';
 import { approveLeaveAction } from './actions';
-import { ActionNavigateForm } from '@/components/action-navigate-form';
+import type { ActionNavigation } from '@/lib/action-navigation';
+import { DecisionForm, type DecisionFields } from './decision-gate';
 
 /**
  * Whole-request Approve / Reject for an ORDINARY leave row (a per-date-approval request uses
@@ -28,6 +29,8 @@ export function LeaveDecideControls({
   labels,
   nav,
   recommendationRecordId,
+  action = approveLeaveAction,
+  fields,
 }: {
   id: string;
   labels: { approve: string; reject: string; rejectReason: string };
@@ -36,6 +39,9 @@ export function LeaveDecideControls({
   /** AI v2 W6: the outcome record of the recommendation shown for this request, so the action can append
    * whether the approver followed it. The recommender re-checks everything; the id grants nothing. */
   recommendationRecordId?: string;
+  /** 8c6b510b — Approve on Behalf posts the same form to its own action, with the approver and the step it is for. */
+  action?: (formData: FormData) => Promise<ActionNavigation>;
+  fields?: DecisionFields;
 }) {
   const [rejecting, setRejecting] = useState(false);
   const navFields = (
@@ -48,14 +54,14 @@ export function LeaveDecideControls({
   return (
     <div data-approval-surface className="flex flex-col items-end gap-2">
       <div className="flex items-center justify-end gap-2">
-        <ActionNavigateForm action={approveLeaveAction}>
+        <DecisionForm action={action} fields={fields}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="decision" value="approved" />
           {navFields}
           <Button type="submit" size="sm" data-action-approval>
             {labels.approve}
           </Button>
-        </ActionNavigateForm>
+        </DecisionForm>
         {/* Closed state: the plain Reject button only OPENS the reason box — it never posts a decision.
             Once open it steps aside for the submit button below the textarea, so there is exactly one
             Reject control on screen at a time and no way to reject without a reason in the same click. */}
@@ -66,7 +72,7 @@ export function LeaveDecideControls({
         )}
       </div>
       {rejecting && (
-        <ActionNavigateForm action={approveLeaveAction} className="flex flex-col items-end gap-1">
+        <DecisionForm action={action} fields={fields} className="flex flex-col items-end gap-1">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="decision" value="rejected" />
           {navFields}
@@ -81,7 +87,7 @@ export function LeaveDecideControls({
           <Button type="submit" size="sm" variant="outline">
             {labels.reject}
           </Button>
-        </ActionNavigateForm>
+        </DecisionForm>
       )}
     </div>
   );

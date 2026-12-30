@@ -171,8 +171,10 @@ describe('THE BUTTON, THE STATUS AND THE LEVEL — on the server, through one pr
   });
 
   it('/approvals shows the level a cancellation is waiting at, and Pending Cancellation', () => {
-    const page = read('app/approvals/page.tsx');
-    const section = page.slice(page.indexOf('APPROVAL_SECTION_ID.leaveCancellation'));
+    expect(read('app/approvals/page.tsx')).toContain('<LeaveCancellationsTable');
+    const tables = read('app/approvals/leave-tables.tsx'), from = tables.indexOf('export function LeaveCancellationsTable(');
+    expect(from).toBeGreaterThan(-1);
+    const section = tables.slice(from);
     expect(section).toContain("{tLeave('pendingCancellationStatus')}");
     expect(section).toContain("t('stepOfN', { n: (c.currentStepIndex ?? 0) + 1, total: c.stepCount })");
   });

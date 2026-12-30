@@ -4,7 +4,6 @@ import {ResignationCaseCard} from '@/components/resignation/case-card';
 import {contractSharedWorkPage} from '@/packs/contracts/service';
 import {ContractWorkSection} from '@/app/lifecycle/contracts/work-section';
 import {ActionNavigateForm} from '@/components/action-navigate-form';
-import type {ActionNavigation} from '@/lib/action-navigation';
 import { Pager } from '@/components/pager';
 import { parsePageQuery, pageState } from '@/lib/pagination';
 import {AttendanceUnclockedEvidence} from '@/components/attendance-unclocked-evidence';
@@ -16,12 +15,11 @@ import { probationTaskList } from '@/packs/probation/service';
 import { probationTaskLabel } from '@/lib/probation-task-labels';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import { hoursValues } from '@/lib/replacement-credit-settings';
-import { Fragment } from 'react';
 import Link from 'next/link';
 import { redirect,notFound } from 'next/navigation';
 import {parseAssignedApprovalFocus,assignedApprovalCategory,type AssignedApprovalFocus,type AssignedApprovalKind} from '@/lib/assigned-approval-focus';
 import {isCurrentAssignedApproval} from '@/core/assigned-approval-focus';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { isAdmin, isGroupAdmin } from '@/lib/authz';
 import { listLeaveRequests, listPendingLeaveCancellations, leaveRequestDateBreakdowns } from '@/core/read';
@@ -49,8 +47,6 @@ import { listReviews, pendingManagerReviewsFor } from '@/core/employment-review'
 // leave surface does). The service and its decide half have existed since 296fc027 with NO caller: the
 // section below is the caller they were missing, and the reason production held zero credits.
 import { leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
-import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
-import { requestRefOf } from '@/lib/leave-credit-history';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
@@ -65,20 +61,11 @@ import {
   submitManagerEvaluationAction,
 } from './actions';
 import { ReviewDecideForm } from './review-decide-form';
-import { LeaveDateBreakdown } from './leave-date-breakdown';
-import { LeaveDecideControls } from './leave-decide-controls';
-// 33bf1a2d: the leave-request table cells shared with My Leave → Requests (app/leave/page.tsx), so the two
-// tables can no longer drift apart the way they had before this round.
-import {
-  LeaveAttachmentCell,
-  LeaveDaysCell,
-  LeaveEmployeeCell,
-  LeaveTypeCell,
-} from '@/components/leave/leave-request-cells';
+import { DecideButtons, NavFields, type NavParams } from './decide-buttons';
+import { LeaveCancellationsTable, LeaveRequestDecision, LeaveRequestsTable, leaveTableTexts } from './leave-tables';
 // r353 cbfa8b0b — the SAME assessment the employee's own request table runs, so the approver's warning
 // and the employee's eligible minutes come from one computation rather than two readings of one row.
 import { assessExtendedClaim } from '@/lib/extended-hours';
-import { durationLabel } from '@/lib/leave-duration';
 import { ApprovalsSortControl } from './sort-control';
 import { AttentionOnArrival } from './attention-on-arrival';
 import { CategoryPanel } from './category-panel';
@@ -100,87 +87,9 @@ import {
 } from './bulk-selection';
 import { isOvertimeCorrection, type BulkRow, type BulkCategory } from '@/lib/approvals-bulk';
 import { OvertimeApplicationCard, overtimeApplicationGroups } from './overtime-application-card';
-// fef49b9a — the SHARED paid/unpaid derivation. The manager's list and the employee's own history must
-// not each do their own subtraction; that is how two screens come to disagree about one request.
-import { leaveDisplaySplit } from '@/lib/leave-split';
 import { listLeaveTypes } from '@/core/read';
 // AI v2 W6: the approver recommendation beside each assigned leave request, and the "Passes every check" filter.
 import { LeaveRecommendationRow, PassingFilter, passingIds, readApprovalRecommendations } from './leave-recommendations';
-
-/** Category-panel return params (2dec6406): every decide form carries the current category + sort so the
- *  action's redirect lands back on the SAME filtered view (success and error paths alike). */
-type NavParams = { category: string; sort: string };
-
-function NavFields({ nav }: { nav: NavParams }) {
-  return (
-    <>
-      <input type="hidden" name="category" value={nav.category} />
-      <input type="hidden" name="sort" value={nav.sort} />
-    </>
-  );
-}
-
-function DecideButtons({
-  action,
-  id,
-  disabled,
-  labels,
-  nav,
-  rejectReasonLabel,
-  workflowStage,
-  workflowParticipant,
-  remarksLabel,
-}: {
-  action: (fd: FormData) => Promise<ActionNavigation>;
-  id: string;
-  disabled?: boolean;
-  labels: { yourRequest: string; approve: string; reject: string };
-  nav: NavParams;
-  rejectReasonLabel?: string;
-  workflowStage?: number;
-  workflowParticipant?: string | null;
-  remarksLabel?: string;
-}) {
-  if (disabled) {
-    return <span className="text-xs text-muted-foreground">{labels.yourRequest}</span>;
-  }
-  return (
-    <div data-approval-surface className="flex items-center justify-end gap-2">
-      <ActionNavigateForm action={action}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
-        <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
-        <input type="hidden" name="decision" value="approved" />
-        <NavFields nav={nav} />
-        {remarksLabel && <label className="block text-xs">{remarksLabel}<textarea name="remarks" maxLength={1000} className="block min-h-20 w-full rounded border border-border bg-background p-2" /></label>}
-        <Button type="submit" size="sm" data-action-approval>
-          {labels.approve}
-        </Button>
-      </ActionNavigateForm>
-      {rejectReasonLabel ? <details><summary className="cursor-pointer text-sm">{labels.reject}</summary>      <ActionNavigateForm action={action}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
-        <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
-        <input type="hidden" name="decision" value="rejected" />
-        <NavFields nav={nav} />
-        {rejectReasonLabel && <label className="block text-xs">{rejectReasonLabel}<textarea name="rejectReason" required maxLength={1000} className="block min-h-20 w-full rounded border border-border bg-background p-2" /></label>}
-        <Button type="submit" size="sm" variant="outline">
-          {labels.reject}
-        </Button>
-      </ActionNavigateForm></details> :       <ActionNavigateForm action={action}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
-        <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
-        <input type="hidden" name="decision" value="rejected" />
-        <NavFields nav={nav} />
-        <Button type="submit" size="sm" variant="outline">
-          {labels.reject}
-        </Button>
-      </ActionNavigateForm>}
-
-    </div>
-  );
-}
 
 /** One inbox for everything awaiting a decision: leave, attendance corrections and (admin-only)
  *  profile changes. The decide authz lives in the services — this page only assembles the
@@ -233,7 +142,6 @@ export default async function ApprovalsPage({
   const parsedCategory = parseApprovalCategory(focus?assignedApprovalCategory(focus.kind):categoryParam, { admin, resignationAccess:resignationWork.total>0 });
   const category = attendanceOnly && !['all','attendance','overtime'].includes(parsedCategory) ? 'all' : parsedCategory;
   const t = await getTranslations('approvals');
-  const tOnBehalf = await getTranslations('leaveOnBehalf');
   const tResignation=await getTranslations('resignationJourney');
   // L5: the Probation category names each step the same way /tasks does (lib/probation-task-labels.ts).
   const tProbation = await getTranslations('probation');
@@ -256,12 +164,6 @@ export default async function ApprovalsPage({
     yourRequest: t('yourRequest'),
     approve: t('approve'),
     reject: t('reject'),
-  };
-  // Partial Leave Approval (0131): leave reject now requires a reason — its own label set for the textarea.
-  const leaveDecideLabels = {
-    approve: t('approve'),
-    reject: t('reject'),
-    rejectReason: t('rejectReasonPlaceholder'),
   };
   // Approvals sort (09cda965): the four option labels for the top-right Sort dropdown.
   const sortLabels = {
@@ -352,26 +254,6 @@ export default async function ApprovalsPage({
   // read per row; a failed read still fails the page.
   const breakdowns = await leaveRequestDateBreakdowns(s, listedLeave.map((r) => r.id));
   for (const r of outsideLeave) breakdowns.set(r.id, r.dates.map((d) => ({ id: d.leaveDate, leaveDate: d.leaveDate, days: d.days, status: d.status, rejectReason: null, decidedAt: null, decidedBy: null })));
-  // Partial Leave Approval — single-request model (ADR-0068): the per-date expander's label set.
-  const locale = await getLocale();
-  const dateBreakdownLabels = {
-    viewDateBreakdown: t('viewDateBreakdown'),
-    dateBreakdown: t('dateBreakdown'),
-    dateColumn: t('date'),
-    dayColumn: t('dayColumn'),
-    daysColumn: t('daysColumn'),
-    decisionColumn: t('decisionColumn'),
-    reasonColumn: t('reasonColumn'),
-    approve: t('approve'),
-    reject: t('reject'),
-    rejectReason: t('rejectReasonPlaceholder'),
-    submitDecisions: t('submitDecisions'),
-    statusPending: t('dateStatus.pending'),
-    statusApproved: t('dateStatus.approved'),
-    statusRejected: t('dateStatus.rejected'),
-    employeeRemark: t('employeeRemark'),
-    closeDialog: t('closeDialog'),
-  };
   const mine = (personId: string | null) => s.personId != null && personId === s.personId;
   // Partial Leave Cancellation (ADR-0065): exclude the viewer's OWN cancellation requests (self-approval ban).
   const outsideCancellations = leaveTurnRead?.outside.cancellations ?? [];
@@ -394,26 +276,7 @@ export default async function ApprovalsPage({
           cancellations: new Set(assignedTasks.filter((task) => task.kind === 'leaveCancellation').map((task) => task.id)) };
   const decidesLeave = (id: string) => leaveTurn === null || leaveTurn.leave.has(id);
   const decidesCancellation = (id: string) => leaveTurn === null || leaveTurn.cancellations.has(id);
-  // The step's own name, as the approval template names it. A request without steps waits for the direct manager.
-  const tChain = await getTranslations('leaveApproval');
-  const stepNames: Partial<Record<string, string>> = {
-    direct_manager: t('stageManager'),
-    manager_manager: tChain('managerManager'),
-    third_level_manager: tChain('thirdLevelManager'),
-    fourth_level_manager: tChain('fourthLevelManager'),
-    fifth_level_manager: tChain('fifthLevelManager'),
-    department_head: tChain('departmentHead'),
-    business_unit_head: tChain('businessUnitHead'),
-    hr_admin: t('stageHr'),
-    hr_manager: tChain('hrManager'),
-    payroll: tChain('payroll'),
-    custom_role: tChain('customRole'),
-    specific_employee: t('stageSelectedEmployee'),
-  };
-  const stageLabel = (kind: string | null) => stepNames[kind ?? 'direct_manager'] ?? t('stageHr');
-  /** Whose turn it is. A level that asks everybody at once names all who have not answered (bf9cab9e). */
-  const waitingLabel = (r: { currentStepKind: string | null; openStepKinds: string[] }) =>
-    r.openStepKinds.length > 1 ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(new Set(r.openStepKinds.map(stageLabel))) : stageLabel(r.currentStepKind);
+  const leaveTexts = await leaveTableTexts();
   const rm = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 
   // Category panel (2dec6406) — ONE population per category, taken from the SAME in-memory lists the
@@ -613,182 +476,23 @@ export default async function ApprovalsPage({
           return <PassingFilter active={leaveFilterPassing} count={passing.size} total={allSortedLeave.length}
             href={{ all: `${all}#${APPROVAL_SECTION_ID.leave}`, passing: `${all}${all.includes('?') ? '&' : '?'}leaveFilter=passing#${APPROVAL_SECTION_ID.leave}` }} />;
         })()}
-        {pendingLeave.length === 0 ? (
-          <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t('noPendingLeave')}</p>
-        ) : (
-          <div className="overflow-x-auto" data-approvals-table-scroll="">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="w-8 px-4 py-2">
-                  <BulkSectionSelectAll type="leave" />
-                </th>
-                <th className="px-4 py-2 font-medium">{t('code')}</th>
-                <th className="px-4 py-2 font-medium">{t('employee')}</th>
-                <th className="px-4 py-2 font-medium">{t('type')}</th>
-                <th className="px-4 py-2 font-medium">{t('dates')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('days')}</th>
-                {/* 33bf1a2d: Attachment — whether the employee filed a supporting document, so the approver
-                    can open it without first drilling into the request. */}
-                <th className="px-4 py-2 font-medium">{t('attachment')}</th>
-                <th className="px-4 py-2 text-right font-medium" data-tour="approvals-decide">
-                  {t('action')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sortedLeave.map((r) => (
-                <Fragment key={r.id}>
-                {/* a34eedde: stable per-row DOM id so the arrival island can flash the exact request
-                    a calendar pill deep-linked to (hash `approvals-leave--<id>`). */}
-                <tr id={approvalRowDomId(r.id)} tabIndex={-1} className="scroll-mt-24">
-                  <td className="px-4 py-2.5">{leaveBulkActionable(r) && <BulkRowCheckbox id={r.id} type="leave" />}</td>
-                  <td className="px-4 py-2.5">
-                    <EmployeeCode code={r.employeeCode} />
-                  </td>
-                  {/* 33bf1a2d: the SHARED employee cell (avatar + name), same as My Leave → Requests. The
-                      /personnel link is Approval Items' own — an approver checking history — and stays. */}
-                  <td className="px-4 py-2.5">
-                    <LeaveEmployeeCell
-                      name={r.employee}
-                      href={r.outsideCompany ? undefined : `/personnel/${r.employmentId}`}
-                      linkTitle={t('viewHistory')}
-                      company={r.outsideCompany}
-                    />
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {/* 33bf1a2d: the SHARED leave-type chip. Emergency Leave (0106) — EL children are
-                        ordinary ANNUAL/UNPAID requests sharing a parent_group_id; the tag rides on the
-                        shared cell so both surfaces show the two halves as one EL. */}
-                    <LeaveTypeCell
-                      typeCode={r.typeCode}
-                      typeName={r.leaveType}
-                      groupLabel={r.isEmergencyGroup ? tLeave('emergency.groupLabel') : null}
-                    >
-                      {/* Phase-B #13 (ADR-0062): the EA s.37 paid-allowance decision for a maternity request.
-                          FALSE ⇒ the allowance was withheld → the 98-day leave is granted UNPAID (with a reason);
-                          TRUE ⇒ paid; NULL on a maternity row ⇒ inputs unconfirmed → defaulted to paid.
-                          Approver-only context, so it rides as a child rather than forking the shared cell. */}
-                      {r.typeCode === 'MATERNITY' && !r.outsideCompany && (
-                        <div className="mt-0.5 text-xs">
-                          {r.allowanceEligible === false ? (
-                            <span className="text-amber-700 dark:text-amber-400">
-                              {tLeave('maternity.allowanceWithheld', {
-                                reason: tLeave(`maternity.reason.${r.maternityReason ?? 'qualifying_service'}`),
-                              })}
-                            </span>
-                          ) : r.allowanceEligible === true ? (
-                            <span className="text-muted-foreground">{tLeave('maternity.allowancePaid')}</span>
-                          ) : (
-                            <span className="text-muted-foreground">{tLeave('maternity.allowanceUnconfirmed')}</span>
-                          )}
-                        </div>
-                      )}
-                      {r.stepCount > 0 && (
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                          {r.openLevel ? t('askedTogether', r.openLevel) : <>{stageLabel(r.currentStepKind)} ·{' '}
-                          {t('stepOfN', { n: (r.currentStepIndex ?? 0) + 1, total: r.stepCount })}</>}
-                        </div>
-                      )}
-                    </LeaveTypeCell>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                    <time dateTime={r.startDate} className="whitespace-nowrap">{r.startDate}</time>{' → '}<time dateTime={r.endDate} className="whitespace-nowrap">{r.endDate}</time>
-                    {/* R17 600be8ac ask #1: surface the applicant's own words so the approver's summary shows
-                        WHY the leave was requested, not just the dates. Prefer the mandatory remark, else reason. */}
-                    {(r.employeeRemark || r.reason) && (
-                      <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80">
-                        <span className="font-medium text-foreground/60">{t('employeeRemark')}:</span>{' '}
-                        {r.employeeRemark || r.reason}
-                      </div>
-                    )}
-                    {/* 60c7dca0 — filed for the employee by someone else (Leave › Request on Behalf). */}
-                    {r.submittedByName && (
-                      <div className="mt-0.5 max-w-[16rem] whitespace-normal text-xs text-muted-foreground/80" data-submitted-on-behalf>
-                        {tOnBehalf('submittedOnBehalfBy', { name: r.submittedByName })}
-                      </div>
-                    )}
-                    {(r.resubmittedFrom || r.resubmittedFromId) && (
-                      <LeaveResubmissionLine reference={r.resubmittedFrom ?? requestRefOf(r.resubmittedFromId!)} outcome={earlierApplications.get(r.id)?.outcome} />
-                    )}
-                  </td>
-                  {/* 33bf1a2d: the SHARED days cell — day count + the ADR-0048 duration label (which the
-                      approver did NOT get before: a half-day request read as a bare "0.5") + the 0129
-                      hourly window.
-                      r80 follow-up: the applicant's remaining-balance sub-line (R23 2F-3, "13.5d left")
-                      is GONE at the reporter's request — the Days column shows just the days. The balance
-                      itself is untouched: it is still on the row's projection, still on the employee's
-                      /personnel record one click away via the name link, and no calculation moved. */}
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    <LeaveDaysCell
-                      days={r.days}
-                      durationSuffix={durationLabel(tLeave, r.durationType, r.hours, r.halfDayEdge)}
-                      durationType={r.durationType}
-                      fromTime={r.fromTime}
-                      toTime={r.toTime}
-                      // fef49b9a — so a manager sees what they are approving BEFORE opening it. It stays
-                      // ONE request with one approve action; only the day breakdown is shown.
-                      splitRows={leaveDisplaySplit({
-                        leaveTypeName: r.leaveType,
-                        days: r.days,
-                        unpaidDays: r.unpaidDays,
-                        unpaidTypeName,
-                        unpaidFallbackLabel: tLeave('unpaidPortionLabel'),
-                      })}
-                    />
-                  </td>
-                  {/* 33bf1a2d: Attachment. `hasDocument` is already part of the shared leave-request
-                      projection in core/read.ts, so this column adds NO query and no per-row fetch. */}
-                  <td className="px-4 py-2.5">
-                    {r.outsideCompany && r.hasDocument ? (
-                      // 10420: this approver is told that a document is attached; HR opens it.
-                      <div className="text-xs" data-document-with-hr="">
-                        <div>{t('documentAttached')}</div>
-                        <div className="text-muted-foreground">{t('documentAskHr')}</div>
-                      </div>
-                    ) : (
-                    <LeaveAttachmentCell
-                      href={r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null}
-                      label={t('viewDocument')}
-                    />
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {mine(r.personId) ? (
-                      <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>
-                    ) : !decidesLeave(r.id) ? (
-                      // Waiting for somebody else: the viewer sees whose step it is, not buttons.
-                      <span className="flex justify-end text-xs text-muted-foreground">{waitingLabel(r)}</span>
-                    ) : (breakdowns.get(r.id)?.length ?? 0) > 0 ? (
-                      // Partial Leave Approval — single-request model (ADR-0068): this request has per-date
-                      // sub-rows → an explicit "Review dates" action (d6429eb4 renamed the LABEL only; the
-                      // key `viewDateBreakdown` and the flow are untouched) opens the per-date decision
-                      // MODAL (R18 7e532d23 — reporter's expected UX; one inbox row, one batch submit).
-                      <div className="flex justify-end">
-                        <LeaveDateBreakdown
-                          requestId={r.id}
-                          dates={breakdowns.get(r.id)!}
-                          locale={locale}
-                          remark={r.employeeRemark || r.reason}
-                          labels={dateBreakdownLabels}
-                          nav={nav}
-                          recommendationRecordId={recommendationRecordId(r.id)}
-                        />
-                      </div>
-                    ) : (
-                      // Ordinary request (no per-date rows): one approve/reject control (reject requires a reason).
-                      <LeaveDecideControls id={r.id} labels={leaveDecideLabels} nav={nav} recommendationRecordId={recommendationRecordId(r.id)} />
-                    )}
-                  </td>
-                </tr>
-                {/* AI v2 W6: the recommendation under its request, full width (8 columns), or nothing. */}
-                <LeaveRecommendationRow leaveRequestId={r.id} recommendations={recommendations} columns={8} />
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
+        <LeaveRequestsTable
+          rows={sortedLeave}
+          texts={leaveTexts}
+          unpaidTypeName={unpaidTypeName}
+          earlierApplications={earlierApplications}
+          selectable={leaveBulkActionable}
+          action={(r) => mine(r.personId) ? (
+            <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>
+          ) : !decidesLeave(r.id) ? (
+            // Waiting for somebody else: the viewer sees whose step it is, not buttons.
+            <span className="flex justify-end text-xs text-muted-foreground">{leaveTexts.waitingLabel(r)}</span>
+          ) : (
+            <LeaveRequestDecision row={r} dates={breakdowns.get(r.id)} texts={leaveTexts} nav={nav} recommendationRecordId={recommendationRecordId(r.id)} />
+          )}
+          // AI v2 W6: the recommendation under its request, full width (8 columns), or nothing.
+          below={(r) => <LeaveRecommendationRow leaveRequestId={r.id} recommendations={recommendations} columns={8} />}
+        />
       </Card>
       )}
 
@@ -798,109 +502,18 @@ export default async function ApprovalsPage({
       {visible('leaveCancellation') && (
       <Card id={APPROVAL_SECTION_ID.leaveCancellation} tabIndex={-1} className="scroll-mt-24 overflow-hidden">
         <SectionHeader title={t('leaveCancellationTitle')} count={pendingCancellations.length} />
-        {pendingCancellations.length === 0 ? (
-          <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t('noPendingCancellations')}</p>
-        ) : (
-          <div className="overflow-x-auto" data-approvals-table-scroll="">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="w-8 px-4 py-2">
-                  <BulkSectionSelectAll type="leaveCancellation" />
-                </th>
-                <th className="px-4 py-2 font-medium">{t('code')}</th>
-                <th className="px-4 py-2 font-medium">{t('employee')}</th>
-                <th className="px-4 py-2 font-medium">{t('type')}</th>
-                <th className="px-4 py-2 font-medium">{t('originalDates')}</th>
-                <th className="px-4 py-2 font-medium">{t('datesToCancel')}</th>
-                <th className="px-4 py-2 font-medium">{t('remainingDates')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('days')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('action')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sortedCancellations.map((c) => (
-                // a34eedde: same per-row DOM id convention for cancellation rows (hash
-                // `approvals-leave-cancellation--<cancellationId>`).
-                <tr key={c.id} id={approvalRowDomId(c.id)} tabIndex={-1} className="scroll-mt-24">
-                  <td className="px-4 py-2.5">
-                    {decidesCancellation(c.id) && <BulkRowCheckbox id={c.id} type="leaveCancellation" />}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <EmployeeCode code={c.employeeCode} />
-                  </td>
-                  {/* 33bf1a2d (r80 follow-up): the leave-CANCELLATION queue was left on the pre-r77 look —
-                      a bare bold name and plain type text — while the leave-request table directly above it
-                      had been restyled. Both queues now render the SAME shared cells, so the two tables on
-                      this one screen match and can no longer drift apart. */}
-                  <td className="px-4 py-2.5">
-                    <LeaveEmployeeCell
-                      name={c.employee}
-                      href={c.outsideCompany ? undefined : `/personnel/${c.employmentId}`}
-                      linkTitle={t('viewHistory')}
-                      company={c.outsideCompany}
-                    />
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {/* A cancellation row carries no parent_group_id, so no Emergency Leave (0106) tag —
-                        the chip + icon are the same palette (styleFor) as every other leave surface. */}
-                    <LeaveTypeCell typeCode={c.typeCode} typeName={c.leaveType}>
-                      {/* r301 (83511d3b) — the leave's state while the cancellation waits, and the LEVEL it is
-                          waiting at in the copy of the original request's approval chain (stepCount 0 ⇒ a
-                          single-level chain, which has no level to show). */}
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800 dark:bg-orange-500/10 dark:text-orange-400">
-                          {tLeave('pendingCancellationStatus')}
-                        </span>
-                        {c.stepCount > 0 && (
-                          <span>
-                            {c.openLevel ? t('askedTogether', c.openLevel) : <>{stageLabel(c.currentStepKind)} ·{' '}
-                            {t('stepOfN', { n: (c.currentStepIndex ?? 0) + 1, total: c.stepCount })}</>}
-                          </span>
-                        )}
-                      </div>
-                    </LeaveTypeCell>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                    {c.originalStart} → {c.originalEnd}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {c.cancelDates.map((d) => (
-                        <span
-                          key={d}
-                          className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
-                        >
-                          {d}
-                        </span>
-                      ))}
-                    </div>
-                    {c.reason && <div className="mt-1 text-xs text-muted-foreground">{c.reason}</div>}
-                  </td>
-                  <td className="px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
-                    {c.remainingDates.length > 0 ? c.remainingDates.join(', ') : '—'}
-                  </td>
-                  {/* The SHARED days cell. A cancellation has no duration type / hourly window of its own
-                      (it gives back whole dates off an approved request), so it renders the day count and
-                      nothing else — the same as every other Days column on this screen. */}
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    <LeaveDaysCell days={c.requestedDays} />
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {/* The same rule as the leave table above: buttons for the person whose turn it is, the step's
-                        name for everyone else. The service (decideLeaveCancellation) stays the authority. */}
-                    {!decidesCancellation(c.id) ? (
-                      <span className="flex justify-end text-xs text-muted-foreground">{waitingLabel(c)}</span>
-                    ) : (
-                      <DecideButtons action={decideLeaveCancellationAction} id={c.id} labels={decideLabels} nav={nav} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
+        <LeaveCancellationsTable
+          rows={sortedCancellations}
+          texts={leaveTexts}
+          selectable={(c) => decidesCancellation(c.id)}
+          // The same rule as the leave table above: buttons for the person whose turn it is, the step's name for everyone
+          // else. The service (decideLeaveCancellation) stays the authority.
+          action={(c) => !decidesCancellation(c.id) ? (
+            <span className="flex justify-end text-xs text-muted-foreground">{leaveTexts.waitingLabel(c)}</span>
+          ) : (
+            <DecideButtons action={decideLeaveCancellationAction} id={c.id} labels={decideLabels} nav={nav} />
+          )}
+        />
       </Card>
       )}
 

@@ -48,14 +48,32 @@ function sourceFiles(): string[] {
 
 const CELLS = 'components/leave/leave-request-cells.tsx';
 const APPROVALS = 'app/approvals/page.tsx';
+/** 8c6b510b: the two leave tables, which Approvals and Leave › HR › Approve on Behalf both draw. */
+const TABLES = 'app/approvals/leave-tables.tsx';
 const MY_LEAVE = 'app/leave/page.tsx';
 const cells = read(CELLS);
 const approvals = read(APPROVALS);
+const tables = read(TABLES);
 const myLeave = read(MY_LEAVE);
 
-/** The Approval Items leave section only — from its Card marker to the leave-CANCELLATION section that
- *  follows it, so a `<th>` in a neighbouring queue can never satisfy (or break) a column assertion. */
+/** The leave request table only, so a `<th>` in a neighbouring table can never satisfy (or break) a column assertion. */
 function approvalsLeaveSection(): string {
+  const from = tables.indexOf('export function LeaveRequestsTable(');
+  const to = tables.indexOf('export function LeaveCancellationsTable(');
+  expect(from, 'the leave request table').toBeGreaterThan(-1);
+  expect(to, 'the leave cancellation table follows it').toBeGreaterThan(from);
+  return tables.slice(from, to);
+}
+/** The leave cancellation table only: it is the last thing in the file. */
+function approvalsCancellationSection(): string {
+  const from = tables.indexOf('export function LeaveCancellationsTable(');
+  expect(from, 'the leave cancellation table').toBeGreaterThan(-1);
+  return tables.slice(from);
+}
+
+/** What Approvals itself says about its leave section — from its Card marker to the leave-CANCELLATION section that
+ *  follows it. */
+function pageLeaveSection(): string {
   const from = approvals.indexOf('data-tour="approvals-leave"');
   const to = approvals.indexOf('APPROVAL_SECTION_ID.leaveCancellation');
   expect(from, 'approvals leave section start marker').toBeGreaterThan(-1);
@@ -63,16 +81,15 @@ function approvalsLeaveSection(): string {
   return approvals.slice(from, to);
 }
 
-/** The Approval Items leave-CANCELLATION section only — from its Card marker to the START OF WHATEVER
- *  SECTION FOLLOWS IT. r80 brought this queue onto the same shared cells; before that it was still
- *  rendering the pre-r77 bare name + plain type text directly beneath the restyled request table.
+/** What Approvals itself says about its leave-CANCELLATION section — from its Card marker to the START OF WHATEVER
+ *  SECTION FOLLOWS IT.
  *
  *  5ff7daff: the end marker used to be the literal `t('claims')`, which quietly assumed the claims section
  *  came next. When the replacement-leave queue was inserted between them this slice swallowed it whole and
  *  the column guard below failed with SIX extra headings — a red test reporting a defect that did not
  *  exist, in a table nothing had touched. Ending at the next `<SectionHeader` instead asks the real
  *  question ("where does this section stop?") and survives the next insertion too. */
-function approvalsCancellationSection(): string {
+function pageCancellationSection(): string {
   const from = approvals.indexOf('APPROVAL_SECTION_ID.leaveCancellation');
   expect(from, 'approvals leave-cancellation section start marker').toBeGreaterThan(-1);
   const ownHeader = approvals.indexOf('<SectionHeader', from);
@@ -102,11 +119,13 @@ describe('33bf1a2d — the leave-request cells are SHARED, not copied', () => {
     // that the next surface to list leave requests reuses them instead of hand-writing a third copy.
     // The reporter has said they will redesign Employee Leave Record separately — that is exactly the
     // surface most likely to grow a table, and it must consume these.
-    expect(approvals, `${APPROVALS} must import the shared cells`).toMatch(
+    expect(approvals, `${APPROVALS} draws the shared tables`).toMatch(/<LeaveRequestsTable\b[\s\S]*<LeaveCancellationsTable\b/);
+    expect(approvals, `${APPROVALS} must not hand-write a leave cell of its own`).not.toMatch(/<Leave(Employee|Type|Days|Attachment)Cell/);
+    expect(tables, `${TABLES} must import the shared cells`).toMatch(
       /from '@\/components\/leave\/leave-request-cells'/,
     );
     for (const name of ['LeaveEmployeeCell', 'LeaveTypeCell', 'LeaveDaysCell']) {
-      expect(approvals, `${APPROVALS} must render <${name}>`).toContain(`<${name}`);
+      expect(tables, `${TABLES} must render <${name}>`).toContain(`<${name}`);
     }
     // The extracted module survives with all four cells exported, ready for that second consumer.
     for (const name of ['LeaveEmployeeCell', 'LeaveTypeCell', 'LeaveDaysCell', 'LeaveAttachmentCell']) {
@@ -123,6 +142,7 @@ describe('33bf1a2d — the leave-request cells are SHARED, not copied', () => {
     // inline cell markup either.
     for (const [file, src] of [
       [APPROVALS, approvals],
+      [TABLES, tables],
       [MY_LEAVE, myLeave],
     ] as const) {
       expect(src, `${file} must not rebuild the leave-type chip inline — use <LeaveTypeCell>`).not.toContain(
@@ -190,7 +210,8 @@ describe('33bf1a2d — the Attachment column costs no extra query', () => {
   });
 
   it('the approvals page reads it off the row it already has (no per-row fetch)', () => {
-    expect(approvals).toContain('r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null');
+    expect(tables).toContain('r.hasDocument ? `/me/leave/attachment/${r.id}?inline=1` : null');
+    expect(tables, 'the tables read nothing themselves').not.toMatch(/from '@\/(core|db)\//);
     // An N+1 would look like a per-row loader. UPDATED BY ADR-0181 1.4: the one eager per-row await this page
     // had (the ADR-0068 date breakdown) became one set read, so no per-row async map remains, and none may be
     // added for the attachment column.
@@ -210,8 +231,8 @@ describe('33bf1a2d — the Attachment column costs no extra query', () => {
     // Two unrelated features. The column must resolve against leave_request_attachment via the leave
     // attachment route — never the feedback board's own attachment table/route.
     expect(cells).toContain('leave_request_attachment');
-    expect(approvals).toContain('/me/leave/attachment/');
-    expect(approvals).not.toMatch(/feedback[-/]attachment/i);
+    expect(tables).toContain('/me/leave/attachment/');
+    for (const src of [approvals, tables]) expect(src).not.toMatch(/feedback[-/]attachment/i);
     expect(cells).not.toMatch(/feedbackAttachment|feedback_attachment/i);
   });
 });
@@ -315,7 +336,7 @@ describe('33bf1a2d r80 — the leave CANCELLATION queue uses the SAME cells', ()
   });
 
   it('the cancellation decide path is byte-identical (presentation only)', () => {
-    expect(section).toContain('action={decideLeaveCancellationAction}');
+    expect(pageCancellationSection()).toContain('<DecideButtons action={decideLeaveCancellationAction} id={c.id} labels={decideLabels} nav={nav} />');
     expect(section).toContain('<BulkRowCheckbox id={c.id} type="leaveCancellation" />');
     // The self-approval ban is upstream of the table and stays there.
     // UPDATED BY 10420: the rows of an outside approver are added after it; the database never returns the caller's own.
@@ -355,9 +376,9 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
   });
 
   it('a MULTI-DATE request still routes to the per-date modal, chosen the same way', () => {
-    const section = approvalsLeaveSection();
-    expect(section).toContain('(breakdowns.get(r.id)?.length ?? 0) > 0');
-    expect(section).toContain('<LeaveDateBreakdown');
+    expect(pageLeaveSection()).toContain('<LeaveRequestDecision row={r} dates={breakdowns.get(r.id)}');
+    const choice = tables.slice(tables.indexOf('export function LeaveRequestDecision('), tables.indexOf('export function LeaveRequestsTable('));
+    expect(choice).toMatch(/return \(dates\?\.length \?\? 0\) > 0 \? \([\s\S]*<LeaveDateBreakdown[\s\S]*\) : \([\s\S]*<LeaveDecideControls/);
     expect(read('app/approvals/leave-date-breakdown.tsx')).toContain('decideLeaveDatesAction');
   });
 
@@ -365,11 +386,11 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
     // Replaced on purpose (named leave approvers, 22 December 2026). The page used to hide the buttons for every step
     // that was not a Direct Superior's, so a named person or a head who could see the request had no way to decide it
     // on the web, while the phone let them. Behaviour: test/approvals-page-decide-controls.test.ts.
-    const leave = approvalsLeaveSection(), cancellation = approvalsCancellationSection();
+    const leave = pageLeaveSection(), cancellation = pageCancellationSection();
     expect(leave, 'the viewer\'s own request stays non-actionable').toContain('mine(r.personId)');
     expect(leave).toContain('!decidesLeave(r.id) ? (');
     expect(cancellation).toContain('!decidesCancellation(c.id) ? (');
-    for (const section of [leave, cancellation]) expect(section, 'no step kind decides who may act').not.toMatch(/StepKind\s*(!==|===)|STEP_KINDS/);
+    for (const section of [leave, cancellation, tables]) expect(section, 'no step kind decides who may act').not.toMatch(/StepKind\s*(!==|===)|STEP_KINDS/);
     // Bulk selection offers exactly the rows that show the single control.
     expect(approvals).toContain('!mine(r.personId) && decidesLeave(r.id) && (breakdowns.get(r.id)?.length ?? 0) === 0;');
     expect(approvals).toContain('sortedCancellations.filter((c) => decidesCancellation(c.id)).map(');
@@ -377,8 +398,7 @@ describe('33bf1a2d — approval behaviour is unchanged (presentation only)', () 
   });
 
   it('pages Claims detail separately from queue-wide bulk selection and keeps Leave unpaged', () => {
-    expect(approvalsLeaveSection()).not.toContain('<Pager');
-    expect(approvalsCancellationSection()).not.toContain('<Pager');
+    for (const section of [pageLeaveSection(), pageCancellationSection(), tables]) expect(section).not.toContain('<Pager');
     const claimsFrom=approvals.indexOf("{visible('claims')"),claimsTo=approvals.indexOf("{visible('corrections')",claimsFrom);
     expect(claimsFrom,'Claims detail has its own render boundary').toBeGreaterThan(-1);
     expect(claimsTo,'Attendance follows the bounded Claims detail section').toBeGreaterThan(claimsFrom);
@@ -417,7 +437,7 @@ describe('d6429eb4 — the multi-day action reads "Review dates"', () => {
     // Renaming the key would blank the label at runtime on any surface still asking for it; tsc cannot see
     // a missing translation key.
     expect(read('app/approvals/leave-date-breakdown.tsx')).toContain('labels.viewDateBreakdown');
-    expect(approvals).toContain("viewDateBreakdown: t('viewDateBreakdown')");
+    expect(tables).toContain("viewDateBreakdown: t('viewDateBreakdown')");
   });
 
   it('every locale carries the key, non-empty, with no trace of the old wording', () => {
@@ -441,9 +461,9 @@ describe('d6429eb4 — the multi-day action reads "Review dates"', () => {
     // app/ + components/ for the key and check the only RENDERER is the per-date modal.
     const renderers = sourceFiles().filter((f) => read(f).includes('labels.viewDateBreakdown'));
     expect(renderers).toEqual(['app/approvals/leave-date-breakdown.tsx']);
-    // The only place the key is resolved from the catalog is the approvals page's label set.
+    // The only place the key is resolved from the catalog is the label set of the shared tables.
     const resolvers = sourceFiles().filter((f) => read(f).includes("t('viewDateBreakdown')"));
-    expect(resolvers).toEqual([APPROVALS]);
+    expect(resolvers).toEqual([TABLES]);
   });
 });
 
@@ -461,7 +481,7 @@ describe('d6429eb4 r80 — the confirm button inside the Review dates pop-out re
     // Renaming submitDecisions → submit would blank the button at runtime; tsc cannot see a missing
     // translation key, and a blank <Button> still submits, so the modal would look broken but work.
     expect(read('app/approvals/leave-date-breakdown.tsx')).toContain('labels.submitDecisions');
-    expect(approvals).toContain("submitDecisions: t('submitDecisions')");
+    expect(tables).toContain("submitDecisions: t('submitDecisions')");
   });
 
   it('every locale is shortened too, with no trace of the old wording', () => {
