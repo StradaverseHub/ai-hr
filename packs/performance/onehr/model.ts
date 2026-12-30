@@ -43,7 +43,8 @@ export const competencySchema = z.object({ ...statementSchema.shape, selfRemark:
 export type Competency = z.infer<typeof competencySchema>;
 export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
-  version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly']),
+  version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly']), kpiOneWay:z.boolean().optional(),
+ half:z.union([z.literal(0),z.literal(1),z.literal(2)]).nullable().optional(),
   modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
   aBands:z.tuple([finite,finite,finite,finite,finite]),
