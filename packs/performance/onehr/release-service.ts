@@ -381,7 +381,7 @@ type LedRaw = { review_id: string; tabs: string[]; full_name: string; employee_c
 export async function listOnehrLedPeople(ctx: SessionContext, raw: z.input<typeof ledSchema> = {}) {
   const p = ledSchema.parse(raw);
   return withPerformanceTenant(ctx, async (tx) => {
-    const cycles = (await tx.execute<{ cycle_id: string; name: string; period_end: string | Date; status: string; people: number }>(sql`select * from app.onehr_led_cycles()`))
+    const cycles = (await tx.execute<{ cycle_id: string; name: string; period_end: string | Date; status: string; people: number }>(sql`select * from app.onehr_led_cycles() where people > 0`))
       .map((c) => ({ id: c.cycle_id, name: c.name, periodEnd: c.period_end instanceof Date ? c.period_end.toISOString().slice(0, 10) : String(c.period_end).slice(0, 10), status: c.status, people: c.people }));
     const cycle = cycles.find((c) => c.id === p.cycleId) ?? cycles[0] ?? null;
     if (!cycle) return { cycles, cycle: null, tabs: [], tab: null, state: 'before' as const, atOnce: false, nFull: 0, nRes: 0, midYear: false, filter: null, people: [] };
@@ -421,7 +421,7 @@ export async function getOnehrLedPerson(ctx: SessionContext, reviewId: string) {
 /** Does the viewer lead anyone in a OneHR cycle? (The /performance link and entry.) */
 export async function hasLedPeople(ctx: SessionContext): Promise<boolean> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return false;
-  return withPerformanceTenant(ctx, async (tx) => ((await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_led_cycles()`))[0]?.n ?? 0) > 0);
+  return withPerformanceTenant(ctx, async (tx) => ((await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_led_cycles() where people > 0`))[0]?.n ?? 0) > 0);
 }
 
 /** How many of the caller's own people have any result out, to their leaders and to themselves: counts only,
