@@ -342,9 +342,9 @@ describe('4. the pictures', () => {
     await shot(`2-two-approver-sources-${SCREENS[size].width}-en`, levels(), { list });
   }, 60_000);
 
-  it.each(SIZES)('sketch 3, a workflow saved with HR: %s', async (size) => {
-    await form(size, { id: ID, name: 'Retail Approval', reach: { allCompanies: true }, levels: ['direct_manager', HR_LEVEL] });
+  it.each([['desktop', 'light'], ['phone', 'light'], ['desktop', 'dark'], ['phone', 'dark']] as const)('sketch 3, a workflow saved with HR: %s, %s', async (size, theme) => {
+    await form(size, { dark: theme === 'dark', id: ID, name: 'Retail Approval', reach: { allCompanies: true }, levels: ['direct_manager', HR_LEVEL] });
     expect(screen.getByText('Any HR administrator.')).toBeVisible();
-    await shot(`3-workflow-saved-with-hr-${SCREENS[size].width}-en`, levels());
+    await shot(`3-workflow-saved-with-hr-${SCREENS[size].width}-en${theme === 'dark' ? '-dark' : ''}`, levels());
   }, 60_000);
 });
