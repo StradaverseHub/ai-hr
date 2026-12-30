@@ -36,6 +36,7 @@ import zh from '../messages/zh.json';
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
+import { brokenWords } from './helpers/broken-words';
 import { tableRow } from './helpers/entitlement-coverage-screens';
 import { ALL_STAFF, CHOSEN, JG1, LEAVE_TYPE, OVERLAP_TODAY, overlapServer, type OverlapAsk } from './helpers/entitlement-overlap-screens';
 
@@ -152,22 +153,6 @@ const tooWide = () => {
     .filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > box.right + 0.5 || e.getBoundingClientRect().left < box.left - 0.5))
     .map((e) => e.outerHTML.slice(0, 120))
     .concat(box.right > window.innerWidth + 0.5 || box.left < -0.5 ? ['the panel itself'] : []);
-};
-/** Words that stand on more than one line. */
-const brokenWords = (el: Element) => {
-  const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const out: string[] = [];
-  while (text.nextNode()) {
-    const node = text.currentNode as Text;
-    if (node.parentElement!.closest('.sr-only')) continue;
-    for (const word of node.data.matchAll(/\S+/g)) {
-      const range = document.createRange();
-      range.setStart(node, word.index);
-      range.setEnd(node, word.index + word[0].length);
-      if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) out.push(word[0]);
-    }
-  }
-  return out;
 };
 
 describe('the panel holds still', () => {

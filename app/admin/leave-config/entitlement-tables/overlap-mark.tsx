@@ -5,6 +5,7 @@
  */
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { tableDateCls } from '@/components/ui';
 import { badgeVariants } from '@/components/ui/badge';
 import { formatDmy } from '@/lib/date-display';
 import { cn } from '@/lib/utils';
@@ -19,7 +20,9 @@ export function OverlapMark({ employees, table, href, from = null, invite = fals
   invite?: boolean;
 }) {
   const t = useTranslations('admin.entitlementSelection.overlap');
-  const label = from ? t('markFrom', { count: employees, date: formatDmy(from) }) : t('mark', { count: employees });
+  const day = from ? formatDmy(from) : null;
+  const label = day ? t('markFrom', { count: employees, date: day }) : t('mark', { count: employees });
+  const [before, after] = day ? label.split(day) : [label, ''];
   return (
     <a
       href={href}
@@ -30,7 +33,10 @@ export function OverlapMark({ employees, table, href, from = null, invite = fals
       {/* The sign stands in the line, so a long word has the whole width of a narrow column. */}
       <span data-ui-badge className={cn(badgeVariants({ variant: 'warning' }), 'inline-block! rounded-md! px-1.5 leading-4 whitespace-normal! normal-case')}>
         <TriangleAlert className="mr-1 inline size-3.5 align-text-bottom" aria-hidden />
-        {label}
+        {before}
+        {/* A date breaks after its hyphens unless it is told not to. */}
+        {day ? <span className={tableDateCls}>{day}</span> : null}
+        {after}
       </span>
       {invite ? <span className="mt-1 block text-xs text-primary underline underline-offset-4 group-hover/overlap:no-underline">{t('view')}</span> : null}
     </a>
