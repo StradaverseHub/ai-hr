@@ -32533,6 +32533,12 @@
       "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
+    "takingPart": {
+      "title": "Who takes part",
+      "count": "{taking} of {people} people",
+      "changed": "{added} added, {removed} taken out",
+      "link": "Participants"
+    },
     "partDates": {
       "opens": "Opens",
       "closes": "Closes",
