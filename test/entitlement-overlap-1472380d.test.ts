@@ -311,6 +311,13 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
       const figure = summary.perTable.find((t) => t.lineageId === lineageId);
       if (figure) expect(figure.employees, name).toBe([...after.values()].filter((r) => r.table === name).length);
     }
+    /** Executives of today who keep the clerks' table for now. */
+    const keepingClerk = new Set(
+      Array.from(
+        await owner.db.execute<{ id: string }>(sql`select employment_id as id from employment_leave_benefit_date where tenant_id = ${b.tenantId}::uuid and ended_at is null
+          and grade_id = ${details.executive}::uuid and kept_grade_id = ${details.clerk}::uuid and benefit_on > ${today}::date`),
+      ).map((r) => r.id),
+    );
     for (const f of move.from) {
       const listed: string[] = [];
       for (let cursor: { name: string; id: string } | null = null; ; ) {
@@ -319,10 +326,15 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
         if (!page.more) break;
         cursor = { name: page.rows.at(-1)!.name, id: page.rows.at(-1)!.employmentId };
       }
-      // The list goes by the Job Grade of today. Somebody who keeps an earlier Job Grade's table was not in this one, so was not taken out.
-      const takenOut = [...moved].filter((id) => before.get(id)!.matches.some((m) => ruleOf.get(m)!.name === f.name));
-      expect(takenOut, f.name).toHaveLength(f.leaving);
+      const takenOut = events.find((e) => e.payload.fromTemplateLineageId === f.lineageId)!.payload.employmentIds;
       expect(listed.filter((id) => takenOut.includes(id)), `View list of ${f.name}`).toEqual([]);
+      // View list goes by the Job Grade of today, the label, the panel and Employee Coverage by the one kept until the Leave Benefit
+      // Date. So a table chosen by Job Grade still lists the ones who keep another grade's table: it did not hold them, and they were
+      // taken out of the tables that did.
+      const byGrade = c.tables().find((t) => t.name === f.name)!.rules!.some((r) => 'gradeIds' in r.criteria);
+      const stillListed = listed.filter((id) => moved.has(id));
+      expect(stillListed.sort(), `still on the list of ${f.name}`).toEqual(byGrade ? [...moved].filter((id) => keepingClerk.has(id)).sort() : []);
+      if (name === 'three tables at once' && f.name === 'Executives') expect(stillListed.length, 'non-vacuous').toBeGreaterThan(0);
       expect(f.before - f.after).toBe(f.leaving);
     }
   }, 300_000);
