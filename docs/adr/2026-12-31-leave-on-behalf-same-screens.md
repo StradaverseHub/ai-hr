@@ -45,11 +45,14 @@ Request on Behalf had a line of text and the apply form. HR saw neither the bala
     security would answer 0 for every balance, so nothing is read for such a caller and the page says that the balances are not
     visible to them. Who may apply for whom does not change.
 12. **What HR hides from the employee is hidden on the cards** (D5), because they are the employee's own cards. The form still
-    tells HR the balance of the chosen type, as it did.
+    tells HR the balance of the chosen type, as it did. Nothing is hidden today: bcf3c0ce took HR's control away.
 13. **HR's exceptions when applying for others stay** (D4): the submission is `requestLeave`, as before.
 14. **Too little notice is said and decided as on the employee's own form.** Where a leave type
     [submits short notice as Emergency Leave](2026-12-30-short-notice-is-emergency-leave.md), the form on behalf shows "Will be
     submitted as", its figures, approvers and button in the same words, and the server decides when it saves.
+
+15. **The form holds still while it is sent.** "Submitting…" is wider than "Submit request" and pushed Cancel aside. On behalf the
+    button has the room of both from the start (`steady`, `components/leave/submitted-as.tsx`); the employee's own form is unchanged.
 
 ## Read cost
 
@@ -75,8 +78,9 @@ number does not grow with applications, credits or employees.
 ## Known limits
 
 - Each leave type with days costs four statements more, on both pages alike and in the same transaction:
-  `leaveEntitlementBreakdowns` (`core/read.ts`) reads the ledger and the applications for one type at a time. It did so before this
-  change.
+  `leaveEntitlementBreakdowns` (`core/read.ts`) reads the ledger and the applications for one type at a time. The employee's own
+  page did so before this change. Request on Behalf did not: it showed no balances, and cost the same for any number of leave
+  types. The repair is separate work for both pages, through the inputs of `core/own-leave-inputs.ts`.
 - The queue shows the newest 200 of each kind and says how many there are.
 - The approver a cancellation was decided for is named only to a reader who may open that person's record. For applications,
   `app.leave_request_approver_names` (10840) also names an approver who works only in another company; for the levels of a
