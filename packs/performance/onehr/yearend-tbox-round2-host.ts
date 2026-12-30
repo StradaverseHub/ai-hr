@@ -1,13 +1,15 @@
 /**
  * Hands the Round 2 database store to the Round 2 services. Super admin only. What is not ported is refused here:
- * the PAT writer, the dates (late windows), the BG CEO email and the unit lock core.
+ * the PAT writer, late windows, the BG CEO email and the unit lock core. Dates come from the one part-dates reader.
  */
 import { sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { loadAccess } from './access-store';
 import { properName } from './source-guards';
-import { NO_DATES, NO_LOCK } from './yearend-calib-host';
+import { NO_LOCK } from './yearend-calib-host';
+import { NO_DATES, yearendPartDates, type YearendPartDates } from './yearend-part-dates';
+import type { WindowCell } from './model';
 import { dbRound2Store } from './yearend-tbox-round2-db-store';
 import { isSuper } from './yearend-tbox-enforce-model';
 import { ValueError } from './yearend-tbox-round2-model';
@@ -22,13 +24,18 @@ const NO_EMAIL = "The BG CEO email isn't available here yet.";
 
 const refuse = (message: string) => async (): Promise<never> => { throw new ValueError(message); };
 
-const hooks = (cycleId: number): Round2WriteHooks => ({
+const hooks = (cycleId: number, dates: YearendPartDates): Round2WriteHooks => ({
   activeCycle: () => ({ id: cycleId }),
   patSave: async () => [null, NO_PAT],
   tbRows: refuse(NO_LOCK),
   notify: refuse(NO_EMAIL),
   writeSkips: refuse(NO_EMAIL),
-  windowState: refuse(NO_DATES),
+  // The cycle's own dates: no reader, no answer, so the save is refused rather than guessed.
+  windowState: async (cell) => {
+    const w = await dates.window(cell as WindowCell);
+    if (!w || w.state === 'not_dated') throw new ValueError(NO_DATES);
+    return w.state;
+  },
   lateHeldRows: refuse(NO_DATES),
   lateCheck: refuse(NO_DATES),
   lateInsert: refuse(NO_DATES),
@@ -51,9 +58,11 @@ export async function withRound2Deps<T>(fn: (deps: Round2WriteDeps, me: R2Actor)
     const tenantId = s.tenantId;
     const access = await loadAccess(tx, s);
     if (!access.isSuper) return null;
-    const [cycle] = await rows(tx, sql`SELECT id FROM onehr_ye_cycle WHERE tenant_id = ${tenantId} AND is_active = 1 ORDER BY id LIMIT 1`);
+    const [cycle] = await rows(tx, sql`SELECT id, year, half FROM onehr_ye_cycle WHERE tenant_id = ${tenantId} AND is_active = 1 ORDER BY id LIMIT 1`);
     if (!cycle) return null;
     const cycleId = Number(cycle.id);
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    const dates = yearendPartDates(tx, s, { year: num(cycle.year), half: num(cycle.half) }, null);
     const people = await rows(tx, sql`SELECT id, employee_id, business_group, company, left_at FROM onehr_ye_person WHERE tenant_id = ${tenantId}`);
     const sessions = await rows(tx, sql`SELECT axis, cycle_id, scope_key, locked_at FROM onehr_ye_calib_session
       WHERE tenant_id = ${tenantId} AND tier = 'bgceo' AND cycle_id = ${cycleId}`);
@@ -90,6 +99,6 @@ export async function withRound2Deps<T>(fn: (deps: Round2WriteDeps, me: R2Actor)
       } : null),
       superRemark: () => null,
     };
-    return fn({ store: dbRound2Store(tx, tenantId), env, hooks: hooks(cycleId) }, me);
+    return fn({ store: dbRound2Store(tx, tenantId), env, hooks: hooks(cycleId, dates) }, me);
   });
 }

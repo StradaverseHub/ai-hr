@@ -1,7 +1,7 @@
 /**
  * The host of the Department Review and calibration table screens: fills DeptDeps and TableDeps for the
- * signed-in viewer. Strict where a reader is not ported yet: no dates means no change, no late pass,
- * no lock without the lock gate. Anyone without the seat gets null (the page shows not found).
+ * signed-in viewer. Dates come from the one part-dates reader (yearend-part-dates). Strict where a reader has no answer:
+ * no change, no late pass, no lock without the lock gate. Anyone without the seat gets null (the page shows not found).
  */
 import { sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
@@ -23,6 +23,8 @@ import { bgView } from './yearend-calib-bg-view';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
 import { round2Refusal } from './yearend-tbox-round2-gate';
+import { yearendPartDates } from './yearend-part-dates';
+import type { WindowCell } from './model';
 import type { DeptDeps } from './yearend-dept-review-service';
 import type { TableDeps } from './yearend-calib-table-service';
 import type { GroupChiefDeps } from './yearend-calib-group-chief';
@@ -30,13 +32,12 @@ import type { GroupChiefDeps } from './yearend-calib-group-chief';
 type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
 type Row = Record<string, any>;
 
-export const NO_DATES = "This part can't be changed yet: its dates aren't set up here.";
 export const NO_LOCK = "Locking isn't available here yet.";
 export const RELEASED = "Results are already released, so this can't be changed here.";
 export const UNIT_LOCKED = "This person's unit is already locked on the Talent Box, so their band can't be changed.";
 export const BAD_TEXT = "That remark can't be saved. Please reword it.";
 
-/** Readers not ported yet, passed in as they arrive. */
+/** What a caller may put in the place of the host's own readers. */
 export interface CalibWiring {
   windowClosed?: (part: string) => Promise<string | null>;
   latePass?: (part: string) => Promise<boolean>;
@@ -101,7 +102,9 @@ async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSessi
   };
   const live = { names, env, pot360: createPot360(calcTx, tenantId, { env, configCycleId: cycleRef.id }) } as unknown as DeptDeps['live'];
   const textRefusal = (text: string) => (storedTextRefusal(text) ? BAD_TEXT : null);
-  return { tenantId, access, viewerId, users, w, cycle: cycleRef, facts, targets, env, live, textRefusal, calcTx };
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const dates = yearendPartDates(tx as never, s, { year: num(cycle.year), half: num(cycle.half) }, me?.employeeNo ?? null);
+  return { tenantId, access, viewerId, users, w, dates, cycle: cycleRef, facts, targets, env, live, textRefusal, calcTx };
 }
 
 type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
@@ -169,8 +172,8 @@ export function withHodDeps<T>(wiring: CalibWiring, fn: (tx: Tx, deps: DeptDeps)
         module: (k: 'pm' | 'calibration') => partOn(h, k),
         leaderRefusal: (a: 'hod.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
-      windowClosed: (cell: string) => wiring.windowClosed ? wiring.windowClosed(cell) : Promise.resolve(NO_DATES),
-      latePass: (cell: string) => wiring.latePass ? wiring.latePass(cell) : Promise.resolve(false),
+      windowClosed: (cell: string) => wiring.windowClosed ? wiring.windowClosed(cell) : h.dates.refusal(cell as WindowCell),
+      latePass: (cell: string) => wiring.latePass ? wiring.latePass(cell) : h.dates.late(cell as WindowCell),
       textRefusal: h.textRefusal,
     } as unknown as DeptDeps;
     return fn(tx, deps);
@@ -317,7 +320,8 @@ export function withTableDeps<T>(
           }),
         });
       },
-      windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
+      windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis)
+        : h.dates.refusal(pick.seat === 'bg' ? 'tb_bgceo' : axis === 'pm' ? 'pm_buceo' : 'pot_buceo'),
       joinReadOnly: null,
       // Strict: any release for anyone on the table stops a reset.
       releasedRefusal: () => Promise.resolve(
@@ -362,7 +366,9 @@ export function withGroupChiefDeps<T>(
         leaderRefusal: (a, c) => h.access.leaderRefusal(a, c),
       },
       groupId: chosen.id, name: chosen.label, people,
-      windowClosed: (axis) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
+      // The Group Chief works to the BG CEO's dates; the super admin, who may act on any group, is not held to them.
+      windowClosed: (axis) => wiring.windowClosed ? wiring.windowClosed(axis)
+        : h.access.isSuper ? Promise.resolve(null) : h.dates.refusal('tb_bgceo'),
       releasedRefusal: () => Promise.resolve(
         [...h.w.onehr_ye_result_release, ...h.w.onehr_ye_talent_release].some((r) =>
           Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),

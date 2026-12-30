@@ -9,7 +9,7 @@ import { moveTalentBox } from '@/packs/performance/onehr/yearend-talent-box-serv
 export async function moveOnTalentBox(pick: SeatPick, subjectId: number, perf: string, potential: string, remark: string): Promise<string> {
   await requireModule('performance');
   try {
-    // No dates function yet, so the host refuses every move as closed.
+    // The host asks the one part-dates reader.
     const res = await withTableDeps(pick, {}, (tx, deps) => moveTalentBox(tx, deps, Number(subjectId), String(perf), String(potential), String(remark)));
     if (!res) return "You can't do this.";
     return res.ok ? res.message : res.error;
@@ -21,7 +21,6 @@ export async function moveOnTalentBox(pick: SeatPick, subjectId: number, perf: s
 export async function lockOnTalentBox(pick: SeatPick): Promise<string> {
   await requireModule('performance');
   try {
-    // No dates or curve wired yet, so every lock is refused and says which is missing.
     const res = await withTableDeps(pick, {}, async (tx, deps) =>
       lockTalentBox(tx, deps, { step: stepOf(await loadStepState(tx, deps.cycle.id, deps.scopeKey)) }));
     if (!res) return "You can't do this.";
@@ -34,7 +33,6 @@ export async function lockOnTalentBox(pick: SeatPick): Promise<string> {
 export async function saveOnTalentBox(pick: SeatPick, axis: 'pm' | 'pot'): Promise<string> {
   await requireModule('performance');
   try {
-    // No dates or curve wired yet, so every Save is refused and says which is missing.
     const res = await withTableDeps(pick, {}, (tx, deps) => saveStepPart(tx, deps, axis === 'pot' ? 'pot' : 'pm', {}));
     return res ?? "You can't do this.";
   } catch {
