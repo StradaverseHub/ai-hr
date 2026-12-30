@@ -54,8 +54,13 @@ const NOTHING = { page: 0, main: 0, list: 0, beyond: 0 };
 const places = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, scrolled = main.scrollTop + window.scrollY;
   return Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-testid="on-behalf-filter"] :is(input:not([type="hidden"]), select, button, a), [data-testid="on-behalf-review"] :is(textarea, button)')]
-    .filter((el) => !el.closest('[role="dialog"]')).map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute('value') ?? el.getAttribute('name') ?? el.getAttribute('aria-labelledby') ?? el.textContent!, [r.x, r.y + scrolled, r.width, r.height].map(Math.round).join(' ')]; }));
+    .filter((el) => !el.closest('[role="dialog"]')).map((el): [string, number[]] => { const r = el.getBoundingClientRect(); return [el.getAttribute('value') ?? el.getAttribute('name') ?? el.getAttribute('aria-labelledby') ?? el.textContent!, [r.x, r.y + scrolled, r.width, r.height]]; }));
 });
+type Places = Awaited<ReturnType<typeof places>>;
+/** What stands somewhere else than before, with both places. A row can end on half a pixel, and what is added back for the scrolling is
+ *  then rounded either way: a whole pixel counts as moved, less does not. */
+const movedFrom = (before: Places, now: Places) => [...new Set([...Object.keys(before), ...Object.keys(now)])]
+  .filter((name) => !before[name] || !now[name] || now[name].some((n, i) => Math.abs(n - before[name]![i]!) >= 0.75)).map((name) => ({ name, before: before[name] ?? null, now: now[name] ?? null }));
 
 it('fits, holds still, decides and comes back, in every look and language', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -177,7 +182,7 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
     await page.screenshot({ path: join(evidence, `1d8bcf8e-${size}-dates.png`) });
     expect(await page.getByRole('dialog').evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; }), `${size}: the dates are whole on the screen`).toBe(true);
     await page.getByRole('button', { name: 'Done' }).click();
-    checks[`${size} moved by the filter`] = Object.entries(await places(page)).filter(([k, v]) => before[k] !== v);
+    checks[`${size} moved by the filter`] = movedFrom(before, await places(page));
     save();
     expect(checks[`${size} moved by the filter`]).toEqual([]);
     await page.getByLabel('Approver', { exact: true }).fill('Contoh');
@@ -201,7 +206,7 @@ it('fits, holds still, decides and comes back, in every look and language', asyn
 
     // A rejection without a remark is stopped in the browser, on the box itself.
     const still = await places(page), reject = review.getByRole('button', { name: 'Reject On Behalf' }), approve = review.getByRole('button', { name: 'Approve On Behalf' });
-    const moved = async (when: string) => { checks[`${size} moved ${when}`] = Object.entries(await places(page)).filter(([k, v]) => still[k] !== v); save(); expect(checks[`${size} moved ${when}`], `${size}: ${when}`).toEqual([]); };
+    const moved = async (when: string) => { checks[`${size} moved ${when}`] = movedFrom(still, await places(page)); save(); expect(checks[`${size} moved ${when}`], `${size}: ${when}`).toEqual([]); };
     await reject.click();
     expect(await remarks.evaluate((el: HTMLTextAreaElement) => [el === document.activeElement, el.validationMessage])).toEqual([true, 'Type a remark to reject this request.']);
     await moved('by a missing remark');
