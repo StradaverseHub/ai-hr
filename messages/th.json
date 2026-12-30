@@ -59703,5 +59703,100 @@
       "rejected": "ปฏิเสธแล้ว",
       "withdrawn": "ถอนคำขอแล้ว"
     }
+  },
+  "performanceDashboard": {
+    "agent": {
+      "title": "Ask OneHR",
+      "sub": "Finds things and takes you there",
+      "foot": "I find things and take you there. Results stay in their cards.",
+      "hi": "Hi {name}.",
+      "hiPlain": "Hi.",
+      "closes": {
+        "checkIn": "Your AI check-in closes {date}.",
+        "kpiSetting": "Your KPI setting closes {date}."
+      },
+      "open": {
+        "checkIn": "Your AI check-in is open.",
+        "kpiSetting": "Your KPI setting is open."
+      },
+      "nothing": "Nothing in the {cycle} needs you right now."
+    },
+    "next": {
+      "railTitle": "{cycle} · closes {date}",
+      "noSteps": "Nothing for you to do in it",
+      "srTitle": "Your next step: {title}",
+      "here": "You are here",
+      "titles": {
+        "kpiResults": "Enter your KPI results",
+        "kpiSubmit": "Review and submit your KPI check-in",
+        "kpiSetting": "Set your KPIs",
+        "competency": "Rate your competencies",
+        "careerPlan": "Your Career Plan",
+        "feedback360": "360 feedback for {count, plural, one {# colleague} other {# colleagues}}",
+        "kpiRemark": "Write your overall remark"
+      },
+      "lines": {
+        "kpiResults": "{count, plural, one {# KPI} other {# KPIs}}, then your overall remark.",
+        "kpiSubmit": "Save & submit is at the foot of the KPI card.",
+        "competency": "{done} of {total} answered, then one overall remark.",
+        "careerPlan": "Your goals, where you want to go, and how far you'd move.",
+        "feedback360": "Mark each behaviour Demonstrate or Developing, then submit.",
+        "kpiRemark": "It goes to your BU CEO with your results, with a file for any KPI above target."
+      },
+      "start": "Start your AI check-in",
+      "continue": "Continue with AI check-in",
+      "openRow": "Open",
+      "due": "Due {date}",
+      "more": "{count} more",
+      "less": "Show less",
+      "only360Title": "Your 360 feedback is done",
+      "only360Line": "Thank you. Your feedback for your colleagues is in.",
+      "notRequiredTitle": "Not required this round",
+      "notRequiredLine": "You’re not required to take part in this review round, so there’s nothing for you to fill in. If you think something is wrong, please contact Group People for assistance.",
+      "completeTitle": "Your review is complete",
+      "completeLine": "Thank you. It's with your manager now.",
+      "nothingTitle": "Nothing needs you right now",
+      "nothingLine": "Nothing in the {cycle} is waiting on you. If a colleague asks for your 360 feedback, or your team needs you, it shows here.",
+      "checkIns": "Check-ins",
+      "dates": {
+        "until": "Open for you until {date}",
+        "opens": "Opens {date}",
+        "closes": "Closes {date}",
+        "closed": "Closed {date}"
+      },
+      "closedWord": "Closed",
+      "notYetWord": "Not yet",
+      "closedTitle": "Your {part} has closed",
+      "notOpenTitle": "Your {part} isn’t open yet"
+    },
+    "history": {
+      "title": "History",
+      "full": "Full record ›",
+      "foot": "Each year shows its talent status once it's released.",
+      "empty": "Your past years appear here once you have one: each year's talent status once it's released, and its report card.",
+      "notReleased": "Not released yet"
+    },
+    "lead": {
+      "title": "Your next step as a leader",
+      "team": "Your team",
+      "review": "Review with AI",
+      "reviewAria": "Review {name} with AI",
+      "progress": "{done} of {total} done",
+      "more": "{count} more",
+      "waiting": "{count, plural, one {# person waiting} other {# people waiting}}",
+      "openTeam": "Open team review",
+      "notDone": "{count} not done",
+      "toDo": "{count} to do",
+      "toCalibrate": "{count} to calibrate",
+      "toLock": "{count, plural, one {# Talent Box to lock} other {# Talent Boxes to lock}}",
+      "state": {
+        "waiting": "Waiting",
+        "shut": "Not open now",
+        "done": "Nothing pending"
+      },
+      "goDept": "Move on to AI+ Dept Review",
+      "goCalibration": "AI+ Calibration",
+      "goTalentBox": "AI+ Talent Box"
+    }
   }
 }
