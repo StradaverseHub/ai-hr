@@ -209,7 +209,8 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
     if (error) return { text: t('off.failed') };
     if (!overview || !current) return { text: tPanel('panel.off.checking'), quiet: true };
     if (overview.employees === 0) return { text: t('off.none'), quiet: true };
-    if (keep === null) return { text: t('off.noTable'), quiet: true };
+    // The table chosen may have left the overlap since: it is on no card then, and HR chooses again.
+    if (!overview.tables.some((x) => x.lineageId === keep)) return { text: t('off.noTable'), quiet: true };
     if (!move) return { text: t('off.nobody'), quiet: true };
     if (move.refusal) return { text: t(move.refusal.code === 'out_of_scope' ? 'off.scope' : 'off.emptied', { tables: move.refusal.tables.join(', ') }) };
     return null;

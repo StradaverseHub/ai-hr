@@ -218,6 +218,7 @@ export {
   searchEntitlementOverlap,
   takenOutOfSelections,
 } from '../../core/entitlement-overlap';
+export type { TakenOutRow } from '../../core/entitlement-rule-people';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which

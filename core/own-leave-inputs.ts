@@ -21,8 +21,7 @@ import {columnRefSql,decodeJsonColumns,decodeJsonRow,jsonColumnsSql,jsonRowSql,p
 import {sharedSnapshotValue} from '../db/shared-read';
 import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
-import type {TakenOutRow} from './entitlement-rule-people';
-import type {RuleSelect,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
+import type {RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
 import {A2C_RECALC_REASON_PREFIX,AGED_FORFEIT_REASON,POLICY_RECALC_REASON_PREFIX,PROFILE_RECALC_REASON_PREFIX,

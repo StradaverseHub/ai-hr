@@ -596,7 +596,7 @@ export const leavePack: ModulePack = {
     { table: 'entitlement_template', note: 'named, effective-dated service-band day table for one leave type' },
     { table: 'entitlement_eligibility_rule', note: 'who gets which entitlement template (core/org-criteria criteria, effective-dated)' },
     { table: 'entitlement_eligibility_member', note: 'the named employees of one eligibility rule version (16282297, migration 10040)' },
-    { table: 'entitlement_eligibility_exclusion', note: 'the employees HR took out of one eligibility rule version chosen by group (1472380d, migration 11150)' },
+    { table: 'entitlement_eligibility_exclusion', note: 'the employees HR took out of one eligibility rule version (1472380d, migration 11150)' },
     { table: 'leave_reason', note: 'the tenant\'s flat list of leave reasons an application picks from (f03e1456, migration 10190)' },
     { table: 'leave_type_reason', note: 'the leave reasons an administrator ticked for a leave type (df384f3d, migration 10930)' },
     { table: 'leave_type_schedule', note: 'when the entitlement of a leave type is added by itself (dea9ee30, migration 11080)' },

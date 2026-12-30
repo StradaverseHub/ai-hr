@@ -272,8 +272,8 @@ function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionDat
  * inventing a seventh copy of labels that already existed in six locales.
  */
 export function loadEntitlementTablesData(s: SessionContext): Promise<MeasuredEntitlementTablesData>;
-export function loadEntitlementTablesData(s: SessionContext, opts: { selection: false }): Promise<EntitlementTablesData>;
-export async function loadEntitlementTablesData(s: SessionContext, opts?: { selection: false }): Promise<EntitlementTablesData> {
+export function loadEntitlementTablesData(s: SessionContext, opts: { selection: boolean }): Promise<EntitlementTablesData>;
+export async function loadEntitlementTablesData(s: SessionContext, opts?: { selection: boolean }): Promise<EntitlementTablesData> {
   const tOrg = await getTranslations('admin.profileOptions.category');
   const tEmploymentType = await getTranslations('people.wizard.employmentType');
   const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
