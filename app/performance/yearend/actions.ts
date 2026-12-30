@@ -10,7 +10,6 @@ import type { CalibAxis } from '@/packs/performance/onehr/yearend-released-band'
 const NOT_YOURS = "You can't do this.";
 const FAILED = "That change wasn't saved. Refresh the page and try again.";
 const SUPER_REMARK = 'Add a remark saying why you are changing this band.';
-const SUPER_RESET = 'Change bands one at a time, each with a remark.';
 const asAxis = (axis: unknown): CalibAxis => (axis === 'pot' ? 'pot' : 'pm');
 
 export async function saveHodBand(axis: CalibAxis, subjectId: number, band: string, remark: string): Promise<string | null> {
@@ -45,9 +44,7 @@ export async function moveBand(pick: SeatPick, axis: CalibAxis, subjectId: numbe
 }
 
 export async function resetTable(pick: SeatPick, axis: CalibAxis): Promise<string> {
-  return onTable(pick, async (tx, deps) => (deps.access.isSuper
-    ? { ok: false, error: SUPER_RESET }
-    : resetCalibTable(tx, deps, asAxis(axis))));
+  return onTable(pick, (tx, deps) => resetCalibTable(tx, deps, asAxis(axis)));
 }
 
 export async function lockTable(pick: SeatPick, axis: CalibAxis): Promise<string> {

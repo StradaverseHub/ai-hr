@@ -90,6 +90,14 @@ function gate(deps: TableDeps, axis: CalibAxis): string | null {
   return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', cycle);
 }
 
+/** The session scopes these people sit under. Units calibrated together keep each person on their own unit's session, and
+ * the database takes a unit's own people only. A unit with nobody has no part. */
+function unitParts(deps: TableDeps, ids: readonly number[]): { key: string; ids: number[] }[] {
+  if (deps.memberKeys.length < 2) return ids.length ? [{ key: deps.scopeKey, ids: [...ids] }] : [];
+  const company = new Map(deps.people.map((p) => [p.id, p.company]));
+  return deps.memberKeys.map((key) => ({ key, ids: ids.filter((i) => company.get(i) === key) })).filter((p) => p.ids.length);
+}
+
 /** The units of this scope already locked: units calibrated together each keep a session of their own. */
 async function lockedKeys(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<string[]> {
   const s = y.onehrYeCalibSession;
@@ -112,7 +120,8 @@ export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
     : await deps.closedByBg(axis) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly;
   const live = liveSnapshots(await loadLiveRows(deps.calcTx, deps.tenantId, scope.cycleId, ids, deps.live), chairOn(deps.live.env));
   const facts = await deps.facts(deps.calcTx, tx, deps.tenantId, scope.cycleId, ids, live, deps.live);
-  const remarks = await scopeRemarks(tx, scope, ids);
+  const remarks: Awaited<ReturnType<typeof scopeRemarks>> = [];
+  for (const part of unitParts(deps, ids)) remarks.push(...await scopeRemarks(tx, scopeOf(deps, axis, part.key), part.ids));
   const own = new Map(remarks.filter((r) => r.tier === tierOf(deps)).map((r) => [r.subjectId, r]));
   const below = new Map(remarks.filter((r) => r.tier === 'hod').map((r) => [r.subjectId, r]));
 
@@ -158,7 +167,7 @@ export async function moveCalibBand(tx: Tx, deps: TableDeps, axis: CalibAxis, su
   if (axis === 'pm' && !row.canMove && row.reason === NOT_FINAL) return no(NOT_FINAL);
   // Changing Group People's row takes a new remark of this seat's own.
   if (row.setByGroupPeople && band !== row.shown && (!remark || remark === row.remark)) return no(SET_BY_GROUP_PEOPLE);
-  await moveBand(tx, scopeOf(deps, axis), subjectId, band as Band, row.cameIn, remark);
+  await moveBand(tx, scopeOf(deps, axis, unitParts(deps, [subjectId])[0]?.key), subjectId, band as Band, row.cameIn, remark);
   return { ok: true, message: movedWords(person.name, band), table: await loadCalibTable(tx, deps, axis) };
 }
 
@@ -178,7 +187,7 @@ export async function resetCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis):
     const person = deps.people.find((p) => p.id === r.subjectId);
     if (person && !await deps.closedByBg(axis, person)) ids.push(r.subjectId);
   }
-  await resetScope(tx, scopeOf(deps, axis), ids);
+  for (const part of unitParts(deps, ids)) await resetScope(tx, scopeOf(deps, axis, part.key), part.ids);
   return { ok: true, message: RESET_DONE, table: await loadCalibTable(tx, deps, axis) };
 }
 
@@ -201,10 +210,8 @@ export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   if (curve) return no(curve);
   // TALENT BOX CALL SITE: `directLockRefusal` (the Talent Box branch) is asked here, before anything is locked.
   // Units calibrated together lock as one, each with its own people only; a unit with nobody has nothing to lock.
-  for (const key of deps.memberKeys) {
-    if (already.includes(key)) continue;
-    const own = deps.memberKeys.length > 1 ? table.rows.filter((r) => r.company === key) : table.rows;
-    if (own.length) await lockScope(tx, scopeOf(deps, axis, key), own.map((r) => r.subjectId));
+  for (const part of unitParts(deps, table.rows.map((r) => r.subjectId))) {
+    if (!already.includes(part.key)) await lockScope(tx, scopeOf(deps, axis, part.key), part.ids);
   }
   return { ok: true, message: LOCK_DONE, table: await loadCalibTable(tx, deps, axis) };
 }
