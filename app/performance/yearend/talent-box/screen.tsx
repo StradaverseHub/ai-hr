@@ -1,12 +1,12 @@
 'use client';
-/** Binds the move action and the app's confirm box to the Talent Box. */
+/** Binds the move and lock actions and the app's confirm box to the Talent Box. */
 import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import type { SeatPick } from '@/packs/performance/onehr/yearend-calib-host';
 import type { TalentBox } from '@/packs/performance/onehr/yearend-talent-box-service';
 import { YearendTalentBox, type TalentBoxConfirm } from '../../onehr/yearend-talent-box';
-import { moveOnTalentBox } from './actions';
+import { lockOnTalentBox, moveOnTalentBox } from './actions';
 
 export function TalentBoxScreen({ pick, unit, nav, box }: { pick: SeatPick; unit: string; nav: ReactNode; box: TalentBox }) {
   const router = useRouter();
@@ -19,6 +19,11 @@ export function TalentBoxScreen({ pick, unit, nav, box }: { pick: SeatPick; unit
         confirm={(next) => new Promise<boolean>((resolve) => { answer.current = resolve; setAsking(next); })}
         onMove={async (id, perf, pot, remark) => {
           const words = await moveOnTalentBox(pick, id, perf, pot, remark);
+          router.refresh();
+          return words;
+        }}
+        onLock={async () => {
+          const words = await lockOnTalentBox(pick);
           router.refresh();
           return words;
         }} />

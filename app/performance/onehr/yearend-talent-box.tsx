@@ -16,6 +16,7 @@ export interface TalentBoxProps {
   confirm: (box: TalentBoxConfirm) => Promise<boolean>;
   /** Resolves to the words to show; the host passes the new `box` back. */
   onMove: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
+  onLock: () => Promise<string>;
 }
 
 /** Each column's bands; the first names the column's category. */
@@ -67,12 +68,19 @@ function Editor({ person, locked, confirm, onMove, say }: {
   );
 }
 
-export function YearendTalentBox({ unit, nav, box, confirm, onMove }: TalentBoxProps) {
+export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: TalentBoxProps) {
+  const [locking, setLocking] = useState(false);
   const [cell, setCell] = useState<{ column: number; pot: string } | null>(null);
   const [movedOnly, setMovedOnly] = useState(false);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [words, setWords] = useState<string | null>(null);
+  const lock = async () => {
+    if (!(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
+    setLocking(true);
+    setWords(await onLock());
+    setLocking(false);
+  };
   const placed = box.people.filter((p) => p.placed);
   const unplaced = box.people.filter((p) => !p.placed);
   const movedCount = box.people.filter(moved).length;
@@ -165,6 +173,11 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove }: TalentBoxP
           <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(!movedOnly)}>Show moved {movedCount}</button>
         </div>
       ) : null}
+      {box.locked ? null : (
+        <div className="mt-3 flex justify-end">
+          <button type="button" className="primary" disabled={locking || box.closedReason !== null} onClick={() => void lock()}>Lock</button>
+        </div>
+      )}
     </section>
   );
 }
