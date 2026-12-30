@@ -7,7 +7,7 @@
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
  * `f360`: reads 360 results and answers (`f360.read`). `pm_read`, `competency_read`, `people_read`: that module's read tick. `super_admin`: the tenant-wide super admin. */
-export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export';
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export' | 'libraries';
 /** What must be on in the cycle for the file to hold anything. `current`: the cycle is not archived. */
 export type ReportNeed = 'started' | 'current' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle' | 'people';
@@ -53,6 +53,10 @@ export const reportRegistry = {
   'rating-records': { section: 'calibration', name: 'Ratings record', holds: 'Self, line manager and final bands per person, as recorded.', tick: 'cycle_admin', needs: [], file: 'performance-rating-records.xlsx', opens: 'file', address: (c) => `/performance/${c}/records/export` },
   'plan-progress': { section: 'career', name: 'Plan progress', holds: "Each person: where their Career Plan is (not started, drafted, shared, closed) and when it last changed.", tick: 'cycle_admin', needs: ['started', 'idp'], file: 'career-progress.xlsx', opens: 'file', address: progress('career') },
   'career-plans': { section: 'career', name: 'Career Plans', holds: "Every Career Plan of the cycle's plan year in full, drafts included: plans, goals, check-ins and career direction. Never for the employee.", tick: 'idp_export', needs: ['started', 'idp'], file: 'career-plans.xlsx', opens: 'file', address: result('career-plans') },
+  'kpi-library': { section: 'performance', name: 'KPI library', holds: 'Every KPI in the library: definition, scope, unit and method. No targets, rates or weights.', tick: 'libraries', needs: [], file: 'kpi-library.xlsx', opens: 'file', address: result('kpi-library') },
+  'competency-library': { section: 'competency', name: 'Competency library', holds: 'Every job profile with its competencies, current and next level, and every competency with its words.', tick: 'libraries', needs: [], file: 'competency-library.xlsx', opens: 'file', address: result('competency-library') },
+  'career-routes': { section: 'career', name: 'Career routes', holds: 'Every move offered from each active job profile, and the ones pinned or hidden.', tick: 'libraries', needs: [], file: 'career-routes.xlsx', opens: 'file', address: result('career-routes') },
+  'panels': { section: 'feedback', name: '360 panels', holds: 'Who rates whom.', tick: 'f360', needs: ['started', 'tm'], file: '360-panels.xlsx', opens: 'file', address: result('panels') },
   'rater-extremes': { section: 'feedback', name: 'Rater extremes', holds: "Raters whose whole submitted panel is one answer, a row for each person they rated. Names the rater and the person.", tick: 'super_admin', needs: ['started', 'tm'], file: 'rater-extremes.xlsx', opens: 'file', address: result('rater-extremes') },
   'late-passes': { section: 'cycle', name: 'Late passes', holds: "Every late pass of the cycle: who has it, which part, until when, who gave it and why, and whether it's open, used or ended.", tick: 'late_pass', needs: ['started'], file: 'late-passes.xlsx', opens: 'file', address: result('late-passes') },
   'built-by-agent': { section: 'cycle', name: 'Built by the agent', holds: "A report you asked the assistant for, built again from today's data when you open it.", tick: 'cycle_admin', needs: [], file: 'performance-report.xlsx', opens: 'page', address: (c) => `/performance/${c}/reports` },
@@ -61,6 +65,7 @@ export const reportRegistry = {
   'gap-no-hod': { section: 'people', name: 'People with no HOD', holds: "Everyone still here with no HOD who is.", tick: 'people_read', needs: [], file: 'no-hod.xlsx', opens: 'file', address: gap('no-hod') },
   'gap-no-confirmation-date': { section: 'people', name: 'People with no confirmation date', holds: "Everyone still here with no confirmation date.", tick: 'people_read', needs: [], file: 'no-confirmation-date.xlsx', opens: 'file', address: gap('no-confirmation-date') },
   'gap-missing-details': { section: 'people', name: 'People with missing profile details', holds: "Everyone still here with a gap in their profile, and what it is.", tick: 'people_read', needs: [], file: 'missing-profile-details.xlsx', opens: 'file', address: gap('missing-details') },
+  'users': { section: 'people', name: 'Users', holds: 'The roster as it stands today, one row a person: who leads them, their record, their user role and what they lead.', tick: 'people_read', needs: [], file: 'users.xlsx', opens: 'file', address: result('users') },
 } as const satisfies Record<string, ReportRow>;
 
 export type ReportKey = keyof typeof reportRegistry;
