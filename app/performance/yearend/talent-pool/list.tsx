@@ -1,0 +1,66 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { inputCls } from '@/components/ui';
+import { NoSearchResults } from '@/components/ui/no-search-results';
+import {
+  NO_FILTERS, TALENT_POOL_FILTERS_FROM, TALENT_POOL_STATUSES, talentPoolChoices, talentPoolCount, talentPoolRows,
+  type TalentPoolFilters, type TalentPoolList,
+} from '@/packs/performance/onehr/talent-pool-model';
+
+const WORD = { 'Super Star': 'superStar', Star: 'star' } as const;
+const ANY = { unit: 'anyUnit', department: 'anyDepartment', grade: 'anyGrade' } as const;
+
+export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
+  const t = useTranslations('onehr.talentPool');
+  const [f, setF] = useState<TalentPoolFilters>(NO_FILTERS);
+  const { people } = pool;
+  const rows = useMemo(() => talentPoolRows(people, f), [people, f]);
+  if (pool.year === null || !people.length) {
+    return <div className="rounded-md border border-border p-5 text-sm">
+      <p className="font-medium">{pool.year === null ? t('noResults') : t('none')}</p>
+      <p className="mt-1 text-muted-foreground">{pool.year === null ? t('noResultsHint') : t('noneHint', { year: String(pool.year) })}</p>
+    </div>;
+  }
+  const units = talentPoolChoices(people, 'unit');
+  const selects = ([['unit', units], ['department', talentPoolChoices(people, 'department')], ['grade', talentPoolChoices(people, 'grade')]] as const)
+    .filter(([key, values]) => key !== 'unit' || values.length > 1);
+  const th = 'px-3 py-2 text-left font-medium', td = 'px-3 py-2 align-top';
+  return <div className="space-y-4">
+    {people.length >= TALENT_POOL_FILTERS_FROM && <>
+      <div role="group" aria-label={t('status')} className="flex flex-wrap items-center gap-2">
+        {(['', ...TALENT_POOL_STATUSES] as const).map((s) => <button key={s || 'all'} type="button" aria-pressed={f.status === s} onClick={() => setF({ ...f, status: s })}
+          className={`rounded-full border px-3 py-1 text-xs ${f.status === s ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{s ? t(WORD[s]) : t('all')} <b>{talentPoolCount(people, s)}</b></button>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <input type="search" aria-label={t('search')} placeholder={t('search')} value={f.words} onChange={(e) => setF({ ...f, words: e.target.value })} className={`${inputCls} max-w-xs`} />
+        {selects.map(([key, values]) => <select key={key} aria-label={t(key)} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} className={`${inputCls} !w-auto`}>
+          <option value="">{t(ANY[key])}</option>
+          {values.map((v) => <option key={v} value={v}>{v}</option>)}
+        </select>)}
+      </div>
+    </>}
+    {rows.length === 0 ? <NoSearchResults message={t('noMatch')} /> : <div className="max-h-[32rem] overflow-auto border-y border-border">
+      <table className="w-full min-w-[48rem] table-fixed text-sm">
+        <thead className="sticky top-0 bg-card"><tr>
+          <th scope="col" className={`${th} w-1/4`}>{t('name')}</th>
+          {pool.byUnit && <th scope="col" className={th}>{t('unit')}</th>}
+          <th scope="col" className={th}>{t('department')}</th>
+          <th scope="col" className={`${th} w-20`}>{t('grade')}</th>
+          <th scope="col" className={`${th} w-32`}>{t('performance')}</th>
+          <th scope="col" className={`${th} w-32`}>{t('potential')}</th>
+          <th scope="col" className={`${th} w-32`}>{t('status')}</th>
+        </tr></thead>
+        <tbody>{rows.map((p) => <tr key={p.id} className="border-t border-border hover:bg-muted/20">
+          <td className={td}><span className="font-medium">{p.name}</span>{p.title && <span className="block text-xs text-muted-foreground">{p.title}</span>}</td>
+          {pool.byUnit && <td className={td}>{p.unit}</td>}
+          <td className={td}>{p.department}</td>
+          <td className={td}>{p.grade}</td>
+          <td className={td}>{p.performance ?? <span className="text-muted-foreground">{t('notReleased')}</span>}</td>
+          <td className={td}>{p.potential ?? <span className="text-muted-foreground">{t('notReleased')}</span>}</td>
+          <td className={td}>{t(WORD[p.status])}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </div>;
+}

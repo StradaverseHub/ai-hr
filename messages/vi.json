@@ -33397,6 +33397,32 @@
         "blend": "The weighted blend of the two calls."
       }
     },
+    "talentPool": {
+      "title": "Talent pool",
+      "back": "Performance",
+      "released": "{year} Year-End · released {date}",
+      "year": "{year} Year-End",
+      "noResults": "No results released yet",
+      "noResultsHint": "Your Super Stars and Stars show here once the results are released.",
+      "none": "No Stars yet",
+      "noneHint": "No one in your scope is a Super Star or Star in {year}.",
+      "noMatch": "No one matches",
+      "status": "Talent status",
+      "all": "All",
+      "superStar": "Super Star",
+      "star": "Star",
+      "search": "Name or job title",
+      "unit": "Unit",
+      "department": "Department",
+      "grade": "Grade",
+      "anyUnit": "All units",
+      "anyDepartment": "All departments",
+      "anyGrade": "All grades",
+      "name": "Name",
+      "performance": "Performance",
+      "potential": "Potential",
+      "notReleased": "Not released"
+    },
     "talentList": {
       "title": "Talent Box list",
       "columns": {
