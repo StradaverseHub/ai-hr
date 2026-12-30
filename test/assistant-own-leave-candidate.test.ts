@@ -304,7 +304,7 @@ describe('own-leave read-only candidate', () => {
       overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] }).where(eq(leaveType.id, base.annualLeaveTypeId));
     const before = await sourceCounts();
     expect(await read()).toEqual({ kind: 'use_leave_form' });
-    await owner.db.insert(roleAssignment).values({ tenantId: base.tenantId, appUserId: ctx.userId, role: 'hr_admin' });
+    await owner.db.insert(roleAssignment).values({ tenantId: base.tenantId, appUserId: ctx.userId!, role: 'hr_admin' });
     ctx = { ...await entitledCtx(base, ['employee', 'hr_admin']), userId: ctx.userId, personId: ctx.personId,
       grants: [{ role: 'employee', companyId: null }, { role: 'hr_admin', companyId: null }] };
     expect(await read()).toEqual({ kind: 'use_leave_form' });

@@ -2,7 +2,7 @@
  * Board 559b2b0e — "Will be submitted as" MEASURED in a real engine (jsdom computes no layout), at laptop and phone width, in
  * the three looks and six languages. The form holds still: whether an application stays Annual Leave, becomes Emergency Leave
  * or cannot be sent, and while that is being worked out,
- *  - no part of the form moves by half a pixel: not the area, the two figures, the approvers, the reason, the document, the
+ *  - no part of the form moves by more than half a pixel: not the area, the two figures, the approvers, the reason, the document, the
  *    remark or either button. Only what is said in them changes;
  *  - the button that says "Submit as Emergency Leave" pushes nothing, and keeps its size while the application is sent;
  *  - nothing is cut off or runs over the edge.
@@ -28,6 +28,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import type { LeavePreview, LeaveTypeOption } from '../components/leave-duration-fields';
 import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
+import { ResubmitLeaveDialog } from '../components/leave/resubmit-leave-dialog';
 import type { ShortNoticeSubmission } from '../lib/leave-short-notice';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { EXAMPLES } from './helpers/leave-approval-flow-examples';
@@ -69,8 +70,13 @@ async function openForm(p: { width: number; theme: string; locale?: Locale; to?:
   return screen.findByRole('dialog');
 }
 const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-const half = (n: number) => Math.round(n * 2) / 2;
-const place = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(half); };
+type Place = [left: number, top: number, width: number, height: number];
+const place = (el: Element): Place => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+/** The parts that moved or changed size by more than half a pixel, with where they were and where they are. */
+const moved = (before: Record<string, Place>, now: Record<string, Place>) => {
+  expect(Object.keys(now)).toEqual(Object.keys(before));
+  return Object.keys(before).filter((part) => before[part]!.some((n, i) => Math.abs(n - now[part]![i]!) > 0.5)).map((part) => `${part}: ${before[part]!.map((n) => n.toFixed(2))} -> ${now[part]!.map((n) => n.toFixed(2))}`);
+};
 const area = () => screen.getByTestId('submitted-as');
 const figures = () => screen.getByTestId('submitted-as-figures');
 const flow = () => screen.getByTestId('approval-flow');
@@ -120,12 +126,12 @@ describe.each(THEMES)('%s', (theme) => {
       await settled('converted');
       const before = layout();
       expect(before.area[2], 'the area is really drawn').toBeGreaterThan(200);
-      expect(before.area[1], 'and stands below the dates').toBeGreaterThan(before.end[1]! + before.end[3]!);
+      expect(before.area[1], 'and stands below the dates').toBeGreaterThan(before.end[1] + before.end[3]);
       for (const [start, state] of [[ENOUGH, 'chosen'], [LATE, 'converted']] as const) {
         await setStart(start);
-        expect(layout(), `${start}, at once`).toEqual(before);
+        expect(moved(before, layout()), `${start}, at once`).toEqual([]);
         await settled(state);
-        expect(layout(), `${start}, answered`).toEqual(before);
+        expect(moved(before, layout()), `${start}, answered`).toEqual([]);
         fits(dialog);
       }
       expect(dialog.scrollTop, 'the form was not scrolled to hide a movement').toBe(0);
@@ -140,9 +146,11 @@ describe.each(THEMES)('%s', (theme) => {
       await act(async () => { fireEvent.submit(document.querySelector('form')!); });
       await waitFor(() => expect(buttons().submit.disabled).toBe(true));
       await frames();
-      const { close, submit } = layout();
-      expect({ close, submit }).toEqual({ close: before.close, submit: before.submit });
+      const sending = layout(), said = buttons().submit.innerText;
+      // Answered before anything is judged: React holds back every other change while a submission is open.
       await act(async () => { done({ error: 'stop here' }); });
+      expect(said).toContain('Submitting…');
+      expect(moved(before, sending)).toEqual([]);
     });
   });
 });
@@ -157,7 +165,7 @@ describe.each(WIDTHS)('%i px wide, whatever it says', (width) => {
       fits(dialog);
       await setStart(ENOUGH);
       await settled('chosen');
-      expect(layout(), to?.label ?? 'no active Emergency Leave').toEqual(before);
+      expect(moved(before, layout()), to?.label ?? 'no active Emergency Leave').toEqual([]);
       fits(dialog);
       cleanup();
     }
@@ -169,22 +177,62 @@ describe.each(WIDTHS)('%i px wide, whatever it says', (width) => {
     const before = layout();
     await setStart(ENOUGH);
     await settled('chosen');
-    expect(layout()).toEqual(before);
+    expect(moved(before, layout())).toEqual([]);
   });
 
   it('before the first answer, and with none at all, the area already has its height', async () => {
     let answered!: (value: LeavePreview | null) => void;
     await openForm({ width, theme: 'atelier', preview: () => new Promise((resolve) => { answered = resolve; }) });
     await waitFor(() => expect(answered).toBeTruthy());
-    const before = place(area());
+    const before = { area: place(area()) };
     expect(area().dataset.state).toBe('unknown');
     await act(async () => { answered(null); });
     await frames();
-    expect([area().dataset.state, place(area())]).toEqual(['unknown', before]);
+    expect([area().dataset.state, moved(before, { area: place(area()) })]).toEqual(['unknown', []]);
     await setStart(ENOUGH);
     await act(async () => { await new Promise((next) => setTimeout(next, 400)); answered(answer(EL)({ leaveTypeId: 'annual', startDate: ENOUGH })); });
     await settled('chosen');
-    expect(place(area())).toEqual(before);
+    expect(moved(before, { area: place(area()) })).toEqual([]);
+  });
+});
+
+describe.each(WIDTHS)('Edit & Resubmit, %i px wide', (width) => {
+  it.each(LOCALES)('%s: neither other dates nor another leave type moves a field or a button', async (locale) => {
+    await page.viewport(width, 800);
+    document.documentElement.setAttribute('data-ui-theme', 'atelier');
+    const summary = { pending: 1, taken: 6, balance: 8, available: 8 };
+    render(
+      <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
+        <ResubmitLeaveDialog originalId="old" reference="3F9A1C2B" returnContext="hStatus=rejected" ended={{ status: 'rejected', on: '16-Dec-2026', reason: null }}
+          formAction={async () => ({ opening: { originalId: 'old', reference: '3F9A1C2B', employmentId: 'own', types: typesWith(EL), replacementCredits: null, reasons: [{ id: 'r-emergency', name: 'Family emergency' }, { id: 'r-holiday', name: 'Holiday' }],
+            was: { start: 'Was 05-Jan-2027', end: 'Was 12-Jan-2027' }, reason: null, remark: '', document: null, notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
+            values: { typeId: 'annual', durationType: 'full_day', startDate: LATE, endDate: LATER, halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '', survivingChildren: '', preview: answer(EL)({ leaveTypeId: 'annual', startDate: LATE }), summary } } })}
+          submitAction={vi.fn() as never} previewAction={async (q) => answer(EL)(q)} summaryAction={async () => summary} />
+      </NextIntlClientProvider>,
+    );
+    screen.getByTestId('resubmit-leave').click();
+    const form = await screen.findByTestId('resubmit-form');
+    const at = (selector: string) => place(form.querySelector(selector)!);
+    const layoutOf = () => {
+      const submit = form.querySelector('button[type="submit"]')!;
+      return { type: at('[name="leaveTypeId"]'), start: at('[name="startDate"]'), end: at('[name="endDate"]'), area: place(area()), figures: place(screen.getByTestId('resubmit-figures')),
+        reason: at('[name="leaveReasonId"]'), remark: at('[name="employeeRemark"]'), submit: place(submit), cancel: place(submit.previousElementSibling!) };
+    };
+    const state = (value: string) => waitFor(() => { expect(area().dataset.state).toBe(value); expect(area().getAttribute('aria-busy')).toBe('false'); }, { timeout: 5000 });
+    await state('converted');
+    await frames();
+    const before = layoutOf();
+    expect(before.area[3], 'the area is really drawn').toBeGreaterThan(60);
+    await setStart(ENOUGH);
+    await state('chosen');
+    await frames();
+    expect(moved(before, layoutOf()), 'enough notice').toEqual([]);
+    await act(async () => { fireEvent.change(form.querySelector('[name="leaveTypeId"]')!, { target: { value: 'medical' } }); });
+    await state('chosen');
+    await frames();
+    expect(moved(before, layoutOf()), 'a leave type without the setting').toEqual([]);
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    for (const part of [area(), form.querySelector('button[type="submit"]')!]) expect(runsOver(part)).toEqual([]);
   });
 });
 

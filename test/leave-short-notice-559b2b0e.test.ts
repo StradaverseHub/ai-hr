@@ -213,6 +213,7 @@ describe('Emergency Leave decides, and when it cannot be used nothing is saved',
 
   it('a refusal that is not about a conversion names no other leave type', async () => {
     await onlyDays(0);
+    await setType(annual(), { allowNegativeBalance: false });
     const error = await refusal(requestLeave(f.nurul.ctx, application(f.nurul, { leaveTypeId: annual(), today: APPLY_ON })));
     expect(error).toBeInstanceOf(InsufficientLeaveBalanceOnSubmitError);
     expect(leaveTypeOfRefusal(error)).toBeNull();
@@ -314,7 +315,7 @@ describe('the web actions', () => {
 
   it.each(['en', 'ms', 'zh', 'ta', 'th', 'vi'])('the refusal is in the reader’s language: %s', async (locale) => {
     state.locale = locale;
-    await setType(emergency, { i18n: { name: { ms: 'Cuti Kecemasan' } } as never });
+    await setType(emergency, { i18n: { ms: { name: 'Cuti Kecemasan' } } });
     const words = (await import(`../messages/${locale}.json`)).default.leave.errors as Record<string, string>;
     const said = await SAID['Apply for Leave']!({ durationType: 'half_day_am' });
     const name = locale === 'ms' ? 'Cuti Kecemasan' : 'Emergency Leave';
@@ -332,6 +333,7 @@ describe('what the forms are opened with', () => {
     expect((await of(planned))!.to).toMatchObject({ splits: true, takesFrom: { id: annual() } });
     await archiveLeaveType(f.hr, { id: emergency, archived: true });
     expect(await of(planned)).toEqual({ days: 5, workingDays: true, to: null });
+    await archiveLeaveType(f.hr, { id: emergency, archived: false });
     await rule({ on: false });
     expect(await of(planned)).toBeUndefined();
   });

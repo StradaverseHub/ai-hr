@@ -72,7 +72,8 @@ const becomes = (state: string) => waitFor(() => { expect(area().dataset.state).
 /** The two cards: the title, the figure and the line that is shown under it. */
 const figures = () => [...screen.getByTestId('submitted-as-figures').querySelectorAll('dl > div')].map((card) =>
   [...card.children].map((part) => part.querySelector('span span:not([aria-hidden])')?.textContent ?? part.textContent));
-const setStart = (value: string) => act(async () => { fireEvent.change(document.querySelector('input[name="startDate"]')!, { target: { value } }); });
+/** One day of leave on another date: the end date first, because a start date after it is no period. */
+const setDate = (value: string) => act(async () => { for (const name of ['endDate', 'startDate']) fireEvent.change(document.querySelector(`input[name="${name}"]`)!, { target: { value } }); });
 const buttons = () => within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent);
 const submitButton = (name: string) => screen.queryByRole('button', { name });
 const field = (name: string) => document.querySelector<HTMLInputElement>(`form [name="${name}"]`);
@@ -108,7 +109,7 @@ describe('too little notice', () => {
   it('a start date with enough notice takes the message away, and everything is Annual Leave’s again', async () => {
     const { summary } = await openForm();
     await becomes('converted');
-    await setStart(ENOUGH);
+    await setDate(ENOUGH);
     await becomes('chosen');
     expect(said()).toEqual(['Will be submitted as', 'Annual Leave', 'Annual Leave needs 5 working days of notice. With less, it is submitted as Emergency Leave.']);
     await waitFor(() => expect(figures()).toEqual([['This application', '1.00 Days', 'Annual Leave'], ['Available Balance', '8.00 Days', 'Pending approval: 1.00 Days']]), { timeout: 3000 });
@@ -133,7 +134,7 @@ describe('too little notice', () => {
     await act(async () => { waiting[0]!(); });
     await becomes('converted');
     await waitFor(() => expect(figures()[1]![1]).toBe('12.00 Days'), { timeout: 3000 });
-    await setStart(ENOUGH);
+    await setDate(ENOUGH);
     await waitFor(() => expect(waiting).toHaveLength(2), { timeout: 3000 });
     expect([area().dataset.state, area().getAttribute('aria-busy')]).toEqual(['converted', 'true']);
     expect(submitButton('Submit as Emergency Leave')).toBeTruthy();
@@ -189,7 +190,7 @@ describe('an Emergency Leave that is divided into paid and unpaid days', () => {
     await act(async () => { fireEvent.submit(document.querySelector('form')!); });
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(Object.fromEntries((submit.mock.calls[0]![0] as FormData).entries())).toMatchObject({ leaveTypeId: 'annual', unpaidConsent: 'on', reasonCategory: 'personal' });
-    await setStart(ENOUGH);
+    await setDate(ENOUGH);
     await becomes('chosen');
     expect(screen.queryByTestId('divided-emergency')).toBeNull();
   });
@@ -223,7 +224,7 @@ describe('a leave type whose Reason field is not the one of Emergency Leave', ()
     expect([field('leaveReasonId'), field('reason')]).toEqual([null, null]);
     await act(async () => { fireEvent.submit(document.querySelector('form')!); });
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    await setStart(ENOUGH);
+    await setDate(ENOUGH);
     await becomes('chosen');
     expect(offered()).toEqual(['Family emergency', 'Holiday']);
   });
@@ -235,7 +236,7 @@ describe.each(LOCALES)('in %s', (locale) => {
     await becomes(to ? 'converted' : 'unavailable');
     expect(said().join(' ')).not.toMatch(/submittedAs\.|errors\.|override\.|\{/);
     expect(said().join(' ')).toContain('Annual Leave');
-    await setStart(ENOUGH);
+    await setDate(ENOUGH);
     await becomes('chosen');
     expect(said()[1]).toBe('Annual Leave');
   });

@@ -789,7 +789,8 @@ describe('56910869 · the employee is TOLD before it is sent', () => {
 
     // …AND THE SUBMISSION AGREES. A preview that announced a conversion the submission does not make (or stayed
     // silent about one it does) is the drift this pair exists to catch.
-    const converted = await requestLeave(ctx, { employmentId, leaveTypeId: workingType, startDate: TUE_8_CAL_6_WORK, endDate: TUE_8_CAL_6_WORK, today: TODAY });
+    // Emergency Leave is divided here and nobody has days, so the question about unpaid days is still asked (559b2b0e, D4).
+    const converted = await requestLeave(ctx, { employmentId, leaveTypeId: workingType, startDate: TUE_8_CAL_6_WORK, endDate: TUE_8_CAL_6_WORK, today: TODAY, unpaidConsent: true });
     expect(await latestEventPayload(b.tenantId, converted.leaveRequestId, 'leave-request.submitted'))
       .toMatchObject({ convertedFromLeaveTypeId: workingType, minAdvanceDays: 7, daysInAdvance: 6, advanceNoticeDayType: 'working_days' });
     const allowed = await requestLeave(ctx, {

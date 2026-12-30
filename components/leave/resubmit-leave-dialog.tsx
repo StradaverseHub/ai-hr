@@ -22,7 +22,7 @@ import { LeaveDurationFields, type LeaveFormOpening, type LeaveTypeOption } from
 import { useActionFeedbackToast } from '../ui/toast-trigger';
 import { Button, Field, inputCls } from '../ui';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
-import { SubmitWords, submissionLabels, submitWordsCls } from './submitted-as';
+import { SubmitWords, sizeOf, submissionLabels, submitWordsCls } from './submitted-as';
 import { type ActionNavigation, inAppHref, redrawPageKeepingFrame, splitActionFeedback } from '@/lib/action-navigation';
 
 /** What the form opens with (app/leave/resubmit-actions.ts), worded for the reader already. */
@@ -79,8 +79,8 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   // 559b2b0e — the leave type it will be submitted as, when that is not the one chosen: the button says it.
   const [submitAs, setSubmitAs] = useState<string | null>(null);
   const submitNames = submissionLabels(opening?.types ?? []);
-  // While it is sent the button says so in the width it had, so Cancel beside it does not move.
-  const [sendWidth, setSendWidth] = useState<string>();
+  // While it is sent the button says so in the size it had, so Cancel beside it does not move.
+  const [sendSize, setSendSize] = useState<ReturnType<typeof sizeOf>>();
   const button = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
@@ -122,7 +122,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   const send = (data: FormData) => {
     if (sending.current || zeroDays) return;
     sending.current = true;
-    if (sendButton.current) setSendWidth(getComputedStyle(sendButton.current).width);
+    setSendSize(sizeOf(sendButton.current));
     startSubmit(async () => {
       try {
         const answer = await submitAction(data);
@@ -261,9 +261,9 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                         aria-busy={pending}
                         pendingLabel={t('submittingRequest')}
                         className={submitNames.length || submitAs ? submitWordsCls : undefined}
-                        style={{ width: sendWidth }}
+                        style={pending ? sendSize : undefined}
                       >
-                        <SubmitWords words={t('resubmit.submit')} submitAs={submitAs} possible={submitNames} />
+                        <SubmitWords words={t('resubmit.submit')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} />
                       </Button>
                     </div>
                   </div>

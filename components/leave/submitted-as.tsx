@@ -140,26 +140,26 @@ export const submissionLabels = (types: readonly { shortNotice?: ShortNoticeSett
 
 /**
  * The words of the submit button: its own, or "Submit as Emergency Leave" while the application will be submitted as that. The
- * widest of them has its room from the start, so the button beside it does not move. With no such leave type on the form they
- * are the button's own words and nothing else.
+ * widest of them has its room from the start, the spinner and the word it shows while sending included, so the button beside it
+ * does not move. With no such leave type on the form they are the button's own words and nothing else.
  */
 export function SubmitWords({ words, sending, submitAs, possible }: {
   words: string;
-  /** What it says while the application is sent, where the button does not say that itself. */
-  sending?: { now: boolean; words: string };
+  /** The button's `pendingLabel`: the shared button puts it, after a spinner, in the place of these words. */
+  sending: string;
   submitAs: string | null;
   possible: readonly string[];
 }) {
   const t = useTranslations('leave');
   const names = submitAs && !possible.includes(submitAs) ? [...possible, submitAs] : possible;
-  if (names.length === 0) return <>{sending?.now ? sending.words : words}</>;
+  if (names.length === 0) return <>{words}</>;
   return (
     <SameSpace
       center
-      show={sending?.now ? 'sending' : submitAs ? `as:${submitAs}` : 'own'}
+      show={submitAs ? `as:${submitAs}` : 'own'}
       options={[
         { key: 'own', text: words },
-        ...(sending ? [{ key: 'sending', text: sending.words }] : []),
+        { key: 'sending', text: <span className="inline-flex items-center gap-2"><span className="action-spinner" />{sending}</span> },
         ...names.map((name) => ({ key: `as:${name}`, text: t('submittedAs.submit', { typeName: name }) })),
       ]}
     />
@@ -167,3 +167,9 @@ export function SubmitWords({ words, sending, submitAs, possible }: {
 }
 /** For a button with those words: on a phone a long name takes two lines. */
 export const submitWordsCls = 'h-auto min-h-9 max-w-full whitespace-normal text-center monolith:h-auto monolith:min-h-11';
+/** The size of a button when it is pressed. It keeps that size while it says that the application is being sent. */
+export const sizeOf = (button: HTMLElement | null): { width: string; height: string } | undefined => {
+  if (!button) return undefined;
+  const { width, height } = getComputedStyle(button);
+  return { width, height };
+};
