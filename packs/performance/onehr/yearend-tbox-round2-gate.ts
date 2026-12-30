@@ -39,12 +39,14 @@ export function round2Refusal(ask: Round2Ask): string | null {
   }
   const unread = ask.reach.find((r) => r.read === undefined);
   if (unread) return unreadSentence(unread.label);
-  // A unit is closed when anyone in it reads closed; several units (a calibration group) close only once every one is.
+  // A unit is closed when anyone in it reads closed. A calibration group closes only once every unit is; a unit seat whose
+  // name sits in several business groups closes on any one (strict: the database refuses a write that reaches it).
   const units = new Map<string, { label: string; closed: boolean }>();
   for (const r of ask.reach) {
     const u = units.get(r.unit) ?? { label: r.label, closed: false };
     units.set(r.unit, { label: u.label, closed: u.closed || r.read === 'bg' });
   }
   const all = [...units.values()];
-  return all.length && all.every((u) => u.closed) ? closedSentence(all[0].label) : null;
+  const closed = all.filter((u) => u.closed);
+  return closed.length && (ask.seat === 'bu' || closed.length === all.length) ? closedSentence(closed[0].label) : null;
 }
