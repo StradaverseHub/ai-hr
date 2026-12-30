@@ -33065,7 +33065,8 @@
       "detail": "Completed / total",
       "lastChange": "Last change",
       "employeeId": "Employee ID",
-      "name": "Name"
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "திறன் குறிப்பு விநியோகம்",
     "settingDraftSaving": "மதிப்பெண் அட்டை வரைவு சேமிக்கப்படுகிறது…",

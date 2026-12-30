@@ -33065,7 +33065,8 @@
       "detail": "Completed / total",
       "lastChange": "Last change",
       "employeeId": "Employee ID",
-      "name": "Name"
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "潜力参考分布",
     "settingDraftSaving": "正在保存计分卡草稿…",

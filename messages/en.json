@@ -33065,7 +33065,8 @@
       "detail": "Completed / total",
       "lastChange": "Last change",
       "employeeId": "Employee ID",
-      "name": "Name"
+      "name": "Name",
+      "exportCsv": "Export CSV"
     },
     "potentialReference": "Potential reference distribution",
     "settingDraftSaving": "Saving scorecard draft…",
