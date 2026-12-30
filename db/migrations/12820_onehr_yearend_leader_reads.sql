@@ -55,6 +55,17 @@ CREATE FUNCTION app.onehr_ye_reach_groups() RETURNS integer[] LANGUAGE sql STABL
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_ye_reach_groups() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.onehr_ye_reach_groups() TO ai_hr_app;--> statement-breakpoint
+-- Who was added on confirmation, and their starting potential (12710), by the same rule: an admin reads everyone, a leader the
+-- people their seat covers, and a person that they were added, with the potential once theirs is released.
+CREATE OR REPLACE FUNCTION app.onehr_ye_newly_confirmed(p_cycle integer) RETURNS TABLE (subject_id integer, conf_potential text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  WITH who AS MATERIALIZED (SELECT app.onehr_ye_me() AS me, app.onehr_ye_super() OR app.onehr_admin(NULL::uuid) AS admin, app.onehr_ye_reach('any') AS people)
+  SELECT c.subject_id, CASE WHEN w.admin OR c.subject_id = ANY(w.people) OR EXISTS (SELECT 1 FROM public.onehr_ye_result_release r
+      WHERE r.tenant_id = c.tenant_id AND r.cycle_id = c.cycle_id AND r.subject_id = c.subject_id AND r.kind = 'pot') THEN c.conf_potential END
+  FROM who w JOIN public.onehr_ye_cycle_participant c ON w.admin OR c.subject_id = ANY(w.people) OR c.subject_id = w.me
+  WHERE c.tenant_id = (SELECT app.current_tenant_id()) AND c.cycle_id = p_cycle
+    AND c.mode = 'add' AND c.via IN ('confirmation', 'confirmation_kept')
+$$;--> statement-breakpoint
 -- The caller's own Year-End person id, for their own person row.
 GRANT EXECUTE ON FUNCTION app.onehr_ye_me() TO ai_hr_app;--> statement-breakpoint
 -- ── The person rows: the people covered, and the leader's own. ──
