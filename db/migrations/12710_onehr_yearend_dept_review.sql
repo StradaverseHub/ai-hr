@@ -11,3 +11,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_ye_newly_confirmed(integer) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.onehr_ye_newly_confirmed(integer) TO ai_hr_app;
+--> statement-breakpoint
+-- Department Review asks whether a lock above closes a person, and whether that lock is a calibration group's.
+GRANT EXECUTE ON FUNCTION app.onehr_ye_calib_closed(integer, text, text, integer[]) TO ai_hr_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.onehr_ye_calib_groups_of(integer[]) TO ai_hr_app;
