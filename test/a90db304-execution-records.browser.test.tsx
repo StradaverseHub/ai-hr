@@ -1,6 +1,6 @@
 /**
- * Board a90db304 — RECENT GENERATION RECORDS AND VIEW RESULTS as a real engine draws them (jsdom computes no layout), at 1920, 1280,
- * 768 and 390 pixels, in six languages, light and dark:
+ * Boards a90db304 and fed8129b — RECENT GENERATION RECORDS AND VIEW RESULTS as a real engine draws them (jsdom computes no layout), at
+ * 1920, 1440, 1280, 768 and 390 pixels, in six languages, light and dark:
  *   · nothing runs over the edge of the card; on a narrow screen the table scrolls inside its own box, never the page;
  *   · every line is as tall as the next one, and when a run that is going ends, its line fills in and nothing moves;
  *   · no heading or cell has words out of its box, and the status can be read against its colour;
@@ -32,16 +32,18 @@ import { generationResults, generationRun, noReads } from './helpers/generation-
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
-const WIDTHS = [1920, 1280, 768, 390] as const;
+const WIDTHS = [1920, 1440, 1280, 768, 390] as const;
 type Width = (typeof WIDTHS)[number];
 type Props = Parameters<typeof GenerateRecords>[0];
 const address = window.location.pathname + window.location.search;
 
 const ID = (n: number) => `7f4a1c2e-0000-4000-8000-00000000000${n}`;
+/** fed8129b: the four counts of a run that kept them. The record `manual` was made before, and says so. */
+const counts = (total: number, granted: number, notEligible: number, needsReview: number) => ({ total, ready: total - granted - notEligible - needsReview, granted, notEligible, needsReview });
 const none = { employeesProcessed: null, employeesPassed: null, employeesFailed: null, employeesErrored: null, granted: null, forfeits: null };
 const types = ['Annual Leave', 'Fictional Prolonged Illness Leave', 'Fictional Compassionate Leave', 'Medical Leave'];
 const automatic = { executionType: 'scheduler', runBy: null, untilMonth: 12, leaveTypes: types } as const;
-const night = generationRun({ ...automatic, id: ID(1), leaveTypes: [...types], employeeGroup: 'existing', status: 'partial', employeesPassed: 12_208, employeesFailed: 104, employeesErrored: 13 });
+const night = generationRun({ ...automatic, id: ID(1), leaveTypes: [...types], employeeGroup: 'existing', status: 'partial', employeesPassed: 12_208, employeesFailed: 104, employeesErrored: 13, people: counts(12_325, 11_202, 104, 13) });
 const going = generationRun({ ...automatic, id: ID(2), leaveTypes: [...types], employeeGroup: 'new_joiner', status: 'running', ...none });
 const halted = generationRun({ id: ID(3), status: 'failed', stopped: true, failureReason: 'information_correction', runBy: 'Fictional Officer With A Long Family Name', ...none });
 const manual = generationRun({ id: ID(4) });
@@ -94,6 +96,21 @@ const overruns = (inside: Element) => [...inside.querySelectorAll('*')]
   .filter((el) => !el.closest('.sr-only') && !el.closest('table') && at(el).width > 0 && at(el).right > at(inside).right + 0.5).map(nameOf);
 const spills = (inside: Element) => [...inside.querySelectorAll<HTMLElement>('th, td, dt, dd, button, a, h3')]
   .filter((el) => !el.closest('.sr-only') && el.clientWidth > 1 && el.scrollWidth - el.clientWidth > 1).map((el) => `${nameOf(el)} by ${el.scrollWidth - el.clientWidth}`);
+/** The words of a heading: what stands between two spaces. A Chinese heading is one, and stays whole. Thai has words without spaces. */
+const wordsIn = (text: string, locale: Locale): { at: number; word: string }[] => locale === 'th'
+  ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text)].map((part) => ({ at: part.index, word: part.segment }))
+  : [...text.matchAll(/\S+/g)].map((part) => ({ at: part.index, word: part[0] }));
+/** Words that a heading breaks in two to fit its column. */
+const brokenWords = (headings: Iterable<HTMLElement>, locale: Locale) => [...headings].flatMap((th) => {
+  const text = th.firstChild;
+  if (!(text instanceof Text)) return [];
+  return wordsIn(text.data, locale).filter(({ at: from, word }) => {
+    const range = document.createRange();
+    range.setStart(text, from);
+    range.setEnd(text, from + word.length);
+    return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1;
+  }).map(({ word }) => word);
+});
 const lines = () => [...document.querySelectorAll<HTMLElement>('tr[data-run]')];
 const places = () => lines().map((el) => [at(el).top, at(el).height].map((n) => Math.round(n * 2) / 2).join(' '));
 
@@ -146,14 +163,17 @@ describe('the list', () => {
     expect(spills(screen.getByTestId('generate-records'))).toEqual([]);
     expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(width);
     const box = main.querySelector('table')!.parentElement!;
-    if (width === 1920) expect(box.scrollWidth, 'all twelve columns in view').toBeLessThanOrEqual(box.clientWidth);
+    const headings = [...box.querySelectorAll<HTMLElement>('th')];
+    expect(headings).toHaveLength(15);
+    if (width >= 1440) expect(box.scrollWidth, `all fifteen columns in view: ${headings.map((th) => Math.round(at(th).width)).join(' ')}`).toBeLessThanOrEqual(box.clientWidth);
+    expect(brokenWords(headings, locale), 'a heading breaks between words only').toEqual([]);
     if (width === 390) expect(box.scrollWidth, 'scrolls in its own box').toBeGreaterThan(box.clientWidth);
   });
 
   it.each(WIDTHS)('at %i pixels a run that ends fills its line in, and nothing moves', async (width) => {
     let end: () => void = () => undefined;
     const readRuns = vi.fn<Props['readRuns']>(() => new Promise((resolve) => {
-      end = () => resolve({ ok: true, value: [{ ...going, status: 'completed', employeesProcessed: 1_246, employeesPassed: 1_240, employeesFailed: 6, employeesErrored: 0 }] });
+      end = () => resolve({ ok: true, value: [{ ...going, status: 'completed', people: counts(1_246, 0, 6, 0), employeesGiven: 1_240, employeesProcessed: 1_246, employeesPassed: 1_240, employeesFailed: 6, employeesErrored: 0 }] });
     }));
     await mount(width, 'en', { readRuns });
     const before = places();
@@ -233,7 +253,7 @@ describe('View Results', () => {
 });
 
 describe('the pictures', () => {
-  it.each([[1920, 'light', 'en'], [1280, 'dark', 'en'], [390, 'light', 'en'], [1280, 'light', 'ta']] as const)('the list at %i px, %s, %s', async (width, mode, locale) => {
+  it.each([[1440, 'light', 'en'], [1280, 'dark', 'en'], [390, 'light', 'en'], [1440, 'light', 'ta']] as const)('the list at %i px, %s, %s', async (width, mode, locale) => {
     const main = await mount(width, locale, { dark: mode === 'dark' });
     await page.viewport(width, Math.ceil(at(main).height) + 8);
     window.scrollTo(0, 0);

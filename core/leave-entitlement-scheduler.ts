@@ -52,7 +52,9 @@ import { earnsOverYear } from '../lib/leave-earning';
 import { generationLinePasses, notGrantedCode } from '../lib/leave-generation-results';
 import {
   countGenerationPairs,
+  countPeople,
   employeesProcessed,
+  generationPairStatuses,
   generationRunStatus,
   type GenerationEmployeeGroup,
   type GenerationFailureReason,
@@ -760,6 +762,8 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
         : { ...pairOf(key), result: 'not_granted', reason: notGrantedCode(line) };
     });
     const { counts, totals, processed } = countGenerationPairs(pairs);
+    // fed8129b — the four counts of employees, by the same rule as a manual run's.
+    const people = countPeople(generationPairStatuses(pairs).values());
     const error = stopped !== null || counts.failed > 0;
     const status = generationRunStatus({ processed, error });
     const failureReason = stopped === null ? null : generationFailureReasonOf(stopped);
@@ -788,7 +792,7 @@ async function recordEnd(state: RunState, types: readonly ScheduledType[], stopp
         granted: added.size,
         skipped: pairs.length - added.size,
         forfeits,
-        summary: pairs.length > 0 || stopped === null ? totals : null,
+        summary: pairs.length > 0 || stopped === null ? { ...totals, people } : null,
       })
       .where(eq(leaveGenerationRun.id, claim.id));
     // Counts and codes only: the audit log is never rewritten, so no name goes into it.

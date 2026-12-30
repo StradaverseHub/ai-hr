@@ -7380,6 +7380,8 @@ export class LeaveInformationCorrectionReviewError extends Error {
  constructor(){super(INFORMATION_LEAVE_REVIEW_MESSAGE);this.name='LeaveInformationCorrectionReviewError';}
 }
 type InformationLeaveScope={employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]};
+/** The events that make the boundary below, over `domain_event ev`. */
+const informationLeaveEventCond=(asOf:string)=>sql`((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf}))`;
 /** The one predicate for "this employment has an information-only correction (or a closed-payroll Movement
  * reversal) dated after `asOf` that leave processing reads". Shared by the guard and the preview's reader. */
 function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
@@ -7391,7 +7393,7 @@ function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
   // ccd3a65c (ADR-0163 amendment) — only corrections of a field leave processing reads. A notice-period,
   // probation-length or Direct Superior correction does not change any leave answer; an event without a
   // field list (none is written) is treated as relevant.
-  sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf})))`,
+  sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ${informationLeaveEventCond(asOf)})`,
  );
 }
 
@@ -7410,6 +7412,20 @@ export async function informationLeaveReviewEmploymentIdsTx(tx:Tx,asOf:string,em
  if(!employmentIds.length)return [];
  const rows=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,{employmentIds})).orderBy(employment.id);
  return rows.map(row=>row.id);
+}
+
+/** fed8129b — what was corrected, for the employees a list is about to name: the latest correction the guard above stops at, its
+ * date, and the fields leave processing reads. No field: a Movement correction behind closed payroll, or an event without a list.
+ * `recordedBy` answers as of an earlier run. */
+export type InformationLeaveCorrection={employmentId:string;on:string;fields:(typeof INFORMATION_LEAVE_FIELDS)[number][]};
+export async function informationLeaveCorrectionsTx(tx:Tx,asOf:string,employmentIds:readonly string[],recordedBy?:string):Promise<InformationLeaveCorrection[]>{
+ if(!employmentIds.length)return [];
+ const rows=await tx.execute<{id:string;corrected_on:string;fields:unknown}>(sql`select distinct on (ev.subject_employment_id) ev.subject_employment_id as id,
+   case when ev.event_type='employment.information.corrected' then ev.payload->>'effectiveOn' else ev.payload->>'closedPayrollCorrectedOn' end as corrected_on, ev.payload->'fields' as fields
+  from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=any(${uuidArrayParam([...employmentIds])}) and ${informationLeaveEventCond(asOf)}
+   ${recordedBy===undefined?sql``:sql`and ev.occurred_at<=${recordedBy}::timestamptz`}
+  order by ev.subject_employment_id, ev.occurred_at desc, ev.sequence desc`);
+ return [...rows].map(row=>({employmentId:row.id,on:row.corrected_on,fields:INFORMATION_LEAVE_FIELDS.filter(field=>Array.isArray(row.fields)&&row.fields.includes(field))}));
 }
 
 /** A cohort writer owns its complete ordered subject set before any calculation. These are
@@ -10665,10 +10681,9 @@ export type LeaveYearGrantRow = {
    * So the SCREEN'S LABEL branches on this, decided here beside the engine's own predicates. (The name is from r299, when
    * no other type could earn; it is part of stored previews and of two tool contracts, so it stays.)
    *
-   * ⚠️ NOT A NEW OUTCOME, AND NOT STORED. `outcome` is persisted verbatim into
-   * `leave_generation_run_item.outcome` (free text, no CHECK — 0400) and into the downloadable log, and the
-   * engine branch has not changed, so it keeps its value: a stranded line logged before this flag existed and
-   * one logged after it read the same. The flag rides the preview line only.
+   * ⚠️ NOT A NEW OUTCOME. The engine branch has not changed, so `outcome` keeps its value. A Generate Entitlement run keeps such a
+   * line as `unconfigured_method` (fed8129b, `storedOutcome` in lib/leave-generation-results.ts); one logged before that has
+   * `earned_method`, and is read by the settings of the day it is looked at.
    */
   earnedMethodNotAnnualLeave: boolean;
   /**
@@ -10678,8 +10693,8 @@ export type LeaveYearGrantRow = {
    *                       employee's years of service on this leave type.
    *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
    *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
-   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome and NOT stored. The run item and the
-   * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
+   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome. It lets the screen say what is missing, and a run
+   * keeps 'prorated_to_zero' as the outcome of the line.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
   /**

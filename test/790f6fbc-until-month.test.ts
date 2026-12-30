@@ -84,7 +84,7 @@ describe('the words', () => {
   });
   const say = (over: Partial<LeaveGenerationAccrual>, untilMonth?: number) => leaveGenerationMessages(
     createTranslator({ locale: 'en', messages: catalogue('en'), namespace: 'admin.leave' }) as unknown as GenerationTranslate,
-    { year: 2026, granted: 4, skipped: 1, forfeits: 0, accrual: accrual(over), ...(untilMonth ? { untilMonth } : {}) },
+    { year: 2026, people: { total: 6, ready: 4, granted: 1, notEligible: 1, needsReview: 0 }, forfeits: 0, accrual: accrual(over), ...(untilMonth ? { untilMonth } : {}) },
     (month) => formatPayPeriodMonth(month, 'en'),
   );
 

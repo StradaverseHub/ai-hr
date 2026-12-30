@@ -4,15 +4,15 @@
  * UPDATED FOR ae9af453. The two panes of step 2 are the shared employee picker now: the SERVER answers its search and reads a
  * pasted list, so no employee list is in the page (its own rules are in test/employee-picker.dom.test.tsx). What is pinned
  * here is what Generate Entitlement does with it: the same `employmentIds` and `employmentIdsRaw` post for the same choice,
- * and the same merged list is rehearsed. Step 3 shows four cards and one line for each employee; step 4 says how many will not
- * be granted.
+ * and the same merged list is rehearsed. Step 3 shows the four statuses and one line for each employee; step 4 says who gets
+ * nothing (fed8129b).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { LeaveGenerationResult } from '../core/leave-generation';
 import {
-  DANIEL, IRWIN, L, NADIA, PICKER, answerOf, figures, generateButton, hidden, line, mountGenerate, openStep, pasteBox, person, pickMethod, section,
-  settled, stubServer, type StubServer,
+  DANIEL, G, IRWIN, L, NADIA, PICKER, answerOf, beside, generateButton, hidden, line, mountGenerate, openStep, pasteBox, peopleList, person, personRows,
+  pickMethod, section, settled, statusFigures, statusFilter, stubServer, type StubServer,
 } from './helpers/generate-form';
 
 /** Irwin granted (and not eligible for Maternity), Daniel no band, Nadia not included. */
@@ -128,46 +128,48 @@ describe('9e2b2778 r2 · step 2, Pick individually', () => {
   });
 });
 
-describe('9e2b2778 r2 · step 3 results by employee, step 4 the not-granted line', () => {
-  const rows = () => [...screen.getByTestId('generate-results').querySelectorAll<HTMLElement>('tr[data-employee]')];
-  const card = (key: string) => screen.getByTestId('generate-cards').querySelector<HTMLButtonElement>(`button[data-filter="${key}"]`)!;
-
-  it('the cards add up and filter; not granted and not included come first; each reason names the type, says why and links the fix', async () => {
+describe('9e2b2778 r2 · step 3 results by employee, step 4 who gets nothing', () => {
+  // fed8129b — UPDATED ON PURPOSE: five figures of four statuses and a button for each, the employees in name order.
+  it('the figures add up and the buttons narrow; each reason names the type, says why and links the fix', async () => {
     const { user } = mountGenerate(server);
     await settled();
     await openStep(user, 'validate');
-    expect(figures(screen.getByTestId('generate-cards'))).toEqual({ all: '3', granted: '1', not_granted: '1', not_included: '1' });
-    expect(card('all').getAttribute('aria-pressed')).toBe('true');
+    expect(statusFigures()).toEqual({ ready: '1', granted: '0', not_eligible: '2', needs_review: '0', total: '3' });
+    expect(statusFilter('all').getAttribute('aria-pressed')).toBe('true');
 
-    expect(rows().map((r) => r.dataset.status)).toEqual(['not_granted', 'not_included', 'granted']);
-    const [daniel, nadia, irwin] = rows();
-    expect(daniel.textContent).toContain(`Annual Leave: ${L.generateReason_no_band}`);
+    expect(personRows().map((r) => r.dataset.status)).toEqual(['not_eligible', 'ready', 'not_eligible']);
+    const [daniel, irwin, nadia] = personRows();
+    expect(daniel.textContent).toContain('No Annual Leave entitlement table covers this employee');
     expect(within(daniel).getByRole('link', { name: L.generateResultFix }).getAttribute('href')).toBe('/admin/leave-config/entitlement-tables');
-    // Not included: the date in the house format and the year.
-    expect(nadia.textContent).toContain(L.generateNotIncluded_joined_after_year.replace('{date}', '01-Feb-2027').replace('{year}', '2026'));
-    expect(within(nadia).queryByRole('button'), 'nothing was calculated for them').toBeNull();
-    // Granted 12 days, with the reason of the type that did not pass.
+    // Left out by the year: the date in the house format, and the year.
+    expect(nadia.textContent).toContain('Joins on 01-Feb-2027, after the 2026 leave year ends');
+    // Granted 12 days, with the reason of the type that did not pass one click away.
     expect(irwin.textContent).toContain('12.00');
-    expect(irwin.textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
+    expect(irwin.textContent).toContain('No Annual Leave entitlement yet for 2026');
+    expect(irwin.textContent).toContain('+1 more');
+    await user.click(within(irwin).getByRole('button', { name: 'Show details: Irwin Tan' }));
+    expect(peopleList().querySelector(`tr[data-details="${IRWIN}"]`)!.textContent).toContain('Maternity Leave: Not eligible for Maternity Leave: its eligibility rules leave this employee out');
 
-    await user.click(card('not_included'));
-    expect(rows().map((r) => r.dataset.status)).toEqual(['not_included']);
-    expect(card('not_included').getAttribute('aria-pressed')).toBe('true');
-    expect(card('all').getAttribute('aria-pressed')).toBe('false');
-    await user.click(card('granted'));
-    expect(rows().map((r) => r.dataset.status)).toEqual(['granted']);
+    await user.click(statusFilter('not_eligible'));
+    await waitFor(() => expect(personRows().map((r) => r.dataset.status)).toEqual(['not_eligible', 'not_eligible']));
+    expect(statusFilter('not_eligible').getAttribute('aria-pressed')).toBe('true');
+    expect(statusFilter('all').getAttribute('aria-pressed')).toBe('false');
+    await user.click(statusFilter('ready'));
+    await waitFor(() => expect(personRows().map((r) => r.dataset.employee)).toEqual([IRWIN]));
 
     await openStep(user, 'process');
-    expect(screen.getByTestId('generate-process-not-granted').textContent).toContain('2 employees will not be granted');
+    expect(screen.getByTestId('generate-will-receive').textContent).toBe('1 employee will receive entitlement');
+    expect(screen.getByTestId('generate-confirm-who').textContent).toContain('Not Eligible2');
   });
 
-  it('when everybody is granted, step 3 says so and step 4 adds no warning', async () => {
+  it('when everybody is granted, steps 3 and 4 say so and name nobody to review', async () => {
     server.answerWith(answerOf([person(1, 'granted')], { lines: [line()] }));
     const { user } = mountGenerate(server);
     await settled();
     await openStep(user, 'validate');
-    expect(within(section('validate')).getByText(L.generateIssuesNone)).toBeTruthy();
+    expect(statusFigures()).toEqual({ ready: '1', granted: '0', not_eligible: '0', needs_review: '0', total: '1' });
+    expect(beside()).toBe('1 employee will receive entitlement');
     await openStep(user, 'process');
-    expect(screen.queryByTestId('generate-process-not-granted')).toBeNull();
+    expect(within(section('process')).queryByRole('button', { name: G.confirm.showThem })).toBeNull();
   });
 });

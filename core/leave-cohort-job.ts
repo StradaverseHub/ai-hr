@@ -17,6 +17,8 @@ export type LeaveRecalcJobInput = {leaveTypeId: string; trigger: string; asOf: s
 export type LeaveA2cJobInput = {leaveTypeId: string; trigger: string; asOf: string; yearCycleOverride?: string};
 /** Another administrator's run of the same kind is still going (one per tenant). Translated by the screen. */
 export const LEAVE_COHORT_ALREADY_RUNNING = 'leave-cohort-already-running';
+/** fed8129b — the person's own Generate Entitlement is still going, and it was started with other choices: this one did not start. */
+export const LEAVE_GENERATION_OTHER_RUNNING = 'leave-generation-other-running';
 const KINDS: readonly string[] = [LEAVE_GENERATION_JOB_KIND, LEAVE_ACCRUAL_JOB_KIND, LEAVE_RECALC_JOB_KIND, LEAVE_A2C_JOB_KIND];
 
 const uiState: Record<BulkJobState, LeaveCohortJobState> = {
@@ -40,8 +42,9 @@ async function progressTx(tx: Tx, row: BulkJobRow) {
 }
 
 /** Admit a run after the same authority check its synchronous screen made. The person's own running job of the same
- * kind is rejoined; another administrator's is refused with LEAVE_COHORT_ALREADY_RUNNING (one per tenant). */
-async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unknown): Promise<LeaveCohortJobProgress> {
+ * kind is rejoined; another administrator's is refused with LEAVE_COHORT_ALREADY_RUNNING (one per tenant). With `asked`, only
+ * a run that was asked the same thing is rejoined: showing the progress of another one would say the new choices are being run. */
+async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unknown, asked?: (input: unknown) => string): Promise<LeaveCohortJobProgress> {
   if (!ctx.userId) throw new BulkJobError('Sign in again to run this.', 401);
   if (!isAdmin(ctx)) throw new BulkJobError('Only HR administrators can run leave processing.', 403);
   return withTenant(ctx, async tx => {
@@ -51,6 +54,7 @@ async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unk
     } catch (error) {
       if (!(error instanceof BulkJobError) || error.message !== BULK_JOB_ALREADY_RUNNING) throw error;
       const own = (await listBulkJobsTx(tx, ctx, kind, 5)).find(row => bulkJobActive(row.state));
+      if (own && asked && asked(own.input) !== asked(input)) throw new BulkJobError(LEAVE_GENERATION_OTHER_RUNNING, 409);
       if (own) return progressTx(tx, own);
       throw new BulkJobError(LEAVE_COHORT_ALREADY_RUNNING, 409);
     }
@@ -70,11 +74,20 @@ export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest
   const {untilYear, ...request} = input as ReturnType<typeof leaveGenerationJobInput>;
   return untilYear === undefined ? request : {...request, year: untilYear};
 }
+/** What a queued run was asked, whatever order the choices were made or stored in. A filter nobody chose is no filter. */
+function askedOf(input: unknown): string {
+  const {year, untilMonth, leaveTypeIds, targetMode, criteria, employmentIds} = leaveGenerationRequestOf(input);
+  const list = (value: unknown) => (Array.isArray(value) ? [...new Set(value.map(String))].sort() : value);
+  const filters = targetMode === 'individual' ? [] : Object.entries(criteria ?? {}).map(([axis, value]) => [axis, list(value)] as const)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return JSON.stringify([year, untilMonth ?? null, list(leaveTypeIds ?? []), targetMode, filters, targetMode === 'individual' ? list(employmentIds ?? []) : null]);
+}
 /** Generate Entitlement (year-open plus its earned leave top-up) in the background. A month nobody can choose is
  * refused here, before anything is queued, and again when the worker plans the run. */
 export async function createLeaveGenerationJob(ctx: SessionContext, request: LeaveGenerationRequest) {
   assertGenerationMonth(request);
-  return enqueue(ctx, LEAVE_GENERATION_JOB_KIND, leaveGenerationJobInput(request));
+  return enqueue(ctx, LEAVE_GENERATION_JOB_KIND, leaveGenerationJobInput(request), askedOf);
 }
 /** Run Earned Accrual in the background, for the scope the review card previewed. */
 export function createEarnedAccrualJob(ctx: SessionContext, input: EarnedAccrualRunInput) {
