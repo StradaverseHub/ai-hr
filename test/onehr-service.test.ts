@@ -188,15 +188,15 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await complete(true,'SECRET_REVIEWER_REMARK');
     const facts=await perf.getPerformanceGuideFacts(mgr,'last result');expect(JSON.stringify(facts)).not.toMatch(/SECRET_SCORE|SECRET_REVIEWER_REMARK|released performance band ME/);
     const own=await perf.getPerformanceGuideFacts(self,'last result');expect(JSON.stringify(own)).not.toMatch(/SECRET_SCORE|SECRET_REVIEWER_REMARK/);
-    expect(own.some(f=>f.id.startsWith('record:'))).toBe(true);
+    expect(own.every(f=>['dashboard','summary','task','guide'].includes(f.id.split(':')[0]))).toBe(true);
     await expect(perf.getPerformanceGuideReport(self)).rejects.toThrow();
   });
-  it('Performance guide separates a released current result from closed-cycle history',async()=>{
+  it('Performance guide reads no released result, in the open cycle or after it closes',async()=>{
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'performance',true);
     const current=await perf.getPerformanceGuideFacts(self,'last cycle result');
-    expect(current.some(f=>f.id.startsWith('current:'))).toBe(true);expect(current.some(f=>f.id===`history:${reviewId}`)).toBe(false);
+    expect(JSON.stringify(current)).not.toContain('released performance band');
     await perf.closeCycle(a,{cycleId});
-    const closed=await perf.getPerformanceGuideFacts(self,'last cycle result');expect(closed.some(f=>f.id.startsWith('current:'))).toBe(false);expect(closed.find(f=>f.id===`history:${reviewId}`)?.text).toContain('released performance band ME');
+    const closed=await perf.getPerformanceGuideFacts(self,'last cycle result');expect(JSON.stringify(closed)).not.toContain('released performance band');
   });
   it('Performance guide counts answered questions without storing their text or conversation',async()=>{
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
@@ -234,12 +234,12 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await perf.askPerformanceGuide(self,'my review')).mode).toBe('search');expect(generateDraft).toHaveBeenCalledTimes(2);
     expect((await owner.db.select().from(schema.assessmentGuideUse)).every(r=>r.status==='search'&&r.question===null)).toBe(true);
   });
-  it('Performance guide discards a colleague task when reviewer access changes during the provider call',async()=>{
-    const before=await perf.getPerformanceGuideFacts(mgr,'my current tasks');const task=before.find(f=>f.id.startsWith(`task:${reviewId}.`));expect(task).toBeTruthy();
-    const targetIndex=privatePerformanceGuideContext('my current tasks',before,'status').findIndex(fact=>fact.id===task!.id);expect(targetIndex).toBeGreaterThanOrEqual(0);
+  it('Performance guide discards a team count when reviewer access changes during the provider call',async()=>{
+    const before=await perf.getPerformanceGuideFacts(mgr,'my current tasks');const summary=before.find(f=>f.id.startsWith('summary:'));expect(summary).toBeTruthy();
+    const targetIndex=privatePerformanceGuideContext('my current tasks',before,'status').findIndex(fact=>fact.id===summary!.id);expect(targetIndex).toBeGreaterThanOrEqual(0);
     await prepareMockedSpend('performance_review');vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockImplementationOnce(async()=>{await owner.db.update(schema.performanceReview).set({reviewerEmploymentId:peers[0].employmentId}).where(eq(schema.performanceReview.id,reviewId));return JSON.stringify({items:[targetIndex],unanswered:false});});
-    const reply=await perf.askPerformanceGuide(mgr,'my current tasks');expect(generateDraft).toHaveBeenCalledOnce();expect(reply.mode).toBe('search');expect(reply.facts.some(f=>f.id===task!.id)).toBe(false);
+    const reply=await perf.askPerformanceGuide(mgr,'my current tasks');expect(generateDraft).toHaveBeenCalledOnce();expect(reply.mode).toBe('search');expect(reply.facts.some(f=>f.text===summary!.text)).toBe(false);
   });
   it('Performance guide remains useful during provider failures and has no fixed daily allowance',async()=>{
     expect((await perf.askPerformanceGuide(self,'my review')).mode).toBe('search');expect(generateDraft).not.toHaveBeenCalled();

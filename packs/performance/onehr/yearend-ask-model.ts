@@ -4,12 +4,13 @@
  * nothing read from it can hold one. The patterns and fixed answers are the ones the mid-year Ask already ports.
  */
 import {
-  ASK_DECLINE, ASK_PER_MINUTE, ASK_RATER_SAY, ASK_SCORING_SAY, askCard, factsLeak, goGateOpen, intentKey, leakHit, raterAsk, scoringAsk, teamAsk, wantsResult,
+  ASK_PER_MINUTE, askCard, factsLeak, goGateOpen, intentKey, leakHit, raterAsk, scoringAsk, teamAsk, wantsResult,
   type AskCard,
 } from './midyear-ask-model';
 import { pyRe, screenMessage, type ScreenVerdict } from './source-screen';
 import type { HomeStepKey, HomeStepState } from './home-cards';
 import type { PerformanceTabId } from './tab-model';
+import { askWords, type AskWords } from './yearend-ask-words';
 
 export type AskPart = {
   key: HomeStepKey; state: HomeStepState; count: number | null;
@@ -50,148 +51,132 @@ export type YearendAskOut = {
 };
 
 const HELP = '/performance/onehr/help';
-const PART: Record<HomeStepKey, string> = {
-  kpi: 'KPI check-in', kpiSetting: 'KPI setting', feedback360: '360 feedback', competency: 'Competency self-assessment',
-  careerPlan: 'Career Plan', teamReview: 'Team review', calibration: 'Calibration', results: 'Results',
-};
-const STATE: Record<HomeStepState, string> = {
-  done: 'done', yourTurn: 'your turn', waiting: 'waiting', locked: 'not open yet', inProgress: 'in progress', released: 'released', notRequired: 'not required',
-};
-const LEAD: Record<AskLead, string> = { department: 'Department Review', calibration: 'Calibration', talentBox: 'Talent Box' };
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const day = (iso: string): string => {
+const LEADS: readonly AskLead[] = ['department', 'calibration', 'talentBox'];
+const day = (t: AskWords, iso: string): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : iso;
+  return m ? t('day', { day: String(Number(m[3])), month: t(`month.${Number(m[2])}`), year: m[1]! }) : iso;
 };
 const card = (label: string, source: string, href: string, title: string, sub = ''): AskCard => ({ ...askCard({ label, source, href }), title, sub });
-const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
-function actCard(a: AskAct): AskCard {
-  const due = a.dueOn ? `Due ${day(a.dueOn)}` : '';
-  if (a.kind === 'team') return card('Open Your team', 'Your team', a.href, 'Your team', `${people(a.count)} waiting on you`);
-  if (a.kind === 'lead') { const name = LEAD[a.lead ?? 'calibration']; return card(`Open ${name}`, "Your leaders' part", a.href, name, due); }
-  if (a.kind === 'feedback360') return card('Open 360 feedback', 'Your next step', a.href, PART.feedback360, due || `${a.count} to go`);
-  return card(`Open ${PART[a.kind]}`, 'Your next step', a.href, PART[a.kind], due || (a.left > 0 ? `${a.left} to go` : ''));
+function actCard(a: AskAct, t: AskWords): AskCard {
+  const due = a.dueOn ? t('card.due', { date: day(t, a.dueOn) }) : '';
+  const open = (name: string, source: string, sub: string) => card(t('card.open', { name }), source, a.href, name, sub);
+  if (a.kind === 'team') return card(t('card.open', { name: t('card.yourTeam') }), t('source.team'), a.href, t('card.yourTeam'), t('card.waitingOnYou', { count: a.count }));
+  if (a.kind === 'lead') return open(t(`lead.${a.lead ?? 'calibration'}`), t('source.leader'), due);
+  if (a.kind === 'feedback360') return open(t('part.feedback360'), t('source.nextStep'), due || t('card.toGo', { count: a.count }));
+  return open(t(`part.${a.kind}`), t('source.nextStep'), due || (a.left > 0 ? t('card.toGo', { count: a.left }) : ''));
 }
 
 /** `_ask_facts`: the page they are on, in words. Counts, dates and where things are. */
-export function yearendAskFacts(c: YearendAskContext): YearendAskFact[] {
+export function yearendAskFacts(c: YearendAskContext, t: AskWords = askWords()): YearendAskFact[] {
   const out: YearendAskFact[] = [];
-  const add = (id: string, source: string, text: string, href: string | null = null) => { out.push({ id, source, text, href }); };
-  if (c.cycle) add('cycle', 'Your dashboard', `${c.cycle.name} is open${c.cycle.closesOn ? ` until ${day(c.cycle.closesOn)}` : ''}.`);
-  else add('cycle', 'Your dashboard', 'No cycle is open; your dashboard shows your record.');
-  if (c.notIn) add('not-in', 'Your dashboard', "You are not in this cycle's own review.");
+  const add = (id: string, source: string, text: string, href: string | null = null) => { out.push({ id, source: t(`source.${source}`), text, href }); };
+  if (c.cycle) add('cycle', 'dashboard', c.cycle.closesOn ? t('fact.cycleUntil', { cycle: c.cycle.name, date: day(t, c.cycle.closesOn) }) : t('fact.cycleOpen', { cycle: c.cycle.name }));
+  else add('cycle', 'dashboard', t('fact.noCycle'));
+  if (c.notIn) add('not-in', 'dashboard', t('fact.notIn'));
   c.acts.forEach((a, i) => {
-    const k = actCard(a);
-    add(`act:${i}`, k.source, `Needs you now: ${k.title}${k.sub ? ` (${k.sub})` : ''}.`, a.href);
+    const k = actCard(a, t);
+    const title = k.title ?? k.label;
+    out.push({ id: `act:${i}`, source: k.source, text: k.sub ? t('fact.needsSub', { title, sub: k.sub }) : t('fact.needs', { title }), href: a.href });
   });
-  if (c.mode === 'running' && !c.acts.length) add('act:none', 'Your dashboard', 'Nothing needs you right now.');
+  if (c.mode === 'running' && !c.acts.length) add('act:none', 'dashboard', t('fact.nothing'));
   for (const p of c.parts) {
-    const until = p.openUntil ? ` It is open for you until ${day(p.openUntil)}.` : '';
-    const dates = p.window === 'before' && p.opensOn ? ` It opens on ${day(p.opensOn)}.`
-      : p.window === 'open' && p.closesOn && !until ? ` It closes on ${day(p.closesOn)}.`
-      : p.window === 'closed' && p.closesOn && !until ? ` It closed on ${day(p.closesOn)}: it can be read, not changed.` : '';
-    add(`part:${p.key}`, "The cycle's steps", `${PART[p.key]}: ${p.state === 'waiting' && p.count ? `${p.count} waiting` : STATE[p.state]}.${dates}${until}`);
+    const until = p.openUntil ? t('fact.openUntil', { date: day(t, p.openUntil) }) : '';
+    const dates = p.window === 'before' && p.opensOn ? t('fact.opensOn', { date: day(t, p.opensOn) })
+      : p.window === 'open' && p.closesOn && !until ? t('fact.closesOn', { date: day(t, p.closesOn) })
+      : p.window === 'closed' && p.closesOn && !until ? t('fact.closedOn', { date: day(t, p.closesOn) }) : '';
+    const part = t(`part.${p.key}`);
+    const state = p.state === 'waiting' && p.count ? t('fact.partWaiting', { part, count: p.count }) : t('fact.part', { part, state: t(`state.${p.state}`) });
+    add(`part:${p.key}`, 'steps', [state, dates, until].filter(Boolean).join(' '));
   }
-  if (c.team) add('team', 'Your team', c.team.waiting ? `${people(c.team.waiting)} on your team ${c.team.waiting === 1 ? 'is' : 'are'} waiting on you.` : 'No one on your team is waiting on you.', c.team.href);
-  for (const k of Object.keys(LEAD) as AskLead[]) if (c.leads[k]) add(`lead:${k}`, "Your leaders' part", `Your ${LEAD[k]} is on your dashboard.`, c.leads[k]!);
-  if (c.standHref) add('stand', 'Your dashboard', 'Where you stand shows your own results this cycle. I do not read out what it says.', c.standHref);
-  if (c.resultsHref) add('results', 'Your record', "Your last cycle's results card is on your dashboard. I do not read out what it says.", c.resultsHref);
-  if (c.planHref) add('plan', 'Your dashboard', 'Your Career Plan is on your dashboard.', c.planHref);
-  if (c.reportHref) add('report', 'Your record', 'Your 360 report is ready to open. It never names who wrote what.', c.reportHref);
-  if (c.recordHref) add('record', 'Your record', 'Your full record holds your past cycles.', c.recordHref);
-  if (c.led?.open) add('led', 'Your record', 'What you led is on your dashboard.', c.led.href);
-  add('closed-part', 'OneHR guide', "After a part's last day it can be read, not changed. If you missed it, ask Group People; I can't promise it will open again.");
-  add('help', 'Get Help', 'Get Help has quick answers for each page.', HELP);
+  if (c.team) add('team', 'team', c.team.waiting ? t('fact.teamWaiting', { count: c.team.waiting }) : t('fact.teamNone'), c.team.href);
+  for (const k of LEADS) if (c.leads[k]) add(`lead:${k}`, 'leader', t('fact.lead', { name: t(`lead.${k}`) }), c.leads[k]!);
+  if (c.standHref) add('stand', 'dashboard', t('fact.stand'), c.standHref);
+  if (c.resultsHref) add('results', 'record', t('fact.results'), c.resultsHref);
+  if (c.planHref) add('plan', 'dashboard', t('fact.plan'), c.planHref);
+  if (c.reportHref) add('report', 'record', t('fact.report'), c.reportHref);
+  if (c.recordHref) add('record', 'record', t('fact.record'), c.recordHref);
+  if (c.led?.open) add('led', 'record', t('fact.led'), c.led.href);
+  add('closed-part', 'guide', t('fact.closedPart'));
+  add('help', 'help', t('fact.help'), HELP);
   return out.filter((f) => !factsLeak([f.text]).length);
 }
 
 /** `_ask_where_results`: where results are, in words. Their own, or for a team question the leader's own way in. */
-export function yearendWhereResults(c: YearendAskContext, team = false): { where: string; cards: AskCard[] } {
+export function yearendWhereResults(c: YearendAskContext, team = false, t: AskWords = askWords()): { where: string; cards: AskCard[] } {
   if (team) {
-    if (c.led?.open) return { where: 'What you led, on your dashboard', cards: [ledCard(c.led.href)] };
-    if (c.team) return { where: 'your Team review', cards: [teamCard(c.team.href)] };
-    const lead = (['department', 'calibration', 'talentBox'] as const).find((k) => c.leads[k]);
-    if (lead) return { where: `your ${LEAD[lead]}`, cards: [leadCard(lead, c.leads[lead]!)] };
-    return { where: 'your leader view, once results are released to you', cards: [] };
+    if (c.led?.open) return { where: t('where.led'), cards: [ledCard(t, c.led.href)] };
+    if (c.team) return { where: t('where.team'), cards: [teamCard(t, c.team.href)] };
+    const lead = LEADS.find((k) => c.leads[k]);
+    if (lead) return { where: t('where.lead', { name: t(`lead.${lead}`) }), cards: [leadCard(t, lead, c.leads[lead]!)] };
+    return { where: t('where.leaderLater'), cards: [] };
   }
-  const record = c.recordHref ? [recordCard(c.recordHref)] : [];
-  if (c.mode === 'running' && c.standHref) return { where: 'Where you stand, on your dashboard', cards: [card('Open Where you stand', 'Your dashboard', c.standHref, 'Where you stand')] };
-  if (c.resultsHref) return { where: "your last cycle's results card, on your dashboard", cards: record };
-  return { where: 'your history, on your dashboard', cards: record };
+  const record = c.recordHref ? [recordCard(t, c.recordHref)] : [];
+  if (c.mode === 'running' && c.standHref) return { where: t('where.stand'), cards: [standCard(t, c.standHref)] };
+  if (c.resultsHref) return { where: t('where.results'), cards: record };
+  return { where: t('where.history'), cards: record };
 }
-const teamCard = (href: string) => card('Take me to my Team review', 'Your team', href, 'Team review');
-const leadCard = (k: AskLead, href: string) => card(`Take me to my ${LEAD[k]}`, "Your leaders' part", href, LEAD[k]);
-const ledCard = (href: string) => card('Open What you led', 'Your record', href, 'What you led');
-const recordCard = (href: string) => card('Open my full record', 'Your record', href, 'My full record');
+const standCard = (t: AskWords, href: string) => card(t('card.openStand'), t('source.dashboard'), href, t('card.stand'));
+const teamCard = (t: AskWords, href: string) => card(t('card.takeMe', { name: t('card.teamReview') }), t('source.team'), href, t('card.teamReview'));
+const leadCard = (t: AskWords, k: AskLead, href: string) => card(t('card.takeMe', { name: t(`lead.${k}`) }), t('source.leader'), href, t(`lead.${k}`));
+const ledCard = (t: AskWords, href: string) => card(t('card.openLed'), t('source.record'), href, t('card.led'));
+const recordCard = (t: AskWords, href: string) => card(t('card.openRecord'), t('source.record'), href, t('card.record'));
 
 const TALENT_BOX = pyRe(String.raw`\btalent box\b|\boff (the )?curve\b|\bsuggest with ai\b`, { i: true });
 const IDP_702010 = pyRe(String.raw`70[- ]?20[- ]?10`);
 
 /** `_ask_intent`: the questions with one right answer. Null: nothing fixed fits, or the page it is about is not here yet. */
-export function yearendAskIntent(msg: string, c: YearendAskContext): YearendAskHit | null {
+export function yearendAskIntent(msg: string, c: YearendAskContext, t: AskWords = askWords()): YearendAskHit | null {
   const key = intentKey(msg);
   if (!key || !goGateOpen(key, msg)) return null;
   const hit = (say: string, cards: AskCard[] = []): YearendAskHit => ({ key, say, cards });
-  const helpCards = (title: string) => [card(title, 'Get Help', HELP, title)];
+  const helpCards = (title: string) => [card(title, t('source.help'), HELP, title)];
   switch (key) {
     case 'own':
-      return c.mode === 'running' && c.standHref
-        ? hit('Your own results this cycle are in Where you stand, on your dashboard. Details opens the rest.', [card('Open Where you stand', 'Your dashboard', c.standHref, 'Where you stand')]) : null;
+      return c.mode === 'running' && c.standHref ? hit(t('say.own'), [standCard(t, c.standHref)]) : null;
     case 'help':
-      return hit(`Sorry about that. Get Help has quick answers for each page${c.helpReport ? ', and Report a problem sends it to Group People with a reference. Their reply comes back to you there' : ''}.`,
-        helpCards(c.helpReport ? 'Report a problem' : 'Get Help'));
+      return hit(t(c.helpReport ? 'say.helpReport' : 'say.help'), helpCards(t(c.helpReport ? 'card.reportProblem' : 'card.getHelp')));
     case 'missed':
-      return hit("Once a part has closed you can still read it, but it can't be changed here. If something stopped you finishing in time, ask Group People: only they can open it again for you, and I can't promise it.",
-        c.helpReport ? helpCards('Ask Group People') : []);
+      return hit(t('say.missed'), c.helpReport ? helpCards(t('card.askPeople')) : []);
     case 'textsize':
-      return hit('Account menu, at the top right, then Text size. It changes at once and is kept in this browser.');
+      return hit(t('say.textsize'));
     case 'theme':
-      return hit('The sun or moon button at the top right switches between light and dark. It changes at once.');
-    case 'pending': {
-      const n = c.acts.length;
-      return hit(n === 0 ? 'Nothing needs you right now.' : n === 1 ? 'One thing needs you.' : n <= 3 ? `${n} things need you. Start with the first.` : `${n} things need you. Here are the first three.`,
-        c.acts.slice(0, 3).map(actCard));
-    }
+      return hit(t('say.theme'));
+    case 'pending':
+      return hit(t('say.pending', { count: c.acts.length }), c.acts.slice(0, 3).map((a) => actCard(a, t)));
     case 'approve': {
       const href = c.doors['pm.approve'];
-      return href ? hit("Your team's KPIs open on the KPI approval page.", [card('Review their KPIs', 'Your team', href, 'Approve their KPIs')])
-        : hit('No KPIs are waiting on your approval in this cycle.');
+      return href ? hit(t('say.approve'), [card(t('card.review'), t('source.team'), href, t('card.approve'))]) : hit(t('say.approveNone'));
     }
     case 'setting': {
       const href = c.doors['pm.setting'];
-      return href ? hit('Your KPI setting is on your dashboard.', [card('Open my KPI setting', 'Your KPI setting', href, 'KPI setting')])
-        : hit("KPI setting isn't open in this cycle: it runs in the Early Year cycle, after the Year-End closes.");
+      return href ? hit(t('say.setting'), [card(t('card.myKpiSetting'), t('source.setting'), href, t('card.kpiSetting'))]) : hit(t('say.settingClosed'));
     }
     case 'report':
-      return c.reportHref ? hit("It's ready to open from here.", [card('Open my 360 report', 'Your record', c.reportHref, 'My 360 report')])
-        : hit('You have no 360 report yet. It shows on your dashboard once Group People releases one.');
+      return c.reportHref ? hit(t('say.report'), [card(t('card.openReport'), t('source.record'), c.reportHref, t('card.report'))]) : hit(t('say.reportNone'));
     case 'kpis27': // outside the one-way Early Year, "my KPIs" is this cycle's targets
     case 'targets':
     case 'comps': {
-      const what = key === 'comps' ? 'competencies' : 'KPI targets';
+      const name = t(key === 'comps' ? 'what.competencies' : 'what.targets');
       const href = c.doors[key === 'comps' ? 'competency.my' : 'pm.my'];
-      return href ? hit(`Your ${what} for this cycle open from here.`, [card(`Open my ${what}`, 'Your dashboard', href, `Your ${what}`)])
-        : hit(`You have no ${what} for the cycle on your dashboard yet.`);
+      return href ? hit(t('say.what', { name }), [card(t('card.openMy', { name }), t('source.dashboard'), href, t('card.yourName', { name }))])
+        : hit(t('say.whatNone', { name }));
     }
     case 'plan':
       if (IDP_702010.test(msg)) return null;
-      return c.planHref ? hit('Your Career Plan is on your dashboard.', [card('Open my Career Plan', 'Your dashboard', c.planHref, 'My Career Plan')])
-        : hit("Your Career Plan isn't open on your dashboard right now.");
+      return c.planHref ? hit(t('say.plan'), [card(t('card.openPlan'), t('source.dashboard'), c.planHref, t('card.plan'))]) : hit(t('say.planClosed'));
     case 'records':
-      return c.recordHref ? hit('Your full record opens on its own page; your history is on your dashboard too.', [recordCard(c.recordHref)])
-        : hit('You have no past cycle on record yet. Your history fills in once one closes.');
+      return c.recordHref ? hit(t('say.records'), [recordCard(t, c.recordHref)]) : hit(t('say.recordsNone'));
     case 'team':
-      return c.team ? hit('Your Team review is on your dashboard, under Your team.', [teamCard(c.team.href)]) : hit('You have no Team review open in this cycle.');
+      return c.team ? hit(t('say.team'), [teamCard(t, c.team.href)]) : hit(t('say.teamNone'));
     case 'dept':
     case 'calib': {
       const k: AskLead = key === 'dept' ? 'department' : TALENT_BOX.test(msg) ? 'talentBox' : 'calibration';
       const href = c.leads[k];
-      return href ? hit(`Your ${LEAD[k]} opens from here.`, [leadCard(k, href)]) : null;
+      return href ? hit(t('say.lead', { name: t(`lead.${k}`) }), [leadCard(t, k, href)]) : null;
     }
     case 'led':
-      return c.led?.open ? hit('What you led is on your dashboard.', [ledCard(c.led.href)])
-        : hit(c.led ? "Your people's results come once Group People releases them to you." : "There's nothing you led to show yet: it appears once a cycle you led closes.");
+      return c.led?.open ? hit(t('say.led'), [ledCard(t, c.led.href)]) : hit(t(c.led ? 'say.ledLater' : 'say.ledNone'));
     default:
       return null; // its page is not in this app yet: listed in the notes, never guessed at
   }
@@ -200,27 +185,26 @@ export function yearendAskIntent(msg: string, c: YearendAskContext): YearendAskH
 export const YEAREND_ASK_KEYS = ['own', 'help', 'missed', 'textsize', 'theme', 'pending', 'approve', 'setting', 'report', 'kpis27', 'targets', 'comps', 'plan', 'records', 'team', 'dept', 'calib', 'led'] as const;
 
 /** `_ask_suggestions`: up to four, only what is theirs. */
-export function yearendAskSuggestions(c: YearendAskContext): string[] {
+export function yearendAskSuggestions(c: YearendAskContext, t: AskWords = askWords()): string[] {
   const out: string[] = [];
-  if (c.doors['pm.my']) out.push('Show my KPI targets');
-  if (c.doors['competency.my']) out.push('Show my competencies');
-  if (c.acts.length) out.push("What's pending for me?");
-  if (c.doors['pm.approve']) out.push("Take me to my team's KPIs");
-  if (c.team) out.push('Take me to my Team review');
-  if (c.led?.open) out.push('Open What you led');
-  if (c.reportHref) out.push('Open my 360 report');
-  if (c.planHref) out.push("Where's my Career Plan?");
-  if (c.recordHref) out.push('Open my full record');
-  out.push('How does the review work?');
-  return out.slice(0, 4);
+  if (c.doors['pm.my']) out.push('targets');
+  if (c.doors['competency.my']) out.push('competencies');
+  if (c.acts.length) out.push('pending');
+  if (c.doors['pm.approve']) out.push('approve');
+  if (c.team) out.push('team');
+  if (c.led?.open) out.push('led');
+  if (c.reportHref) out.push('report');
+  if (c.planHref) out.push('plan');
+  if (c.recordHref) out.push('record');
+  out.push('how');
+  return out.slice(0, 4).map((k) => t(`suggest.${k}`));
 }
 
-const resultSay = (where: string) => `I don't read results out here. They're in ${where}.`;
 /** What a model wrote goes through this before anyone sees it: null when it is fine, else the fixed answer. */
-export function yearendAskLeak(text: string, c: YearendAskContext): YearendAskOut | null {
+export function yearendAskLeak(text: string, c: YearendAskContext, t: AskWords = askWords()): YearendAskOut | null {
   if (!leakHit(text)) return null;
-  const w = yearendWhereResults(c);
-  return { mode: 'blocked', blocked: 'result', say: resultSay(w.where), cards: w.cards, quickReplies: ["What's pending for me?"] };
+  const w = yearendWhereResults(c, false, t);
+  return { mode: 'blocked', blocked: 'result', say: t('say.result', { where: w.where }), cards: w.cards, quickReplies: [t('suggest.pending')] };
 }
 
 const RESULT_NOUN = String.raw`(?:ratings?|results?|scores?|bands?|grades?|marks?|potential|talent status|panels?|360|feedback|performance)`;
@@ -248,24 +232,23 @@ export function colleagueAsk(msg: string): boolean {
   const text = msg.normalize('NFKC');
   return COLLEAGUE_WORD.test(text) || COLLEAGUE.some((re) => [...text.matchAll(re)].some((m) => !NOT_A_NAME.has(m[1]!.toLowerCase())));
 }
-export const ASK_COLLEAGUE_SAY = "That isn't something I can tell you. I only help with your own review and where things are.";
-
 /** The `/ask` pipeline up to the model, in OneHR's order: raters, scoring, results, the screen, then the intents. */
-export function yearendAskTurn(i: { msg: string; recent: number; context: YearendAskContext }): YearendAskOut {
+export function yearendAskTurn(i: { msg: string; recent: number; context: YearendAskContext }, t: AskWords = askWords()): YearendAskOut {
   const msg = (i.msg || '').trim().slice(0, 600);
   const blocked = (b: NonNullable<YearendAskOut['blocked']>, say: string, quickReplies: string[] = [], cards: AskCard[] = []): YearendAskOut => ({ mode: 'blocked', blocked: b, say, quickReplies, cards });
-  if (!msg) return { mode: 'empty', say: "Ask me where something is, or what's waiting on you.", cards: [], quickReplies: [] };
-  if (i.recent >= ASK_PER_MINUTE) return { mode: 'slowed', say: "That's a few questions at once. Give it a moment, then ask again.", cards: [], quickReplies: [] };
-  if (raterAsk(msg)) return blocked('rater', ASK_RATER_SAY, i.context.reportHref ? ['Open my 360 report'] : []);
-  if (scoringAsk(msg)) return blocked('scoring', ASK_SCORING_SAY, ["What's pending for me?"]);
+  const pending = () => [t('suggest.pending')];
+  if (!msg) return { mode: 'empty', say: t('say.empty'), cards: [], quickReplies: [] };
+  if (i.recent >= ASK_PER_MINUTE) return { mode: 'slowed', say: t('say.slowed'), cards: [], quickReplies: [] };
+  if (raterAsk(msg)) return blocked('rater', t('say.rater'), i.context.reportHref ? [t('suggest.report')] : []);
+  if (scoringAsk(msg)) return blocked('scoring', t('say.scoring'), pending());
   if (wantsResult(msg)) {
-    const w = yearendWhereResults(i.context, teamAsk(msg));
-    return blocked('result', resultSay(w.where), ["What's pending for me?"], w.cards);
+    const w = yearendWhereResults(i.context, teamAsk(msg), t);
+    return blocked('result', t('say.result', { where: w.where }), pending(), w.cards);
   }
-  if (colleagueAsk(msg)) return blocked('colleague', ASK_COLLEAGUE_SAY, ["What's pending for me?"]);
+  if (colleagueAsk(msg)) return blocked('colleague', t('say.colleague'), pending());
   const kind = screenMessage(msg);
-  if (kind) return blocked(kind, ASK_DECLINE[kind]);
-  const hit = yearendAskIntent(msg, i.context);
+  if (kind) return blocked(kind, t(`say.${kind}`));
+  const hit = yearendAskIntent(msg, i.context, t);
   if (hit) return { mode: 'direct', say: hit.say, cards: hit.cards, quickReplies: [] };
   return { mode: 'open', say: '', cards: [], quickReplies: [] };
 }

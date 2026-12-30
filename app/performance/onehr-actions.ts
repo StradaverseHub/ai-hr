@@ -1,4 +1,5 @@
 'use server';
+import { getLocale } from 'next-intl/server';
 import {readCompetencySections} from '@/packs/performance/onehr/competency-section-model';
 import { readKpiSettingForm } from '@/packs/performance/onehr/setting-form-model';
 import { assessmentReturnPath } from '@/lib/performance-navigation';
@@ -345,8 +346,11 @@ export async function assessmentCalibrationPersonAction(sessionId:string,reviewI
  const s=await getSession();try{return await perf.getAssessmentCalibrationPerson(s,z.uuid().parse(sessionId),z.uuid().parse(reviewId),z.enum(['performance','potential','both']).parse(axis));}catch(error){return {error:await actionError(error)};}
 }
 
+export async function openPerformanceGuideAction(){
+ const {s,scopeIds}=await scopedSession();try{return await perf.getYearendAskOpening(s,scopeIds,await getLocale());}catch(error){return {error:await actionError(error)};}
+}
 export async function askPerformanceGuideAction(question:string,history:unknown=[]){
- const {s,scopeIds}=await scopedSession();try{return await perf.askPerformanceGuide(s,question,history,scopeIds);}catch(error){return {error:await actionError(error)};}
+ const {s,scopeIds}=await scopedSession();try{return await perf.askPerformanceGuide(s,question,history,scopeIds,await getLocale());}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideReportAction(filters:unknown={}){
  const s=await getSession();try{return await perf.getPerformanceGuideReport(s,filters);}catch(error){return {error:await actionError(error)};}
