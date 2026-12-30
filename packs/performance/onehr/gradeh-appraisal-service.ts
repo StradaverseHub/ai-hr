@@ -244,6 +244,8 @@ export async function submitGradehAppraisal(ctx: SessionContext, input: z.input<
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to submit.');
   return withPerformanceTenant(ctx, async (tx) => {
+    // Never worked out on bands or points that are being changed this moment.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext(${'onehr_gradeh_setting:' + ctx.tenantId}))`);
     const { me, cycle, settings } = await open(tx, ctx);
     if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
     const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);

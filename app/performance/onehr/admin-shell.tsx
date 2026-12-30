@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
+import { getSession } from '@/lib/session';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
-import { gradehSwitchedOn } from '@/packs/performance/onehr/gradeh-people-service';
+import { gradehAdminTab } from '@/packs/performance/onehr/gradeh-people-service';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -28,6 +29,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   const t = await getTranslations('performanceAdmin');
   const current = adminSection(section), active = current?.tabs.find((x) => x.key === tab);
   if (!current || !active) throw Error(`Unknown admin tab ${section}/${tab}.`);
+  const gradeh = current.tabs.some((x) => x.key === 'gradeh') ? await gradehAdminTab(await getSession()) : null;
   const pages = visibleAdminPages(active), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
   return (
     <div data-performance-admin className="mx-auto w-full max-w-[1600px] gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -55,10 +57,10 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
             {cycleName && !state && <span className="text-sm text-muted-foreground">{cycleName}</span>}
           </div>
           <nav aria-label={title} className="flex gap-1 overflow-x-auto border-b border-border">
-            {current.tabs.filter((x) => x.key !== 'gradeh' || gradehSwitchedOn()).map((x) => (
+            {current.tabs.filter((x) => x.key !== 'gradeh' || gradeh).map((x) => (
               <Link
                 key={x.key}
-                href={adminPageHref(cycleId, current.key, x.key)}
+                href={x.key === 'gradeh' && gradeh === 'people' ? '/performance/gradeh' : adminPageHref(cycleId, current.key, x.key)}
                 aria-current={x.key === active.key ? (pages.length > 1 ? 'true' : 'page') : undefined}
                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors ${x.key === active.key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
               >

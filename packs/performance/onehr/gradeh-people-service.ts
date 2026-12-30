@@ -24,6 +24,15 @@ const open = async (tx: Tx, ctx: SessionContext): Promise<Access> => {
   return loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
 };
 
+/** Where the admin area's Grade H tab leads: the settings are the super admin's, the people list its own tick's. Null: no tab. */
+export async function gradehAdminTab(ctx: SessionContext): Promise<'settings' | 'people' | null> {
+  if (!gradehSwitchedOn()) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await open(tx, ctx);
+    return a.isSuper ? 'settings' : a.admin('gradeh.read') ? 'people' : null;
+  });
+}
+
 /** The year-end cycle that is running; null when there is none. */
 async function yearEnd(tx: Tx) {
   const [row] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })

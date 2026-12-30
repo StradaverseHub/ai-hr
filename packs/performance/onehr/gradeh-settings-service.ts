@@ -1,7 +1,8 @@
 /**
  * Grade H settings: read and save, one card at a time. The super admin alone (the table's row security is the second
  * door). Org-wide keys are the default; "<name>@<cycle id>" is one cycle's own value and beats it.
- * A change of cut-offs or points applies to results submitted after it: re-working stored bands is its own slice (GO-LIVE.md).
+ * A change of cut-offs or points works submitted bands out again until results are released (gradeh-rework.ts): the page checks
+ * how many first, and a save whose count has moved since is refused.
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
@@ -14,6 +15,8 @@ import { loadAccess } from './access-store';
 import { GRADEH_DEFAULTS, gradehLpMax, gradehPerfCutsError, gradehPoints, gradehPotCutsError, gradehSetting,
   type GradehSettingName } from './gradeh-model';
 import { gradehSwitchedOn } from './gradeh-people-service';
+import { reworkGradeh, type GradehRework } from './gradeh-rework';
+import { gradehScales } from './form-text-service';
 import { policySchema } from './model';
 import { storedTextRefusal } from './source-screen';
 import { limitsChanges, limitsParse, ratioScopesFrom, ratioSettingsFor, scopeWords, TB_RATIO_KINDS, TB_RULES_MAX_ROWS } from './yearend-tbox-limits-model';
@@ -23,8 +26,6 @@ export const GRADEH_SETTING_ACTIONS = ['module', 'cutoff', 'deemed_on', 'deemed'
 export type GradehSettingAction = (typeof GRADEH_SETTING_ACTIONS)[number];
 type Fields = Readonly<Record<string, string>>;
 const NOT_OFFERED = 'Grade H Appraisal is not offered on the active cycle (it needs a Year-End cycle, on a server where it is switched on), so there is nothing to save yet.';
-/** What a change of cut-offs or points leaves alone until the re-work slice is built. */
-const KEPT = 'Results already submitted keep the bands they were submitted with.';
 const STALE = 'This record changed. Reload before saving.';
 /** The stored keys each card writes: what its stale-page check covers. */
 const CARD_NAMES: Record<Exclude<GradehSettingAction, 'module' | 'cutoff' | 'ratio'>, readonly GradehSettingName[]> = {
@@ -47,7 +48,7 @@ async function superOnly(tx: Tx, ctx: SessionContext, refusal = 'Only the super 
 }
 
 async function yearEnd(tx: Tx, lock: boolean) {
-  const q = tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, status: reviewCycle.status, policy: onehrCycle.policy, revision: onehrCycle.revision })
+  const q = tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, status: reviewCycle.status, periodEnd: reviewCycle.periodEnd, policy: onehrCycle.policy, revision: onehrCycle.revision })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(and(sql`${reviewCycle.status} in ('open','calibration')`, sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`)).limit(1);
   const [r] = await (lock ? q.for('no key update') : q);
@@ -149,7 +150,7 @@ export async function getGradehSettings(ctx: SessionContext, scope = '') {
       ratio: {
         bg, unit: bg && unit ? unit.key : '', label: !bg ? 'All BG' : unit ? `${group!.label}, ${unit.label}` : group!.label, follow,
         people: !bg ? people.n : (unit ?? group!).people, on: bg ? ratio.scope_on : sc.master, master: sc.master, ticks: ratio.ticks, rules: ratio.rules,
-        own: !!bg && (unit ? `${bg}|${unit.key}` in sc.units : bg in sc.bgs), parent: unit ? 'its group' : 'All BG', seen: ratioSeen(stored),
+        own: !!bg && (unit ? `${bg}|${unit.key}` in sc.units : bg in sc.bgs), seen: ratioSeen(stored),
       },
       cycle: { id, name: cycle.name, revision: cycle.revision, moduleOn: !!cycle.policy.modules.gradeh, confirmCutoff: cycle.policy.confirmCutoff ?? '' },
       people: people.n,
@@ -187,8 +188,23 @@ const mytToUtc = (date: string, time: string): string | null =>
 
 const mytDay = (at: string) => new Date(Date.parse(at) + 8 * 3_600_000).toISOString().slice(0, 10);
 
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const LEFT = 'any band moved by a calibrator or by you was left as it is.';
+export type GradehSettingCheck = { words: string; expect: Record<string, string> };
+
 /** One card's save: `seen` is what the page was drawn from. Returns the message to show. */
 export async function saveGradehSetting(ctx: SessionContext, action: GradehSettingAction, f: Fields): Promise<string> {
+  return (await runSetting(ctx, action, f, false)).words;
+}
+
+/** What a save of the bands or the points would change, by the same steps as the save. Writes nothing. */
+export async function checkGradehSetting(ctx: SessionContext, action: GradehSettingAction, f: Fields): Promise<GradehSettingCheck> {
+  if (action !== 'perf_cuts' && action !== 'pot' && action !== 'points') throw new Error('Not found.');
+  return runSetting(ctx, action, f, true);
+}
+
+async function runSetting(ctx: SessionContext, action: GradehSettingAction, f: Fields, checking: boolean): Promise<GradehSettingCheck> {
+  const said = (words: string): GradehSettingCheck => ({ words, expect: {} });
   if (!GRADEH_SETTING_ACTIONS.includes(action)) throw new Error('Not found.');
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to change Grade H settings.');
@@ -213,9 +229,8 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
         if (f.on !== '1' && f.on !== '0') throw new Error('Pick On or Off.');
         const on = f.on === '1';
         if (on === !!policy.modules.gradeh) throw new Error(`It is already ${on ? 'on' : 'off'}.`);
-        // Strict: nothing here records who has started an appraisal, so a cycle with people listed is not switched off.
-        const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(eq(onehrGradehPerson.cycleId, id));
-        if (!on && people.n) throw new Error(`Grade H Appraisal can't be switched off: ${people.n} ${people.n === 1 ? 'person has' : 'people have'} started it. To stop it, close its dates. Their work is kept.`);
+        const [started] = [...await tx.execute<{ n: number }>(sql`select app.onehr_gradeh_started(${id}::uuid) as n`)];
+        if (!on && started.n) throw new Error(`Grade H Appraisal can't be switched off: ${n(started.n, 'person has', 'people have')} started it. To stop it, close its dates. Their work is kept.`);
         await audit({ gradeh: !!policy.modules.gradeh }, { gradeh: on });
         policy = { ...policy, modules: { ...policy.modules, gradeh: on } };
         message = `Saved: Grade H Appraisal is ${on ? 'on' : 'off'} for ${cycle.name}.`;
@@ -228,7 +243,7 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
           : `${cycle.name} has no confirmation cut-off: nobody is asked.`;
       }
       await tx.update(onehrCycle).set({ policy: policySchema.parse(policy), revision: cycle.revision + 1 }).where(eq(onehrCycle.cycleId, id));
-      return message;
+      return said(message);
     }
 
     const stored = await readStore(tx);
@@ -236,16 +251,19 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
     const get = <K extends GradehSettingName>(n: K, c: string | null = id) => gradehSetting(n, stored, c);
     let writes = new Map<string, string | null>();
     const put = (key: string, value: unknown) => writes.set(key, typeof value === 'string' ? value : JSON.stringify(value));
-    let message: string, remark: string | undefined, words: string | undefined;
+    let message = '', remark: string | undefined, words: string | undefined;
+    const reason = () => (checking ? undefined : remarkOf(f.remark));
+    /** What the re-work reports back, for the two band cards and for points that start now. */
+    let rework: { mode: 'bands' | 'points'; counts: (r: GradehRework) => [string, number][]; now: (r: GradehRework) => string; saved: (r: GradehRework) => string } | null = null;
 
     if (action === 'ratio') {
       const saved = await saveRatio(stored, await ratioFollow(tx, id), f);
-      if (!saved.writes.size) return saved.message;
+      if (!saved.writes.size) return said(saved.message);
       remark = remarkOf(f.remark);
       ({ message, words, writes } = saved);
     } else if (action === 'deemed_on') {
       if (f.on !== '1' && f.on !== '0') throw new Error('Pick On or Off.');
-      if (Number(f.on) === get('gradeh_deemed_on')) return `It is already ${f.on === '1' ? 'on' : 'off'}.`;
+      if (Number(f.on) === get('gradeh_deemed_on')) return said(`It is already ${f.on === '1' ? 'on' : 'off'}.`);
       put('gradeh_deemed_on', Number(f.on));
       message = f.on === '1' ? 'Saved: a result not acknowledged by the deadline is treated as acknowledged.'
         : "Saved: there is no deadline. A result waits until the person acknowledges, or their line manager records it in person. Nobody has been deemed yet.";
@@ -263,10 +281,10 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
         message = `Saved: people who have not acknowledged are treated as acknowledged ${days} day${days === 1 ? '' : 's'} after the line manager submits.`;
       } else throw new Error('Pick a fixed date and time, or a number of days.');
     } else if (action === 'early') {
-      const said: string[] = [];
+      const parts: string[] = [];
       for (const [part, key, label, cells] of [['hod', 'hod_fallback_at', 'HOD', ['gradeh_hod_pot', 'gradeh_hod_perf']], ['bu', 'bu_fallback_at', 'BU CEO', ['gradeh_buceo']]] as const) {
         const date = (f[`${part}_date`] ?? '').trim(), time = (f[`${part}_time`] ?? '').trim();
-        if (!date && !time) { put(key, ''); said.push(`${label}: none (the calendar alone)`); continue; }
+        if (!date && !time) { put(key, ''); parts.push(`${label}: none (the calendar alone)`); continue; }
         const at = mytToUtc(date, time || '00:00');
         if (!at) throw new Error(`Pick the date and the time of the ${label} fallback, or clear both for none.`);
         put(key, at);
@@ -275,37 +293,45 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
         const first = opens[0], last = closes.at(-1);
         if (first && last) {
           if (date < first || date > last) throw new Error(`The ${label} fallback must be inside the part's dates, ${first} to ${last}.`);
-          said.push(`${label}: ${date} ${time || '00:00'} MYT.`);
-        } else said.push(`${label}: ${date} ${time || '00:00'} MYT. The ${label} part has no dates on the calendar yet, so its fallback was not checked against them.`);
+          parts.push(`${label}: ${date} ${time || '00:00'} MYT.`);
+        } else parts.push(`${label}: ${date} ${time || '00:00'} MYT. The ${label} part has no dates on the calendar yet, so its fallback was not checked against them.`);
       }
-      message = `Saved. ${said.join(' ')}`;
+      message = `Saved. ${parts.join(' ')}`;
     } else if (action === 'perf_cuts') {
       const cuts = [num(f.c_be, 'The BE cut-off'), num(f.c_me, 'The ME cut-off'), num(f.c_ae, 'The AE cut-off'), num(f.c_ou, 'The OU cut-off')];
       const error = gradehPerfCutsError(cuts);
       if (error) throw new Error(error);
-      remark = remarkOf(f.remark);
+      remark = reason();
       put('gradeh_perf_cuts', cuts);
-      message = `Saved. ${KEPT}`;
+      rework = {
+        mode: 'bands', counts: (r) => [['expect_perf', r.perf], ['expect_pot', r.pot]],
+        now: (r) => `${r.perf} performance and ${r.pot} potential`,
+        saved: (r) => `Saved. ${n(r.perf, 'performance band')} re-worked for ${n(r.people, 'person', 'people')}; ${LEFT}`,
+      };
     } else if (action === 'perf_curve') {
       const mode = f.crv;
       if (mode !== 'normal' && mode !== 'pat' && mode !== 'custom') throw new Error("Pick Normal, each unit's PAT Ref, or Custom.");
       put('gradeh_perf_curve_mode', mode);
-      let said = mode === 'normal' ? 'normal' : "following each unit's PAT Ref";
+      let line = mode === 'normal' ? 'normal' : "following each unit's PAT Ref";
       if (mode === 'custom') {
         const parts = curve([num(f.cv_ua, 'The UA share'), num(f.cv_be, 'The BE share'), num(f.cv_me, 'The ME share'), num(f.cv_ae, 'The AE share'), num(f.cv_ou, 'The OU share')]);
         put('gradeh_perf_curve_custom', parts);
-        said = `custom ${parts.join('/')}`;
+        line = `custom ${parts.join('/')}`;
       }
-      message = `Saved: the performance curve reference is ${said}.`;
+      message = `Saved: the performance curve reference is ${line}.`;
     } else if (action === 'pot') {
       const top = gradehLpMax(gradehPoints(get('gradeh_points')));
       const cuts = [num(f.p_mid, 'The Mid cut-off'), num(f.p_high, 'The High cut-off')];
       const error = gradehPotCutsError(cuts, top);
       if (error) throw new Error(error);
       const shares = curve([num(f.pc_low, 'The Low share'), num(f.pc_mid, 'The Mid share'), num(f.pc_high, 'The High share')]);
-      remark = remarkOf(f.remark);
+      remark = reason();
       put('gradeh_pot_cuts', cuts); put('gradeh_pot_curve', shares);
-      message = `Saved. ${KEPT}`;
+      rework = {
+        mode: 'bands', counts: (r) => [['expect_pot', r.pot], ['expect_perf', r.perf]],
+        now: (r) => `${r.pot} potential and ${r.perf} performance`,
+        saved: (r) => `Saved. ${n(r.pot, 'potential band')} re-worked for ${n(r.people, 'person', 'people')}; ${LEFT}`,
+      };
     } else {
       const next = ['dc', 'dn', 'vc', 'vn'].map((k) => {
         const v = (f[k] ?? '').trim().replace(/,/g, '.');
@@ -330,22 +356,24 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
       const scale = (cuts: readonly number[], from: number) => cuts.map((c) => Math.round((c * max(next)) / (from || max(next)) * 100) / 100);
       const orgCuts = [...get('gradeh_pot_cuts', null)], curCuts = [...get('gradeh_pot_cuts')];
       const orgAfter = scale(orgCuts, max(old));
-      const check = (cuts: number[], who: string) => {
-        const error = gradehPotCutsError(cuts, max(next));
+      const check = (cuts: number[], who: string, top = max(next)) => {
+        const error = gradehPotCutsError(cuts, top);
         if (error) throw new Error(`The potential cut-offs would not stay valid on these points (${who}: ${error}). Change them first.`);
       };
       check(orgAfter, 'the default');
-      // Past cycles with a Grade H list keep what they were worked on. Strict: every other cycle with a list is pinned.
-      const listed = await tx.selectDistinct({ cycleId: onehrGradehPerson.cycleId }).from(onehrGradehPerson);
-      for (const { cycleId: other } of listed) {
-        if (other === id) continue;
+      // Past cycles with a Grade H list keep what they were worked on. A later one follows the default.
+      const listed = await tx.selectDistinct({ cycleId: reviewCycle.id, status: reviewCycle.status, periodEnd: reviewCycle.periodEnd })
+        .from(onehrGradehPerson).innerJoin(reviewCycle, eq(reviewCycle.id, onehrGradehPerson.cycleId));
+      for (const { cycleId: other, status, periodEnd } of listed) {
+        if (other === id || !(status === 'closed' || periodEnd < cycle.periodEnd || gradehPointsReleasedOn(other))) continue;
         if (!stored.get(`gradeh_points@${other}`)) put(`gradeh_points@${other}`, old);
         if (!stored.get(`gradeh_pot_cuts@${other}`)) put(`gradeh_pot_cuts@${other}`, orgCuts);
       }
-      remark = remarkOf(f.remark);
+      remark = reason();
       put('gradeh_points', next); put('gradeh_pot_cuts', orgAfter);
       const range = (c: number[]) => `Mid from ${c[0]}, High from ${c[1]}`;
       if (when === 'next') {
+        check(curCuts, 'the current cycle', max(curOld));
         put(`gradeh_points@${id}`, curOld); put(`gradeh_pot_cuts@${id}`, curCuts);
         message = `Saved. The new points start from the next cycle on ${next.join(' · ')}: ${cycle.name} keeps ${curOld.join(' · ')}. The default cut-offs move with them, to ${range(orgAfter)}.`;
       } else {
@@ -353,19 +381,47 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
         let after = orgAfter;
         if (stored.get(`gradeh_pot_cuts@${id}`) || max(curOld) !== max(old)) {
           after = scale(curCuts, max(curOld));
-          check(after, cycle.name);
+          check(after, 'the current cycle');
           put(`gradeh_pot_cuts@${id}`, after);
         }
-        message = `Saved. ${cycle.name} uses ${next.join(' · ')} now. ${KEPT} The cut-offs move to ${range(after)}.`;
+        const both = (r: GradehRework) => `${n(r.scores, 'potential score')} and ${n(r.pot, 'band')}`;
+        rework = {
+          mode: 'points', counts: (r) => [['expect_scores', r.scores], ['expect_pot', r.pot]],
+          now: (r) => `${n(r.scores, 'score')} and ${n(r.pot, 'band')}`,
+          saved: (r) => `Saved. ${cycle.name} is re-worked on ${next.join(' · ')} now: ${both(r)}; ${LEFT} The cut-offs move to ${range(after)}.`,
+        };
       }
     }
 
-    await audit(Object.fromEntries([...writes.keys()].map((k) => [k, stored.get(k) ?? null])), words ? { ...Object.fromEntries(writes), words } : Object.fromEntries(writes), remark);
+    let done: GradehRework | undefined;
+    if (rework) {
+      const after = new Map(stored);
+      for (const [key, value] of writes) if (value === null) after.delete(key); else after.set(key, value);
+      const settings = {
+        perfCuts: gradehSetting('gradeh_perf_cuts', after, id), potCuts: gradehSetting('gradeh_pot_cuts', after, id),
+        points: gradehSetting('gradeh_points', after, id), scales: await gradehScales(tx),
+      };
+      const found = await reworkGradeh(tx, id, settings, rework.mode, false), counts = rework.counts(found);
+      if (checking) {
+        const bands = rework.mode === 'points' ? `${n(found.scores, 'potential score')} and ${n(found.pot, 'band')}`
+          : `${n(found.perf, 'performance band')} and ${n(found.pot, 'potential band')}`;
+        const inside = found.values ? ` ${n(found.values, 'performance figure moves', 'performance figures move')} with the band the same.` : '';
+        return {
+          words: `Submitted results that change: ${bands}, for ${n(found.people, 'person', 'people')}.${inside} A band moved by a calibrator or by you stays as it is.`,
+          expect: Object.fromEntries(counts.map(([k, v]) => [k, String(v)])),
+        };
+      }
+      if (counts.some(([k, v]) => f[k] !== String(v))) throw new Error(`The count changed since you checked it (now ${rework.now(found)}): check it again before saving.`);
+      done = await reworkGradeh(tx, id, settings, rework.mode, true);
+      message = rework.saved(done);
+    } else if (checking) return said('No submitted result changes: the new points start from the next cycle.');
+
+    await audit(Object.fromEntries([...writes.keys()].map((k) => [k, stored.get(k) ?? null])), { ...Object.fromEntries(writes), ...(words ? { words } : {}), ...(done ? { reworked: done } : {}) }, remark);
     for (const [key, value] of writes) {
       if (value === null) await tx.delete(S).where(eq(S.key, key));
       else await tx.insert(S).values({ tenantId: ctx.tenantId, key, value, updatedBy: userId })
         .onConflictDoUpdate({ target: [S.tenantId, S.key], set: { value, updatedBy: userId, updatedAt: new Date() } });
     }
-    return message;
+    return said(message);
   });
 }
