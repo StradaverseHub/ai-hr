@@ -72,6 +72,7 @@ const nativeReaders:NotificationRecipientReaders<Reader>={
  approvalChase:()=>unsupported,
  bulkJobInitiator:unsupported,
  supportDesk:unsupported,
+ supportAssignee:unsupported,
  // 6e7d2d2f: the 10180 SQL definer has no native fact owner yet.
  payrollSubmissionNotice:unsupported,
 };
@@ -127,6 +128,7 @@ export const nativeNotificationReaderSupport:Readonly<Record<keyof NotificationR
  approvalChase:false,
  bulkJobInitiator:false,
  supportDesk:false,
+ supportAssignee:false,
  payrollSubmissionNotice:false,
 });
 export function nativeNotificationRecipeImplemented(spec:Pick<NotificationSpec<Reader>,'recipientAudience'|'recipientPort'>,version:2|3){

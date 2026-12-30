@@ -11,6 +11,7 @@ import {attendanceCcMessage} from '../../lib/attendance-cc-mail';
 import {leaveCcMessage} from '../../lib/leave-approval-cc';
 import {assessmentReminderMessage,assessmentReminderSystemMessage} from '../../lib/assessment-reminder-message';
 const catalogues={en:en.workflowEmail,ms:ms.workflowEmail,zh:zh.workflowEmail,vi:vi.workflowEmail,ta:ta.workflowEmail,th:th.workflowEmail};
+const categoryNames={en:en.supportTickets.category,ms:ms.supportTickets.category,zh:zh.supportTickets.category,vi:vi.supportTickets.category,ta:ta.supportTickets.category,th:th.supportTickets.category};
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 /** OneHR's closing email: greeting, the desk's reply and a footer, inside the platform's frame. One pass of placeholders,
  *  so braces in a name or a reply stay as typed. */
@@ -23,10 +24,22 @@ function onehrReplyMessage(parts:{name:string;ticketNo:string;topic:string;reply
     html:`<!doctype html><html lang="${mail.locale}"><body><h2>${escape(heading)}</h2><p>${escape(reference)}</p>${lines.map(paragraph).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p><p><small>${escape(footer)}</small></p></body></html>`};
 }
 
+/** OneHR's assignment email, in the platform's frame. The ticket taken back carries no link. */
+function onehrTaskMessage(parts:{name:string;given:boolean;ticketNo:string;category:string;unit:string},mail:WorkflowMail){
+  const copy=catalogues[mail.locale],words=copy.onehrTask,categories:Record<string,string>=categoryNames[mail.locale];
+  const values:Record<string,string>={name:parts.name,ref:parts.ticketNo,category:categories[parts.category]??parts.category,unit:parts.unit};
+  const fill=(text:string)=>text.replace(/\{(name|ref|category|unit)\}/g,(_,key:string)=>values[key]);
+  const heading=fill(parts.given?words.givenHeading:words.takenHeading),footer=fill(words.footer);
+  const lines=(parts.given?[words.greeting,words.given,words.private,words.ticket,words.about,...(parts.unit?[words.unit]:[])]:[words.greeting,words.taken]).map(fill);
+  const link=parts.given?`\n\n${words.open}: ${mail.link}`:'';
+  return{subject:fill(parts.given?words.givenSubject:words.takenSubject),text:[heading,...lines].join('\n\n')+`${link}\n\n${footer}\n`,
+    html:`<!doctype html><html lang="${mail.locale}"><body><h2>${escape(heading)}</h2>${lines.map(line=>`<p>${escape(line)}</p>`).join('')}${parts.given?`<p><a href="${escape(mail.link)}">${escape(words.open)}</a></p>`:''}<p><small>${escape(footer)}</small></p></body></html>`};
+}
+
 /** Fixed alerts or validated assessment summaries; the isolated service owns delivery. */
 export function workflowEmailSystemMessage(mail:WorkflowMail,openingInDesign=false) {
   const copy=catalogues[mail.locale],label=copy.categories[mail.category];
-  if(mail.privateMessage){const message=privateWorkflowMessageSchema.parse(mail.privateMessage);if(message.onehrReply)return onehrReplyMessage(message.onehrReply,mail);return{subject:message.subject,text:message.body+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${message.body.split('\n').map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};}
+  if(mail.privateMessage){const message=privateWorkflowMessageSchema.parse(mail.privateMessage);if(message.onehrReply)return onehrReplyMessage(message.onehrReply,mail);if(message.onehrTask)return onehrTaskMessage(message.onehrTask,mail);return{subject:message.subject,text:message.body+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${message.body.split('\n').map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};}
   if(mail.attendanceCc){
     const message=attendanceCcMessage.parse(mail.attendanceCc),labels=copy.attendanceCc;
     const date=new Intl.DateTimeFormat(mail.locale,{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(message.occurredAt));

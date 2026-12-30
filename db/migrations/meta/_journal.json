@@ -10151,6 +10151,13 @@
       "when": 1795495019408,
       "tag": "19408_onehr_ticket_assign_live",
       "breakpoints": true
+    },
+    {
+      "idx": 22709,
+      "version": "7",
+      "when": 1795495019409,
+      "tag": "19409_onehr_ticket_assign_email",
+      "breakpoints": true
     }
   ]
 }

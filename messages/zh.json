@@ -32186,6 +32186,21 @@
         "withdrawn": "已撤回"
       }
     },
+    "onehrTask": {
+      "givenSubject": "A ticket for you: {ref}",
+      "givenHeading": "A ticket is yours to resolve",
+      "takenSubject": "{ref} is no longer yours",
+      "takenHeading": "A ticket is no longer yours",
+      "greeting": "Hi {name},",
+      "given": "Group People assigned you a ticket from someone in your business group. Open it in AI+ OneHR to reply, note what you did and close it.",
+      "private": "The person's own words and name stay in AI+ OneHR.",
+      "ticket": "Ticket {ref}",
+      "about": "What it's about: {category}",
+      "unit": "Group and unit: {unit}",
+      "open": "Open the ticket",
+      "taken": "Group People took {ref} back or gave it to another admin. Nothing is waiting on you for it.",
+      "footer": "You get this because support ticket emails are on for your account. Change this in your notification settings."
+    },
     "onehrReply": {
       "subject": "Your AI+ OneHR report {ref} is resolved",
       "heading": "Your report is resolved",
@@ -59779,6 +59794,14 @@
       "deskReply": {
         "title": "支持工单有新回复",
         "body": "提交人回复了 {ticketNo}。"
+      },
+      "onehrAssigned": {
+        "title": "A ticket for you",
+        "body": "Ticket {ticketNo} is yours to resolve."
+      },
+      "onehrUnassigned": {
+        "title": "A ticket is no longer yours",
+        "body": "Ticket {ticketNo} is no longer assigned to you."
       },
       "deskReopened": {
         "title": "支持工单已重新打开",

@@ -616,11 +616,17 @@ export async function assignOnehrTicket(ctx: SessionContext, input: { ticketId: 
       const choices = await onehrAssigneesTx(tx, head.id);
       const next = input.assigneeUserId === 'none' ? null : input.assigneeUserId;
       if (next !== null && !choices.some((c) => c.userId === next && !c.refused && !c.current)) throw new SupportTicketError('assignee');
+      const [{ was }] = await tx.execute<{ was: string | null }>(sql`select assignee_user_id as was from support_ticket where id = ${head.id}::uuid`);
       const status = next && (head.status === 'new' || head.status === 'open') ? 'in_progress' : head.status;
       await guardedWriteTx(tx, sql`update support_ticket set assignee_user_id = ${next}::uuid, status = ${status} where id = ${head.id}::uuid`);
       await historyTx(tx, ctx, head, 'assigned', 'desk', { detail: { assignee: next } });
       if (status !== head.status) await historyTx(tx, ctx, head, 'status_changed', 'all', { from: head.status, to: status });
       await domainEventTx(tx, ctx, head, 'support-ticket.updated', { status, assigneeUserId: next });
+      // As in OneHR: the admin given the ticket and the one it left are each told. The mail function words it (CSF: nobody).
+      if (next !== was) {
+        if (next) await domainEventTx(tx, ctx, head, 'support-ticket.onehr-assigned', { userId: next });
+        if (was) await domainEventTx(tx, ctx, head, 'support-ticket.onehr-unassigned', { userId: was });
+      }
     } catch (error) { translateDbError(error, 'status'); }
   });
 }
