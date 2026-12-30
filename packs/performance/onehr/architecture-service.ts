@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
-import { assessmentCareerProfile, department, onehrCycle, onehrReview, person, position } from '../../../db/schema';
+import { department, onehrCycle, onehrReview, person, position } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAssessmentAdminCycleTx as load, auditAssessmentAdminTx as event } from './admin-context';
 import { importArchitecture, type architectureSheets } from './architecture-model';
 import { resolveTechnicalProfile, technicalProfilePlan } from './career-model';
-import { careerSchema, policySchema, type Policy } from './model';
+import { policySchema, type Policy } from './model';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 
@@ -73,8 +73,8 @@ export async function generateAssessmentProfiles(ctx:SessionContext,cycleId:stri
    if(guards.self||r.profileMatch==='assigned'){report.push({...base,status:'manual'});continue;}
    if(guards.started){report.push({...base,status:'started'});continue;}
    const [role]=await tx.select({department:department.name,title:position.title}).from(onehrAssignment).innerJoin(department,eq(department.id,onehrAssignment.departmentId)).leftJoin(position,eq(position.id,onehrAssignment.positionId)).where(and(eq(onehrAssignment.employmentId,r.employmentId),isNull(onehrAssignment.supersededAt),sql`${onehrAssignment.validFrom}<=${todayInKualaLumpur()}::date and (${onehrAssignment.validTo} is null or ${onehrAssignment.validTo}>${todayInKualaLumpur()}::date)`)).orderBy(desc(onehrAssignment.validFrom),asc(onehrAssignment.id)).limit(1);
-   const [career]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.employmentId));
-   const picked=resolveTechnicalProfile(v.policy.profiles,{companyId:r.companyId,employmentId:r.employmentId,department:role?.department??'',title:role?.title??'',grade:r.grade},career?careerSchema.parse(career.career).selfProfileId:null);
+   const [career]=await tx.execute<{id:string|null}>(sql`select app.onehr_career_self_profile(${r.employmentId}::uuid) as id`);
+   const picked=resolveTechnicalProfile(v.policy.profiles,{companyId:r.companyId,employmentId:r.employmentId,department:role?.department??'',title:role?.title??'',grade:r.grade},career?.id??null);
    if(!picked){report.push({...base,status:'unmapped'});continue;}
    const competencies=technicalProfilePlan(picked.profile,v.policy.skills??[]);
    if(!competencies.length){report.push({...base,profile:picked.profile.name,status:'empty'});continue;}

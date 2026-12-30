@@ -6,6 +6,7 @@ import {calibrationFit,performanceFitPerson,potentialFitPerson,performanceFitCas
 import {competencySectionsFor} from './competency-section-model';
 import {hideUnreleasedCalls,hideUnsubmittedCompetencies} from './competency-self-draft';
 import {lockCompetencyReviewTx} from './competency-lock';
+import {filledGoals,shareBlocker} from './career-plan-model';
 import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
 import { profitCurveFor } from './calibration-curve-model';
 import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } from './profit-service';
@@ -49,7 +50,7 @@ import { assessmentImportRecords, importKpiDefinition, importValue, kpiLibraryTe
 import framework from './framework.json';
 import { scaleError } from './kpi-scale';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
-import { assertWindow, letteredGrade, minimumRaters, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type Tier, type WindowCell } from './model';
+import { assertWindow, letteredGrade, minimumRaters, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type KpiWork, type Tier, type WindowCell } from './model';
 import { calibrationPartShut } from './calibration-list-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable } from './review-access';
@@ -100,7 +101,7 @@ async function saveReviewerRemarkTx(tx:Tx,ctx:SessionContext,reviewId:string,tex
   if(prior?.remark===remark||!prior&&!remark)return;
   if(prior)await tx.update(assessmentReviewerRemark).set({remark}).where(eq(assessmentReviewerRemark.id,prior.id));
   else await tx.insert(assessmentReviewerRemark).values({tenantId:ctx.tenantId,reviewId,actorUserId:ctx.userId,actorRole:await isManager(tx,reviewId)?'line_manager':'approver',remark});
-  await audit(tx,ctx,reviewId,'reviewer-remark-saved',{previous:prior?.remark??'',next:remark});
+  await audit(tx,ctx,reviewId,'reviewer-remark-saved',{fields:['remark']});
 }
 
 type ReviewerRemark={actorUserId:string|null;author:string;remark:string;role:string;legacy:boolean};
@@ -139,8 +140,8 @@ export async function initializeOnehrCycleTx(tx: Tx, ctx: SessionContext, cycleI
   for (const r of reviews) {
     const grade=(r.grade??'').replace(/^JG\s*/i,'').trim();
     const [role]=await tx.select({department:department.name,title:position.title}).from(assignment).innerJoin(department,eq(department.id,assignment.departmentId)).leftJoin(position,eq(position.id,assignment.positionId)).where(and(eq(assignment.employmentId,r.employmentId),isNull(assignment.supersededAt),sql`${assignment.validFrom}<=${todayInKualaLumpur()}::date and (${assignment.validTo} is null or ${assignment.validTo}>${todayInKualaLumpur()}::date)`)).orderBy(desc(assignment.validFrom)).limit(1);
-    const [careerProfile]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.employmentId));
-    const picked=careerProfile?careerSchema.parse(careerProfile.career).selfProfileId:null;
+    const [own]=await tx.execute<{id:string|null}>(sql`select app.onehr_career_self_profile(${r.employmentId}::uuid) as id`);
+    const picked=own?.id??null;
     const chosen=resolveTechnicalProfile(policy.profiles,{companyId:r.companyId,employmentId:r.employmentId,department:role?.department??'',title:role?.title??'',grade},picked);
     const statements=policy.modules.tm?frameworkFor(policy,grade):[];
     const competencies:Competency[]=(chosen?technicalProfilePlan(chosen.profile,policy.skills??[]):[]).map(s=>({...s,self:null,selfRemark:'',manager:null,managerRemark:''}));
@@ -298,7 +299,7 @@ export async function saveOnehrKpiCheckInTx(tx:Tx,ctx:SessionContext,reviewId:st
   const k=r.kpis.find(k=>k.id===kpiId);if(!k||k.setting!=='approved')throw Error('Agree the KPI before checking in.');
   const checkIn={answer,note:text,at:new Date().toISOString(),userId:ctx.userId!};
   await touchReview(tx,reviewId,{kpis:r.kpis.map(k=>k.id===kpiId?{...k,checkIn}:k)});
-  await audit(tx,ctx,reviewId,'kpi-checkin-saved',{kpiId,previous:k.checkIn??null,next:checkIn});
+  await audit(tx,ctx,reviewId,'kpi-checkin-saved',{kpiId,fields:(['answer','note'] as const).filter(field=>k.checkIn?.[field]!==checkIn[field])});
 }
 export async function moderateOnehrKpi(ctx:SessionContext,reviewId:string,expected:number,kpiId:string,actual:number,remark:string) {
  return withPerformanceTenant(ctx,tx=>moderateOnehrKpiTx(tx,ctx,reviewId,expected,kpiId,actual,remark));
@@ -892,7 +893,7 @@ export async function saveAssessmentTalentRemark(ctx:SessionContext,sessionId:st
   const next=prior.revision+1;
   if(prior.revision)await tx.update(assessmentTalentRemark).set({remark,revision:next,updatedBy:ctx.userId!}).where(and(eq(assessmentTalentRemark.sessionId,sessionId),eq(assessmentTalentRemark.reviewId,reviewId)));
   else await tx.insert(assessmentTalentRemark).values({tenantId:ctx.tenantId,sessionId,reviewId,remark,revision:next,updatedBy:ctx.userId!});
-  await audit(tx,ctx,sessionId,'talent-overall-remark-saved',{reviewId,previous:prior.remark,next:remark});return next;
+  await audit(tx,ctx,sessionId,'talent-overall-remark-saved',{reviewId,fields:['remark']});return next;
  });
 }
 export async function getOnehrCalibration(ctx:SessionContext,sessionId:string,viewAxis:Axis='both',detail:'all'|'roster'='all') {
@@ -1054,18 +1055,29 @@ async function careerArchitectureTx(tx:Tx,r:Awaited<ReturnType<typeof loadReview
  const target=r.cycle.policy.profiles.find(p=>p.id===career.targetProfileId&&p.active!==false);
  return {routes,directions,targetGap:target?{profile:target,...careerGap(evidence.planning,target)}:null};
 }
-async function saveCareerTx(tx:Tx,ctx:SessionContext,r:Awaited<ReturnType<typeof loadReview>>,career:ReturnType<typeof careerSchema.parse>,expected?:number|null) {
+// One person has one career profile, and it stays with the latest plan year that holds it, draft or shared.
+async function careerInLaterPlanTx(tx:Tx,heldReviewId:string,reviewId:string) {
+ if(heldReviewId===reviewId)return false;
+ const [row]=await tx.execute<{later:boolean|null}>(sql`select app.onehr_plan_year(${heldReviewId}::uuid)>app.onehr_plan_year(${reviewId}::uuid) as later`);
+ return row?.later===true;
+}
+// `ownPlan` comes from a whole-plan save: an older plan keeps its answers on that year's plan and leaves the profile alone.
+async function saveCareerTx(tx:Tx,ctx:SessionContext,r:Awaited<ReturnType<typeof loadReview>>,career:ReturnType<typeof careerSchema.parse>,expected?:number|null,ownPlan?:{career:unknown}) {
  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`career:${r.row.employmentId}`},0))`);
  const [current]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId)).for('update');
- if(expected!==undefined&&(current?.revision??null)!==expected)throw Error('Your career profile changed. Reload before saving.');
+ const later=!!current&&await careerInLaterPlanTx(tx,current.reviewId,r.row.reviewId);
+ if(later&&!ownPlan)throw Error('Your career answers belong to a later plan. Change them there.');
+ if(!later&&expected!==undefined&&(current?.revision??null)!==expected)throw Error('Your career profile changed. Reload before saving.');
  for(const id of [career.selfProfileId,career.targetProfileId])if(id&&!r.cycle.policy.profiles.some(p=>p.id===id&&p.active!==false))throw Error('Choose an active role from the career catalogue.');
- const previous=current?careerSchema.parse(current.career):null;
+ const held=later?ownPlan?.career:current?.career,previous=held?careerSchema.parse(held):null;
  if(career.targetProfileId&&career.targetProfileId!==previous?.targetProfileId){
   const graph=await careerArchitectureTx(tx,r,career);
   if(!graph.directions.some(p=>p.id===career.targetProfileId))throw Error('Choose a next role from your current career options, within two grades of your employment grade.');
  }
+ if(later)return false;
  if(current)await tx.update(assessmentCareerProfile).set({reviewId:r.row.reviewId,career,revision:current.revision+1,updatedAt:new Date()}).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId));
  else await tx.insert(assessmentCareerProfile).values({tenantId:ctx.tenantId,employmentId:r.row.employmentId,reviewId:r.row.reviewId,career});
+ return true;
 }
 export async function saveAssessmentCareerProfile(ctx:SessionContext,reviewId:string,expected:number|null,raw:unknown) {
  return withPerformanceTenant(ctx,tx=>saveAssessmentCareerProfileTx(tx,ctx,reviewId,expected,raw));
@@ -1076,8 +1088,8 @@ export async function saveAssessmentCareerProfileTx(tx:Tx,ctx:SessionContext,rev
   const self=await isSelf(tx,r.row.employmentId),admin=!self&&await isAdmin(tx,r.row.cycleId);
   if(!r.cycle.policy.modules.idp||!self&&!admin)throw Error('Only the employee or a scoped Performance administrator may update the career profile.');
   if(!admin){if(!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment period is read-only.');assertWindow(r.cycle.policy,'idp_self');await requireParticipant(tx,reviewId);}
-  const [previous]=await tx.select({career:assessmentCareerProfile.career}).from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId));
-  await saveCareerTx(tx,ctx,r,career,expected);await audit(tx,ctx,reviewId,'career-profile-saved',{byAdmin:admin,previous:previous?.career??null,next:career});
+  // The event log is read by administrators, so it says that the answers changed, never what they say.
+  if(await saveCareerTx(tx,ctx,r,career,expected))await audit(tx,ctx,reviewId,'career-profile-saved',{byAdmin:admin});
 }
 export async function commentAssessmentCareerProfile(ctx:SessionContext,reviewId:string,expected:number|null,comment:string) {
  return withPerformanceTenant(ctx,tx=>commentAssessmentCareerProfileTx(tx,ctx,reviewId,expected,comment));
@@ -1091,6 +1103,9 @@ export async function commentAssessmentCareerProfileTx(tx:Tx,ctx:SessionContext,
   if(!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment period is read-only.');assertWindow(r.cycle.policy,'idp_review');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`career:${r.row.employmentId}`},0))`);
   const [profile]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId)).for('update');
+  // Career answers stay hidden from the manager until the plan is shared, so a missing profile means just that.
+  if(!profile)throw Error('The employee must share the plan first.');
+  if(await careerInLaterPlanTx(tx,profile.reviewId,reviewId))throw Error('The career answers belong to a later plan. Comment there.');
   if((profile?.revision??null)!==expected)throw Error('The career profile changed. Reload before commenting.');
   const data={reviewId,managerComment:comment,managerUserId:ctx.userId!,managerCommentAt:new Date(),revision:(profile?.revision??0)+1,updatedAt:new Date()};
   if(profile)await tx.update(assessmentCareerProfile).set(data).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId));
@@ -1110,14 +1125,8 @@ export async function saveOnehrPlanTx(tx:Tx,ctx:SessionContext,reviewId:string,e
     if(existing){revision(existing.revision,expected!);if(existing.status!=='draft')throw Error('Career and development goals are locked after sharing.');}else if(expected!=null)throw Error('Reload this plan.');
     if(new Set(p.goals.map(g=>g.id)).size!==p.goals.length)throw Error('Duplicate development goal.');
     if(p.career.targetProfileId&&!r.cycle.policy.profiles.some(profile=>profile.id===p.career.targetProfileId))throw Error('Choose an available target profile.');
-    if(share&&![p.career.aspiration,p.career.aspirationNow,p.career.aspirationLong].some(v=>v?.trim()))throw Error('Complete your career aspiration before sharing the plan.');
-    if(share&&!p.career.mobility)throw Error('Choose your mobility preference before sharing the plan.');
-    const filled=p.goals.filter(g=>[g.area,g.onJob,g.fromOthers,g.formalLearning].some(v=>v.trim()));
-    if(share&&filled.some(g=>!g.area.trim()))throw Error('Name the area for every development goal.');
-    if(share&&r.cycle.policy.idpMaxGoals&&filled.length>r.cycle.policy.idpMaxGoals)throw Error('This plan exceeds the configured development goal limit.');
-    if(share&&filled.length<r.cycle.policy.idpMinGoals)throw Error('Add the required development goals before sharing.');
-    if(share&&filled.some(g=>r.cycle.policy.idpRequireAllActions?!g.onJob||!g.fromOthers||!g.formalLearning:!g.onJob&&!g.fromOthers&&!g.formalLearning))throw Error('Add development actions before sharing.');
-    await saveCareerTx(tx,ctx,r,p.career,p.careerRevision);
+    const filled=filledGoals(p.goals);const blocker=share?shareBlocker(p.goals,p.career,r.cycle.policy):null;if(blocker)throw Error(blocker);
+    await saveCareerTx(tx,ctx,r,p.career,p.careerRevision,{career:existing?.career});
     const data={career:p.career,goals:(share?filled:p.goals).map(g=>({...g,status:'not_started',managerComment:''})),status:share?'shared':'draft'};
     if(existing)await tx.update(onehrPlan).set({...data,revision:existing.revision+1}).where(eq(onehrPlan.id,existing.id));else await tx.insert(onehrPlan).values({...data,tenantId:ctx.tenantId,reviewId,employmentId:r.row.employmentId,planYear:year});await audit(tx,ctx,reviewId,share?'plan-shared':'plan-saved');
 }
@@ -1141,8 +1150,8 @@ export async function updateOnehrGoalProgress(ctx:SessionContext,planId:string,e
     if(r.row.employmentId!==plan.employmentId||year!==plan.planYear||!r.cycle.policy.modules.idp||!['open','calibration'].includes(r.cycle.native.status))throw Error('Check in through an active assessment period for this plan year.');
     await requireParticipant(tx,r.row.reviewId);
     const now=new Date().toISOString();
-    const goals=z.array(goalSchema).parse(plan.goals);if(!goals.some(g=>g.id===goalId))throw Error('Goal not found.');const previous=goals.find(g=>g.id===goalId)!.status;
-    await tx.update(onehrPlan).set({goals:goals.map(g=>g.id===goalId?{...g,status,progressNote,progressAt:now,checkins:[...(g.checkins??[]),{status,note:progressNote,at:now}]}:g),revision:plan.revision+1}).where(eq(onehrPlan.id,planId));await audit(tx,ctx,planId,'goal-progress-updated',{goalId,previous,status,note:progressNote,reviewId:r.row.reviewId});});
+    const goals=z.array(goalSchema).parse(plan.goals);if(!goals.some(g=>g.id===goalId))throw Error('Goal not found.');
+    await tx.update(onehrPlan).set({goals:goals.map(g=>g.id===goalId?{...g,status,progressNote,progressAt:now,checkins:[...(g.checkins??[]),{status,note:progressNote,at:now}]}:g),revision:plan.revision+1}).where(eq(onehrPlan.id,planId));await audit(tx,ctx,planId,'goal-progress-updated',{goalId,reviewId:r.row.reviewId,fields:['status','progressNote']});});
 }
 /** Minimal own-plan facts for an explicit acknowledgement. The native permission is current self,
  * exact revision and closed plan; it deliberately does not infer approval of ratings or add a new
@@ -1184,17 +1193,15 @@ export async function acknowledgeOnehrPlan(ctx:SessionContext,planId:string,expe
  const current={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))},id=planId,expectedRevision=expected;uuid.parse(id);
  await withPerformanceTenant(current,tx=>acknowledgeOnehrPlanTx(tx,current,id,expectedRevision));
 }
-export async function reopenAssessmentPlan(ctx:SessionContext,planId:string,expected:number){
+/** The database function holds every rule (scoped administrator, not oneself, reason, running cycle, not released) and files the audit event. */
+export async function reopenAssessmentPlan(ctx:SessionContext,planId:string,expected:number,reason:string){
  uuid.parse(planId);
- return withPerformanceTenant(ctx,async tx=>{
-  const [plan]=await tx.select().from(onehrPlan).where(eq(onehrPlan.id,planId)).for('update');
-  if(!plan)throw Error('Plan not found in your scope.');
-  const r=await loadReview(tx,plan.reviewId);await requireAdmin(tx,r.row.cycleId);
-  if(await isSelf(tx,plan.employmentId))throw Error('Ask another administrator to reopen your plan.');revision(plan.revision,expected);
-  if(plan.status==='draft')return;
-  await tx.update(onehrPlan).set({status:'draft',acknowledgedAt:null,revision:plan.revision+1}).where(eq(onehrPlan.id,planId));
-  await audit(tx,ctx,planId,'plan-reopened',{previousStatus:plan.status,planYear:plan.planYear});
- });
+ return withPerformanceTenant(ctx,async tx=>{await tx.execute(sql`select app.onehr_reopen_plan(${planId}::uuid,${expected}::integer,${reason})`);});
+}
+/** Submitted KPI results go back to the person: their answers return to their private draft, and the approval steps start again. */
+export async function reopenOnehrKpiResults(ctx:SessionContext,reviewId:string,expected:number,reason:string){
+ uuid.parse(reviewId);
+ return withPerformanceTenant(ctx,async tx=>{await tx.execute(sql`select app.onehr_reopen_kpi_results(${reviewId}::uuid,${expected}::integer,${reason})`);});
 }
 async function validateEvidenceLinks(r:Awaited<ReturnType<typeof loadReview>>,links:z.infer<typeof evidenceLinkSchema>[]){
  for(const link of links)if(link.kind==='kpi'?!r.kpis.some(k=>k.id===link.id&&!k.hrOwned):link.kind==='skill'?!r.competencies.some(c=>c.id===link.id):!(r.row.statements as Statement[]).some(s=>s.principle===link.id))throw Error('Choose an employee-owned KPI, assigned competency or leadership principle.');
@@ -1222,7 +1229,7 @@ export async function editAssessmentEvidence(ctx:SessionContext,id:string,expect
   if(!e||e.authorUserId!==ctx.userId)throw Error('Edit only evidence you wrote.');revision(e.revision,expected);if(e.state!=='draft')throw Error('Shared evidence cannot be edited. Add a correction instead.');
   const r=await loadReview(tx,e.reviewId);if(!r.cycle.policy.modules.evidence)throw Error('Evidence is disabled.');
   const next=patchEvidenceFields({kind:e.kind as z.infer<typeof evidenceFieldsSchema>['kind'],body:e.body,occurredOn:e.occurredOn,...evidenceDetailsSchema.parse(e.details)},raw),{kind,body,occurredOn,...details}=next;
-  await tx.update(onehrEvidence).set({kind,body,occurredOn,details,revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-draft-edited',{previous:{kind:e.kind,body:e.body,occurredOn:e.occurredOn,details:e.details},next});
+  await tx.update(onehrEvidence).set({kind,body,occurredOn,details,revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-draft-edited');
  });
 }
 export async function linkAssessmentEvidence(ctx:SessionContext,reviewId:string,id:string,expected:number,raw:unknown,link=true){
@@ -1243,7 +1250,7 @@ export async function citeAssessmentEvidence(ctx:SessionContext,reviewId:string,
   const [e]=await tx.select().from(onehrEvidence).where(eq(onehrEvidence.id,id)).for('update');if(!e||e.employmentId!==r.row.employmentId||e.state!=='shared')throw Error('Cite only shared evidence.');revision(e.revision,expected);
   const previous=evidenceCitationSchema.array().parse(e.citations),found=previous.some(c=>c.userId===ctx.userId&&c.decisionKind===decisionKind);
   const citations=found?previous.map(c=>c.userId===ctx.userId&&c.decisionKind===decisionKind?citation:c):[...previous,citation];
-  await tx.update(onehrEvidence).set({citations,revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-cited',{previous:previous.find(c=>c.userId===ctx.userId&&c.decisionKind===decisionKind)??null,citation,reviewId});
+  await tx.update(onehrEvidence).set({citations,revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-cited',{reviewId,fields:['stance']});
  });
 }
 export async function changeOnehrEvidenceState(ctx:SessionContext,id:string,state:'shared'|'retracted') {
@@ -1257,7 +1264,7 @@ export async function respondOnehrEvidence(ctx:SessionContext,id:string,stance:'
   if(!e||e.state!=='shared'||e.authorUserId===ctx.userId)throw Error('Respond only to shared evidence from another author.');
   const context=await loadReview(tx,activeReviewId??e.reviewId);if(context.row.employmentId!==e.employmentId||!context.cycle.policy.modules.evidence||!await isSelf(tx,e.employmentId)&&!await isManager(tx,activeReviewId??e.reviewId)&&!await isModerator(tx,activeReviewId??e.reviewId))throw Error('Only the employee or assigned manager may respond.');
   const responses=evidenceResponseSchema.array().parse(e.responses);
-  await tx.update(onehrEvidence).set({responses:upsertEvidenceResponse(responses,response),revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-response-recorded',{previous:responses.filter(r=>r.userId===ctx.userId),next:response});
+  await tx.update(onehrEvidence).set({responses:upsertEvidenceResponse(responses,response),revision:e.revision+1}).where(eq(onehrEvidence.id,id));await audit(tx,ctx,id,'evidence-response-recorded',{fields:['stance','note']});
  });
 }
 
@@ -1341,7 +1348,13 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     const [activePlanCycle]=self?await tx.select({periodEnd:reviewCycle.periodEnd,policy:onehrCycle.policy}).from(onehrReview).innerJoin(reviewCycle,eq(reviewCycle.id,onehrReview.cycleId)).innerJoin(onehrCycle,eq(onehrCycle.cycleId,onehrReview.cycleId)).where(and(eq(onehrReview.employmentId,r.row.employmentId),sql`${reviewCycle.status} in ('open','calibration')`)).orderBy(desc(reviewCycle.periodEnd),asc(onehrReview.reviewId)).limit(1):[];
     const activePlanningYear=activePlanCycle?Number(activePlanCycle.periodEnd.slice(0,4))+(policySchema.parse(activePlanCycle.policy).kind==='year_end'?1:0):null;
     const plans=self?storedPlans.map(p=>personalPlan(p,activePlanningYear)):storedPlans;
-    const [careerProfile]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId));
+    const [careerRow]=await tx.select().from(assessmentCareerProfile).where(eq(assessmentCareerProfile.employmentId,r.row.employmentId));
+    // An older plan shows its own year's answers, never those of a later plan. Another reader who sees this plan but no
+    // profile is in the same place: the profile belongs to a later plan that is still private.
+    const yearPlan=storedPlans[0],careerInLaterPlan=careerRow?await careerInLaterPlanTx(tx,careerRow.reviewId,reviewId):!self&&!!yearPlan;
+    const careerProfile=!careerInLaterPlan?careerRow:yearPlan?{employmentId:r.row.employmentId,tenantId:ctx.tenantId,reviewId,career:yearPlan.career,managerComment:'',managerUserId:null,managerCommentAt:null,revision:careerRow?.revision??0,updatedAt:yearPlan.createdAt}:undefined;
+    // The plan's status for an administrator, whatever the plan's rules let this reader load.
+    const [planState]=admin?await tx.execute<{status:string}>(sql`select status from app.onehr_plan_status_for_admin(${r.row.employmentId}::uuid) where plan_year=${planYear}`):[];
     const feedbackReport=result&&(!self||record!.feedbackReleasedAt)?result.feedback:[];
     const choices=manager||admin?await tx.select({id:onehrEmployment.id,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),code:onehrEmployment.employeeCode}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(sql`not exists(select 1 from app.onehr_employment sub where sub.id=${r.row.employmentId}::uuid and sub.person_id=${onehrEmployment.personId})`,sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`)):[];
     const evidence=r.cycle.policy.modules.evidence?await tx.select().from(onehrEvidence).where(and(eq(onehrEvidence.employmentId,r.row.employmentId),sql`${onehrEvidence.state}<>'retracted'`)).orderBy(desc(onehrEvidence.occurredOn),desc(onehrEvidence.id)):[];
@@ -1362,9 +1375,9 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     const developmentQuota=self&&r.cycle.policy.modules.idp&&aiFeatures.idp?await assessmentAiQuotaTx(tx,ctx,`idp_goals:${r.cycle.native.id}`):null;
     const careerDraftQuota=self&&r.cycle.policy.modules.idp&&aiFeatures.idp?await assessmentAiQuotaTx(tx,ctx,`career_draft:${r.cycle.native.id}`):null;
     const visiblePolicy={...r.cycle.policy,profiles:r.cycle.policy.profiles.map(reviewProfile)};
-    return {developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,calculatedPerformance:pmHidden?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:r.row.managerPerformance}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
+    return {developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerInLaterPlan,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,calculatedPerformance:pmHidden?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:r.row.managerPerformance}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
       kpis:pmHidden?r.kpis.filter(k=>kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))):r.kpis,competencies:tmHidden?[]:r.competencies,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:pmHidden?null:r.row.managerPerformance,managerScore:pmHidden||r.row.managerScore==null?null:Number(r.row.managerScore),managerRemark:pmHidden?'':reviewerRemarks.find(n=>n.role==='Line manager')?.remark??'',
-      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,plans,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
+      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
 }
 export async function getOnehrCycle(ctx:SessionContext,cycleId:string) {
   return withPerformanceTenant(ctx,async tx=>{uuid.parse(cycleId);const [config]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));if(!config)return null;await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId);
@@ -1605,10 +1618,11 @@ export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,tas
  if(!scope?.tenantId)return [];
  const entitlements=await resolveEntitlementsTx(tx,scope.tenantId);
  if(!isModuleEnabled({tenantId:scope.tenantId,entitlements},'performance'))return [];
- const [row]=await tx.select().from(onehrReview).where(eq(onehrReview.reviewId,reviewId));
+ // The reminder job reads no review: it asks for the facts a notice is worked out from, never the words in one.
+ const [row]=await tx.execute<{cycleId:string;employmentId:string;kpis:KpiWork[];competenciesAssigned:boolean;competencyStatus:typeof onehrReview.$inferSelect['competencyStatus'];resultsSubmitted:boolean;managerRated:boolean}>(sql`select cycle_id as "cycleId",employment_id as "employmentId",kpis,competencies_assigned as "competenciesAssigned",competency_status as "competencyStatus",results_submitted as "resultsSubmitted",manager_rated as "managerRated" from app.onehr_review_task_facts(${reviewId}::uuid)`);
  const [native]=await tx.select().from(performanceReview).where(eq(performanceReview.id,reviewId));
  if(!row||!native)return [];
- const r={row,native:{reviewerEmploymentId:native.reviewerEmploymentId,closedAt:native.closedAt},cycle:await loadCycle(tx,row.cycleId),kpis:kpiSchema.array().parse(row.kpis),competencies:competencySchema.array().parse(row.competencies)};
+ const r={row,native:{reviewerEmploymentId:native.reviewerEmploymentId,closedAt:native.closedAt},cycle:await loadCycle(tx,row.cycleId),kpis:row.kpis};
  if(!['open','calibration'].includes(r.cycle.native.status))return [];
  const [participant]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${reviewId}::uuid) as ok`);
  if(!participant?.ok)return [];
@@ -1623,7 +1637,9 @@ export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,tas
  const candidates=pool.filter(id=>!out.has(id));
  const year=Number(r.cycle.native.periodEnd.slice(0,4))+(r.cycle.policy.kind==='year_end'?1:0);
  const [plan]=task==='plan'?await tx.select({status:onehrPlan.status}).from(onehrPlan).where(and(eq(onehrPlan.employmentId,r.row.employmentId),eq(onehrPlan.planYear,year))):[];
- const facts={kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:r.row.managerPerformance,planStatus:plan?.status??null};
+ // The reminder job reads no plan: it asks for the status alone.
+ const [due]=task==='plan'&&!plan?await tx.execute<{status:string}>(sql`select status from app.onehr_plan_reminder_status(${r.row.cycleId}::uuid,${r.row.employmentId}::uuid)`):[];
+ const facts={kpis:r.kpis,competenciesAssigned:r.row.competenciesAssigned,competencyStatus:r.row.competencyStatus,resultsSubmitted:r.row.resultsSubmitted,managerPerformance:r.row.managerRated?'rated':null,planStatus:plan?.status??due?.status??null};
  const matches=candidates.filter(id=>reviewWorkspaceParts(r.cycle.policy,facts,{self:false,manager:id===reviewerId,employmentIds:[id]}).some(part=>part.state==='open'&&assessmentWorkWindowOpen(r.cycle.policy,part.cell)&&(task==='setting'?part.module==='pm'&&part.stage==='setting':task==='results'?part.module==='pm'&&part.stage==='moderation':task==='competencies'?part.module==='tm':part.module==='idp')));
  if(!matches.length)return [];
  const live=await tx.select({id:employment.id}).from(employment).innerJoin(appUser,and(eq(appUser.personId,employment.personId),eq(appUser.tenantId,employment.tenantId))).where(and(inArray(employment.id,matches),isNull(appUser.archivedAt),sql`not app.login_blocked(${appUser.id})`,sql`(${employment.terminatedOn} is null or ${employment.terminatedOn}>${todayInKualaLumpur()}::date)`));
@@ -1852,7 +1868,7 @@ export async function editAssessmentDevelopmentGoalTx(tx:Tx,ctx:SessionContext,r
   const [editor]=await tx.select({name:person.fullName}).from(appUser).innerJoin(person,eq(person.id,appUser.personId)).where(eq(appUser.id,ctx.userId!));
   const next={...previous,...patch,editedByName:editor?.name??'',editedAt:new Date().toISOString()};
   await tx.update(onehrPlan).set({goals:goals.map(g=>g.id===goalId?next:g),revision:plan.revision+1}).where(eq(onehrPlan.id,planId));
-  await audit(tx,ctx,planId,'development-goal-reviewed',{reviewId,goalId,previous,next});
+  await audit(tx,ctx,planId,'development-goal-reviewed',{reviewId,goalId,fields:(Object.keys(patch) as (keyof typeof patch)[]).filter(field=>(previous[field]??'')!==(patch[field]??''))});
 }
 
 
@@ -1938,7 +1954,9 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${reviewId},0))`);
    if(current.native.closedAt)throw Error('An assessment was finalized. Preview the import again.');
    await touchReview(tx,reviewId,{kpis:target.kpis});
-   await audit(tx,ctx,reviewId,'kpis-imported',{previous:current.kpis,next:target.kpis});
+   // The event log is read by administrators: which KPIs came in, never the figures or remarks on them.
+   const kpiIds=target.kpis.map(k=>k.id);
+   await audit(tx,ctx,reviewId,'kpis-imported',{employmentId:current.row.employmentId,kpiIds,count:kpiIds.length});
   }
   for(const row of catalogue){
    if(row.existing)await tx.update(performanceKpiLibrary).set({...row.data,revision:row.existing.revision+1}).where(eq(performanceKpiLibrary.id,row.existing.id));
@@ -1978,7 +1996,7 @@ export async function fillAssessmentCompanyKpi(ctx:SessionContext,cycleId:string
    const review=await loadReview(tx,row.reviewId);let changed=false;
    const next=kpis.map(k=>{
     if(k.title!==input.title)return k;
-    const reason=review.native.closedAt?'Finalized assessment.':k.locked?'KPI is already locked.':k.approvalChain?.some(a=>a.at)?'A moderator has already acted.':scaleError(k.scoring,k.title)??'';
+    const reason=review.native.closedAt?'Finalized assessment.':k.locked?'KPI is already locked.':k.approvalChain?.some(a=>a.at)?'A moderator has already acted.':!k.hrOwned&&(k.actual!=null||k.note)?'The employee has already answered this KPI.':scaleError(k.scoring,k.title)??'';
     preview.push({reviewId:row.reviewId,kpiId:k.id,employee:review.native.name,action:reason?'skip':'fill',reason});
     if(reason)return k;changed=true;
     return {...k,hrOwned:true,actual:input.actual,approvedActual:input.actual,note:input.note,moderationRemark:input.note,locked:true,setting:'approved' as const};
@@ -1993,7 +2011,9 @@ export async function fillAssessmentCompanyKpi(ctx:SessionContext,cycleId:string
    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${row.reviewId},0))`);
    const final=scorecard(kpis,cycle.policy,row.companyId,true);
    await touchReview(tx,row.reviewId,{kpis,...(row.resultsSubmittedAt&&final.score!=null?{managerPerformance:final.band,managerScore:String(final.score)}:{})});
-   await audit(tx,ctx,row.reviewId,'company-kpi-filled',{title:input.title,actual:input.actual,note:input.note,previous:row.kpis,next:kpis});
+   // Any administrator may read this event: whose card and which lines, never a result, score or remark.
+   const kpiIds=preview.filter(p=>p.reviewId===row.reviewId&&p.action==='fill').map(p=>p.kpiId);
+   await audit(tx,ctx,row.reviewId,'company-kpi-filled',{employmentId:row.employmentId,kpiIds,count:kpiIds.length});
   }
   return {preview,token,applied:true};
  });
