@@ -32832,6 +32832,25 @@
         "competency": "Kompetensi",
         "plan": "Pelan Kerjaya",
         "plans": "Sejarah pelan"
+      },
+      "years": {
+        "title": "Rekod mengikut tahun",
+        "yearEnd": "Akhir Tahun",
+        "midYear": "Pertengahan Tahun",
+        "other": "Semakan lain",
+        "finalTag": "Muktamad · menentukan ganjaran anda",
+        "checkTag": "Titik semak · selepas semakan HOD anda",
+        "checkpoint": "Titik semak",
+        "releasedToYou": "Keputusan Akhir Tahun · dikeluarkan kepada anda",
+        "final": "Keputusan Akhir Tahun",
+        "finalNoMid": "Keputusan Akhir Tahun · tiada Pertengahan Tahun dalam rekod",
+        "pending": "Akhir Tahun ditutup · belum dikeluarkan kepada anda",
+        "running": "Akhir Tahun sedang berjalan · ditutup {date}",
+        "coming": "Akhir Tahun belum tiba",
+        "none": "Tiada Akhir Tahun dalam rekod",
+        "inProgress": "Sedang berjalan",
+        "notStarted": "Belum bermula",
+        "comesAfter": "Keputusan anda akan diberikan selepas penentukuran dan pengeluaran oleh HR."
       }
     },
     "evidenceFiles": {

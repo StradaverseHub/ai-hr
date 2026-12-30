@@ -1,12 +1,12 @@
 import {createHash} from 'node:crypto';
 import {RecordInsight} from '../onehr/record-insight';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import type { getAssessmentPersonalRecord } from '@/packs/performance/service';
 
 type RecordView=Awaited<ReturnType<typeof getAssessmentPersonalRecord>>;
 export async function PersonalRecord({v,baseHref,tab='summary'}:{v:RecordView;baseHref:string;tab?:string}) {
- const t=await getTranslations('onehr'),p=await getTranslations('onehr.personalRecord');
+ const t=await getTranslations('onehr'),p=await getTranslations('onehr.personalRecord'),format=await getFormatter();
  const link=(key:string,value:string)=>{const url=new URL(baseHref,'http://internal');if(v.selection)url.searchParams.set('record',v.selection);url.searchParams.set(key,value);return url.pathname+url.search;};
  const summaryKey=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
  const current=v.selection==='current'?v.current:null,record=v.selected;
@@ -26,11 +26,24 @@ export async function PersonalRecord({v,baseHref,tab='summary'}:{v:RecordView;ba
    {value.status==='shared'&&!value.managerRemarksPublished&&<p className="text-xs text-muted-foreground">{p('remarksPending')}</p>}
   </div>;
  }
+ function YearCycleRow({row,label,tag,sub,note}:{row:RecordView['history'][number]|null;label:string;tag?:string;sub?:string;note?:string}) {
+  return <li className="space-y-1 border-t border-border pt-2"><div className="flex flex-wrap justify-between gap-2">{row?<Link href={link('record',row.id)} className="font-medium text-primary">{label} · {row.name}</Link>:<b>{label}</b>}{tag&&<span className="text-xs text-muted-foreground">{tag}</span>}</div>
+   {sub&&<p>{sub}</p>}{note&&<p className="text-xs text-muted-foreground">{note}</p>}{row&&<p>{t('performance')}: <b>{row.performance??t('unreleased')}</b> · {t('potential')}: <b>{row.potential??t('unreleased')}</b></p>}
+  </li>;
+ }
+ function yearLine(y:RecordView['years'][number]) {
+  if(y.state==='final')return p(!y.mids.length?'years.finalNoMid':y.ye!.current?'years.releasedToYou':'years.final');
+  if(y.state==='running')return p('years.running',{date:format.dateTime(new Date(`${y.closes}T00:00:00Z`),{dateStyle:'medium',timeZone:'UTC'})});
+  return p(`years.${y.state}`);
+ }
  return <div className="space-y-7 p-5 sm:p-7">
   <nav aria-label={p('chooseRecord')} className="flex flex-wrap gap-2">{v.current&&<Link href={link('record','current')} aria-current={current?'page':undefined} className={`rounded-md border px-3 py-2 text-sm ${current?'border-primary bg-primary/5':'border-border'}`}>{p('current')}</Link>}{v.history.map(r=><Link key={r.id} href={link('record',r.id)} aria-current={record?.id===r.id?'page':undefined} className={`rounded-md border px-3 py-2 text-sm ${record?.id===r.id?'border-primary bg-primary/5':'border-border'}`}>{r.name}</Link>)}</nav>
   <h2 className="text-lg font-semibold">{current?.name??record?.name??p('emptyHistory')}</h2>
   <nav aria-label={p('sections')} className="flex flex-wrap gap-1 border-b border-border pb-2">{tabs.map(key=><Link key={key} href={link('recordTab',key)} aria-current={activeTab===key?'page':undefined} className="min-h-11 rounded-md px-3 py-2 text-sm aria-[current=page]:bg-muted aria-[current=page]:font-semibold">{p(`tabs.${key}`)}</Link>)}</nav>
   {activeTab==='summary'&&(current||record)&&<RecordInsight key={summaryKey(current??record)} reviewId={current?.id??record!.id} kind={current?'present':'cycle'}/>}
+  {activeTab==='summary'&&v.years.length>0&&<section className="space-y-3"><h3 className="font-semibold">{p('years.title')}</h3>{v.years.map((y,i)=><details key={y.year} open={i===0} className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer"><b>{y.year}</b> · {yearLine(y)}{(y.ye&&y.state==='final'?y.ye:y.check)?.performance&&<> · {y.check&&<>{p('years.checkpoint')} </>}<b>{(y.ye&&y.state==='final'?y.ye:y.check)!.performance}</b></>}</summary>
+   <ul className="mt-3 space-y-3">{y.ye&&<YearCycleRow row={y.ye} label={p('years.yearEnd')} tag={p('years.finalTag')}/>}{(y.state==='running'||y.state==='coming')&&<YearCycleRow row={null} label={p('years.yearEnd')} tag={p('years.finalTag')} sub={p(y.state==='running'?'years.inProgress':'years.notStarted')} note={p('years.comesAfter')}/>}{y.mids.map(r=><YearCycleRow key={r.id} row={r} label={p('years.midYear')} tag={p('years.checkTag')}/>)}{y.rest.map(r=><YearCycleRow key={r.id} row={r} label={p('years.other')}/>)}</ul>
+  </details>)}</section>}
   {current&&activeTab==='summary'&&<section className="space-y-4"><h3 className="font-semibold">{p('summaryTitle')}</h3><p className="text-sm">{p('summaryFigures',{approved:current.kpis.filter(k=>k.locked).length,total:current.kpis.length,answered:current.competencies.filter(c=>c.self).length,competencies:current.competencies.length})}</p><div className="grid gap-3 sm:grid-cols-2">{(['kpi','feedback','competency','plan'] as const).map(key=><Link key={key} href={link('recordTab',key)} className="rounded-lg border border-border p-4 text-sm font-medium hover:bg-muted">{p(`tabs.${key}`)}<span aria-hidden="true" className="float-right">›</span></Link>)}</div></section>}
   {current&&<>
 

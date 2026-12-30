@@ -37,3 +37,20 @@ export function personalTrend(rows:PersonalHistoryRating[]) {
 export type ReleaseStamps={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null};
 /** OneHR own_view_before_release: until a result is released, the person's own record holds only what they entered themself. */
 export function ownReleased(card:ReleaseStamps|null|undefined){return {performance:!!card?.performanceReleasedAt,potential:!!card?.potentialReleasedAt,feedback:!!card?.feedbackReleasedAt};}
+
+export type YearCycle={id:string;status:string;periodStart:string;periodEnd:string;year:number;half:1|2|null};
+export type YearRow={id:string;name:string;year:number;half:1|2|null;current:boolean;performance:string|null;potential:string|null};
+export type YearState='final'|'pending'|'running'|'coming'|'none';
+/** OneHR _record_years: the record by year, newest first, the Year-End deciding each year. It takes only the record's
+ * own rows (released bands only); the tenant's cycles say whether an absent Year-End is running, coming or none. */
+export function recordYears<R extends YearRow>(rows:R[],cycles:YearCycle[],today:string) {
+ const active=cycles.filter(c=>c.status==='open'||c.status==='calibration').sort((a,b)=>b.periodEnd.localeCompare(a.periodEnd))[0];
+ const later=(c:YearCycle)=>!!active&&(c.year-active.year||(c.half??0)-(active.half??0))>0||c.periodStart>today;
+ return [...new Set(rows.map(r=>r.year))].sort((a,b)=>b-a).map(year=>{
+  const own=rows.filter(r=>r.year===year);
+  const ye=own.find(r=>r.half===2)??null,mids=own.filter(r=>r.half===1),rest=own.filter(r=>r!==ye&&r.half!==1);
+  const yearEnds=cycles.filter(c=>c.year===year&&c.half===2);
+  const state:YearState=ye?(ye.performance||ye.potential?'final':'pending'):yearEnds.some(c=>c.id===active?.id)?'running':!yearEnds.length||yearEnds.some(later)?'coming':'none';
+  return {year,state,ye,check:ye?null:mids[0]??rest[0]??null,mids,rest,closes:state==='running'?active!.periodEnd:null};
+ });
+}

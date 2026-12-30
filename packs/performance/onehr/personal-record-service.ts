@@ -5,7 +5,7 @@ import { onehrCycle, onehrPlan, onehrReview, reviewCycle } from '../../../db/sch
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { getOnehrReviewTx } from './service';
-import { ownReleased, personalFeedback, personalPlan, personalTrend } from './personal-record-model';
+import { ownReleased, personalFeedback, personalPlan, personalTrend, recordYears } from './personal-record-model';
 import { bandFor, scoreKPI, policySchema, type FrozenResult } from './model';
 
 type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null;result:Pick<FrozenResult,'performance'|'potential'|'anonymousFeedback'>};
@@ -28,8 +28,12 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const activeYear=current?yearOf(current):null;
   const plans=(await tx.select().from(onehrPlan).where(eq(onehrPlan.employmentId,subject.employmentId)).orderBy(desc(onehrPlan.planYear)))
    .map(p=>personalPlan(p,activeYear));
+  const halfOf=(kind:string):1|2|null=>kind==='year_end'?2:kind==='mid_year'?1:null;
+  const cycles=(await tx.select({id:reviewCycle.id,status:reviewCycle.status,periodStart:reviewCycle.periodStart,periodEnd:reviewCycle.periodEnd,policy:onehrCycle.policy})
+   .from(onehrCycle).innerJoin(reviewCycle,eq(reviewCycle.id,onehrCycle.cycleId)))
+   .map(c=>({id:c.id,status:c.status,periodStart:c.periodStart,periodEnd:c.periodEnd,year:Number(c.periodEnd.slice(0,4)),half:halfOf(policySchema.parse(c.policy).kind)}));
   const history=rows.filter(r=>r.status==='closed'||r.card?.performanceReleasedAt||r.card?.potentialReleasedAt).map(r=>({
-   id:r.id,name:r.name,current:r.status!=='closed',
+   id:r.id,name:r.name,current:r.status!=='closed',year:Number(r.periodEnd.slice(0,4)),half:halfOf(policySchema.parse(r.policy).kind),
    performance:r.card?.performanceReleasedAt?r.card.result.performance:null,
    potential:r.card?.potentialReleasedAt?r.card.result.potential:null,
    report:personalFeedback(r.card?.feedbackReleasedAt?r.card.result.anonymousFeedback??null:null),
@@ -41,7 +45,7 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const defaultPlan=plans.find(p=>p.planYear===Number(todayInKualaLumpur().slice(0,4)))??plans[0]??null;
   const selectedPlan=planYear===undefined?defaultPlan:plans.find(p=>p.planYear===planYear)??null;
   if(planYear!==undefined&&!selectedPlan)throw Error('This development plan is not available.');
-  return {currentId:current?.id??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history)};
+  return {currentId:current?.id??null,currentCard:current?.card??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history),years:recordYears(history,cycles,todayInKualaLumpur())};
  })();
  const {currentCard,...record}=data;
  const v=record.currentId?await getOnehrReviewTx(tx,ctx,record.currentId):null;

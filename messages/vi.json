@@ -32832,6 +32832,25 @@
         "competency": "Năng lực",
         "plan": "Kế hoạch nghề nghiệp",
         "plans": "Lịch sử kế hoạch"
+      },
+      "years": {
+        "title": "Hồ sơ theo năm",
+        "yearEnd": "Cuối năm",
+        "midYear": "Giữa năm",
+        "other": "Đánh giá khác",
+        "finalTag": "Chính thức · quyết định phần thưởng của bạn",
+        "checkTag": "Mốc kiểm tra · sau khi HOD xem xét",
+        "checkpoint": "Mốc kiểm tra",
+        "releasedToYou": "Kết quả Cuối năm · đã công bố cho bạn",
+        "final": "Kết quả Cuối năm",
+        "finalNoMid": "Kết quả Cuối năm · không có hồ sơ Giữa năm",
+        "pending": "Cuối năm đã đóng · chưa công bố cho bạn",
+        "running": "Cuối năm đang diễn ra · đóng ngày {date}",
+        "coming": "Cuối năm chưa đến",
+        "none": "Không có hồ sơ Cuối năm",
+        "inProgress": "Đang diễn ra",
+        "notStarted": "Chưa bắt đầu",
+        "comesAfter": "Kết quả của bạn sẽ có sau khi hiệu chỉnh và được HR công bố."
       }
     },
     "evidenceFiles": {
