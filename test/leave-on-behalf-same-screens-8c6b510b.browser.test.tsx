@@ -155,7 +155,9 @@ describe('it fits', () => {
     console.info('ON_BEHALF_TABLES ' + JSON.stringify({ width, locale, hidden }));
     if (width === 1440) expect(hidden, 'the buttons of every row are on the screen').toEqual([0, 0]);
     // A date never breaks at its hyphens.
-    for (const time of main.querySelectorAll('time')) expect(time.getClientRects().length, time.textContent!).toBe(1);
+    const dates = [...main.querySelectorAll('td *')].filter((element) => element.childElementCount === 0 && /^\d{2}-\S+-\d{4}$/.test(element.textContent!.trim()));
+    expect(dates.length).toBeGreaterThanOrEqual(8);
+    for (const date of dates) expect(date.getClientRects().length, date.textContent!).toBe(1);
   }, 60_000);
 });
 
