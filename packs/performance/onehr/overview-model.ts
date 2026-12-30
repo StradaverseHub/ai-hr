@@ -1,4 +1,5 @@
 import {partTimes} from './cycle-window-model';
+import type {AdminItem} from './access-admin-items';
 import type {Policy,WindowCell} from './model';
 import type {ProgressModule} from './progress-model';
 export const overviewModules=['pm','f360','competency','calibration','idp'] as const;
@@ -19,6 +20,12 @@ export function overviewModuleOn(policy:Pick<Policy,'modules'>,k:OverviewModule)
 export function homeCycleRunning(cycle:{status:string;periodEnd:string|null},today:string):boolean{
  return (cycle.status==='open'||cycle.status==='calibration')&&!(cycle.periodEnd&&today>cycle.periodEnd.slice(0,10));
 }
+/** The role tick that opens each module's own pages. A number stays; without the tick it links nowhere. */
+export const overviewItem:Record<OverviewModule,AdminItem>={pm:'pm.read',f360:'f360.read',competency:'competency.read',calibration:'calibration.read',idp:'idp.read'};
+/** The same for a set-up step, by the heading the step is listed under. */
+const stepItem:Record<string,AdminItem>={Foundation:'cycle.read',Performance:'pm.read','360 feedback':'f360.read','Calibration and talent':'calibration.read'};
+/** The set-up steps whose pages this admin's role opens. */
+export function tickedSteps<T extends {module:string}>(steps:readonly T[],items:ReadonlySet<string>):T[]{return steps.filter(s=>items.has(stepItem[s.module]??'cycle.read'));}
 export type OverviewCell={total:number;done:number;pct:number|null;state:'not_open'|'open'|'closed';opens:string|null;href:string|null};
 export function buildAssessmentOverview(policy:Policy,cycleId:string,groups:OverviewCounts[],now=new Date()){
  const modules=overviewModules.filter(k=>overviewModuleOn(policy,k));

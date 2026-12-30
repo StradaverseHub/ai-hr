@@ -2,17 +2,17 @@ import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
 import type {SessionContext} from '@/db/client';
 import {getAssessmentOverview} from '@/packs/performance/service';
-import type {OverviewCell,OverviewModule} from '@/packs/performance/onehr/overview-model';
+import {overviewItem,type OverviewCell,type OverviewModule} from '@/packs/performance/onehr/overview-model';
 import {Card} from '@/components/ui';
 import {isSuperSession} from '@/packs/performance/onehr/role-admin-service';
 import {AdminListButton} from '../people/admin-list-button';
 export async function PerformanceOverview({session}:{session:SessionContext}){
- const [{overview:o,closed,readiness},t,ta]=await Promise.all([getAssessmentOverview(session),getTranslations('onehr.overview'),getTranslations('onehr.adminAssistant')]);
+ const [{overview:o,closed,items,readiness},t,ta]=await Promise.all([getAssessmentOverview(session),getTranslations('onehr.overview'),getTranslations('onehr.adminAssistant')]);
  const word=(k:OverviewModule)=>t('words.'+(k==='pm'&&o?.kind==='quarterly'?'checkins':k));
  const opensLists=isSuperSession(session);
  function cell(c:OverviewCell,k:OverviewModule,group?:{id:string;name:string}){
   const body=<><span className="block text-lg font-semibold tabular-nums">{c.pct===null?'—':c.pct+'%'}</span><span className="block text-xs text-muted-foreground">{c.state==='not_open'&&!c.done?c.opens?t('opens',{date:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium'}).format(new Date(c.opens))}):t('notOpen'):!c.total?t('none'):t('doneOf',{done:c.done,total:c.total,word:word(k)})}</span>{c.pct!==null&&<span className="mt-2 block h-1 overflow-hidden rounded bg-muted"><span className="block h-full bg-primary" style={{width:c.pct+'%'}}/></span>}</>;
-  const box=c.href?<Link href={c.href} className="block min-w-36 rounded-md p-2 hover:bg-muted">{body}</Link>:<span className="block min-w-36 p-2">{body}</span>;
+  const box=c.href&&items.includes(overviewItem[k])?<Link href={c.href} className="block min-w-36 rounded-md p-2 hover:bg-muted">{body}</Link>:<span className="block min-w-36 p-2">{body}</span>;
   // The super admin's count opens the people behind it. Calibration is counted by unit, so it has no list.
   if(!opensLists||!o||!group||!c.total||k==='calibration')return box;
   const count=t('doneOf',{done:c.done,total:c.total,word:word(k)});
