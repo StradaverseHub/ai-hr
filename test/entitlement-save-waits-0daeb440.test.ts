@@ -50,6 +50,7 @@ import {
   updateEntitlementTemplateAction,
 } from '../app/admin/leave/entitlements/templates/actions';
 import { saveEntitlementSelectionAction, searchEntitlementSelectionAction } from '../app/admin/leave/entitlements/templates/selection-actions';
+import { updateLeaveType } from '../core/admin';
 import { runBulkJobTick } from '../core/bulk-job-worker';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { openLeaveYear, reprojectEntitlementForLeaveTypeCohort } from '../core/leave';
@@ -256,6 +257,16 @@ describe('0daeb440 A: the Automatic Entitlement Scheduler of a leave type', () =
     expect([took >= 4_900, took < 9_000], `${took} ms: it waited, once`).toEqual([true, true]);
     expect(await scheduledHour(id)).toBe(2);
   }, 60_000);
+
+  it('a save of the leave type that stood behind it sees the schedule just saved, and turns it off when it has to', async () => {
+    const [{ id }] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: 'AFTER', name: 'Fictional After Leave', paid: true, accrualMethod: 'grant_on_hire_prorated' }).returning({ id: schema.leaveType.id });
+    const schedule = async () => (await owner.db.execute<{ enabled: boolean; reason: string | null }>(sql`select enabled, stopped_reason as reason from leave_type_schedule where leave_type_id = ${id}::uuid`))[0] ?? null;
+    await saveTakingItsTurn(adminCtx(b),
+      (tx) => saveLeaveTypeSchedule(adminCtx(b), { leaveTypeId: id, enabled: true, hour: 1, existing: true, newJoiners: true }, tx),
+      () => updateLeaveType(adminCtx(b), { id, name: 'Fictional After Leave', yearCycleOverride: 'event', eventDaysPerEvent: 3 }),
+      async () => { expect(await schedule(), 'not committed yet').toBeNull(); });
+    expect(await schedule()).toEqual({ enabled: false, reason: 'event' });
+  });
 });
 
 describe('0daeb440 B: saves during the recalculations they start', () => {
