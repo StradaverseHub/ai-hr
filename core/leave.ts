@@ -23,6 +23,7 @@ import { administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDeci
 import {assertMyTeamSubjectTx} from './my-team-scope';
 import type {MyTeamQuery} from '../lib/my-team-types';
 import { scopeOf } from '../lib/delegation-scope';
+import { isDatabaseError } from '../lib/db-error';
 import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
 // 5206539f — the pure "does this caller hold this key" decision (defaults ∘ tenant overrides ∘ company
 // overrides). Taken from the lib/ leaf rather than from core/payroll.ts's resolvePayrollPermission, which
@@ -198,6 +199,7 @@ import {
   leaveOverrideConsentToken,
   leaveOverrideNeedsConsent,
   normalizeLeaveOverrideRules,
+  noticeConversionRule,
   parseLeaveOverrideConsent,
   resolveLeaveOverrideRule,
   type LeaveOverrideAction,
@@ -926,17 +928,15 @@ export class UnpaidConsentRequiredError extends Error {
 
 // ── Override Leave Application — the CONSENT GATE (feedback 56910869) ──────────────────────────────
 //
-// CONFIRMATION IS A SERVICE CONCERN, NOT ONLY A DIALOG. An override rule that CHANGES an application (it
-// converts it to another leave type, or takes part of it unpaid) may not be applied unless the employee has
-// explicitly agreed to that exact change — so this is thrown BEFORE anything is persisted, and a client that
-// skips the confirmation simply cannot submit a silently-converted application. Exactly the
-// UnpaidConsentRequiredError precedent above, generalised: consent names the RULE, not a bare boolean,
-// because two different rules can fire on one application (convert on short notice AND split on
-// insufficient balance) and consent to one is not consent to the other.
+// CONFIRMATION IS A SERVICE CONCERN, NOT ONLY A DIALOG. An override rule that takes part of an application
+// unpaid may not be applied unless the employee has explicitly agreed to that exact change — so this is thrown
+// BEFORE anything is persisted, and a client that skips the confirmation simply cannot submit it. Exactly the
+// UnpaidConsentRequiredError precedent above; consent names the RULE, not a bare boolean. The other rule that
+// changes an application, submitting it as Emergency Leave when the notice is too short, asks nothing since
+// 559b2b0e: HR's setting decides it (submittedLeaveTypeTx).
 //
-// Everything the confirmation needs to be INFORMED rides on the error: which rule, the leave type it came
-// from, the one it is going to, and the day figures. The action layer localizes it; the form renders the
-// pop-out and posts back the token(s).
+// Everything the confirmation needs to be INFORMED rides on the error: which rule, the leave type, and the day
+// figures. The action layer localizes it; the form shows the question and posts back the token(s).
 export class LeaveOverrideConsentRequiredError extends Error {
   readonly trigger: LeaveOverrideTrigger;
   readonly action: LeaveOverrideAction;
@@ -944,11 +944,6 @@ export class LeaveOverrideConsentRequiredError extends Error {
   readonly consentToken: string;
   /** The type the employee applied for (the one the rule is configured on). */
   readonly fromTypeName?: string;
-  /** Where a converting action sends it (absent for a split, which stays on the same type). */
-  readonly toTypeName?: string;
-  /** Advance-notice trigger: the notice actually given, and what the type requires. */
-  readonly daysInAdvance?: number;
-  readonly minAdvanceDays?: number | null;
   /** Insufficient-balance trigger: how the application would be split. */
   readonly paidDays?: number;
   readonly unpaidDays?: number;
@@ -957,26 +952,16 @@ export class LeaveOverrideConsentRequiredError extends Error {
     action: LeaveOverrideAction,
     detail: {
       fromTypeName?: string;
-      toTypeName?: string;
-      daysInAdvance?: number;
-      minAdvanceDays?: number | null;
       paidDays?: number;
       unpaidDays?: number;
     } = {},
   ) {
-    super(
-      action === 'convert_to_emergency'
-        ? `This application does not meet the notice period and would be submitted as ${detail.toTypeName ?? 'Emergency Leave'} instead. Your confirmation is required.`
-        : `Your balance does not cover this application; ${detail.unpaidDays ?? 0} day(s) would be taken as unpaid leave. Your confirmation is required.`,
-    );
+    super(`Your balance does not cover this application; ${detail.unpaidDays ?? 0} day(s) would be taken as unpaid leave. Your confirmation is required.`);
     this.name = 'LeaveOverrideConsentRequiredError';
     this.trigger = trigger;
     this.action = action;
     this.consentToken = leaveOverrideConsentToken(trigger, action);
     this.fromTypeName = detail.fromTypeName;
-    this.toTypeName = detail.toTypeName;
-    this.daysInAdvance = detail.daysInAdvance;
-    this.minAdvanceDays = detail.minAdvanceDays;
     this.paidDays = detail.paidDays;
     this.unpaidDays = detail.unpaidDays;
   }
@@ -1455,6 +1440,18 @@ export class LeaveAdvanceNoticeRequiredError extends Error {
     this.minDays = minDays;
     this.customMessage = customMessage;
     this.dayType = dayType;
+  }
+}
+
+// 559b2b0e — HR's setting "When the minimum advance notice is not met, submit as Emergency Leave" is on for the leave type
+// (Application Rules, Minimum Advance Notice) and there is no active Emergency Leave to submit the application as. Refused for
+// everybody, an administrator too: under that setting an application with too little notice is never saved under the type that
+// was chosen. A notice refusal like its parent, whose sentence names the setting, because only HR can put it right.
+export class LeaveNoticeConversionUnavailableError extends LeaveAdvanceNoticeRequiredError {
+  constructor(minDays: number, typeName?: string, dayType: AdvanceNoticeDayType = 'calendar_days') {
+    super(minDays, typeName, undefined, dayType);
+    this.message = `${typeName ?? 'This leave type'} is set to "When the minimum advance notice is not met, submit as Emergency Leave", but there is no active Emergency Leave type. Nothing was sent. Choose a start date with enough notice, or ask HR to make Emergency Leave active or to change the setting.`;
+    this.name = 'LeaveNoticeConversionUnavailableError';
   }
 }
 
@@ -3631,12 +3628,18 @@ async function insertLeaveRequest(
       // two apart — and tells a CONVERTED application apart from one the employee filed as Emergency Leave
       // in the first place, which was the whole point — is `leaveOverrideApplied` plus the rule that fired
       // and the type it came FROM. A natively-Emergency application carries none of these keys.
+      //
+      // 559b2b0e — WHO DECIDED IT. `convertedBy: 'rule'` says that HR's setting converted the application and nobody was
+      // asked; `overrideConsentAt` says when the submitter agreed to unpaid days. A record from before 559b2b0e has a
+      // conversion with `overrideConsentAt` and no `convertedBy`: then the submitter had agreed to the conversion. Both stay
+      // valid, and nothing else on the event tells them apart.
       ...(v.overrideAudit
         ? {
             leaveOverrideApplied: true,
             overrideTrigger: v.overrideAudit.trigger,
             overrideAction: v.overrideAudit.action,
-            overrideConsentAt: v.overrideAudit.consentAt,
+            ...(v.overrideAudit.convertedBy ? { convertedBy: v.overrideAudit.convertedBy } : {}),
+            ...(v.overrideAudit.consentAt ? { overrideConsentAt: v.overrideAudit.consentAt } : {}),
             ...(v.overrideAudit.fromLeaveTypeId
               ? {
                   convertedFromLeaveTypeId: v.overrideAudit.fromLeaveTypeId,
@@ -3705,6 +3708,8 @@ const leaveTypeRequestColumns = {
   // code comparison that was already dead on this tenant.
   role: leaveType.role,
   name: leaveType.name,
+  // 559b2b0e — a refusal after a conversion names the leave type it was converted into, in the reader's language.
+  i18n: leaveType.i18n,
   paid: leaveType.paid,
   archivedAt: leaveType.archivedAt,
   counting: leaveType.counting,
@@ -3783,8 +3788,8 @@ async function readLeaveTypeForRequestTx(tx: Tx, where: SQL | undefined): Promis
  * `daysInAdvance` + `minAdvanceDays` onto the submitted event, and without an equivalent here an auditor
  * looking at a converted application could not tell it from one the employee filed as Emergency Leave in
  * the first place. So a conversion stamps that SAME trio (an override of the same rule is an override of
- * the same rule) PLUS the fields that say it was the EMPLOYEE's confirmed election under a configured rule
- * rather than HR acting on their behalf: which rule fired, and which type the application came FROM.
+ * the same rule) PLUS the fields that say a configured rule did it rather than HR acting on their behalf: which rule
+ * fired, which type the application came FROM, and (559b2b0e) `convertedBy: 'rule'`.
  */
 type LeaveOverrideAudit = {
   trigger: LeaveOverrideTrigger;
@@ -3802,10 +3807,13 @@ type LeaveOverrideAudit = {
   unpaidDays?: number;
   /** Set when a SECOND rule also fired on the same application: the notice-period conversion is the
    *  headline (`trigger`/`action` name it) and the balance split rode along on the converted application.
-   *  Both facts are kept because either one alone misdescribes what the employee agreed to. */
+   *  Both facts are kept because either one alone misdescribes the application. */
   alsoSplitUnpaid?: boolean;
-  /** When the employee confirmed. The confirmation is the record that protects both sides. */
-  consentAt: string;
+  /** When the submitter agreed to the unpaid days. The confirmation is the record that protects both sides. Absent on a
+   *  conversion, which nobody is asked about. */
+  consentAt?: string;
+  /** 559b2b0e — set on a conversion: HR's setting decided it. */
+  convertedBy?: 'rule';
 };
 
 // ── Apply-on-behalf permission (5206539f) ────────────────────────────────────────────────────────────
@@ -3881,27 +3889,8 @@ async function resolveNoticeGivenTx(tx: Tx, p: {
 }
 
 /**
- * The rule that turns an application of this type into another one when it lacks the advance notice (56910869, 65f466e2),
- * or null. One answer for the submission and for the approvers the form shows beforehand (4ba2e127).
- *
- * A conversion out of Emergency Leave is meaningless (it is where conversions GO), and a type converting to itself would
- * loop. Both are refused by the vocabulary, but the guard is cheap and the failure would be an infinite re-entry rather
- * than a wrong answer.
- *
- * 65f466e2 — the SELF-CONVERSION guard is identity-based, not code-based. `lt.code !== 'EMERGENCY'` was never true on a
- * tenant whose code is `EL`, so it protected nothing there; and with a configurable target, "converts to itself" can only
- * be answered by comparing ids. A rule whose target IS this very type is treated as no rule at all — the ordinary refusal —
- * which is the same safe landing normalizeLeaveOverrideRules takes for anything it cannot make sense of.
- */
-function noticeConversionRule(lt: { code: string; role?: string | null; overrideRules: unknown } | undefined, leaveTypeId: string) {
-  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt?.overrideRules), 'advance_notice_not_met');
-  const convertsToSelf = rule?.targetLeaveTypeId != null && rule.targetLeaveTypeId === leaveTypeId;
-  return rule?.action === 'convert_to_emergency' && !convertsToSelf && !leaveTypeIs(lt, 'emergency') ? rule : null;
-}
-
-/**
- * The leave type such a rule converts an application into, or undefined when it is not active (`noticeOfferTx` below then
- * makes no offer).
+ * The leave type such a rule converts an application into, or undefined when it is not active (`submittedLeaveTypeTx` below
+ * then says that the application cannot be submitted).
  *
  * 65f466e2 — THE TARGET IS CONFIGURATION, NOT A CODE THE SOFTWARE ASSUMES. This used to look up `code = 'EMERGENCY'`
  * unconditionally. Production's Emergency Leave type is coded `EL`, so the query returned nothing and every employee who
@@ -3924,46 +3913,83 @@ async function noticeConversionTargetTx(tx: Tx, rule: { targetLeaveTypeId?: stri
   return (await find(eq(leaveType.role, 'emergency'))) ?? (await find(eq(leaveType.code, EMERGENCY_LEAVE_CODE)));
 }
 
-/**
- * 54667f1a — WHAT AN APPLICATION WITH TOO LITTLE NOTICE IS OFFERED: the leave type it may be sent as (HR's tick box
- * "Offer Emergency Leave when the notice is too short"), or null when nothing is offered and the ordinary refusal stands.
- * The one answer for submission, the form's preview, the approvers shown beforehand and an application opened again.
- *
- * WHEN THE EMERGENCY LEAVE TYPE IS MADE INACTIVE the stored rule stays and offers nothing: the employee reads that the
- * notice is too short, as on a leave type without the box, and never that a setting they cannot change is wrong. It offers
- * again once that leave type is active. An offer the employee had on screen when it was made inactive ends the same way.
- */
-async function noticeOfferTx(
+type NoticeGiven = Awaited<ReturnType<typeof resolveNoticeGivenTx>> & {
+  minAdvance: number | null;
+  dayType: AdvanceNoticeDayType;
+  /** Fewer days than the leave type asks for. Exactly that many is enough. */
+  lacks: boolean;
+};
+/** The notice an application gives, measured against the minimum of the leave type it was made for. */
+async function noticeForTypeTx(
   tx: Tx,
-  lt: { code: string; role?: string | null; overrideRules: unknown } | undefined,
-  leaveTypeId: string,
-): Promise<LeaveTypeRequestRow | null> {
-  const rule = noticeConversionRule(lt, leaveTypeId);
-  return rule ? ((await noticeConversionTargetTx(tx, rule)) ?? null) : null;
+  lt: { minAdvanceDays: number | null; minAdvanceDayType: string | null } | undefined,
+  p: { employmentId: string; startDate: string; today: string },
+): Promise<NoticeGiven> {
+  const minAdvance = lt?.minAdvanceDays ?? null;
+  const dayType = resolveAdvanceNoticeDayType(lt?.minAdvanceDayType);
+  const notice = await resolveNoticeGivenTx(tx, { employmentId: p.employmentId, startDate: p.startDate, today: p.today, minAdvance, dayType });
+  return { ...notice, minAdvance, dayType, lacks: minAdvance != null && notice.given < minAdvance };
+}
+
+/**
+ * 559b2b0e — THE LEAVE TYPE AN APPLICATION IS SUBMITTED AS, decided in this one place for the submission, the preview, the
+ * approvers shown beforehand and an application opened again; the phone and the assistant go through those. With HR's setting
+ * "When the minimum advance notice is not met, submit as Emergency Leave" on, an application with too little notice (a past
+ * start date included) is submitted as Emergency Leave whoever sends it: the employee, their HR or an administrator.
+ *
+ * ASK IT FIRST. Eligibility, balance, documents, durations, the reason and the approval all belong to the type the application
+ * is submitted AS, so a caller reads none of them before this, and judges the notice of a converted application no further.
+ *
+ * `conversion` null: the application stays what was chosen. The setting is off, no converting rule applies, or the notice is
+ * enough; the ordinary notice refusal, and an administrator's pass from it, are then the caller's. `notice` is what was
+ * measured, null when nothing had to be (no statement was made).
+ * `conversion.target` null: the setting is on and the type it leads to is not active. The application cannot be submitted, by
+ * anybody (LeaveNoticeConversionUnavailableError); a form says so with the notice it measured.
+ */
+async function submittedLeaveTypeTx(
+  tx: Tx,
+  chosen: Pick<LeaveTypeRequestRow, 'id' | 'code' | 'role' | 'overrideRules' | 'minAdvanceDays' | 'minAdvanceDayType'>,
+  p: { employmentId: string; startDate: string; today: string },
+): Promise<{ notice: NoticeGiven | null; conversion: { target: LeaveTypeRequestRow | null; notice: NoticeGiven } | null }> {
+  const rule = chosen.minAdvanceDays == null ? null : noticeConversionRule(chosen, chosen.id);
+  if (!rule) return { notice: null, conversion: null };
+  const notice = await noticeForTypeTx(tx, chosen, p);
+  return { notice, conversion: notice.lacks ? { target: (await noticeConversionTargetTx(tx, rule)) ?? null, notice } : null };
+}
+
+/** 559b2b0e — what a refused application had been converted into, by the refusal. The reader is then told that it would be
+ *  submitted as that leave type, and why that one cannot be used (app/me/actions.ts localizeLeaveError, the mobile route).
+ *  Kept beside the error, so no refusal class changes. */
+const refusedAsType = new WeakMap<Error, { id: string; name: string; i18n: LeaveTypeRequestRow['i18n'] }>();
+export function leaveTypeOfRefusal(error: unknown) {
+  return error instanceof Error ? (refusedAsType.get(error) ?? null) : null;
 }
 
 /**
  * c507f512 — why a leave starting on this date would be refused today for WHEN it starts: too long ago, too little
  * notice, or a leave year after this one; null when none of them applies. The refusals requestLeave throws, from the
  * same helpers and in its order, for a form that opens on dates chosen some time ago. Advisory: requestLeave decides.
- * Too little notice is not a refusal where HR's rule asks the employee to agree to Emergency Leave instead (the form
- * asks), and none of the three binds an HR administrator, exactly as at submission.
+ * An application that HR's setting submits as Emergency Leave is judged as Emergency Leave (559b2b0e): too little notice is then
+ * no refusal, unless there is no active Emergency Leave to submit it as, which stops an administrator too. None of the three
+ * dates binds an HR administrator, exactly as at submission.
  */
 export async function leaveStartDateRefusalTx(
   tx: Tx,
   ctx: SessionContext,
   p: { employmentId: string; leaveTypeId: string; startDate: string; today: string },
 ): Promise<LeaveBackdatingNotAllowedError | LeaveAdvanceNoticeRequiredError | LeaveYearNotOpenError | null> {
-  if (isAdmin(ctx)) return null;
-  const [lt] = await tx.select(leaveTypeRequestColumns).from(leaveType).where(eq(leaveType.id, p.leaveTypeId)).limit(1);
-  if (!lt || (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null)) return null;
+  const chosen = await readLeaveTypeForRequestTx(tx, eq(leaveType.id, p.leaveTypeId));
+  if (!chosen) return null;
+  const { notice, conversion } = await submittedLeaveTypeTx(tx, chosen, p);
+  if (conversion && !conversion.target) return new LeaveNoticeConversionUnavailableError(conversion.notice.minAdvance!, chosen.name, conversion.notice.dayType);
+  const lt = conversion?.target ?? chosen;
+  if (isAdmin(ctx) || (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null)) return null;
   const limit = lt.backdatingLimitDays ?? null;
   if (exceedsBackdatingLimit(p.startDate, p.today, limit)) return new LeaveBackdatingNotAllowedError(limit!, lt.name, undefined);
-  const minAdvance = lt.minAdvanceDays ?? null;
-  const dayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
-  const { given } = await resolveNoticeGivenTx(tx, { ...p, minAdvance, dayType });
-  if (minAdvance != null && given < minAdvance && !(await noticeOfferTx(tx, lt, lt.id)))
-    return new LeaveAdvanceNoticeRequiredError(minAdvance, lt.name, undefined, dayType);
+  if (!conversion) {
+    const { lacks, minAdvance, dayType } = notice ?? await noticeForTypeTx(tx, lt, p);
+    if (lacks) return new LeaveAdvanceNoticeRequiredError(minAdvance!, lt.name, undefined, dayType);
+  }
   const year = Number(p.startDate.slice(0, 4));
   return year > Number(p.today.slice(0, 4)) ? new LeaveYearNotOpenError(year) : null;
 }
@@ -4041,12 +4067,10 @@ export async function requestLeave(
     // which the backdating window is judged. The action layer computes it in Asia/Kuala_Lumpur and passes it
     // in; core defaults to todayInKualaLumpur() so importer/legacy callers still work.
     today?: string;
-    // Override Leave Application (56910869): the employee's EXPLICIT confirmation of the rule(s) that will
-    // change this application, as `trigger:action` tokens (leaveOverrideConsentToken). Absent ⇒ no consent,
-    // and any converting rule that fires throws LeaveOverrideConsentRequiredError BEFORE anything is
-    // persisted. One token per rule rather than a single boolean, because two rules can fire on ONE
-    // application (convert on short notice AND split on insufficient balance) and agreeing to one is not
-    // agreeing to the other.
+    // Override Leave Application (56910869): the submitter's EXPLICIT agreement to the unpaid days a balance rule
+    // would take, as its `trigger:action` token (leaveOverrideConsentToken). Absent ⇒ no consent, and that rule
+    // throws LeaveOverrideConsentRequiredError BEFORE anything is persisted. A conversion to Emergency Leave asks
+    // nothing (559b2b0e): its token changes nothing, sent or not.
     overrideConsent?: string | readonly string[];
   },
   existingTx?: Tx,
@@ -4083,7 +4107,8 @@ export async function requestLeave(
       throw new LeaveReviewedEffectError('changed');
   }
   const retryWithExclusiveAccess = new Error();
-  const perform = async (tx: Tx, sharedAccess = false) => {
+  let convertedInto: LeaveTypeRequestRow | null = null;
+  const submit = async (tx: Tx, sharedAccess = false) => {
     // Rights first, then shared source configuration. An unauthorized subject is refused by the
     // original gate before acquiring any employment lock or reading leave policy/balance facts.
     // Applying leave only needs configuration stable. The employment lock below serialises the balance,
@@ -4156,10 +4181,10 @@ export async function requestLeave(
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
-    // 56910869 — `lt` and `p` are REASSIGNABLE from here on because an Override Leave Application rule can
-    // convert this application to another leave type mid-flight (see the advance-notice gate below). The
-    // conversion re-points BOTH so every gate after it is judged against the type the application actually
-    // becomes, rather than a second submission path re-implementing them. Nothing else reassigns either.
+    // 56910869 — `lt` and `p` are REASSIGNABLE because an application with too little notice can be submitted as
+    // another leave type (submittedLeaveTypeTx, just below). The conversion re-points BOTH, so every gate after it is
+    // judged against the type the application actually becomes, rather than a second submission path re-implementing
+    // them. Nothing else reassigns either.
     let lt = lt0;
     // Only ordinary annual applications may stay in this owned shared transaction.
     // Other policy branches restart before any effect, with the original exclusive lock.
@@ -4176,18 +4201,48 @@ export async function requestLeave(
     // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
     // never ask about this one again.
     if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
-    // f03e1456, df384f3d — the reason this application records, decided once, above both Emergency-Leave paths so every
-    // row the submission writes carries it, and by the Reason setting of the leave type the employee CHOSE: an application
-    // rule that converts it below, or the Emergency Leave split, keeps the reason that was given. A listed reason is read
-    // here (active, offered by this type) and recorded by its current name; typed text is recorded as given. Idempotent, so
-    // a retry with exclusive access re-resolves alike.
+    // The tenant-local (MYT) calendar day every date rule below is judged on: supplied by the action layer, defaulting to
+    // todayInKualaLumpur(), so no boundary is UTC-skewed.
+    const today = p.today ?? todayInKualaLumpur();
+    let overrideAudit: LeaveOverrideAudit | null = null;
+    // ── 559b2b0e — THE LEAVE TYPE THIS APPLICATION IS SUBMITTED AS ──────────────────────────────────────────────
+    // Decided here, before the reason, the document, eligibility, the balance and the approval are read, so that every one of
+    // them is judged by the final type: an application with too little notice under HR's setting is Emergency Leave from this
+    // line on, whoever sends it and whatever they post. From here it takes the ordinary engine, with Emergency Leave's own
+    // balance deduction source (65f466e2: Emergency is a CATEGORY, not an entitlement) or its split below; there is no second
+    // path, and nothing saves it under the type that was chosen.
+    const submitted = await submittedLeaveTypeTx(tx, lt, { employmentId: p.employmentId, startDate: p.startDate, today });
+    if (submitted.conversion) {
+      const { target, notice: given } = submitted.conversion;
+      if (!target) throw new LeaveNoticeConversionUnavailableError(given.minAdvance!, lt.name, given.dayType);
+      // What was reviewed was the chosen leave type; this would be another application.
+      if (reviewedOwnLeave) throw new LeaveReviewedEffectError('unsupported');
+      overrideAudit = {
+        trigger: 'advance_notice_not_met',
+        action: 'convert_to_emergency',
+        convertedBy: 'rule',
+        fromLeaveTypeId: lt.id,
+        fromLeaveTypeName: lt.name,
+        // 7daac043: the notice actually given, in the unit the rule was judged in.
+        daysInAdvance: given.given,
+        minAdvanceDays: given.minAdvance,
+        dayType: given.dayType,
+      };
+      p = { ...p, leaveTypeId: target.id };
+      lt = target;
+      convertedInto = target;
+    }
+    // f03e1456, df384f3d — the reason this application records, decided once, above the Emergency-Leave split so every row the
+    // submission writes carries it, and by the Reason setting of the leave type it is submitted AS (559b2b0e: a converted
+    // application answers to Emergency Leave's setting and its list, not to those of the type the employee chose). A listed
+    // reason is read here (active, offered by this type) and recorded by its current name; typed text is recorded as given.
+    // Idempotent, so a retry with exclusive access re-resolves alike.
     {
       const decided = await resolveLeaveReasonForApplicationTx(tx, {
         leaveType: lt, leaveReasonId: p.leaveReasonId, reason: p.reason, listedOnly: p.listedReasonOnly,
       });
       p = { ...p, reason: decided.reason ?? undefined, leaveReasonId: decided.leaveReasonId ?? undefined };
     }
-    let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
     // c507f512 — a kept attachment is judged by today's file rules, as a new one is.
     if (resubmission?.keptAttachment && lt) validateLeaveDocument(lt, resubmission.keptAttachment);
@@ -4196,22 +4251,6 @@ export async function requestLeave(
       if (p.document) await addLeaveAttachmentTx(tx, ctx, { leaveRequestId: result.leaveRequestId, ...p.document });
       return result;
     };
-
-    // Emergency Leave (0106): an application type only — decompose into ANNUAL + UNPAID children over the
-    // same dates before the normal single-request path. No EMERGENCY row is ever persisted.
-    //
-    // Balance Deduction Source (cdf9ca48): UNLESS an administrator has given EL an explicit balance source.
-    // The reporter's whole ask is that Emergency Leave draw down Annual Leave and still appear in the leave
-    // history AS Emergency Leave — which is precisely what the hardcoded decomposition cannot do, since it
-    // persists ANNUAL + UNPAID rows and no EMERGENCY row at all. Offering the setting on EL and then ignoring
-    // it would be the config-trap this panel already goes out of its way to avoid (see the hidden backdating /
-    // advance-notice fields for EL). So: no source configured ⇒ the decomposition, byte-identical to today and
-    // still the default; a source configured ⇒ EL takes the ordinary single-request path like any other type.
-    if (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null) {
-      // c507f512 — one application is resubmitted as one application, and this one would become several.
-      if (resubmission) throw new LeaveResubmissionRefusedError('type_is_split');
-      return attachEmergency(await requestEmergencyLeave(tx, ctx, p));
-    }
 
     // Doc-config: the mandatory-document gate moved BELOW day-counting (it now depends on `days` vs
     // mandatoryAfterDays). The eligibility gate stays here — it does not depend on `days`.
@@ -4222,7 +4261,7 @@ export async function requestLeave(
     const probation = (lt?.probationEligibility ?? null) as ProbationEligibility | null;
     const elig: LeaveEligibility | null =
       baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
-    const followsCredit = await followingReplacementLeaveAllowedTx(tx, ctx, lt, p.employmentId, p.today ?? todayInKualaLumpur());
+    const followsCredit = await followingReplacementLeaveAllowedTx(tx, ctx, lt, p.employmentId, today);
     if (!followsCredit && elig && hasAnyEligibilityRestriction(elig)) {
       const [emp] = await tx
         .select({
@@ -4249,6 +4288,24 @@ export async function requestLeave(
       assertEligible(elig, emp, p.startDate);
     }
 
+    // Emergency Leave (0106): an application type only — decompose into ANNUAL + UNPAID children over the
+    // same dates before the normal single-request path. No EMERGENCY row is ever persisted.
+    //
+    // Balance Deduction Source (cdf9ca48): UNLESS an administrator has given EL an explicit balance source.
+    // The reporter's whole ask is that Emergency Leave draw down Annual Leave and still appear in the leave
+    // history AS Emergency Leave — which is precisely what the hardcoded decomposition cannot do, since it
+    // persists ANNUAL + UNPAID rows and no EMERGENCY row at all. Offering the setting on EL and then ignoring
+    // it would be the config-trap this panel already goes out of its way to avoid (see the hidden backdating /
+    // advance-notice fields for EL). So: no source configured ⇒ the decomposition, byte-identical to today and
+    // still the default; a source configured ⇒ EL takes the ordinary single-request path like any other type.
+    // 559b2b0e — below the eligibility gate: an application is not converted into Emergency Leave for somebody Emergency Leave
+    // is not open to. One chosen directly meets the same gate; the forms offer it to nobody else.
+    if (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null) {
+      // c507f512 — one application is resubmitted as one application, and this one would become several.
+      if (resubmission) throw new LeaveResubmissionRefusedError('type_is_split');
+      return attachEmergency(await requestEmergencyLeave(tx, ctx, p, overrideAudit));
+    }
+
     // Marriage Leave (72fca31d rule 2) — one pending application at a time, and ONLY for the marriage
     // role. Immediately after the eligibility gate, at the same chokepoint and for the same reason: this
     // is the authority both apply forms submit through, so the screen and the API cannot disagree. No
@@ -4261,11 +4318,9 @@ export async function requestLeave(
 
     // Configurable backdated-leave restriction (0133). Non-HR users are blocked when the request's start date
     // (the earliest, most-backdated day of the request) is older than the type's window; HR admins (isAdmin)
-    // bypass for exceptional cases (the override path). `today` is judged in the tenant's local (MYT) calendar
-    // — supplied by the action layer, defaulting to todayInKualaLumpur() — so the boundary is not UTC-skewed.
+    // bypass for exceptional cases (the override path).
     // It does not depend on `days`, so it fails fast like the eligibility gate. Emergency Leave already
     // returned above (it is inherently retroactive and the field is hidden for it in the admin UI).
-    const today = p.today ?? todayInKualaLumpur();
     const limit = lt?.backdatingLimitDays ?? null;
     const backdatedOverride = isAdmin(ctx) && exceedsBackdatingLimit(p.startDate, today, limit);
     if (!isAdmin(ctx) && exceedsBackdatingLimit(p.startDate, today, limit)) {
@@ -4292,87 +4347,22 @@ export async function requestLeave(
     // `p.startDate > today`, is not an optimisation for its own sake: a backdated start makes the notice
     // window EMPTY, so the count is 0 whatever the roster says, and querying for it would be asking a
     // question whose answer cannot matter.
-    const minAdvance = lt?.minAdvanceDays ?? null;
-    const minAdvanceDayType = resolveAdvanceNoticeDayType(lt?.minAdvanceDayType);
-    // Computed ONCE and reused: the gate below, the HR-override audit stamp, and the Override-rule
-    // conversion payload must all quote the same figure, in the same unit.
-    const { given: noticeGiven, schedule: noticeSchedule } = await resolveNoticeGivenTx(tx, {
-      employmentId: p.employmentId, startDate: p.startDate, today, minAdvance, dayType: minAdvanceDayType,
-    });
-    const lacksNotice = minAdvance != null && noticeGiven < minAdvance;
+    //
+    // 559b2b0e — where a converting rule applies, it was measured above (submittedLeaveTypeTx): either the application was
+    // converted and this gate has nothing more to ask, or its notice is enough, for an administrator too. What is left is a
+    // leave type without that setting, where an administrator keeps the pass.
+    // Measured ONCE and reused: the gate, the HR-override audit stamp and the conversion stamp must all quote the same
+    // figure, in the same unit.
+    const notice = submitted.notice ?? await noticeForTypeTx(tx, lt, { employmentId: p.employmentId, startDate: p.startDate, today });
+    const lacksNotice = notice.lacks && !submitted.conversion;
     const advanceOverride = isAdmin(ctx) && lacksNotice;
-    const consent = parseLeaveOverrideConsent(p.overrideConsent);
-    if (!isAdmin(ctx) && lacksNotice) {
-      // ── Override Leave Application (56910869) · TRIGGER 1: advance notice not met ──────────────────
-      //
-      // THIS IS 65f466e2, SHIPPED AS A RULE RATHER THAN A BRANCH. Absent a rule — which is every leave type
-      // until HR enables one — nothing below this block runs and the refusal is byte-identical to today's.
-      // An enabled `block` rule also lands on that same refusal, and so does a rule whose Emergency Leave type is not
-      // active (54667f1a, noticeOfferTx).
-      const target = await noticeOfferTx(tx, lt, p.leaveTypeId);
-      if (target) {
-        // ROUTE THROUGH THE EXISTING ENGINE. The target type is read with the SAME column shape, so every
-        // rule the ordinary path applies is applied to the converted application too — including, crucially,
-        // Emergency Leave's own BALANCE DEDUCTION SOURCE. That is the point of 65f466e2 and the reason the
-        // conversion must not invent a second path: Emergency is a CATEGORY, not an entitlement, so a
-        // converted application still deducts from whatever source HR pointed Emergency Leave at (Annual),
-        // exactly as a directly-filed Emergency application does.
-        // b3a88b4c — a rule may convert into Replacement Leave: nobody reaches it here who could not apply for it directly.
-        await followingReplacementLeaveAllowedTx(tx, ctx, target, p.employmentId, p.today ?? todayInKualaLumpur());
-        // 7daac043: the notice actually given, in the unit the rule was judged in — the same figure the gate
-        // above used. Recomputing it on the calendar basis here would tell the employee they gave 5 days'
-        // notice while the rule that fired counted 3 working ones.
-        const daysInAdvance = noticeGiven;
-        // CONFIRMATION IS A SERVICE CONCERN. Nothing is persisted without the employee's explicit
-        // agreement to THIS rule — a client that skips the pop-out cannot submit a converted application.
-        if (!consent.has(leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency'))) {
-          throw new LeaveOverrideConsentRequiredError('advance_notice_not_met', 'convert_to_emergency', {
-            fromTypeName: lt?.name,
-            toTypeName: target.name,
-            daysInAdvance,
-            minAdvanceDays: minAdvance,
-          });
-        }
-        overrideAudit = {
-          trigger: 'advance_notice_not_met',
-          action: 'convert_to_emergency',
-          fromLeaveTypeId: p.leaveTypeId,
-          fromLeaveTypeName: lt?.name,
-          daysInAdvance,
-          minAdvanceDays: minAdvance,
-          dayType: minAdvanceDayType,
-          consentAt: new Date().toISOString(),
-        };
-        // Re-point the application. Everything from here on — the duplicate-application policy, the balance
-        // guard (and therefore trigger 2), the length/pool/year limits, the approval chain and the persisted
-        // row — is judged against Emergency Leave, because that is what this application now IS. Everything
-        // ABOVE was judged against the type the employee chose, which is also right: they must be entitled
-        // to apply for it, and it must be inside its backdating window, before a rule on it can fire.
-        p = { ...p, leaveTypeId: target.id };
-        lt = target;
-        // Emergency Leave with no configured balance source still DECOMPOSES (0106) — SICK-first for an
-        // illness absence under EA s.60F, then Annual, then Unpaid on consent. That cascade IS the split
-        // behaviour, and re-entering it here rather than around it is what keeps the converted application
-        // on one deduction path.
-        if (lt.balanceSourceTypeId == null) {
-          if (resubmission) throw new LeaveResubmissionRefusedError('type_is_split');
-          return attachEmergency(await requestEmergencyLeave(tx, ctx, { ...p, leaveTypeId: target.id }, overrideAudit));
-        }
-      } else {
-        // Custom validation messages (0147): pass the admin-authored override for THIS rule (keyed by its
-        // config field name) through the typed error so the localizer renders it verbatim; absent ⇒ the
-        // built-in localized default. Same look-up-then-pass-through pattern as the backdating gate above.
-        throw new LeaveAdvanceNoticeRequiredError(
-          minAdvance!,
-          lt?.name,
-          // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
-          undefined,
-          // 7daac043: which reading refused them, so the standard message says "working day(s)" when that is
-          // what was counted. A custom message still wins — it is rendered verbatim, never re-worded.
-          minAdvanceDayType,
-        );
-      }
+    if (lacksNotice && !isAdmin(ctx)) {
+      // a32e894e Stage 1 (owner-approved plan): the custom message is no longer shown (its box is gone from Application
+      // Timing); the standard message, which names the rule and the limit, is. Stored text is kept, unread.
+      // 7daac043: which reading refused them, so the message says "working day(s)" when that is what was counted.
+      throw new LeaveAdvanceNoticeRequiredError(notice.minAdvance!, lt.name, undefined, notice.dayType);
     }
+    const consent = parseLeaveOverrideConsent(p.overrideConsent);
 
     // Future leave-year application gate (9aa894a4, re-based by 4b0e76ae). "Employees can only apply leave for
     // a FUTURE leave year after HR has opened it." Derive the target year from the request's START date. Only a
@@ -4445,7 +4435,7 @@ export async function requestLeave(
       // company.default_work_state → national-only (see resolveHolidaySet).
       const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
       // c3d7050f — the company setting or this type's own choice decides what a half-day shift costs.
-      const sched = scheduleForLeaveType(noticeSchedule ?? await resolveSchedule(tx, p.employmentId), lt);
+      const sched = scheduleForLeaveType(notice.schedule ?? await resolveSchedule(tx, p.employmentId), lt);
       workingDayFacts = { schedule: sched, holidays: hols };
       // Day Type Inclusion (feedback ef6d7146): the type's re-inclusion vector (undefined ⇒ inert legacy
       // path). Both the deducted WEIGHT and the "any deductible day in range?" guard honour it so a type
@@ -4605,12 +4595,9 @@ export async function requestLeave(
         // the conversion's stamp is kept and the split is recorded ALONGSIDE it — an auditor must be able to
         // see both facts, and overwriting would erase the one that explains why the type changed.
         overrideAudit = {
-          ...(overrideAudit ?? {
-            trigger: 'insufficient_balance',
-            action: 'split_unpaid',
-            consentAt: new Date().toISOString(),
-          }),
+          ...(overrideAudit ?? { trigger: 'insufficient_balance', action: 'split_unpaid' }),
           ...(overrideAudit ? { alsoSplitUnpaid: true } : {}),
+          consentAt: new Date().toISOString(), // to the unpaid days; a conversion is asked of nobody
           paidDays: round2(days - shortfall),
           unpaidDays: shortfall,
         };
@@ -4685,8 +4672,7 @@ export async function requestLeave(
     }
 
     // Doc-config, df384f3d — Reason is Required. A form that has the list was asked for a reason above. The callers that do
-    // not (the mobile app, the assistant, the leave tools) meet it with a typed reason or a remark, as before. So does an
-    // application that a rule above converted to a Required type: its form asked what the chosen type asks.
+    // not (the mobile app, the assistant, the leave tools) meet it with a typed reason or a remark, as before.
     const employeeRemark = normalizeLeaveEmployeeRemark(p.employeeRemark);
     if (lt) assertLeaveReasonOrRemark(lt, p.reason, employeeRemark);
     // The bounded action promises the exact human text shown at review. Keep the canonical
@@ -4847,10 +4833,10 @@ export async function requestLeave(
       // Minimum advance-notice rule (0159): stamp the override onto the submitted event only when an HR admin
       // actually bypassed the type's required notice (computed at the guard above).
       minAdvanceAudit: advanceOverride
-        ? // 7daac043 — the notice given in the unit the rule was JUDGED in (noticeGiven, computed once at the
+        ? // 7daac043 — the notice given in the unit the rule was JUDGED in (measured once at the
           // gate), not a fresh calendar count. An override record that says "5 days of notice against a
           // requirement of 7" while the rule counted 3 working days describes an override that never happened.
-          { daysInAdvance: noticeGiven, minAdvanceDays: minAdvance, dayType: minAdvanceDayType }
+          { daysInAdvance: notice.given, minAdvanceDays: notice.minAdvance, dayType: notice.dayType }
         : null,
       // Leave Year Configuration (9aa894a4): stamp the override onto the submitted event only when an HR admin
       // actually applied for a not-yet-open future leave year (computed at the gate above).
@@ -4943,6 +4929,15 @@ export async function requestLeave(
       ...(holidayWarnings.length ? { holidayWarnings } : {}),
     };
   };
+  // A refusal after the conversion is about the leave type the application was converted into (leaveTypeOfRefusal).
+  const perform = async (tx: Tx, sharedAccess = false) => {
+    try {
+      return await submit(tx, sharedAccess);
+    } catch (error) {
+      if (convertedInto && error instanceof Error && !isDatabaseError(error)) refusedAsType.set(error, { id: convertedInto.id, name: convertedInto.name, i18n: convertedInto.i18n });
+      throw error;
+    }
+  };
   if (existingTx) return perform(existingTx);
   if (ctx.userId && ctx.personId && !ctx.agent && !isAdmin(ctx)
     && (p.durationType ?? 'full_day') === 'full_day' && !p.document && !p.hasDocument
@@ -5024,12 +5019,12 @@ export async function previewLeaveDeduction(
    *  guard uses, so the warning and the outcome agree. */
   unpaidDays?: number;
   /** Override Leave Application (56910869): the rule(s) that WOULD change this application if it were
-   *  submitted now, so the form can tell the employee what will happen and collect the confirmation the
-   *  service requires. Absent (never an empty array) when no rule fires — which is every leave type until
+   *  submitted now, so the form can tell the employee what will happen and collect the confirmation unpaid
+   *  days need. After a conversion (559b2b0e) every other figure here is the final leave type's. Absent (never an empty array) when no rule fires — which is every leave type until
    *  HR enables one, so no other type gains a line.
    *
-   *  ADVISORY ONLY. The service re-evaluates every trigger at submission and refuses a converting rule
-   *  without its token; this exists so the employee is ASKED, not so the client can decide. `block` rules
+   *  ADVISORY ONLY. The service re-evaluates every trigger at submission, converts by itself and refuses the
+   *  unpaid split without its token; this exists so the employee KNOWS, not so the client can decide. `block` rules
    *  are reported too — the form shows why the application will be refused rather than letting the employee
    *  fill the whole thing in first. */
   overrides?: LeaveOverridePreview[];
@@ -5046,11 +5041,13 @@ export async function previewLeaveDeduction(
     previewDurationType === 'hourly' && (p.fromTime || p.toTime || p.hours != null) ? hourlyLeaveDays(hourlyLeaveWindow(p).hours) : null;
   const perform = async (tx: Tx) => {
     const durationType: LeaveDurationType = previewDurationType;
-    const [lt] = await tx
+    const readType = async (id: string) => (await tx
       // Day Type Inclusion (feedback ef6d7146): projected so the preview's day-count matches what submission
       // will deduct (both run through workingDaysWeighted with the same inclusion vector — no preview drift).
       .select({
+        id: leaveType.id,
         code: leaveType.code,
+        role: leaveType.role,
         counting: leaveType.counting,
         dayTypeInclusion: leaveType.dayTypeInclusion,
         // c3d7050f — what a half-day shift costs: this type's own choice, or for Emergency Leave the Annual Leave it is
@@ -5072,9 +5069,9 @@ export async function previewLeaveDeduction(
         // will, rather than the form guessing from what it happens to know.
         name: leaveType.name,
         minAdvanceDays: leaveType.minAdvanceDays,
-        // 7daac043: the unit that requirement is read in — projected so the pop-out evaluates the notice rule
+        // 7daac043: the unit that requirement is read in — projected so the preview evaluates the notice rule
         // exactly as the submission will. Unprojected, the preview would judge a working-days type on the
-        // wall calendar and stay silent about a conversion the submission is about to demand consent for.
+        // wall calendar and stay silent about a conversion the submission is about to make.
         minAdvanceDayType: leaveType.minAdvanceDayType,
         overrideRules: leaveType.overrideRules,
         // 2e1666ba Part 3 — the Event / Lifetime Quota, so the preview measures what the submission will.
@@ -5084,8 +5081,17 @@ export async function previewLeaveDeduction(
         eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
       .from(leaveType)
-      .where(eq(leaveType.id, p.leaveTypeId))
-      .limit(1);
+      .where(eq(leaveType.id, id))
+      .limit(1))[0];
+    const today = p.today ?? todayInKualaLumpur();
+    const chosen = await readType(p.leaveTypeId);
+    // 559b2b0e — the leave type this application would be submitted as, asked where the submission asks it: before any figure
+    // is read. Every figure below is then that type's: its days, its balance, its quota and what it does with a shortfall.
+    // While there is no active type to submit it as, the form says that it cannot be sent and the figures stay the chosen
+    // type's.
+    const conversion = chosen ? (await submittedLeaveTypeTx(tx, chosen, { employmentId: p.employmentId, startDate: p.startDate, today })).conversion : null;
+    const lt = conversion?.target ? await readType(conversion.target.id) : chosen;
+    const leaveTypeId = lt?.id ?? p.leaveTypeId;
     // Balance Deduction Source (cdf9ca48): EL only decomposes while it has NO configured source — the same
     // condition requestLeave branches on, so the preview never promises a split the submission will not make.
     const isEmergencySplit = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
@@ -5095,19 +5101,20 @@ export async function previewLeaveDeduction(
     const previewEventConfig = noBalance ? null : eventQuotaConfig(lt);
     const previewEventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
     const eventQuota = previewEventConfig
-      ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
+      ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
       : undefined;
     let days = 0;
     // dea9ee30 — what the submission would add first, worked out and not written: once, and only when a figure below does not cover
-    // the days. Every figure then has it, so what the form shows and what the submission is judged on are the same.
+    // the days. Every figure then has it, so what the form shows and what the submission is judged on are the same. 559b2b0e: asked
+    // for `lt`, the leave type the application is submitted as, never for the one it was converted from.
     let waiting: Promise<DaysNotAdded> | undefined;
     const withEarned = async (balance: number): Promise<number> => {
-      if (balance < days) waiting ??= daysNotAddedTx(tx, ctx, { schedule: lt?.dailySchedule, employmentId: p.employmentId, today: p.today ?? todayInKualaLumpur(), write: false });
+      if (balance < days) waiting ??= daysNotAddedTx(tx, ctx, { schedule: lt?.dailySchedule, employmentId: p.employmentId, today, write: false });
       return waiting ? round2(balance + (await waiting).days) : balance;
     };
     const previewAvailable = async (): Promise<number> => noBalance ? 0
-      : eventQuota ? eventQuota.available : withEarned(await availableLeaveBalance(tx, p.employmentId, p.leaveTypeId));
-    const ledgerBalance = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
+      : eventQuota ? eventQuota.available : withEarned(await availableLeaveBalance(tx, p.employmentId, leaveTypeId));
+    const ledgerBalance = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? leaveTypeId);
 
     let hasHalfScheduleDate = false;
     // b19e17cd — the edge only applies where submission would accept it (it refuses the rest).
@@ -5176,54 +5183,27 @@ export async function previewLeaveDeduction(
         ? round2(Math.max(0, days - Math.max(0, await previewAvailable())))
         : 0;
 
-    // ── Override Leave Application (56910869): what the employee is about to be asked ────────────────
+    // ── Override Leave Application (56910869): what will happen to this application, or be asked ───────
     //
-    // The rules are re-evaluated here rather than mirrored client-side, and against the same helpers the
-    // submission uses (lacksMinAdvanceNotice, availableLeaveBalance), so the pop-out cannot promise a
-    // conversion the submission will not make or stay silent about one it will.
-    //
-    // HR admins are left out of the notice rule only, exactly as the submission leaves them out: it does not hold them to
-    // the notice (the HR-side override), so there is nothing for them to consent to. The balance rule binds everyone who
-    // sends an application, an administrator applying for their own leave included (c507f512 revision 5), so what it asks
-    // the submitter to agree to has to be shown to them too.
+    // The rules are evaluated here rather than mirrored client-side, and by the same helpers the submission uses
+    // (submittedLeaveTypeTx, availableLeaveBalance), so the form cannot promise a conversion the submission will not
+    // make or stay silent about one it will. Both bind everyone who sends an application, an administrator too.
     const overrides: LeaveOverridePreview[] = [];
+    if (conversion) {
+      overrides.push({
+        toTypeName: conversion.target?.name ?? null,
+        trigger: 'advance_notice_not_met',
+        action: 'convert_to_emergency',
+        consentToken: leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency'),
+        needsConsent: leaveOverrideNeedsConsent('convert_to_emergency'),
+        fromTypeName: chosen?.name ?? null,
+        daysInAdvance: conversion.notice.given,
+        minAdvanceDays: conversion.notice.minAdvance,
+        minAdvanceDayType: conversion.notice.dayType,
+      });
+    }
     if (lt) {
-      const rules = normalizeLeaveOverrideRules(lt.overrideRules);
-      const today = p.today ?? todayInKualaLumpur();
-      const noticeMin = lt.minAdvanceDays ?? null;
-      if (noticeMin != null && !isAdmin(ctx) && noticeConversionRule(lt, p.leaveTypeId)) {
-        // 7daac043 — the SAME unit-aware measurement requestLeave makes, from the SAME two sources, behind
-        // the SAME guards: no extra query on the calendar reading (every type until an administrator
-        // changes one), and none for a backdated start whose notice window is empty either way. `hols` /
-        // `sched` resolved further up CANNOT be reused — they cover the LEAVE span [startDate, endDate],
-        // and the notice window is [today, startDate), a different range entirely.
-        const noticeDayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
-        let noticeRotation: LeaveResolvedSchedule['rotationKindOn'];
-        let noticeRoster: number[] | undefined;
-        let noticeHolidays: Set<string> | undefined;
-        if (noticeDayType === 'working_days' && p.startDate > today) {
-          const noticeSchedule = await resolveSchedule(tx, p.employmentId);
-          noticeRoster = [...new Set([...noticeSchedule.workingDaysIso,...noticeSchedule.halfDaysIso])];
-          noticeRotation = noticeSchedule.rotationKindOn;
-          noticeHolidays = await resolveHolidaySet(tx, p.employmentId, today, p.startDate);
-        }
-        const noticeGiven = noticeDaysGiven(today, p.startDate, noticeDayType, noticeRoster, noticeHolidays, noticeRotation);
-        const target = noticeGiven < noticeMin ? await noticeOfferTx(tx, lt, p.leaveTypeId) : null;
-        if (target) {
-          overrides.push({
-            toTypeName: target.name,
-            trigger: 'advance_notice_not_met',
-            action: 'convert_to_emergency',
-            consentToken: leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency'),
-            needsConsent: leaveOverrideNeedsConsent('convert_to_emergency'),
-            fromTypeName: lt.name ?? null,
-            daysInAdvance: noticeGiven,
-            minAdvanceDays: noticeMin,
-            minAdvanceDayType: noticeDayType,
-          });
-        }
-      }
-      const balanceRule = noBalance ? null : resolveLeaveOverrideRule(rules, 'insufficient_balance');
+      const balanceRule = noBalance ? null : resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt.overrideRules), 'insufficient_balance');
       if (balanceRule) {
         const available = await previewAvailable();
         const shortfall = round2(Math.max(0, days - Math.max(0, available)));
@@ -5279,9 +5259,10 @@ export type LeaveOverridePreview = {
   action: LeaveOverrideAction;
   /** What the form posts back as `overrideConsent` when the employee says Yes. */
   consentToken: string;
-  /** false for `block` — there is nothing to agree to, only a refusal to explain. */
+  /** true only for `split_unpaid`: the unpaid days. A refusal asks nothing, and neither does a conversion (559b2b0e). */
   needsConsent: boolean;
   fromTypeName: string | null;
+  /** Of a conversion, the leave type the application is submitted as; null: there is no active one, so it cannot be sent. */
   toTypeName?: string | null;
   daysInAdvance?: number;
   minAdvanceDays?: number | null;
@@ -5545,6 +5526,8 @@ async function requestEmergencyLeave(
     halfDayEdge?: LeaveHalfDayEdge | null;
     reasonCategory?: EmergencyReasonCategory;
     unpaidConsent?: boolean;
+    /** 559b2b0e — what the employee wrote for the leave type they chose is kept when it is submitted as Emergency Leave. */
+    employeeRemark?: string;
     today?: string;
   },
   /** Override Leave Application (56910869): present when this EL submission is the result of an
@@ -5572,7 +5555,7 @@ async function requestEmergencyLeave(
       days: part.days, durationType: 'full_day', hours: null, reason: p.reason ?? null,
       halfShiftFullDeduction: part.halfShiftFullDeduction,
       leaveReasonId: p.leaveReasonId ?? null,
-      employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
+      employeeRemark: overrideAudit ? normalizeLeaveEmployeeRemark(p.employeeRemark) : null, parentGroupId, mandatoryAfterDays: null,
       ...(part === unpaidPart ? { unpaidConsentAt: consentAt, unpaidConsentBy: ctx.userId ?? null } : {}),
       overrideAudit: overrideAudit ?? null,
     });
@@ -5614,7 +5597,8 @@ async function requestEmergencyLeave(
             leaveOverrideApplied: true,
             overrideTrigger: overrideAudit.trigger,
             overrideAction: overrideAudit.action,
-            overrideConsentAt: overrideAudit.consentAt,
+            ...(overrideAudit.convertedBy ? { convertedBy: overrideAudit.convertedBy } : {}),
+            ...(overrideAudit.consentAt ? { overrideConsentAt: overrideAudit.consentAt } : {}),
             convertedFromLeaveTypeId: overrideAudit.fromLeaveTypeId,
             convertedFromLeaveTypeName: overrideAudit.fromLeaveTypeName,
             advanceNoticeOverride: true,
@@ -6187,7 +6171,7 @@ export type LeaveSubmissionFlow = { state: 'dates_needed' } | { state: 'flow'; p
  *
  * It decides nothing of its own. The subject is authorised as requestLeave authorises it; the leave type an application is
  * filed as, and the parts Emergency Leave is split into, come from the functions the submission calls
- * (noticeOfferTx, planEmergencyLeavePartsTx); the levels come from
+ * (submittedLeaveTypeTx, planEmergencyLeavePartsTx); the levels come from
  * resolveRequestApprovalChain, requiresApprovalSteps and resolveChainStepsTx, which write the steps. Nothing is stored: the
  * submission works it all out again, and an administrator may have changed a workflow in between.
  *
@@ -6282,21 +6266,11 @@ async function submissionApplicationsTx(
     ? { startDate: input.startDate, endDate: input.endDate } : null;
   const today = input.today ?? todayInKualaLumpur();
 
-  let filedAs = lt;
-  let splits = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
-  // Too little notice, where HR's rule files the application as another leave type (requestLeave, trigger 1).
-  const minAdvance = !splits && !isAdmin(ctx) && noticeConversionRule(lt, lt.id) ? lt.minAdvanceDays : null;
-  if (minAdvance != null && span) {
-    const { given } = await resolveNoticeGivenTx(tx, {
-      employmentId, startDate: span.startDate, today, minAdvance, dayType: resolveAdvanceNoticeDayType(lt.minAdvanceDayType),
-    });
-    if (given < minAdvance) {
-      const target = await noticeOfferTx(tx, lt, lt.id);
-      if (!target) return null;
-      filedAs = target;
-      splits = target.balanceSourceTypeId == null;
-    }
-  }
+  // Too little notice, where HR's setting submits the application as Emergency Leave (559b2b0e), for whoever applies.
+  const conversion = span ? (await submittedLeaveTypeTx(tx, lt, { employmentId, startDate: span.startDate, today })).conversion : null;
+  if (conversion && !conversion.target) return null;
+  const filedAs = conversion?.target ?? lt;
+  const splits = leaveTypeIs(filedAs, 'emergency') && filedAs.balanceSourceTypeId == null;
 
   if (splits) {
     if (!span) return [];
@@ -9746,6 +9720,7 @@ async function editLeaveRequestInTransaction(
         // 7daac043: the unit the notice requirement is read in. An edit re-runs the SAME gate as submission,
         // so it must read the same column or an edit could rescue an application the submission refused.
         minAdvanceDayType: leaveType.minAdvanceDayType,
+        overrideRules: leaveType.overrideRules, // 559b2b0e — whether that gate binds an administrator too
         // 0a9934e0 stage 1 — the minimum an edit is held to, the same as submission.
         minDaysPerApplication: leaveType.minDaysPerApplication,
         customMessages: leaveType.customMessages,
@@ -9851,20 +9826,27 @@ async function editLeaveRequestInTransaction(
     // 7daac043 — the notice gate reads its configured UNIT here too, with the same guarded resolution as
     // requestLeave: no extra query on the calendar path, and none for a backdated start whose notice window
     // is empty either way.
+    //
+    // 559b2b0e (D5) — an application that waits for a decision is not converted; it is refused, as before. Where HR's setting
+    // turns too little notice into Emergency Leave, the refusal binds an administrator as well: their pass would keep the
+    // application under a type that a new one with the same dates could not have. Without the setting the pass stays, and so it
+    // does for an administrator's edit that moves neither the start date nor the leave type: the notice was given when it was sent.
+    const moved = p.startDate !== req.startDate || p.leaveTypeId !== req.leaveTypeId;
+    const heldToNotice = !isAdmin(ctx) || (moved && noticeConversionRule(lt, p.leaveTypeId) !== null);
     const editMinAdvance = lt.minAdvanceDays ?? null;
     const editDayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
     let editNoticeSchedule: LeaveResolvedSchedule | undefined;
     let editNoticeRotation: LeaveResolvedSchedule['rotationKindOn'];
     let editNoticeRoster: number[] | undefined;
     let editNoticeHolidays: Set<string> | undefined;
-    if (!isAdmin(ctx) && editMinAdvance != null && editDayType === 'working_days' && p.startDate > today) {
+    if (heldToNotice && editMinAdvance != null && editDayType === 'working_days' && p.startDate > today) {
       editNoticeSchedule = await resolveSchedule(tx, req.employmentId);
       editNoticeRoster = [...new Set([...editNoticeSchedule.workingDaysIso, ...editNoticeSchedule.halfDaysIso])];
       editNoticeRotation = editNoticeSchedule.rotationKindOn;
       editNoticeHolidays = await resolveHolidaySet(tx, req.employmentId, today, p.startDate);
     }
     if (
-      !isAdmin(ctx) &&
+      heldToNotice &&
       editMinAdvance != null && noticeDaysGiven(today,p.startDate,editDayType,editNoticeRoster,editNoticeHolidays,editNoticeRotation) < editMinAdvance
     ) {
       throw new LeaveAdvanceNoticeRequiredError(

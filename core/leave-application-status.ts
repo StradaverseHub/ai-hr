@@ -31,6 +31,7 @@ import { APPLICATION_STATUS_MAX_PAGE, isWaitingChoice, type ApplicationStatusCar
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
+import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
 import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
@@ -44,6 +45,9 @@ export type ApplicationStatusRow = {
   company: string;
   department: string | null;
   leaveType: string;
+  /** One part of an application submitted as Emergency Leave, which is stored as the leave types its days are taken from. The
+   *  screen names the submitted type beside the stored one, as My Leave and Approvals do (559b2b0e). */
+  emergencyPart: boolean;
   startDate: string;
   endDate: string;
   days: number;
@@ -244,7 +248,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
   if (ids.length === 0) return { rows: [], outcomes, people: new Map() };
   const stored = await tx.execute<StoredRow>(sql`select lr.id,p.full_name as employee,e.employee_code as "employeeCode",e.company_id as "companyId",
       (select d.name from assignment a join department d on d.id=a.department_id where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null limit 1) as department,
-      lr.leave_type_id as "leaveTypeId",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
+      lr.leave_type_id as "leaveTypeId",(lr.parent_group_id is not null and ${emergencyLeaveGroupOriginOfLrSql}) as "emergencyPart",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
       lr.hours::float8 as hours,lr.half_day_edge as "halfDayEdge",lr.created_at::text as "appliedAt",lr.status::text as status,
       greatest(1,(select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id)) as levels,
       (select count(*)::int from leave_approval_step s where s.leave_request_id=lr.id and s.status='approved') as "approvedLevels",
