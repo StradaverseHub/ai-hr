@@ -207,7 +207,9 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const id=b.annualLeaveTypeId;
   expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
   // ea12f4c1: "Who is eligible" is gone, and a saved address of it opens Basic Information.
-  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'},{view:'payroll'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  for(const view of [{[LEAVE_POLICY_VIEW]:true as const},{view:'application'}])expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',...view}))).toBe(`/admin/leave-config/types?leaveType=${id}`);
+  // d5444f97: Payroll Impact is gone, and every saved address of it opens Unpaid Leave on Leave Policy.
+  for(const step of [{},{openStep:'eligibility'},{openStep:'review'}])expect(await landing(()=>draw({leaveType:id,view:'payroll',...step}))).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=unpaid`);
   expect(JSON.stringify(await draw({leaveType:id,openStep:'eligibility'}))).toContain('"leave-type-header"');
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
@@ -228,7 +230,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const basic=`/admin/leave-config/types?leaveType=${id}`;
   for(const [search,opens] of [
    [{leaveType:id,view:'review'},basic],[{leaveType:id,view:'review',error:'Fictional'},`${basic}&error=Fictional`],[{setup:id,step:'review'},basic],
-   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'payroll'},basic],
+   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'application'},basic],
   ] as [Search,string][]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(opens);
@@ -243,10 +245,12 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   const prompt=await draw({duplicate:id});
   expect(rowsOf(prompt).length).toBeGreaterThan(0);
   expect([...new Set(asked(prompt))]).toEqual([id]);
+  // d5444f97: a step that is gone is no step, so this one is the list with its prompt already.
+  expect([...new Set(asked(await draw({duplicate:id,view:'payroll'})))]).toEqual([id]);
   expect(JSON.stringify(prompt)).not.toContain('admin.leaveTypeList.notFound');
   expect(JSON.stringify(await draw({duplicate:randomUUID()})),'one that is gone says so').toContain('admin.leaveTypeList.notFound');
   expect(asked(await draw({duplicate:'../../x'})),'a malformed one opens nothing').not.toContain('../../x');
-  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'payroll'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
+  for(const search of [{leaveType:id,duplicate:id},{openType:id,duplicate:id},{duplicate:id,view:'application'},{duplicate:id,[LEAVE_POLICY_VIEW]:true as const}] as Search[]){
    const sent=await observeStatements(()=>landing(()=>draw(search)));
    expect(sent.result,JSON.stringify(search)).toBe(`/admin/leave-config/types?duplicate=${id}`);
    expect(sent.statements,JSON.stringify(search)).toEqual([]);

@@ -83,7 +83,8 @@ describe('c3d7050f · a leave type that counts working days', () => {
     expect([box.checked, box.disabled, group.hidden]).toEqual([false, false, false]);
     expect(group.textContent).toBe(`${en.admin.leave.halfShiftHeading}${LABEL}`);
     expect(screen.getByRole('group', { name: en.admin.leave.halfShiftHeading })).toBe(group);
-    expect(section.textContent).not.toMatch(/compan/i);
+    // "Company Holiday", one of the days below it, is the only company on the card: no choice of companies.
+    expect(section.textContent!.replace('Company Holiday', '')).not.toMatch(/compan/i);
     expect(within(section).queryByRole('button', { name: /change/i })).toBeNull();
     expect(errors).toEqual([]);
   });
