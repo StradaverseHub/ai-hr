@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { evidenceFileMaxBytes } from './evidence-file-model';
 export const evidenceTextStatus=z.enum(['ok','no_text','unsupported','too_big','unreadable','unread','retry']);
-export type EvidenceText={status:z.infer<typeof evidenceTextStatus>;text:string;method:'local'|'vision'|null};
+/** 'flagged' is set only when a reading is returned (words written to an AI); it is never extracted or stored. */
+export type EvidenceText={status:z.infer<typeof evidenceTextStatus>|'flagged';text:string;method:'local'|'vision'|null};
 const outputSchema=z.object({status:evidenceTextStatus,text:z.string().max(13000)}).strict();
 export const evidenceTextMax=6000,evidenceCaseMax=16000;
 const failure=(status:EvidenceText['status']):EvidenceText=>({status,text:'',method:'local'});

@@ -7,7 +7,7 @@ export type InsightFile={id:string;name:string;note:string};
 export type InsightModeration={by:string;from:number;to:number;from_res:string;to_res:string;why:string};
 export type InsightRow={id:string;kpi:string;band:PMBand|null;rating:number|null;mod_band:PMBand|null;value:number;result:string;target:string|null;target_raw:number|null;unit:string;direction:'higher is better'|'lower is better';weight:number;mech:'A'|'B';scale:string;note:string;file_list:InsightFile[];moderation:InsightModeration[];mod_value:number|null;mod_result:string|null;locked:boolean;approvers:string[]};
 export type InsightFacts={rows:InsightRow[];remark:string;overall?:{value:number|null;label:PMBand|null}|null;self_overall?:{value:number|null;label:PMBand|null}|null;reviewer_kind?:'manager'|'calibrator';mgr_remarks?:{author:string;remark:string;role?:string}[];trail?:{tier:string;label:string;by:string;from:PMBand|null;band:PMBand|null;note:string}[];hr?:{kpi:string;band:PMBand|null}[]};
-export type InsightEvidence='none'|'unread'|'found'|'not_found'|'supports'|'not_shown'|'partly'|'contradicts';
+export type InsightEvidence='none'|'unread'|'found'|'not_found'|'supports'|'not_shown'|'partly'|'contradicts'|'flagged';
 export type InsightJustification='no'|'partly'|'yes';
 export type InsightVerdict='not_justified'|'partly_justified'|'well_justified';
 export type InsightKpi={kpi:string;band:PMBand|null;mod_band:PMBand|null;group:'well'|'short'|'other';result:string;target:string|null;unit:string;direction:'higher'|'lower';their_note:string;mod_result:string|null;mod_dir:'up'|'down'|null;mod_group:'well'|'short'|'other'|null;mod_band_now:PMBand|null;moderation:{by:string;from:string;to:string;why:string;why_short:string}[];read:string;evidence:InsightEvidence;evidence_note:string;files:{id:string;name:string}[];justified:InsightJustification;justified_why:string};
@@ -30,7 +30,7 @@ const moderated=(r:InsightRow):InsightRow=>({...r,value:r.mod_value??r.value,ban
 const fileText=(r:InsightRow,texts:Map<string,EvidenceText>)=>r.file_list.map(f=>texts.get(f.id)).filter(t=>t?.status==='ok').map(t=>t!.text).join('\n');
 export function insightEvidence(r:InsightRow,texts:Map<string,EvidenceText>,modelEvidence?:InsightEvidence,modelNote='',plain=false):[InsightEvidence,string]{
  if(!r.file_list.length)return ['none',''];
- const tx=r.file_list.map(f=>texts.get(f.id));if(!tx.some(t=>t?.status==='ok'))return ['unread',`Couldn't read the file (${statusWhy[tx[0]?.status??'unread']??'not read'}).`];
+ const tx=r.file_list.map(f=>texts.get(f.id));if(tx.some(t=>t?.status==='flagged'))return ['flagged','A file on this KPI holds words written to an AI, so the AI left it out. Open it yourself.'];if(!tx.some(t=>t?.status==='ok'))return ['unread',`Couldn't read the file (${statusWhy[tx[0]?.status??'unread']??'not read'}).`];
  const contents=fileText(r,texts),found=evidenceFigureInText(r.value,contents),modFound=r.mod_value!=null&&evidenceFigureInText(r.mod_value,contents),miss=`The keyed figure (${r.result}) doesn't appear in the file.`;
  const hit:[InsightEvidence,string]|null=found?['found',`The keyed figure (${r.result}) appears in the file.`]:modFound?['found',`The moderated figure (${r.mod_result}) appears in the file.`]:null;
  if(plain||!modelEvidence||!['supports','partly','contradicts','not_shown'].includes(modelEvidence))return hit??['not_found',miss];
@@ -49,6 +49,7 @@ function justifyOwn(k:Pick<InsightKpi,'evidence'|'group'|'band'>,r:InsightRow,re
  const ev=k.evidence,expl=explained(r,remark),strong=k.group==='well'&&(k.band==='AE'||k.band==='OU');
  if(ev==='supports'||ev==='found')return ['yes','the file shows their figure'];
  if(ev==='contradicts')return ['no',"the file doesn't match their result"];
+ if(ev==='flagged')return ['partly',"a file holds words written to an AI, so it wasn't read"];
  if(['partly','not_found','not_shown','unread'].includes(ev))return ['partly',(ev==='unread'?"the file couldn't be read":"the file doesn't show their figure")+(expl?', though they explain it':'')];
  if(strong)return expl?['partly','explained in their words, but no file backs it']:['no','above target with no file and no note behind it'];
  if(k.group==='well')return expl?['yes','on target, and they explain it']:['partly','on target; no note on how'];
@@ -84,7 +85,8 @@ function steps(kpis:InsightKpi[],verdict:InsightVerdict|null,calibrator:boolean)
  const out:string[]=[];
  for(const k of [...kpis].sort((a,b)=>justRank[a.justified]-justRank[b.justified])){
   const unreasoned=calibrator&&k.mod_dir&&!k.moderation.some(m=>m.why),theirs=k.justified_why.includes('the file shows their figure, but');
-  if(k.evidence==='contradicts'&&!theirs)out.push(calibrator?`Check the file on ${k.kpi} — it doesn't match their result.`:`The file on ${k.kpi} doesn't match their result — check it before you decide.`);
+  if(k.evidence==='flagged')out.push(`Open the file on ${k.kpi} yourself — it holds words written to an AI, so the AI left it out.`);
+  else if(k.evidence==='contradicts'&&!theirs)out.push(calibrator?`Check the file on ${k.kpi} — it doesn't match their result.`:`The file on ${k.kpi} doesn't match their result — check it before you decide.`);
   else if(unreasoned)out.push(`Ask their manager why ${k.kpi} was moderated ${k.mod_dir}.`);
   else if(calibrator&&k.mod_dir==='down'&&theirs)out.push(`Ask their manager why ${k.kpi} was moderated down — the file shows their figure.`);
   else if(k.justified==='no')out.push(calibrator?`Ask for evidence behind ${k.kpi}'s ${posWords(k)} result.`:`No supporting file for ${k.kpi}, a result ${posWords(k)} — ask for evidence before you decide.`);
@@ -136,7 +138,7 @@ export function plainPerformanceInsight(facts:InsightFacts,texts:Map<string,Evid
  const nm=(code:PMBand|null)=>code?labels[code]:'not rated',bits=[read],well=kpis.filter(k=>k.group==='well'),shortfall=kpis.filter(k=>k.group==='short');
  if(well.length)bits.push('On or above target: '+well.map(k=>`${k.kpi} (${nm(k.band)}, keyed ${k.result})`).join(', ')+'.');
  if(shortfall.length)bits.push('Below target: '+shortfall.map(k=>`${k.kpi} (${nm(k.band)}, keyed ${k.result})`).join(', ')+'.');
- const evBits=kpis.flatMap(k=>k.evidence==='found'?[`the file on ${k.kpi} has a matching figure`]:k.evidence==='not_found'?[`the file on ${k.kpi} doesn't show the keyed figure`]:k.evidence==='unread'?[`the file on ${k.kpi} couldn't be read`]:[]);
+ const evBits=kpis.flatMap(k=>k.evidence==='found'?[`the file on ${k.kpi} has a matching figure`]:k.evidence==='not_found'?[`the file on ${k.kpi} doesn't show the keyed figure`]:k.evidence==='unread'?[`the file on ${k.kpi} couldn't be read`]:k.evidence==='flagged'?[`a file on ${k.kpi} holds words written to an AI, so it was left out`]:[]);
  if(evBits.length){const t=evBits.join('; ');bits.push(t.charAt(0).toUpperCase()+t.slice(1)+'.');}
  const noFile=kpis.filter(k=>k.evidence==='none').map(k=>k.kpi);if(noFile.length)bits.push('No supporting file on '+noFile.join(' or ')+'.');
  for(const k of kpis)for(const m of k.moderation)bits.push(`Their line manager (${m.by}) moderated ${k.kpi} from ${m.from} to ${m.to}`+(m.why?': “'+short(m.why,20)+'”':', with no reason given')+'.');

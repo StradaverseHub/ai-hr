@@ -9,6 +9,7 @@ import { recordProposal } from '../../../core/agent-proposal';
 import { AiImageReadError,readImage,supportsImageReading,type AiImageMime,type ResolvedAiConfig } from '../../../lib/ai';
 import { getOnehrReviewTx } from './service';
 import { getAssessmentInsightSourceTx } from './insight-source';
+import { screenFileText } from './source-screen';
 import { evidenceExtension,extractEvidenceText,type EvidenceText } from './evidence-extraction';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
 import {withAiAdmissionCheck} from '../../../core/ai-governance';
@@ -16,6 +17,11 @@ import {captureImageInput,imageInputDigest} from '../../../lib/ai/image-input';
 const fingerprint=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const imageMimes:Record<string,AiImageMime>={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 const unread=():EvidenceText=>({status:'unread',text:'',method:null});
+/** The one screen between a file and any model: words written to an AI, in its name or its text, leave it out. */
+export function screenEvidenceTexts(texts:Map<string,EvidenceText>,files:{id:string;fileName:string}[]){
+ for(const file of files){const value=texts.get(file.id);if(screenFileText(file.fileName)||value?.status==='ok'&&screenFileText(value.text))texts.set(file.id,{status:'flagged',text:'',method:value?.method??null});}
+ return new Map([...texts].sort(([a],[b])=>a.localeCompare(b)));
+}
 async function context(ctx:SessionContext,reviewId:string,contextId?:string){return withPerformanceTenant(ctx,tx=>contextTx(tx,ctx,reviewId,contextId));}
 async function contextTx(tx:Tx,ctx:SessionContext,reviewId:string,contextId?:string){
  await assertPerformanceProviderSourceTx(tx,ctx);
@@ -41,7 +47,7 @@ export async function getAssessmentFileTextsTx(tx:Tx,ctx:SessionContext,reviewId
  const current=await tx.select({id:performanceAttachment.id,hash:sql<string>`encode(sha256(${performanceAttachment.content}),'hex')`}).from(performanceAttachment).where(inArray(performanceAttachment.id,ids));
  const hashes=new Map(current.map(row=>[row.id,row.hash]));
  if(rows.some(row=>hashes.get(row.attachmentId)!==row.contentHash))throw Error('Current assessment evidence could not be confirmed.');
- return new Map(rows.map(row=>[row.attachmentId,{status:row.status as EvidenceText['status'],text:row.text,method:row.method as EvidenceText['method']}]));
+ return screenEvidenceTexts(new Map(rows.map(row=>[row.attachmentId,{status:row.status as EvidenceText['status'],text:row.text,method:row.method as EvidenceText['method']}])),view.attachments);
 }
 /** Explicit summary generation reads files outside transactions. Images: four workers, eight files, one 22s deadline. */
 export async function readAssessmentFileTexts(...args:Parameters<typeof readAssessmentFileTextsActivity>):Promise<Awaited<ReturnType<typeof readAssessmentFileTextsActivity>>>{
@@ -114,5 +120,5 @@ async function readAssessmentFileTextsActivity(ctx:SessionContext,reviewId:strin
    if(existing)await tx.update(assessmentFileText).set(fields).where(and(eq(assessmentFileText.attachmentId,write.id),eq(assessmentFileText.contentHash,write.hash)));else await tx.insert(assessmentFileText).values(fields).onConflictDoNothing();
   }
  });
- return new Map([...out].sort(([a],[b])=>a.localeCompare(b)));
+ return screenEvidenceTexts(out,fresh.attachments);
 }
