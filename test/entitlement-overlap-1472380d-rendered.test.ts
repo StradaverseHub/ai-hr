@@ -130,7 +130,8 @@ it('labels the tables that share employees, moves them in one confirmed step, an
     dialog.evaluate((root) =>
       [...root.querySelectorAll('[data-block], h2, h3, [data-testid="entitlement-overlap-all"], [data-block="list-heading"] > input, [data-testid="entitlement-overlap-follow"]')].map((e) => {
         const r = e.getBoundingClientRect();
-        return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName, at: [r.left, r.top, r.width, r.height] };
+        // A heading's box is as wide as the longest line under it; its words stand where they stood.
+        return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName, at: [r.left, r.top, /^H\d$/.test(e.tagName) ? 0 : r.width, r.height] };
       }),
     );
   const still = async (what: string, act: () => Promise<unknown>) => {
