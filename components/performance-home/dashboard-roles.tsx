@@ -1,12 +1,28 @@
-/**
- * A role's own cards for the frame. Slice B returns `third` (the line manager's team card); slice C returns
- * `side` / `third` for HOD, CEO and calibrator. Anything left out is the employee's default.
- */
+/** What a role adds to the dashboard. A role supplies only the slots it changes; the rest keep the employee's cards. */
+import { leadRows, teamParts } from '@/packs/performance/onehr/dashboard-leader-model';
 import type { PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
+import { getPerformanceAreaFactsAndItems } from '@/packs/performance/onehr/tab-service';
+import { scopedSession } from '@/lib/scope';
+import { NotInCard, StandCard } from './dashboard-cards';
 import type { DashboardSlots } from './dashboard-frame';
+import { LeadCard } from './dashboard-lead-card';
 import { LeaderCard } from './leader-card';
 
 export async function roleCards(view: PerformanceHomeView, unit?: string): Promise<Partial<DashboardSlots>> {
-  if (view.slot?.kind === 'leader') return { side: await LeaderCard({ status: view.slot.status, unit }) };
-  return {};
+  const leader = view.slot?.kind === 'leader' ? await LeaderCard({ status: view.slot.status, unit }) : undefined;
+  const base: Partial<DashboardSlots> = leader ? { side: leader } : {};
+  // Only someone whose own worklist holds other people's work has a leader card.
+  if (!view.facts.items.some((i) => i.view !== 'mine')) return base;
+  const cycleId = view.slot?.kind === 'leader' ? view.slot.status.cycleId : view.rail?.cycleId;
+  const { s } = await scopedSession();
+  const { items } = await getPerformanceAreaFactsAndItems(s, { cycleId });
+  const rows = leadRows(items);
+  const parts = teamParts(items);
+  if (!rows.length && !parts.length) return base;
+  const query = new URLSearchParams(cycleId ? { cycle: cycleId, view: 'team' } : { view: 'team' });
+  const third = await LeadCard({ rows, parts, teamHref: `/performance/workspace?${query}` });
+  // A line manager with no sign-off step keeps the employee's layout; any other leader gets the two stacks.
+  if (!rows.length && !leader) return { third };
+  const own = view.slot?.kind === 'notIn' ? await NotInCard({ view }) : await StandCard({ view, children: null });
+  return { side: leader ?? own, third };
 }
