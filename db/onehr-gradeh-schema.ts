@@ -1,6 +1,6 @@
 /** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations 15600-15699). Kept out of db/schema.ts, as
  * db/onehr-core-schema.ts is. The migrations own the keys, checks, defaults, row security and grants. */
-import { boolean, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   tenantId: uuid('tenant_id').notNull(),
@@ -23,3 +23,60 @@ export const onehrGradehSetting = pgTable('onehr_gradeh_setting', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by').notNull(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.key] })]);
+
+const person = () => ({ tenantId: uuid('tenant_id').notNull(), cycleId: uuid('cycle_id').notNull(), employmentId: uuid('employment_id').notNull() });
+const at = (name: string) => timestamp(name, { withTimezone: true });
+
+export const onehrGradehKpiLine = pgTable('onehr_gradeh_kpi_line', {
+  ...person(),
+  id: uuid('id').notNull().defaultRandom(),
+  kpiName: text('kpi_name').notNull(),
+  weight: numeric('weight', { mode: 'number' }).notNull(),
+  groupScale: text('group_scale').notNull(),
+  buKpiId: uuid('bu_kpi_id'),
+  buPct: numeric('bu_pct', { mode: 'number' }),
+  buRating: integer('bu_rating'),
+  targetText: text('target_text'),
+  multiple: numeric('multiple', { mode: 'number' }),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+export const onehrGradehRecord = pgTable('onehr_gradeh_record', {
+  ...person(),
+  staffSubmittedAt: at('staff_submitted_at'),
+  bAchievements: text('b_achievements'),
+  bStrengths: text('b_strengths'),
+  bDevelopment: text('b_development'),
+  promoNominate: text('promo_nominate').$type<'no' | 'yes'>(),
+  promoReason: text('promo_reason'),
+  conversationHeld: boolean('conversation_held').notNull().default(false),
+  lmSubmittedAt: at('lm_submitted_at'),
+  lmSubmittedBy: uuid('lm_submitted_by'),
+  version: integer('version').notNull().default(1),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  updatedBy: uuid('updated_by').notNull(),
+});
+
+export const onehrGradehKpiEntry = pgTable('onehr_gradeh_kpi_entry', {
+  ...person(),
+  lineId: uuid('line_id').notNull(),
+  staffPct: numeric('staff_pct', { mode: 'number' }),
+  staffAt: at('staff_at'),
+  lmPct: numeric('lm_pct', { mode: 'number' }),
+  lmReason: text('lm_reason'),
+  lmRating: integer('lm_rating'),
+  lmAt: at('lm_at'),
+});
+
+export const onehrGradehRating = pgTable('onehr_gradeh_rating', {
+  ...person(),
+  attrKey: text('attr_key').notNull(),
+  rating: integer('rating').notNull(),
+});
+
+export const onehrGradehLpAnswer = pgTable('onehr_gradeh_lp_answer', {
+  ...person(),
+  lp: integer('lp').notNull(),
+  stmt: integer('stmt').notNull(),
+  answer: text('answer').$type<'yes' | 'not_yet'>().notNull(),
+});
