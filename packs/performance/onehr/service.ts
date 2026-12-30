@@ -1905,6 +1905,19 @@ async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
   }
   return items;
 }
+/**
+ * The facts the feedback card reads: the workspace's own review and colleague-feedback items (no calibration, so no
+ * leader finish), with each listed review's person, its KPI lines and whether its cycle is an Early Year.
+ */
+export async function journeyFinishFactsTx(tx:Tx,ctx:SessionContext) {
+  const items=visibleWorkspaceItems([...await reviewWorkspaceItemsTx(tx,ctx),...await feedbackWorkspaceItemsTx(tx)],await bgLeaderCyclesTx(tx,ctx,await workspaceSessionsTx(tx)));
+  const reviewIds=items.filter(i=>i.kind==='review').map(i=>i.id),cycleIds=[...new Set(items.map(i=>i.cycleId))];
+  const reviews=reviewIds.length?await tx.select({reviewId:onehrReview.reviewId,employmentId:onehrReview.employmentId,kpis:onehrReview.kpis}).from(onehrReview).where(inArray(onehrReview.reviewId,reviewIds)):[];
+  const cycles=cycleIds.length?await tx.select({cycleId:onehrCycle.cycleId,policy:onehrCycle.policy}).from(onehrCycle).where(inArray(onehrCycle.cycleId,cycleIds)):[];
+  return {items,
+    reviews:new Map(reviews.map(r=>[r.reviewId,{employmentId:r.employmentId,kpis:kpiSchema.array().parse(r.kpis)}])),
+    cycles:new Map(cycles.map(c=>[c.cycleId,policySchema.parse(c.policy)]))};
+}
 async function feedbackWorkspaceItemsTx(tx:Tx) {
   const items:PerformanceWorkspaceItem[]=[];
   const feedback=await tx.select({panel:onehrPanel,subject:peerFeedbackRequest.subjectName,cycle:reviewCycle,policy:onehrCycle.policy}).from(onehrPanel).innerJoin(peerFeedbackRequest,eq(peerFeedbackRequest.id,onehrPanel.requestId)).innerJoin(reviewCycle,eq(reviewCycle.id,sql`(app.onehr_feedback_card(${onehrPanel.requestId})->>'cycleId')::uuid`)).innerJoin(onehrCycle,eq(onehrCycle.cycleId,reviewCycle.id)).where(and(isNull(onehrPanel.archivedAt),sql`${reviewCycle.status}<>'closed' and app.onehr_feedback_card(${onehrPanel.requestId}) is not null`));
