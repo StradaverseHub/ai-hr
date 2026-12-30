@@ -8,7 +8,6 @@ import { PART_NAME, REOPEN_TICK, type LatePart, type ReopenPart } from './late-p
 export interface LateScreen {
   people: { id: string; name: string; employeeNo: string }[];
   lateParts: { key: LatePart; name: string }[];
-  /** 360 is left out: it is reopened one rating form at a time. */
   reopenParts: { key: ReopenPart; name: string }[];
   open: { id: string; name: string; part: string; until: Date; reason: string }[];
 }
@@ -25,7 +24,7 @@ export function canOpenLatePasses(ctx: SessionContext): Promise<boolean> {
 export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date()): Promise<LateScreen | null> {
   return withPerformanceTenant(ctx, async (tx) => {
     const access = await loadAccess(tx, ctx);
-    const reopenKeys = (Object.keys(REOPEN_TICK) as ReopenPart[]).filter((k) => k !== 'f360' && access.admin(REOPEN_TICK[k]));
+    const reopenKeys = (Object.keys(REOPEN_TICK) as ReopenPart[]).filter((k) => access.admin(REOPEN_TICK[k]));
     const late = access.admin('cycle.late_pass');
     const team = access.admin('cycle.team_reopen');
     if (!late && !team && !reopenKeys.length) return null;
@@ -39,10 +38,12 @@ export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date(
       select id, part, coalesce(subject_employment_id, holder_employment_id) as person, until_at, reason from performance_onehr_late_pass
       where tenant_id = ${ctx.tenantId}::uuid and cycle_id = ${cycleId}::uuid and closed_at is null and until_at > ${now.toISOString()}::timestamptz
       order by until_at`) : [];
+    // For 360 the person picked is the one who gave the feedback, so the box says so.
+    const label = (key: LatePart) => key === 'f360' ? '360 feedback they gave' : PART_NAME[key];
     return {
       people,
-      lateParts: late ? (Object.keys(PART_NAME) as LatePart[]).map((key) => ({ key, name: PART_NAME[key] })) : [],
-      reopenParts: reopenKeys.map((key) => ({ key, name: PART_NAME[key] })),
+      lateParts: late ? (Object.keys(PART_NAME) as LatePart[]).map((key) => ({ key, name: label(key) })) : [],
+      reopenParts: reopenKeys.map((key) => ({ key, name: label(key) })),
       open: [...passes].filter((x) => access.isSuper || access.adminFor(x.person, 'cycle.late_pass')).map((x) => ({
         id: x.id, name: access.link.person(x.person)?.name ?? '', part: PART_NAME[x.part], until: new Date(x.until_at), reason: x.reason,
       })),

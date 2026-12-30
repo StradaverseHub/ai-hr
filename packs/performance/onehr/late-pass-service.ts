@@ -261,13 +261,28 @@ export function openAgain(ctx: SessionContext, input: OpenAgainInput, now = new 
     if (!Number.isInteger(days) || days < 1 || days > 14) refuse('Give 1 to 14 days.');
     const manager = access.link.managerOf(input.personId)?.employmentId;
     const back: ReopenPart[] = [], more: LatePart[] = [];
+    const ids: string[] = [];
     for (const part of parts) {
+      if (part === 'f360') continue;
       const holder = MANAGER_PARTS.includes(part) ? manager : input.personId;
-      const done = part !== 'f360' && part in REOPEN_TICK && holder
+      const done = part in REOPEN_TICK && holder
         && await submitted(tx, ctx, input.cycleId, part, input.personId, holder);
       if (done) back.push(part as ReopenPart); else more.push(part);
     }
-    const ids: string[] = [];
+    // For 360 the person picked is the rater. Every submitted form of theirs within reach reopens, through the one writer,
+    // and no rated person is listed or named back.
+    if (parts.includes('f360')) {
+      const forms = [...await tx.execute<{ request_id: string; subject: string; submitted: boolean }>(sql`
+        select request_id, subject_employment_id as subject, submitted from app.onehr_rater_forms(${input.cycleId}::uuid, ${input.personId}::uuid)`)]
+        .filter((f) => !openingDenied(access, 'f360.reopen', f.subject));
+      const sent = forms.filter((f) => f.submitted);
+      for (const f of sent) ids.push(...await reopen(tx, access, ctx, { ...input, part: 'f360', personId: f.subject, requestId: f.request_id, days }, now));
+      const mayPass = !openingDenied(access, 'cycle.late_pass', input.personId);
+      if (!sent.length) more.push('f360');
+      // Forms still unsent need the late pass too once 360 has closed.
+      else if (mayPass && sent.length < forms.length
+        && (await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be opened.', now)).closed('f360')) more.push('f360');
+    }
     for (const part of back) ids.push(...await reopen(tx, access, ctx, { ...input, part, days }, now));
     if (more.length) ids.push(...await give(tx, access, ctx, { ...input, parts: more, until: daysUntil(days, now) }, now));
     return ids;
