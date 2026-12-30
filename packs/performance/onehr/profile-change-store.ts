@@ -1,7 +1,7 @@
 /**
  * Where Personnel's change of group, unit, department, grade or title meets OneHR: `withProfileFollowTx` goes around
  * Personnel's own write, in its transaction. Personnel stays the only writer of the facts; every write here is one
- * narrow database function of migration 17700, which refuses unless the change was claimed in the same transaction.
+ * narrow database function of migrations 17700 on, which refuses unless the change was claimed in the same transaction.
  *
  * The facts are compared before and after the write, so a change dated later does nothing until the nightly run applies
  * it, and an unrelated movement is never refused over an older difference. A reversal follows to the facts as they then
@@ -40,8 +40,20 @@ async function one<T>(tx: Tx, query: ReturnType<typeof sql>): Promise<T | null> 
   return row?.v ?? null;
 }
 const factsOf = (tx: Tx, employmentId: string) => one<FactsRow>(tx, sql`SELECT app.onehr_profile_facts(${employmentId}::uuid) AS v`);
-const stateOf = (tx: Tx, employmentId: string, next: ProfileFacts) =>
-  one<StateRow>(tx, sql`SELECT app.onehr_profile_state(${employmentId}::uuid, ${JSON.stringify(next)}::jsonb) AS v`);
+interface ReviewState { bandTiers: string[]; released: boolean; windows: { cycleKind: string | null; hodOpensAt: string | null }[] }
+
+/** The Year-End copy and the open review answer together: a band or a release in either holds the move. A calibration
+ * session belongs to a unit, so a band on the review makes a new unit a new calibrator. */
+async function stateOf(tx: Tx, employmentId: string, old: ProfileFacts, next: ProfileFacts): Promise<StateRow | null> {
+  const s = await one<StateRow>(tx, sql`SELECT app.onehr_profile_state(${employmentId}::uuid, ${JSON.stringify(next)}::jsonb) AS v`);
+  const review = await one<ReviewState>(tx, sql`SELECT app.onehr_profile_review_state(${employmentId}::uuid) AS v`);
+  if (!s || !review) return s;
+  const held = review.bandTiers.length > 0 || review.released;
+  return {
+    ...s, bandTiers: [...new Set([...s.bandTiers, ...review.bandTiers])], released: s.released || review.released,
+    buScopeChanges: s.buScopeChanges || (held && (old.company ?? '') !== (next.company ?? '')),
+  };
+}
 
 /** The group and unit names OneHR would hold for a company, by the rule the core intake uses. */
 function placeOf(companies: readonly Unit[], companyId: string): { groupId: string; businessGroup: string | null; company: string | null } {
@@ -97,6 +109,7 @@ function databaseStore(tx: Tx, employmentId: string, groupId: string, s: StateRo
         ...(r?.picks ? [`${r.picks} BU calibration pick${r.picks === 1 ? '' : 's'} removed`] : []),
       ];
     },
+    moveReview: async () => { await tx.execute(sql`SELECT app.onehr_profile_move_review(${id})`); },
     followUnit: async () => [],
     followGrade: async () => [],
     pickDrops: async () => s.drops,
@@ -147,7 +160,7 @@ async function followFactsTx(tx: Tx, ctx: SessionContext, employmentId: string, 
   const missing = await one<string[]>(tx, sql`SELECT app.onehr_profile_note_unmapped(${employmentId}::uuid, ${groupId}::uuid) AS v`);
   if (missing?.length) return missing; // named in the activity log
   const next: ProfileFacts = { businessGroup, company, ...facts.new };
-  const state = await stateOf(tx, employmentId, next);
+  const state = await stateOf(tx, employmentId, facts.old, next);
   if (!state) return [];
   await followProfileChangeTx(tx, ctx, databaseStore(tx, employmentId, groupId, state, facts.old, next), { employmentId, old: facts.old, new: next, stops });
   return [];
@@ -196,7 +209,7 @@ export async function previewProfileChangeTx(
   const names = JSON.stringify([next.businessGroup, next.company].filter(Boolean));
   const missingUnits = await one<string[]>(tx, sql`SELECT app.onehr_profile_missing_units(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb))) AS v`) ?? [];
   if (missingUnits.length) return { missingUnits, refusals: [], moves: [] };
-  const state = await stateOf(tx, employmentId, next);
+  const state = await stateOf(tx, employmentId, now.old, next);
   if (!state) return null;
   const plan = profileChangePlan(now.old, next, planState(state, now.old, next), planCycle(state, now.old, next), state.drops.map((d) => d.name));
   if (!plan.flags.changed.length) return null;

@@ -21,6 +21,8 @@ export interface ProfileFollowStore {
   clearCalibUnit(): Promise<void>;
   /** `_bg_move_apply`: KPI lines, BU KPI lines and picks follow; a line someone has acted on stays. */
   moveBusinessGroup(): Promise<string[]>;
+  /** The open review takes the new unit and grade: OneHR reads the person's own there. */
+  moveReview(): Promise<void>;
   /** `_profile_unit_follow`. */
   followUnit(unitMoved: boolean): Promise<string[]>;
   /** `_profile_grade_follow`. */
@@ -66,6 +68,7 @@ export async function followProfileChangeTx(tx: Tx, ctx: SessionContext, store: 
     return [];
   }
   if (!(await store.claim())) return [];
+  await store.moveReview();
   const { groupMoved, unitMoved, departmentChanged, gradeChanged } = flags;
   const words: string[] = [];
 
