@@ -32180,6 +32180,10 @@
     }
   },
   "onehr": {
+    "buLine": {
+      "head": "பிரிவால் நிர்ணயிக்கப்பட்டது",
+      "note": "இது BU KPI பக்கத்தில் மட்டுமே மாறும்."
+    },
     "setting27": {
       "save": "Save",
       "done": "Done",
@@ -32492,6 +32496,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"

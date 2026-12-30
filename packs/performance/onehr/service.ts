@@ -54,7 +54,7 @@ import { assessmentImportRecords, importKpiDefinition, importValue, kpiLibraryTe
 import framework from './framework.json';
 import { scaleError } from './kpi-scale';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
-import { assertWindow, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema, kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, type Tier, type WindowCell, letteredGrade, minimumRaters, type KpiWork } from './model';
+import { keepLinkedKpis, LINKED_KPI_REFUSAL, assertWindow, earlyYearPolicy, isEarlyYearCycle, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema, kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, type Tier, type WindowCell, letteredGrade, minimumRaters, type KpiWork } from './model';
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import { loadAccess } from './access-store';
@@ -169,7 +169,7 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     const [native]=await tx.select().from(reviewCycle).where(eq(reviewCycle.id,cycleId)).for('update');
     if(!native)throw Error('Cycle not found.');await requireAdmin(tx,cycleId);
     if(native.status!=='draft')throw Error('Assessment policy is fixed when the cycle opens.');
-    const policy=policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId));
+    const policy=earlyYearPolicy(policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId)));
     for(const profile of policy.profiles){
       if(profile.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${profile.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('A competency profile company is outside your scope.');}
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
@@ -203,7 +203,7 @@ export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,
  return withPerformanceTenant(ctx,async tx=>{
   uuid.parse(cycleId);await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
   if(!['open','calibration'].includes(cycle.native.status))throw Error('Change modules only in an active cycle.');
-  await tx.update(onehrCycle).set({policy:{...cycle.policy,modules},revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
+  await tx.update(onehrCycle).set({policy:earlyYearPolicy({...cycle.policy,modules}),revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'modules-updated',{previous:cycle.policy.modules,next:modules});
  });
 }
@@ -231,16 +231,17 @@ export async function saveOnehrKpisTx(tx:Tx,ctx:SessionContext,reviewId:string,e
     if(r.kpis.some(k=>k.setting==='approved'||k.setting==='proposed'))throw Error('The scorecard is already proposed or approved.');
     const moderators=await moderatorChoices(tx,reviewId);
     const catalogue=await availableKpiLibraryTx(tx,r);
-    if(inputs.some(k=>k.libraryId&&!catalogue.some(item=>item.id===k.libraryId)))throw Error('A selected library KPI is no longer available for your role.');
-    const kpis:KPI[]=inputs.map(k=>{
+    if(inputs.some(k=>k.libraryId&&!catalogue.some(item=>item.id===k.libraryId)&&!r.kpis.some(old=>old.id===k.id&&old.buKpiId&&old.libraryId===k.libraryId)))throw Error('A selected library KPI is no longer available for your role.');
+    const posted:KPI[]=inputs.map(k=>{
       const moderatorEmploymentId=settingModerator(r.kpis.find(old=>old.id===k.id),r.native.reviewerEmploymentId,moderators.map(m=>m.id),k.approverEmploymentIds,k.moderatorEmploymentId);
       if(propose&&!moderatorEmploymentId)throw Error('HR must assign an active KPI moderator before this scorecard can be proposed.');
       const previous=r.kpis.find(old=>old.id===k.id),choice=catalogue.find(l=>l.id===k.libraryId);
       const aiBase=aiBases.get(k.id);
       const generated=choice&&aiBase!=null&&Number.isFinite(aiBase)&&aiBase>0&&hasLibrarySpread(choice)&&JSON.stringify(spreadScoring(choice.scoring,choice.spread,aiBase))===JSON.stringify(k.scoring);
       const numberSource=generated?'ai':settingNumberSource(k.scoring,choice,previous);
-      return {...k,numberSource,moderatorSource:r.kpis.find(old=>old.id===k.id)?.moderatorSource??'line',moderatorEmploymentId,approvalChain:moderatorEmploymentId?[{employmentId:moderatorEmploymentId,actual:null,remark:'',at:null}]:[],setting:propose?'proposed':'draft',settingApprovals:[],settingRemark:'',actual:null,note:'',approvedActual:null,moderationRemark:'',locked:false};
+      return {...k,buKpiId:previous?.buKpiId,buPrev:previous?.buPrev,numberSource,moderatorSource:r.kpis.find(old=>old.id===k.id)?.moderatorSource??'line',moderatorEmploymentId,approvalChain:moderatorEmploymentId?[{employmentId:moderatorEmploymentId,actual:null,remark:'',at:null}]:[],setting:propose?'proposed':'draft',settingApprovals:[],settingRemark:'',actual:null,note:'',approvedActual:null,moderationRemark:'',locked:false};
     });
+    const kpis=keepLinkedKpis(r.kpis,posted);
     const mechanism=r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B':'A';
     if(kpis.some(k=>k.scoring.mechanism!==mechanism))throw Error('Use the scoring mechanism configured for this company.');
     const configuredVariant=r.cycle.policy.bBands.find(b=>b.companyId===r.row.companyId)?.variant??'base';
@@ -278,6 +279,7 @@ export async function submitOnehrResults(ctx:SessionContext,reviewId:string,expe
   return withPerformanceTenant(ctx,async tx=>{
     const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_results',expected,'self');
     if(r.cycle.policy.kind==='quarterly')throw Error('Quarterly cycles collect KPI check-in status, not numeric results.');
+    if(isEarlyYearCycle(r.cycle.policy))throw Error('Only KPI setting runs in an Early Year.');
     if(r.row.resultsSubmittedAt||!r.kpis.length||r.kpis.some(k=>k.setting!=='approved'))throw Error('An approved scorecard is required and results can be submitted once.');
     const ownKpis=r.kpis.filter(k=>!k.hrOwned);
     if(inputs.length!==ownKpis.length||new Set(inputs.map(k=>k.id)).size!==inputs.length||ownKpis.some(k=>!inputs.some(i=>i.id===k.id)))throw Error('Provide every employee-owned KPI result. Company KPI results are filled by HR.');
@@ -1938,6 +1940,7 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
      const current=targets.get(review.row.reviewId)??{row:review.row,kpis:kpiSchema.array().parse(review.row.kpis)};
      const previous=current.kpis.find(k=>k.title===definition.title);
      if(previous?.locked||previous?.approvalChain?.some(a=>a.at)){preview.push({row:index+2,subject:employee.code??employee.id,title,action:'skip',note:'A moderator has already acted on this KPI.'});continue;}
+     if(previous?.buKpiId){preview.push({row:index+2,subject:employee.code??employee.id,title,action:'skip',note:LINKED_KPI_REFUSAL});continue;}
      const matrix=importValue(record,'Matrix manager ID','Matrix manager employee id','matrix manager');
      const candidate=matrix?resolveEmployee(matrix,e=>!e.terminatedOn||e.terminatedOn>todayInKualaLumpur()):employees.find(e=>e.id===review.reviewerEmploymentId);
      if(matrix&&candidate&&(candidate.personId===employee.personId||candidate.terminatedOn&&candidate.terminatedOn<=todayInKualaLumpur()))throw Error('A matrix manager must be an active person other than the subject.');

@@ -9,7 +9,7 @@ import { loadCycle } from './review-access';
 export const carrierModes = ['everyone', 'departments', 'grade', 'pick', 'holders'] as const;
 export const weightModes = ['one', 'grade', 'own'] as const;
 const gradeRange = { min: z.number().int().nullable().optional(), max: z.number().int().nullable().optional() };
-export const carriersConfigSchema = z.object({ departments: z.array(z.string().max(300)).max(500).optional(), made: z.enum(['flag', 'copy']).optional(), ...gradeRange });
+export const carriersConfigSchema = z.object({ departments: z.array(z.string().max(300)).max(500).optional(), made: z.enum(['flag', 'copy']).optional(), people: z.array(z.string().max(100)).max(5000).optional(), ...gradeRange });
 export const weightBandSchema = z.object({ ...gradeRange, weightBp: z.number().int().min(0).max(10000) });
 type Scoring = z.infer<typeof draftScoringSchema>;
 
@@ -61,14 +61,14 @@ function setupOf(r: RawSetup): BuKpiSetup {
 export async function getBuKpis(ctx: SessionContext, cycleId: string, pick: { group?: string; company?: string }) {
   z.uuid().parse(cycleId);
   return withPerformanceTenant(ctx, async (tx) => {
-    const access = await loadKpiAdminAccess(tx, cycleId);
+    const access = await loadKpiAdminAccess(tx, ctx, cycleId);
     if (!access.mayView) return null;
     const cycle = await loadCycle(tx, cycleId, false);
     const units = await tx.execute<RawUnit>(sql`select c.id, c.legal_name as name, coalesce(g.id, c.id) as group_id, coalesce(g.legal_name, c.legal_name) as group_name
       from company c
       left join company g on g.id = c.parent_company_id and g.tenant_id = c.tenant_id
       where exists(select 1 from performance_onehr_review r where r.cycle_id = ${cycleId}::uuid and r.company_id = c.id
-        and app.assessment_review_participates(r.review_id))
+        and app.assessment_review_participates(r.review_id)) and app.onehr_admin(c.id)
       order by 4, 2`);
     const group = units.find((u) => u.group_id === pick.group) ?? null;
     const unit = units.find((u) => u.id === pick.company && u.group_id === group?.group_id) ?? null;

@@ -1,4 +1,4 @@
-import { assertWindow,kpiApprovers,pendingKpiApprover,pendingSettingApprover,ratedPerformance,type KpiWork,type Policy,type Tier,type WindowCell } from './model';
+import {isEarlyYearCycle, assertWindow,kpiApprovers,pendingKpiApprover,pendingSettingApprover,ratedPerformance,type KpiWork,type Policy,type Tier,type WindowCell } from './model';
 export type WorkspaceAxis='performance'|'potential'|'both';
 export type CalibrationWorkDecision={tier:Tier;performanceLocked:boolean;potentialLocked:boolean};
 export type CalibrationWorkEntry={reviewId:string;companyId:string;employmentId:string;personId:string;performanceLocked:boolean;potentialLocked:boolean;performanceReady:boolean;frozen:boolean;decisions:CalibrationWorkDecision[]};
@@ -26,6 +26,7 @@ export function reviewWorkspaceParts(policy:Pick<Policy,'modules'|'kind'>,facts:
  let state:ReviewWorkPart['state']='open',stage='results';
  if(!kpis.length||kpis.some(k=>['draft','returned'].includes(k.setting))){stage='setting';state=self?'open':'waiting';}
  else if(kpis.some(k=>k.setting==='proposed')){stage='setting';state=self?'waiting':kpis.some(k=>employmentIds.includes(pendingSettingApprover(k)??''))?'open':'waiting';}
+ else if(isEarlyYearCycle(policy)){stage='setting';state='done';}
  else if(policy.kind==='quarterly'){stage='checkin';state=kpis.every(k=>k.checkIn)?'done':self?'open':'waiting';}
  else if(facts.managerPerformance)state='done';
  else if(facts.resultsSubmitted){stage=self?'results':'moderation';state=self?'done':reviewerModerationState(kpis,employmentIds);}

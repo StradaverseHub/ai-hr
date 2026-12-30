@@ -32180,6 +32180,10 @@
     }
   },
   "onehr": {
+    "buLine": {
+      "head": "由单位设定",
+      "note": "只能在 BU KPI 页面更改。"
+    },
     "setting27": {
       "save": "Save",
       "done": "Done",
@@ -32492,6 +32496,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"

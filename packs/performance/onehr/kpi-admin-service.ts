@@ -13,7 +13,7 @@ type Raw = { review_id: string; kpis: unknown; name: string | null; code: string
 export async function getKpiTargets(ctx: SessionContext, cycleId: string) {
   z.uuid().parse(cycleId);
   return withPerformanceTenant(ctx, async (tx) => {
-    const access = await loadKpiAdminAccess(tx, cycleId);
+    const access = await loadKpiAdminAccess(tx, ctx, cycleId);
     if (!access.mayView) return null;
     const cycle = await loadCycle(tx, cycleId, false);
     const rows = await tx.execute<Raw>(sql`
@@ -25,7 +25,7 @@ export async function getKpiTargets(ctx: SessionContext, cycleId: string) {
       left join company c on c.id = e.company_id and c.tenant_id = r.tenant_id
       left join employment m on m.id = pr.reviewer_employment_id and m.tenant_id = r.tenant_id
       left join person mp on mp.id = m.person_id
-      where r.cycle_id = ${cycleId}::uuid and app.assessment_review_participates(r.review_id)`);
+      where r.cycle_id = ${cycleId}::uuid and app.assessment_review_participates(r.review_id) and app.onehr_admin(r.company_id)`);
     const people = [...rows].map((row) => {
       const lines = z.array(kpiSchema).parse(row.kpis);
       const stage: KpiStage = !lines.length ? 'none' : lines.some((line) => !line.moderatorEmploymentId) ? 'no_mod' : 'ready';

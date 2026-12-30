@@ -17,7 +17,11 @@ export function progressStages(module:ProgressModule,kind:Policy['kind']):readon
 export function assessmentProgress(input:{kpis:KPI[];performanceConfirmed:boolean;resultsSubmitted:boolean;competencyStatus:string;competencyCount:number;panelCount:number;panelSubmitted:number;calibration:'none'|'draft'|'locked';planStatus:string|null;policy:Policy}):Partial<Record<ProgressModule,ProgressCell>>{
  const {policy}=input,out:Partial<Record<ProgressModule,ProgressCell>>={};
  const cell=(state:ProgressState,label:string,count:number,completed:number):ProgressCell=>({state,label,count,completed});
- if(policy.modules.pm){
+ if(policy.modules.pm&&policy.kind==='early_year'){
+  // KPI setting only: the cell follows the settings, never a result.
+  const n=input.kpis.length,complete=input.kpis.filter(k=>k.setting==='approved').length,all=!!n&&complete===n,waiting=input.kpis.some(k=>k.setting==='proposed');
+  out.pm=cell(all?'done':waiting?'active':'pending',all?'approved':waiting?'awaiting_approval':n?'not_submitted':'not_set',n,complete);
+ }else if(policy.modules.pm){
   const complete=policy.kind==='quarterly'?input.kpis.filter(k=>!!k.checkIn).length:input.performanceConfirmed?input.kpis.length:0;
   out.pm=policy.kind==='quarterly'?cell(input.kpis.length&&complete===input.kpis.length?'done':complete?'active':'pending',input.kpis.length&&complete===input.kpis.length?'checked_in':'checkin_pending',input.kpis.length,complete):cell(input.performanceConfirmed?'done':input.resultsSubmitted?'active':'pending',input.performanceConfirmed?'approved':input.resultsSubmitted?'awaiting_approval':input.kpis.length?'not_submitted':'not_set',input.kpis.length,complete);
  }

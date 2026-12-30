@@ -7,7 +7,7 @@ import { getBuKpiWriteOptions } from '@/packs/performance/onehr/bu-kpi-write-ser
 import { KpiForms, type WriteAt } from './kpi-forms';
 import { PerformanceAdminShell } from '../../onehr/admin-shell';
 
-type Query = { error?: string; group?: string; company?: string; kpi?: string; q?: string; field?: string };
+type Query = { note?: string; error?: string; group?: string; company?: string; kpi?: string; q?: string; field?: string };
 type Unit = NonNullable<BuKpiPage['unit']>;
 type Scoring = BuKpiCarrier['scoring'];
 const FIELDS = [['all', 'All fields'], ['name', 'Name'], ['id', 'Employee ID'], ['department', 'Department'], ['unit', 'Unit']] as const;
@@ -83,7 +83,7 @@ export default async function BuKpisPage({ params, searchParams }: { params: Pro
     .map((o): BuKpiRow => ({ key: o.id, name: o.name, setup: null, libraryId: o.id, carriers: [] }));
   const selected = [...listed, ...extra].find((r) => r.key === query.kpi);
   const writeAt: WriteAt | null = unit && data.group && options?.mayWrite && note.open
-    ? { cycleId, group: data.group.id, companyId: unit.id, unitName: unit.name, mechanism: unit.mechanism, excellence: unit.excellence }
+    ? { cycleId, group: data.group.id, companyId: unit.id, unitName: unit.name, mechanism: unit.mechanism, excellence: unit.excellence, early: options.early }
     : null;
 
   return (
@@ -98,6 +98,7 @@ export default async function BuKpisPage({ params, searchParams }: { params: Pro
             ? `${note.text} From then it reads only, and a line is changed on the person's Performance page.`
             : `${note.text} To change a line now, use the person's Performance page. Their results: Fill BU result.`}
         </p>
+        {query.note && <p role="status" className="rounded-md border border-border p-3 text-sm">{query.note}</p>}
         {query.error && <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{query.error}</p>}
         <div className="flex flex-wrap items-end gap-3">
           <form method="get" action={base} className="flex items-end gap-2">

@@ -17,7 +17,8 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
      coalesce(bg.legal_name,'') as business_group,c.legal_name as company_name,
      jsonb_array_length(r.kpis)>0 as has_kpis,
      (r.results_submitted_at is not null or jsonb_array_length(r.kpis)>0 and not exists(select 1 from jsonb_array_elements(r.kpis) k where coalesce((k->>'hrOwned')::boolean,false)=false or coalesce((k->>'locked')::boolean,false)=false)) as submitted,
-     jsonb_array_length(r.kpis)>0 and not exists(select 1 from jsonb_array_elements(r.kpis) k where k->'checkIn' is null or k->'checkIn'='null'::jsonb) as checked_in
+     jsonb_array_length(r.kpis)>0 and not exists(select 1 from jsonb_array_elements(r.kpis) k where k->'checkIn' is null or k->'checkIn'='null'::jsonb) as checked_in,
+     jsonb_array_length(r.kpis)>0 and not exists(select 1 from jsonb_array_elements(r.kpis) k where coalesce(k->>'setting','')<>'approved') as settings_approved
     from performance_onehr_review r join app.onehr_employment e on e.id=r.employment_id and e.tenant_id=r.tenant_id
     join company c on c.id=r.company_id and c.tenant_id=r.tenant_id left join company bg on bg.id=c.parent_company_id and bg.tenant_id=c.tenant_id
     where r.cycle_id=${id}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_admin(r.company_id) and app.onehr_admin(e.company_id)
@@ -40,7 +41,7 @@ export async function getAssessmentOverview(ctx:SessionContext,cycleId?:string){
    )
    select v.group_id::text as id,v.group_name as name,v.business_group as "businessGroup",case when v.business_group='' then min(v.company_name) else '' end as company,count(*)::int as people,
     jsonb_build_object(
-     'pm',jsonb_build_object('total',count(*) filter(where v.has_kpis),'done',count(*) filter(where v.has_kpis and case when ${policy.kind}='quarterly' then v.checked_in else v.submitted end)),
+     'pm',jsonb_build_object('total',count(*) filter(where v.has_kpis),'done',count(*) filter(where v.has_kpis and case when ${policy.kind}='quarterly' then v.checked_in when ${policy.kind}='early_year' then v.settings_approved else v.submitted end)),
      'f360',jsonb_build_object('total',coalesce(max(p.total),0),'done',coalesce(max(p.done),0)),
      'competency',jsonb_build_object('total',count(*) filter(where jsonb_array_length(v.competencies)>0),'done',count(*) filter(where jsonb_array_length(v.competencies)>0 and v.competency_status in ('submitted','reviewed'))),
      'calibration',jsonb_build_object('total',coalesce(max(l.total),0),'done',coalesce(max(l.done),0)),

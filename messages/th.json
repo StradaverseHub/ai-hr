@@ -32180,6 +32180,10 @@
     }
   },
   "onehr": {
+    "buLine": {
+      "head": "กำหนดโดยหน่วยงาน",
+      "note": "เปลี่ยนได้ที่หน้า KPI ของ BU เท่านั้น"
+    },
     "setting27": {
       "save": "Save",
       "done": "Done",
@@ -32492,6 +32496,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"

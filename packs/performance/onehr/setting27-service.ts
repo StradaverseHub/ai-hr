@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
-import { kpiSettingInputSchema, type KPI } from './model';
+import { keepLinkedKpis, kpiSettingInputSchema, type KPI } from './model';
 import { audit, loadReview, touchReview, writable } from './review-access';
 import { availableKpiLibraryTx } from './service';
 import { settingNumberSource } from './setting-default-model';
@@ -39,13 +39,14 @@ export async function setKpisForPerson(ctx: SessionContext, reviewId: string, ex
       return {
         id: k.id, libraryId: k.libraryId, title: k.title, category: k.category, description: k.description, weightBp: k.weightBp,
         unit: k.unit, scoring: k.scoring, mid: k.mid, checked: previous?.checked, numberSource: settingNumberSource(k.scoring, choice, previous),
+        buKpiId: previous?.buKpiId, buPrev: previous?.buPrev,
         moderatorSource: previous?.moderatorSource ?? 'line', moderatorEmploymentId,
         approvalChain: [{ employmentId: moderatorEmploymentId, actual: null, remark: '', at: null }],
         setting: 'draft', settingApprovals: [], settingRemark: '',
         actual: null, note: '', approvedActual: null, moderationRemark: '', locked: false,
       };
     });
-    const kpis = [...owned, ...set];
+    const kpis = keepLinkedKpis(r.kpis, [...owned, ...set]);
     await touchReview(tx, reviewId, { kpis });
     await audit(tx, ctx, reviewId, 'kpi-setting-saved', { lines: kpis.length });
   });

@@ -2,6 +2,7 @@
  * WP-B1 (APR-020) — pure model of the Calibration destination (no database imports, so screens and DOM tests
  * can import it). The reading service is calibration-list.ts.
  */
+import { ratedPerformance } from './model';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { partTimes } from './cycle-window-model';
 import type { Policy, Tier, WindowCell } from './model';
@@ -36,7 +37,7 @@ export type CalibrationListSession = {
 
 /** The policy window cells that govern a tier's decisions — the same cells the calibration writer asserts. */
 export function calibrationWindowCells(policy: Pick<Policy, 'modules' | 'kind'>, tier: Tier): WindowCell[] {
-  const pm = policy.modules.pm && policy.kind !== 'quarterly', pot = !!policy.modules.tm;
+  const pm = ratedPerformance(policy), pot = !!policy.modules.tm;
   if (tier === 'hod') return [...(pm ? ['pm_hod' as const] : []), ...(pot ? ['pot_hod' as const] : [])];
   if (tier === 'bu') return [...(pm ? ['pm_buceo' as const] : []), ...(pot ? ['pot_buceo' as const] : [])];
   if (tier === 'bg') return ['tb_bgceo'];

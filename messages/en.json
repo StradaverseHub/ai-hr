@@ -32180,6 +32180,10 @@
     }
   },
   "onehr": {
+    "buLine": {
+      "head": "Set by the unit",
+      "note": "It changes only on the BU KPI page."
+    },
     "setting27": {
       "save": "Save",
       "done": "Done",
@@ -32492,6 +32496,7 @@
       "retracted": "Retracted"
     },
     "cycleKinds": {
+      "early_year": "Early Year",
       "mid_year": "Mid-year",
       "year_end": "Year-end",
       "quarterly": "Quarterly"

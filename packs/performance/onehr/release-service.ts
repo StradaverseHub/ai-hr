@@ -32,7 +32,7 @@ import { actorOf, appendEvent } from '../../../db/events';
 import { assessmentRelease, assessmentReleaseNotice, notificationEmailPolicy } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
-import { minimumRaters, policySchema, type Policy } from './model';
+import { minimumRaters, isEarlyYearCycle, policySchema, type Policy } from './model';
 import { cycleMembers } from './panel-membership';
 import {
   chainSteps, decideRelease, ledRelease, ledSummary, ledTabs, leaderComponents, matchesReleaseStatus, releaseResults, releaseRowState, releaseStatuses, releaseSteps,
@@ -182,6 +182,7 @@ export async function releaseOnehrResult(ctx: SessionContext, reviewId: string, 
     if (await flag(tx, sql`exists(select 1 from employment e where e.id=${row.employmentId}::uuid and app.is_self_person(e.person_id))`)) throw Error('Ask another administrator to release your results.');
     if (!(await flag(tx, sql`app.onehr_release_admin(${reviewId}::uuid)`))) throw Error('Performance administrator access is required.');
     const cycle = await cyclePolicy(tx, row.cycleId), now = new Date();
+    if (release && isEarlyYearCycle(cycle.policy)) throw Error('Only KPI setting runs in an Early Year.');
     await lockReview(tx, reviewId);
     const has = release ? await resolves(tx, reviewId) : undefined;
     if (release && !has) throw Error('This assessment is not available for release.');
@@ -217,6 +218,7 @@ export async function releaseOnehrResults(ctx: SessionContext, raw: BulkReleaseI
   return withPerformanceTenant(ctx, async (tx) => {
     if (!(await flag(tx, sql`app.onehr_cycle_admin(${p.cycleId}::uuid)`))) throw Error('Performance administrator access is required.');
     const cycle = await cyclePolicy(tx, p.cycleId), now = new Date();
+    if (p.action === 'release' && isEarlyYearCycle(cycle.policy)) throw Error('Only KPI setting runs in an Early Year.');
     const components = requestedComponents(p.result, p.step, cycle.policy.modules.tm);
     const out: BulkReleaseResult = { done: {}, noResult: {}, leadersFirst: {}, stillWithEmployee: {}, notAllowed: 0, notified: { leaders: 0, people: 0 } };
     const reviews = await tx.execute<Review & { allowed: boolean }>(sql`
