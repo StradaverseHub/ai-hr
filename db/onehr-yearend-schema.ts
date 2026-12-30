@@ -609,3 +609,19 @@ export const onehrYeCurvePass = pgTable('onehr_ye_curve_pass', {
   usedBuceoAt: text('used_buceo_at'),
   usedBgceoAt: text('used_bgceo_at'),
 });
+
+export const onehrYeTboxPerson = pgTable('onehr_ye_tbox_person', {
+  tenantId: tenantId(),
+  userId: integer('user_id').notNull(),
+  addedBy: integer('added_by'),
+  addedAt: text('added_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const onehrYeTboxSaved = pgTable('onehr_ye_tbox_saved', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  scopeKey: text('scope_key').notNull(),
+  axis: text('axis').notNull(),
+  savedBy: integer('saved_by'),
+  savedAt: text('saved_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
