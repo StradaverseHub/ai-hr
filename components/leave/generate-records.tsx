@@ -49,6 +49,10 @@ const wideCountHead = cn(thCls, 'w-17 min-w-13 text-right');
  *  so all of them are as tall. A link's own padding, which the Atelier look gives it, stands in place of the cell's and not beside
  *  it: that leaves the words the same room in every look, and Malay's stay on one line. */
 const linksCls = '-mx-1.5 flex flex-col items-start [overflow-wrap:normal] [&>*]:px-1.5! [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
+/** The place of the two links: at the right edge, also where the table is wider than its card and the other columns scroll, in the
+ *  colour of its line so that they pass under it. Tamil in the letters of Windows is that wide at 1440 pixels, and every language is
+ *  on a narrower screen; there a thin line sets the links apart. On a phone they scroll with the rest, since there is no room for both. */
+const linksCell = 'bg-inherit bg-clip-padding md:sticky md:right-0 md:max-[1440px]:shadow-[-1px_0_0_var(--border)]';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {
@@ -206,8 +210,9 @@ export function GenerateRecords({
             locale === 'zh' && '[&_th]:break-keep',
           )}
         >
-          <thead className={theadCls}>
-            <tr>
+          {/* The colour of every heading, with nothing to see through: the other headings pass under the last one. */}
+          <thead className={cn(theadCls, 'bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]')}>
+            <tr className="bg-inherit">
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('executedAt')}</th>
               <th scope="col" className={cn(thCls, 'w-20 min-w-20')}>{tRecords('executionType')}</th>
               <th scope="col" className={cn(thCls, 'min-w-30')}>{tRecords('yearAndTypes')}</th>
@@ -222,12 +227,12 @@ export function GenerateRecords({
               <th scope="col" data-count="" className={mediumCountHead}>{tRecords('notGranted')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('failed')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('status')}</th>
-              <th scope="col" className={cn(thCls, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
+              <th scope="col" className={cn(thCls, linksCell, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>
             {rows.map((run) => (
-              <tr key={run.id} data-run={run.id} data-status={run.status} style={{ height: ROW_HEIGHT }} className={run.id === openId ? 'bg-muted' : undefined}>
+              <tr key={run.id} data-run={run.id} data-status={run.status} style={{ height: ROW_HEIGHT }} className={run.id === openId ? 'bg-muted' : 'bg-card'}>
                 <td>
                   {/* The time goes under the date, and neither is broken in two. */}
                   {formatDmyTime(run.createdAt).split(' ').map((part) => <Fragment key={part}><span className={tableDateCls}>{part}</span>{' '}</Fragment>)}
@@ -255,7 +260,7 @@ export function GenerateRecords({
                   </>
                 )}
                 <td><RunStatus run={run} /></td>
-                <td>
+                <td className={linksCell}>
                   <div className={linksCls}>
                     <button
                       type="button"

@@ -111,6 +111,9 @@ const brokenWords = (headings: Iterable<HTMLElement>, locale: Locale) => [...hea
     return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1;
   }).map(({ word }) => word);
 });
+/** The links of the runs that cannot be pressed where they stand, because they are out of sight or something lies over them. */
+const outOfReach = () => [...document.querySelectorAll<HTMLElement>('tr[data-run] td:last-child :is(button, a)')]
+  .filter((el) => !el.contains(document.elementFromPoint(at(el).left + at(el).width / 2, at(el).top + at(el).height / 2))).map(nameOf);
 const lines = () => [...document.querySelectorAll<HTMLElement>('tr[data-run]')];
 const places = () => lines().map((el) => [at(el).top, at(el).height].map((n) => Math.round(n * 2) / 2).join(' '));
 
@@ -168,6 +171,17 @@ describe('the list', () => {
     if (width >= 1440) expect(box.scrollWidth, `all fifteen columns in view: ${headings.map((th) => Math.round(at(th).width)).join(' ')}`).toBeLessThanOrEqual(box.clientWidth);
     expect(brokenWords(headings, locale), 'a heading breaks between words only').toEqual([]);
     if (width === 390) expect(box.scrollWidth, 'scrolls in its own box').toBeGreaterThan(box.clientWidth);
+    else {
+      // The two links stay at the right edge, before and after the other columns are scrolled, and those do not show through.
+      expect(outOfReach(), 'both links of every run in reach').toEqual([]);
+      box.scrollLeft = box.scrollWidth;
+      expect(outOfReach(), 'and after scrolling').toEqual([]);
+      for (const cell of box.querySelectorAll<HTMLElement>('thead th:last-child, tr[data-run] td:last-child')) {
+        expect(Math.abs(at(cell).right - at(box).right), 'at the right edge').toBeLessThanOrEqual(1);
+        expect(getComputedStyle(cell).backgroundColor, 'the colour of its line').toBe(getComputedStyle(cell.parentElement!).backgroundColor);
+        expect(getComputedStyle(cell).backgroundColor).not.toMatch(/^rgba\(|^transparent$|\/ 0?\.\d+\)$/);
+      }
+    }
   });
 
   it.each(WIDTHS)('at %i pixels a run that ends fills its line in, and nothing moves', async (width) => {
