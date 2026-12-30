@@ -32932,6 +32932,40 @@
         "competency": "Competency",
         "plan": "Career Plan",
         "plans": "Plan history"
+      },
+      "years": {
+        "title": "Record by year",
+        "yearEnd": "Year-End",
+        "midYear": "Mid-Year",
+        "other": "Other review",
+        "finalTag": "Final · decides your reward",
+        "checkTag": "Checkpoint · after your HOD's review",
+        "checkpoint": "Checkpoint",
+        "releasedToYou": "Year-End result · released to you",
+        "final": "Year-End result",
+        "finalNoMid": "Year-End result · no Mid-Year on record",
+        "pending": "Year-End closed · not released to you yet",
+        "running": "Year-End in progress · closes {date}",
+        "coming": "Year-End still to come",
+        "none": "No Year-End on record",
+        "inProgress": "In progress",
+        "notStarted": "Not started yet",
+        "comesAfter": "Your result comes after calibration and HR's release."
+      },
+      "card": {
+        "title": "{year} record",
+        "part": "Your record",
+        "developing": "Competencies still developing",
+        "towards": "What you are developing towards",
+        "knowledge": "Knowledge",
+        "marked": "Your line manager marked it still developing in the {year} Year-End.",
+        "onKpis": "On your KPIs",
+        "onCompetencies": "On your competencies",
+        "empty": "Nothing more from this Year-End is shown on this card."
+      },
+      "progress": {
+        "title": "Still to do",
+        "none": "Nothing left for you to do in this cycle."
       }
     },
     "evidenceFiles": {

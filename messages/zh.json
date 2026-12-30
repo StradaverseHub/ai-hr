@@ -32932,6 +32932,40 @@
         "competency": "能力",
         "plan": "职业计划",
         "plans": "计划历史"
+      },
+      "years": {
+        "title": "按年份的记录",
+        "yearEnd": "年终",
+        "midYear": "年中",
+        "other": "其他评估",
+        "finalTag": "最终结果 · 决定您的奖励",
+        "checkTag": "阶段检查 · 经部门主管审核后",
+        "checkpoint": "阶段检查",
+        "releasedToYou": "年终结果 · 已向您发布",
+        "final": "年终结果",
+        "finalNoMid": "年终结果 · 没有年中记录",
+        "pending": "年终评估已结束 · 尚未向您发布",
+        "running": "年终评估进行中 · {date} 截止",
+        "coming": "年终评估尚未到来",
+        "none": "没有年终记录",
+        "inProgress": "进行中",
+        "notStarted": "尚未开始",
+        "comesAfter": "您的结果将在校准并由人力资源部发布后公布。"
+      },
+      "card": {
+        "title": "{year} 年记录",
+        "part": "您的记录",
+        "developing": "仍在发展的能力",
+        "towards": "您的发展目标",
+        "knowledge": "知识",
+        "marked": "您的直属经理在 {year} 年终评估中将其标记为仍在发展。",
+        "onKpis": "关于您的 KPI",
+        "onCompetencies": "关于您的能力",
+        "empty": "本卡片没有该年终评估的更多内容。"
+      },
+      "progress": {
+        "title": "待完成事项",
+        "none": "本周期内您没有待办事项。"
       }
     },
     "evidenceFiles": {

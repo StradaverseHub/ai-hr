@@ -32932,6 +32932,40 @@
         "competency": "Kompetensi",
         "plan": "Pelan Kerjaya",
         "plans": "Sejarah pelan"
+      },
+      "years": {
+        "title": "Rekod mengikut tahun",
+        "yearEnd": "Akhir Tahun",
+        "midYear": "Pertengahan Tahun",
+        "other": "Semakan lain",
+        "finalTag": "Muktamad · menentukan ganjaran anda",
+        "checkTag": "Titik semak · selepas semakan HOD anda",
+        "checkpoint": "Titik semak",
+        "releasedToYou": "Keputusan Akhir Tahun · dikeluarkan kepada anda",
+        "final": "Keputusan Akhir Tahun",
+        "finalNoMid": "Keputusan Akhir Tahun · tiada Pertengahan Tahun dalam rekod",
+        "pending": "Akhir Tahun ditutup · belum dikeluarkan kepada anda",
+        "running": "Akhir Tahun sedang berjalan · ditutup {date}",
+        "coming": "Akhir Tahun belum tiba",
+        "none": "Tiada Akhir Tahun dalam rekod",
+        "inProgress": "Sedang berjalan",
+        "notStarted": "Belum bermula",
+        "comesAfter": "Keputusan anda akan diberikan selepas penentukuran dan pengeluaran oleh HR."
+      },
+      "card": {
+        "title": "Rekod {year}",
+        "part": "Rekod anda",
+        "developing": "Kompetensi yang masih dibangunkan",
+        "towards": "Perkara yang anda sedang usahakan",
+        "knowledge": "Pengetahuan",
+        "marked": "Pengurus barisan anda menandakannya masih dibangunkan pada Akhir Tahun {year}.",
+        "onKpis": "Tentang KPI anda",
+        "onCompetencies": "Tentang kompetensi anda",
+        "empty": "Tiada lagi butiran Akhir Tahun ini dipaparkan pada kad ini."
+      },
+      "progress": {
+        "title": "Masih perlu dilakukan",
+        "none": "Tiada lagi tindakan untuk anda dalam kitaran ini."
       }
     },
     "evidenceFiles": {
