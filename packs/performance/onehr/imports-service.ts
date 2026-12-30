@@ -13,7 +13,7 @@ import {
   askedItems, cleanDecisions, cleanReasons, fingerprint, IMPORT_KEEP_SECONDS, ImportRefusal, importSpec, qualityOf,
   reasonIssue, reasonsAsked, stepFor, undecided,
   type Classified, type Decisions, type FinalView, type ImportResult, type ImportRow, type ImportSpec, type ImportStep,
-  type Loaded, type Quality, type SpecRun,
+  type Loaded, type Quality, type RowError, type SpecRun,
 } from './imports-model';
 import { storedTextRefusal } from './source-screen';
 
@@ -88,7 +88,7 @@ async function work(tx: Tx, session: SessionContext, spec: ImportSpec, run: Run,
 
 export interface ImportView {
   id: string; kind: string; filename: string; step: ImportStep | 'done'; blankRows: number;
-  quality: Quality | null; checks: string[];
+  quality: Quality | null; errors: RowError[]; checks: string[];
   changes: Omit<Classified, 'writes'> | null; changesFp: string;
   decisions: Decisions; reasons: Decisions; asked: number; answered: number; reasonKeys: string[];
   final: FinalView | null; result: StoredResult | null;
@@ -104,7 +104,7 @@ export async function viewImport(session: SessionContext, kind: string, id: stri
       decisions: run.decisions, reasons: run.reasons,
     };
     if (run.result) {
-      return { ...base, step: 'done' as const, quality: null, changes: null, changesFp: '', asked: 0, answered: 0, reasonKeys: [], final: null, result: run.result };
+      return { ...base, step: 'done' as const, quality: null, errors: [], changes: null, changesFp: '', asked: 0, answered: 0, reasonKeys: [], final: null, result: run.result };
     }
     const w = await work(tx, session, spec, run, run.decisions);
     const decide = w.classified?.decide ?? [];
@@ -118,7 +118,7 @@ export async function viewImport(session: SessionContext, kind: string, id: stri
       ? { tiles: w.classified.tiles, sections: w.classified.sections, decide } : null;
     const asked = askedItems(decide).length;
     return {
-      ...base, step, decisions, quality: w.quality, changes: shown, changesFp: w.changesFp, asked, answered: asked - open,
+      ...base, step, decisions, quality: w.quality, errors: w.loaded.errors.slice(0, 100), changes: shown, changesFp: w.changesFp, asked, answered: asked - open,
       reasonKeys: reasonsAsked(decide, decisions).map((r) => r.key),
       final: step === 'apply' && w.classified ? spec.final(w.classified, decisions, run.reasons) : null, result: null,
     };
