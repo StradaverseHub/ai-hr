@@ -15,10 +15,10 @@ BEGIN
   SELECT p.full_name INTO person_name FROM public.onehr_ye_person p WHERE p.tenant_id = own AND p.id = wanted_subject;
   IF NOT FOUND THEN RAISE EXCEPTION 'yearend: no such person' USING ERRCODE = '22023'; END IF;
   IF app.onehr_ye_calib_is_self(wanted_subject) THEN RAISE EXCEPTION 'yearend: nobody moves their own band' USING ERRCODE = '42501'; END IF;
-  IF new_band IS NULL OR NOT CASE wanted_axis WHEN 'pot' THEN new_band IN ('High', 'Mid', 'Low')
+  IF new_band IS NULL OR NOT (CASE wanted_axis WHEN 'pot' THEN new_band IN ('High', 'Mid', 'Low')
     ELSE new_band IN ('UA', 'BE', 'ME', 'AE', 'OU')
       OR EXISTS (SELECT 1 FROM public.onehr_ye_cycle_band b WHERE b.tenant_id = own AND b.cycle_id = wanted_cycle AND b.label = new_band)
-      OR EXISTS (SELECT 1 FROM public.onehr_ye_rating_band b WHERE b.tenant_id = own AND b.label = new_band) END THEN
+      OR EXISTS (SELECT 1 FROM public.onehr_ye_rating_band b WHERE b.tenant_id = own AND b.label = new_band) END) THEN
     RAISE EXCEPTION 'yearend: no such band' USING ERRCODE = '22023'; END IF;
   -- refused, never trimmed
   IF note IS NULL THEN RAISE EXCEPTION 'yearend: a super admin''s band change needs a remark' USING ERRCODE = '22023'; END IF;
