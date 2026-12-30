@@ -17656,6 +17656,7 @@
         "discard": "Tutup tanpa menyimpan? Perubahan anda pada pilihan ini akan hilang.",
         "stopped": "Jadual ini telah dihentikan, jadi pekerjanya tidak boleh diubah lagi.",
         "takenOut": "Dikeluarkan",
+        "copyExcept": "Pekerja yang dikeluarkan oleh HR daripadanya tidak dikecualikan dalam salinan.",
         "except": "Kecuali {count, number} pekerja yang dikeluarkan oleh HR.",
         "puttingBack": "{count, number} pekerja akan dimasukkan semula.",
         "seeTakenOut": "Lihat nama",

@@ -126,3 +126,39 @@ stored row changes until HR saves.
 - **The panel holds still.** Every block has its height before the first answer
   (`test/entitlement-selection-panel-4a310717.browser.test.tsx`, six languages, 1280 and 390 wide).
 - **A new table's first save** returns to that table with the panel open.
+
+## Amendment 2026-12-31: Follow This Table, and employees taken out of a table (board 1472380d, part 1)
+
+Owner-approved plan, revision 1. Decision 4 stands: an overlap is refused when a selection is saved, and nothing moves anybody by
+itself. What is new is how HR settles one that is there: in one confirmed write, instead of by editing two selections by hand.
+Migration: `11150_entitlement_selection_exclusions`, one table and nothing else.
+
+- **One employee, one table of a leave type.** The tables that share employees carry the label "Overlapped Tables: 5 employees". It
+  opens a panel where HR chooses the table to follow, ticks employees and confirms the numbers. No table is chosen and nobody is
+  ticked for HR. The default table is a fallback and never an overlap.
+- **Taken out, by name and from a day.** `entitlement_eligibility_exclusion` (rule version, employee, first day) says who is taken out
+  of a selection. A group keeps its conditions and reads "except 5 employees"; a list of names keeps its rows as well. A move writes
+  these rows only. It opens **no new rule version**: a version that started today could win employees HR did not touch, because the
+  resolver orders equal rules by their start. It deletes nothing, so every earlier day resolves as it did.
+- **Who is in a table on a day** is now: the rule version in force matches or names the employee, and holds no row that takes them out
+  on or before that day. Every reader takes that from one owner, `core/entitlement-rule-people.ts`: the resolver, Employee Coverage
+  and its reasons, the overlap check, the panel's figures, View list, the health finding and Generate Entitlement. Where no version in
+  play has such a row, no statement is added and every answer is the one it was (`test/entitlement-coverage-ef42c78b.test.ts`,
+  `test/entitlement-overlap-1472380d.test.ts`).
+- **Out stays out.** A new Job Grade, a new version of the table and a wider group keep the employee out
+  (`keepTakenOutTx` carries the rows to the version a save opens). Only HR puts somebody back, in Select Eligible Employees, by name or
+  all at once, and the overlap check judges that like any other choice.
+- **The days looked at** are today and the next three days on which a table or a selection of the leave type starts, so an overlap that
+  begins on 1 January is settled before it. A move made for such a day takes effect on that day.
+- **Refused, with nothing written:** the overlap is not the one HR was shown (a digest of the configuration, the day and every
+  overlapping employee with their tables), nobody is ticked, a table they leave reaches companies the administrator does not manage, or a
+  list of names would be left with nobody. "Select all" is applied in SQL from the search, never from a list sent by the browser.
+- **Recorded** as one `entitlement-eligibility.employees-moved` event for each table left: who, which employees, from which table to
+  which, and from which day. Balances are recalculated by the job every selection save starts. Generate Entitlement resolves a year's
+  grant as at 1 January, as before, so entitlement already given for the year is not given again.
+- **Deleting a leave type.** `app.leave_type_reaches_unseen` (10540) answers whether a table may reach an employee of companies the
+  administrator does not view. It does not read the new rows, so it can say yes for a table whose only such employees were taken out.
+  The type is then made inactive before it is deleted, as that function already does for a group nobody matches. It is not changed.
+- **The list of every leave type's tables** draws the same label for today, from the one-statement report the health finding reads. It
+  uses each employee's Job Grade of today; the leave type's own page also applies a Job Grade kept until the Leave Benefit Date, and is
+  the one HR acts on.

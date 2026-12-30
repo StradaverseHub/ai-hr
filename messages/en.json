@@ -17656,6 +17656,7 @@
         "discard": "Close without saving? Your changes to this selection will be lost.",
         "stopped": "This table is stopped, so its employees can no longer be changed.",
         "takenOut": "Taken out",
+        "copyExcept": "Employees HR took out of it are not left out of the copy.",
         "except": "Except {count, plural, one {# employee} other {# employees}} taken out by HR.",
         "puttingBack": "{count, plural, one {# employee} other {# employees}} will be put back.",
         "seeTakenOut": "See names",

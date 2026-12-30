@@ -28,7 +28,7 @@ export function OverlapMark({ employees, table, href, from = null, invite = fals
       data-testid="entitlement-overlap-mark"
     >
       {/* The sign stands in the line, so a long word has the whole width of a narrow column. */}
-      <span data-ui-badge className={cn(badgeVariants({ variant: 'warning' }), 'inline-block! rounded-md! px-1.5 leading-4 normal-case')}>
+      <span data-ui-badge className={cn(badgeVariants({ variant: 'warning' }), 'inline-block! rounded-md! px-1.5 leading-4 whitespace-normal! normal-case')}>
         <TriangleAlert className="mr-1 inline size-3.5 align-text-bottom" aria-hidden />
         {label}
       </span>

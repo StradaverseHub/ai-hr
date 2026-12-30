@@ -164,15 +164,19 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
 
   // ── Changing the choice ──
   const change = (op: SelectionOp) => setOps((prev) => withSelectionOp(prev, op));
+  // A tick shows at once, in its row and in "Select all"; the figures follow with the next answer.
+  const show = (ticked: (o: OverlapOverview) => number, selected: (r: OverlapRow) => boolean) => {
+    setRows((prev) => prev.map((r) => ({ ...r, selected: selected(r) })));
+    setPage((prev) => prev && { ...prev, overview: { ...prev.overview, matchingSelected: ticked(prev.overview) } });
+  };
   const tick = (row: OverlapRow, on: boolean) => {
     change({ kind: on ? 'add' : 'remove', employmentIds: [row.employmentId] });
-    // The tick answers at once; the figures follow with the next answer.
-    setRows((prev) => prev.map((r) => (r.employmentId === row.employmentId ? { ...r, selected: on } : r)));
+    show((o) => o.matchingSelected + (on ? 1 : -1), (r) => (r.employmentId === row.employmentId ? on : r.selected));
   };
   const all = overview !== undefined && overview.matching > 0 && overview.matchingSelected === overview.matching;
   const tickAll = (on: boolean) => {
     change(on ? { kind: 'addFiltered', filter: { search, criteria: {} } } : search === '' ? { kind: 'clear' } : { kind: 'removeFiltered', filter: { search, criteria: {} } });
-    setRows((prev) => prev.map((r) => ({ ...r, selected: on })));
+    show((o) => (on ? o.matching : 0), () => on);
   };
 
   // ── Saving ──
@@ -258,9 +262,10 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
       onOpenChange={(open) => (open || saving ? null : onClose())}
       title={confirmStep ? t('confirm.title', { count: confirmStep.move.employees }) : t('title')}
       description={
-        <>
+        // Two lines from the start, so the number that comes with the first answer pushes nothing down.
+        <span className="block h-8 overflow-y-auto leading-4">
           {leaveTypeName}. {overview ? (page.startsLater ? t('introLater', { count: overview.employees, date: formatDmy(page.asOf) }) : t('intro', { count: overview.employees })) : null}
-        </>
+        </span>
       }
       className="lg:w-[44rem]"
       footer={

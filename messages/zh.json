@@ -17656,6 +17656,7 @@
         "discard": "不保存就关闭？您对此选择的更改将丢失。",
         "stopped": "此表已停用，不能再更改其员工。",
         "takenOut": "已移出",
+        "copyExcept": "HR 从该表移出的员工，在复制后不会被排除。",
         "except": "HR 移出的 {count, number} 名员工除外。",
         "puttingBack": "{count, number} 名员工将重新加入。",
         "seeTakenOut": "查看姓名",

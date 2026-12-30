@@ -17656,6 +17656,7 @@
         "discard": "Đóng mà không lưu? Các thay đổi của bạn với lựa chọn này sẽ mất.",
         "stopped": "Bảng này đã ngừng, nên không thể thay đổi nhân viên của bảng nữa.",
         "takenOut": "Đã đưa ra",
+        "copyExcept": "Nhân viên do HR đưa ra khỏi bảng đó không bị loại trừ trong bản sao.",
         "except": "Trừ {count, number} nhân viên do HR đưa ra.",
         "puttingBack": "{count, number} nhân viên sẽ được đưa trở lại.",
         "seeTakenOut": "Xem tên",

@@ -8,15 +8,16 @@ is applied would be silently skipped, so nothing below 11150 may be installed af
 stands beside. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
 the restricted owner.
 
-One table, `entitlement_eligibility_exclusion` (tenant_id, rule_id: the rule VERSION, employment_id, valid_from): an entitlement table
-holds the employees its conditions match or its list names, without the employees listed here for that version from `valid_from` on.
-Unique on (rule_id, employment_id), indexed on (tenant_id, employment_id). Both keys name the tenant and cascade. Row security on, not forced, as the member table: the
-tenant reads, an administrator adds and removes, and there is no UPDATE grant or policy. The rule row, which the service writes in the
-same transaction, decides the administrator's companies (0409). No row is written, so every employee keeps the table they had. No
-existing row, policy, grant, function or trigger changes. The previous build does not read the table: under it an employee who was taken
-out is in both tables again, as before HR moved them. Two keys are added on `entitlement_eligibility_rule` and `employment`;
-`lock_timeout` is 5 seconds. Policy evidence: `test/entitlement-exclusions-11150-timing.test.ts`; populated-table evidence:
-`test/entitlement-exclusions-11150-upgrade.test.ts`. This record carries no deployment authority.
+One table, `entitlement_eligibility_exclusion` (tenant_id, rule_id: the rule VERSION, employment_id, valid_from): an entitlement
+table holds the employees its conditions match or its list names, without the employees listed here for that version from
+`valid_from` on. Unique on (rule_id, employment_id), indexed on (tenant_id, employment_id). Both keys name the tenant and cascade.
+Row security on, not forced, as the member table: the tenant reads, an administrator adds and removes, and there is no UPDATE grant
+or policy. The rule row, which the service writes in the same transaction, decides the administrator's companies (0409). No row is
+written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes. The previous build
+does not read the table: under it an employee who was taken out is in both tables again, as before HR moved them. Two keys are added
+on `entitlement_eligibility_rule` and `employment`; `lock_timeout` is 5 seconds. Policy evidence:
+`test/entitlement-exclusions-11150-timing.test.ts`; populated-table evidence: `test/entitlement-exclusions-11150-upgrade.test.ts`.
+This record carries no deployment authority.
 
 # The Automatic Entitlement Scheduler of a leave type (board dea9ee30, revision 1), 29 December 2026
 

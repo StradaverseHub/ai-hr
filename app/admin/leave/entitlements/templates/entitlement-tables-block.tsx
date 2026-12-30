@@ -25,6 +25,7 @@ import {
   listEntitlementTemplates,
   listGradeGroups,
   MAX_SERVICE_BANDS,
+  takenOutOfSelections,
   type EligibilityRuleRow,
   type EntitlementTemplateRow,
   type EntitlementUsageBlock,
