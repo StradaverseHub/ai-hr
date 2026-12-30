@@ -24,7 +24,7 @@ vi.mock('next-intl/server', async () => {
   const { default: messages } = await import('../messages/en.json');
   return {
     getLocale: async () => 'en',
-    getTranslations: async (arg?: string | { namespace?: string }) => createTranslator({ locale: 'en', messages, namespace: (typeof arg === 'string' ? arg : arg?.namespace) as never }),
+    getTranslations: async (arg?: string | { namespace?: string }) => createTranslator({ locale: 'en', messages: messages as never, namespace: (typeof arg === 'string' ? arg : arg?.namespace) as never }),
   };
 });
 vi.mock('next/cache', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/cache')>()), revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
