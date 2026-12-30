@@ -10433,6 +10433,41 @@
       "breakpoints": true
     },
     {
+      "idx": 22000,
+      "version": "7",
+      "when": 1795495018700,
+      "tag": "18700_onehr_audit_event_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 22001,
+      "version": "7",
+      "when": 1795495018701,
+      "tag": "18701_onehr_written_event_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 22002,
+      "version": "7",
+      "when": 1795495018702,
+      "tag": "18702_onehr_notice_bar_event_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 22003,
+      "version": "7",
+      "when": 1795495018703,
+      "tag": "18703_onehr_journey_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 22004,
+      "version": "7",
+      "when": 1795495018704,
+      "tag": "18704_onehr_feedback_where_save",
+      "breakpoints": true
+    },
+    {
       "idx": 22200,
       "version": "7",
       "when": 1795495018900,
