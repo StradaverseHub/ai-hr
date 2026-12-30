@@ -87,3 +87,8 @@ export async function useOpenings(tx: Tx, cycleId: string, holderEmploymentId: s
   const list = sql.join(parts.map(p => sql`${storedCell(p)}`), sql`, `);
   await tx.execute(sql`select app.onehr_openings_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, array[${list}]::text[], ${subjectEmploymentId}::uuid)`);
 }
+
+/** The same for a step taken one unit at a time: only a pass given for that unit is used up. */
+export async function useUnitPass(tx: Tx, cycleId: string, holderEmploymentId: string, part: WindowCell, unitId: string): Promise<void> {
+  await tx.execute(sql`select app.onehr_unit_pass_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, ${storedCell(part)}, ${unitId}::uuid)`);
+}

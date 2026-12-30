@@ -14,7 +14,7 @@ import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentO
 import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
-import { openedPolicy, useOpenings } from './late-pass-store';
+import { openedPolicy, useUnitPass } from './late-pass-store';
 import { policySchema } from './model';
 
 const NOT_FOUND = 'Not found.';
@@ -120,7 +120,7 @@ export async function signGradehBu(ctx: SessionContext, input: z.infer<typeof gr
     // The bands just checked: the database refuses if any has changed since.
     const bands = Object.fromEntries(o.unit.people.map((p) => [p.employmentId, buPair(p)]));
     await tx.execute(sql`SELECT app.onehr_gradeh_bu_sign(${input.cycleId}::uuid, ${input.companyId}::uuid, ${JSON.stringify(bands)}::jsonb)`);
-    await useOpenings(tx, input.cycleId, o.me, ['gradeh_buceo'], null);
+    await useUnitPass(tx, input.cycleId, o.me, 'gradeh_buceo', input.companyId);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_bu_signoff', actor: actorOf(ctx),
       payload: { companyId: input.companyId, people: o.unit.people.length },
