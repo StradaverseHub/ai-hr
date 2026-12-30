@@ -28,6 +28,7 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
   if (access.admin('calibration.read')) ticks.add('calibration_read');
   if (access.admin('cycle.late_pass')) ticks.add('late_pass');
   if (access.admin('idp.export')) ticks.add('idp_export');
+  if (access.admin('reports.libraries')) ticks.add('libraries');
   if (cycleId && z.uuid().safeParse(cycleId).success) {
     const [admin] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_cycle_admin(${cycleId}::uuid) as ok`);
     const [row] = admin?.ok

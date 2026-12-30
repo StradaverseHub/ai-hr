@@ -7,7 +7,7 @@
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
  * `f360`: reads 360 results and answers (`f360.read`). `pm_read`, `competency_read`, `people_read`: that module's read tick. `any_admin`: group admin, or performance administrator of any company. */
-export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export';
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin' | 'pm_read' | 'competency_read' | 'people_read' | 'calibration_read' | 'late_pass' | 'idp_export' | 'libraries';
 /** What must be on in the cycle for the file to hold anything. `current`: the cycle is not archived. */
 export type ReportNeed = 'started' | 'current' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle' | 'people';
@@ -53,6 +53,7 @@ export const reportRegistry = {
   'rating-records': { section: 'calibration', name: 'Ratings record', holds: 'Self, line manager and final bands per person, as recorded.', tick: 'cycle_admin', needs: [], file: 'performance-rating-records.xlsx', opens: 'file', address: (c) => `/performance/${c}/records/export` },
   'plan-progress': { section: 'career', name: 'Plan progress', holds: "Each person: where their Career Plan is (not started, drafted, shared, closed) and when it last changed.", tick: 'cycle_admin', needs: ['started', 'idp'], file: 'career-progress.xlsx', opens: 'file', address: progress('career') },
   'career-plans': { section: 'career', name: 'Career Plans', holds: "Every Career Plan of the cycle's plan year in full, drafts included: plans, goals, check-ins and career direction. Never for the employee.", tick: 'idp_export', needs: ['started', 'idp'], file: 'career-plans.xlsx', opens: 'file', address: result('career-plans') },
+  'kpi-library': { section: 'performance', name: 'KPI library', holds: 'Every KPI in the library: definition, scope, unit and method. No targets, rates or weights.', tick: 'libraries', needs: [], file: 'kpi-library.xlsx', opens: 'file', address: result('kpi-library') },
   'panels': { section: 'feedback', name: '360 panels', holds: 'Who rates whom.', tick: 'f360', needs: ['started', 'tm'], file: '360-panels.xlsx', opens: 'file', address: result('panels') },
   'rater-extremes': { section: 'feedback', name: 'Rater extremes', holds: "Raters whose whole submitted panel is one answer, a row for each person they rated. Names the rater and the person.", tick: 'super_admin', needs: ['started', 'tm'], file: 'rater-extremes.xlsx', opens: 'file', address: result('rater-extremes') },
   'late-passes': { section: 'cycle', name: 'Late passes', holds: "Every late pass of the cycle: who has it, which part, until when, who gave it and why, and whether it's open, used or ended.", tick: 'late_pass', needs: ['started'], file: 'late-passes.xlsx', opens: 'file', address: result('late-passes') },
