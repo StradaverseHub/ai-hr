@@ -134,7 +134,7 @@ export function pastJourney(steps: readonly HomeStep[]): { key: HomeStepKey; don
   return steps.filter((s) => s.state !== 'notRequired').map((s) => ({ key: s.key, done: s.state === 'done' || s.state === 'released' }));
 }
 
-export type HomeHistoryRow = { id: string; name: string; performance: string | null; potential: string | null; talent: string | null };
+export type HomeHistoryRow = { id: string; name: string; performance: string | null; potential: string | null };
 export type HomeResults = HomeHistoryRow & { recordHref: string; reportHref: string | null };
 export type HomePlan = { year: number; status: 'draft' | 'shared' | 'closed'; goals: { id: string; area: string; status: string }[]; href: string };
 export type HomeToolGroup = { strip: PerformanceAreaStrip; tabs: { id: PerformanceTabId; labelKey: string; href: string }[] };
