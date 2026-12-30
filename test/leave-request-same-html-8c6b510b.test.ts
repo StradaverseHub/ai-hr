@@ -128,7 +128,7 @@ async function same(ctx: SessionContext, params: Params, shows: readonly string[
 }
 
 describe('Leave Request draws the same HTML as before', () => {
-  const all = ['My Leave Balance', 'Annual Leave', 'Home days', 'Upcoming Leave', '02 Mar 2026', 'data-dialog="Content"', 'leave-approval-status-line'];
+  const all = ['My Leave Balance', 'Annual Leave', 'Home days', 'Upcoming Leave', 'Mar 02, 2026', 'data-dialog="Content"', 'leave-approval-status-line'];
 
   it('the balances, the open form and the upcoming leave, in every state of the address', async () => {
     const states: [Params, string[]][] = [

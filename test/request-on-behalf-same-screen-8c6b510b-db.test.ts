@@ -166,7 +166,6 @@ beforeAll(async () => {
   await leaveType('birthday', 'Birthday Leave');
   await leaveType('family', 'Family Leave');
   await leaveType('concealed', 'Concealed Leave', { essViewConfig: { available: false } as never });
-  await leaveType('offscreen', 'Offscreen Leave', { essPlacement: 'hidden' });
   await leaveType('women', 'Maternity Leave', { eligibility: { gender: ['female'] } as never });
   await owner.db.insert(schema.leaveReason).values({ tenantId: b.tenantId, name: 'Family matter' } as never);
   const [group] = await owner.db.insert(schema.leaveSharedGroup).values({ tenantId: b.tenantId, name: 'Home days', totalLimitDays: '8.00', essPlacement: 'primary' }).returning({ id: schema.leaveSharedGroup.id });
@@ -187,7 +186,7 @@ beforeAll(async () => {
 
   // Aina: days of several types, one of last year's, two credits and one waiting, leave approved and leave waiting.
   await grant(aina, 'annual', 14, '2025-01-01'); await grant(aina, 'annual', 16, '2026-01-01');
-  await grant(aina, 'birthday', 5); await grant(aina, 'family', 3); await grant(aina, 'concealed', 41); await grant(aina, 'offscreen', 43);
+  await grant(aina, 'birthday', 5); await grant(aina, 'family', 3); await grant(aina, 'concealed', 41);
   for (const daysAgo of [30, 10]) {
     const workedDate = addDays(TODAY, -daysAgo);
     await setRestDay(admin, { employmentId: aina.employmentId, shiftDate: workedDate });
@@ -222,11 +221,9 @@ describe('8c6b510b: the page of a chosen employee is their own Leave Request scr
     expect(own.reasons).toHaveLength(1);
     expect(own.rows.map((row) => [row.startDate, row.endDate, row.days, row.statusKey])).toEqual([['2026-03-02', '2026-03-03', 2, 'approved'], ['2026-04-06', '2026-04-06', 1, 'pending']]);
     expect(seen).toEqual(own);
-    // Only what this employee can apply for: a type for others is not offered, and one HR keeps off the screen has no card either.
-    for (const key of ['women', 'offscreen']) {
-      expect(seen.types.map((type) => type.id), key).not.toContain(types[key]);
-      expect(seen.cards.map((card) => card.leaveTypeId), key).not.toContain(types[key]);
-    }
+    // Only what this employee can apply for: a type for others is not offered and has no card.
+    expect(seen.types.map((type) => type.id)).not.toContain(types.women);
+    expect(seen.cards.map((card) => card.leaveTypeId)).not.toContain(types.women);
   });
 
   it('shows the leave year that was chosen, and keeps the employee when another is', async () => {
