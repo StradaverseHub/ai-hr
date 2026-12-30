@@ -94,15 +94,15 @@ const opener = (field: number) => fields()[field]!.querySelector<HTMLButtonEleme
 const chips = (field: number) => [...boxOf(fields()[field]!).querySelectorAll<HTMLButtonElement>('button[aria-label]')];
 const allCompanies = () => who().querySelector<HTMLInputElement>('label input[type="checkbox"]')!;
 const add = () => who().querySelector<HTMLButtonElement>('button[class~="border-dashed"]')!;
-/** Everything of the section that is drawn, by name, and the section after it. */
-const whoPlaces = (): Places => Object.fromEntries(([
-  ...fields().map((field, i) => [`field ${i}`, place(boxOf(field))] as const),
+/** Everything of the section by name, but for the fields of a closed More conditions, and the section after it. */
+const whoPlaces = (): Places => Object.fromEntries([
+  ...fields().flatMap((field, i) => (field.closest('details:not([open])') ? [] : [[`field ${i}`, place(boxOf(field))] as const])),
   ['all companies', place(allCompanies().closest('label')!)],
   ...[...who().querySelectorAll('h3')].map((title, i) => [`group ${i + 1}`, place(title)] as const),
   ...[...who().querySelectorAll('summary')].map((more, i) => [`more of group ${i + 1}`, place(more)] as const),
   ...[...who().querySelectorAll('[data-matches]')].map((line, i) => [`matches of group ${i + 1}`, place(line)] as const),
   ['add', place(add())], ['next section', place(levels())],
-] as [string, Place][]).filter(([, where]) => where[3] > 0));
+]);
 const rows = (field: number) => [...fields()[field]!.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
 async function openList(field: number, count: number) {
   await press(opener(field));

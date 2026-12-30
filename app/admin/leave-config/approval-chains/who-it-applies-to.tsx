@@ -260,10 +260,8 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
     return () => document.removeEventListener('mousedown', outside);
   }, [open, id]);
 
-  const nameOf = (one: string): string => {
-    const named = valueName(field, one);
-    return field === 'employeeIds' && named.code ? `${named.label} (${named.code})` : named.label;
-  };
+  const codeOf = (one: string) => (field === 'employeeIds' ? valueName(field, one).code : null);
+  const nameOf = (one: string): string => { const code = codeOf(one), { label: name } = valueName(field, one); return code ? `${name} (${code})` : name; };
   const chosen = new Set(value);
   const stray = value.filter((one) => foreign?.has(valueKey(field, one)));
   const remove = (one: string) => { onChange(value.filter((other) => other !== one)); trigger.current?.focus(); };
@@ -278,10 +276,13 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
         {value.length > 0 && (
           <div className="flex min-w-0 flex-wrap gap-1.5">
             {value.map((one) => {
-              const name = nameOf(one), bad = stray.includes(one);
+              const name = nameOf(one), code = codeOf(one), bad = stray.includes(one);
               return (
                 <span key={one} data-stray={bad || undefined} className={cn('inline-flex min-w-0 max-w-full items-center rounded-full bg-muted pl-3 text-foreground', bad && 'bg-red-50 text-red-900 ring-1 ring-destructive dark:bg-red-950 dark:text-red-100', off !== null && !bad && 'opacity-60')}>
-                  <span className={cn('min-w-0 break-words', field === COMPANY ? 'py-1' : 'text-xs leading-4')}>{name}</span>
+                  <span className={cn('min-w-0 break-words', field === COMPANY ? 'py-1' : 'text-xs leading-4')}>
+                    {/* An employee number is not broken at its dash. */}
+                    {code ? <>{valueName(field, one).label} <span className="inline-block max-w-full">({code})</span></> : name}
+                  </span>
                   <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={off !== null && !bad}
                     aria-label={t('remove', { name })} onClick={() => remove(one)}><span aria-hidden="true">×</span></button>
                 </span>

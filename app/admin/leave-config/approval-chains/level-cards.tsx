@@ -357,7 +357,7 @@ function SourceCard({
         <div className="min-w-0 flex-1 basis-40 py-0.5">
           <div className="flex flex-wrap items-center gap-x-2">
             <p className="text-sm font-semibold">{title}</p>
-            {older && <Badge variant="warning">{t('olderSource')}</Badge>}
+            {older && <Badge variant="warning" className="normal-case">{t('olderSource')}</Badge>}
           </div>
           {fixed && !open ? (
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
