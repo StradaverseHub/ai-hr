@@ -76,6 +76,7 @@ export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-acces
 export {exportGapList} from './onehr/gap-export-service';
 export {exportResultFile} from './onehr/result-files-service';
 export {readBgceoReport} from './onehr/bgceo-report-service';
+export {exportLeadershipPrinciples,readLeadershipPrinciples} from './onehr/leadership-principles-service';
 export {addWorkingDays,isWorkingDay} from './onehr/working-days';
 export type {WorkingDayBasis} from './onehr/working-days';
 export {workingDayCalendarTx} from './onehr/working-days-service';
