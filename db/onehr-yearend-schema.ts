@@ -112,6 +112,14 @@ export const onehrYeAssignment = pgTable('onehr_ye_assignment', {
   archived: integer('archived').notNull().default(0),
 });
 
+export const onehrYePbtAchievement = pgTable('onehr_ye_pbt_achievement', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  businessGroup: text('business_group').notNull(),
+  company: text('company').notNull(),
+  achievementPct: doublePrecision('achievement_pct').notNull(),
+});
+
 export const onehrYeBuceoSeat = pgTable('onehr_ye_buceo_seat', {
   tenantId: tenantId(),
   seq: integer('seq').generatedByDefaultAsIdentity(),

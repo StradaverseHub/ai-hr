@@ -17,6 +17,8 @@ import { hodPopulation, hodReviewSkip, seatWorldFrom } from './yearend-calibrati
 import {
   buceoSeats, buGroupOf, calibJoin, groupPeople, pmPopulation, populationOf, unitWhere, type UnitEnv,
 } from './yearend-calibration-unit-model';
+import { loadCalibTable } from './yearend-calib-table-service';
+import { lockGate } from './yearend-calib-lock-gate';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
 import type { DeptDeps } from './yearend-dept-review-service';
@@ -48,7 +50,7 @@ const TABLES = [
   'onehr_ye_app_setting', 'onehr_ye_buceo_seat', 'onehr_ye_calib_unit_join', 'onehr_ye_kpi_target',
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
   'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_session',
-  'onehr_ye_result_release', 'onehr_ye_talent_release',
+  'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_pbt_achievement',
 ] as const;
 
 async function readWorld(tx: Tx, tenantId: string) {
@@ -196,6 +198,28 @@ export function withTableDeps<T>(
       pool = populationOf(unitWhere(env, chosen.bg, units), inPopulation as never) as unknown as Row[];
     }
     const people = pool.sort(byName).map(asPerson);
+    // The curve follows one unit: the calibration group's picked unit, the joined units' picked unit, or this one.
+    const follows = pick.seat === 'cg' ? String(buGroupOf(env, chosen.gid)?.company ?? '')
+      : calibJoin(env, h.cycle.id, chosen.bg, chosen.company)?.curve_of ?? chosen.company;
+    const patRow = h.w.onehr_ye_pbt_achievement.find((r) =>
+      Number(r.cycle_id) === h.cycle.id && r.business_group === chosen.bg && r.company === follows);
+    const pat = patRow ? Number(patRow.achievement_pct) : null;
+    const settings: Parameters<typeof lockGate>[0]['store'] = {
+      read: (keys, prefix) => Promise.resolve(h.w.onehr_ye_app_setting
+        .map((r) => ({ key: String(r.key), value: (r.value ?? null) as string | null }))
+        .filter((r) => keys.includes(r.key) || r.key.startsWith(prefix))),
+      write: () => Promise.reject(new Error('Read only.')),
+      remove: () => Promise.reject(new Error('Read only.')),
+    };
+    const gate: TableDeps['curveRefusal'] = async (axis) => {
+      const units = new Set(people.filter((p) => axis === 'pot' || targets.has(p.id)).map((p) => p.company).filter(Boolean));
+      return lockGate({
+        tx, store: settings, cycleId: h.cycle.id, tier: 'buceo', scopeKey, subjectIds: people.map((p) => p.id),
+        rows: async (a) => (await loadCalibTable(tx, deps, a)).rows,
+        pat, groupUnits: pick.seat === 'cg' ? units.size : null, joinedUnits: memberKeys.length > 1 ? memberKeys : null,
+        businessGroup: chosen.bg, unitLabel: (company) => String(properName(company as never)),
+      })(axis);
+    };
     const deps = {
       tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
@@ -203,7 +227,7 @@ export function withTableDeps<T>(
         module: (k: 'pm' | 'calibration') => h.access.module(k),
         leaderRefusal: (a: 'bu.move' | 'cg.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
-      seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat: null,
+      seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat,
       // The database refuses a move closed above, so the BG reader is not repeated here.
       closedByBg: () => Promise.resolve(null),
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
@@ -214,7 +238,7 @@ export function withTableDeps<T>(
           Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),
       waitingOn: () => Promise.resolve([]),
       lockedOnTalentBox: false,
-      curveRefusal: wiring.curveRefusal ?? (() => Promise.resolve(NO_LOCK)),
+      curveRefusal: wiring.curveRefusal ?? gate,
       textRefusal: h.textRefusal,
     } as unknown as TableDeps;
     return fn(tx, deps, options.map(({ key, label, pick: p }) => ({ key, label, pick: p })));
