@@ -1,13 +1,13 @@
 /**
  * Grade H settings: read and save, one card at a time. The super admin alone (the table's row security is the second
  * door). Org-wide keys are the default; "<name>@<cycle id>" is one cycle's own value and beats it.
- * No Grade H appraisal or release records exist here yet, so a save re-works nothing (GO-LIVE.md).
+ * A change of cut-offs or points applies to results submitted after it: re-working stored bands is its own slice (GO-LIVE.md).
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import { onehrGradehPerson, onehrGradehSetting as S } from '../../../db/onehr-gradeh-schema';
-import { onehrCycle, reviewCycle } from '../../../db/schema';
+import { company, employment, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
@@ -16,14 +16,18 @@ import { GRADEH_DEFAULTS, gradehLpMax, gradehPerfCutsError, gradehPoints, gradeh
 import { gradehSwitchedOn } from './gradeh-people-service';
 import { policySchema } from './model';
 import { storedTextRefusal } from './source-screen';
+import { limitsChanges, limitsParse, ratioScopesFrom, ratioSettingsFor, scopeWords, TB_RATIO_KINDS, TB_RULES_MAX_ROWS } from './yearend-tbox-limits-model';
+import { clearTbRatioScope, setTbLimits, setTbMaster, setTbRatioScope, type TbSettingsStore } from './yearend-tbox-limits-service';
 
-export const GRADEH_SETTING_ACTIONS = ['module', 'cutoff', 'deemed_on', 'deemed', 'early', 'perf_cuts', 'perf_curve', 'pot', 'points'] as const;
+export const GRADEH_SETTING_ACTIONS = ['module', 'cutoff', 'deemed_on', 'deemed', 'early', 'perf_cuts', 'perf_curve', 'pot', 'points', 'ratio'] as const;
 export type GradehSettingAction = (typeof GRADEH_SETTING_ACTIONS)[number];
 type Fields = Readonly<Record<string, string>>;
 const NOT_OFFERED = 'Grade H Appraisal is not offered on the active cycle (it needs a Year-End cycle, on a server where it is switched on), so there is nothing to save yet.';
+/** What a change of cut-offs or points leaves alone until the re-work slice is built. */
+const KEPT = 'Results already submitted keep the bands they were submitted with.';
 const STALE = 'This record changed. Reload before saving.';
 /** The stored keys each card writes: what its stale-page check covers. */
-const CARD_NAMES: Record<Exclude<GradehSettingAction, 'module' | 'cutoff'>, readonly GradehSettingName[]> = {
+const CARD_NAMES: Record<Exclude<GradehSettingAction, 'module' | 'cutoff' | 'ratio'>, readonly GradehSettingName[]> = {
   deemed_on: ['gradeh_deemed_on'],
   deemed: ['gradeh_deemed_mode', 'gradeh_deemed_at', 'gradeh_deemed_days'],
   early: ['hod_fallback_at', 'bu_fallback_at'],
@@ -54,7 +58,81 @@ const readStore = async (tx: Tx) => new Map((await tx.select({ key: S.key, value
 const snapshot = (stored: ReadonlyMap<string, string>, names: readonly GradehSettingName[], cycleId: string) =>
   JSON.stringify(names.flatMap((n) => [stored.get(n) ?? null, stored.get(`${n}@${cycleId}`) ?? null]));
 
-export async function getGradehSettings(ctx: SessionContext) {
+// ---- the Talent Box ratio of the BU CEO's Grade H sign-off: All BG, a business group, or one unit of it
+const [RATIO_ON, RATIO_GROUP, RATIO_PREFIX] = TB_RATIO_KINDS.gradeh;
+const ratioRows = (stored: ReadonlyMap<string, string>) => [...stored].filter(([k]) => k === RATIO_ON || k === RATIO_GROUP || k.startsWith(RATIO_PREFIX))
+  .map(([key, value]) => ({ key, value })).sort((a, b) => (a.key < b.key ? -1 : 1));
+const ratioSeen = (stored: ReadonlyMap<string, string>) => JSON.stringify(ratioRows(stored).map((r) => [r.key, r.value]));
+
+/** Business groups and units with people on the cycle's Grade H list: the only scopes the ratio takes. */
+async function ratioFollow(tx: Tx, cycleId: string) {
+  const units = await tx.select({ id: company.id, parentId: company.parentCompanyId, name: company.legalName, people: sql<number>`count(*)::int` })
+    .from(onehrGradehPerson).innerJoin(employment, eq(employment.id, onehrGradehPerson.employmentId)).innerJoin(company, eq(company.id, employment.companyId))
+    .where(eq(onehrGradehPerson.cycleId, cycleId)).groupBy(company.id, company.parentCompanyId, company.legalName);
+  const names = new Map((await tx.select({ id: company.id, name: company.legalName }).from(company)).map((c) => [c.id, c.name]));
+  const groups = new Map<string, { bg: string; label: string; people: number; units: { key: string; label: string; people: number }[] }>();
+  for (const u of units) {
+    const bg = u.parentId ?? u.id;
+    const g = groups.get(bg) ?? { bg, label: names.get(bg) ?? u.name, people: 0, units: [] };
+    g.people += u.people;
+    g.units.push({ key: u.id, label: u.name, people: u.people });
+    groups.set(bg, g);
+  }
+  const list = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
+  for (const g of list) g.units.sort((a, b) => a.label.localeCompare(b.label));
+  return list;
+}
+
+/** One save of the ratio, through the Talent Box limits' own parser and writers. An answer with no `writes` changed nothing. */
+async function saveRatio(stored: ReadonlyMap<string, string>, follow: Awaited<ReturnType<typeof ratioFollow>>, f: Fields) {
+  const rules: (string | null)[][] = [];
+  for (let i = 0; i < TB_RULES_MAX_ROWS; i++) {
+    const [from, to, allow] = ['from', 'to', 'allow'].map((k) => (f[`rule_${k}_${i}`] ?? '').trim());
+    if (from || to || allow) rules.push([from, to || null, allow]);
+  }
+  const [vals, error] = limitsParse({ ...f, tb_rules: JSON.stringify(rules) }, follow, 'gradeh');
+  if (error !== null) throw new Error(error);
+  const { bg, unit } = vals, what = 'Grade H Talent Box limits';
+  const group = follow.find((g) => g.bg === bg);
+  const where = scopeWords(bg, unit, { bg: () => group?.label ?? null, company: (_bg, co) => group?.units.find((u) => u.key === co)?.label ?? null });
+  const writes = new Map<string, string | null>();
+  const store: TbSettingsStore = {
+    read: async (keys, prefix) => ratioRows(stored).filter((r) => keys.includes(r.key) || r.key.startsWith(prefix)),
+    write: async (entries) => { for (const e of entries) writes.set(e.key, e.value); },
+    remove: async (key) => { writes.set(key, null); },
+  };
+  const sc = ratioScopesFrom(ratioRows(stored), 'gradeh');
+  const own = unit ? sc.units[`${bg}|${unit}`] : sc.bgs[bg];
+  if (vals.op === 'master') {
+    const on = !!vals.on, word = on ? 'on' : 'off';
+    if (on === sc.master) return { message: `${what} are already ${word}.`, words: '', writes };
+    await setTbMaster(store, on, 'gradeh');
+    return { message: `${what} switched ${word}.`, words: `${what}: ${word} for the whole group (was ${sc.master ? 'on' : 'off'})`, writes };
+  }
+  if (vals.op === 'use_parent') {
+    if (!own) return { message: `${where} already follows ${unit ? 'its group' : 'All BG'}.`, words: '', writes };
+    await clearTbRatioScope(store, bg, unit, 'gradeh');
+    return {
+      message: `${where} now follows ${unit ? "its group's setting" : 'the All BG setting'}.`,
+      words: `${what}, ${where}: own setting removed, follows ${unit && bg in sc.bgs ? `the ${group?.label ?? bg} setting` : 'All BG'}`, writes,
+    };
+  }
+  const next = { on: !!vals.on, ticks: vals.ticks!, rules: vals.rules! };
+  const cur = ratioSettingsFor(sc, bg, unit, () => group?.label ?? bg);
+  const changes = limitsChanges({ on: bg ? cur.scope_on : sc.master, ticks: cur.ticks, rules: cur.rules }, next);
+  if (bg) {
+    if (own?.rules_set && !changes.length) return { message: `${where} is already set that way.`, words: '', writes };
+    await setTbRatioScope(store, bg, unit, next.on, next.ticks, next.rules, 'gradeh');
+  } else {
+    if (!changes.length && sc.stored && sc.group.rules_set) return { message: `${what} are already set that way.`, words: '', writes };
+    await setTbLimits(store, next.on, next.ticks, null, next.rules, 'gradeh');
+  }
+  const said = changes.length ? changes.join('; ') : bg ? `own setting saved, the same as ${cur.source_label}` : 'saved, the same as the standard setting';
+  return { message: `Saved: ${what}, ${where}.`, words: `${what}, ${where}: ${said}`, writes };
+}
+
+/** `scope` is the ratio card's: '' for All BG, a group's id, or `group|unit`. One not on the list falls back to All BG. */
+export async function getGradehSettings(ctx: SessionContext, scope = '') {
   return withPerformanceTenant(ctx, async (tx) => {
     await superOnly(tx, ctx);
     const cycle = await yearEnd(tx, false);
@@ -63,7 +141,16 @@ export async function getGradehSettings(ctx: SessionContext) {
     const get = <K extends GradehSettingName>(n: K, c: string | null = id) => gradehSetting(n, stored, c);
     const [people] = await tx.select({ n: sql<number>`count(*)::int` }).from(onehrGradehPerson).where(eq(onehrGradehPerson.cycleId, id));
     const points = gradehPoints(get('gradeh_points'));
+    const follow = await ratioFollow(tx, id), [askBg = '', askUnit = ''] = scope.split('|');
+    const group = follow.find((g) => g.bg === askBg), unit = group?.units.find((u) => u.key === askUnit);
+    const bg = group && (unit || !askUnit) ? group.bg : '';
+    const sc = ratioScopesFrom(ratioRows(stored), 'gradeh'), ratio = ratioSettingsFor(sc, bg, bg && unit?.key);
     return {
+      ratio: {
+        bg, unit: bg && unit ? unit.key : '', label: !bg ? 'All BG' : unit ? `${group!.label}, ${unit.label}` : group!.label, follow,
+        people: !bg ? people.n : (unit ?? group!).people, on: bg ? ratio.scope_on : sc.master, master: sc.master, ticks: ratio.ticks, rules: ratio.rules,
+        own: !!bg && (unit ? `${bg}|${unit.key}` in sc.units : bg in sc.bgs), parent: unit ? 'its group' : 'All BG', seen: ratioSeen(stored),
+      },
       cycle: { id, name: cycle.name, revision: cycle.revision, moduleOn: !!cycle.policy.modules.gradeh, confirmCutoff: cycle.policy.confirmCutoff ?? '' },
       people: people.n,
       values: Object.fromEntries((Object.keys(GRADEH_DEFAULTS) as GradehSettingName[]).map((n) => [n, get(n)])) as { [K in GradehSettingName]: (typeof GRADEH_DEFAULTS)[K] },
@@ -97,6 +184,8 @@ const realDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(D
 /** An MYT date and time as the stored UTC 'YYYY-MM-DD HH:MM:SS'; null when not both valid. */
 const mytToUtc = (date: string, time: string): string | null =>
   realDate(date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? new Date(`${date}T${time}:00+08:00`).toISOString().slice(0, 19).replace('T', ' ') : null;
+
+const mytDay = (at: string) => new Date(Date.parse(at) + 8 * 3_600_000).toISOString().slice(0, 10);
 
 /** One card's save: `seen` is what the page was drawn from. Returns the message to show. */
 export async function saveGradehSetting(ctx: SessionContext, action: GradehSettingAction, f: Fields): Promise<string> {
@@ -142,16 +231,21 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
       return message;
     }
 
-    const stored = await readStore(tx), names = CARD_NAMES[action];
-    if (f.seen !== snapshot(stored, names, id)) throw new Error(STALE);
+    const stored = await readStore(tx);
+    if (f.seen !== (action === 'ratio' ? ratioSeen(stored) : snapshot(stored, CARD_NAMES[action], id))) throw new Error(STALE);
     const get = <K extends GradehSettingName>(n: K, c: string | null = id) => gradehSetting(n, stored, c);
-    const writes = new Map<string, string | null>();
+    let writes = new Map<string, string | null>();
     const put = (key: string, value: unknown) => writes.set(key, typeof value === 'string' ? value : JSON.stringify(value));
-    let message: string, remark: string | undefined;
+    let message: string, remark: string | undefined, words: string | undefined;
 
-    if (action === 'deemed_on') {
+    if (action === 'ratio') {
+      const saved = await saveRatio(stored, await ratioFollow(tx, id), f);
+      if (!saved.writes.size) return saved.message;
+      remark = remarkOf(f.remark);
+      ({ message, words, writes } = saved);
+    } else if (action === 'deemed_on') {
       if (f.on !== '1' && f.on !== '0') throw new Error('Pick On or Off.');
-      if (Number(f.on) === get('gradeh_deemed_on')) throw new Error(`It is already ${f.on === '1' ? 'on' : 'off'}.`);
+      if (Number(f.on) === get('gradeh_deemed_on')) return `It is already ${f.on === '1' ? 'on' : 'off'}.`;
       put('gradeh_deemed_on', Number(f.on));
       message = f.on === '1' ? 'Saved: a result not acknowledged by the deadline is treated as acknowledged.'
         : "Saved: there is no deadline. A result waits until the person acknowledges, or their line manager records it in person. Nobody has been deemed yet.";
@@ -170,14 +264,19 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
       } else throw new Error('Pick a fixed date and time, or a number of days.');
     } else if (action === 'early') {
       const said: string[] = [];
-      for (const [part, key, label] of [['hod', 'hod_fallback_at', 'HOD'], ['bu', 'bu_fallback_at', 'BU CEO']] as const) {
+      for (const [part, key, label, cells] of [['hod', 'hod_fallback_at', 'HOD', ['gradeh_hod_pot', 'gradeh_hod_perf']], ['bu', 'bu_fallback_at', 'BU CEO', ['gradeh_buceo']]] as const) {
         const date = (f[`${part}_date`] ?? '').trim(), time = (f[`${part}_time`] ?? '').trim();
         if (!date && !time) { put(key, ''); said.push(`${label}: none (the calendar alone)`); continue; }
         const at = mytToUtc(date, time || '00:00');
         if (!at) throw new Error(`Pick the date and the time of the ${label} fallback, or clear both for none.`);
         put(key, at);
-        // ai-hr's calendar has no Grade H parts yet.
-        said.push(`${label}: ${date} ${time || '00:00'} MYT. The ${label} part has no dates on the calendar yet, so its fallback was not checked against them.`);
+        const dates = cells.map((c) => cycle.policy.windows[c]);
+        const opens = dates.flatMap((w) => (w?.opensAt ? [mytDay(w.opensAt)] : [])).sort(), closes = dates.flatMap((w) => (w?.closesAt ? [mytDay(w.closesAt)] : [])).sort();
+        const first = opens[0], last = closes.at(-1);
+        if (first && last) {
+          if (date < first || date > last) throw new Error(`The ${label} fallback must be inside the part's dates, ${first} to ${last}.`);
+          said.push(`${label}: ${date} ${time || '00:00'} MYT.`);
+        } else said.push(`${label}: ${date} ${time || '00:00'} MYT. The ${label} part has no dates on the calendar yet, so its fallback was not checked against them.`);
       }
       message = `Saved. ${said.join(' ')}`;
     } else if (action === 'perf_cuts') {
@@ -186,7 +285,7 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
       if (error) throw new Error(error);
       remark = remarkOf(f.remark);
       put('gradeh_perf_cuts', cuts);
-      message = 'Saved. 0 performance bands re-worked for 0 people; any band moved by a calibrator or by you was left as it is.';
+      message = `Saved. ${KEPT}`;
     } else if (action === 'perf_curve') {
       const mode = f.crv;
       if (mode !== 'normal' && mode !== 'pat' && mode !== 'custom') throw new Error("Pick Normal, each unit's PAT Ref, or Custom.");
@@ -206,7 +305,7 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
       const shares = curve([num(f.pc_low, 'The Low share'), num(f.pc_mid, 'The Mid share'), num(f.pc_high, 'The High share')]);
       remark = remarkOf(f.remark);
       put('gradeh_pot_cuts', cuts); put('gradeh_pot_curve', shares);
-      message = 'Saved. 0 potential bands re-worked for 0 people; any band moved by a calibrator or by you was left as it is.';
+      message = `Saved. ${KEPT}`;
     } else {
       const next = ['dc', 'dn', 'vc', 'vn'].map((k) => {
         const v = (f[k] ?? '').trim().replace(/,/g, '.');
@@ -257,11 +356,11 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
           check(after, cycle.name);
           put(`gradeh_pot_cuts@${id}`, after);
         }
-        message = `Saved. ${cycle.name} is re-worked on ${next.join(' · ')} now: 0 potential scores and 0 bands; any band moved by a calibrator or by you was left as it is. The cut-offs move to ${range(after)}.`;
+        message = `Saved. ${cycle.name} uses ${next.join(' · ')} now. ${KEPT} The cut-offs move to ${range(after)}.`;
       }
     }
 
-    await audit(Object.fromEntries([...writes.keys()].map((k) => [k, stored.get(k) ?? null])), Object.fromEntries(writes), remark);
+    await audit(Object.fromEntries([...writes.keys()].map((k) => [k, stored.get(k) ?? null])), words ? { ...Object.fromEntries(writes), words } : Object.fromEntries(writes), remark);
     for (const [key, value] of writes) {
       if (value === null) await tx.delete(S).where(eq(S.key, key));
       else await tx.insert(S).values({ tenantId: ctx.tenantId, key, value, updatedBy: userId })

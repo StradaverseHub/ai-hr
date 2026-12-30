@@ -1,10 +1,11 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from '@/components/intent-link';
-import { ErrorBanner, inputCls } from '@/components/ui';
+import { Button, Card, ErrorBanner, inputCls } from '@/components/ui';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { GRADEH_DEFAULTS, type GradehSettingName } from '@/packs/performance/onehr/gradeh-model';
 import { getGradehSettings } from '@/packs/performance/onehr/gradeh-settings-service';
+import { TB_RATIO_STATUSES, TB_RULES_MAX_ROWS } from '@/packs/performance/onehr/yearend-tbox-limits-model';
 import { PerformanceAdminShell } from '../../onehr/admin-shell';
 import { SettingCard } from './setting-card';
 
@@ -20,11 +21,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** Grade H settings: the running year-end cycle's switch, cut-off, dates, bands and points. Super admin only. */
-export default async function GradehSettingsPage({ params }: { params: Promise<{ cycleId: string }> }) {
-  const s = await requireOnehrAdminAccess(), { cycleId } = await params;
+export default async function GradehSettingsPage({ params, searchParams }: {
+  params: Promise<{ cycleId: string }>; searchParams: Promise<{ scope?: string | string[] }>;
+}) {
+  const s = await requireOnehrAdminAccess(), { cycleId } = await params, { scope } = await searchParams;
   let v: Awaited<ReturnType<typeof getGradehSettings>> | null = null, refused = '';
   try {
-    v = await getGradehSettings(s);
+    v = await getGradehSettings(s, typeof scope === 'string' ? scope : '');
   } catch (error) {
     if (error instanceof Error && error.message === 'Not found.') notFound();
     refused = publicErrorMessage(error);
@@ -39,7 +42,8 @@ export default async function GradehSettingsPage({ params }: { params: Promise<{
 }
 
 function Settings({ v }: { v: Extract<Awaited<ReturnType<typeof getGradehSettings>>, { people: number }> }) {
-  const { cycle, values, set, seen, points } = v;
+  const { cycle, values, set, seen, points, ratio } = v;
+  const rows = Math.min(ratio.rules.length + 2, TB_RULES_MAX_ROWS);
   const touches = `${cycle.name}: ${v.people} ${v.people === 1 ? 'person is' : 'people are'} on the Grade H list.`;
   const stored = (n: GradehSettingName) => set.includes(n);
   /** A number with no stored value is left blank, the default shown as a placeholder only. */
@@ -130,6 +134,52 @@ function Settings({ v }: { v: Extract<Awaited<ReturnType<typeof getGradehSetting
           <p className="w-full text-sm text-muted-foreground">Highest potential score: {points.max}.</p>
         </>
       ))}
+      <Card className="p-5">
+        <form method="get" className="flex flex-wrap items-end justify-between gap-3">
+          <Field label="Talent Box ratio for">
+            <select key={`${ratio.bg}|${ratio.unit}`} name="scope" className={inputCls} defaultValue={ratio.unit ? `${ratio.bg}|${ratio.unit}` : ratio.bg}>
+              <option value="">All BG ({v.people})</option>
+              {ratio.follow.map((g) => (
+                <optgroup key={g.bg} label={g.label}>
+                  <option value={g.bg}>{g.label} ({g.people})</option>
+                  {g.units.map((u) => <option key={u.key} value={`${g.bg}|${u.key}`}>{g.label}, {u.label} ({u.people})</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          <Button type="submit" size="sm" variant="outline">Show</Button>
+        </form>
+      </Card>
+      <SettingCard key={`${ratio.bg}|${ratio.unit}`} action="ratio" title={`Talent Box ratio, ${ratio.label}`} seen={ratio.seen}
+        confirm={`${cycle.name}, ${ratio.label}: ${ratio.people} ${ratio.people === 1 ? 'person' : 'people'} on the Grade H list.`}>
+        <input type="hidden" name="scope_bg" value={ratio.bg} />
+        <input type="hidden" name="scope_unit" value={ratio.unit} />
+        {ratio.bg && (
+          <Field label="Setting">
+            <select name="tb_op" className={inputCls} defaultValue={ratio.own ? 'save' : 'use_parent'}>
+              <option value="use_parent">Follow {ratio.parent}</option><option value="save">Its own, as below</option>
+            </select>
+          </Field>
+        )}
+        <Field label="Ratio">
+          <select name="tb_ratio_on" className={inputCls} defaultValue={ratio.on ? '1' : '0'}><option value="1">Check it</option><option value="0">No limit</option></select>
+        </Field>
+        {TB_RATIO_STATUSES.map(([k, word]) => (
+          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`tb_tick_${k}`} value="1" defaultChecked={ratio.ticks[k]} />{word}</label>
+        ))}
+        {Array.from({ length: rows }, (_, i) => {
+          const rule = ratio.rules[i];
+          return (
+            <div key={i} className="flex w-full flex-wrap gap-3">
+              <Field label="People from"><input name={`rule_from_${i}`} inputMode="numeric" className={`${inputCls} w-24`} defaultValue={rule?.[0] ?? ''} /></Field>
+              <Field label="To"><input name={`rule_to_${i}`} inputMode="numeric" className={`${inputCls} w-24`} defaultValue={rule?.[1] ?? ''} placeholder="and above" /></Field>
+              <Field label="Allowance"><input name={`rule_allow_${i}`} inputMode="numeric" className={`${inputCls} w-24`} defaultValue={rule?.[2] ?? ''} /></Field>
+            </div>
+          );
+        })}
+        {remark}
+        {ratio.bg && !ratio.master && <p className="w-full text-sm text-muted-foreground">The ratio is switched off for All BG, so nothing is checked here.</p>}
+      </SettingCard>
     </div>
   );
 }
