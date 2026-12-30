@@ -151,3 +151,38 @@ export const onehrGradehHodSignoff = pgTable('onehr_gradeh_hod_signoff', {
   people: integer('people').notNull(),
   signedAt: at('signed_at').notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.signedBy, t.stage] })]);
+
+/** Every band the BU CEO gave; the latest per person and part counts. Written only through app.onehr_gradeh_bu_move. */
+export const onehrGradehBuMove = pgTable('onehr_gradeh_bu_move', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  employmentId: uuid('employment_id').notNull(),
+  axis: text('axis').notNull(),
+  fromBand: text('from_band').notNull(),
+  band: text('band').notNull(),
+  remark: text('remark'),
+  movedBy: uuid('moved_by').notNull(),
+  movedAt: at('moved_at').notNull().defaultNow(),
+});
+
+/** One row per unit signed off. */
+export const onehrGradehBuSignoff = pgTable('onehr_gradeh_bu_signoff', {
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  companyId: uuid('company_id').notNull(),
+  people: integer('people').notNull(),
+  signedBy: uuid('signed_by').notNull(),
+  signedAt: at('signed_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId] })]);
+
+/** The band each person was signed off at. */
+export const onehrGradehBuBand = pgTable('onehr_gradeh_bu_band', {
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  companyId: uuid('company_id').notNull(),
+  employmentId: uuid('employment_id').notNull(),
+  axis: text('axis').notNull(),
+  band: text('band').notNull(),
+  signedBy: uuid('signed_by').notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.companyId, t.employmentId, t.axis] })]);
