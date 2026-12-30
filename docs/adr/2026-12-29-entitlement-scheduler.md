@@ -131,7 +131,9 @@ how they are today.
 before somebody's last day is up to one month's share low, as it is with the monthly run today.
 
 `test/dea9ee30-daily-accrual-balance-scale.test.ts` holds the balance reads to the budget with monthly rows and the parts added for
-applications.
+applications: three years for 3,000 employees, with a row for each month end and, in every second month, a second row for an
+application. Analytics, leave balances of everybody, then takes 296 ms (193 ms with month ends only), and Leave Management of one employee
+stays at the same statements. An application whose balance covers it takes 21 ms and 21 statements, one that needs the days 45 ms and 38.
 
 **Found on the way, not part of this item:** an approval looks up ledger rows by leave application without an index. With 3.3 million rows
 it takes 202 ms, and 91 ms with one.
