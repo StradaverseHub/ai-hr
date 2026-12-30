@@ -1,6 +1,6 @@
 /** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations 15600-15699). Kept out of db/schema.ts, as
  * db/onehr-core-schema.ts is. The migrations own the keys, checks, defaults, row security and grants. */
-import { date, boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, date, boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   tenantId: uuid('tenant_id').notNull(),
@@ -117,3 +117,37 @@ export const onehrGradehAckSelf = pgTable('onehr_gradeh_ack_self', {
   acknowledgedAt: at('acknowledged_at').notNull().defaultNow(),
   acknowledgedBy: uuid('acknowledged_by').notNull(),
 });
+
+/** The head of department's own review. Written by app.onehr_gradeh_hod_move, _agree and _sign only. */
+export const onehrGradehHodMove = pgTable('onehr_gradeh_hod_move', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  employmentId: uuid('employment_id').notNull(),
+  axis: text('axis').notNull(),
+  fromBand: text('from_band'),
+  band: text('band').notNull(),
+  remark: text('remark').notNull(),
+  movedBy: uuid('moved_by').notNull(),
+  movedAt: at('moved_at').notNull().defaultNow(),
+});
+
+export const onehrGradehHodAgree = pgTable('onehr_gradeh_hod_agree', {
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  employmentId: uuid('employment_id').notNull(),
+  axis: text('axis').notNull(),
+  lmBand: text('lm_band'),
+  band: text('band').notNull(),
+  agreedBy: uuid('agreed_by').notNull(),
+  agreedAt: at('agreed_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.employmentId, t.axis, t.agreedBy] })]);
+
+export const onehrGradehHodSignoff = pgTable('onehr_gradeh_hod_signoff', {
+  tenantId: uuid('tenant_id').notNull(),
+  cycleId: uuid('cycle_id').notNull(),
+  signedBy: uuid('signed_by').notNull(),
+  stage: text('stage').notNull(),
+  people: integer('people').notNull(),
+  signedAt: at('signed_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.cycleId, t.signedBy, t.stage] })]);
