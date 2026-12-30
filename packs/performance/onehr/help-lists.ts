@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
-import { onehrReview, reviewCycle } from '../../../db/schema';
+import { onehrCycle, onehrReview, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { loadAccess } from './access-store';
+import type { CoreRole } from './core-permissions';
+import { policySchema } from './model';
 import { getOnehrReview } from './service';
 import { helpItems, type HelpFacts, type HelpItem } from './midyear-help-model';
 import source from './midyear-help-source.json';
@@ -34,9 +36,16 @@ export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
     return { access: await loadAccess(tx, ctx), reviewId: row?.reviewId ?? null };
   });
   const review = reviewId ? await getOnehrReview(ctx, reviewId) : null;
-  if (!review) return [];
-  const { modules, kind } = review.policy;
-
+  // No review of their own (a leader's seat, or neither): the parts come from the cycle that is running.
+  const policy = review?.policy ?? await withPerformanceTenant(ctx, async (tx) => {
+    const [row] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle)
+      .innerJoin(reviewCycle, eq(reviewCycle.id, onehrCycle.cycleId))
+      .where(inArray(reviewCycle.status, ['open', 'calibration']))
+      .orderBy(desc(reviewCycle.periodEnd), asc(reviewCycle.id)).limit(1);
+    return row ? policySchema.parse(row.policy) : null;
+  });
+  if (!policy) return [];
+  const { modules, kind } = policy;
   const manages = access.link.reports().length > 0;
   const pm = modules.pm && access.module('pm');
   const tm = modules.tm && (access.module('tm_rated') || access.module('tm_rate'));
@@ -56,15 +65,29 @@ export async function loadHelpLists(ctx: SessionContext): Promise<HelpList[]> {
     team_360: tm,
     team_change_comp: competency,
   };
+  const roles = access.link.roles;
+  // Production: a BG CEO's own side holds the 360 only.
+  const bgCeo = roles.includes('bg_ceo');
+  // Leaders' views, by seat, whether or not they are assessed themselves.
+  // KPI setting has none; before the year end only the HOD has one.
+  const yearEnd = kind === 'year_end';
+  const seat = (...held: CoreRole[]) => held.some((role) => roles.includes(role));
+  const unit = yearEnd && seat('bu_ceo', 'calibrator');
   const shown: [string, boolean][] = [
-    ['mine_kpi', pm],
+    ['mine_kpi', pm && !bgCeo],
     ['mine_tm', tm || competency],
-    ['mine_idp', idp],
+    ['mine_idp', idp && !bgCeo],
     ['team_kpi', manages && pm],
     ['team_tm', manages && (tm || competency)],
     ['team_idp', manages && idp],
     ['team_s27_kpi', manages && setting],
     ['team_s27_plan', manages && setting && idp],
+    ['dept_perf', seat('hod') && modules.pm],
+    ['dept_pot', seat('hod') && modules.tm],
+    ['bu_perf', unit && modules.pm],
+    ['bu_pot', unit && modules.tm],
+    ['bg', yearEnd && bgCeo && (modules.pm || modules.tm)],
+    ['group', yearEnd && seat('group_chief') && (modules.pm || modules.tm)],
   ];
   const facts = { readyOn: false } as HelpFacts;
   return shown.flatMap(([name, on]) => {
