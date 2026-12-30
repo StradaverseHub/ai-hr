@@ -12320,6 +12320,11 @@ export const onehrIdp27CheckinItem = pgTable('performance_onehr_idp27_checkin_it
   tenantId:tenantId(),checkinId:uuid('checkin_id').notNull(),itemId:uuid('item_id').notNull(),
   status:text('status'),remark:text('remark').notNull().default(''),measure:text('measure').notNull().default(''),
 },t=>[primaryKey({columns:[t.tenantId,t.checkinId,t.itemId]})]);
+export const onehrIdp27Feedback = pgTable('performance_onehr_idp27_feedback', {
+  tenantId:tenantId(),checkinId:uuid('checkin_id').notNull(),authorUserId:uuid('author_user_id').notNull().references(()=>appUser.id),
+  body:text('body').notNull().default(''),status:text('status').notNull().default('draft'),revision:integer('revision').notNull().default(1),
+  updatedAt:timestamp('updated_at',{withTimezone:true}).notNull().defaultNow(),submittedAt:timestamp('submitted_at',{withTimezone:true}),
+},t=>[primaryKey({columns:[t.tenantId,t.checkinId,t.authorUserId]})]);
 export const onehrEvidence = pgTable('performance_onehr_evidence', {
   id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id),reviewId:uuid('review_id').notNull().references(()=>performanceReview.id),
   authorUserId:uuid('author_user_id').notNull().references(()=>appUser.id),kind:text('kind').notNull(),body:text('body').notNull(),occurredOn:date('occurred_on').notNull(),

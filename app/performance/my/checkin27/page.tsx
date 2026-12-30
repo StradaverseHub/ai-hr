@@ -57,6 +57,12 @@ export default async function Checkin27Page({ searchParams }: { searchParams: Pr
                   </li>
                 ))}
               </ul>
+              {c.feedback && (
+                <div className="flex flex-col gap-1 border-t border-border pt-2">
+                  <span className="text-muted-foreground">Feedback from your line manager · {c.feedback.on}</span>
+                  <p className="whitespace-pre-wrap break-words">{c.feedback.body}</p>
+                </div>
+              )}
             </div>
           </Card>
         ))}

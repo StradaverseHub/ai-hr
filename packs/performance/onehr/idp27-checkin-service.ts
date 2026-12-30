@@ -1,8 +1,8 @@
 // The person's quarterly check-in on their own 70-20-10. A submitted one is read only and keeps the items as they stood.
-import { and, asc, desc, eq, isNotNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
 import {
-  onehrIdp27Checkin, onehrIdp27CheckinItem, onehrIdp27Item, onehrIdp27Plan,
+  onehrIdp27Checkin, onehrIdp27CheckinItem, onehrIdp27Feedback, onehrIdp27Item, onehrIdp27Plan,
 } from '../../../db/schema';
 import { actorOf, appendEvent } from '../../../db/events';
 import { withPerformanceTenant } from '../../../core/module-gate';
@@ -86,6 +86,10 @@ export async function readMyIdp27Checkin(session: SessionContext) {
     if (!plan) return null;
     const all = await checkins(tx, plan);
     const quarters = await windows(tx, plan);
+    const ids = all.filter((c) => c.status === 'submitted').map((c) => c.id);
+    const notes = new Map((ids.length ? await tx.select().from(onehrIdp27Feedback)
+      .where(and(eq(onehrIdp27Feedback.status, 'submitted'), inArray(onehrIdp27Feedback.checkinId, ids))) : [])
+      .map((n) => [n.checkinId, { body: n.body, on: dayFull(todayInKualaLumpur(n.submittedAt!)) }]));
     const open = quarters.find((w) => w.state === 'open');
     let now = null;
     if (open) {
@@ -104,7 +108,7 @@ export async function readMyIdp27Checkin(session: SessionContext) {
       setOn: dayFull(todayInKualaLumpur(plan.savedAt!)), windows: quarters, now,
       // Submitted quarters read from their own copy of the items, never from the plan as it is today.
       cards: all.filter((c) => c.status === 'submitted').map((c) => ({
-        q: c.quarter, submittedOn: dayFull(todayInKualaLumpur(c.submittedAt!)),
+        q: c.quarter, submittedOn: dayFull(todayInKualaLumpur(c.submittedAt!)), feedback: notes.get(c.id) ?? null,
         items: (c.planSnapshot as CheckinItem[]).map((it) => ({ item: it, answer: c.answers.get(it.id) })),
       })),
     };

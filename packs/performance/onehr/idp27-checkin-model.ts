@@ -158,3 +158,33 @@ export function cleanCheckin(payload: unknown, asked: readonly CheckinItem[], su
   }
   return out;
 }
+
+// ---- the line manager's feedback --------------------------------------------------------------------------------------
+export const FEEDBACK_DAYS = 14;
+export const LM_ONLY = 'Only their line manager can see this.';
+export const NO_THEIR_PLAN = "There's no development plan to check in on.";
+export const FEEDBACK_SHUT = "Their check-in can't be taken right now.";
+export const FEEDBACK_CLOSED = `Feedback closes ${FEEDBACK_DAYS} days after the check-in.`;
+export const FEEDBACK_IN = "Your feedback is in. It can't be changed.";
+export const FEEDBACK_HELD = 'Feedback on this check-in is already in.';
+export const STALE_FEEDBACK = 'Your feedback changed since you opened it. Refresh and try again.';
+export const FEEDBACK_EMPTY = 'Write your feedback before you submit it.';
+export const notInYet = (q: number) => `Their Q${q} check-in isn't in yet.`;
+
+/** The last Malaysian day feedback may be written: the day of the submit plus the feedback days. */
+export function feedbackUntil(submittedOn: string): string {
+  const d = new Date(`${submittedOn}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + FEEDBACK_DAYS);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The words as they will be stored. Over the limit is refused, never trimmed; only a draft may be blank. */
+export function cleanFeedback(text: unknown, submit: boolean): string {
+  const t = (typeof text === 'string' ? text : '').trim();
+  if ([...t].length > CHECKIN_CAPS.chars || wordCount(t) > CHECKIN_CAPS.words) {
+    refuse(`Your feedback is ${wordCount(t)} words; it holds ${CHECKIN_CAPS.words} at most.`);
+  }
+  if (t && storedTextRefusal(t, 'manager')) refuse('Your feedback has words OneHR can\'t store. Reword it.');
+  if (submit && !t) refuse(FEEDBACK_EMPTY);
+  return t;
+}
