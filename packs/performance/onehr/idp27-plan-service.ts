@@ -11,6 +11,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAccess } from './access-store';
 import { isSelf, loadCycle } from './review-access';
 import { assertWindow } from './model';
+import { chairModerateOff, kpiSettingFinal } from './idp27-plan-gates';
 import {
   ALREADY_FINAL, CAPS, PLAN_NOT_YOURS, POINT_KIND, PlanRefused, STALE_PLAN, cleanPlan, mayReadPlan, planMissing, planWriteRefusal,
   type Choice20, type Choice70, type Kind, type Part, type PlanActor, type PlanBody, type PlanItem,
@@ -21,6 +22,10 @@ const NOT_PARTICIPATING = 'This employee is not participating in the cycle.';
 const IDP_OFF = 'The development plan is off for this round.';
 const NOT_TIERED = 'A 70-20-10 is for a Star or Super Star.';
 const LEFT = 'This employee has left.';
+const SETTING_FINAL = 'Their 2027 KPI setting is already final.';
+const SETTING_UNREAD = "The 2027 KPI setting can't be checked right now.";
+const CHAIR_OFF = 'The Executive Chairman is not moderating this team.';
+const CHAIR_UNREAD = "The Executive Chairman's Moderate setting can't be checked right now.";
 
 type Cycle = Awaited<ReturnType<typeof loadCycle>>;
 
@@ -68,6 +73,10 @@ async function shutReason(tx: Tx, employmentId: string, cycle: Cycle): Promise<s
   if (!await participates(tx, cycle.native.id, employmentId)) return NOT_PARTICIPATING;
   if (!await tiered(tx, employmentId, cycle)) return NOT_TIERED;
   try { assertWindow(cycle.policy, 'pm_setting_approve'); } catch (e) { return (e as Error).message; }
+  const settingFinal = await kpiSettingFinal(tx, employmentId, planYear(cycle));
+  if (settingFinal !== false) return settingFinal ? SETTING_FINAL : SETTING_UNREAD;
+  const chairOff = await chairModerateOff(tx, employmentId);
+  if (chairOff !== false) return chairOff ? CHAIR_OFF : CHAIR_UNREAD;
   return null;
 }
 
