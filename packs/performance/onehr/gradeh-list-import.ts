@@ -167,7 +167,7 @@ registerImport<Data>({
     const added = data.entries.filter((e) => !e.was);
     const writes: PlannedWrite[] = [...added, ...changed].map((e) => ({
       target: 'onehr_gradeh_person', id: e.employmentId, before: e.was ? { ...e.was } : null,
-      after: { eid: e.eid, cycleId: data.cycle.cycleId, cycle: data.cycle.name, ...ending(e, decisions) },
+      after: { eid: e.eid, cycleId: data.cycle.cycleId, ...ending(e, decisions) },
     }));
     const LABEL = { route: 'Route', appr: 'Appraiser', hod: 'HOD' } as const;
     const decide = ASKS.map(([k]) => {
@@ -194,11 +194,10 @@ registerImport<Data>({
   final({ tiles, sections, writes }) {
     const shown = sections[0]!;
     const added = writes.filter((w) => !w.before).length;
-    const cycle = (writes[0]?.after as { cycle?: string } | undefined)?.cycle ?? 'this cycle';
     return {
       lede: writes.length ? 'These changes go on the Grade H list.' : 'The file changes nothing.',
       tiles, head: shown.head, rows: shown.rows,
-      confirm: `Add ${added} and change ${writes.length - added} on the ${cycle} Grade H list?`,
+      confirm: `Add ${added} and change ${writes.length - added} on ${shown.title.replace(/^The /, 'the ')}?`,
     };
   },
 
