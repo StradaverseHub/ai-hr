@@ -10158,6 +10158,13 @@
       "when": 1795495018344,
       "tag": "18344_onehr_competency_until_release",
       "breakpoints": true
+    },
+    {
+      "idx": 21411,
+      "version": "7",
+      "when": 1795495018345,
+      "tag": "18345_onehr_redo_email_own_part",
+      "breakpoints": true
     }
   ]
 }
