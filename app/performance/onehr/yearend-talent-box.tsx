@@ -16,7 +16,8 @@ export interface TalentBoxProps {
   confirm: (box: TalentBoxConfirm) => Promise<boolean>;
   /** Resolves to the words to show; the host passes the new `box` back. */
   onMove: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
-  onLock: () => Promise<string>;
+  /** Left out where this box has no lock. */
+  onLock?: () => Promise<string>;
 }
 
 /** Each column's bands; the first names the column's category. */
@@ -76,7 +77,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const [open, setOpen] = useState<number | null>(null);
   const [words, setWords] = useState<string | null>(null);
   const lock = async () => {
-    if (!(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
+    if (!onLock || !(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
     setLocking(true);
     setWords(await onLock());
     setLocking(false);
@@ -176,7 +177,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(!movedOnly)}>Show moved {movedCount}</button>
         </div>
       ) : null}
-      {box.locked ? null : (
+      {box.locked || !onLock ? null : (
         <div className="mt-3 flex justify-end">
           <button type="button" className="primary" disabled={locking || box.closedReason !== null} onClick={() => void lock()}>Lock</button>
         </div>
