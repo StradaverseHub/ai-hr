@@ -5,8 +5,9 @@
  *  · At 1440, 1280 and 375 wide nothing is cut off in any of the six languages: the page and the list do not slide sideways, and
  *    View Details stands inside the list's card without scrolling. It stays there when a word needs more room than there is.
  *  · A superior above the first level is named by level, also one who works in another company.
- *  · The filter HOLDS STILL while a company is chosen, while the approvers' names arrive and while another total is opened.
- *  · A total, an approver, the pages and the panel each work, and the panel gives the focus back to its row.
+ *  · The totals and the Filters button HOLD STILL while another total is opened.
+ *  · A total, the pages and the panel each work, and the panel gives the focus back to its row. The filters are board 46df174c's:
+ *    test/leave-application-status-filters-46df174c-rendered.test.ts.
  *  · Nothing HR does on it sends anything but a read.
  *  · All six languages fit, with no missing words.
  *  · An employee, a manager and a payroll partner do not get the page or the approvers' names.
@@ -38,14 +39,13 @@ const PATH = '/leave/application-status';
 const SIZES = { wide: { width: 1440, height: 900 }, desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } } as const;
 const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60_000 });
 
-/** Where each field, button and total of the page stands, from the top of what scrolls. */
+/** Where each total and the Filters button stand, from the top of what scrolls. */
 const places = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, scrolled = main.scrollTop + window.scrollY;
   const out: Record<string, string> = {};
-  document.querySelectorAll<HTMLElement>('[data-testid^="application-status-total-"], [data-testid="application-status-filter"] :is(input:not([type="hidden"]), select, button, a)').forEach((el, i) => {
-    if (el.closest('[role="listbox"]')?.parentElement?.contains(el) || el.getAttribute('role') === 'combobox') return;
+  document.querySelectorAll<HTMLElement>('[data-testid^="application-status-total-"], [data-testid="application-status-filters"]').forEach((el) => {
     const r = el.getBoundingClientRect();
-    out[el.dataset.testid ?? el.getAttribute('name') ?? el.getAttribute('aria-label') ?? el.textContent ?? String(i)] = [r.x, r.y + scrolled, r.width, r.height].map(Math.round).join(' ');
+    out[el.dataset.testid!] = [r.x, r.y + scrolled, r.width, r.height].map(Math.round).join(' ');
   });
   return out;
 });
@@ -131,7 +131,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   };
   const open = async (page: Page, query = '') => {
     expect((await page.goto(origin + PATH + query, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('application-status-filter').waitFor();
+    await page.getByTestId('application-status-totals').waitFor();
     await page.waitForLoadState('networkidle');
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|leaveApplicationStatus\.|\[\[/);
   };
@@ -146,55 +146,38 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     checks[`${size} cut off`] = await cutOff(page);
     save();
     expect(checks[`${size} cut off`], size).toEqual(NOTHING);
-    for (const [card, n] of [['waiting', 30], ['not_started', 28], ['in_progress', 1], ['cancellation', 1]] as const) expect(await total(page, card).innerText(), card).toMatch(new RegExp(`^${n}\\s`));
+    for (const [card, n] of [['pending', 29], ['approved', 1], ['rejected', 0], ['cancelled', 0]] as const) expect(await total(page, card).innerText(), card).toMatch(new RegExp(`^${n}\\s`));
     expect(await page.getByTestId('application-status-view').count()).toBe(25);
-    expect(await page.getByTestId('application-status-range').innerText()).toBe('1 to 25 of 30, oldest application first');
-
-    // A company, the approvers' names, one of them: the fields keep their places.
-    const before = await places(page);
-    expect(Object.keys(before).length).toBeGreaterThan(13);
-    const form = page.getByTestId('application-status-filter');
-    // The open list's own choices: the preview's header has a list of every login.
-    const choices = form.getByRole('listbox').getByRole('option');
-    await form.getByRole('button', { name: 'Company', exact: true }).click();
-    await choices.filter({ hasText: 'Contoh Retail Sdn Bhd' }).click();
-    await form.getByRole('button', { name: 'Current approver', exact: true }).click();
-    await choices.filter({ hasText: 'Jason Contoh' }).waitFor();
-    await shot(page, `${size}-2-approvers`);
-    const offered = await choices.allInnerTexts();
-    expect(offered.map((o) => o.split('\n')[0])).toEqual(expect.arrayContaining(['HR', 'Payroll', 'Daniel Lim', 'Farah Contoh', 'Jason Contoh', 'Marcus Manager', 'Tengku Third']));
-    await choices.filter({ hasText: 'Jason Contoh' }).click();
-    checks[`${size} moved while choosing`] = Object.entries(await places(page)).filter(([k, v]) => before[k] !== v);
-    save();
-    expect(checks[`${size} moved while choosing`], `${size}: nothing moves while the filter is filled in`).toEqual([]);
-    await form.getByRole('button', { name: 'Apply', exact: true }).click();
-    await soon(() => at(page)).toEqual({ company: f.b.companyId, approver: jason.employmentId });
-    await soon(() => page.getByTestId('application-status-view').count()).toBe(1);
-    expect(await page.locator('main').innerText()).toContain('Farah Contoh or Jason Contoh');
-    await page.getByRole('link', { name: 'Clear', exact: true }).click();
-    await soon(() => at(page)).toEqual({});
-    await soon(() => page.getByTestId('application-status-view').count()).toBe(25);
-    await page.waitForLoadState('networkidle');
+    expect(await page.getByTestId('application-status-range').innerText()).toBe('1 to 25 of 29, oldest first');
+    // Pending says how far each one is.
+    expect(await page.locator('main').innerText()).toMatch(/Not started[\s\S]*1 of 2 approved/);
 
     // Another total: the list changes, and what is above it does not move.
-    await total(page, 'in_progress').click();
-    await soon(() => at(page)).toEqual({ status: 'in_progress' });
+    const before = await places(page);
+    expect(Object.keys(before).length).toBe(5);
+    await total(page, 'approved').click();
+    await soon(() => at(page)).toEqual({ status: 'approved' });
     await soon(() => page.getByTestId('application-status-view').count()).toBe(1);
     await page.waitForLoadState('networkidle');
     checks[`${size} moved by a total`] = Object.entries(await places(page)).filter(([k, v]) => before[k] !== v);
     save();
     expect(checks[`${size} moved by a total`], `${size}: another total moves nothing above the list`).toEqual([]);
-    expect(await page.locator('main').innerText()).toMatch(/1 of 2 approved/);
+    expect(await page.locator('main').innerText()).toMatch(/Cancellation waiting/);
+    expect(await page.getByTestId('application-status-range').innerText()).toBe('1 to 1 of 1, latest first');
+    await total(page, 'pending').click();
+    await soon(() => at(page)).toEqual({});
+    await soon(() => page.getByTestId('application-status-view').count()).toBe(25);
+    await page.waitForLoadState('networkidle');
 
     // The panel, by keyboard, and back.
-    const link = page.getByTestId('application-status-view');
+    const link = page.locator(`[data-testid="application-status-view"][href*="${second}"]`);
     await link.focus();
     await page.keyboard.press('Enter');
     const details = page.getByRole('dialog').getByTestId('application-status-details');
     await details.waitFor();
     await page.waitForTimeout(500); // its own slide-in
     await shot(page, `${size}-3-panel`);
-    expect(at(page)).toEqual({ status: 'in_progress', request: second });
+    expect(at(page)).toEqual({ request: second });
     const words = await page.getByRole('dialog').innerText();
     for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'FIC-103', 'Submitted', 'Direct Superior: Marcus Manager', 'HR: Any HR administrator', 'Waiting for approval, since today', 'View only.']) expect(words).toContain(want);
     expect(words).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
@@ -202,17 +185,14 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     expect(await page.getByRole('dialog').evaluate((el) => ({ left: el.getBoundingClientRect().left >= 0, right: el.getBoundingClientRect().right <= window.innerWidth, sideways: el.scrollWidth <= el.clientWidth }))).toEqual({ left: true, right: true, sideways: true });
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await soon(() => at(page)).toEqual({ status: 'in_progress' });
+    await soon(() => at(page)).toEqual({});
     expect(await link.evaluate((el) => el === document.activeElement), 'the focus is back on the row').toBe(true);
 
     // The pages.
-    await total(page, 'waiting').click();
-    await soon(() => at(page)).toEqual({});
-    await soon(() => page.getByTestId('application-status-view').count()).toBe(25);
     await page.getByRole('link', { name: 'Next', exact: true }).first().click();
-    await soon(() => page.getByTestId('application-status-range').innerText()).toBe('26 to 30 of 30, oldest application first');
+    await soon(() => page.getByTestId('application-status-range').innerText()).toBe('26 to 29 of 29, oldest first');
     await page.getByRole('link', { name: 'Previous', exact: true }).first().click();
-    await soon(() => page.getByTestId('application-status-range').innerText()).toBe('1 to 25 of 30, oldest application first');
+    await soon(() => page.getByTestId('application-status-range').innerText()).toBe('1 to 25 of 29, oldest first');
     // The third person above the employee, who works only in the other company: the row, the filter and the panel name them.
     await open(page, `?approver=${third.employmentId}&request=${above}`);
     expect(await page.getByTestId('application-status-view').count()).toBe(1);
@@ -226,18 +206,6 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     expect(await page.getByTestId('application-status-cancellation').innerText()).toContain('The wedding moved');
     await page.waitForTimeout(500);
     await shot(page, `${size}-4-cancellation-panel`);
-    await page.context().close();
-  }
-  // Chosen dates show whole, and the fields stand as in the approved picture: two rows of four on a laptop.
-  for (const [size, viewport] of Object.entries(SIZES)) {
-    const page = await as(hr, viewport);
-    await open(page, '?appliedFrom=2026-11-28&appliedTo=2027-12-30&from=2026-11-28&to=2027-12-30');
-    checks[`${size} dates`] = await page.locator('[data-testid="application-status-filter"] [data-date-display]').evaluateAll((els) => els.map((el) => [el.textContent, el.scrollWidth <= el.clientWidth]));
-    checks[`${size} rows of fields`] = await page.getByTestId('application-status-filter').evaluate((el) => new Set([...el.querySelectorAll(':scope > div:first-of-type > *')].map((f) => Math.round(f.getBoundingClientRect().top))).size);
-    await shot(page, `${size}-5-dates`);
-    save();
-    expect(checks[`${size} dates`], size).toEqual([['28-Nov-2026', true], ['30-Dec-2027', true], ['28-Nov-2026', true], ['30-Dec-2027', true]]);
-    expect(checks[`${size} rows of fields`], size).toBe(size === 'phone' ? 8 : 2);
     await page.context().close();
   }
   // The approved pictures are light: the page and an open panel, for whoever compares them.

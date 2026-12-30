@@ -1,21 +1,26 @@
 /** Board 40efe4ea — Leave > HR > Application Status without a database: what an address asks for, how it is written back, and
- *  the lines the list and the panel print, in the real English wording. Fictional people. */
+ *  the lines the list and the panel print, in the real English wording. Board 46df174c: four statuses, several choices of a
+ *  filter, and the addresses from before. Fictional people. */
 import { readFileSync } from 'node:fs';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { locales } from '../i18n/config';
 import en from '../messages/en.json';
 import {
-  APPLICATION_STATUSES, APPLICATION_STATUS_CARDS, applicationStatusHref, approverFilterValue, approverText, durationText, isWaitingChoice, leaveDatesText, levelLines, malaysiaDaysBetween,
-  parseApplicationStatusQuery, type StatusApprover, type StatusLevel, type StatusTextDeps,
+  APPLICATION_STATUSES, APPLICATION_STATUS_MAX_CHOICES, applicationFiltersInUse, applicationStatusHref, approverFilterValue, approverText, durationText, leaveDatesText, levelLines, malaysiaDaysBetween,
+  oldestFirst, parseApplicationStatusQuery, type StatusApprover, type StatusLevel, type StatusTextDeps,
 } from '../lib/leave-application-status';
 import { LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 
-const A = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', B = '1b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
+const A = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', B = '1b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', C = '2b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
 const PATH = '/leave/application-status';
-const read = (query: string) => parseApplicationStatusQuery(Object.fromEntries(new URLSearchParams(query)));
+/** As Next gives a page its address: a parameter written once is a text, written again a list. */
+const read = (query: string) => {
+  const asked = new URLSearchParams(query);
+  return parseApplicationStatusQuery(Object.fromEntries([...new Set(asked.keys())].map((key) => { const all = asked.getAll(key); return [key, all.length === 1 ? all[0]! : all]; })));
+};
 const messages = fillOrganisationCatalog(en, ORGANISATION_NAME_DEFAULTS.en) as unknown as typeof en;
 /** The wording of one part of the catalogue, typed as plain text so the compiler does not build every key. */
 const wording = (part: object) => createTranslator({ locale: 'en', messages: { screen: part as Record<string, string> }, namespace: 'screen' }) as unknown as StatusTextDeps['t'];
@@ -27,23 +32,70 @@ const deps: StatusTextDeps = {
 };
 
 describe('what an address asks for', () => {
-  it('opens on what waits for approval, with no filter, 25 to a page and no panel', () => {
+  it('opens on Pending, with no filter, 25 to a page and no panel', () => {
     const query = read('');
-    expect(query).toMatchObject({ status: 'waiting', page: { limit: 25, last: false, exactCount: false }, requestId: undefined });
+    expect(query).toMatchObject({ status: 'pending', page: { limit: 25, last: false, exactCount: false }, requestId: undefined });
     expect(Object.values(query.filters).every((v) => v === undefined)).toBe(true);
+    expect(applicationFiltersInUse(query.filters)).toEqual({ all: 0, more: 0 });
     expect(applicationStatusHref(query)).toBe(PATH);
   });
 
   it('reads every filter and writes back the same address', () => {
-    const address = `q=farah&company=${A}&department=${B}&type=${A}&status=in_progress&approver=${B}&appliedFrom=2026-12-01&appliedTo=2026-12-31&from=2027-01-01&to=2027-01-31&size=50&page=2&after=${A}&request=${B}`;
+    const address = `q=farah&company=${A}&company=${B}&department=${B}&type=${A}&type=${C}&status=rejected&approver=${B}&appliedFrom=2026-12-01&appliedTo=2026-12-31&from=2027-01-01&to=2027-01-31&size=50&page=2&after=${A}&request=${B}`;
     const query = read(address);
-    expect(query.filters).toEqual({ q: 'farah', companyId: A, departmentId: B, leaveTypeId: A, approver: { employmentId: B }, appliedFrom: '2026-12-01', appliedTo: '2026-12-31', from: '2027-01-01', to: '2027-01-31' });
+    expect(query.filters).toEqual({ q: 'farah', companyIds: [A, B], departmentIds: [B], leaveTypeIds: [A, C], approver: { employmentId: B }, appliedFrom: '2026-12-01', appliedTo: '2026-12-31', from: '2027-01-01', to: '2027-01-31' });
     expect(applicationStatusHref(query)).toBe(`${PATH}?${address}`);
     expect(applicationStatusHref(query, { requestId: null })).not.toContain('request=');
-    // Another total starts from the first page, keeps the filters and closes nothing but what is asked.
-    const other = new URLSearchParams(applicationStatusHref(query, { status: 'not_started', page: null, requestId: null }).split('?')[1]);
-    expect([other.get('status'), other.get('after'), other.get('page'), other.get('q'), other.get('size')]).toEqual(['not_started', null, null, 'farah', '50']);
-    expect(applicationStatusHref(read('status=approved'), { status: 'waiting' })).toBe(PATH);
+    // Another box starts from the first page, keeps the filters and closes nothing but what is asked.
+    const other = new URLSearchParams(applicationStatusHref(query, { status: 'cancelled', page: null, requestId: null }).split('?')[1]);
+    expect([other.get('status'), other.get('after'), other.get('page'), other.getAll('company'), other.getAll('type'), other.get('q'), other.get('size')]).toEqual(['cancelled', null, null, [A, B], [A, C], 'farah', '50']);
+    expect(applicationStatusHref(read('status=approved'), { status: 'pending' })).toBe(PATH);
+  });
+
+  it('several of one filter: doubles are one, whatever their case, and blanks are none', () => {
+    expect(read(`company=${A}&company=${A.toUpperCase()}&company=&company=${B}`).filters.companyIds).toEqual([A, B]);
+    for (const key of ['company', 'department', 'type']) expect(applicationFiltersInUse(read(`${key}=&${key}=`).filters).all, key).toBe(0);
+    const many = Array.from({ length: APPLICATION_STATUS_MAX_CHOICES + 1 }, (_, i) => `0b1c2d3e-4f50-4a6b-8c7d-${String(i).padStart(12, '0')}`);
+    for (const key of ['company', 'department', 'type']) {
+      const address = (ids: string[]) => ids.map((id) => `${key}=${id}`).join('&');
+      expect(applicationStatusHref(read(address(many.slice(1)))), key).toBe(`${PATH}?${address(many.slice(1))}`);
+      expect(() => read(address(many)), key).toThrow(InquiryQueryError);
+      // One that is no id among good ones: the whole address is refused, not read without it.
+      expect(() => read(`${address(many.slice(0, 2))}&${key}=x`), key).toThrow(InquiryQueryError);
+    }
+  });
+
+  it('an address from before the four statuses opens Pending, or the leave waiting to be cancelled', () => {
+    for (const status of ['waiting', 'not_started', 'in_progress', 'all']) expect(applicationStatusHref(read(`status=${status}&company=${A}&q=farah`)), status).toBe(`${PATH}?q=farah&company=${A}`);
+    expect(applicationStatusHref(read(`status=cancellation&department=${B}`))).toBe(`${PATH}?department=${B}&status=approved&cancelling=1`);
+    // The others mean what they meant.
+    for (const status of ['approved', 'rejected', 'cancelled']) expect(applicationStatusHref(read(`status=${status}`))).toBe(`${PATH}?status=${status}`);
+    // A page of "All" was a place in another list; the other old lists keep their order, and so their place.
+    expect(applicationStatusHref(read(`status=all&page=2&after=${A}&size=50`))).toBe(`${PATH}?size=50`);
+    expect(applicationStatusHref(read(`status=waiting&page=2&after=${A}`))).toBe(`${PATH}?page=2&after=${A}`);
+  });
+
+  it('"Only leave waiting to be cancelled" means Approved, and another box opens without it', () => {
+    for (const address of ['cancelling=1', 'status=approved&cancelling=1', 'status=pending&cancelling=1', 'status=rejected&cancelling=1']) {
+      const query = read(address);
+      expect([query.status, query.filters.cancelling, oldestFirst(query)], address).toEqual(['approved', true, true]);
+      expect(applicationStatusHref(query), address).toBe(`${PATH}?status=approved&cancelling=1`);
+    }
+    const query = read(`cancelling=1&company=${A}&q=farah&appliedFrom=2026-12-01`);
+    for (const [status, own] of [['pending', ''], ['rejected', '&status=rejected'], ['cancelled', '&status=cancelled']] as const)
+      expect(applicationStatusHref(query, { status, page: null, requestId: null }), status).toBe(`${PATH}?q=farah&company=${A}${own}&appliedFrom=2026-12-01`);
+    // Approved itself keeps it: the box is the list on the screen.
+    expect(applicationStatusHref(query, { status: 'approved' })).toContain('cancelling=1');
+  });
+
+  it('counts what narrows the list, each filter once, and what of it stands under More Filters', () => {
+    const uses = (query: string) => { const { all, more } = applicationFiltersInUse(read(query).filters); return [all, more]; };
+    expect(uses('from=2026-12-01&to=2026-12-31')).toEqual([1, 0]);
+    expect(uses(`to=2026-12-31&company=${A}&company=${B}&department=${A}&type=${C}&q=farah`)).toEqual([5, 0]);
+    expect(uses('appliedTo=2026-12-31')).toEqual([1, 1]);
+    expect(uses(`q=farah&appliedFrom=2026-12-01&appliedTo=2026-12-31&approver=role:hr_admin&cancelling=1`)).toEqual([4, 3]);
+    // A status, a page and an open panel narrow nothing.
+    expect(uses(`status=rejected&size=50&page=2&after=${A}&request=${B}`)).toEqual([0, 0]);
   });
 
   it('an approver is a person or a kind of approver', () => {
@@ -54,12 +106,12 @@ describe('what an address asks for', () => {
     expect(approverFilterValue(undefined)).toBe('');
   });
 
-  it.each(['status=pending', 'status=ALL', 'status=constructor', 'company=1', 'department=x', 'type=%25', 'approver=role:direct_manager', 'approver=role:', 'approver=Farah', 'appliedFrom=01-12-2026',
+  it.each(['status=ALL', 'status=constructor', 'status=toString', 'cancelling=0', 'cancelling=true', 'company=1', 'department=x', 'type=%25', 'approver=role:direct_manager', 'approver=role:', 'approver=Farah', 'appliedFrom=01-12-2026',
     'appliedFrom=2026-02-30', 'from=2027-02-01&to=2027-01-01', 'request=latest', `q=${'x'.repeat(101)}`])('refuses %s, and never shows more than was asked for', (query) => {
     expect(() => read(query)).toThrow(InquiryQueryError);
   });
-  it('refuses a filter given twice', () => {
-    for (const key of ['q', 'status', 'company', 'approver', 'request', 'after']) expect(() => parseApplicationStatusQuery({ [key]: [A, B] }), key).toThrow(InquiryQueryError);
+  it('refuses twice what can be given once', () => {
+    for (const key of ['q', 'status', 'cancelling', 'approver', 'appliedFrom', 'to', 'request', 'after']) expect(() => parseApplicationStatusQuery({ [key]: [A, B] }), key).toThrow(InquiryQueryError);
   });
 
   it('never reads more than its longest page', () => {
@@ -67,9 +119,9 @@ describe('what an address asks for', () => {
     expect(read('size=100000').page.limit).toBeLessThanOrEqual(200);
   });
 
-  it('the four totals are the first four choices, and only they wait', () => {
-    expect(APPLICATION_STATUSES.slice(0, 4)).toEqual([...APPLICATION_STATUS_CARDS]);
-    expect(APPLICATION_STATUSES.filter(isWaitingChoice)).toEqual(['waiting', 'not_started', 'in_progress', 'cancellation']);
+  it('four statuses, and only Pending is listed oldest first', () => {
+    expect(APPLICATION_STATUSES).toEqual(['pending', 'approved', 'rejected', 'cancelled']);
+    expect(APPLICATION_STATUSES.filter((status) => oldestFirst(read(`status=${status}`)))).toEqual(['pending']);
   });
 });
 
