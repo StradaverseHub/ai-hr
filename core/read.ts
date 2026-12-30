@@ -238,6 +238,7 @@ import { employmentStatusSql, type EmploymentStatusColumns } from './employment-
 
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveApplicationStepCompleted, leavePolicyStepCompleted, type LeavePolicyRuleFacts } from './leave-policy-review';
+import { onehrAuditPerson, onehrAuditScope } from './onehr-audit';
 import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
@@ -7340,6 +7341,8 @@ export type AuditFilters = {
    *  (isModuleKey); an out-of-set `?module=` is dropped by the caller, never narrowed to nothing. */
   module?: ModuleKey;
   eventType?: string; // exact event type for server-owned lookups
+  /** OneHR's own filters (its events only, as live OneHR's audit log): a name or employee ID, and Malaysian days. */
+  onehr?: { person?: string };
   eventQuery?: string; // matches event type / aggregate type
   actorId?: string;
   /** 4ec5a940 — action filter: matches the event's last dot-segment (created/updated/deleted/…). The
@@ -7394,6 +7397,9 @@ export function auditCompanyScope() {
 function auditWhere(f: AuditFilters) {
   return and(
     f.employmentId ? undefined : auditCompanyScope(),
+    onehrAuditScope(),
+    f.onehr ? eq(domainEvent.aggregateType, 'onehr') : undefined,
+    f.onehr?.person ? onehrAuditPerson(f.onehr.person) : undefined,
     f.aggregateType ? eq(domainEvent.aggregateType, f.aggregateType) : undefined,
     f.aggregateId ? eq(domainEvent.aggregateId, f.aggregateId) : undefined,
     f.eventType ? eq(domainEvent.eventType, f.eventType) : undefined,
@@ -7428,8 +7434,8 @@ function auditWhere(f: AuditFilters) {
     f.leaveTypeId
       ? sql`((${domainEvent.aggregateType} = 'leave-type' and ${domainEvent.aggregateId}::text = ${f.leaveTypeId}) or ${domainEvent.payload}->>'leaveTypeId' = ${f.leaveTypeId})`
       : undefined,
-    f.from ? gte(domainEvent.occurredAt, new Date(`${f.from}T00:00:00Z`)) : undefined,
-    f.to ? lte(domainEvent.occurredAt, new Date(`${f.to}T23:59:59.999Z`)) : undefined,
+    f.from ? gte(domainEvent.occurredAt, new Date(`${f.from}T00:00:00${f.onehr ? '+08:00' : 'Z'}`)) : undefined,
+    f.to ? lte(domainEvent.occurredAt, new Date(`${f.to}T23:59:59.999${f.onehr ? '+08:00' : 'Z'}`)) : undefined,
     f.eventQuery
       ? sql`(${domainEvent.eventType} ilike ${'%' + f.eventQuery + '%'} or ${domainEvent.aggregateType} ilike ${'%' + f.eventQuery + '%'})`
       : undefined,
@@ -7541,7 +7547,8 @@ export function auditAggregateTypes(ctx: SessionContext): Promise<{ aggregateTyp
   // unchanged (app.audit_filter_types_legacy). Precomputed mode reads the caller's scope anchors instead of proving
   // every type absent event by event: the same types in the same order, under the same row security.
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ aggregateType: string }>(sql`
-    select types.t as "aggregateType" from app.audit_filter_types() with ordinality types(t, n) order by types.n`)));
+    select types.t as "aggregateType" from app.audit_filter_types() with ordinality types(t, n)
+    where types.t <> 'onehr' or (select app.onehr_super_panel_all()) order by types.n`)));
 }
 
 /** The record types of an Audit Trail area as the user readers take them: null for every area, otherwise the types
