@@ -17,7 +17,7 @@ const uuid = z.uuid();
 export function revision(actual: number, expected: number) { if (!Number.isInteger(expected) || actual !== expected) throw Error('This record changed. Reload before saving.'); }
 export async function audit(tx: Tx, ctx: SessionContext, id: string, event: string, payload: Record<string, unknown> = {}) {
   // Subject-scoped events are readable by the employee. Panel counts and calibration details stay admin-only.
-  const subjectScoped=['kpi-checkin-saved','scorecard-proposed','scorecard-approved','scorecard-returned','results-submitted','competencies-submitted','plan-shared','plan-reviewed','plan-closed','plan-reopened','development-goal-reviewed','result-released','result-revoked'].includes(event);
+  const subjectScoped=['kpi-checkin-saved','scorecard-proposed','scorecard-approved','scorecard-returned','results-submitted','results-added-submitted','competencies-submitted','plan-shared','plan-reviewed','plan-closed','plan-reopened','development-goal-reviewed','result-released','result-revoked'].includes(event);
   const [review]=subjectScoped?await tx.select({employmentId:onehrReview.employmentId}).from(onehrReview).where(eq(onehrReview.reviewId,id)):[];
   const [plan]=subjectScoped&&!review?await tx.select({employmentId:onehrPlan.employmentId}).from(onehrPlan).where(eq(onehrPlan.id,id)):[];
   await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: id, eventType: `onehr.${event}`, actor: actorOf(ctx), subjectEmploymentId:review?.employmentId??plan?.employmentId, payload });
@@ -61,7 +61,8 @@ export async function assertReviewWindow(tx: Tx, r: LoadedReview, cell: WindowCe
 export async function stepSubmitted(tx: Tx, r: LoadedReview, cell: WindowCell, self: boolean) {
   for (const holder of holdersOf(r,self)) await useOpenings(tx,r.row.cycleId,holder,[cell],r.row.employmentId);
 }
-export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>, cell: WindowCell, expected: number, actor: 'self'|'manager'|'reviewer'|'either'|'moderator') {
+/** `added`: the step is only for an item given after they submitted, which stays open past the part's own closing date. */
+export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>, cell: WindowCell, expected: number, actor: 'self'|'manager'|'reviewer'|'either'|'moderator', added=false) {
   revision(r.row.revision,expected);
   const [participation]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${r.row.reviewId}::uuid) as ok`);
   if(!participation?.ok)throw Error('This employee is not participating in the cycle.');
@@ -71,7 +72,7 @@ export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>
   if (!['open','calibration'].includes(r.cycle.native.status)) throw Error('The cycle is not open.');
   const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,r.row.reviewId));
   if (frozen||r.native.closedAt) throw Error('This assessment has been finalized.');
-  await assertReviewWindow(tx,r,cell,self);
+  if(!added)await assertReviewWindow(tx,r,cell,self);
   return {self,manager};
 }
 export async function touchReview(tx: Tx, reviewId: string, data: Partial<typeof onehrReview.$inferInsert>) {

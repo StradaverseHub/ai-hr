@@ -90,7 +90,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
         moderatorEmploymentId: null, approvalChain: [], setting: 'draft', settingApprovals: [], settingRemark: '',
         actual: null, note: '', approvedActual: null, moderationRemark: '', locked: false,
       };
-      if (row.submitted && !row.acted) { submitted++; continue; }
+      // Given to someone who has submitted, the database opens this line alone for them.
       const kpis = [...row.kpis, added];
       changes.push({ reviewId: row.reviewId, kpis, what: 'added', before: null, after: added });
       after.push({ row, kpis });

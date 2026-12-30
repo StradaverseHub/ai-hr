@@ -14,10 +14,10 @@ export type PartCount={answered:number;total:number};
 type Kpis=z.infer<typeof kpiSchema>[];
 type Competencies=z.infer<typeof competencySchema>[];
 
-/** KPI results: a line counts once HR owns it, it is submitted, checked in, or has a figure in the draft. */
+/** KPI results: a line counts once HR owns it, it is submitted (not a line added since), checked in, or has a figure in the draft. */
 export function kpiCount(kpis:Kpis,submitted:boolean,draft?:AssessmentDraft):PartCount {
   const filled=new Set(draft?.kind==='results'?draft.lines.filter(l=>l.actual!=null).map(l=>l.id):[]);
-  return {answered:kpis.filter(k=>k.hrOwned||submitted||k.checkIn||k.actual!=null||filled.has(k.id)).length,total:kpis.length};
+  return {answered:kpis.filter(k=>k.hrOwned||submitted&&!k.addedOpen||k.checkIn||k.actual!=null||filled.has(k.id)).length,total:kpis.length};
 }
 /** Competency self-assessment: a statement counts once it is answered, in the draft or for good. */
 export function competencyCount(rows:Competencies,draft?:AssessmentDraft):PartCount {

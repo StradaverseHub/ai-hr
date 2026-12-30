@@ -82,7 +82,7 @@ async function openCycle(tx: Tx, ctx: SessionContext, cycleId: string, companyId
 async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<HolderRow[]> {
   const rows = await tx.execute<{ review_id: string; grade: string | null; kpis: unknown; name: string | null; code: string | null; submitted: boolean; released: boolean; department: string | null }>(sql`
     select d.name as department, r.review_id, r.grade, r.kpis, p.full_name as name, e.employee_code as code, r.results_submitted_at is not null as submitted,
-      (pr.closed_at is not null or exists(select 1 from performance_onehr_result f where f.review_id = r.review_id and f.tenant_id = r.tenant_id)) as released
+      (pr.closed_at is not null or r.manager_performance is not null or exists(select 1 from performance_onehr_result f where f.review_id = r.review_id and f.tenant_id = r.tenant_id)) as released
     from performance_onehr_review r
     join performance_review pr on pr.id = r.review_id and pr.tenant_id = r.tenant_id
     join employment e on e.id = r.employment_id and e.tenant_id = r.tenant_id
@@ -290,7 +290,7 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
     await auditAssessmentAdminTx(tx, ctx, id, 'bu-kpi-saved', { cycleId: v.cycleId, companyId: v.companyId, name, unit, scoring, weightBp, added: !old, ...counts });
     const note = `Saved. ${people(counts.updated)} updated.`
       + (counts.held ? ` ${people(counts.held)} held: someone acted on the line.` : '')
-      + (counts.released ? ` ${people(counts.released)} with a released result left as they were.` : '')
+      + (counts.released ? ` ${people(counts.released)} whose rating is set or result released left as they were.` : '')
       + totalsNote(carried.wrongTotals);
     return { id, name, note, ...counts, wrongTotals: carried.wrongTotals };
   });

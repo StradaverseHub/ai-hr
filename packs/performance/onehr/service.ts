@@ -345,26 +345,38 @@ export async function approveOnehrScorecardTx(tx:Tx,ctx:SessionContext,reviewId:
     if(approve)await notifyKpiApprovers(tx,ctx,reviewId,kpis,'setting');
 }
 
+const submittedLineWhy="Your check-in is submitted, so this can't be changed. Only a KPI that Group People added after you submitted is open for you.";
+/** The lines given to someone after they submitted, still theirs to answer; empty before they submit. */
+const addedKpis=(r:Awaited<ReturnType<typeof loadReview>>)=>r.row.resultsSubmittedAt?r.kpis.filter(k=>k.addedOpen):[];
+/** Submit the results; once they are in, submit only the lines added since. Everything already sent stays as it was. */
 export async function submitOnehrResults(ctx:SessionContext,reviewId:string,expected:number,raw:unknown,overallRemark='') {
   note.parse(overallRemark);
   const inputs=z.array(z.object({id:uuid,actual:z.number().finite(),note})).parse(raw);
   return withPerformanceTenant(ctx,async tx=>{
-    const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_results',expected,'self');
+    const r=await loadReview(tx,reviewId,true),adding=addedKpis(r);await writable(tx,r,'pm_results',expected,'self',adding.length>0);
     if(r.cycle.policy.kind==='quarterly')throw Error('Quarterly cycles collect KPI check-in status, not numeric results.');
     if(isEarlyYearCycle(r.cycle.policy))throw Error('Only KPI setting runs in an Early Year.');
-    if(r.row.resultsSubmittedAt||!r.kpis.length||r.kpis.some(k=>k.setting!=='approved'))throw Error('An approved scorecard is required and results can be submitted once.');
-    const ownKpis=r.kpis.filter(k=>!k.hrOwned);
+    if(!adding.length&&r.row.resultsSubmittedAt||!r.kpis.length||r.kpis.some(k=>k.setting!=='approved'))throw Error('An approved scorecard is required and results can be submitted once.');
+    const ownKpis=adding.length?adding:r.kpis.filter(k=>!k.hrOwned);
+    if(adding.length&&inputs.some(i=>!adding.some(k=>k.id===i.id)))throw Error(submittedLineWhy);
     if(inputs.length!==ownKpis.length||new Set(inputs.map(k=>k.id)).size!==inputs.length||ownKpis.some(k=>!inputs.some(i=>i.id===k.id)))throw Error('Provide every employee-owned KPI result. Company KPI results are filled by HR.');
     const kpis=r.kpis.map(k=>({...k,...inputs.find(i=>i.id===k.id)!}));scorecard(kpis,r.cycle.policy,r.row.companyId,false);
-    assertOverallRemark(overallRemark,true);
+    if(!adding.length)assertOverallRemark(overallRemark,true);
     const [lockedProof]=r.cycle.policy.modules.evidence?await tx.execute<{value:{attachmentId:string;kpiId:string}[]}>(sql`select app.assessment_file_lock_proof(${reviewId}::uuid) as value`):[];
-    const submittedProof=(lockedProof?.value??[]).map(({attachmentId,kpiId})=>({attachmentId,kpiId}));
+    const linked=(lockedProof?.value??[]).map(({attachmentId,kpiId})=>({attachmentId,kpiId}));
+    // The files sent the first time stay as they were; only the added lines' own join them.
+    const submittedProof=adding.length?[...r.row.submittedProof,...linked.filter(a=>adding.some(k=>k.id===a.kpiId))]:linked;
     if(r.cycle.policy.modules.evidence){
-      const linked=submittedProof;
-      const standout=kpis.filter(k=>{if(k.hrOwned)return false;const value=scorecard([{...k,weightBp:10000}],r.cycle.policy,r.row.companyId,false);return ['AE','OU'].includes(value.band??'');});
+      const standout=kpis.filter(k=>{if(k.hrOwned||adding.length&&!adding.some(a=>a.id===k.id))return false;const value=scorecard([{...k,weightBp:10000}],r.cycle.policy,r.row.companyId,false);return ['AE','OU'].includes(value.band??'');});
       if(standout.some(k=>!linked.some(a=>a.kpiId===k.id)))throw Error('Attach a supporting file to every Above Expectation or Outstanding KPI before submitting.');
     }
     await clearAssessmentDraftTx(tx,ctx,reviewId,'results');
+    if(adding.length){
+      const answered=kpis.map(k=>adding.some(a=>a.id===k.id)?{...k,addedOpen:undefined}:k);
+      await touchReview(tx,reviewId,{kpis:answered,submittedProof});await stepSubmitted(tx,r,'pm_results',true);
+      await audit(tx,ctx,reviewId,'results-added-submitted',{kpis:adding.map(k=>({id:k.id,title:k.title}))});await notifyKpiApprovers(tx,ctx,reviewId,answered,'results');
+      return;
+    }
     await touchReview(tx,reviewId,{kpis,submittedProof,selfRemark:overallRemark,resultsSubmittedAt:new Date(),...(kpis.every(k=>k.locked)?{managerPerformance:scorecard(kpis,r.cycle.policy,r.row.companyId,true).band,managerScore:String(scorecard(kpis,r.cycle.policy,r.row.companyId,true).score)}:{})});await stepSubmitted(tx,r,'pm_results',true);await audit(tx,ctx,reviewId,'results-submitted');await notifyKpiApprovers(tx,ctx,reviewId,kpis,'results');
   });
 }
@@ -1449,7 +1461,7 @@ export async function prepareAssessmentEvidenceFileTx(tx:Tx,ctx:SessionContext,r
 export async function prepareAssessmentKpiFileTx(tx:Tx,ctx:SessionContext,reviewId:string,kpiId:string,fileName:string,sizeBytes:number) {
  uuid.parse(kpiId);const r=await loadReview(tx,reviewId,true);validateEvidenceFile(fileName,sizeBytes);
  if(!r.cycle.policy.modules.evidence||!await isSelf(tx,r.row.employmentId))throw Error('Attach supporting files to your own KPI.');
- if(!['open','calibration'].includes(r.cycle.native.status)||r.row.resultsSubmittedAt||r.native.closedAt)throw Error("Your check-in is locked -- files can't be added now.");
+ if(!['open','calibration'].includes(r.cycle.native.status)||r.row.resultsSubmittedAt&&!addedKpis(r).some(k=>k.id===kpiId)||r.native.closedAt)throw Error("Your check-in is locked -- files can't be added now.");
  const kpi=r.kpis.find(k=>k.id===kpiId);if(!kpi)throw Error('Choose an employee-owned KPI.');
  if(kpi.hrOwned)throw Error('Group People fills this KPI -- no supporting file is needed.');
  const [existing]=await tx.select().from(onehrEvidence).where(and(eq(onehrEvidence.employmentId,r.row.employmentId),eq(onehrEvidence.authorUserId,ctx.userId!),eq(onehrEvidence.kind,'recognition'),eq(onehrEvidence.state,'shared'),sql`${onehrEvidence.links} @> ${JSON.stringify([{kind:'kpi',id:kpiId}])}::jsonb`)).orderBy(desc(onehrEvidence.createdAt),desc(onehrEvidence.id)).limit(1);
@@ -1787,10 +1799,12 @@ export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:st
     if(contextId!==reviewId)throw Error('Invalid assessment draft context.');
     const r=await loadReview(tx,reviewId,true);
     const cells={results:'pm_results',moderation:'pm_approve',competency_self:'tc_self',competency_manager:'tc_approve'} as const;
-    await writable(tx,r,cells[payload.kind],expectedReview,payload.kind==='moderation'?'moderator':payload.kind==='competency_manager'?'reviewer':'self');
+    const adding=payload.kind==='results'?addedKpis(r):[];
+    await writable(tx,r,cells[payload.kind],expectedReview,payload.kind==='moderation'?'moderator':payload.kind==='competency_manager'?'reviewer':'self',adding.length>0);
     if(payload.kind==='results'||payload.kind==='moderation'){
       if(!ratedPerformance(r.cycle.policy))throw Error('This cycle does not collect numeric results.');
-      if(payload.kind==='results'&&(r.row.resultsSubmittedAt||r.kpis.some(k=>k.setting!=='approved')))throw Error('An approved scorecard awaiting your results is required.');
+      if(payload.kind==='results'&&(r.row.resultsSubmittedAt&&!adding.length||r.kpis.some(k=>k.setting!=='approved')))throw Error('An approved scorecard awaiting your results is required.');
+      if(adding.length&&payload.lines.some(l=>!adding.some(k=>k.id===l.id)))throw Error(submittedLineWhy);
       if(payload.kind==='moderation'&&(!r.row.resultsSubmittedAt||r.row.managerPerformance))throw Error('Submitted results awaiting moderation are required.');
       if(new Set(payload.lines.map(l=>l.id)).size!==payload.lines.length)throw Error('Duplicate KPI.');
       for(const line of payload.lines){
@@ -1818,7 +1832,7 @@ export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:st
 export async function linkAssessmentAttachmentTx(tx:Tx,ctx:SessionContext,reviewId:string,attachmentId:string,kpiId:string) {
   uuid.parse(attachmentId);uuid.parse(kpiId);const r=await loadReview(tx,reviewId);
   if(!r.cycle.policy.modules.evidence||!await isSelf(tx,r.row.employmentId)&&!await isManager(tx,reviewId))throw Error('Evidence is not available for this assessment.');
-  if(r.row.resultsSubmittedAt)throw Error('KPI evidence links are fixed when results are submitted.');
+  if(r.row.resultsSubmittedAt&&!addedKpis(r).some(k=>k.id===kpiId))throw Error('KPI evidence links are fixed when results are submitted.');
   if(!r.kpis.some(k=>k.id===kpiId&&!k.hrOwned))throw Error('Choose an employee-owned KPI. Company KPI results do not require employee evidence.');
   const [attachment]=await tx.select({id:performanceAttachment.id,reviewId:performanceAttachment.reviewId,author:performanceAttachment.uploadedByUserId}).from(performanceAttachment).where(eq(performanceAttachment.id,attachmentId));
   if(!attachment||attachment.reviewId!==reviewId||attachment.author!==ctx.userId)throw Error('Choose a file you uploaded to this assessment.');
@@ -1901,9 +1915,10 @@ async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
   for(const {row,cycle,policy:raw,header,self,manager} of reviews){
    const policy=policySchema.parse(raw),competencies=competencySchema.array().parse(row.competencies),kpis=withoutBarred(kpiSchema.array().parse(row.kpis),chairBarred(seat,row.employmentId,header.reviewerEmploymentId)),closed=cycle.status==='closed';
    const base={id:row.reviewId,kind:'review' as const,cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:self?'mine' as const:'team' as const,title:header.name,locked:false};
-   const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
+   const added={pm:!!row.resultsSubmittedAt&&kpis.some(k=>k.addedOpen),tm:row.competencyStatus==='submitted'&&competencies.some(c=>c.addedOpen)};
+   const parts=reviewWorkspaceParts(policy,{kpis,competencyAdded:added.tm,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
    const count=(part:{module:string;stage:string})=>!status||!self?undefined:part.stage==='competency'?competencyCount(competencies,status.draft(row.reviewId,'competency_self')):part.module==='pm'&&part.stage!=='setting'?kpiCount(kpis,!!row.resultsSubmittedAt,status.draft(row.reviewId,'results')):undefined;
-   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),days:partDays(policy,[part.cell]),...(!assessmentWorkWindowOpen(policy,part.cell)&&{shut:true})});
+   for(const part of parts)items.push({...base,key:`${row.reviewId}.${part.module}`,...part,state:closed?'done':part.state,count:count(part),days:partDays(policy,[part.cell]),...(!assessmentWorkWindowOpen(policy,part.cell)&&!(self&&part.module!=='idp'&&added[part.module])&&{shut:true})});
   }
   return items;
 }

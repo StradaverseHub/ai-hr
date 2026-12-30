@@ -42,7 +42,7 @@ export function useKpiDraft(reviewId: string, given: KpiSelf) {
   const save = useCallback((): Promise<boolean> => {
     const { typed: sent, saved, data: at } = now.current;
     if (!at.card.editable || same(sent, saved)) return now.current.chain.then(() => same(now.current.typed, now.current.saved));
-    const own = at.card.lines.filter((l) => !l.byPeople);
+    const own = at.card.lines.filter((l) => !l.locked);
     const bad = own.find((l) => Number.isNaN(figure(sent.values[l.id])));
     if (bad) { setError(`Enter a number for ${bad.title}.`); return Promise.resolve(false); }
     return write(async () => {
