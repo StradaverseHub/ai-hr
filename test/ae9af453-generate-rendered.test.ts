@@ -142,18 +142,28 @@ const recordsTooWide = async (page: Page, where: string) => {
   console.info(`RECORDS_WIDTH ${where}: ${table} in ${place} (${columns})`);
   return table - place;
 };
-/** Words that a heading of the records breaks in two to fit its column. Each look has letters of its own width. */
-const brokenHeadings = (page: Page) =>
-  page.getByTestId('generate-records').locator('th').evaluateAll((headings) => headings.flatMap((th) => {
+/** Words that a heading of the records breaks in two to fit its column: each look has letters of its own width. A Chinese heading
+ *  is one word, and Thai has words without spaces. And lines made taller by a link on two lines, which only Tamil and Thai have. */
+const brokenRecords = async (page: Page, locale: string) => {
+  const records = page.getByTestId('generate-records');
+  const headings = await records.locator('th').evaluateAll((all, thai) => all.flatMap((th) => {
     const text = th.firstChild;
     if (!(text instanceof Text)) return [];
-    return [...text.data.matchAll(/\S+/g)].filter((word) => {
+    const words = thai
+      ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text.data)].map((part) => [part.index, part.segment] as const)
+      : [...text.data.matchAll(/\S+/g)].map((part) => [part.index, part[0]] as const);
+    return words.filter(([from, word]) => {
       const range = document.createRange();
-      range.setStart(text, word.index);
-      range.setEnd(text, word.index + word[0].length);
-      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
-    }).map((word) => `the heading breaks "${word[0]}"`);
-  }));
+      range.setStart(text, from);
+      range.setEnd(text, from + word.length);
+      return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1;
+    }).map(([, word]) => `the heading breaks "${word}"`);
+  }), locale === 'th');
+  if (locale === 'ta' || locale === 'th') return headings;
+  const heights = await records.locator('tr[data-run]').evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().height)));
+  expect(heights.length, `${locale}: runs in the list`).toBeGreaterThan(0);
+  return [...headings, ...heights.filter((height) => height !== 64).map((height) => `a line of ${height} pixels`)];
+};
 
 const FORM: Watch = { root: '[data-testid="generate-form"]', within: true, leaveOut: '' };
 /** The rows of a list are the answer and may change; everything around them may not. */
@@ -525,19 +535,19 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
         }
         // Every button of a run is in view without scrolling the table sideways.
         checks[`records at 1440 px, ${where}`] = await recordsTooWide(page, where);
-        spills[`records at 1440 px, ${where}`] = await brokenHeadings(page);
+        spills[`records at 1440 px, ${where}`] = await brokenRecords(page, 'en');
         const button = viewButton(page);
         await centre(button);
         movements[`${where}: open View Results`] = await movement(page, async () => { await button.click(); await loaded(page); }, PAGE);
         await shot(page, `31-${where}-view-results`);
         movements[`${where}: close it`] = await movement(page, async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); }, PAGE);
       }
-      // fed8129b: fifteen columns, in the two other languages whose words are short enough for them. Longer ones scroll.
-      for (const locale of ['ms', 'vi']) {
+      // fed8129b: fifteen columns in view and whole words over them, in the other five languages too.
+      for (const locale of locales.filter((l) => l !== 'en')) {
         await cookie(LOCALE_COOKIE, locale);
         await open(page);
         checks[`records at 1440 px, ${theme} ${locale}`] = await recordsTooWide(page, `${theme} ${locale}`);
-        spills[`records at 1440 px, ${theme} ${locale}`] = await brokenHeadings(page);
+        spills[`records at 1440 px, ${theme} ${locale}`] = await brokenRecords(page, locale);
         await shot(page, `32-${theme}-${locale}-records`, true);
       }
       await cookie(LOCALE_COOKIE, 'en');

@@ -37,16 +37,18 @@ const RUNNING_MS = 5_000;
 const COLUMNS = 15;
 /** The five counts of the employees chosen, and the four of the ones processed. */
 const COUNTS = 9;
-/** As wide as five figures, and as the longest word over it in the languages whose words are short enough (test/a90db304-execution-records
- *  and test/ae9af453-generate-rendered look at every word). The widest letters are the Monolith look's. */
+/** Never narrower than five figures, nor than the longest word of its heading, which is never broken in two: a longer word makes
+ *  the column wider, and where there is less room than these widths ask for, a column gives up what neither needs. The widths hold
+ *  every word in English, Malay and Vietnamese in the widest letters, which are the Classic look's (test/ae9af453-generate-rendered
+ *  looks at every heading in the three looks and the six languages). */
 const countHead = cn(thCls, 'w-13 min-w-13 text-right');
-const mediumCountHead = cn(thCls, 'w-14 min-w-14 text-right');
-const givenHead = cn(thCls, 'w-15 min-w-15 text-right');
-const wideCountHead = cn(thCls, 'w-17 min-w-17 text-right');
+const mediumCountHead = cn(thCls, 'w-15 min-w-13 text-right');
+const wideCountHead = cn(thCls, 'w-17 min-w-13 text-right');
 /** The two links of a run, on one line each. Where a language's words are too long for that they go on to a second line, between
  *  words, so the column stays in view; the lines of one link are closer than the two links. Every line of the list has the same two,
- *  so all of them are as tall. */
-const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
+ *  so all of them are as tall. A link's own padding, which the Atelier look gives it, stands in place of the cell's and not beside
+ *  it: that leaves the words the same room in every look, and Malay's stay on one line. */
+const linksCls = '-mx-1.5 flex flex-col items-start [overflow-wrap:normal] [&>*]:px-1.5! [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {
@@ -189,13 +191,14 @@ export function GenerateRecords({
       <div className="relative overflow-x-auto border-t border-border">
         {/* `relative`: a hidden heading is positioned, and it must stay inside the table's own scroll, not widen the page. */}
         {/* Fifteen columns, all of them in view beside the menu on a 1440 px screen. So the leave year, the month and the leave types
-            share one, a count is as wide as five figures, the words are a little smaller, and the headings are not in capitals. Each
-            has the same width on every page of records (Leave year and types takes what is left), and the padding holds in every
-            theme, so a line of two rows of words is never taller than ROW_HEIGHT. */}
+            share one, a count is as wide as five figures, the words are a little smaller, and the headings are not in capitals. A
+            heading goes on to a new line between two words only; Chinese, which has no spaces, keeps the whole of it on one. Each
+            column has the same width on every page of records (Leave year and types takes what is left), and the padding holds in
+            every theme, so a line of two rows of words is never taller than ROW_HEIGHT. */}
         <table
           aria-label={t('generateRunsTitle')}
           data-wrap-headings=""
-          className="w-full text-[13px] leading-5 [&_th]:px-1.5! [&_th]:text-[11px]! [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:[overflow-wrap:anywhere] [&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
+          className="w-full text-[13px] leading-5 [&_th]:px-1.5! [&_th]:text-[11px]! [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:break-keep [&_th]:[overflow-wrap:normal] [&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
         >
           <thead className={theadCls}>
             <tr>
@@ -205,12 +208,12 @@ export function GenerateRecords({
               <th scope="col" className={cn(thCls, 'w-19 min-w-19')}>{tRecords('employeeGroup')}</th>
               <th scope="col" data-count="" className={mediumCountHead}>{tRecords('selected')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('new')}</th>
-              <th scope="col" data-count="" className={givenHead}>{tPeople('granted')}</th>
+              <th scope="col" data-count="" className={mediumCountHead}>{tPeople('granted')}</th>
               <th scope="col" data-count="" className={countHead}>{tPeople('not_eligible')}</th>
               <th scope="col" data-count="" className={mediumCountHead}>{tPeople('needs_review')}</th>
               <th scope="col" data-count="" className={wideCountHead}>{tRecords('processed')}</th>
               <th scope="col" data-count="" className={wideCountHead}>{tRecords('successful')}</th>
-              <th scope="col" data-count="" className={givenHead}>{tRecords('notGranted')}</th>
+              <th scope="col" data-count="" className={mediumCountHead}>{tRecords('notGranted')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('failed')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('status')}</th>
               <th scope="col" className={cn(thCls, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
