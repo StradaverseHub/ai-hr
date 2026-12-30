@@ -7,6 +7,7 @@ import type { Access } from './access';
 import { loadAccess } from './access-store';
 import type { AdminItem } from './access-admin-items';
 import { storedCell } from './late-pass-store';
+import { assessmentParticipantsTx } from './participation-service';
 import type { WindowCell } from './model';
 import { audit } from './review-access';
 
@@ -66,6 +67,9 @@ function reasonOf(raw: string, missing: string): string {
   return reason;
 }
 
+/** Who refuses one person for one tick: the person page's own rule, or the team panel's. */
+type Denied = (tick: AdminItem, id: string) => string | null;
+
 /** The super admin may always act, their own record included. */
 export const openingDenied = (access: Access, tick: string, id: string): string | null =>
   access.isSuper ? null : access.adminRefusal(tick as Parameters<Access['adminRefusal']>[0], id);
@@ -94,10 +98,11 @@ export interface LatePassInput {
   reason: string;
 }
 
-async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePassInput, now: Date): Promise<string[]> {
+async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePassInput, now: Date,
+  denied: Denied = (tick, id) => openingDenied(access, tick, id)): Promise<string[]> {
   const notAllowed = "Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.";
     const person = nameOf(access, input.personId);
-    if (openingDenied(access, 'cycle.late_pass', input.personId)) refuse(notAllowed);
+    if (denied('cycle.late_pass', input.personId)) refuse(notAllowed);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be opened.', now);
     const reason = reasonOf(input.reason, 'Give a reason for the late pass.');
     const parts = [...new Set(input.parts.map(p => storedCell(p) as LatePart))];
@@ -111,7 +116,7 @@ async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePass
     const manager = (): string => {
       const found = access.link.managerOf(input.personId)?.employmentId;
       if (!found) return refuse(`${person.name} has no line manager on record.`);
-      if (openingDenied(access, 'cycle.late_pass', found)) return refuse(notAllowed);
+      if (denied('cycle.late_pass', found)) return refuse(notAllowed);
       return found;
     };
     const ids: string[] = [];
@@ -182,12 +187,13 @@ export function daysUntil(days: number, now: Date): Date {
   return new Date(Date.UTC(myt.getUTCFullYear(), myt.getUTCMonth(), myt.getUTCDate() + days, 23 - 8, 59));
 }
 
-async function reopen(tx: Tx, access: Access, ctx: SessionContext, input: ReopenInput, now: Date): Promise<string[]> {
+async function reopen(tx: Tx, access: Access, ctx: SessionContext, input: ReopenInput, now: Date,
+  denied: Denied = (tick, id) => openingDenied(access, tick, id)): Promise<string[]> {
     const person = nameOf(access, input.personId);
     const tick = REOPEN_TICK[input.part];
     if (!tick) refuse('That part cannot be reopened.');
-    const denied = openingDenied(access, tick, input.personId);
-    if (denied) refuse(denied);
+    const why = denied(tick, input.personId);
+    if (why) refuse(why);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be reopened.', now);
     const reason = reasonOf(input.reason, 'Give a reason to reopen it: the person it goes back to sees it.');
 
@@ -265,5 +271,120 @@ export function openAgain(ctx: SessionContext, input: OpenAgainInput, now = new 
     for (const part of back) ids.push(...await reopen(tx, access, ctx, { ...input, part, days }, now));
     if (more.length) ids.push(...await give(tx, access, ctx, { ...input, parts: more, until: daysUntil(days, now) }, now));
     return ids;
+  });
+}
+
+// The line manager's team: the same two tools on several of their direct reports at once. Production's 360 part and
+// Grade H appraisal are left out, and so is the note in the manager's chat.
+
+export type TeamPart = 'pm_approve' | 'tc_approve' | 'idp_review';
+export const TEAM_PARTS = MANAGER_PARTS as readonly TeamPart[];
+/** reopen: they submitted it. time: not done and closed for everyone. none: open to them already. */
+export type TeamOutcome = 'reopen' | 'time' | 'none';
+export interface TeamMember { id: string; name: string; employeeNo: string; released: boolean; takingPart: boolean; parts: Record<TeamPart, TeamOutcome> }
+export interface TeamPlan { manager: { id: string; name: string }; cycleName: string; people: TeamMember[] }
+
+const TEAM_ONLY = "Only the super admin, or an admin whose role may reopen a line manager's team in their own group or units, does this.";
+const NO_RUNNING = 'There is no running cycle, so nothing can be reopened or given more time.';
+
+const teamMay = (access: Access, id: string): boolean => access.isSuper || access.adminFor(id, 'cycle.team_reopen');
+const reportsTo = (access: Access, id: string, managerId: string): boolean => access.link.managerOf(id)?.employmentId === managerId;
+
+/** The direct reports of that line manager the caller's tick reaches; empty without the tick over the manager. */
+export async function teamIds(tx: Tx, ctx: SessionContext, access: Access, managerId: string): Promise<string[]> {
+  if (!UUID.test(managerId) || !access.link.person(managerId) || !teamMay(access, managerId)) return [];
+  const rows = await tx.execute<{ id: string }>(sql`select id from employment where tenant_id = ${ctx.tenantId}::uuid`);
+  return [...rows].map(r => r.id).filter(id => teamMay(access, id) && reportsTo(access, id, managerId));
+}
+
+/** Each person's three parts, in one read. */
+async function teamMembers(tx: Tx, ctx: SessionContext, access: Access, cycle: Cycle, cycleId: string, managerId: string, ids: string[], now: Date): Promise<TeamMember[]> {
+  if (!ids.length) return [];
+  const rows = await tx.execute<{ id: string; part: TeamPart; done: boolean | null; released: boolean; open: boolean }>(sql`
+    select s.id, p.part,
+      app.onehr_step_submitted(${cycleId}::uuid, p.part, s.id, ${managerId}::uuid, null::uuid) as done,
+      app.onehr_subject_released(${cycleId}::uuid, s.id) as released,
+      (exists(select 1 from performance_onehr_late_pass l where l.tenant_id = ${ctx.tenantId}::uuid and l.cycle_id = ${cycleId}::uuid and l.part = p.part
+         and l.holder_employment_id = ${managerId}::uuid and l.subject_employment_id = s.id and l.closed_at is null and l.until_at > ${now.toISOString()}::timestamptz)
+       or exists(select 1 from performance_onehr_reopen r where r.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and r.part = p.part
+         and r.holder_employment_id = ${managerId}::uuid and r.subject_employment_id = s.id and r.closed_at is null and r.until_at > ${now.toISOString()}::timestamptz)) as open
+    from (values ${sql.join(ids.map(id => sql`(${id}::uuid)`), sql`, `)}) as s(id)
+    cross join (values ('pm_approve'), ('tc_approve'), ('idp_review')) as p(part)`);
+  // Only a person the caller can read as left out is refused for it.
+  const out = new Set((await assessmentParticipantsTx(tx, cycleId)).filter(p => !p.takingPart).map(p => p.employmentId));
+  return ids.map(id => {
+    const person = access.link.person(id)!;
+    const mine = [...rows].filter(r => r.id === id);
+    const parts = Object.fromEntries(TEAM_PARTS.map(part => {
+      const row = mine.find(r => r.part === part);
+      return [part, row?.done ? 'reopen' : !row?.open && cycle.closed(part as WindowCell) ? 'time' : 'none'];
+    })) as Record<TeamPart, TeamOutcome>;
+    return { id, name: person.name, employeeNo: person.employeeNo, released: mine.some(r => r.released), takingPart: !out.has(id), parts };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** What the panel lists. null: not theirs to open, nobody to list, or no running cycle. */
+export function teamPlan(ctx: SessionContext, cycleId: string, managerId: string, now = new Date()): Promise<TeamPlan | null> {
+  return withPerformanceTenant(ctx, async tx => {
+    const access = await loadAccess(tx, ctx);
+    const ids = await teamIds(tx, ctx, access, managerId);
+    if (!ids.length) return null;
+    let cycle: Cycle;
+    try { cycle = await activeCycle(tx, ctx, cycleId, NO_RUNNING, now); }
+    catch (error) { if (error instanceof Refused) return null; throw error; }
+    return { manager: { id: managerId, name: access.link.person(managerId)!.name }, cycleName: cycle.name,
+      people: await teamMembers(tx, ctx, access, cycle, cycleId, managerId, ids, now) };
+  });
+}
+
+export interface TeamInput {
+  cycleId: string;
+  managerId: string;
+  personIds: readonly string[];
+  parts: readonly string[];
+  /** 1 to 14: how long a closed step stays open. */
+  days?: number | null;
+  reason: string;
+}
+
+/** All or nothing: one refusal anywhere writes nothing. */
+export function teamOpenAgain(ctx: SessionContext, input: TeamInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, async (tx, access) => {
+    const lm = input.managerId;
+    if (!UUID.test(lm) || !teamMay(access, lm)) refuse(TEAM_ONLY);
+    const manager = nameOf(access, lm);
+    const cycle = await activeCycle(tx, ctx, input.cycleId, NO_RUNNING, now);
+    const parts = TEAM_PARTS.filter(p => input.parts.includes(p));
+    if (!parts.length) refuse(`Pick at least one part: ${TEAM_PARTS.map(p => PART_NAME[p]).join(', ')}.`);
+    const ids = [...new Set(input.personIds)];
+    if (!ids.length) refuse('Tick at least one person.');
+    if (ids.some(id => !UUID.test(id) || !reportsTo(access, id, lm))) refuse(`That isn't one of ${manager.name}'s direct reports.`);
+    const outside = ids.filter(id => !teamMay(access, id));
+    if (outside.length) refuse(outside.map(id => `${nameOf(access, id).name} isn't in your own group or units, so you can't reopen their parts or give them more time.`).join(' '));
+    const people = await teamMembers(tx, ctx, access, cycle, input.cycleId, lm, ids, now);
+    const refused = people.flatMap(p => !p.takingPart ? [`${p.name} isn't taking part in ${cycle.name}, so nothing can be reopened or given more time.`]
+      : p.released ? [`${p.name}'s ${cycle.name} results are out, so nothing in this cycle can be reopened or given more time.`] : []);
+    if (refused.length) refuse(refused.join(' '));
+    const reason = reasonOf(input.reason, 'Give a reason to reopen it: the person it goes back to sees it.');
+    const days = input.days ?? 2;
+    if (!Number.isInteger(days) || days < 1 || days > 14) refuse('Give 1 to 14 days.');
+
+    const denied: Denied = (_tick, id) => openingDenied(access, 'cycle.team_reopen', id);
+    const made: string[] = [];
+    for (const person of people) {
+      try {
+        for (const part of parts) {
+          if (person.parts[part] === 'reopen')
+            made.push(...await reopen(tx, access, ctx, { cycleId: input.cycleId, personId: person.id, part, reason, days }, now, denied));
+          else if (person.parts[part] === 'time')
+            made.push(...await give(tx, access, ctx, { cycleId: input.cycleId, personId: person.id, parts: [part], until: daysUntil(days, now), reason }, now, denied));
+        }
+      } catch (error) {
+        if (error instanceof Refused) refuse(`Nothing changed. ${person.name}: ${error.message}`);
+        throw error;
+      }
+    }
+    if (!made.length) refuse("Nothing would change: every part chosen is open for them already, or isn't theirs to do.");
+    return made;
   });
 }
