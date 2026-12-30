@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
+import { mayReadFeedback } from '@/packs/performance/onehr/journey-feedback-report';
 import {
   auditActors,
   auditAggregateTypes,
@@ -77,6 +78,7 @@ export default async function AuditPage({
   }>;
 }) {
   const s = await requireAdmin();
+  const readsFeedback = await mayReadFeedback(s);
   const t = await getTranslations('admin.audit');
   // The Area option labels are the module chip's own labels, read from the chip's namespace, so the two
   // are one string in six languages rather than two free to drift.
@@ -194,10 +196,15 @@ export default async function AuditPage({
         <PageHeader
           title={t('title')}
           description={t('description')}
-          actions={isSuperSession(s) ? (
+          actions={isSuperSession(s) || readsFeedback ? (
             <>
-              <Link href="/admin/audit/ai-use" className={btnGhost}>{t('aiUse.link')}</Link>
-              <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link>
+              {readsFeedback && <Link href="/admin/audit/feedback" className={btnGhost}>{t('feedback.link')}</Link>}
+              {isSuperSession(s) && (
+                <>
+                  <Link href="/admin/audit/ai-use" className={btnGhost}>{t('aiUse.link')}</Link>
+                  <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link>
+                </>
+              )}
             </>
           ) : undefined}
         />
