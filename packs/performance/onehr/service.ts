@@ -68,7 +68,9 @@ import { keepLinkedKpis, LINKED_KPI_REFUSAL, assertWindow, earlyYearPolicy, isEa
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import { reportReleaseBelowTx } from './release-service';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+import { ADMIN_REFUSAL } from './access';
 import { loadAccess } from './access-store';
+import { loadKpiAdminAccess } from './kpi-admin-access';
 import { mayCheckInAs } from './check-in-model';
 import { STORE_TEXT_REFUSAL } from './midyear-competency-model';
 import { storedTextRefusal } from './source-screen';
@@ -2101,7 +2103,7 @@ type AssessmentImportKind='targets'|'library';
 export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv:string,kind:AssessmentImportKind,expectedPreview?:string) {
  z.enum(['targets','library']).parse(kind);const records=assessmentImportRecords(csv);
  return withPerformanceTenant(ctx,async tx=>{
-  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);
+  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);if(!(await loadAccess(tx,ctx)).isSuper)throw Error(ADMIN_REFUSAL);
   if(cycle.native.status==='closed'||!cycle.policy.modules.pm)throw Error('KPI configuration is not open for this cycle.');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${ctx.tenantId}:performance-kpi-import`},0))`);
   const companies=await tx.select({id:company.id,name:company.legalName}).from(company).where(sql`app.onehr_admin(${company.id})`).orderBy(asc(company.id));
@@ -2213,7 +2215,7 @@ export async function availableKpiLibraryTx(tx:Tx,r:Awaited<ReturnType<typeof lo
 export async function fillAssessmentCompanyKpi(ctx:SessionContext,cycleId:string,raw:unknown,expectedPreview?:string) {
  const input=z.object({companyId:uuid.nullable(),title:z.string().trim().min(1).max(300),actual:z.number().finite(),note}).parse(raw);
  return withPerformanceTenant(ctx,async tx=>{
-  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);
+  const cycle=await loadCycle(tx,cycleId,true);await requireAdmin(tx,cycleId);if(!(await loadKpiAdminAccess(tx,ctx,cycleId)).admin('pm.bu_kpi'))throw Error(ADMIN_REFUSAL);
   if(!['open','calibration'].includes(cycle.native.status)||!ratedPerformance(cycle.policy))throw Error('Company KPI results require an open performance results cycle.');
   if(input.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${input.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('Company outside your scope.');}
   const rows=await tx.select().from(onehrReview).where(and(eq(onehrReview.cycleId,cycleId),sql`app.assessment_review_participates(${onehrReview.reviewId})`,input.companyId?eq(onehrReview.companyId,input.companyId):undefined)).orderBy(asc(onehrReview.reviewId)).for('update');
