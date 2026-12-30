@@ -58,6 +58,9 @@ import { keepLinkedKpis, LINKED_KPI_REFUSAL, assertWindow, earlyYearPolicy, isEa
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import { loadAccess } from './access-store';
+import { mayCheckInAs } from './check-in-model';
+import { STORE_TEXT_REFUSAL } from './midyear-competency-model';
+import { storedTextRefusal } from './source-screen';
 import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable } from './review-access';
 
 const uuid = z.uuid();
@@ -303,7 +306,9 @@ export async function saveOnehrKpiCheckInTx(tx:Tx,ctx:SessionContext,reviewId:st
  uuid.parse(kpiId);z.enum(checkInAnswers).parse(answer);note.parse(text);
   const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_results',expected,'self');
   if(!r.cycle.policy.modules.pm||r.cycle.policy.kind!=='quarterly')throw Error('KPI status check-ins belong to quarterly cycles.');
-  const k=r.kpis.find(k=>k.id===kpiId);if(!k||k.setting!=='approved')throw Error('Agree the KPI before checking in.');
+  if(!mayCheckInAs(await loadAccess(tx,ctx))||(await bgLeaderCyclesTx(tx,ctx,await workspaceSessionsTx(tx))).has(r.cycle.native.id))throw Error('You have no KPI check-in in this cycle.');
+  const k=r.kpis.find(k=>k.id===kpiId);if(!k||k.hrOwned)throw Error('This KPI is not yours to check in.');
+  if(storedTextRefusal(text,'self'))throw Error(STORE_TEXT_REFUSAL);
   const checkIn={answer,note:text,at:new Date().toISOString(),userId:ctx.userId!};
   await touchReview(tx,reviewId,{kpis:r.kpis.map(k=>k.id===kpiId?{...k,checkIn}:k)});
   await audit(tx,ctx,reviewId,'kpi-checkin-saved',{kpiId,fields:(['answer','note'] as const).filter(field=>k.checkIn?.[field]!==checkIn[field])});
