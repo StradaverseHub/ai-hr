@@ -47,9 +47,9 @@ const current: MovementCurrentValues = {
 };
 const profileOptions: Record<string, { value: string; label: string }[]> = {};
 for (const field of PERSONNEL_FIELDS) if (field.allowedValuesOwner?.startsWith('profile_option:')) profileOptions[field.allowedValuesOwner.slice(15)] = [];
-const newEvent = (types: Parameters<typeof MovementNewEvent>[0]['types']) => render(
+const newEvent = (types: Parameters<typeof MovementNewEvent>[0]['types'], over: Partial<MovementCurrentValues> = {}) => render(
   <NextIntlClientProvider locale="en" messages={messages}>
-    <MovementNewEvent employmentId="fictional-employee" today={todayInKualaLumpur()} isBlacklisted={false} current={current}
+    <MovementNewEvent employmentId="fictional-employee" today={todayInKualaLumpur()} isBlacklisted={false} current={{ ...current, ...over }}
       departments={[{ id: 'department-a', name: 'Fictional A dept' }, { id: 'department-b', name: 'Fictional B dept' }]}
       positions={[{ id: 'position-a', name: 'Fictional Analyst' }]} businessUnits={[]} grades={[]} locations={[]} managers={[]}
       employmentTypes={[{ value: 'full_time', label: 'Full time' }]} profileOptions={profileOptions} terminationReasons={[]}
@@ -93,6 +93,29 @@ describe('ba3d0460 — saving a movement event as a record only', () => {
     const posted = createAction.mock.calls[0]![0] as FormData;
     expect(posted.has('recordOnly')).toBe(false);
     expect(posted.get('departmentId')).toBe('department-b');
+  });
+
+  it('counts another Rate as a change, and the same Rate as none', async () => {
+    const user = userEvent.setup();
+    const { container } = newEvent([{ code: 'transfer', label: null, behaviourKind: 'transfer' }],
+      { basicSalary: '3000.00', currency: 'MYR', payMode: 'daily', paymentTerm: 'monthly', rateAmount: '150.00' });
+    const tick = await screen.findByRole('checkbox', { name: new RegExp(tf.recordOnly.replace(/[.]/g, '\\.')) });
+    const rate = container.querySelector<HTMLInputElement>('input[name="rateAmount"]')!;
+    await waitFor(() => expect(tick).toBeEnabled());
+    await user.clear(rate);
+    await user.type(rate, '150');
+    await waitFor(() => expect(tick).toBeEnabled());
+    expect(saveButton()).toBeDisabled();
+
+    await user.clear(rate);
+    await user.type(rate, '160');
+    await waitFor(() => expect(tick).toBeDisabled());
+    expect(saveButton()).toBeEnabled();
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(createAction).toHaveBeenCalled());
+    const posted = createAction.mock.calls[0]![0] as FormData;
+    expect(posted.get('rateAmount')).toBe('160');
+    expect(posted.has('recordOnly')).toBe(false);
   });
 
   it('never offers it for a type whose Field Controls require a change', async () => {

@@ -26,6 +26,7 @@ import { GENERATE_HREF } from '../lib/leave-generation-results';
 import en from '../messages/en.json';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+import { canDraw } from './helpers/script-fonts';
 import { lineOf, untilMonthWorld } from './helpers/until-month-world';
 
 const G = en.admin.leaveGenerate;
@@ -228,21 +229,17 @@ it('the month field, the six columns and the record, at three widths and in six 
       const text = await page.locator('main').innerText();
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       const records = page.getByTestId('generate-records');
-      expect(await records.innerText(), locale).toContain(words.month.until.replace('{month}', generationMonthName(9, locale)));
-      // The month makes the table no wider: the same table with the two columns it changed as they were, and without the words.
-      if (device === 'desktop') wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
-        const over = () => el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
-        const now = over(), heads = el.querySelectorAll<HTMLElement>('thead th'), months = el.querySelectorAll<HTMLElement>('tbody td:nth-child(3) span');
-        if (heads.length !== 12 || months.length === 0) throw new Error('The records table is not the one this measures.');
-        heads[2].style.width = heads[2].style.minWidth = '4rem';
-        heads[3].style.minWidth = '8rem';
-        months.forEach((span) => { span.style.display = 'none'; });
-        const before = over();
-        heads[2].style.width = heads[2].style.minWidth = heads[3].style.minWidth = '';
-        months.forEach((span) => { span.style.display = ''; });
-        return now - before;
+      expect(await records.innerText(), locale).toContain(generationMonthName(9, locale));
+      // a90db304: the month has a column of its own, and the twelve fit the screen in every language this machine can draw.
+      if (device === 'desktop' && canDraw(locale)) wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
+        if (el.querySelectorAll('thead th').length !== 12) throw new Error('The records table is not the one this measures.');
+        return el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
       });
       spills[`${device} ${locale} records`] = await outOfTheirBox(page);
+      if (device !== 'phone' && ['en', 'ta'].includes(locale)) {
+        await records.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await shot(page, `08-records-${device}-${locale}`);
+      }
     }
     await context.close();
   }
@@ -265,12 +262,12 @@ it('the month field, the six columns and the record, at three widths and in six 
     expect(await w.rows(aina, medical)).toHaveLength(1);
     expect(await w.rows(nur)).toEqual([]);
     const records = page.getByTestId('generate-records');
-    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => (tr.children[2] as HTMLElement).innerText.trim().split(/\s*\n\s*/)));
-    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([[String(YEAR), 'until September'], [String(YEAR), 'until September'], [String(YEAR), 'until August'], [String(YEAR)]]);
+    const yearCells = () => records.locator('tr[data-run]').evaluateAll((rows) => rows.map((tr) => [2, 3].map((i) => (tr.children[i] as HTMLElement).innerText.trim())));
+    await expect.poll(yearCells, { timeout: 60_000 }).toEqual([[String(YEAR), 'September'], [String(YEAR), 'September'], [String(YEAR), 'August'], [String(YEAR), '–']]);
     await records.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await shot(page, '08-records');
     await records.locator('tr[data-run]').first().getByRole('button').first().click();
-    await expect.poll(() => page.getByRole('dialog').getByRole('heading', { level: 2 }).innerText()).toContain(`Leave year ${YEAR}, until September`);
+    await expect.poll(() => page.getByRole('dialog').getByTestId('generate-run-facts').innerText()).toMatch(new RegExp(`${YEAR}[\\s\\S]*September`));
     await shot(page, '09-view-results');
     await context.close();
   }
