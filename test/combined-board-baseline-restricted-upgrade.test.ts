@@ -685,6 +685,10 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
  {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
  // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
  {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
+// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
+ {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
+// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
+ {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
   ]);
   const expectedLedger=journal.entries.map(e=>({hash:sha(readFileSync(join(migrations,e.tag+'.sql'))),created_at:String(e.when)}));
   writeFileSync(join(migrations,'meta/_journal.json'),JSON.stringify({...journal,entries:frozen.entries}));

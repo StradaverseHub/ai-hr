@@ -932,6 +932,10 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:15470,when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder'},
  // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
  {idx:15480,when:1795495012080,tag:'12080_onehr_group_chief_group_read'},
+// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
+ {idx:15490,when:1795495012090,tag:'12090_onehr_competency_manager_guard'},
+// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
+ {idx:15500,when:1795495012100,tag:'12100_onehr_review_reviewer_guard'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1579,6 +1583,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '12060_onehr_seat_people':'71f0dfc0f4cbbb1bc55eb195b257470b5027f16c82c01e7e5854e0665d3429ba',
  '12070_onehr_seat_people_module_and_holder':'5c94fcd988d2b56a20ca7548dc729ceaf325d5511f1053c687ada4bf38596d32',
  '12080_onehr_group_chief_group_read':'a1edda2342ff678279199c2fac9e93f9e81c0540a0618fb9f4850a5387bd5681',
+ '12090_onehr_competency_manager_guard':'78b5bd24144cf24846dbce82e5bbf68e368b6595693eb288201c4444cb3cedb3',
+ '12100_onehr_review_reviewer_guard':'662f2bd9b085138420a4882a7fb2a1db069aae1e253317ba9c930d60661c86e9',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

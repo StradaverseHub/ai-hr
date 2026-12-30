@@ -648,6 +648,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:15470,version:'7',when:1795495012070,tag:'12070_onehr_seat_people_module_and_holder',breakpoints:true},
  // 29 Dec 2026: OneHR people link, 12080, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
  {idx:15480,version:'7',when:1795495012080,tag:'12080_onehr_group_chief_group_read',breakpoints:true},
+// 29 Dec 2026 (Performance Year-End, 12090, PROVISIONAL) — the line manager's competency review guard: one trigger, no table. Additive.
+ {idx:15490,version:'7',when:1795495012090,tag:'12090_onehr_competency_manager_guard',breakpoints:true},
+// 30 Dec 2026 (Performance Year-End, 12100, PROVISIONAL) — who a review belongs to and who reviews it: one trigger, no table. Additive.
+ {idx:15500,version:'7',when:1795495012100,tag:'12100_onehr_review_reviewer_guard',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2555,6 +2559,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.api_builder_company_delete_guard()',app:false},
    // 10710 (PR 718): Performance Core. Whether the session is the tenant-wide super admin, and the employments of the companies it
    // is the performance and compensation partner of (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.onehr_competency_manager_guard()',app:false},{fn:'app.onehr_competency_blank_start()',app:false},{fn:'app.performance_review_people_guard()',app:false},
    {fn:'app.onehr_core_corrector()',app:true},
    {fn:'app.onehr_core_partner_employment_ids()',app:true},
    // 10770 (board af21d85f): what Personnel Postings say about one employment, for HR who may maintain it (PUBLIC revoked,
@@ -2699,6 +2704,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_submission_record_use(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_coordinates()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_my_page_available()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.onehr_competency_manager_guard()","owner":"OWNER","definer":false,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=public, pg_temp"]},{"fn":"app.onehr_competency_blank_start()","owner":"OWNER","definer":false,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=public, pg_temp"]},{"fn":"app.performance_review_people_guard()","owner":"OWNER","definer":false,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=public, pg_temp"]},
    {"fn":"app.onehr_core_corrector()","owner":"OWNER","definer":false,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.onehr_core_partner_employment_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.onehr_ye_super()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},

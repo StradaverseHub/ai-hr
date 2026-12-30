@@ -6,7 +6,7 @@
  * person's words is stood in for, so `askCompetencyAgentAction` covers our own reads and writes around it, on the costliest path (answers and
  * a remark both found). Budgets only go down. All names are invented. */
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: undefined as unknown }));
@@ -96,7 +96,9 @@ describe('what the competency self-assessment costs the database', () => {
       talk.sendReviewMessage.mockImplementationOnce(async () => {
         const [row] = await owner.db.select({ revision: schema.onehrReview.revision }).from(schema.onehrReview).where(eq(schema.onehrReview.reviewId, reviewId));
         await owner.db.insert(schema.assessmentDraft).values({ tenantId: session.tenantId, reviewId, actorUserId: session.userId!, kind: 'competency_self', contextId: reviewId, reviewRevision: row!.revision,
-          payload: { kind: 'competency_self', sections: {}, remark: 'I want to grow in planning.', answers: Object.fromEntries(ids.map((id) => [id, { answer: 'no', remark: '' }])) } });
+          payload: { kind: 'competency_self', sections: {}, remark: 'I want to grow in planning.', answers: Object.fromEntries(ids.map((id) => [id, { answer: 'no', remark: '' }])) } })
+          .onConflictDoUpdate({ target: [schema.assessmentDraft.reviewId, schema.assessmentDraft.actorUserId, schema.assessmentDraft.kind, schema.assessmentDraft.contextId],
+            set: { payload: sql`excluded.payload`, reviewRevision: row!.revision } });
         return { revision: 1, messages: [{ id: randomUUID(), role: 'assistant', text: 'Noted.', at: new Date().toISOString(), kind: 'update' }], draftUpdated: true };
       });
       expect(await measure('ask', who, () => askCompetencyAgentAction(reviewId, null, 'Not yet for any of them'))).toMatchObject({ ok: true });

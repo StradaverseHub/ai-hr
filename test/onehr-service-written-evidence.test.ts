@@ -514,7 +514,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await expect(importOnehrRewardResults(a,unitId,reward.unit.revision)).rejects.toThrow(/No finalized assessment/);
     await perf.releaseOnehrResult(a,reviewId,'potential',true);
     expect((await view(self)).result?.potential).toBe('Mid');
-    await perf.submitOnehrCompetencies(mgr,reviewId,(await view()).revision,{'skill-1':{answer:'yes',remark:'Observed delivery'},'skill-2':{answer:'yes',remark:'Observed future skill'}},true);
+    await perf.submitOnehrCompetencies(mgr,reviewId,(await view()).revision,{'skill-1':{answer:'yes',remark:'Observed delivery'},'skill-2':{answer:'yes',remark:'Observed future skill'}},true,'Seen in delivery across the year.');
     expect((await view(self)).result?.potential).toBe('High');
     const sessionId=await perf.createOnehrCalibration(a,cycleId,{name:'Interim department assessment',companyId:b.companyId,tier:'hod',reviewerUserIds:[a.userId!],reviewIds:[reviewId],pbtAchievement:100,mode:'after'});
     let c=await perf.getOnehrCalibration(a,sessionId);
