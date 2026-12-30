@@ -23,8 +23,8 @@ import { round2Refusal } from './yearend-tbox-round2-gate';
 import type { DeptDeps } from './yearend-dept-review-service';
 import type { TableDeps } from './yearend-calib-table-service';
 
-type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
-type Row = Record<string, any>;
+export type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
+export type Row = Record<string, any>;
 
 export const NO_DATES = "This part can't be changed yet: its dates aren't set up here.";
 export const NO_LOCK = "Locking isn't available here yet.";

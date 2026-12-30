@@ -7,6 +7,7 @@ import { bgceoBox, pmPopulation } from './yearend-calibration-unit-model';
 import { dbRound2ReadStore } from './yearend-tbox-round2-read-db';
 import { round2Refusal } from './yearend-tbox-round2-gate';
 import type { R2Ctx, R2Ports, R2User } from './yearend-tbox-round2-model';
+import { bgRefusals } from './yearend-bg-box-refusals';
 import type { BoxDeps } from './yearend-talent-box-service';
 import { properName } from './source-guards';
 
@@ -90,6 +91,7 @@ export function withBgBoxDeps<T>(
       waitingOn: () => Promise.resolve([]), lockedOnTalentBox: false,
       curveRefusal: wiring.curveRefusal ?? (() => Promise.resolve(NO_LOCK)), textRefusal: h.textRefusal,
     } as unknown as BoxDeps;
+    Object.assign(deps, bgRefusals(tx, h, bg, () => deps));
     return fn(tx, deps, groups.map((g) => ({ key: g, label: String(properName(g as never)), pick: { seat: 'bg' as const, bg: g } })));
   });
 }

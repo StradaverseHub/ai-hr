@@ -23,6 +23,14 @@ export const BG_LOCKED = 'This calibration is locked.';
 export type BoxDeps = Omit<TableDeps, 'seat'> & {
   seat: TableDeps['seat'] | 'bg';
   moveRefusal?(subjectId: number): Promise<string | null>;
+  /** Rated offline by Group People: on the box as a record only. */
+  offlineRefusal?(subjectId: number, name: string): string | null;
+  /** The super admin's move on a locked Round 1. */
+  superTake?(subjectId: number): Promise<string | null>;
+  /** A group that takes the whole call leaves this seat reading only. */
+  groupRefusal?(subjectId: number, name: string): Promise<string | null>;
+  /** A move into a status already at its maximum. */
+  fullRefusal?(subjectId: number, perf: string, potential: string, people: BoxPerson[]): Promise<string | null>;
 };
 const tierOf = (deps: BoxDeps) => (deps.seat === 'bg' ? 'bgceo' : 'buceo');
 const lockedSays = (deps: BoxDeps) => (deps.seat === 'bg' ? BG_LOCKED : LOCKED_MSG);
@@ -138,7 +146,9 @@ export async function loadTalentBox(tx: Tx, deps: BoxDeps): Promise<TalentBox> {
     const pm = axisOf('pm');
     const pot = axisOf('pot');
     const placed = pm.band !== null && pot.band !== null && !pm.isDefault && !pot.isDefault;
-    const reason = shut ? shut.get(p.id) ?? await deps.moveRefusal?.(p.id) ?? null : lockedSays(deps);
+    const reason = deps.offlineRefusal?.(p.id, p.name) ?? (shut
+      ? await deps.moveRefusal?.(p.id) ?? shut.get(p.id) ?? await deps.groupRefusal?.(p.id, p.name) ?? null
+      : lockedSays(deps));
     people.push({ id: p.id, name: p.name, company: p.company, pm, pot, placed, reason });
   }
   return { people, pat: deps.pat, locked, closedReason };
@@ -161,16 +171,24 @@ export async function moveTalentBox(
   const bad = deps.textRefusal(remark) ?? calibRemarkOver(tierOf(deps), remark);
   if (bad) return no(bad);
   if (deps.access.isSuper && !remark) return no('Add a remark saying why you are changing this band.');
-  const round2 = await deps.moveRefusal?.(subjectId);
-  if (round2) return no(round2);
+  const early = deps.offlineRefusal?.(subjectId, person.name) ?? await deps.moveRefusal?.(subjectId)
+    ?? (deps.access.isSuper ? await deps.superTake?.(subjectId) : null);
+  if (early) return no(early);
   if (await isLocked(tx, deps)) return no(lockedSays(deps));
   const why = await blocked(deps, person);
   if (why) return no(why);
-  const row = (await loadTalentBox(tx, deps)).people.find((r) => r.id === subjectId);
+  const grouped = await deps.groupRefusal?.(subjectId, person.name);
+  if (grouped) return no(grouped);
+  const { people } = await loadTalentBox(tx, deps);
+  const row = people.find((r) => r.id === subjectId);
   if (!row) return no(NOT_IN_SCOPE);
   // A default is nobody's choice, so choosing the same band still places the person.
   const changed = AXES.filter((axis) => row[axis].isDefault || row[axis].band !== wanted[axis]);
   if (!changed.length) return no(NOTHING_MSG);
+  if (!deps.access.isSuper) {
+    const full = await deps.fullRefusal?.(subjectId, wanted.pm, wanted.pot, people);
+    if (full) return no(full);
+  }
   if (changed.includes('pm') && row.pm.cameIn === null) return no(NOT_FINAL);
   // Changing Group People's row takes a new remark of this seat's own.
   if (changed.some((axis) => row[axis].setByGroupPeople && (!remark || remark === row[axis].remark))) return no(SET_BY_GROUP_PEOPLE);
