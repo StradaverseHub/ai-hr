@@ -17757,7 +17757,7 @@
           "firstNotZero": "第一个层级从 0 开始。请输入 0。",
           "overlap": "在上一层级结束前就开始。请输入 {years}。",
           "gap": "与上一层级之间有空缺。请输入 {years}。",
-          "lastNotOpen": "请留空：最后一个层级没有上限。"
+          "lastNotOpen": "请留空，或新增下一个层级。最后一个层级没有上限。"
         },
         "employees": "员工资格",
         "nobodyChosen": "尚未选择员工。",

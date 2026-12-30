@@ -17757,7 +17757,7 @@
           "firstNotZero": "Bậc đầu tiên bắt đầu từ 0. Hãy nhập 0.",
           "overlap": "Bắt đầu trước khi bậc trên kết thúc. Hãy nhập {years}.",
           "gap": "Để lại khoảng trống sau bậc trên. Hãy nhập {years}.",
-          "lastNotOpen": "Hãy để trống: bậc cuối không có giới hạn trên."
+          "lastNotOpen": "Hãy để trống, hoặc thêm bậc tiếp theo. Bậc cuối không có giới hạn trên."
         },
         "employees": "Điều kiện của nhân viên",
         "nobodyChosen": "Chưa chọn nhân viên nào.",
