@@ -10179,6 +10179,13 @@
       "when": 1795495018347,
       "tag": "18347_onehr_person_kpi",
       "breakpoints": true
+    },
+    {
+      "idx": 21414,
+      "version": "7",
+      "when": 1795495018348,
+      "tag": "18348_onehr_named_reviewer_lock",
+      "breakpoints": true
     }
   ]
 }
