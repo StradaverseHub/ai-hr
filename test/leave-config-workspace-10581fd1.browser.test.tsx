@@ -90,6 +90,8 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
       type={replacementLeaveType({
         id: ID, name: type.name, code: type.code, role: 'annual', yearCycleOverride: 'c2c', offersEmergencyLeave: false,
         allowNegativeBalance: true, maxNegativeBalance: 5, rules: { accrualMethod: 'grant_on_hire_prorated' },
+        // acf8325b — a list under a choice is there while the choice needs it.
+        maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year',
       })}
       sweep={{
         leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
@@ -298,7 +300,7 @@ const field = <T extends HTMLElement>(selector: string) => [...body()!.querySele
 const SETTING: Partial<Record<Step, { selector: string; values: [string, string, string] }>> = {
   leaveTypes: { selector: 'input[name="name"]:not([type="hidden"])', values: ['Annual Leave', 'Fictional Renamed Leave', 'Fictional Third Name'] },
   leavePolicy: { selector: 'select[name="allowUnpaidLeaveValue"]', values: ['no', 'yes', 'no'] },
-  leaveApplicationRules: { selector: 'input[name="maxConsecutiveDays"]', values: ['', '7', '9'] },
+  leaveApplicationRules: { selector: 'input[name="minAdvanceDays"]', values: ['', '7', '9'] },
   leavePayrollImpact: { selector: 'input[name="unpaid"]:not([type="hidden"])', values: ['off', 'on', 'off'] },
 };
 const shows = (step: Step) => {
