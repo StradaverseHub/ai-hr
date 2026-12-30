@@ -134,9 +134,9 @@ export async function gradehTeam(ctx: SessionContext) {
 }
 
 // The person's own note, once they have sent it. A draft stays theirs.
-async function noteOf(tx: Tx, cycleId: string, d: Draft) {
+async function noteOf(tx: Tx, cycleId: string, employmentId: string, d: Draft) {
   if (!d.record.staffSubmittedAt) return null;
-  const [row] = await tx.select({ note: R.staffNote }).from(R).where(and(eq(R.cycleId, cycleId), eq(R.employmentId, d.employmentId)));
+  const [row] = await tx.select({ note: R.staffNote }).from(R).where(and(eq(R.cycleId, cycleId), eq(R.employmentId, employmentId)));
   return row?.note ?? null;
 }
 
@@ -150,7 +150,7 @@ export async function gradehDraft(ctx: SessionContext, employmentId: string, loc
     return {
       cycleId: cycle.cycleId, person, draft: d, ready: ready(d), status: draftStatus(d, ready(d)),
       scores: draftScores(d, settings), blockers: draftBlockers(d, settings),
-      ack: await ackOf(tx, cycle.cycleId, id), selfAck: await selfAckOf(tx, cycle.cycleId, id), staffNote: await noteOf(tx, cycle.cycleId, d), deemed: isDeemed(d, settings.deemed),
+      ack: await ackOf(tx, cycle.cycleId, id), selfAck: await selfAckOf(tx, cycle.cycleId, id), staffNote: await noteOf(tx, cycle.cycleId, id, d), deemed: isDeemed(d, settings.deemed),
       text: await gradehFormText(tx, locale),
     };
   });

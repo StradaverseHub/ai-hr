@@ -16,6 +16,15 @@ import { saveGradehAction, submitGradehAction } from '../actions';
 
 export type Step = 'attributes' | 'kpis' | 'statements' | 'comments' | 'results';
 type Values = Record<string, string>;
+type KpiAnswer = { pct?: string; rating?: string; reason?: string };
+type Payload =
+  | { name: 'attributes'; ratings: Values }
+  | { name: 'statements'; answers: Values }
+  | { name: 'kpis'; lines: Record<string, KpiAnswer> }
+  | {
+    name: 'comments'; achievements?: string; strengths?: string; development?: string;
+    promo?: 'no' | 'yes'; promoReason?: string; conversationHeld?: boolean;
+  };
 
 /** The stored draft as field values, one name per field of the step. */
 function stored(step: Step, d: Draft): Values {
@@ -23,7 +32,7 @@ function stored(step: Step, d: Draft): Values {
   if (step === 'attributes') return Object.fromEntries(GRADEH_ATTRIBUTES.map((k) => [k, String(d.ratings[k] ?? '')]));
   if (step === 'statements') return Object.fromEntries(GRADEH_STATEMENTS.map(([lp, n]) => [`${lp}.${n}`, d.answers[`${lp}.${n}`] ?? '']));
   if (step === 'kpis') {
-    return Object.fromEntries(d.lines.flatMap((l) => [
+    return Object.fromEntries(d.lines.flatMap((l): [string, string][] => [
       [`pct:${l.id}`, String(l.lmPct ?? l.staffPct ?? '')], [`rating:${l.id}`, String(l.lmRating ?? '')], [`reason:${l.id}`, l.lmReason ?? ''],
     ]));
   }
@@ -32,12 +41,12 @@ function stored(step: Step, d: Draft): Values {
 }
 
 /** What one save sends: only what has an answer. */
-function payload(step: Step, d: Draft, v: Values) {
+function payload(step: Step, d: Draft, v: Values): Payload {
   const filled = () => Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
   if (step === 'attributes') return { name: 'attributes', ratings: filled() };
   if (step === 'statements') return { name: 'statements', answers: filled() };
   if (step === 'kpis') {
-    const lines = d.lines.filter((l) => !l.shared).flatMap((l) => {
+    const lines = d.lines.filter((l) => !l.shared).flatMap((l): [string, KpiAnswer][] => {
       const pct = v[`pct:${l.id}`] ?? '', rating = v[`rating:${l.id}`] ?? '', reason = v[`reason:${l.id}`] ?? '';
       if (l.groupScale === 'OTHER') return rating ? [[l.id, { rating }]] : [];
       return pct.trim() || reason.trim() || l.staffPct !== null ? [[l.id, { pct, reason }]] : [];
@@ -47,7 +56,7 @@ function payload(step: Step, d: Draft, v: Values) {
   if (step === 'comments') return { name: 'comments', ...v };
   return {
     name: 'comments', conversationHeld: v.conversationHeld === '1',
-    ...(v.promo ? { promo: v.promo, ...(v.promo === 'yes' ? { promoReason: v.promoReason } : {}) } : {}),
+    ...(v.promo === 'yes' ? { promo: v.promo, promoReason: v.promoReason } : v.promo === 'no' ? { promo: v.promo } : {}),
   };
 }
 

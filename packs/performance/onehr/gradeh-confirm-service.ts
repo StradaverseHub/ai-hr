@@ -39,7 +39,7 @@ export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: stri
   }).from(P).innerJoin(employment, eq(employment.id, P.employmentId)).where(eq(P.cycleId, cycle.cycleId));
   const before = new Set((await tx.select({ id: H.employmentId }).from(H).where(eq(H.cycleId, cycle.cycleId))).map((r) => r.id));
   for (const r of listed) {
-    const hold = !r.cutOverride && heldByCutoff(r.confirmedOn, policy.confirmCutoff);
+    const hold = !r.cutOverride && heldByCutoff(r.confirmedOn, policy.confirmCutoff ?? null);
     if (hold && !before.has(r.employmentId)) out.held.push(r.employmentId);
     if (!hold && before.has(r.employmentId) && isGradeH(a.link.person(r.employmentId)?.jobGrade)) out.broughtIn.push(r.employmentId);
   }
@@ -71,7 +71,7 @@ export async function markGradehConfirmed(ctx: SessionContext, input: z.input<ty
   if (!userId) throw new Error(NOT_ALLOWED);
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
-    if (!a.isSuper || a.link.me.employmentId === p.employmentId) throw new Error(NOT_ALLOWED);
+    if (!a.isSuper || a.link.me?.employmentId === p.employmentId) throw new Error(NOT_ALLOWED);
     if (!a.link.person(p.employmentId)) throw new Error(PERSON_NOT_FOUND);
     const done = await tx.update(employment).set({ confirmationDate: p.confirmedOn }).where(eq(employment.id, p.employmentId))
       .returning({ id: employment.id });

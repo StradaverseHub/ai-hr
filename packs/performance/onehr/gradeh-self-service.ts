@@ -15,7 +15,8 @@ import { gradehDeemedDeadline, gradehSetting, GRADEH_STATEMENTS } from './gradeh
 import {
   countedAs, helpFor, helpItems, mergeLines, selfStep, selfWeighted, sendCheck, type SelfStored,
 } from './gradeh-self-model';
-import { assertWindow, policySchema } from './model';
+import { gradehWindowShut } from './gradeh-window';
+import { policySchema } from './model';
 
 const NOT_FOUND = 'Not found.';
 const STALE = 'This page is out of date. Open it again.';
@@ -54,11 +55,6 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
 }
 type Opened = Awaited<ReturnType<typeof open>>;
 
-/** Why this part is shut, in words, or null while it is open. */
-function shut(o: Opened, cell: 'gradeh_kpi' | 'gradeh_ack'): string | null {
-  try { assertWindow(o.policy, cell); return null; } catch (error) { return error instanceof Error ? error.message : NOT_FOUND; }
-}
-
 const helpHere = async (tx: Tx, o: Opened, locale?: string) => helpItems(await gradehHelpText(tx, locale)).filter((x) =>
   (x.id !== 'deadline' || o.deemedOn) && (x.id !== 'kpi_shared' || o.self.lines.some((l) => l.shared)));
 
@@ -77,7 +73,7 @@ export async function gradehSelfOpen(ctx: SessionContext): Promise<boolean> {
 export async function gradehSelf(ctx: SessionContext, locale?: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx);
-    const kpiShut = o.step === 'kpi' ? shut(o, 'gradeh_kpi') : null, ackShut = o.step === 'ack' ? shut(o, 'gradeh_ack') : null;
+    const kpiShut = o.step === 'kpi' ? gradehWindowShut(o.policy, 'gradeh_kpi') : null, ackShut = o.step === 'ack' ? gradehWindowShut(o.policy, 'gradeh_ack') : null;
     return {
       cycleId: o.cycle.cycleId, cycleName: o.cycle.name, step: o.step, kind: o.kind, self: o.self,
       lines: o.self.lines.map((l) => ({ ...l, countedAs: countedAs(l) })), weighted: selfWeighted(o.self.lines),
@@ -105,7 +101,7 @@ export async function saveGradehSelf(ctx: SessionContext, input: z.input<typeof 
     if (o.self.route !== 'A') throw new Error('You have no KPI achievement to fill in.');
     if (!o.self.lines.length) throw new Error('Your KPIs are not here yet.');
     if (o.self.sentAt || o.self.submittedAt) throw new Error(SENT);
-    const closed = shut(o, 'gradeh_kpi');
+    const closed = gradehWindowShut(o.policy, 'gradeh_kpi');
     if (closed) throw new Error(closed);
     const lines = mergeLines(o.self.lines, p.values);
     const note = p.note === undefined ? null : remark(p.note, 'note');
@@ -142,7 +138,7 @@ export async function acknowledgeGradehSelf(ctx: SessionContext, input: z.input<
     if (!o.self.submittedAt) throw new Error('Your line manager has not submitted your appraisal yet.');
     if (o.kind === 'deemed') throw new Error('The deadline has passed, so this counts as acknowledged.');
     if (o.kind) throw new Error('This is already acknowledged.');
-    const closed = shut(o, 'gradeh_ack');
+    const closed = gradehWindowShut(o.policy, 'gradeh_ack');
     if (closed) throw new Error(closed);
     const [done] = await tx.select({ ok: sql<boolean>`app.onehr_gradeh_self_ack(${p.cycleId}::uuid, ${o.me}::uuid)` }).from(sql`(SELECT 1) one`);
     if (!done?.ok) throw new Error('This is already acknowledged.');
@@ -159,7 +155,7 @@ export async function askGradehSelf(ctx: SessionContext, message: string, locale
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx);
     const found = helpFor(await helpHere(tx, o, locale), o.step, said);
-    if (found?.id === 'deadline' && o.step === 'ack') return { answer: shut(o, 'gradeh_ack') ?? found.answer };
+    if (found?.id === 'deadline' && o.step === 'ack') return { answer: gradehWindowShut(o.policy, 'gradeh_ack') ?? found.answer };
     return { answer: found?.answer ?? null };
   });
 }
