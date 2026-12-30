@@ -223,7 +223,8 @@ describe('what stays on this page', () => {
   });
 
   it('"Why?" explains the figure about the employee, without the Assistant', async () => {
-    const main = await mount(1280, { sp: { why: 'leave:annual' } });
+    // What can be applied for has a line of its own where it is not the days available: here it is two days less.
+    const main = await mount(1280, { sp: { why: 'leave:annual' }, data: () => { const data = fixture(); Object.assign(data.dashboard!.cards[0]!, { canApplyFor: 9 }); return data; } });
     const panel = document.getElementById('leave-why-annual')!;
     expect(panel.textContent).toContain(T.why.title.replace('{leaveType}', 'Annual Leave').replace('{name}', NAME));
     expect(panel.textContent).toContain(named(T.why.canApplyFor));
@@ -261,6 +262,13 @@ describe('with the keyboard alone', () => {
     await screen.findByRole('listbox');
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => expect(typeField().textContent).not.toBe(chosen));
+    // Tab reaches both dates; how a date is typed is each browser's own, so the day is put into the field that has the focus.
+    for (const name of ['startDate', 'endDate']) {
+      const field = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      await tabTo(() => field);
+      await userEvent.fill(field, '2027-01-18');
+      expect(field.value).toBe('2027-01-18');
+    }
     await answered(dialog);
     let answer!: () => void;
     const slow = new Promise<void>((resolve) => { answer = resolve; }), submit = actions.submit;
@@ -274,7 +282,7 @@ describe('with the keyboard alone', () => {
     await act(async () => { answer(); await slow; });
     await waitFor(() => expect(server.push).toHaveBeenCalledWith(`${PAGE}?employee=${EMPLOYEE}&toast=Done`));
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ employmentId: EMPLOYEE });
+    expect(sent[0]).toMatchObject({ employmentId: EMPLOYEE, startDate: '2027-01-18', endDate: '2027-01-18' });
     expect(KINDS.map((kind) => kind.id)).toContain(sent[0]!.leaveTypeId);
   }, 60_000);
 });
