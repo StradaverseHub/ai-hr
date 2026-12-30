@@ -18403,8 +18403,8 @@
         "new": "新增",
         "notRecorded": "早期运行未记录",
         "everyone": "所有员工",
-        "ownCompaniesCounts": "本次运行还涵盖其他公司。您只看到自己负责的员工，数字也只计算他们。",
-        "ownCompaniesOlder": "本次运行早于按公司保留数字之前。总数只向管理所有公司的管理员显示。"
+        "ownCompaniesCounts": "本次运行还涵盖其他[[legalEntity.otherLower]]。您只看到自己负责的员工，数字也只计算他们。",
+        "ownCompaniesOlder": "本次运行早于按[[legalEntity.oneLower]]保留数字之前。总数只向管理所有[[legalEntity.otherLower]]的管理员显示。"
       },
       "people": {
         "ready": "可以生成",

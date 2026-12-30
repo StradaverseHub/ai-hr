@@ -18403,8 +18403,8 @@
         "new": "Baharu",
         "notRecorded": "Tidak direkodkan untuk larian terdahulu",
         "everyone": "Semua pekerja",
-        "ownCompaniesCounts": "Larian ini turut merangkumi syarikat lain. Anda melihat pekerja di bawah jagaan anda, dan kiraan adalah bagi mereka.",
-        "ownCompaniesOlder": "Larian ini dibuat sebelum kiraan disimpan bagi setiap syarikat. Jumlahnya ditunjukkan kepada pentadbir semua syarikat."
+        "ownCompaniesCounts": "Larian ini turut merangkumi [[legalEntity.oneLower]] lain. Anda melihat pekerja di bawah jagaan anda, dan kiraan adalah bagi mereka.",
+        "ownCompaniesOlder": "Larian ini dibuat sebelum kiraan disimpan bagi setiap [[legalEntity.oneLower]]. Jumlahnya ditunjukkan kepada pentadbir semua [[legalEntity.otherLower]]."
       },
       "people": {
         "ready": "Sedia untuk Dijana",

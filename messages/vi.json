@@ -18403,8 +18403,8 @@
         "new": "Mới",
         "notRecorded": "Không ghi nhận cho các lần chạy trước",
         "everyone": "Tất cả nhân viên",
-        "ownCompaniesCounts": "Lần chạy này còn bao gồm các công ty khác. Bạn chỉ thấy các nhân viên do mình phụ trách, và các con số là của họ.",
-        "ownCompaniesOlder": "Lần chạy này được thực hiện trước khi lưu con số theo từng công ty. Tổng số chỉ hiện cho quản trị viên của mọi công ty."
+        "ownCompaniesCounts": "Lần chạy này còn bao gồm các [[legalEntity.otherLower]] khác. Bạn chỉ thấy các nhân viên do mình phụ trách, và các con số là của họ.",
+        "ownCompaniesOlder": "Lần chạy này được thực hiện trước khi lưu con số theo từng [[legalEntity.oneLower]]. Tổng số chỉ hiện cho quản trị viên của mọi [[legalEntity.otherLower]]."
       },
       "people": {
         "ready": "Sẵn sàng tạo",

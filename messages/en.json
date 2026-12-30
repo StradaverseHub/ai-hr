@@ -18403,8 +18403,8 @@
         "new": "New",
         "notRecorded": "Not recorded for earlier runs",
         "everyone": "All employees",
-        "ownCompaniesCounts": "This run covered other companies as well. You see the employees you look after, and the counts are of them.",
-        "ownCompaniesOlder": "This run was made before the counts were kept for each company. Its totals are shown to an administrator of every company."
+        "ownCompaniesCounts": "This run covered other [[legalEntity.otherLower]] as well. You see the employees you look after, and the counts are of them.",
+        "ownCompaniesOlder": "This run was made before the counts were kept for each [[legalEntity.oneLower]]. Its totals are shown to an administrator of every [[legalEntity.oneLower]]."
       },
       "people": {
         "ready": "Ready to Generate",
