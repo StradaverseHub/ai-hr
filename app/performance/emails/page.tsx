@@ -7,8 +7,9 @@ import { getSession } from '@/lib/session';
 import { loadAccess } from '@/packs/performance/onehr/access-store';
 import { previewTemplate } from '@/packs/performance/onehr/email-layout';
 import { EMAIL_TIMING } from '@/packs/performance/onehr/email-rules';
+import { queueWithRedoWords } from '@/packs/performance/onehr/redo-email';
 import { emailWaves, progressSchedule } from '@/packs/performance/onehr/email-schedule';
-import { catalogueEntry, emailQueue, emailSettings } from '@/packs/performance/onehr/email-service';
+import { catalogueEntry, emailSettings } from '@/packs/performance/onehr/email-service';
 import {
   cancelQueuedAction, saveEmailWavesAction, saveEmailWordsAction, saveProgressScheduleAction, setEmailSwitchAction,
 } from './actions';
@@ -23,7 +24,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   const data = await withTenant(s, async (tx) => {
     if (!(await loadAccess(tx, s)).isSuper) return null;
     return {
-      settings: await emailSettings(tx, s.tenantId), queue: await emailQueue(tx, s.tenantId),
+      settings: await emailSettings(tx, s.tenantId), queue: await queueWithRedoWords(tx, s.tenantId),
       waves: await emailWaves(tx, s.tenantId), schedule: await progressSchedule(tx, s.tenantId),
     };
   });

@@ -105,10 +105,10 @@ async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<Hol
 export async function auditBuKpiLineTx(tx: Tx, ctx: SessionContext, setupId: string, c: Pick<Change, 'reviewId' | 'what' | 'before' | 'after'>) {
   await auditAssessmentAdminTx(tx, ctx, c.reviewId, `bu-kpi-line-${c.what}`, { setupId, kpiId: (c.before ?? c.after)!.id, before: c.before, after: c.after });
 }
-/** Their KPI lines are theirs to redo: a line was lost, or the weights no longer make 100%. */
+/** Their KPI lines are theirs to redo: a line was lost, or the weights no longer make 100%. It emails nobody: a unit KPI
+ * line is Group People's to fill, and OneHR sends nothing for a line taken off or a weight. */
 export async function buKpiRedoTx(tx: Tx, ctx: SessionContext, reviewId: string, setupId: string, totalBp: number) {
   await auditAssessmentAdminTx(tx, ctx, reviewId, 'bu-kpi-redo', { setupId, totalBp });
-  queueRedoEmail();
 }
 
 /** One write and one audit row a person. A line taken off or given back, or a total no longer 100%, is theirs to redo. */
@@ -137,9 +137,6 @@ function totalsNote(wrong: Total[]): string {
 }
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
-
-/** The redo email is queued here once it is built (EMAILS.md, "Settled"). */
-function queueRedoEmail(): void {}
 
 type LibraryRow = { id: string; name: string; company_id: string | null; bu_level: boolean | null; unit: string | null; category: string | null };
 

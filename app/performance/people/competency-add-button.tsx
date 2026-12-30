@@ -9,7 +9,7 @@ import { Drawer } from '@/components/ui/drawer';
 import type { CompetencyAddKind, CompetencyFind } from '@/packs/performance/onehr/competency-add-model';
 import { addCompetency, findCompetencies } from './actions';
 
-type Finds = { revision: number; total: number; rows: CompetencyFind[] };
+type Finds = { revision: number; total: number; rows: CompetencyFind[]; emails: boolean };
 type Verb = 'add' | 'only' | 'both' | 'next' | 'stretch';
 
 export function CompetencyAddButton({ reviewId, person }: { reviewId: string; person: string }) {
@@ -18,7 +18,8 @@ export function CompetencyAddButton({ reviewId, person }: { reviewId: string; pe
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [finds, setFinds] = useState<Finds | null>(null);
-  const [pick, setPick] = useState<{ row: CompetencyFind; kind: CompetencyAddKind; verb: Verb; revision: number } | null>(null);
+  const [pick, setPick] = useState<{ row: CompetencyFind; kind: CompetencyAddKind; verb: Verb; revision: number; emails: boolean } | null>(null);
+  const [email, setEmail] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [round, setRound] = useState(0);
@@ -43,7 +44,7 @@ export function CompetencyAddButton({ reviewId, person }: { reviewId: string; pe
     const { row, kind, revision } = pick;
     setPick(null);
     start(async () => {
-      const r = await addCompetency({ reviewId, expected: revision, skillId: row.id, kind });
+      const r = await addCompetency({ reviewId, expected: revision, skillId: row.id, kind, email });
       // Whatever changed meanwhile, the list is read again before the next press.
       if ('error' in r) { setError(r.error); setRound((n) => n + 1); return; }
       setOpen(false);
@@ -78,13 +79,18 @@ export function CompetencyAddButton({ reviewId, person }: { reviewId: string; pe
             <div className="flex flex-wrap items-center justify-end gap-2">
               {(row.held.current !== null || row.held.next !== null) && <span className="mr-auto text-xs text-muted-foreground">{has(row)}</span>}
               {row.kinds.map((kind) => <Button key={kind} type="button" variant="outline" size="sm" disabled={busy}
-                onClick={() => { setError(''); setPick({ row, kind, verb: verb(row, kind), revision: finds.revision }); }}>{t(`verb.${verb(row, kind)}`, { level: row.level })}</Button>)}
+                onClick={() => { setError(''); setEmail(true); setPick({ row, kind, verb: verb(row, kind), revision: finds.revision, emails: finds.emails }); }}>{t(`verb.${verb(row, kind)}`, { level: row.level })}</Button>)}
             </div>
           </li>)}
         </ul>}
       </div>
       {pick && <ConfirmDialog variant="default" title={t('confirmTitle')} description={t(`confirm.${pick.verb}`, values(pick.row))}
-        confirmLabel={t(`verb.${pick.verb}`, { level: pick.row.level })} onConfirm={add} onCancel={() => setPick(null)} />}
+        confirmLabel={t(`verb.${pick.verb}`, { level: pick.row.level })} onConfirm={add} onCancel={() => setPick(null)}>
+        {pick.emails && <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} className="mt-0.5" />
+          <span>{t('email', { person })}<span className="mt-0.5 block text-xs text-muted-foreground">{t(email ? 'emailOn' : 'emailOff')}</span></span>
+        </label>}
+      </ConfirmDialog>}
     </Drawer>
   </>;
 }

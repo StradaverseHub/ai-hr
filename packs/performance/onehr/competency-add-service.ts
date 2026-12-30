@@ -10,6 +10,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { loadAccess } from './access-store';
 import { competencyAddKinds, competencyAddPlan, findCompetencies, type CompetencyFind } from './competency-add-model';
 import { ownsCompany } from './kpi-admin-access';
+import { queueRedoEmail, redoEmailGoes } from './redo-email';
 import { audit, isSelf, loadReview, revision, touchReview } from './review-access';
 
 async function openList(tx: Tx, ctx: SessionContext, reviewId: string, lock: boolean) {
@@ -25,18 +26,19 @@ async function openList(tx: Tx, ctx: SessionContext, reviewId: string, lock: boo
   return { ...r, name: state.name ?? 'This person', library: r.cycle.policy.skills ?? [] };
 }
 
-export type CompetencyFinds = { revision: number; total: number; rows: CompetencyFind[] };
+/** `emails`: adding one would email them, so the confirm box asks. */
+export type CompetencyFinds = { revision: number; total: number; rows: CompetencyFind[]; emails: boolean };
 
 /** What the library holds for the typed letters, each row saying what may be added. */
 export async function findPersonCompetencies(ctx: SessionContext, reviewId: string, query: string): Promise<CompetencyFinds> {
   const q = z.string().max(200).parse(query);
   return withPerformanceTenant(ctx, async (tx) => {
     const r = await openList(tx, ctx, reviewId, false);
-    return { revision: r.row.revision, ...findCompetencies(r.library, r.competencies, q) };
+    return { revision: r.row.revision, emails: await redoEmailGoes(tx, 'tc_add', r.row.cycleId, r.row.employmentId), ...findCompetencies(r.library, r.competencies, q) };
   });
 }
 
-const inputSchema = z.object({ reviewId: z.uuid(), expected: z.number().int(), skillId: z.string().min(1).max(100), kind: z.enum(competencyAddKinds) });
+const inputSchema = z.object({ reviewId: z.uuid(), expected: z.number().int(), skillId: z.string().min(1).max(100), kind: z.enum(competencyAddKinds), email: z.boolean().default(true) });
 
 /** Returns whether they had already submitted, so that only the new one opens for them. */
 export async function addPersonCompetency(ctx: SessionContext, raw: z.input<typeof inputSchema>): Promise<{ submitted: boolean }> {
@@ -48,10 +50,12 @@ export async function addPersonCompetency(ctx: SessionContext, raw: z.input<type
     if ('problem' in plan) throw Error(plan.problem);
     const added = plan.add.map((s) => ({ ...s, self: null, manager: null, selfRemark: '', managerRemark: '' }));
     const submitted = r.row.competencyStatus === 'submitted';
+    const withheld = !input.email && await redoEmailGoes(tx, 'tc_add', r.row.cycleId, r.row.employmentId);
     await touchReview(tx, input.reviewId, { competencies: [...r.competencies, ...added] });
     await audit(tx, ctx, input.reviewId, 'competency-added', {
-      added: added.map((s) => ({ id: s.id, title: s.skillTitle ?? s.text, level: s.skillLevel ?? null, future: s.future })), submitted,
+      added: added.map((s) => ({ id: s.id, title: s.skillTitle ?? s.text, level: s.skillLevel ?? null, future: s.future })), submitted, ...(withheld ? { notEmailed: true } : {}),
     });
+    if (input.email) await queueRedoEmail(tx, 'tc_add', r.row.cycleId, r.row.employmentId);
     return { submitted };
   });
 }

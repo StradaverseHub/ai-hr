@@ -34797,6 +34797,9 @@
           "stretch": "Add {title} L{level} to {person} as a stretch for their future role? They see it at once."
         },
         "done": "{title} added.",
+        "email": "Email {person} about this change",
+        "emailOn": "One email naming what was added. Untick to make the change without emailing them.",
+        "emailOff": "They won't be emailed. They still see the new competency when they next open OneHR, and the trail notes it.",
         "doneSubmitted": "{title} added. They had submitted, so only this one opens for them."
       }
     },

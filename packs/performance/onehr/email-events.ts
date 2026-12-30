@@ -2,10 +2,10 @@
 // queues through queueEmails, which drops every kind that is switched off (all are, until saved on). Nothing here sends.
 import type { Tx } from '@/db/client';
 import {
-  leaderRoles, loadAudienceWorld, readyAudience, type AudienceFacts, type AudiencePerson, type Leader,
+  leaderRoles, loadAudienceWorld, readyAudience, type AudienceFacts, type Leader,
   type LeaderRole, type ReadyFacts, type ReadyLeader, type ReadyPlace,
 } from './email-audience';
-import { emailKindOn, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
+import { emailKindOn, queueEmails, type EmailToQueue } from './email-service';
 import type { WaveRules } from './source-guards';
 
 export type Words = { subject: string; bodyHtml: string };
@@ -60,33 +60,4 @@ export async function queueReadyNotices(run: Run,
     emails.push({ userId: l.person.appUserId, kind: `ready_${l.role}`, detail: { places: l.places }, ...words(l) });
   }
   return send(run, emails, skipped);
-}
-
-export type RedoFacts = Pick<AudienceFacts, 'adminIds'> & {
-  /** The person's added or swapped items that still apply and still wait on them, in words; null when none. */
-  redoWords(person: AudiencePerson): Promise<Words | null>;
-};
-
-/** Group People added or swapped an item after someone started (OneHR `_redo_flush`): one email each. */
-export async function queueRedoNotices(run: Run, personIds: readonly number[], facts: RedoFacts): Promise<Queued> {
-  if (!personIds.length || !(await emailKindOn(run.tx, run.tenantId, 'redo_notice'))) return { queued: 0, skipped: 0 };
-  const world = await loadAudienceWorld(run.tx, run.tenantId);
-  const emails: EmailToQueue[] = [];
-  let skipped = 0;
-  for (const id of new Set(personIds)) {
-    const p = world.people.get(id);
-    const w = p && !p.left && !facts.adminIds.has(id) && p.appUserId && p.email ? await facts.redoWords(p) : null;
-    if (w) emails.push({ userId: p!.appUserId!, kind: 'redo_notice', ...w });
-    else skipped++;
-  }
-  return send(run, emails, skipped);
-}
-
-/** The redo notice worked out again before it goes (OneHR `_outbox_redo_recheck`). */
-export async function recheckRedoNotice(run: Pick<Run, 'tx' | 'tenantId'>, queueId: string, facts: RedoFacts): Promise<boolean> {
-  const world = await loadAudienceWorld(run.tx, run.tenantId);
-  return recheckQueued(run.tx, run.tenantId, queueId, async (_kind, userId) => {
-    const p = [...world.people.values()].find((x) => x.appUserId === userId);
-    return p && !p.left && !facts.adminIds.has(p.id) ? facts.redoWords(p) : null;
-  });
 }
