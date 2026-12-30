@@ -40950,7 +40950,7 @@
       "kpiSettingTitle": "设定你的 KPI",
       "kpiSettingLine": "已提议 {done}/{total} 项 KPI",
       "competencyTitle": "评估你的能力",
-      "competencyLine": "已回答 {done}/{total}",
+      "competencyLine": "已回答 {done}/{total}，然后写一条总体评语。",
       "careerPlanTitle": "撰写你的职业规划",
       "careerPlanLine": "已写 {done} 个目标，至少需要 {total} 个",
       "feedback360Title": "为 {count} 位同事提供 360 反馈",

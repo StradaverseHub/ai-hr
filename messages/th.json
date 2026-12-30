@@ -40950,7 +40950,7 @@
       "kpiSettingTitle": "Set your KPIs",
       "kpiSettingLine": "{done} of {total} KPIs proposed",
       "competencyTitle": "Rate your competencies",
-      "competencyLine": "{done} of {total} answered",
+      "competencyLine": "{done} of {total} answered, then one overall remark.",
       "careerPlanTitle": "Write your Career Plan",
       "careerPlanLine": "{done} goals written, at least {total} needed",
       "feedback360Title": "360 feedback for {count, plural, one {# colleague} other {# colleagues}}",

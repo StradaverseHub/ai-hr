@@ -36,7 +36,8 @@ export type KpiWork=Pick<KPI,'hrOwned'|'setting'|'locked'|'moderatorEmploymentId
 export function pendingKpiApprover(k:Pick<KpiWork,'locked'|'approvalChain'|'moderatorEmploymentId'>):string|null {return k.locked?null:k.approvalChain?.length?k.approvalChain.find(s=>!s.at)?.employmentId??null:k.moderatorEmploymentId;}
 export function pendingSettingApprover(k:Pick<KpiWork,'setting'|'settingApprovals'|'approvalChain'|'moderatorEmploymentId'>):string|null {return k.setting==='proposed'?kpiApprovers(k)[(k.settingApprovals??[]).filter(s=>s.action==='approved').length]??null:null;}
 export function kpiApprovers(k:Pick<KpiWork,'approvalChain'|'moderatorEmploymentId'>):string[]{return k.approvalChain?.length?k.approvalChain.map(s=>s.employmentId):k.moderatorEmploymentId?[k.moderatorEmploymentId]:[];}
-export const competencySchema = z.object({ ...statementSchema.shape, selfRemark:text.optional(), self:answer.nullable(), manager:answer.nullable(), managerRemark:text });
+/** addedOpen: given to them after they submitted, and still theirs to answer. */
+export const competencySchema = z.object({ ...statementSchema.shape, selfRemark:text.optional(), self:answer.nullable(), manager:answer.nullable(), managerRemark:text, addedOpen:z.boolean().optional() });
 export type Competency = z.infer<typeof competencySchema>;
 export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
