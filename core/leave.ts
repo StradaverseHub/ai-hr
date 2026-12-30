@@ -7409,7 +7409,7 @@ async function readLeaveRequestWithDependenciesTx<T extends { employmentId: stri
   await lockLeaveDependencyReadConfigurationTx(tx, ctx.tenantId);
   const [nominated] = await tx.select({ employmentId: leaveRequest.employmentId }).from(leaveRequest)
     .where(eq(leaveRequest.id, requestId)).limit(1);
-  if (!nominated) throw new Error('leave request not found (or not visible)');
+  if (!nominated) throw new Error(LEAVE_NOT_VISIBLE);
   await lockLeaveDependenciesTx(tx, ctx.tenantId, [nominated.employmentId]);
   const [current] = await readCurrent();
   if (!current || current.employmentId !== nominated.employmentId) throw new LeaveDependencyUnavailable();
@@ -7566,6 +7566,8 @@ type LeaveOnBehalfAct = {
   /** The pending step the caller saw (null: no step rows). Required: an on-behalf decision is always for a step. */
   expectedStepIndex: number | null;
 };
+/** What readLeaveRequestWithDependenciesTx says of a request the caller cannot see. */
+const LEAVE_NOT_VISIBLE = 'leave request not found (or not visible)';
 /** The request a decision is about, locked: a leave application, or a request to cancel approved leave. */
 type LeaveOnBehalfSubject = {
   id: string; employmentId: string; status: string;
@@ -7622,7 +7624,10 @@ async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
     // employee's company: below, the same answer as no request.
     const companies = await leaveOnBehalfCompaniesTx(tx, ctx, 'approve');
     if (!companies.length) throw new LeaveOnBehalfError('notAllowed');
-    const locked = await p.lock(tx, ctx);
+    const locked = await p.lock(tx, ctx).catch((e: unknown) => {
+      if (e instanceof Error && e.message === LEAVE_NOT_VISIBLE) return null;
+      throw e;
+    });
     if (!locked) throw new LeaveOnBehalfError('notFound');
     const [subject] = await tx.select({ personId: employment.personId, companyId: employment.companyId })
       .from(employment).where(eq(employment.id, locked.employmentId)).limit(1);
@@ -7673,12 +7678,7 @@ async function inLeaveOnBehalfTurn<S extends LeaveOnBehalfSubject, T>(
 
 /** A leave application for an on-behalf decision, under the locks decideLeave takes. */
 async function lockLeaveOnBehalfApplicationTx(tx: Tx, ctx: SessionContext, leaveRequestId: string) {
-  try {
-    await lockLeaveRequestDependenciesTx(tx, ctx, leaveRequestId);
-  } catch (e) {
-    if (e instanceof Error && e.message === 'leave request not found (or not visible)') return null;
-    throw e;
-  }
+  await lockLeaveRequestDependenciesTx(tx, ctx, leaveRequestId);
   const locked = await lockLeaveForDecisionTx(tx, leaveRequestId);
   if (!locked) return null;
   const { req } = locked, steps = await tx.select().from(leaveApprovalStep).where(eq(leaveApprovalStep.leaveRequestId, req.id)).orderBy(asc(leaveApprovalStep.stepIndex));
