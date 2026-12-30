@@ -48,22 +48,9 @@ async function activeCycle(tx: Tx, ctx: SessionContext, cycleId: string, none: s
 
 /** Is that step submitted? null where this file cannot tell (leader and Grade H steps). */
 async function submitted(tx: Tx, ctx: SessionContext, cycleId: string, part: LatePart, subjectId: string, holderId: string, requestId?: string): Promise<boolean | null> {
-  const review = sql`from performance_onehr_review where tenant_id = ${ctx.tenantId}::uuid and cycle_id = ${cycleId}::uuid and employment_id = ${subjectId}::uuid`;
-  const plan = sql`from performance_onehr_plan p join performance_onehr_review r on r.review_id = p.review_id and r.tenant_id = p.tenant_id
-    where p.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and p.employment_id = ${subjectId}::uuid`;
-  let query;
-  if (part === 'pm_results') query = sql`select results_submitted_at is not null as done ${review}`;
-  else if (part === 'pm_approve') query = sql`select manager_performance is not null as done ${review}`;
-  else if (part === 'tc_self') query = sql`select competency_status <> 'pending' as done ${review}`;
-  else if (part === 'tc_approve') query = sql`select competency_status = 'reviewed' as done ${review}`;
-  else if (part === 'idp_self') query = sql`select p.status <> 'draft' as done ${plan}`;
-  else if (part === 'idp_review') query = sql`select p.status = 'closed' as done ${plan}`;
-  else if (part === 'f360') query = sql`select bool_and(p.submitted_at is not null) as done
-    from performance_onehr_panel p join performance_onehr_review r on r.review_id = p.review_id and r.tenant_id = p.tenant_id
-    where p.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and p.peer_employment_id = ${holderId}::uuid and p.archived_at is null
-    ${requestId ? sql`and p.request_id = ${requestId}::uuid and p.subject_employment_id = ${subjectId}::uuid` : sql``}`;
-  else return null;
-  const [row] = await tx.execute<{ done: boolean | null }>(query);
+  if (!['pm_results', 'pm_approve', 'tc_self', 'tc_approve', 'idp_self', 'idp_review', 'f360'].includes(part)) return null;
+  const [row] = await tx.execute<{ done: boolean | null }>(sql`select app.onehr_step_submitted(${cycleId}::uuid, ${part}, ${subjectId}::uuid,
+    ${holderId}::uuid, ${requestId ?? null}::uuid) as done`);
   return row?.done === true;
 }
 
@@ -203,8 +190,7 @@ export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = 
     let requestId: string | null = null;
     if (input.part === 'f360') {
       requestId = input.requestId && UUID.test(input.requestId) ? input.requestId : refuse('That form is not on record.');
-      const [form] = await tx.execute<{ rater: string }>(sql`select peer_employment_id as rater from performance_onehr_panel
-        where tenant_id = ${ctx.tenantId}::uuid and request_id = ${requestId}::uuid and subject_employment_id = ${input.personId}::uuid`);
+      const [form] = await tx.execute<{ rater: string | null }>(sql`select app.onehr_feedback_rater(${requestId}::uuid, ${input.personId}::uuid) as rater`);
       holder = form?.rater ?? refuse('That form is not on record.');
     } else if (MANAGER_PARTS.includes(input.part)) {
       holder = access.link.managerOf(input.personId)?.employmentId ?? refuse(`${person.name} has no line manager on record.`);
