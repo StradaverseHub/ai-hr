@@ -100,7 +100,7 @@ function LedRow({ p, open, onToggle }: { p: Person; open: boolean; onToggle: () 
   return <div role="rowgroup" className="border-t border-border">
     <div role="row" className="grid grid-cols-[2fr_1.2fr_1fr_1fr_1.2fr_2.5rem] items-center gap-3 p-3 text-sm">
       <span role="cell"><b>{p.name}</b>{meta && <span className="block text-xs text-muted-foreground">{meta}</span>}<span className={`block text-xs ${tone}`}>{t(`release.${p.release.key}`, { date: day(p.release.at) })}</span></span>
-      <span role="cell">{p.summary.talent ? <b>{p.summary.talent}</b> : <span className="text-muted-foreground">{p.summary.none ? t('noResult') : p.midYear ? t('withHod') : t('inCalibration')}</span>}</span>
+      <span role="cell">{p.summary.talent ? <b>{p.summary.talent}</b> : <span className="text-muted-foreground">{p.summary.none ? t('noResult') : p.summary.talentPast ? '—' : p.midYear ? t('withHod') : t('inCalibration')}</span>}</span>
       <span role="cell" translate="no">{p.summary.performance ?? '—'}</span>
       <span role="cell" translate="no">{p.summary.potential ?? '—'}</span>
       <span role="cell" className={p.summary.moves ? 'font-medium' : 'text-muted-foreground'}>{movedText}</span>
