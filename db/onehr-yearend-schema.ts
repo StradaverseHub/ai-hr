@@ -112,6 +112,13 @@ export const onehrYeAssignment = pgTable('onehr_ye_assignment', {
   archived: integer('archived').notNull().default(0),
 });
 
+export const onehrYeCycleModule = pgTable('onehr_ye_cycle_module', {
+  tenantId: tenantId(),
+  cycleId: integer('cycle_id').notNull(),
+  moduleKey: text('module_key').notNull(),
+  active: integer('active').notNull().default(1),
+});
+
 export const onehrYePbtAchievement = pgTable('onehr_ye_pbt_achievement', {
   tenantId: tenantId(),
   cycleId: integer('cycle_id').notNull(),

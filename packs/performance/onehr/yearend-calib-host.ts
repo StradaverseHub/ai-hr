@@ -51,6 +51,7 @@ const TABLES = [
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
   'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_session',
   'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_pbt_achievement',
+  'onehr_ye_cycle_module',
 ] as const;
 
 async function readWorld(tx: Tx, tenantId: string) {
@@ -98,6 +99,17 @@ async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSessi
 
 type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
 
+/**
+ * OneHR asks the cycle's switch (cycle_module_on: no row = on) for both axes; performance also needs the
+ * viewer's role module, and potential a cycle that has potential. 'calibration' is not a role module.
+ */
+function partOn(h: Host, key: 'pm' | 'calibration') {
+  const on = !h.w.onehr_ye_cycle_module.some((r) =>
+    Number(r.cycle_id) === h.cycle.id && r.module_key === key && Number(r.active) === 0);
+  if (key === 'pm') return on && h.access.module('pm');
+  return on && !h.w.onehr_ye_cycle.some((c) => Number(c.id) === h.cycle.id && Number(c.no_potential));
+}
+
 /** One transaction as the app, one as the calculation login; a missing calculation login fails closed. */
 async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<T | null> {
   const { s } = await scopedSession();
@@ -124,7 +136,7 @@ export function withHodDeps<T>(wiring: CalibWiring, fn: (tx: Tx, deps: DeptDeps)
       tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, people,
       access: {
         isSuper: h.access.isSuper, viewerId: h.viewerId,
-        module: (k: 'pm' | 'calibration') => h.access.module(k),
+        module: (k: 'pm' | 'calibration') => partOn(h, k),
         leaderRefusal: (a: 'hod.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
       windowClosed: (cell: string) => wiring.windowClosed ? wiring.windowClosed(cell) : Promise.resolve(NO_DATES),
@@ -224,7 +236,7 @@ export function withTableDeps<T>(
       tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
         isSuper: h.access.isSuper, viewerId: h.viewerId,
-        module: (k: 'pm' | 'calibration') => h.access.module(k),
+        module: (k: 'pm' | 'calibration') => partOn(h, k),
         leaderRefusal: (a: 'bu.move' | 'cg.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
       seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat,
