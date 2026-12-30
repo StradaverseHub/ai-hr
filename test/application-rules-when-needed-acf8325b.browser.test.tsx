@@ -32,6 +32,8 @@ vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacem
 import '../app/globals.css';
 import '../app/atelier.css';
 import '../app/operational-layout.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
@@ -111,13 +113,13 @@ const unfold = async () => { act(() => { for (const fold of body().querySelector
 const main = () => screen.getByTestId('main');
 /** What scrolls: the part with the cards, and on a phone the page. */
 const scroller = () => (window.innerWidth < 640 ? main() : body());
-/** After what was pressed or typed, once nothing runs and nothing scrolls any more. */
+/** After what was pressed or typed, once nothing runs and nothing scrolls any more. What turns as long as a button works is not waited for. */
 const settle = () => act(async () => {
   await new Promise((done) => setTimeout(done, 40));
   let before = -1;
   for (let i = 0; i < 60; i++) {
     const now = body().scrollTop * 10_000 + main().scrollTop;
-    if (now === before && document.getAnimations().every((a) => a.playState !== 'running')) return;
+    if (now === before && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)) return;
     before = now;
     await new Promise((done) => setTimeout(done, 50));
   }
@@ -269,7 +271,8 @@ describe('acf8325b · only what stands below a choice moves', () => {
 describe('acf8325b · nothing moves while HR works in the settings', () => {
   it.each([[1440, 'en'], [768, 'ta'], [390, 'en']] as const)('at %i pixels, %s: typed, refused, saved, discarded', async (width, locale) => {
     let answer: Awaited<ReturnType<SaveLeaveTypeTab>> = { ok: true, saved: 1 };
-    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => answer);
+    let finish: (() => void) | null = null;
+    const saveTab = vi.fn<SaveLeaveTypeTab>(() => new Promise((done) => { finish = () => done(answer); }));
     const admin = RAW[locale].admin.leave;
     await mount(width, { locale, over: BASES.on, saveTab });
     const button = (name: string) => within(screen.getByTestId('tab-save-bar')).getByRole('button', { name }) as HTMLButtonElement;
@@ -300,6 +303,10 @@ describe('acf8325b · nothing moves while HR works in the settings', () => {
     same('corrected');
     await press(button(admin.save));
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const working = screen.getByTestId('tab-save-bar').querySelector('button[aria-busy="true"]')!;
+    expect(working.querySelector('.action-spinner')!.getBoundingClientRect().width, 'Save shows that it works').toBeGreaterThan(5);
+    same('saving');
+    await act(async () => { finish!(); });
     await settle();
     same('saved');
 
@@ -307,6 +314,8 @@ describe('acf8325b · nothing moves while HR works in the settings', () => {
     answer = { ok: false, errors: [{ index: 0, error: 'Fictional refusal of the two figures.' }] };
     await type(maximum, '4');
     await press(button(admin.save));
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(2));
+    await act(async () => { finish!(); });
     await waitFor(() => expect(within(maximum.closest('form')!).getByText('Fictional refusal of the two figures.')).toBeTruthy());
     await settle();
     // Where the card is longer than the screen, the page scrolls to bring it into view, as every refused card (10581fd1). Scrolled back,

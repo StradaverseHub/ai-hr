@@ -145,6 +145,11 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await page.waitForLoadState('networkidle');
     // A streamed part first lies in a hidden box at the end of the page; read before it is moved, an element is there twice.
     await expect.poll(() => page.getByTestId(part).count(), { ...soon, message: what }).toBe(1);
+    // Drawn by the server, a control does nothing until React has taken it over: a press or a typed word would be lost.
+    await page.waitForFunction(() => {
+      const controls = [...document.querySelectorAll('main :is(button, input:not([type="hidden"]), select, textarea, a[href])')];
+      return controls.length > 0 && controls.every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')));
+    });
     expect(await page.locator('main').innerText(), what).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|admin\.leaveConfig/);
     await settled();
   };

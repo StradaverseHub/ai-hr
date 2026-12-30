@@ -87,6 +87,11 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
   const checks: Record<string, unknown> = {};
+  /** Drawn by the server, a control does nothing until React has taken it over: a press or a typed word would be lost. */
+  const working = () => page.waitForFunction(() => {
+    const controls = [...document.querySelectorAll('main :is(button, input:not([type="hidden"]), select, textarea, a[href])')];
+    return controls.length > 0 && controls.every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')));
+  });
 
   // Leave Type tab.
   const typeUrl = `${origin}/admin/leave-config/types?openType=${id}&openStep=identity#type-${id}`;
@@ -156,6 +161,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
 
   // The one Save stores a moved setting (Minimum days per application, Application Limits).
   const minDays = page.locator('[data-testid="step1-application-limits"] input[name="minDaysPerApplication"]');
+  await working();
   const marked = () => page.locator('[data-minimum-row][aria-current="true"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-minimum-row')));
   await minDays.fill('0.5');
   expect(await marked()).toEqual(['half']);
@@ -198,6 +204,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
     expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
     await page.waitForLoadState('load');
     await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { timeout: 30000, message: `${path} has arrived` }).toBe(0);
+    await working();
     expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
   const at = () => { const url = new URL(page.url()); return url.pathname + url.search + url.hash; };
