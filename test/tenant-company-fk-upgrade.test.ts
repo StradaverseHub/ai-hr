@@ -636,6 +636,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14470,version:'7',when:1795495011070,tag:'11070_leave_generation_execution_records',breakpoints:true},
  // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
  {idx:14480,version:'7',when:1795495011080,tag:'11080_leave_type_schedule',breakpoints:true},
+ // 31 Dec 2026 (board df384f3d, 11140, PROVISIONAL) — the Reason field of a leave type is Required or Optional: a type stored as Not shown becomes Optional (leave_type.reason_shown true), and reasons ticked for a type that did not read them are removed, with one system leave-type.updated event for each such type. A baseline from before 10930 has neither, so nothing of it changes. No table, column, policy, grant or function changes.
+ {idx:14540,version:'7',when:1795495011140,tag:'11140_leave_reason_two_settings',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

@@ -1968,15 +1968,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   if (fd.get('applicationFields') === '1') {
     docFields = { ...docFields, requiresDocument: fd.get('requiresDocumentValue') === 'required' };
   }
-  // df384f3d — the Reason setting on the same card, in a field that is its own marker, with the whole list ticked while it is
-  // Required. A form without the field (a page opened before it existed posts `employeeRemarkRequiredValue`, which is not read
-  // any more) or with a value that is not one of the three leaves the setting and the ticks as stored. The service decides
-  // which ids may be ticked.
+  // df384f3d — the Reason setting, in a field that is its own marker, with the whole list of ticked reasons. A form without the
+  // field (a page opened before it existed posts `employeeRemarkRequiredValue`, which is not read any more) leaves the setting
+  // and the ticks as stored. A setting that is gone, or one sent without its list, is refused before this (`postsRemovedCard`).
+  // The service decides which ids may be ticked.
   const reasonSetting = fd.get('leaveReasonSetting');
   const reasonIds = String(fd.get('leaveTypeReasonIds') ?? '').split(',').filter((id) => id !== '');
-  const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = !isLeaveReasonSetting(reasonSetting)
-    ? {}
-    : { leaveReason: reasonSetting === 'required' ? { setting: reasonSetting, reasonIds } : { setting: reasonSetting } };
+  const leaveReasonFields: { leaveReason?: LeaveTypeReasonChoice } = isLeaveReasonSetting(reasonSetting)
+    ? { leaveReason: { setting: reasonSetting, reasonIds } }
+    : {};
   // Configurable backdated-leave restriction (0133): its own sub-form posts `backdating=1` (marker) so a
   // rename / eligibility / durations / document edit that omits it leaves backdating_limit_days
   // untouched (same tri-state guard). Empty input ⇒ null (clears the limit ⇒ unrestricted); a number sets it.
@@ -2280,12 +2280,15 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
  *  read, so what is saved stays as it is; the whole save is refused and says that the page changed. Which message, or null.
  *  ea12f4c1: "Who is eligible". 54667f1a: Allowed Durations, Balance Deduction Source, Duplicate Leave Application and Override
  *  Leave Application; and a "Minimum days per application" from before it decided the durations (`minDaysDurations=1` is new):
- *  it was typed on a page that said nothing of what the figure now allows. d5444f97: "Send to payroll module" (`payrollImpact`). */
+ *  it was typed on a page that said nothing of what the figure now allows. d5444f97: "Send to payroll module" (`payrollImpact`).
+ *  df384f3d: the Reason setting "Not shown", and Optional without the ticked reasons: that page said employees see every reason. */
 const REMOVED_LEAVE_TYPE_CARDS = ['durations', 'balanceSource', 'duplicatePolicy', 'overrideRules', 'payrollImpact'] as const;
+const isPosted = (value: unknown) => value !== undefined && value !== null;
 const postsRemovedCard = (posted: (name: string) => unknown): 'eligibilityRemoved' | 'pageChanged' | null =>
   posted('eligibility') === '1'
     ? 'eligibilityRemoved'
     : REMOVED_LEAVE_TYPE_CARDS.some((marker) => posted(marker) === '1') || (posted('minDays') === '1' && posted('minDaysDurations') !== '1')
+        || (isPosted(posted('leaveReasonSetting')) && !(isLeaveReasonSetting(posted('leaveReasonSetting')) && isPosted(posted('leaveTypeReasonIds'))))
       ? 'pageChanged'
       : null;
 

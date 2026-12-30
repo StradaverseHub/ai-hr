@@ -18100,10 +18100,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "Không hiển thị",
       "requiredSummary": "Bắt buộc, {count, number} lý do",
-      "optionalHint": "Nhân viên thấy tất cả lý do đang dùng và có thể để trống.",
-      "hiddenHint": "Nhân viên không thấy trường Lý do cho loại nghỉ phép này.",
+      "optionalSummary": "Không bắt buộc, {count, number} lý do",
+      "optionalAll": "Nhân viên thấy tất cả lý do đang dùng và có thể để trống.",
+      "optionalChosen": "Nhân viên chỉ thấy các lý do đã chọn và có thể để trống.",
       "choices": "Lý do nhân viên có thể chọn",
       "search": "Tìm lý do",
       "count": "Đã chọn {chosen} trên {total}. Quản lý danh sách trong <link>{place}</link>.",

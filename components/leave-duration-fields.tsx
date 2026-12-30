@@ -147,7 +147,7 @@ export type LeaveTypeOption = {
   /** c507f512 revision 5 — what stands beside the name in the list, worked out on the server for the signed-in person
    *  (lib/leave-type-offer.ts). Absent on every type ⇒ the plain list of names. */
   offer?: LeaveTypeOffer | null;
-  /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
+  /** df384f3d — whether this type's Reason field is Required or Optional, and which reasons it offers. */
   reasonRule?: LeaveReasonRule;
 };
 

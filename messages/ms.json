@@ -18100,10 +18100,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "Tidak dipaparkan",
       "requiredSummary": "Wajib, {count, plural, other {# sebab}}",
-      "optionalHint": "Pekerja melihat semua sebab yang aktif dan boleh membiarkannya kosong.",
-      "hiddenHint": "Pekerja tidak melihat medan Sebab untuk jenis cuti ini.",
+      "optionalSummary": "Pilihan, {count, plural, other {# sebab}}",
+      "optionalAll": "Pekerja melihat semua sebab yang aktif dan boleh membiarkannya kosong.",
+      "optionalChosen": "Pekerja hanya melihat sebab yang dipilih dan boleh membiarkannya kosong.",
       "choices": "Sebab yang boleh dipilih oleh pekerja",
       "search": "Cari sebab",
       "count": "{chosen} daripada {total} dipilih. Urus senarai di <link>{place}</link>.",

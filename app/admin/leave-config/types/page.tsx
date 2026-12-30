@@ -318,7 +318,6 @@ export default async function LeaveConfigTypesPage({
     allowedMimeTypes: (lt.allowedMimeTypes as string[] | null) ?? null,
     maxDocBytes: lt.maxDocBytes,
     employeeRemarkRequired: lt.employeeRemarkRequired,
-    reasonShown: lt.reasonRule.setting !== 'hidden',
     reasonOptions: applicationRule?.reasonOptions ?? null,
     hrRemarkRequired: lt.hrRemarkRequired,
     backdatingLimitDays: lt.backdatingLimitDays ?? null,

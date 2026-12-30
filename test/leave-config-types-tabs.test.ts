@@ -382,7 +382,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
 };
 
 /**
- * df384f3d: Required, Optional or Not shown, and the reasons ticked for Required. The setting is a marker of its own: a page
+ * df384f3d: Required or Optional, and the reasons ticked for the leave type. The setting is a marker of its own: a page
  * without it (an older one) leaves both as stored. acf8325b: they are a card of their own.
  */
 const REASON_FIELDS = [posted('leaveReasonSetting'), posted('leaveTypeReasonIds')];

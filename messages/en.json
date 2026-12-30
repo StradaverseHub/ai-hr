@@ -18100,10 +18100,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "Not shown",
       "requiredSummary": "Required, {count, plural, one {# reason} other {# reasons}}",
-      "optionalHint": "Employees see all active reasons and may leave it empty.",
-      "hiddenHint": "Employees do not see the Reason field for this leave type.",
+      "optionalSummary": "Optional, {count, plural, one {# reason} other {# reasons}}",
+      "optionalAll": "Employees see all active reasons and may leave it empty.",
+      "optionalChosen": "Employees see only the chosen reasons and may leave it empty.",
       "choices": "Reasons employees can choose",
       "search": "Search reasons",
       "count": "{chosen} of {total} chosen. Manage the list in <link>{place}</link>.",

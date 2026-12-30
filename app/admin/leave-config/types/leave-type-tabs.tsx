@@ -133,9 +133,8 @@ export type LeaveTypeTabsData = {
   mandatoryAfterDays: number | null;
   allowedMimeTypes: string[] | null;
   maxDocBytes: number;
-  /** df384f3d — the Reason setting, as stored (lib/leave-reason-choice.ts): Required, and whether the field is shown. */
+  /** df384f3d — the Reason setting, as stored (lib/leave-reason-choice.ts): Required or Optional. */
   employeeRemarkRequired: boolean;
-  reasonShown?: boolean;
   /** df384f3d — every leave reason of the account and whether this type has it ticked. Read on Application Rules only. */
   reasonOptions?: LeaveReasonSettingData['options'] | null;
   hrRemarkRequired: boolean;
@@ -368,7 +367,6 @@ export function LeaveTypeTabs({
     allowedMimeTypes,
     maxDocBytes,
     employeeRemarkRequired,
-    reasonShown = true,
     reasonOptions,
     hrRemarkRequired,
     backdatingLimitDays,
@@ -414,7 +412,7 @@ export function LeaveTypeTabs({
   const includedDayTypes = DAY_TYPE_INCLUSION_OPTIONS.filter((k) => dayTypeInclusion?.[k] === true);
   const backdatingSummary = backdatingLimitDays == null ? tTabs('step1Rules.valueNotSet') : tTabs('step1Rules.valueDays', { n: backdatingLimitDays });
   const reasonSetting: LeaveReasonSettingData = {
-    setting: leaveReasonSettingOf({ employeeRemarkRequired, reasonShown }),
+    setting: leaveReasonSettingOf({ employeeRemarkRequired }),
     options: reasonOptions ?? [],
   };
   const reasonsTicked = reasonSetting.options.filter((option) => option.active && option.ticked).length;
@@ -425,13 +423,9 @@ export function LeaveTypeTabs({
         ? tTabs('step1Rules.required')
         : tTabs('step1Layout.documentAfter', { n: mandatoryAfterDays }),
     reason:
-      reasonSetting.setting === 'hidden'
-        ? tReason('notShown')
-        : reasonSetting.setting === 'optional'
-          ? tTabs('step1Rules.optional')
-          : reasonsTicked > 0
-            ? tReason('requiredSummary', { count: reasonsTicked })
-            : tTabs('step1Rules.required'),
+      reasonsTicked > 0
+        ? tReason(reasonSetting.setting === 'required' ? 'requiredSummary' : 'optionalSummary', { count: reasonsTicked })
+        : tTabs(`step1Rules.${reasonSetting.setting}`),
   });
 
   // The Code field is editable ONLY for custom (non-statutory) types: the five seeded statutory codes —

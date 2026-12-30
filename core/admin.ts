@@ -3824,8 +3824,8 @@ export async function updateLeaveType(
     allowedMimeTypes?: string[];
     maxDocBytes?: number;
     // df384f3d: the Reason field as one decision, its OWN tri-state (undefined = the setting and the ticks stay as stored):
-    // Required with the reasons employees can choose, Optional, or Not shown. The only way employee_remark_required and
-    // reason_shown are written, so a leave type cannot be made Required without a reason to choose.
+    // Required or Optional, with the reasons employees can choose. The only way employee_remark_required is written, so a leave
+    // type cannot be made Required without a reason to choose.
     leaveReason?: LeaveTypeReasonChoice;
     hrRemarkRequired?: boolean; // stored only this slice; not enforced
     // Configurable backdated-leave restriction (0133): how many days back a leave of this type may be applied.
@@ -4460,7 +4460,6 @@ export async function updateLeaveType(
         maxDocBytes: leaveType.maxDocBytes,
         // df384f3d: the Reason setting it had, for its check and the audit diff.
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
-        reasonShown: leaveType.reasonShown,
         hrRemarkRequired: leaveType.hrRemarkRequired,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
         paid: leaveType.paid,

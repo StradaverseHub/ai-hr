@@ -79,7 +79,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
                 <LeaveTypeTabs
                   stepButtons={stepButtons}
                   stepBar={stepBar}
-                  type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonShown: true, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
+                  type={replacementLeaveType({ id: ID, name: type.name, code: type.code, role: null, reasonOptions: REASONS, offersEmergencyLeave: true, ...over })}
                   sweep={{ leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   view="application"

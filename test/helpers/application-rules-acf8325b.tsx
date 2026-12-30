@@ -27,7 +27,7 @@ export type Locale = keyof typeof CATALOGUES;
 export const LOCALES = Object.keys(CATALOGUES) as Locale[];
 
 export const ruleType = (over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData =>
-  replacementLeaveType({ id: ID, name: NAME, code: 'FICTIONAL', role: null, reasonShown: true, reasonOptions: REASONS, ...over });
+  replacementLeaveType({ id: ID, name: NAME, code: 'FICTIONAL', role: null, reasonOptions: REASONS, ...over });
 
 export function mountRules(data: LeaveTypeTabsData, { locale = 'en', saveTab }: { locale?: Locale; saveTab?: SaveLeaveTypeTab } = {}) {
   const errors: string[] = [];

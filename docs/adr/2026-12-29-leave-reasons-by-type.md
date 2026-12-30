@@ -1,8 +1,9 @@
-# Leave reasons by leave type: Required, Optional or Not shown (board df384f3d)
+# Leave reasons by leave type: Required or Optional (board df384f3d)
 
 Date: 29 December 2026. Status: built on branch `claude/leave-reasons-by-type-df384f3d` for review. Migration:
 `10930_leave_type_reason` (journal index 14330). Not installed. The approved plan on board item df384f3d (revision 2, D1 to
-D7) is the requirement. This record grants no deployment authority.
+D7) is the requirement. This record grants no deployment authority. **Amended on 31 December 2026 (revision 3): see the end.**
+Not shown is gone, and Optional offers the ticked reasons too; decisions 1, 2, 3 and 5 below are as they were first built.
 
 ## Context
 
@@ -57,3 +58,32 @@ and which ones.
 - On the web, a leave type set to Required now asks for a reason where it used to ask for a remark.
 - The mobile app needs its own release to follow the list. Until then it works as before.
 - Deactivating a reason can be refused for a moment while leave settings or applications are being saved.
+
+## Amendment of 31 December 2026: two settings, and ticks for both (revision 3)
+
+Built on branch `claude/leave-policy-pay-items-d5444f97` for review. Migration: `11140_leave_reason_two_settings` (journal index
+14540), data only. Not installed. HR sent revision 2 back: no empty room above the list, ticks for Optional as well, and no Not
+shown. The approved plan, revision 3, D1 to D3, is the requirement.
+
+1. **Required or Optional.** Not shown is removed from the card, the forms, the services and the words. `leave_type.reason_shown` is
+   neither read nor written; it stays for the previous build and is dropped in a later clean-up. 11140 sets it to true everywhere: a
+   type that was Not shown becomes Optional (D2).
+
+2. **The ticks mean the same for both settings.** The form offers the ticked reasons, and every active reason while none of the ticked
+   ones is active (D1). `resolveLeaveReasonForApplicationTx` refuses any other id for an Optional type too, and accepts no reason at
+   all. Required still cannot be saved with none ticked, and a type that was Required before ticks existed is still left alone.
+
+3. **The last active ticked reason of any leave type is not deactivated** (D3). Otherwise the short list of an Optional type would
+   become the whole list from one moment to the next. A type with nothing ticked never stands in the way.
+
+4. **Ticks nobody read do not come into force.** Until now an Optional type kept the ticks of an earlier Required, unread. 11140
+   removes them, with a system event for each leave type that names them. The effect of the release is therefore nil for every type that
+   was Required or Optional. `scripts/count-leave-reason-settings-df384f3d.sql` counts both kinds before a release.
+
+5. **A page opened before the release** that posts Not shown, or Optional without its list, is refused whole with "This page has
+   changed since you opened it". It said something else about Optional than what now happens. The page posts the list with both settings.
+
+6. **The card.** Label, box, one line of text, then the tags, which grow downwards. The empty room that held the tags above the box is
+   gone. The line reserves the room of its longer sentence, so ticking the first reason moves nothing.
+
+The mobile app and the assistant are as before: typed text, and a remark still counts when Reason is Required.

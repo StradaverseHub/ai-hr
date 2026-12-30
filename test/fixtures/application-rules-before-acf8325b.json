@@ -1,5 +1,5 @@
 {
- "from": "What Application Rules sent and drew before board acf8325b, recorded in jsdom from 6369fb05c5104031a51461b7e0f5b0e4f24a67b1 with test/helpers/application-rules-acf8325b.tsx. English markup whole, the other languages as sha256.",
+ "from": "What Application Rules sent and drew before board acf8325b, recorded in jsdom from 6369fb05c5104031a51461b7e0f5b0e4f24a67b1 with test/helpers/application-rules-acf8325b.tsx. English markup whole, the other languages as sha256. On 31 December 2026 (df384f3d, revision 3) the posts of the Reason setting were changed by hand to the two settings there are now: 'reason not shown' is gone, 'attachment and reason' says Required and 'everything off' Optional, and Optional has the ticked reasons with it.",
  "sent": {
   "a minimum": [
    {
@@ -326,6 +326,10 @@
      [
       "leaveReasonSetting",
       "optional"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    }
@@ -353,6 +357,10 @@
      [
       "leaveReasonSetting",
       "optional"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    },
@@ -386,33 +394,6 @@
      [
       "hrRemarkRequired",
       "on"
-     ]
-    ]
-   }
-  ],
-  "reason not shown": [
-   {
-    "kind": "type",
-    "entries": [
-     [
-      "id",
-      "0aaaaaaa-0000-4000-8000-0000acf8325b"
-     ],
-     [
-      "name",
-      "Fictional Leave"
-     ],
-     [
-      "applicationFields",
-      "1"
-     ],
-     [
-      "requiresDocumentValue",
-      "optional"
-     ],
-     [
-      "leaveReasonSetting",
-      "hidden"
      ]
     ]
    }
@@ -470,7 +451,11 @@
      ],
      [
       "leaveReasonSetting",
-      "hidden"
+      "required"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    }
@@ -1192,6 +1177,10 @@
      [
       "leaveReasonSetting",
       "optional"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    }
@@ -1359,7 +1348,11 @@
      ],
      [
       "leaveReasonSetting",
-      "hidden"
+      "optional"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    },
@@ -1788,6 +1781,10 @@
      [
       "leaveReasonSetting",
       "optional"
+     ],
+     [
+      "leaveTypeReasonIds",
+      "0aaaaaaa-0000-4000-8000-00000000aa01"
      ]
     ]
    },

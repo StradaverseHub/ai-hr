@@ -18100,10 +18100,10 @@
       }
     },
     "leaveTypeReason": {
-      "notShown": "不显示",
       "requiredSummary": "必填，{count, number} 个原因",
-      "optionalHint": "员工会看到所有启用的原因，也可以留空。",
-      "hiddenHint": "员工申请此假期类型时看不到“原因”字段。",
+      "optionalSummary": "选填，{count, number} 个原因",
+      "optionalAll": "员工会看到所有启用的原因，也可以留空。",
+      "optionalChosen": "员工只会看到所选的原因，也可以留空。",
       "choices": "员工可选择的原因",
       "search": "搜索原因",
       "count": "已选 {chosen} 个，共 {total} 个。在<link>{place}</link>中管理列表。",

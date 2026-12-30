@@ -1541,7 +1541,7 @@ export class LeaveRemarkRequiredError extends Error {
 /** df384f3d — a leave type whose Reason is Required (lib/leave-reason-choice.ts) holds a reason or a remark. The forms that
  *  offer the list are held to a reason before this (resolveLeaveReasonForApplicationTx); this is the rule of every caller. */
 function assertLeaveReasonOrRemark(
-  type: { name: string; employeeRemarkRequired: boolean; reasonShown: boolean }, reason: string | null | undefined, remark: string | null,
+  type: { name: string; employeeRemarkRequired: boolean }, reason: string | null | undefined, remark: string | null,
 ): void {
   if (leaveReasonSettingOf(type) === 'required' && !remark && !reason?.trim()) throw new LeaveRemarkRequiredError(type.name);
 }
@@ -3724,9 +3724,8 @@ const leaveTypeRequestColumns = {
   allowedMimeTypes: leaveType.allowedMimeTypes,
   maxDocBytes: leaveType.maxDocBytes,
   mandatoryAfterDays: leaveType.mandatoryAfterDays,
-  // df384f3d — the pair behind the Reason setting (lib/leave-reason-choice.ts): Required, Optional or Not shown.
+  // df384f3d — the Reason setting (lib/leave-reason-choice.ts): Required or Optional.
   employeeRemarkRequired: leaveType.employeeRemarkRequired,
-  reasonShown: leaveType.reasonShown,
   durations: leaveType.durations,
   perDateApproval: leaveType.perDateApproval,
   backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -9740,7 +9739,6 @@ async function editLeaveRequestInTransaction(
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
-        reasonShown: leaveType.reasonShown,
         durations: leaveType.durations,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,

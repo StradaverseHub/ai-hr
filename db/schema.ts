@@ -1543,9 +1543,8 @@ export const leaveType = pgTable('leave_type', {
   //     df384f3d: this is the stored REQUIRED of the Reason setting. On the web forms it asks for a reason; for a caller
   //     that does not offer the list of reasons (the mobile app, the assistant) a remark satisfies it too, as before.
   employeeRemarkRequired: boolean('employee_remark_required').notNull().default(false),
-  //   reasonShown (df384f3d, migration 10930): false ⇒ the Reason setting is Not shown: the web forms have no Reason field
-  //     and nothing is recorded. Read with the flag above through lib/leave-reason-choice.ts, where Not shown wins. NOT NULL
-  //     DEFAULT true ⇒ every type that predates it keeps its Reason field.
+  //   reasonShown (df384f3d, migration 10930): said "Not shown" of the Reason setting until migration 11140, which made every
+  //     such type Optional. Neither read nor written since; it stays, true, for the build before and goes in a later clean-up.
   reasonShown: boolean('reason_shown').notNull().default(true),
   //   hrRemarkRequired: STORED ONLY this slice — config round-trips so a later slice can enforce it on the
   //     decision surface; no enforcement, no hr_remark column ships now (deliberate deferral).
@@ -2762,7 +2761,7 @@ export const leaveReason = pgTable(
 );
 
 // df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
-// > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
+// > Reason): what its application form offers, Required or Optional. None ticked: every active reason. Both keys
 // name the tenant, so a row never joins two accounts; the rows of a deleted leave type go with it. Row security: the tenant
 // reads, an administrator adds and removes; no UPDATE grant. Service: core/leave-type-reasons.ts.
 export const leaveTypeReason = pgTable(

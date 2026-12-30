@@ -2109,10 +2109,10 @@ export function listLeaveTypes(
     // arbitrary and can change as rows are updated. So this is strictly more deterministic for every
     // caller, including listVisibleLeaveTypes, which filters this same projection.
     return rows
-      .map(({ i18n, reasonShown, tickedReasonIds, minDaysPerApplication, durations, ...r }) => ({
+      .map(({ i18n, tickedReasonIds, minDaysPerApplication, durations, ...r }) => ({
         ...r,
         durations: allowedLeaveDurations({ minDaysPerApplication, durations }),
-        reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, reasonShown, tickedReasonIds }),
+        reasonRule: leaveReasonRuleOf({ employeeRemarkRequired: r.employeeRemarkRequired, tickedReasonIds }),
         name: pickName(r.name, i18n, opts.locale),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, opts.locale));
@@ -2475,7 +2475,7 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
     // df384f3d — what each type's Reason field asks and offers, read in the statement above; the application forms draw the
     // field by it. The mobile app and the assistant pick their own fields from this list and do not send it on.
     const reasonRules = new Map(rows.map((row) => [row.id, leaveReasonRuleOf(row)] as const));
-    const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, ...type }) => type);
+    const types = rows.map(({ tickedReasonIds: _tickedReasonIds, ...type }) => type);
     const offered = eligibleLeaveTypesFrom(types, emp, locale, employmentId,
       await replacementLeaveAudienceForTypesTx(tx, ctx, types, [employmentId], todayInKualaLumpur()));
     return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)! }));

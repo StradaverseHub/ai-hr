@@ -144,7 +144,7 @@ const POLICY_COLUMNS = [
 ];
 const APPLICATION_COLUMNS = [
   'min_advance_days', 'min_advance_day_type', 'backdating_limit_days', 'counting', 'day_type_inclusion', 'requires_document',
-  'employee_remark_required', 'reason_shown', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
+  'employee_remark_required', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
   'min_days_per_application', 'max_consecutive_days', 'max_consecutive_unit', 'max_days_per_leave_year', 'max_days_period',
   'half_shift_full_deduction', 'employee_cancel_approved', 'cancel_notice_days', 'cancel_auto_approve', 'cancel_notify',
 ];

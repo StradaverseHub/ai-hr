@@ -1,3 +1,20 @@
+# The Reason field of a leave type is Required or Optional (board df384f3d, revision 3), 31 December 2026
+
+Reserve `11140_leave_reason_two_settings`, journal index `14540`, timestamp `1795495011140`, SQL SHA-256
+`f5e69b1fbecff67001fd461903dc428b3f6d45043adaf07508f7235a6b63c28c`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Built on `11080_leave_type_schedule` (index `14480`). `11090` to `11130` are held for other items, so
+the gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11140 may
+be installed after it. It needs `10930_leave_type_reason` and none of its neighbours. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Data only. A leave type whose Reason was Not shown becomes Optional, and the reasons ticked for a leave type that does not read them
+(Optional, or Not shown) are removed, because an Optional leave type offers its ticked reasons from this build on. One system
+`leave-type.updated` event for each leave type it touches. No table, column, constraint, index, policy, grant or function changes;
+`leave_type.reason_shown` stays, unread, for the previous build. `lock_timeout` is 5 seconds. Count first, on an installation that has
+10930, with `scripts/count-leave-reason-settings-df384f3d.sql` (read only) and tell the owner what it says. Populated-table evidence:
+`test/leave-reason-settings-11140-upgrade.test.ts`. Decision: `docs/adr/2026-12-29-leave-reasons-by-type.md`, amendment. This record
+carries no deployment authority.
+
 # The Automatic Entitlement Scheduler of a leave type (board dea9ee30, revision 1), 29 December 2026
 
 Reserve `11080_leave_type_schedule`, journal index `14480`, timestamp `1795495011080`, SQL SHA-256
