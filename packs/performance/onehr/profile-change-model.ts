@@ -77,23 +77,25 @@ function refusalsOf(old: ProfileFacts, next: ProfileFacts, flags: ProfileFlags, 
   const out: ProfileItem[] = [];
   const add = (key: string, words: string) => out.push({ key, words });
   const tiers = [...s.bandTiers].sort().join(', ');
+  // A band or a result on a review is this cycle's even where no Year-End cycle was imported.
+  const inCycle = hasCycle || s.bandTiers.length > 0 || s.released;
   if (flags.groupMoved) {
     if (s.buCeoSeatUnits.length) add('buceo_seat', `BU CEO of ${s.buCeoSeatUnits.join(', ')}. A seat stays with its group: give it to someone else first.`);
     if (val(s.bgCeoOfGroup)) add('bgceo_seat', `BG CEO of ${s.bgCeoOfGroup}. A seat stays with its group: give it to someone else first.`);
     if (s.calibrationGroupNames.length) add('calibrator', `Calibrates a BU calibration group (${s.calibrationGroupNames.join(', ')}).`);
     if (s.groupChiefNames.length) add('group_chief', `Group Chief of ${s.groupChiefNames.join(', ')}.`);
     if (s.hodOfCount) add('hod', `HOD of ${s.hodOfCount} ${s.hodOfCount === 1 ? 'person' : 'people'}.`);
-    if (hasCycle && s.bandTiers.length) add('band_set', `A calibrated band has already been set on them this cycle (${tiers}).`);
-    if (hasCycle && s.released) add('released', 'Their result for this cycle is released: it stays with the group that calibrated it.');
+    if (s.bandTiers.length) add('band_set', `A calibrated band has already been set on them this cycle (${tiers}).`);
+    if (s.released) add('released', 'Their result for this cycle is released: it stays with the group that calibrated it.');
   }
-  if (!hasCycle) return out;
+  if (!inCycle) return out;
   const unitDiffers = val(old.company) !== val(next.company);
   if (val(old.businessGroup) === val(next.businessGroup) && (unitDiffers || val(old.department) !== val(next.department)) && s.buScopeChanges) {
     const what = unitDiffers ? 'business unit' : 'department';
     if (s.bandTiers.length) add('scope_band', `Changing their ${what} changes who calibrates them at BU level, and a calibrated band has already been set on them this cycle (${tiers}): it would be read under another calibrator.`);
     if (s.released) add('scope_released', `Their result for this cycle is released: it stays with the ${what} that calibrated it.`);
   }
-  if ((s.oldIsGradeH || s.newIsGradeH) && unitDiffers) {
+  if (hasCycle && (s.oldIsGradeH || s.newIsGradeH) && unitDiffers) {
     for (const [unit, verb] of [[s.oldUnit, 'leave'], [s.newUnit, 'join']] as const) {
       if (unit.gradeHLocked) add('gradeh_unit', `They are on Grade H Appraisal and ${unit.name}'s Grade H results are signed off or released: they can't ${verb} it now.`);
     }

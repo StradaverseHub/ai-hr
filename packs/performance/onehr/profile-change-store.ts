@@ -27,7 +27,7 @@ type OwnFacts = Pick<ProfileFacts, 'department' | 'jobTitle' | 'jobGrade'>;
 interface FactsRow { companyId: string; companies: Unit[]; old: ProfileFacts; new: OwnFacts }
 interface StateRow {
   buCeoSeatUnits: string[]; bgCeoOfGroup: string | null; calibrationGroupNames: string[]; groupChiefCount: number;
-  hodOfCount: number; bandTiers: string[]; released: boolean; buScopeChanges: boolean;
+  hodOfCount: number; bandTiers: string[]; released: boolean; buScopeChanges: boolean; buKpiOn: boolean;
   drops: { id: number; name: string }[]; calibUnit: { businessGroup: string | null; company: string } | null;
   confirmationDate: string | null; yearsOfService: number | null; handRoleModules: string[] | null;
   fullModules: string[]; basicModules: string[]; settings: Record<string, string | null>;
@@ -76,7 +76,7 @@ function planCycle(s: StateRow, old: ProfileFacts, next: ProfileFacts): (Profile
     asOf: todayInKualaLumpur(), module: 'tm_rated',
   }).takingPart;
   return {
-    name: c.name, buKpiOn: false, tookPart: takesPart(old), takesPart: takesPart(next),
+    name: c.name, buKpiOn: s.buKpiOn, tookPart: takesPart(old), takesPart: takesPart(next),
     oldTier: tierForGrade(c.tiersJson, s.settings['tiers'], old.jobGrade), newTier: tierForGrade(c.tiersJson, s.settings['tiers'], next.jobGrade),
   };
 }
