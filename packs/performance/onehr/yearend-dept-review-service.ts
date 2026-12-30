@@ -48,7 +48,7 @@ export interface DeptReview {
   submitted: boolean;
 }
 
-const cellOf = (axis: CalibAxis) => (axis === 'pm' ? 'pm_hod' : 'pot_hod') as const;
+const cellOf = (axis: CalibAxis): 'pm_hod' | 'pot_hod' => (axis === 'pm' ? 'pm_hod' : 'pot_hod');
 const scopeOf = (deps: DeptDeps, axis: CalibAxis): CalibScope =>
   ({ cycleId: deps.cycle.id, axis, tier: 'hod', scopeKey: hodScopeKey(deps.access.viewerId) });
 
