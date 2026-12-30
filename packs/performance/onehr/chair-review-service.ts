@@ -1,0 +1,44 @@
+// The Executive Chairman's review page on this app's session and logins. The database answers the holder of his seat only;
+// anyone else gets null, which the page shows as not found.
+import { sql } from 'drizzle-orm';
+import { withTenant, type SessionContext } from '@/db/client';
+import { scopedSession } from '@/lib/scope';
+import { chairPopulation, chairReview, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairView } from './chair-review-model';
+import { chairState } from './chair-state';
+import { pmEffectiveBand } from './core-bands';
+import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
+import { loadLiveRows } from './yearend-live-loader';
+import { calcRun, liveDeps } from './yearend-released-host';
+
+/** The two bands of these people as they stand now, read once on the calculation login. */
+async function bandsNow(tenantId: string, cycleId: number, ids: readonly number[]): Promise<ChairBands> {
+  if (!ids.length) return new Map();
+  return calcRun(tenantId, async (calcTx) => {
+    const live = liveDeps(calcTx, tenantId, cycleId);
+    const found = liveSnapshots(await loadLiveRows(calcTx, tenantId, cycleId, [...ids], live), chairOn(live.env));
+    return new Map(ids.flatMap((id) => {
+      const p = found.get(String(id));
+      return p ? [[id, { pm: pmEffectiveBand(p.pm, p.pm.lmOverall), pot: potEffectiveBand(p.pot, p.potInput) }] as const] : [];
+    }));
+  });
+}
+
+/** Null for anyone but the holder of the seat, and while the Chairman view is off. */
+export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): Promise<ChairView | null> {
+  if (!chairOn(process.env)) return null;
+  const got = await withTenant(s, async (tx) => {
+    const [row] = await tx.execute<{ r: ChairRead | null }>(sql`select app.onehr_ye_chair_read() as r`);
+    return row?.r ? { read: row.r, seat: await chairState(tx) } : null;
+  });
+  if (!got) return null;
+  const { read, seat } = got;
+  const population = chairPopulation(read);
+  const released = population.filter((p) => p.released && p.id !== read.me).map((p) => p.id);
+  const bands: ChairBands = read.cycle ? await bandsNow(s.tenantId, read.cycle.id, released) : new Map();
+  return chairView(chairReview(read, population, bands, seat), pick);
+}
+
+export async function chairReviewPage(pick: ChairPick = {}): Promise<ChairView | null> {
+  const { s } = await scopedSession();
+  return chairReviewFor(s, pick);
+}
