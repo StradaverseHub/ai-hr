@@ -270,7 +270,7 @@ function MoreFilters({ root, trigger, open, onOpenChange, onClose, inUse, childr
     if (!open) return;
     const pressed = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) latest.current(); };
     // A list opened inside it closes first: that field marks the key as used.
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) latest.current(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) latest.current(); };
     document.addEventListener('mousedown', pressed);
     document.addEventListener('keydown', key);
     return () => {

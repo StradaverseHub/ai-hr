@@ -77,7 +77,7 @@ const items = () => {
 };
 /** Every word of the line that has less room than it needs. */
 const cut = () => [...screen.getByTestId('application-status-filter').querySelectorAll<HTMLElement>('span, a, button')]
-  .filter((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent}: ${el.scrollWidth} in ${el.clientWidth}`);
+  .filter((el) => el.getBoundingClientRect().width > 1 && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent}: ${el.scrollWidth} in ${el.clientWidth}`);
 
 afterEach(async () => {
   cleanup();

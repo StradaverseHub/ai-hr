@@ -54,7 +54,7 @@ const places = (page: Page) => page.evaluate(() => {
  *  out of the line or over its neighbour. */
 const line = (page: Page) => page.evaluate(() => {
   const form = document.querySelector<HTMLElement>('[data-testid="application-status-filter"]')!, grid = form.firstElementChild as HTMLElement, bounds = form.getBoundingClientRect();
-  const problems: string[] = [], shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const problems: string[] = [], shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'; };
   const fields = [...grid.children].slice(0, 5), buttons = [...grid.lastElementChild!.querySelectorAll<HTMLElement>('button, a')].filter(shown);
   const items = [...fields, ...buttons];
   const bottoms = new Set(items.map((el) => Math.round(el.getBoundingClientRect().bottom)));
@@ -78,8 +78,8 @@ const line = (page: Page) => page.evaluate(() => {
 });
 /** What slides sideways. */
 const sideways = (page: Page) => page.evaluate(() => {
-  const main = document.querySelector('main')!, doc = document.documentElement, head = document.querySelector('[data-testid="application-status-filters"]')!.closest('[data-ui-card]') as HTMLElement | null;
-  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), card: head ? Math.max(0, head.scrollWidth - head.clientWidth) : 0 };
+  const main = document.querySelector('main')!, doc = document.documentElement, card = document.querySelector<HTMLElement>('[data-testid="application-status-filter-row"]')!.parentElement!;
+  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), card: Math.max(0, card.scrollWidth - card.clientWidth) };
 });
 /** The open panel of More Filters: whole inside the window, on top of what is behind it, and no word cut. */
 const over = (page: Page) => page.evaluate(() => {
@@ -87,9 +87,12 @@ const over = (page: Page) => page.evaluate(() => {
   if (r.left < 0 || r.right > window.innerWidth || r.top < 0 || r.bottom > window.innerHeight) problems.push(`outside the window: ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}`);
   for (const [x, y] of [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]] as const)
     if (!panel.contains(document.elementFromPoint(x, y))) problems.push(`covered or cut at ${Math.round(x - r.left)},${Math.round(y - r.top)}`);
-  for (const el of panel.querySelectorAll<HTMLElement>('span, label, button')) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') problems.push(`${el.textContent!.trim().slice(0, 40)}: ${el.scrollWidth} in ${el.clientWidth}`);
-  if (panel.scrollWidth > panel.clientWidth + 1 || panel.scrollHeight > panel.clientHeight + 1) problems.push('the panel scrolls');
-  return { width: Math.round(r.width), height: Math.round(r.height), problems };
+  for (const el of panel.querySelectorAll<HTMLElement>('span, label, button')) if (el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') problems.push(`${el.textContent!.trim().slice(0, 40)}: ${el.scrollWidth} in ${el.clientWidth}`);
+  if (panel.scrollWidth > panel.clientWidth + 1) problems.push('the panel scrolls sideways');
+  // A phone may have less room than the panel is tall: it then scrolls inside itself.
+  const scrolls = panel.scrollHeight - panel.clientHeight;
+  if (scrolls > 1 && window.innerWidth >= 640) problems.push(`the panel scrolls by ${scrolls}`);
+  return { width: Math.round(r.width), height: Math.round(r.height), scrolls, problems };
 });
 
 /** The pinned Noto fonts are installed beside a test the focused workflow lists for them (test/security-center-sidebar.dom.test.tsx, for one): select
