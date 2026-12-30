@@ -18,6 +18,7 @@ import { ratingRecordCell, ratingRecordExportRow, ratingRecordHeaders, type Rati
 import { ratingRecordsTx } from './rating-record-service';
 import { reportReaderTx } from './report-access-service';
 import { reportAllowed, reportRegistry, type ReportKey } from './report-registry';
+import { latePassSheets } from './late-passes-export';
 import { lockStatusSheets, type Sheet } from './lock-status-export';
 
 const kinds = ['competency-lines', 'potential', 'talent-status'] as const;
@@ -42,6 +43,7 @@ const NOTES: Record<Kind, readonly (readonly [string, string])[]> = {
 
 const LOCK_STATUS_WHAT = 'Each calibration scope in four sheets (HOD, Calibrator, BU CEO, BG CEO): who locks it, how many people, how many have their inputs in, whether performance and potential are locked, and when its part closes. Locks and inputs only, never a band. A lock is final for the people under it.';
 
+const LATE_PASSES_WHAT = 'Every late pass of the cycle, one row each: who has it, which part, until when, who gave it and why, and whether it is open, used or ended.';
 
 /** A file of one or more sheets read in one transaction, with its About sheet; null when this reader may not have it. */
 async function exportSheetFile(ctx: SessionContext, cycleId: string, kind: ReportKey, read: (tx: Tx, ctx: SessionContext, cycleId: string) => Promise<Sheet[]>, what: string) {
@@ -64,6 +66,7 @@ async function exportSheetFile(ctx: SessionContext, cycleId: string, kind: Repor
 /** The file, or null when this reader may not have it. */
 export async function exportResultFile(ctx: SessionContext, cycleId: string, rawKind: string): Promise<{ bytes: Uint8Array; contentType: string; filename: string } | null> {
   if (rawKind === 'lock-status') return exportSheetFile(ctx, cycleId, rawKind, lockStatusSheets, LOCK_STATUS_WHAT);
+  if (rawKind === 'late-passes') return exportSheetFile(ctx, cycleId, rawKind, latePassSheets, LATE_PASSES_WHAT);
   const parsed = z.enum(kinds).safeParse(rawKind);
   if (!parsed.success || !z.uuid().safeParse(cycleId).success) return null;
   const kind = parsed.data, row = reportRegistry[kind];
