@@ -4789,6 +4789,7 @@
       "hourlyTimeRange": "按小时请假需要填写起始时间和结束时间，且结束时间必须晚于起始时间。",
       "outsideApproverReview": "此申请尚未批准。人力资源部需要先核对，之后才能批准。请联系人力资源部。",
       "rejectReasonRequired": "拒绝休假日期需要填写原因。",
+      "decidedByDate": "此请假需逐日审批。请打开“审批”，选择“查看日期”。",
       "cancellationNotAllowed": "此休假日期无法取消。",
       "cancellationTooLate": "{date} 的休假已无法取消（已开始或已过期）。",
       "cancelDateInvalid": "{date} 不是此休假中可取消的工作日。",

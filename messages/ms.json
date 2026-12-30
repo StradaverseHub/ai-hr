@@ -4789,6 +4789,7 @@
       "hourlyTimeRange": "Cuti berjam memerlukan Masa mula dan Masa tamat, dan Masa tamat mesti selepas Masa mula.",
       "outsideApproverReview": "Permohonan ini belum diluluskan. HR perlu menyemaknya sebelum ia boleh diluluskan. Sila hubungi HR.",
       "rejectReasonRequired": "Sebab diperlukan untuk menolak tarikh cuti.",
+      "decidedByDate": "Cuti ini diputuskan satu tarikh demi satu tarikh. Buka Kelulusan dan pilih Semak tarikh.",
       "cancellationNotAllowed": "Tarikh cuti ini tidak boleh dibatalkan.",
       "cancellationTooLate": "Cuti untuk {date} tidak boleh dibatalkan lagi (ia telah bermula atau berlalu).",
       "cancelDateInvalid": "{date} bukan hari bekerja yang boleh dibatalkan dalam cuti ini.",
