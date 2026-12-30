@@ -1,14 +1,14 @@
 'use client';
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
 import { NoSearchResults } from '@/components/ui/no-search-results';
 import {
-  NO_FILTERS, TALENT_POOL_FILTERS_FROM, TALENT_POOL_STATUSES, talentPoolChoices, talentPoolCount, talentPoolRows,
+  NO_FILTERS, TALENT_POOL_FILTERS_FROM, TALENT_POOL_STATUSES, TALENT_POOL_STATUS_WORD, talentPoolChoices, talentPoolCount, talentPoolRows,
   type TalentPoolFilters, type TalentPoolList,
 } from '@/packs/performance/onehr/talent-pool-model';
 
-const WORD = { 'Super Star': 'superStar', Star: 'star' } as const;
 const ANY = { unit: 'anyUnit', department: 'anyDepartment', grade: 'anyGrade' } as const;
 
 export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
@@ -30,7 +30,7 @@ export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
     {people.length >= TALENT_POOL_FILTERS_FROM && <>
       <div role="group" aria-label={t('status')} className="flex flex-wrap items-center gap-2">
         {(['', ...TALENT_POOL_STATUSES] as const).map((s) => <button key={s || 'all'} type="button" aria-pressed={f.status === s} onClick={() => setF({ ...f, status: s })}
-          className={`rounded-full border px-3 py-1 text-xs ${f.status === s ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{s ? t(WORD[s]) : t('all')} <b>{talentPoolCount(people, s)}</b></button>)}
+          className={`rounded-full border px-3 py-1 text-xs ${f.status === s ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{s ? t(TALENT_POOL_STATUS_WORD[s]) : t('all')} <b>{talentPoolCount(people, s)}</b></button>)}
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <input type="search" aria-label={t('search')} placeholder={t('search')} value={f.words} onChange={(e) => setF({ ...f, words: e.target.value })} className={`${inputCls} max-w-xs`} />
@@ -52,13 +52,13 @@ export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
           <th scope="col" className={`${th} w-32`}>{t('status')}</th>
         </tr></thead>
         <tbody>{rows.map((p) => <tr key={p.id} className="border-t border-border hover:bg-muted/20">
-          <td className={td}><span className="font-medium">{p.name}</span>{p.title && <span className="block text-xs text-muted-foreground">{p.title}</span>}</td>
+          <td className={td}><Link href={`/performance/yearend/talent-pool/${p.id}`} prefetch={false} className="font-medium hover:text-primary">{p.name}</Link>{p.title && <span className="block text-xs text-muted-foreground">{p.title}</span>}</td>
           {pool.byUnit && <td className={td}>{p.unit}</td>}
           <td className={td}>{p.department}</td>
           <td className={td}>{p.grade}</td>
           <td className={td}>{p.performance ?? <span className="text-muted-foreground">{t('notReleased')}</span>}</td>
           <td className={td}>{p.potential ?? <span className="text-muted-foreground">{t('notReleased')}</span>}</td>
-          <td className={td}>{t(WORD[p.status])}</td>
+          <td className={td}>{t(TALENT_POOL_STATUS_WORD[p.status])}</td>
         </tr>)}</tbody>
       </table>
     </div>}

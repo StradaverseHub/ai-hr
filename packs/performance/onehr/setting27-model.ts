@@ -6,6 +6,9 @@ import { scaleError } from './kpi-scale';
 import { settingNumbersComplete } from './setting-default-model';
 import type { KPI } from './model';
 
+/** A KPI's figure as a reader sees it: a dash where the line has none. */
+export const kpiFigure = (n: number | null, unit: string) => n === null ? '—' : unit === '%' ? `${n}%` : `${n} ${unit}`.trim();
+
 export const ONE_WAY_REFUSAL = 'Your line manager sets your KPIs, so there is nothing for you to change here.';
 export const ONE_WAY_FINAL = 'These KPIs are final.';
 

@@ -4,6 +4,8 @@ import type { Kind, Part } from './idp27-plan-model';
 
 export const TALENT_POOL_STATUSES = ['Super Star', 'Star'] as const;
 export type TalentPoolStatus = (typeof TALENT_POOL_STATUSES)[number];
+/** Each status's words, by key under `onehr.talentPool`. */
+export const TALENT_POOL_STATUS_WORD = { 'Super Star': 'superStar', Star: 'star' } as const satisfies Record<TalentPoolStatus, string>;
 /** The list is short enough to read whole below this many people, so the filters appear from here on. */
 export const TALENT_POOL_FILTERS_FROM = 8;
 
@@ -17,7 +19,8 @@ export const TALENT_POOL_VIEWS = ['year', 'plan', 'kpis'] as const;
 export type TalentPoolView = (typeof TALENT_POOL_VIEWS)[number];
 export type TalentPoolKpi = { title: string; weightBp: number; unit: string; target: number | null };
 export type TalentPoolPlanItem = {
-  part: Part; kind: Kind; title: string; person: string; details: string; from: string | null; to: string | null; frequency: string; metric: string;
+  part: Part; kind: Kind; title: string | null; person: string | null; details: string | null; from: string | null; to: string | null;
+  frequency: string | null; metric: string | null;
 };
 /** What the database returns for one person (`app.onehr_talent_pool_person`), all of it already released to this reader. */
 export type TalentPoolFacts = {
@@ -29,6 +32,9 @@ export type TalentPoolFacts = {
   nextKpis: { state: 'final' | 'draft' | 'none'; lines: TalentPoolKpi[] };
   yearKpis: (TalentPoolKpi & { result: number | null })[] | null;
 };
+/** Years since they joined, to one decimal (OneHR `_years_since`). */
+export const talentPoolYears = (joinedOn: string | null, today: string): number | null =>
+  joinedOn ? Math.round((Date.parse(today) - Date.parse(joinedOn)) / 86_400_000 / 365.25 * 10) / 10 : null;
 export type TalentPoolRecord = { person: TalentPoolPerson } & TalentPoolFacts;
 
 export type TalentPoolFilters = { status: TalentPoolStatus | ''; words: string; unit: string; department: string; grade: string };
