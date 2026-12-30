@@ -14,7 +14,7 @@ export default async function FeedbackWherePage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('where.title')} description={t('where.description')} back={{ href: '/admin/audit/feedback', label: t('title') }} />
-      <WhereForm key={setting.seen} rows={rows} seen={setting.seen} />
+      <WhereForm rows={rows} seen={setting.seen} />
     </div>
   );
 }

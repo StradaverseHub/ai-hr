@@ -12,7 +12,7 @@ export function WhereForm({ rows, seen }: { rows: { persona: string; label: stri
   const changes = rows.filter((r) => ticked.has(r.persona) !== r.on)
     .map((r) => t(ticked.has(r.persona) ? 'changeOn' : 'changeOff', { persona: r.label }));
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3">
       <input type="hidden" name="seen" value={seen} />
       <div className={tableWrapCls}>
         <table className="w-full text-sm">
