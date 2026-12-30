@@ -61,10 +61,12 @@ export async function readJoiners(
       return true;
     });
     const parts = new Map(cycle ? (await assessmentParticipantsTx(tx, cycle.id)).map((p) => [p.employmentId, p]) : []);
-    const reviews = cycle ? await tx.execute<{ id: string; kpis: number; competencies: number; panel: number }>(sql`
+    const reviews = cycle ? await tx.execute<{ id: string; kpis: number; competencies: number; panel: number | null }>(sql`
       select r.employment_id as id, jsonb_array_length(r.kpis) as kpis, jsonb_array_length(r.competencies) as competencies,
-        (select count(*)::int from performance_onehr_panel p where p.review_id = r.review_id and p.archived_at is null) as panel
+        case when r.employment_id = any((select app.onehr_own_employment_ids())::uuid[]) then null else coalesce(p.places, 0) end as panel
       from performance_onehr_review r
+      left join (select review_id, count(*)::int as places from app.onehr_panel_members(null, ${cycle.id}::uuid)
+        where archived_at is null group by review_id) p on p.review_id = r.review_id
       where r.cycle_id = ${cycle.id}::uuid and r.tenant_id = app.current_tenant_id() and app.onehr_admin(r.company_id)`) : [];
     const work = new Map([...reviews].map((r) => [r.id, r]));
 
@@ -72,7 +74,9 @@ export async function readJoiners(
       const part = parts.get(p.id), mine = work.get(p.id), takingPart = !!part?.takingPart;
       const missing = joinerMissing({
         takingPart, rated: !!policy?.modules.tm, lm: p.lm, job: !!p.title,
-        kpis: mine?.kpis ?? 0, competencies: mine?.competencies ?? 0, panel: mine?.panel ?? 0, minRaters: policy?.minValid ?? 1,
+        kpis: mine?.kpis ?? 0, competencies: mine?.competencies ?? 0,
+        // The viewer's own panel is not listed to them, so their own record is never flagged for it.
+        panel: mine ? mine.panel ?? policy?.minValid ?? 1 : 0, minRaters: policy?.minValid ?? 1,
       });
       return {
         id: p.id, personId: p.personRead, name: p.name, code: p.code, title: p.title, grade: p.grade, unit: p.unit, dept: p.dept,

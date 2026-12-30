@@ -10088,6 +10088,13 @@
       "when": 1795495018500,
       "tag": "18500_onehr_record_made",
       "breakpoints": true
+    },
+    {
+      "idx": 21801,
+      "version": "7",
+      "when": 1795495018501,
+      "tag": "18501_onehr_blank_panel_places",
+      "breakpoints": true
     }
   ]
 }

@@ -34850,7 +34850,15 @@
         "noPanel": "No 360 panel",
         "raterLeft": "360 rater has left",
         "selfRater": "On their own panel",
-        "twoManagers": "Two or more line managers on a panel"
+        "twoManagers": "Two or more line managers on a panel",
+        "overSize": "Panel larger than the size set",
+        "overCap": "Rates more people than allowed",
+        "adminRater": "Admin on a panel",
+        "releasedLow": "Report released below the minimum raters",
+        "buKpiRange": "BU KPI outside its grades",
+        "buKpiWeight": "BU KPI weight out of step with grade",
+        "noCompetencies": "No competencies given",
+        "competencyOffJob": "Competencies out of step with job"
       },
       "detail": {
         "noHod": "Taking part with no head of department.",
@@ -34860,7 +34868,15 @@
         "noPanel": "Taking part with nobody on the panel.",
         "raterLeft": "Has left with {count, plural, one {# rating} other {# ratings}} not given.",
         "selfRater": "Is a rater on their own panel.",
-        "twoManagers": "{count} line managers on the panel."
+        "twoManagers": "{count} line managers on the panel.",
+        "overSize": "{count} on the panel; the size is {need}.",
+        "overCap": "Rates {count} people; the most allowed is {need}.",
+        "adminRater": "Holds an admin role and is a rater on {count} panels.",
+        "releasedLow": "{count} submitted; needs {need}.",
+        "buKpiRange": "{note}: their grade is outside the setup.",
+        "buKpiWeight": "{need, plural, =0 {{note}: no grade band of the setup covers their grade.} other {{note}: weight {count}%, their grade band gives {need}%.}}",
+        "noCompetencies": "{note} lists {count} competencies; none given.",
+        "competencyOffJob": "{count} competencies differ from {note}."
       }
     },
     "joiners": {

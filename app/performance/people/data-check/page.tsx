@@ -30,9 +30,14 @@ export default async function DataCheckPage({ searchParams }: {
     const query = new URLSearchParams({ ...(next ? { rule: next } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString();
     return `/performance/people/data-check${query ? `?${query}` : ''}`;
   };
-  const href = (fix: DataCheckFix) => (fix === 'panels'
-    ? (data.cycle ? adminPageHref(data.cycle.id, 'feedback', 'run', 'panels') : null)
-    : `/performance/leaders?tab=${fix}`);
+  const href = (fix: DataCheckFix) => {
+    if (fix === 'hod' || fix === 'lines' || fix === 'bu' || fix === 'bg') return `/performance/leaders?tab=${fix}`;
+    if (!data.cycle) return null;
+    if (fix === 'release') return adminPageHref(data.cycle.id, 'cycle', 'release');
+    if (fix === 'buKpis') return adminPageHref(data.cycle.id, 'performance', 'run', 'buKpis');
+    if (fix === 'competencies') return adminPageHref(data.cycle.id, 'competency', 'run', 'assignCompetencies');
+    return adminPageHref(data.cycle.id, 'feedback', 'run', 'panels');
+  };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -56,7 +61,7 @@ export default async function DataCheckPage({ searchParams }: {
                   <div className="min-w-0">
                     <Link href={`/performance/people/${f.employmentId}`} className="font-medium text-primary transition-colors hover:text-foreground">{f.name}</Link>
                     <p className="text-muted-foreground">{[f.code, f.unit, f.dept].filter(Boolean).join(' · ')}</p>
-                    <p className="text-muted-foreground">{t(`rule.${f.rule}`)}: {t(`detail.${f.rule}`, { other: f.other ?? '', count: f.count })}</p>
+                    <p className="text-muted-foreground">{t(`rule.${f.rule}`)}: {t(`detail.${f.rule}`, { other: f.other ?? '', count: f.count, need: f.need, note: f.note ?? '' })}</p>
                   </div>
                   {fix && <Link href={fix} className={btnGhost}>{t('fix')}</Link>}
                 </li>
