@@ -113,7 +113,7 @@ export type GradehSettings={[K in GradehSettingName]:typeof GRADEH_DEFAULTS[K]};
  * py 185114: the cycle's own "<name>@<cycleId>", else the org-wide "<name>", else the default. Blank or a value of the
  * wrong type is the default. `stored` holds the raw text by key. (A what-if override is the caller's `stored`.)
  */
-export function gradehSetting<K extends GradehSettingName>(name:K,stored:ReadonlyMap<string,string>,cycleId:number|null):GradehSettings[K]{
+export function gradehSetting<K extends GradehSettingName>(name:K,stored:ReadonlyMap<string,string>,cycleId:number|string|null):GradehSettings[K]{
  const fallback=GRADEH_DEFAULTS[name] as GradehSettings[K];
  const raw=(cycleId!==null?stored.get(`${name}@${cycleId}`):undefined)??stored.get(name);
  if(raw===undefined||raw==='')return fallback;
