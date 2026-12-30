@@ -400,6 +400,7 @@ export const onehrYeSplitYear = pgTable('onehr_ye_split_year', {
 // Loader step 4 (migration 11020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.
 
 export const onehrYeCalibSession = pgTable('onehr_ye_calib_session', {
+  businessGroup: text('business_group').notNull().default(''),
   tenantId: tenantId(),
   axis: text('axis').notNull(),
   id: integer('id').generatedByDefaultAsIdentity(),

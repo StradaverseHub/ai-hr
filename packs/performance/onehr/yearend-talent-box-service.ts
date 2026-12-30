@@ -1,9 +1,8 @@
 // The BU CEO's and calibrator's Talent Box: the box and its moves. A move sets performance and potential together,
 // as up to two `moveBand` calls in the caller's one transaction. Seat, population and blocked states are `TableDeps`,
 // the same as the calibration tables. Lock, ratio and Round 2 are not here.
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
-import * as y from '../../../db/onehr-yearend-schema';
 import type { Band } from './core-bands';
 import { chairOn, liveSnapshots } from './core-live-result';
 import { loadLiveRows } from './yearend-live-loader';
@@ -44,12 +43,18 @@ function gate(deps: TableDeps): string | null {
 }
 
 /** Either axis locked locks the box. */
+/** Locked for these people, each on their own business group's session: one unit name can sit in two groups. */
+export async function unitLocked(tx: Tx, cycleId: number, axis: CalibAxis, scope: string, ids: number[]): Promise<boolean> {
+  const list = sql`ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::integer[]`;
+  const res: unknown = await tx.execute(sql`SELECT app.onehr_ye_tbox_locked(${cycleId}::integer, ${axis}::text, ${scope}::text, ${list}) AS locked`);
+  const [row] = (res as { rows?: { locked: boolean }[] }).rows ?? (res as { locked: boolean }[]);
+  return row?.locked === true;
+}
+
 async function isLocked(tx: Tx, deps: TableDeps): Promise<boolean> {
-  const s = y.onehrYeCalibSession;
-  const rows = await tx.select({ lockedAt: s.lockedAt }).from(s).where(and(eq(s.tenantId, deps.tenantId),
-    eq(s.cycleId, deps.cycle.id), inArray(s.axis, [...AXES]), eq(s.tier, 'buceo'), eq(s.scopeKey, deps.scopeKey),
-    isNotNull(s.lockedAt)));
-  return rows.length > 0;
+  const ids = deps.people.map((p) => p.id);
+  for (const axis of AXES) if (await unitLocked(tx, deps.cycle.id, axis, deps.scopeKey, ids)) return true;
+  return false;
 }
 
 const scopeOf = (deps: TableDeps, axis: CalibAxis): CalibScope =>

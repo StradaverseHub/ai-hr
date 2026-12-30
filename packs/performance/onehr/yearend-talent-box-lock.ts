@@ -1,12 +1,12 @@
 // The BU CEO's and calibrator's Talent Box lock, and who may not lock on a calibration table because of it.
 // The talent status ratio is not asked here: it holds only the BG CEO's lock (`ratioBgLockRefusal`).
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import * as y from '../../../db/schema/onehr_yearend';
 import type { LeaderAbility, LeaderCycle } from './access-leader';
 import type { CalibAxis } from './yearend-released-band';
 import { LOCK_ON_TALENT_BOX, NO_SEAT, SWITCHED_OFF } from './yearend-calib-table-model';
-import { loadTalentBox, type BoxResult } from './yearend-talent-box-service';
+import { loadTalentBox, unitLocked, type BoxResult } from './yearend-talent-box-service';
 import type { TableDeps } from './yearend-calib-table-service';
 import type { LockRow } from './yearend-calib-lock-gate';
 
@@ -62,16 +62,17 @@ export async function lockTalentBox(tx: Tx, deps: TableDeps, wiring: BoxLockWiri
     const why = await wiring.curve(axis, box.people.map((p) => ({ shown: p[axis].band, isDefault: p[axis].isDefault })));
     if (why) return no(why);
   }
-  const t = y.onehrYeCalibSession;
-  const sessions = await tx.select({ key: t.scopeKey }).from(t).where(and(eq(t.tenantId, deps.tenantId),
-    eq(t.cycleId, deps.cycle.id), inArray(t.axis, ['pm', 'pot']), eq(t.tier, 'buceo'), inArray(t.scopeKey, [...deps.memberKeys]),
-    isNotNull(t.lockedAt)));
-  const open = deps.memberKeys.filter((key) => sessions.filter((x) => x.key === key).length < 2);
+  // Units calibrated together keep one session each, holding that unit's own people.
+  const ownOf = (key: string) => (key.startsWith('grp:') ? deps.people : deps.people.filter((p) => p.company === key));
+  const open: string[] = [];
+  for (const key of deps.memberKeys) {
+    const ids = ownOf(key).map((p) => p.id);
+    if (!(await unitLocked(tx, deps.cycle.id, 'pm', key, ids) && await unitLocked(tx, deps.cycle.id, 'pot', key, ids))) open.push(key);
+  }
   if (!open.length) return no(BOX_ALREADY_LOCKED);
   // A database refusal throws, so the caller's transaction drops every unit and any special pass used.
   for (const key of open) {
-    // Units calibrated together keep one session each, holding that unit's own people.
-    const own = key.startsWith('grp:') ? deps.people : deps.people.filter((p) => p.company === key);
+    const own = ownOf(key);
     if (!own.length) continue;
     const list = sql`ARRAY[${sql.join(own.map((p) => sql`${p.id}`), sql`, `)}]::integer[]`;
     await tx.execute(sql`SELECT app.onehr_ye_tbox_lock(${deps.cycle.id}::integer, ${key}::text, ${list})`);
