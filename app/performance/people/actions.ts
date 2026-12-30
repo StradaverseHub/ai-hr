@@ -32,3 +32,39 @@ export async function addCompetency(input: Parameters<typeof perf.addPersonCompe
     return { error: publicErrorMessage(error) };
   }
 }
+
+export async function readKpis(reviewId: string): Promise<{ card: perf.PersonKpiCard } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return { card: await perf.personKpiCard(await getSession(), reviewId) };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export async function findKpis(reviewId: string, query: string): Promise<{ finds: perf.KpiFinds } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return { finds: await perf.findPersonKpis(await getSession(), reviewId, query) };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export async function addKpi(input: Parameters<typeof perf.addPersonKpi>[1]): Promise<{ title: string; submitted: boolean; ofUnit: boolean } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return await perf.addPersonKpi(await getSession(), input);
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+export async function takeOffKpi(input: Parameters<typeof perf.takeOffPersonKpi>[1]): Promise<{ title: string; returned: boolean } | { error: string }> {
+  try {
+    await requireOnehrAdminAccess();
+    return await perf.takeOffPersonKpi(await getSession(), input);
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}

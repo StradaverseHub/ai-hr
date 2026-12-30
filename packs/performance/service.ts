@@ -114,3 +114,4 @@ export * from './onehr/admin-lists';
 export * from './onehr/people-find-service';
 export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';
 export {findPersonCompetencies,addPersonCompetency,type CompetencyFinds} from './onehr/competency-add-service';
+export {personKpiCard,findPersonKpis,addPersonKpi,takeOffPersonKpi,type PersonKpiCard,type KpiFinds} from './onehr/person-kpi-service';

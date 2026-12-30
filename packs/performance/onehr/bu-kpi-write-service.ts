@@ -14,7 +14,8 @@ import { carrierModes, weightBandSchema, weightModes } from './bu-kpi-service';
 import { loadKpiAdminAccess, ownsCompany } from './kpi-admin-access';
 import { scaleError } from './kpi-scale';
 import { kpiUnitNormalise } from './kpi-unit-model';
-import { draftScoringSchema, isEarlyYearCycle, kpiSchema, scorecard, type Policy } from './model';
+import { completeScoring, draftScoringSchema, isEarlyYearCycle, kpiSchema, scorecard, type KPI, type Policy } from './model';
+import { EARLY_YEAR_UNIT, unitOffProblem, unitOnProblem } from './person-kpi-model';
 import { loadCycle, touchReview } from './review-access';
 
 const figure = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? null : Number(v.replace(/,/g, ''))) : v ?? null), z.number().finite().nullable());
@@ -339,4 +340,55 @@ export async function takeOffBuKpi(ctx: SessionContext, input: unknown) {
     await auditAssessmentAdminTx(tx, ctx, v.setupId, 'bu-kpi-taken-off', { cycleId: v.cycleId, companyId: v.companyId, name: old.name, stays: carried.held > 0, ...counts });
     return { name: old.name, note: carried.held ? `Still a BU KPI: ${note}` : `No longer a BU KPI: ${note}`, ...counts, wrongTotals: carried.wrongTotals };
   });
+}
+
+/** The unit's BU KPIs as set up now, and how many carry each. */
+export async function unitSetups(tx: Tx, cycleId: string, companyId: string) {
+  const rows = await tx.execute<{ id: string; library_id: string | null; name: string; category: string | null; unit: string | null; scoring: unknown; carriers: string; weight_mode: string; people: string[] | null; linked: number }>(sql`
+    select s.id, s.library_id, s.name, s.category, s.unit_of_measure as unit, s.scoring, s.carriers, s.weight_mode, s.carriers_config->'people' as people,
+      (select count(*)::int from performance_onehr_review r, jsonb_array_elements(r.kpis) k where r.cycle_id = s.cycle_id and r.company_id = s.company_id and k->>'buKpiId' = s.id::text) as linked
+    from performance_onehr_bu_kpi s where s.cycle_id = ${cycleId}::uuid and s.company_id = ${companyId}::uuid and s.taken_off_at is null order by s.name, s.id`);
+  return rows.map((s) => ({ id: s.id, libraryId: s.library_id, name: s.name, category: s.category ?? '', unit: s.unit ?? '', scoring: draftScoringSchema.parse(s.scoring),
+    carriers: s.carriers, weightMode: s.weight_mode, people: s.people ?? [], linked: s.linked }));
+}
+
+type One = { cycleId: string; companyId: string; reviewId: string; setupId: string };
+/** What putting one person on a unit KPI, or taking them off, shares: the unit's own checks, then their row and the setup. */
+async function openOne(tx: Tx, ctx: SessionContext, v: One) {
+  const { cycle, isSuper } = await openCycle(tx, ctx, v.cycleId, v.companyId);
+  if (!isSuper) throw Error('You have view access only on BU KPIs.');
+  if (isEarlyYearCycle(cycle.policy)) throw Error(EARLY_YEAR_UNIT);
+  await tx.execute(sql`select 1 from performance_onehr_bu_kpi where id = ${v.setupId}::uuid for update`);
+  const setup = (await unitSetups(tx, v.cycleId, v.companyId)).find((s) => s.id === v.setupId);
+  const row = (await unitRows(tx, v.cycleId, v.companyId)).find((r) => r.reviewId === v.reviewId);
+  if (!setup || !row || row.released) throw Error('That line is not on a BU KPI of their unit.');
+  return { unit: { policy: cycle.policy, companyId: v.companyId }, setup, row };
+}
+const keepPeople = (tx: Tx, ctx: SessionContext, setupId: string, codes: Iterable<string>) => tx.execute(sql`update performance_onehr_bu_kpi
+  set carriers_config = carriers_config || ${JSON.stringify({ people: [...new Set(codes)].sort() })}::jsonb, updated_at = now(), updated_by = ${ctx.userId ?? null}::uuid where id = ${setupId}::uuid`);
+
+/** Puts one person on their unit's KPI at their own weight, at the unit's figures (OneHR `_bu_kpi_add_one`). */
+export async function carryOne(tx: Tx, ctx: SessionContext, v: One & { weight: number; line: Partial<KPI> }): Promise<KPI> {
+  const { unit, setup, row } = await openOne(tx, ctx, v);
+  const problem = unitOnProblem(setup, row.kpis, setup.name, v.weight);
+  if (problem) throw Error(problem);
+  const { changes: [c], wrongTotals } = carrySave({ ...setup, weightMode: 'one', weightBp: Math.round(v.weight * 100), weightBands: [], covers: () => true }, [row]);
+  if (c?.what !== 'added' || !c.after) throw Error('That did not come out as planned, so nothing was changed.');
+  // Outside an Early Year nobody sets KPIs any more, so the line is set as it goes on.
+  const line: KPI = { ...c.after, ...v.line, scoring: completeScoring(c.after.scoring) };
+  await writeCarried(tx, ctx, unit, setup.id, [row], [{ ...c, after: line, kpis: c.kpis.map((k) => (k.id === line.id ? line : k)) }], wrongTotals);
+  await keepPeople(tx, ctx, setup.id, [...setup.people, ...(row.code ? [row.code] : [])]);
+  return line;
+}
+
+/** Takes one person off their unit's KPI (OneHR `_bu_kpi_remove_one`): true when their own line came back as it was. */
+export async function dropOne(tx: Tx, ctx: SessionContext, v: One & { acted: boolean }): Promise<boolean> {
+  const { unit, setup, row } = await openOne(tx, ctx, v);
+  const problem = unitOffProblem(setup, row.code, setup.linked, v.acted);
+  if (problem) throw Error(problem);
+  const { changes, held, wrongTotals } = carryTakeOff(setup.id, [row]);
+  if (held || changes.length !== 1) throw Error('That did not come out as planned, so nothing was changed.');
+  await writeCarried(tx, ctx, unit, setup.id, [row], changes, wrongTotals);
+  await keepPeople(tx, ctx, setup.id, setup.people.filter((c) => c !== row.code));
+  return changes[0]!.what === 'returned';
 }

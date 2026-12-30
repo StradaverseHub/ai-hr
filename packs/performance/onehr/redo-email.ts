@@ -10,9 +10,9 @@ import { catalogueEntry, emailQueue, emailSettings, recheckQueued, type QueueRow
 
 export const REDO_KIND = 'redo_notice';
 type Item = { id: string; title: string };
-export type RedoEvent = 'tc_add';
+export type RedoEvent = 'tc_add' | 'kpi';
 
-/** Whether adding a competency would email this person: the confirm box shows its tick only then. */
+/** Whether adding a competency or a KPI would email this person: the confirm box shows its tick only then. */
 export async function redoEmailGoes(tx: Tx, event: RedoEvent, cycleId: string, employmentId: string): Promise<boolean> {
   const [r] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_redo_email_goes(${event}, ${cycleId}::uuid, ${employmentId}::uuid) as ok`);
   return !!r?.ok;
@@ -23,12 +23,12 @@ export async function queueRedoEmail(tx: Tx, event: RedoEvent, cycleId: string, 
   await tx.execute(sql`select app.onehr_queue_redo_email(${event}, ${cycleId}::uuid, ${employmentId}::uuid)`);
 }
 
-type Row = { id: string; full_name: string; first_name: string | null; preferred_name: string | null; cycle: string; items: Item[]; waiting: Item[] };
+type Row = { id: string; full_name: string; first_name: string | null; preferred_name: string | null; cycle: string; event: RedoEvent; items: Item[]; waiting: Item[] };
 
 async function redoRows(tx: Tx, tenantId: string, ids: readonly string[]): Promise<Row[]> {
   if (!ids.length) return [];
   return tx.execute<Row>(sql`
-    SELECT q.id, p.full_name, p.first_name, p.preferred_name, c.name AS cycle, q.detail->'items' AS items,
+    SELECT q.id, p.full_name, p.first_name, p.preferred_name, c.name AS cycle, q.detail->>'event' AS event, q.detail->'items' AS items,
       app.onehr_redo_waiting(r.review_id, ARRAY(SELECT i->>'id' FROM jsonb_array_elements(q.detail->'items') i)) AS waiting
     FROM public.onehr_email_queue q
     JOIN public.app_user u ON u.id = q.recipient_user_id
@@ -42,7 +42,7 @@ function layOut(words: Readonly<Record<string, string>>, row: Row, items: readon
   const first = row.first_name ?? row.full_name;
   const { subject, html } = renderTemplate(catalogueEntry(REDO_KIND), words,
     { display_name: row.preferred_name ?? first, first_name: first, full_name: row.full_name, cycle: row.cycle }, undefined,
-    items.map((i) => para(`<b>${emEsc(`Competency added: “${i.title}”`)}</b>`, undefined, 6)).join(''), 'opening');
+    items.map((i) => para(`<b>${emEsc(`${row.event === 'kpi' ? 'KPI' : 'Competency'} added: “${i.title}”`)}</b>`, undefined, 6)).join(''), 'opening');
   return { subject, bodyHtml: html };
 }
 

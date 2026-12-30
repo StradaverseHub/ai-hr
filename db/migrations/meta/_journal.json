@@ -10172,6 +10172,13 @@
       "when": 1795495018346,
       "tag": "18346_onehr_unit_kpi_answered_line",
       "breakpoints": true
+    },
+    {
+      "idx": 21413,
+      "version": "7",
+      "when": 1795495018347,
+      "tag": "18347_onehr_person_kpi",
+      "breakpoints": true
     }
   ]
 }
