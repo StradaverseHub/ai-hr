@@ -18,6 +18,7 @@ type MyAccess = {
   adminRole: { scopeKind: AdminScopeKind; items: string[] } | null;
   abilitiesOff: string[];
   userRole: { confirmationDate: string | null; yearsOfService: number | null; modules: string[] | null } | null;
+  builtinModules?: Partial<Record<'full' | 'basic', string[]>>;
   serviceCounts: boolean;
 };
 
@@ -58,7 +59,9 @@ export async function loadAccess(tx: Tx, session: SessionContext, areas: AreaSwi
     isSuper: superOf(session),
     stored: mine.adminRole,
     abilitiesOff: new Set(mine.abilitiesOff),
-    userRoleModules: person?.modules ? new Set(person.modules) : USER_ROLE_DEFAULTS[automatic],
+    // No hand role: the built-in role's own ticks, the start-up set only where that role has no row yet.
+    userRoleModules: person?.modules ? new Set(person.modules)
+      : mine.builtinModules?.[automatic] ? new Set(mine.builtinModules[automatic]) : USER_ROLE_DEFAULTS[automatic],
     areas,
   });
 }
