@@ -46,7 +46,7 @@ export function lineActedOn(row: HolderRow, line: KPI): boolean {
     || line.approvedActual !== null || Boolean(line.moderationRemark) || Boolean(line.approvalChain?.some((a) => a.at));
 }
 
-function weightFor(setup: CarrySetup, row: HolderRow, line: KPI | undefined): number | null {
+export function weightFor(setup: CarrySetup, row: HolderRow, line: KPI | undefined): number | null {
   if (setup.weightMode === 'own') return line?.weightBp ?? null;
   if (setup.weightMode === 'grade') {
     const g = row.grade;

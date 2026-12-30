@@ -423,3 +423,18 @@ export async function hasLedPeople(ctx: SessionContext): Promise<boolean> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return false;
   return withPerformanceTenant(ctx, async (tx) => ((await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_led_cycles()`))[0]?.n ?? 0) > 0);
 }
+
+/** How many of the caller's own people have any result out, to their leaders and to themselves: counts only,
+ * over the rows the release board would list for them. The 360 report has its own release and is not counted. */
+export async function onehrReleaseCounts(session: SessionContext, cycleId: string) {
+  return withPerformanceTenant(session, async (tx) => {
+    const [row] = await tx.execute<{ people: number; leaders: number; person: number }>(sql`
+      select count(*)::int as people,
+        count(*) filter (where coalesce(rel.performance_leader_released_at, rel.potential_leader_released_at, rel.talent_leader_released_at) is not null)::int as leaders,
+        count(*) filter (where coalesce(rel.performance_released_at, rel.potential_released_at, rel.talent_released_at) is not null)::int as person
+      from performance_onehr_review r
+      left join performance_assessment_release rel on rel.review_id=r.review_id and rel.tenant_id=r.tenant_id
+      where r.cycle_id=${cycleId}::uuid and r.tenant_id=app.current_tenant_id() and app.onehr_release_admin(r.review_id)`);
+    return row;
+  });
+}

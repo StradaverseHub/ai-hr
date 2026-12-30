@@ -30,6 +30,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   children: ReactNode;
 }) {
   const t = await getTranslations('performanceAdmin');
+  const setup = await getTranslations('onehrSetup');
   const current = adminSection(section), active = current?.tabs.find((x) => x.key === tab);
   if (!current || !active) throw Error(`Unknown admin tab ${section}/${tab}.`);
   // The Late passes tab shows only to a role with a tick that opens it.
@@ -59,6 +60,11 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
               </Link>
             </li>
           )))}
+          <li className="shrink-0">
+            <Link href="/performance/onehr/setup" className="flex min-h-9 items-center whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+              {setup('title')}
+            </Link>
+          </li>
           {imports && (
             <li className="shrink-0">
               <Link href="/performance/onehr/imports" className="flex min-h-9 items-center whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
