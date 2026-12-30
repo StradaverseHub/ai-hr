@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { Button, Card, Field, PageHeader, inputCls } from '@/components/ui';
+import { Button, Card, Field, PageHeader, btnPrimary, inputCls } from '@/components/ui';
 import { isOnehrOnlyPerformanceAdmin, requireOnehrAdminAccess } from '@/lib/authz';
 import type { LpRanked } from '@/packs/performance/onehr/leadership-principles-model';
 import { isOnehrAdminCycle, readLeadershipPrinciples } from '@/packs/performance/service';
@@ -21,6 +21,7 @@ export default async function LeadershipPrinciplesPage({ params, searchParams }:
     { key: 'company', label: t('company'), all: t('allCompanies'), value: r.chosen.company, options: r.companies },
     { key: 'grade', label: t('grade'), all: t('allGrades'), value: r.chosen.grade, options: r.grades.map((g) => ({ id: g, name: g })) },
   ];
+  const carried = new URLSearchParams(picks.filter((p) => p.value).map((p) => [p.key, p.value]));
   const ranking = (title: string, items: LpRanked[]) => (
     <Card className="p-5">
       <h2 className="font-semibold">{title}</h2>
@@ -58,6 +59,7 @@ export default async function LeadershipPrinciplesPage({ params, searchParams }:
                 </div>
               ))}
               <Button type="submit" variant="outline">{t('show')}</Button>
+              <a className={btnPrimary} href={`/performance/onehr/leadership-principles/${cycleId}${carried.size ? `?${carried}` : ''}`}>{t('download')}</a>
             </form>
           </Card>
           {r.scored ? (
