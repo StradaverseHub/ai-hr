@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/core/read';
+import { listLeaveTypes, listLeaveTypeApplicationRules } from '@/core/read';
 // r288, r299, 54667f1a — what the Earning Method card is decided on: the earned-method family, the ONE predicate for
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
@@ -59,7 +59,6 @@ import { scheduleHidden } from '@/lib/leave-schedule';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import {
   saveLeaveTypeTabAction,
-  setLeaveHalfDayFullDeductionCompaniesAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -99,9 +98,8 @@ import {
  * The area map and the tour anchor came across with them, for the reasons at their sites below.
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
- *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
- *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box, now in Leave Duration
- *     Calculation (54667f1a), beside that card's forms and with its own Save (half-day-companies.tsx).
+ *   · nothing company-wide. Half-day deduction, the last company rule here, is gone (54667f1a): the tick in Leave Duration
+ *     Calculation decides for every company.
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -200,13 +198,11 @@ export default async function LeaveConfigTypesPage({
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
-  // a708233b — Application Rules sets Half-day deduction, the company setting, so it reads the companies this administrator
-  // manages (what the save may change). No other view names a company (ba72bef2, ea12f4c1), so none of them reads one.
+  // 54667f1a — no view names a company (ba72bef2, ea12f4c1), so none of them reads one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, applicationRules] = await Promise.all([
+  const [types, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
-    view === 'application' ? listCompanies(s, { adminOnly: true }) : [],
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     // df384f3d — and, for the Reason setting on Application Rules, the account's leave reasons with the ones this type has ticked.
     // dea9ee30 — and, for Basic Information, what is stored of this one's Automatic Entitlement Scheduler.
@@ -436,10 +432,6 @@ export default async function LeaveConfigTypesPage({
           approvalWorkflow={approvalWorkflow}
           checkWorkflowAction={checkLeaveTypeWorkflowAction}
           leaveReasonsHref={leaveConfigScreenHref('leaveReasons')}
-          halfDayCompanies={view === 'application'
-            ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
-            : undefined}
-          saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
           payItems={payItems}
           isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
           replacement={replacement}

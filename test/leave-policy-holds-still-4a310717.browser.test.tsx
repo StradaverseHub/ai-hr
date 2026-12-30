@@ -48,12 +48,14 @@ const noop = () => {};
 type Tab = 'policy' | 'application';
 /** acf8325b — every choice that shows settings under it is made, so they are all there to be used. */
 const IN_USE = {
+  counting: 'working_days', // 54667f1a: shows the tick for half-day shifts
   minDaysPerApplication: 3, maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year', requiresDocument: true,
   customMessages: { minDaysPerApplication: 'Three days or more (fictional).', applyNotice: 'Hand over your work first (fictional).' }, employeeCancelApproved: true,
 } satisfies Partial<LeaveTypeTabsData>;
 /** Those choices, and the Reason setting: opening or closing moves what stands below the choice, which is measured in
- *  test/application-rules-when-needed-acf8325b.browser.test.tsx and test/leave-type-reasons-df384f3d.browser.test.tsx. */
-const CHOICES = '[name="leaveReasonSetting"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"]';
+ *  test/application-rules-when-needed-acf8325b.browser.test.tsx, test/half-shift-deduction-card-c3d7050f.browser.test.tsx and
+ *  test/leave-type-reasons-df384f3d.browser.test.tsx. */
+const CHOICES = '[name="countingValue"],[name="leaveReasonSetting"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"]';
 async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, saveTab: SaveLeaveTypeTab) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -65,7 +67,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-00004a310717', name: 'Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c',
-            counting: 'calendar_days', offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' }, ...IN_USE,
+            offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' }, ...IN_USE,
           })}
           sweep={{
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],

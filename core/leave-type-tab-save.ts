@@ -117,7 +117,7 @@ export async function saveLeaveTypeTab(
     ?.params.name;
 
   // 54667f1a — the earning method this Save leaves, when its card is among them: Leave Cycle and Balance Deduction Source are
-  // judged against it, so changing the method to Full Entitlement and the cycle to a quota is one Save.
+  // judged against it, so changing the method to Yearly Accrual on the 1st day and the cycle to a quota is one Save.
   const earningMethodAfter = commands.find((c): c is Extract<LeaveTypeTabCommand, { kind: 'rules' }> => c.kind === 'rules' && c.params.accrualMethod !== undefined)
     ?.params.accrualMethod;
 

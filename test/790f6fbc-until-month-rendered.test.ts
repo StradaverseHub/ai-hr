@@ -176,7 +176,7 @@ it('the month field, the six columns and the record, at three widths and in six 
     expect(await cells(table)).toEqual([
       ['Leave Type', L.subStep.earning, G.summary.month, G.summary.earned, G.summary.existing, G.summary.additional],
       ['Annual Leave', L.subStep.earningByMonth, monthYear, formatDays(said.earnedToDate), formatDays(said.existing), formatDays(said.additional)],
-      ['Medical Leave', L.subStep.earningNone, G.summary.notUsed, '14.00', '14.00', '0.00'],
+      ['Medical Leave', L.subStep.earningYearlyStartName, G.summary.notUsed, '14.00', '14.00', '0.00'],
     ]);
     const box = await table.evaluate((el) => {
       const frame = el.parentElement!, type = el.querySelector<HTMLElement>('tbody th')!;

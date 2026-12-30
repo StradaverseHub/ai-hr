@@ -15,7 +15,6 @@ import type { SessionContext } from '../db/client';
 import { withTenant } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { setLeaveHalfDayFullDeduction } from '../core/admin';
 import { setAttendancePolicy } from '../core/attendance';
 import {
   approvedLeaveMeasurementsTx,
@@ -246,12 +245,12 @@ describe('counting (D1)', () => {
     expect(await ledgerBalance(subject.employmentId, annualId)).toBe(14.5);
   });
 
-  it('a half working day on the edge weighs 0.5 with the full-deduction toggle off and on', async () => {
+  it('a half working day on the edge weighs 0.5 with the leave type's full-deduction tick off and on', async () => {
     await setSchedule([6]); // Saturday is a half working day
     // Sat 16 (half) .. Mon 18: Sat 0.5, Sun 0, Mon 1.
     expect((await apply({ startDate: '2027-01-16', endDate: '2027-01-18', halfDayEdge: 'first' })).days).toBe(1.5);
-    await setLeaveHalfDayFullDeduction(adminCtx(b), { companyId: b.companyId, enabled: true });
-    // Toggle on: Saturday weighs 1 without a half day (Sat 23 – Mon 25 Jan: 2 in all), and the half day takes it to
+    await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, annualId));
+    // Ticked: Saturday weighs 1 without a half day (Sat 23 – Mon 25 Jan: 2 in all), and the half day takes it to
     // 0.5 (Sat 30 Jan – Mon 1 Feb: 1.5 in all).
     expect((await apply({ startDate: '2027-01-23', endDate: '2027-01-25' })).days).toBe(2);
     expect((await apply({ startDate: '2027-01-30', endDate: '2027-02-01', halfDayEdge: 'first' })).days).toBe(1.5);

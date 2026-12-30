@@ -59,7 +59,8 @@ real use: offering Emergency Leave when an application comes too late.
     the same as no rule and is left stored. Any other enabled rule stays and is counted before a release.
 11. **A page opened before the change is refused, not half saved.** It still posts the fields that are gone, or a minimum that
     does not say it decides the durations. Nothing on it is saved and the message asks for a reload.
-12. **The two half-day shift settings stand in Leave Duration Calculation (D7),** with their names, defaults and rules. "Maximum
+12. **The two half-day shift settings stand in Leave Duration Calculation (D7),** with their names, defaults and rules. Since
+    31 December 2026 there is one, the tick on the leave type ([amendment](2026-12-28-half-day-shift-full-deduction.md)). "Maximum
     consecutive leave" and "Maximum days per leave year" are new names (D5, D6); what they count is unchanged.
 
 ## The build before this one, on a converted database

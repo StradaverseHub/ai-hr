@@ -24,11 +24,8 @@
  *    (f6d3be0b: balanced columns-1 md:columns-2 xl:columns-3) in the existing source order — durations, document,
  *    negativeBalance, backdating (EMERGENCY-hidden), minAdvance (EMERGENCY-hidden), duplicatePolicy,
  *    dayTypeInclusion — each group one card with its own edit marker so saves stay per-group. PLUS the
- *    company-wide Half-Day Deduction card relocated from the Application Rules tab. 10e96227 then replaced its
- *    per-company rows with ONE choice of companies + ONE Save through setLeaveHalfDayFullDeductionCompaniesAction;
- *    the stored shape is still one boolean per company, and the retired per-row action is asserted absent. The card
- *    moved to Company rules (a6fe37fc), to Special Setting (r281) and, since a708233b, is a line with a Change button
- *    (half-day-companies.tsx), in Leave Duration Calculation since 54667f1a.
+ *    company-wide Half-Day Deduction card, which moved from tab to tab until 54667f1a removed it: the leave type's own
+ *    tick in Leave Duration Calculation decides for every company.
  *
  * 54667f1a REMOVED three of those groups from the screen: durations (the minimum decides them), duplicatePolicy and the
  * override rules; one of the override rules is a tick box in Minimum Advance Notice. That the server refuses their markers
@@ -48,7 +45,7 @@
  * the interactive switching, each rule group's edit/save in the grid, the half-day round-trip and mobile
  * stacking — that assignment is not optional.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -77,9 +74,6 @@ const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page
 // ever being re-added to that route.
 const appRulesSrc = readFileSync(resolve(here, '../app/admin/leave/application-rules/page.tsx'), 'utf8');
 const actionsSrc = readFileSync(resolve(here, '../app/admin/actions.ts'), 'utf8');
-// a708233b — the half-day companies, a client component inside the tabs (a server component may not pass closures across
-// the boundary, b55fdf33). The post it builds is asserted against this file.
-const halfDaySrc = readFileSync(resolve(here, '../app/admin/leave-config/types/half-day-companies.tsx'), 'utf8');
 
 const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 
@@ -89,8 +83,8 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
  * The migration order's Round 2 table names this guard by name and says where each half of its case goes:
  * **Criteria became Tab 2** (`eligibility` — who may take this leave type at all; ea12f4c1 removed it), and the application
  * rule cards SPLIT — the balance card to Tab 3 (it is not an application rule, it is what an application
- * is measured against), the company half-day slot to Company rules (it is a COMPANY decision that was
- * being drawn once per leave type; a708233b — the tab carries it again, below), and the rest to **Tab 4**
+ * is measured against), the company half-day slot to Company rules (it was a COMPANY decision, drawn
+ * once per leave type; 54667f1a removed it), and the rest to **Tab 4**
  * (`application` — how it is applied for).
  *
  * So `essSegment()` becomes the two tabs that inherited the step, and `subStepSlice` becomes a tab
@@ -341,68 +335,21 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     expect(rules.indexOf('name="backdating"')).toBeGreaterThan(gate);
   });
 
-  it('Half-day deduction is back on this tab, as ONE company line in the Leave Duration Calculation card', () => {
-    // 08bc6841 put the card on the leave type, a6fe37fc moved it to Company rules (it is a COMPANY decision, and it was being
-    // drawn once per leave type), r281 to Special Setting, a708233b back to the leave type. 54667f1a — UPDATED: it is in Leave Duration Calculation, under the
-    // leave type's own "Allow Full-Day Deduction for Half-Day Shifts" it is read together with. What every move kept is
-    // asserted: SINGLE HOME, same write. It is one component, outside the card's form, and its words say "every leave type".
+  it('54667f1a · the half-day shift tick is the leave type\'s own, with a form of its own, and no company is named beside it', () => {
     const rules = subStepSlice(essSegment(), 'rules');
-    expect(panelSrc.includes('halfDaySection')).toBe(false);
-    expect(tabsSrc.match(/<HalfDayCompanies /g)).toHaveLength(1);
     const card = rules.slice(rules.indexOf('testId="step1-duration-calculation"'));
-    const line = card.indexOf('<HalfDayCompanies ');
     const box = card.indexOf('name="halfShiftFullDeduction"');
     expect(box).toBeGreaterThan(-1);
-    expect(card.indexOf('</TabCardForm>', box), 'after the form of the box, so it saves by itself').toBeLessThan(line);
-    expect(card.slice(0, line).split('<TabCardForm ').length, 'inside no form').toBe(card.slice(0, line).split('</TabCardForm>').length);
-    expect(line, 'inside the card').toBeLessThan(card.indexOf('</PolicyBox>'));
+    expect(box, 'inside the card').toBeLessThan(card.indexOf('</PolicyBox>'));
+    expect(tabsSrc).not.toMatch(/HalfDayCompan|halfDayCompan/);
   });
 });
 
-describe('08bc6841 · Half-Day Deduction relocation — single home, same write', () => {
-  it('the old Application Rules address renders no half-day card (title, rows, action all gone)', () => {
-    expect(appRulesSrc.includes('setLeaveHalfDayFullDeductionAction')).toBe(false);
-    expect(appRulesSrc).not.toMatch(/SectionHeader title=\{t\('halfDayDeductionTitle'\)\}/);
-    expect(appRulesSrc.includes('leaveHalfDayFullDeduction')).toBe(false);
-  });
-
-  // 10e96227 REPLACED THE PER-COMPANY ROWS WITH ONE CHOICE OF COMPANIES. What this describe still guards: one post carries the
-  // whole decision, and the user is told it covers every leave type of the company.
-  it('a708233b — the dialog posts the whole company set, starts from what is stored, and says what none ticked means', () => {
-    // RE-POINTED at the component that draws the choice now (it was the Special Setting page and a chip picker). The posts
-    // themselves are driven in test/half-day-companies-a708233b.dom.test.tsx.
-    expect(halfDaySrc).toContain("form.append('companyIds', c.id)");
-    // First render must reproduce today's configuration exactly, or an unrelated save silently rewrites it.
-    expect(halfDaySrc).toContain('useState<ReadonlySet<string>>(() => new Set(companies.filter((c) => c.on).map((c) => c.id)))');
-    // The list is scoped to companies the caller can actually WRITE, so the screen and the set-write agree. Offering the
-    // page's tenant-wide list here would let a company-scoped admin untick a company whose row the write can never reach.
-    expect(pageSrc).toContain("view === 'application' ? listCompanies(s, { adminOnly: true }) : []");
-    expect(halfDaySrc).toContain("t('halfDayDeductionTitle')");
-    expect(halfDaySrc).toContain("t('halfDayDeductionDialogHelp')");
-    expect(halfDaySrc).toContain("t('halfDayDeductionFrozenNote')");
-    // An empty selection is a real decision, so the screen must say what it means.
-    expect(halfDaySrc).toContain("t('halfDayDeductionEmptyNote')");
-  });
-
-  it('the per-company action is RETIRED — nothing posts one company any more', () => {
-    // The r100 precedent: a server action retires with the screen that was its only caller. Kept as an
-    // assertion rather than a deletion so re-adding a second write path is a visible decision.
-    expect(actionsSrc).not.toMatch(/export async function setLeaveHalfDayFullDeductionAction\b/);
-    expect(pageSrc.includes('setLeaveHalfDayFullDeductionAction')).toBe(false);
-  });
-
-  it('the set action reads companyIds and answers with a value, so the dialog keeps a refused choice', () => {
-    const fnStart = actionsSrc.indexOf('export async function setLeaveHalfDayFullDeductionCompaniesAction');
-    expect(fnStart).toBeGreaterThan(-1);
-    const fn = actionsSrc.slice(fnStart, actionsSrc.indexOf('\n}', fnStart));
-    expect(fn).toMatch(/setLeaveHalfDayFullDeductionCompanies\(s, \{/);
-    expect(fn).toMatch(/formData\.getAll\('companyIds'\)\.map\(String\)\.filter\(Boolean\)/);
-    // a708233b — it redirected to the page that held the card (Entitlements, Company rules, Special Setting in turn). The
-    // choice is a dialog over the leave type now: a refusal is shown in it, and nothing sends the administrator elsewhere.
-    expect(fn).not.toMatch(/\bfail\(|\bok\(|redirect\(|revalidatePath\(/);
-    expect(fn).toContain('return { ok: false, error: await leaveTypeRefusalText(e) };');
-    // No empty-post guard: [] means "applies nowhere", which must stay reachable.
-    expect(fn).not.toMatch(/length === 0/);
+describe('54667f1a · the company Half-day deduction is gone from every leave screen', () => {
+  it('no card, no action and no company on the old address, the leave type page or its tabs', () => {
+    expect(existsSync(resolve(here, '../app/admin/leave-config/types/half-day-companies.tsx'))).toBe(false);
+    expect(actionsSrc).not.toContain('setLeaveHalfDayFullDeduction');
+    for (const [name, text] of Object.entries({ appRulesSrc, pageSrc, tabsSrc })) expect(text, name).not.toMatch(/HalfDayFullDeduction|halfDayDeduction|listCompanies/);
   });
 });
 
@@ -451,33 +398,8 @@ describe('08bc6841 · i18n — all six locales', () => {
         expect(typeof sub[key], `${loc}.admin.leave.conditionStep.${key}`).toBe('string');
         expect((sub[key] as string).length, `${loc}.admin.leave.conditionStep.${key} non-empty`).toBeGreaterThan(0);
       }
-      // The relocated card reuses the existing half-day strings — they must stay present. 10e96227 dropped
-      // `halfDayDeductionToggleLabel` (and the On/Off state captions) with the per-row tickbox that was
-      // their only caller, and added the multi-select's own copy.
-      for (const key of [
-        'halfDayDeductionTitle',
-        'halfDayDeductionFrozenNote',
-        'halfDayDeductionSelectAll',
-        'halfDayDeductionClearAll',
-        'halfDayDeductionEmptyNote',
-        // a708233b — the line and its dialog.
-        'halfDayDeductionNone',
-        'halfDayDeductionChange',
-        'halfDayDeductionDialogHelp',
-        'halfDayDeductionSearch',
-        'halfDayDeductionTicked',
-        'halfShiftCompanies',
-      ]) {
-        expect(typeof leave[key], `${loc}.admin.leave.${key}`).toBe('string');
-      }
-      // Retired with the per-row form, and (a708233b) with the card and its chip picker — leaving them would be dead copy
-      // translators keep maintaining.
-      for (const key of [
-        'halfDayDeductionOn', 'halfDayDeductionOff', 'halfDayDeductionToggleLabel', 'halfDayDeductionHelp', 'halfDayDeductionCompaniesLabel',
-        'halfDayDeductionCompaniesPlaceholder', 'halfDayDeductionAllSelected', 'halfDayDeductionCountSelected',
-      ]) {
-        expect(leave[key], `${loc}.admin.leave.${key} should be retired`).toBeUndefined();
-      }
+      // Retired with the company setting (54667f1a) — leaving them would be dead copy translators keep maintaining.
+      expect(Object.keys(leave).filter((key) => /^halfDayDeduction|^halfShift/.test(key)).sort(), loc).toEqual(['halfShiftHeading', 'halfShiftLabel']);
       expect(sub.halfDayCompanyWideBadge, `${loc}.admin.leave.conditionStep.halfDayCompanyWideBadge should be retired`).toBeUndefined();
     }
   });

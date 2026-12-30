@@ -197,8 +197,8 @@ const MARKERS = [
   // that the page's minimum decides the durations; `offerEmergencyShown` that the Emergency Leave box was drawn.
   'minDaysDurations',
   'offerEmergencyShown',
-  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" has a form and a marker of its own, drawn only while the box can be
-  // used (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" has a form and a marker of its own, sent only while the box is
+  // shown (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
   'halfShift',
   'document',
   'applicationLimits',

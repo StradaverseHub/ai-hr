@@ -84,8 +84,6 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
                   checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
                   view="application"
                   leaveReasonsHref="/admin/leave-config/reasons"
-                  halfDayCompanies={[{ id: 'c-1', name: 'Fictional Alpha Sdn Bhd', on: true }, { id: 'c-2', name: 'Fictional Beta Sdn Bhd', on: false }]}
-                  saveHalfDayCompaniesAction={async () => ({ ok: true })}
                   updateTypeAction={noop}
                   setTypeRulesAction={noop}
                   saveTabAction={saveTab}

@@ -127,30 +127,27 @@ The choice applies when an employee applies, edits or resubmits, and when HR app
 
 ### Full-day leave on a half-day shift
 
-A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, go to Leave Duration Calculation on Application Rules, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
+A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, go to Leave Duration Calculation on Application Rules, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically, in every company. Each leave type has its own tick; a new leave type starts without it. First Half, Second Half and Hourly leave deduct what they did before.
 
-Half-day deduction, under that box, does the same for every leave type in the companies you choose. It says how many of your companies have it on. Select Change, tick the companies and save; the change is stored at once, whichever leave type you opened it from. Either setting is enough: while a company has Half-day deduction on, unticking the box on a leave type changes nothing there. You see and change only the companies you manage.
+The box is there only while the leave type counts working days. When every calendar day counts, each date already deducts 1 day, so the box is not shown; the tick is kept and comes back when you change to working days again. Emergency Leave follows the box of the leave type its days are taken from, such as Annual Leave.
 
-The box is greyed out for a leave type that counts every calendar day, because each date already deducts 1 day. Emergency Leave follows the box of the leave type its days are taken from, such as Annual Leave.
-
-The choice applies to new applications and to waiting applications that are edited afterwards. Leave already submitted keeps the days shown when it was submitted, and a cancellation gives back the days that were deducted. Applications made before this setting was added have no stored rule: their cancellation follows the company's setting, as before.
+The choice applies to new applications and to waiting applications that are edited afterwards. Leave already submitted keeps the days shown when it was submitted, and a cancellation gives back the days that were deducted. The company setting that did the same for all leave types is gone. Only applications made before each leave type had its own tick still follow it when they are cancelled.
 
 ## Leave cycle and earning method
 
 Each leave type on [Leave Configuration](/admin/leave-config/types) states its own Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota. Where a group's companies use different cycles, an older type may show "Choose a leave cycle"; until you choose, it keeps following each company's cycle.
 
-The Earning Method, on Leave Policy, says how employees get the days of a leave type. Any leave type can use any of the four:
+The Earning Method, on Leave Policy, says how employees get the days of a leave type. Any leave type can use any of the three:
 
-- **Full Entitlement.** All days at the start of the leave year.
 - **Monthly Accrual.** One twelfth each month, on the 1st or the last day of the month (Credit on). A joiner earns from the month they join.
 - **Daily Accrual.** A part of the days every day, from the day an employee joins. The earned days are added to the balance together, once a month.
-- **Yearly Accrual.** All days on the 1st day of the leave year, which is the same as Full Entitlement and is shown as Full Entitlement when you open the page again, or on the last day, once the leave year is completed.
+- **Yearly Accrual.** All days on the 1st day of the leave year, or on its last day, once the leave year is completed (Credit on). The 1st day is what Full Entitlement was called before.
 
 Monthly, Daily and last-day Yearly Accrual cannot be chosen where days are not earned over a year: Event / Lifetime Quota, No Balance, leave that follows Replacement Credit, and leave that uses another leave type's balance. For Medical, Hospitalization, Maternity and Paternity Leave the page shows a warning first: earning month by month gives fewer days early in the year. Check the legal minimum with your employment law adviser, then tick the box to confirm.
 
 Earned days are added when Generate Entitlement, [Earned accrual](/admin/leave-config/earned-accrual) or the Automatic Entitlement Scheduler of the leave type runs on or after the credit day. Leave other than Annual Leave is earned up to the last day of service.
 
-You can change the method during the year. Days already given in the current leave year count towards the new method: they are not given again, and for leave types other than Annual Leave they are not taken back. Saving starts no run; the new method counts from the next one. When you change such a leave type to Full Entitlement, the next Generate Entitlement adds the rest of the year.
+You can change the method during the year. Days already given in the current leave year count towards the new method: they are not given again, and for leave types other than Annual Leave they are not taken back. Saving starts no run; the new method counts from the next one. When you change such a leave type to Yearly Accrual on the 1st day of the year, the next Generate Entitlement adds the rest of the year.
 
 A leave type may show its method as "not in use". It was stored before other leave types could earn over the year, and no run gives days from it. It stays like that until you choose a method.
 
@@ -205,7 +202,7 @@ The section is not shown for Event / Lifetime Quota, for No Balance and for leav
 
 **With Daily Accrual,** employees earn every day, and the scheduler adds the earned days together: on the last day of each month and on an employee's last day of service. When an employee applies earlier and needs days already earned, they are added at once, so a month can have more than one line in the lists of leave given. The total for the year stays the same. The details of an employee show what is earned and when it is added next; lists and reports show the days added so far.
 
-When you import a balance or make a manual adjustment during a month, count the days not added yet: what was earned since the last month end is not in the balance, and is added on top later. Before you change Annual Leave from Daily Accrual to Full Entitlement during a month, run Generate Entitlement first, or those days are not added.
+When you import a balance or make a manual adjustment during a month, count the days not added yet: what was earned since the last month end is not in the balance, and is added on top later. Before you change Annual Leave from Daily Accrual to Yearly Accrual on the 1st day of the year during a month, run Generate Entitlement first, or those days are not added.
 
 ## Requests, corrections and replacement credit
 

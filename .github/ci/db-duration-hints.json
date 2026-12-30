@@ -513,7 +513,6 @@
     "test/grade-master-crud.test.ts": 14063,
     "test/grade-system-label-relocation.test.ts": 24141,
     "test/guide-refresh.test.ts": 2627,
-    "test/half-day-deduction-company-set.test.ts": 5810,
     "test/half-day-schedule-leave.test.ts": 30109,
     "test/health-route.test.ts": 3150,
     "test/hierarchy-visibility.test.ts": 25298,

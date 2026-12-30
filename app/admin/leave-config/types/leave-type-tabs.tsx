@@ -17,7 +17,7 @@ import { DescribedSelect } from '@/components/ui/described-select';
 import { ApplicationFields, CancelApprovedLeaveForm } from './application-fields';
 import { ApplicationLimitsForm } from './application-limits';
 import { AutomaticSchedulerCard } from './automatic-scheduler';
-import { HoldStill } from './dependent-settings';
+import { DependentSettings, HoldStill, TICK_CLS, TICK_ROW_CLS } from './dependent-settings';
 import {
   EarningMethodForm,
   LeaveColourPicker,
@@ -30,9 +30,8 @@ import {
 import { ApprovalWorkflowField, type ApprovalWorkflowFieldData, type CheckLeaveTypeWorkflow } from './approval-workflow-field';
 import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
-import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import type { LeaveReasonSettingData } from './leave-reason-setting';
-import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
+import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { NEGATIVE_TITLE_ID, NegativeBalanceCard, ResignationPayItemsCard, UNPAID_TITLE_ID, UnpaidLeaveCard } from './pay-item-cards';
 import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
@@ -265,8 +264,6 @@ export function LeaveTypeTabs({
   checkWorkflowAction,
   openTab,
   view,
-  halfDayCompanies,
-  saveHalfDayCompaniesAction,
   payItems = NO_PAY_ITEMS,
   isAnnualLeave = false,
   replacement = null,
@@ -309,10 +306,6 @@ export function LeaveTypeTabs({
    * own tests mount it that way).
    */
   view?: LeaveWorkspaceView;
-  /** a708233b — Half-day deduction, the company setting under the half-day shift box: every company this administrator
-   *  manages and whether it is on there (the `application` view reads them), and the action that saves the whole choice. */
-  halfDayCompanies?: HalfDayCompany[];
-  saveHalfDayCompaniesAction?: SaveHalfDayCompanies;
   /** d5444f97 — Leave Policy's pay items: what is saved on this leave type and what may be chosen
    *  (core/leave-unpaid-pay-item.ts). Read only where that tab is drawn. */
   payItems?: LeaveTypePayItems;
@@ -998,7 +991,7 @@ export function LeaveTypeTabs({
                 more={[tTabs('step1Rules.durationMore')]}
               >
                 <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                <div className="min-w-0 space-y-4">
+                <div className="flex min-w-0 flex-col gap-4">
                 {hasApplications ? (
                   <div data-testid="counting-locked" className="rounded-lg border border-border bg-background px-4 py-2">
                     <TitleWithNote
@@ -1027,35 +1020,21 @@ export function LeaveTypeTabs({
                     </Field>
                   </TabCardForm>
                 )}
-                {/* c3d7050f: what a full day on a half-day shift deducts. While calendar days count, neither the marker nor the box
-                    is sent, so saving the card keeps what is stored. 54667f1a (D7): it stood under Allowed Durations. */}
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-1.5 rounded-lg">
+                {/* c3d7050f: what a full day on a half-day shift deducts, in every company (54667f1a). Shown only while working days
+                    count: a calendar day always deducts 1. Hidden, the marker and the box are not sent, so saving keeps what is stored. */}
+                <TabCardForm kind="type" action={updateTypeAction} outOfUse={!countsWorkingDays} className={cn('rounded-lg', !countsWorkingDays && 'hidden')}>
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
-                  {countsWorkingDays && <input type="hidden" name="halfShift" value="1" />}
-                  <p className="text-xs font-medium text-muted-foreground">{t('halfShiftHeading')}</p>
-                  <div data-testid="half-shift-deduction" className="space-y-1.5">
-                    <label className={cn('flex items-start gap-2 text-sm', countsWorkingDays ? 'text-foreground' : 'text-muted-foreground')}>
-                      <input
-                        type="checkbox"
-                        name="halfShiftFullDeduction"
-                        defaultChecked={halfShiftFullDeduction}
-                        disabled={!countsWorkingDays}
-                        aria-describedby={`half-shift-help-${id}`}
-                        className="mt-0.5 size-4 shrink-0 rounded border-border"
-                      />
+                  <DependentSettings id={`half-shift-${id}`} shown={countsWorkingDays} labelledBy={`half-shift-title-${id}`}>
+                    <input type="hidden" name="halfShift" value="1" />
+                    <p id={`half-shift-title-${id}`} className="text-xs font-medium text-muted-foreground">{t('halfShiftHeading')}</p>
+                    <label data-testid="half-shift-deduction" className={TICK_ROW_CLS}>
+                      <input type="checkbox" name="halfShiftFullDeduction" defaultChecked={halfShiftFullDeduction} className={TICK_CLS} />
                       {t('halfShiftLabel')}
                     </label>
-                    <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
-                      <OneOf lines={[t('halfShiftHelp'), t('halfShiftNotNeeded')]} shown={t(countsWorkingDays ? 'halfShiftHelp' : 'halfShiftNotNeeded')} />
-                    </p>
-                  </div>
+                  </DependentSettings>
                 </TabCardForm>
-                {/* a708233b: the company setting stands outside the card's form: it saves by itself, for every leave type. */}
-                {halfDayCompanies && saveHalfDayCompaniesAction && (
-                  <HalfDayCompanies companies={halfDayCompanies} saveAction={saveHalfDayCompaniesAction} />
-                )}
                 </div>
                 {/* While every calendar day counts the ticks are greyed out in their place. `inert`, never `disabled`: a
                     disabled tick posts nothing, and the action would read that as cleared. */}

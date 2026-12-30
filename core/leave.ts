@@ -3155,9 +3155,10 @@ export async function leaveWorkingDaysCounterTx(tx:Tx,employmentId:string) {
 }
 
 /** Feedback 31474452 (4a): one query resolving an employment's full schedule — the company's configured
- *  Full working days, Half working days, and the company's half-day-deduction toggle. Falls back to
- *  Mon-Fri / no-half-days / toggle-off so existing single-company behaviour is byte-identical when no policy
- *  row or half-day marker exists (D2/back-compat). */
+ *  Full working days and Half working days. Falls back to Mon-Fri / no-half-days so existing single-company behaviour is
+ *  byte-identical when no policy row or half-day marker exists (D2/back-compat).
+ *  54667f1a: `halfCountsFull` comes back as the company's old Half-day deduction setting, which nothing writes any more. It is the
+ *  rule of applications from before the stamp and of nothing else: weigh through scheduleForLeaveType or scheduleForRequest. */
 type LeaveResolvedSchedule = { workingDaysIso: number[]; halfDaysIso: number[]; halfCountsFull: boolean;
   rotationKindOn?: (date: string) => WeekDayKind | null };
 async function resolveSchedule(
@@ -3226,18 +3227,18 @@ function scheduleForLeave(sched: LeaveResolvedSchedule, countsFull: boolean): Le
   return countsFull === sched.halfCountsFull ? sched : { ...sched, halfCountsFull: countsFull };
 }
 
-/** c3d7050f — an application being counted NOW (submission, preview, edit): the company setting or the leave type's own
- *  choice, either is enough (owner decision D2). */
+/** c3d7050f — an application being counted NOW (submission, preview, edit). 54667f1a: the leave type's own choice decides, in
+ *  every company; the company's old setting is not read here any more. */
 function scheduleForLeaveType(
   sched: LeaveResolvedSchedule,
   type: Parameters<typeof leaveTypeCountsHalfShiftFull>[0],
 ): LeaveResolvedSchedule {
-  return scheduleForLeave(sched, sched.halfCountsFull || leaveTypeCountsHalfShiftFull(type));
+  return scheduleForLeave(sched, leaveTypeCountsHalfShiftFull(type));
 }
 
 /** c3d7050f — an application already counted: the rule stamped on it (leave_request.half_shift_full_deduction), so what is
  *  given back or shown is what was charged whatever HR changed since. No stamp (every request before migration 10850) ⇒
- *  the company setting as it is now, as before. */
+ *  the company's old setting, as before; it stays as it was stored (54667f1a). */
 function scheduleForRequest(
   sched: LeaveResolvedSchedule,
   request: { halfShiftFullDeduction: boolean | null },
@@ -4434,7 +4435,7 @@ export async function requestLeave(
     // workingDayCount is the LIST count (Full ∪ Half, unweighted) — used only for the "any working day in
     // range?" rejection guard below. workingDayWeight (4b/4c) is the actual DEDUCTED amount, which is what
     // `days` is set from for full_day — it differs from workingDayCount only when a Half marker + the
-    // company's leaveHalfDayFullDeduction toggle apply (D2/Feedback 31474452).
+    // leave type's halfShiftFullDeduction apply (Feedback 31474452, c3d7050f, 54667f1a).
     let workingDayCount: number | null = null;
     let workingDayWeight: number | null = null;
     let workingDayFacts: { schedule: LeaveResolvedSchedule; holidays: Set<string> } | undefined;
@@ -4444,7 +4445,7 @@ export async function requestLeave(
       // national (state null) ∪ those states, resolved holiday_group → work_state →
       // company.default_work_state → national-only (see resolveHolidaySet).
       const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
-      // c3d7050f — the company setting or this type's own choice decides what a half-day shift costs.
+      // c3d7050f — this type's own choice decides what a half-day shift costs.
       const sched = scheduleForLeaveType(noticeSchedule ?? await resolveSchedule(tx, p.employmentId), lt);
       workingDayFacts = { schedule: sched, holidays: hols };
       // Day Type Inclusion (feedback ef6d7146): the type's re-inclusion vector (undefined ⇒ inert legacy
@@ -5124,7 +5125,7 @@ export async function previewLeaveDeduction(
       hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
       sched = await resolveSchedule(tx, p.employmentId);
       sched = isEmergencySplit
-        ? scheduleForLeave(sched, sched.halfCountsFull || lt.annualHalfShiftFull)
+        ? scheduleForLeave(sched, lt.annualHalfShiftFull)
         : scheduleForLeaveType(sched, lt);
       hasHalfScheduleDate = eachDate(p.startDate, p.endDate).some((d) => {const rotated=sched!.rotationKindOn?.(d);return rotated ? rotated==='half' : sched!.halfDaysIso.includes(isoWeekday(d));});
       if (durationType === 'full_day' || isEmergencySplit) {
@@ -9907,10 +9908,15 @@ async function editLeaveRequestInTransaction(
     let workingDayWeight: number | null = null;
     // c3d7050f — an edit counts the days again, so it is charged under, and stamped with, the rule as it is now.
     let halfShiftFullDeduction: boolean | null = null;
+    // 54667f1a — the rule it was charged under. Without a stamp that is the company's old setting, so its history says when an
+    // edit moved a half-day shift from 1 day to 0.5.
+    let chargedHalfShiftFull = req.halfShiftFullDeduction;
     if (lt.counting === 'working_days') {
       const hols = await resolveHolidaySet(tx, req.employmentId, p.startDate, p.endDate);
-      const sched = scheduleForLeaveType(editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId), lt);
+      const stored = editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId);
+      const sched = scheduleForLeaveType(stored, lt);
       halfShiftFullDeduction = sched.halfCountsFull;
+      if (stored.halfCountsFull) chargedHalfShiftFull ??= true;
       const incl = normalizeDayTypeInclusion(lt.dayTypeInclusion);
       if (durationType === 'full_day') {
         assertLeaveHalfDayEdgeCounted(edgeSpan, lt.counting, sched, hols, incl);
@@ -10039,7 +10045,7 @@ async function editLeaveRequestInTransaction(
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);
 
     // ── Apply the edit ───────────────────────────────────────────────────────────────────────────────────
-    const halfShiftRuleChanged = (req.halfShiftFullDeduction ?? false) !== (halfShiftFullDeduction ?? false);
+    const halfShiftRuleChanged = (chargedHalfShiftFull ?? false) !== (halfShiftFullDeduction ?? false);
     const before = {
       leaveTypeId: req.leaveTypeId,
       startDate: req.startDate,
@@ -10050,7 +10056,7 @@ async function editLeaveRequestInTransaction(
       // payload is byte-identical to before.
       ...(req.halfDayEdge != null || halfDayEdge != null ? { halfDayEdge: req.halfDayEdge ?? null } : {}),
       // c3d7050f — recorded only when the half-day-shift rule itself changed with the edit.
-      ...(halfShiftRuleChanged ? { halfShiftFullDeduction: req.halfShiftFullDeduction } : {}),
+      ...(halfShiftRuleChanged ? { halfShiftFullDeduction: chargedHalfShiftFull } : {}),
       reason: req.reason,
       leaveReasonId: req.leaveReasonId,
       employeeRemark: req.employeeRemark,

@@ -47,7 +47,6 @@ import {
   setCompanyDefaultPayrollCycle,
   setCompanyLogo,
   removeCompanyLogo,
-  setLeaveHalfDayFullDeductionCompanies,
   updateBusinessUnit,
   updateCompany,
   updateCostCenter,
@@ -1169,43 +1168,8 @@ export async function runEarnedAccrualAction(
 // any more, so it is removed rather than left dangling; core/admin.setCompanyLeaveCycle is UNCHANGED and
 // still the write path — stored company cycles keep driving types left on "Company default".
 
-/** Feedback request 31474452 / R64 08bc6841: the half-day-deduction toggle, one company per post.
- *  RETIRED BY 10e96227 — the card is now ONE multi-select plus ONE Save, so nothing posts a single
- *  company any more and the action is removed rather than left dangling (the r100
- *  saveLeaveApprovalPolicyAction precedent: a server action retires WITH the screen that was its only
- *  caller). `core/admin.setLeaveHalfDayFullDeduction` is UNCHANGED and deliberately kept — it is the
- *  single-company primitive the behavioural tests drive directly; only its form wrapper is gone.
- *  Replaced by setLeaveHalfDayFullDeductionCompaniesAction below. */
-
-/**
- * 10e96227 — the half-day-deduction card saves the WHOLE company set in one post.
- *
- * The reporter's complaint was arithmetic: eight companies meant eight rows and eight Saves to express
- * one decision. The multi-select posts every selected company under the same `companyIds` field (the
- * house convention — cf. the festive-grant company picker above), so the whole rule arrives as one
- * statement of intent and the core write turns the ones NOT posted off.
- *
- * `getAll` with no selection yields `[]`, which is a MEANINGFUL value here, not a missing one: it means
- * "applies nowhere", the same thing every box unticked meant before. That is why there is no guard
- * rejecting an empty post — treating empty as "nothing to do" would make it impossible to turn the last
- * company off, which is exactly the state the old per-row UI could reach trivially.
- *
- * a708233b — it answers with a value: the Change dialog in Leave Duration Calculation (types/half-day-companies.tsx) stays where it
- * is, shows a refusal in place, and draws the page below the frame again after a save. The companies it may change are
- * still decided in the core write alone (`app.is_admin_for`): a company the caller does not manage is neither switched on
- * by naming it nor switched off by leaving it out.
- */
-export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
-  const s = await requireAdmin();
-  try {
-    await setLeaveHalfDayFullDeductionCompanies(s, {
-      companyIds: formData.getAll('companyIds').map(String).filter(Boolean),
-    });
-  } catch (e) {
-    return { ok: false, error: await leaveTypeRefusalText(e) };
-  }
-  return { ok: true };
-}
+// 54667f1a — the action that saved the companies of the Half-day deduction (a708233b, 10e96227) is GONE with that choice: "Allow
+// Full-Day Deduction for Half-Day Shifts" on the leave type is the one setting, for every company (updateLeaveTypeAction).
 
 // b1b81a08 — createJobGradeAction / updateJobGradeAction / archiveJobGradeAction / deleteJobGradeAction and
 // their gradeReturnAnchor helper are GONE. Grade master data is no longer maintained from Leave Config, so

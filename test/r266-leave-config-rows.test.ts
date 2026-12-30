@@ -670,9 +670,9 @@ describe('§D · the moves, and what deliberately did not move', () => {
     // d2736b4c — the template drawer became the template list (Add/View/Edit are pages under this route).
     for (const needle of ["p('list.title')", '<ApprovalAssignmentManager'])
       expect(approval).toContain(needle);
-    // r281 / a708233b — THE HALF-DAY SETTING follows its editor, not its address: Company rules, then Special Setting, and
-    // now the Leave Duration Calculation card of Application Rules (54667f1a). Exactly one component draws it.
-    expect(read('app/admin/leave-config/types/leave-type-tabs.tsx').match(/<HalfDayCompanies /g)).toHaveLength(1);
+    // r281 / a708233b — THE HALF-DAY SETTING: Company rules, then Special Setting, then Application Rules. 54667f1a — what is left
+    // of it is one tick of the leave type itself, in Leave Duration Calculation.
+    expect(read('app/admin/leave-config/types/leave-type-tabs.tsx').match(/name="halfShiftFullDeduction"/g)).toHaveLength(1);
     // r281 (cdd7500b) — SHARED LEAVE GROUPS LEFT Company rules for the Leave types screen, at page level.
     // 50d9b809 — AND LEFT THE LEAVE TYPES SCREEN for a page of its own: the editor was a pop-up behind a
     // button there, which the reporter found hard to find and cramped, and they asked for a Leave Settings

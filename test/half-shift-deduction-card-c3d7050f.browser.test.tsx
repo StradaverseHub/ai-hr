@@ -1,11 +1,11 @@
 /**
  * Board c3d7050f: the checkbox inside Leave Duration Calculation (54667f1a, D7: it stood in Allowed Durations, which is gone),
- * MEASURED in a real engine (jsdom computes no layout), at 1360 and 375 pixels, in six languages:
- *   · it stands under the Count choice and its heading, in line with both, its help line and (a708233b) the company line below;
+ * MEASURED in a real engine (jsdom computes no layout), at 1360, 390 and 375 pixels, in six languages:
+ *   · it stands under the Count choice, on one line at the left with its heading, and it is as large as the other ticks;
  *   · ticking it, unticking it, saving and having saved move nothing on the page;
  *   · nothing runs over the edge of the screen or out of the card, however long the words are;
- *   · a leave type that counts calendar days shows the box greyed out in the same place, with the reason, and choosing how days
- *     are counted moves nothing;
+ *   · it is there only while working days count. Choosing calendar days, and working days again, moves nothing that stands above it
+ *     or beside it, and brings it back in the same place; a leave type stored with calendar days opens without it;
  *   · the pictures are printed once, for whoever reviews the run.
  * The rest of the tab is held still by test/leave-policy-holds-still-4a310717.browser.test.tsx. Fictional values only.
  */
@@ -36,11 +36,11 @@ import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
-const WIDTHS = [1360, 375] as const;
+const WIDTHS = [1360, 390, 375] as const;
 const noop = () => {};
 
-type Card = { counting: 'working_days' | 'calendar_days'; ticked?: boolean; companies?: number };
-async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting, ticked = false, companies = 12 }: Card,
+type Card = { counting: 'working_days' | 'calendar_days'; ticked?: boolean };
+async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting, ticked = false }: Card,
   saveTab: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length })) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -48,7 +48,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
       {/* The room the application's frame leaves: beside the side menu on a desktop, the whole width on a phone. */}
-      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1096, padding: width === 375 ? '0 16px' : '0 32px' }}>
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 1360 ? 1096 : width, padding: width === 1360 ? '0 32px' : '0 16px' }}>
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-0000c3d7050f', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
@@ -60,8 +60,6 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveTab}
-          halfDayCompanies={Array.from({ length: 12 }, (_, i) => ({ id: `c-${i}`, name: `Fictional Company ${i} Sdn Bhd`, on: i < companies }))}
-          saveHalfDayCompaniesAction={async () => ({ ok: true })}
         />
       </main>
     </NextIntlClientProvider>,
@@ -70,7 +68,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
   const card = screen.getByTestId('step1-duration-calculation');
   expect(card.closest('details'), 'open, not a fold').toBeNull();
   const block = screen.getByTestId('half-shift-deduction');
-  return { main: screen.getByTestId('main'), card, block, box: block.querySelector<HTMLInputElement>('input[type="checkbox"]')! };
+  return { main: screen.getByTestId('main'), card, block, group: block.closest('fieldset')!, box: block.querySelector<HTMLInputElement>('input[type="checkbox"]')! };
 }
 afterEach(async () => {
   cleanup();
@@ -89,8 +87,6 @@ function places(main: HTMLElement, card: HTMLElement) {
     return `${nameOf(el)}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')}`;
   });
 }
-/** The places alone: what a line of the card says may change, where it stands may not. */
-const whereabouts = (list: string[]) => list.map((line) => line.slice(line.lastIndexOf(': ') + 2));
 const overruns = (inside: HTMLElement) =>
   [...inside.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > inside.getBoundingClientRect().right + 0.5).map(nameOf);
 
@@ -100,21 +96,18 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
   it.each(cases)('%s at %i pixels: in line with the Count choice, and nothing moves when it is ticked or saved', async (locale, width) => {
     let finish = noop;
     const saveTab = vi.fn<SaveLeaveTypeTab>((input) => new Promise((done) => { finish = () => done({ ok: true, saved: input.cards.length }); }));
-    const { main, card, block, box } = await mount(width, locale, { counting: 'working_days' }, saveTab);
+    const { main, card, block, group, box } = await mount(width, locale, { counting: 'working_days' }, saveTab);
     const dayTypes = [...card.querySelectorAll<HTMLInputElement>('input[name^="dayType_"]')];
     expect(dayTypes.length).toBeGreaterThan(2);
     const count = card.querySelector<HTMLSelectElement>('select[name="countingValue"]')!;
     const heading = block.previousElementSibling!;
     expect(heading.textContent).toBe(RAW[locale].admin.leave.halfShiftHeading);
     const at = (el: Element) => el.getBoundingClientRect();
-    for (const above of [count, heading]) expect(Math.abs(at(above).left - at(box).left), 'one left edge').toBeLessThanOrEqual(1);
+    expect(Math.abs(at(heading).left - at(box).left), 'one left edge').toBeLessThanOrEqual(1);
+    expect(at(box).left - at(count).left, 'under the choice, behind its line').toBeLessThanOrEqual(20);
     expect(at(count).bottom).toBeLessThan(at(heading).top);
     expect(at(heading).bottom).toBeLessThanOrEqual(at(block).top);
     for (const other of dayTypes) expect([at(box).width, at(box).height], 'the size of the other ticks').toEqual([at(other).width, at(other).height]);
-    const companyLine = screen.getByTestId('half-day-companies');
-    const help = document.getElementById(box.getAttribute('aria-describedby')!)!;
-    expect(at(help).top).toBeGreaterThanOrEqual(at(box.closest('label')!).bottom);
-    expect(at(companyLine).top).toBeGreaterThanOrEqual(at(help).bottom);
     expect(overruns(main)).toEqual([]);
     expect(overruns(card)).toEqual([]);
 
@@ -125,15 +118,18 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
     expect(places(main, card), 'ticked').toEqual(before);
     await click(box);
     expect(places(main, card), 'unticked').toEqual(before);
-    // 54667f1a: the choice that greys it out is in the same card now. The help line gives the reason instead, and nothing moves.
+    // 54667f1a: the choice that shows it is right above it. What stands above it and, on a desktop, beside it stays where it is.
+    const others = () => { const from = main.getBoundingClientRect();
+      return [count, heading.closest('form')!, ...(width === 1360 ? dayTypes : [])].map((el) => [at(el).left - from.left, at(el).top - from.top].map((n) => Math.round(n * 2) / 2).join(' ')); };
+    const stood = others();
     for (const choice of ['calendar_days', 'working_days']) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(count, choice);
         count.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise((done) => setTimeout(done, 5));
       });
-      expect(box.disabled, choice).toBe(choice === 'calendar_days');
-      expect(whereabouts(places(main, card)), choice).toEqual(whereabouts(before));
+      expect(at(group).height > 0, choice).toBe(choice === 'working_days');
+      expect(others(), choice).toEqual(stood);
     }
     expect(places(main, card), 'the first choice again').toEqual(before);
     await click(box);
@@ -147,23 +143,12 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
     expect(places(main, card), 'saved').toEqual(before);
   });
 
-  it.each(cases)('%s at %i pixels: a calendar-day leave type shows it greyed out in the same place', async (locale, width) => {
-    const working = await mount(width, locale, { counting: 'working_days' });
-    const from = working.main.getBoundingClientRect();
-    const place = (el: HTMLElement, base: DOMRect) => [el.getBoundingClientRect().left - base.left, el.getBoundingClientRect().top - base.top].map((n) => Math.round(n * 2) / 2);
-    window.scrollTo(0, 0);
-    const left = place(working.box, from)[0];
-    const inCard = working.box.getBoundingClientRect().top - working.card.getBoundingClientRect().top;
-    const live = getComputedStyle(working.box.closest('label')!).color;
-    cleanup();
-    const { main, card, box } = await mount(width, locale, { counting: 'calendar_days' });
-    expect(box.disabled).toBe(true);
-    expect(place(box, main.getBoundingClientRect())[0]).toBe(left);
-    expect(Math.abs(box.getBoundingClientRect().top - card.getBoundingClientRect().top - inCard)).toBeLessThanOrEqual(0.5);
-    expect(getComputedStyle(box.closest('label')!).color, 'greyed').not.toBe(live);
-    const reason = [...card.querySelectorAll<HTMLElement>('[data-testid="half-shift-deduction"] p span span')].filter((el) => getComputedStyle(el).visibility === 'visible');
-    expect(reason.map((el) => el.textContent)).toEqual([RAW[locale].admin.leave.halfShiftNotNeeded]);
-    expect(screen.getByTestId('half-day-companies'), 'the company setting is not about this leave type').toBeTruthy();
+  it.each(cases)('%s at %i pixels: a leave type stored with calendar days opens without it, and leaves no hole', async (locale, width) => {
+    const { main, card, group } = await mount(width, locale, { counting: 'calendar_days' });
+    expect(group.getBoundingClientRect().height).toBe(0);
+    expect(group.closest('form')!.getBoundingClientRect().height, 'no room is kept').toBe(0);
+    const count = card.querySelector('select[name="countingValue"]')!, next = screen.getByTestId('inclusion-ticks');
+    if (width !== 1360) expect(next.getBoundingClientRect().top - count.getBoundingClientRect().bottom, 'the next setting follows at once').toBeLessThanOrEqual(20);
     expect(overruns(main)).toEqual([]);
     expect(overruns(card)).toEqual([]);
   });
@@ -172,11 +157,11 @@ describe('c3d7050f · the checkbox in Leave Duration Calculation', () => {
 /** The pictures, as the real engine draws them: how it looks at first, after HR ticks it, and for a leave type that
  *  counts calendar days. */
 describe('the pictures', () => {
-  it.each([[1360, 'en'], [375, 'en'], [1360, 'ta'], [375, 'ta']] as const)('at %i px, %s', async (width, locale) => {
+  it.each([[1360, 'en'], [390, 'en'], [1360, 'ta'], [390, 'ta']] as const)('at %i px, %s', async (width, locale) => {
     for (const [name, state] of [
-      ['at-first', { counting: 'working_days', companies: 1 }],
-      ['ticked', { counting: 'working_days', companies: 1, ticked: true }],
-      ['calendar-days', { counting: 'calendar_days', companies: 1 }],
+      ['at-first', { counting: 'working_days' }],
+      ['ticked', { counting: 'working_days', ticked: true }],
+      ['calendar-days', { counting: 'calendar_days' }],
     ] as const satisfies readonly (readonly [string, Card])[]) {
       const { main, card } = await mount(width, locale, state);
       // The window as tall as the card, so that the picture is drawn at its real size. On a phone the tab's Save bar stays at

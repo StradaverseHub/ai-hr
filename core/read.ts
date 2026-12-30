@@ -1736,7 +1736,6 @@ export function listCompanies(
         phone: company.phone,
         fax: company.fax,
         leaveCycle: company.leaveCycle,
-        leaveHalfDayFullDeduction: company.leaveHalfDayFullDeduction,
         // Organization Module (361e3b15) — the company's saved default payroll cycle (name), read by the
         // General-tab picker and the Payroll Process wizard's Step-1 pre-select.
         defaultPayrollCycle: company.defaultPayrollCycle,
@@ -2269,8 +2268,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * enforced in core/leave.ts from its own read, and the list carries only the durations it decides (54667f1a); the
  * application flag locks the Leave Duration Calculation choice, which updateLeaveType refuses on its own as well).
  *
- * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts". The company setting beside it (Half-day
- * deduction) comes with the page's own read of the companies (a708233b).
+ * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts".
  *
  * ba72bef2: and the approval workflow each type chose, by id. The page has the workflows and their names already.
  *
