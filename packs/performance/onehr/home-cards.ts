@@ -66,16 +66,16 @@ export type PerformanceHomeBlock = {
 };
 
 /**
- * DQ-1 (owner decision OPEN): what the Performance row of "Where you stand" shows before release.
- *   'releasedOnly'         AI-HR's rule (wave 2, P1-02): the band only once it is released to the person; before
+ * DQ-1: what the Performance row of "Where you stand" shows before release.
+ *   'releasedOnly'         AI-HR's rule (wave 2, P1-02) and the source's today: the band only once it is released to the person; before
  *                          that a state word ("Awaiting your manager" / "Not released yet"). THE DEFAULT.
- *   'lineManagerApproved'  the source's rule: the line manager's approved overall band as soon as the manager has
+ *   'lineManagerApproved'  the source's earlier rule: the line manager's approved overall band as soon as the manager has
  *                          approved it, with a note that calibration may still change it.
  * This constant is the ONE switch. Both the AI-HR home block and /performance/home read it through deriveHomeBlock.
  * Neither rule ever shows a score, and neither shows a band the line manager has not approved.
  */
 export type WhereYouStandRule = 'releasedOnly' | 'lineManagerApproved';
-export const WHERE_YOU_STAND_RULE: WhereYouStandRule = 'lineManagerApproved'; // APR-028 (DQ-1): follow the source
+export const WHERE_YOU_STAND_RULE: WhereYouStandRule = 'releasedOnly'; // APR-028 (DQ-1): follow the source, which shows a person their band once it is released
 
 /** The Performance row under a rule. `released` is the band the own-person projection returns (null until release). */
 export function standingPerformance(rule: WhereYouStandRule, facts: { released: PMBand | null; managerPerformance: string | null }): NonNullable<HomeStanding['performance']> {
@@ -177,7 +177,7 @@ export function deriveHomeBlock(input: {
   /** The bands Year-End has released, when it holds this cycle; absent = the platform's own release decides. */
   yearEnd?: YearendShown;
   own: { reviewId: string; cycleId: string; cycleName: string; periodEnd: string };
-  review: Pick<Review, 'policy' | 'kpis' | 'competencies' | 'competencyStatus' | 'resultsSubmitted' | 'managerPerformance' | 'plans' | 'planYear' | 'drafts' | 'result' | 'careerProfile'>;
+  review: Pick<Review, 'policy' | 'kpis' | 'competencies' | 'competencyStatus' | 'resultsSubmitted' | 'managerPerformance' | 'plans' | 'planYear' | 'drafts' | 'result' | 'careerProfile'> & { managerRated?: boolean };
   tasks: readonly PackTaskItem[];
   feedbackOpen: readonly { linkPath: string }[];
   feedbackSubmitted: number;
@@ -193,10 +193,12 @@ export function deriveHomeBlock(input: {
   const { own, review, tasks, feedbackOpen, team, sessions, inCycle, now } = input;
   const standingRule = input.standingRule ?? WHERE_YOU_STAND_RULE;
   const policy = review.policy;
+  // That the manager has rated, never which band, until it is released.
+  const rated = review.managerPerformance ?? (review.managerRated ? 'rated' : null);
   const plan = review.plans.find((p) => p.planYear === review.planYear);
   const parts = reviewWorkspaceParts(policy, {
     kpis: review.kpis, competenciesAssigned: review.competencies.length > 0, competencyStatus: review.competencyStatus,
-    resultsSubmitted: review.resultsSubmitted, managerPerformance: review.managerPerformance, planStatus: plan?.status ?? null,
+    resultsSubmitted: review.resultsSubmitted, managerPerformance: rated, planStatus: plan?.status ?? null,
   }, { self: true, manager: false, employmentIds: [] });
   const part = (m: ReviewWorkPart['module']) => parts.find((p) => p.module === m);
   const pm = part('pm'), tm = part('tm'), idp = part('idp');
@@ -267,7 +269,7 @@ export function deriveHomeBlock(input: {
   const profileId = review.careerProfile?.career.targetProfileId ?? null;
   const target = profileId ? policy.profiles.find((p) => p.id === profileId) : undefined;
   const standing: HomeStanding = {
-    performance: !policy.modules.pm ? null : standingPerformance(standingRule, { released: band, managerPerformance: review.managerPerformance }),
+    performance: !policy.modules.pm ? null : standingPerformance(standingRule, { released: band, managerPerformance: rated }),
     competency: !policy.modules.tm || review.competencies.length === 0 ? null
       : review.competencyStatus === 'reviewed' ? 'reviewed' : review.competencyStatus === 'submitted' ? 'withManager' : 'notSubmitted',
     ...(policy.modules.tm && review.competencies.length > 0 && review.competencyStatus === 'reviewed'

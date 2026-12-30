@@ -5,13 +5,15 @@ import { onehrCycle, onehrPlan, onehrReview, reviewCycle } from '../../../db/sch
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { getOnehrReviewTx } from './service';
-import { personalFeedback, personalPlan, personalTrend } from './personal-record-model';
+import { ownReleased, personalFeedback, personalPlan, personalTrend } from './personal-record-model';
 import { ownReleasedBands } from './yearend-released-host';
 import { bandFor, scoreKPI, policySchema, type FrozenResult } from './model';
 
-type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;talentReleasedAt:string|null;feedbackReleasedAt:string|null;result:Pick<FrozenResult,'performance'|'potential'|'talent'|'anonymousFeedback'>};
+type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;feedbackReleasedAt:string|null;result:Pick<FrozenResult,'performance'|'potential'|'anonymousFeedback'>};
 
-/** Personal records have a separate, limited projection from the editable review workspace. */
+/** The one reader of a person's own record: theirs only, and only what has been released to them. It never projects
+ * an overall 360 remark, a rater, a talent status, a remark from above the line manager, or a manager's figure,
+ * rating, remark or competency call before the matching result is released. */
 export async function getAssessmentPersonalRecord(ctx:SessionContext,reviewId:string,recordId?:string,planYear?:number) {return withPerformanceTenant(ctx,tx=>getAssessmentPersonalRecordTx(tx,ctx,reviewId,recordId,planYear));}
 export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,reviewId:string,recordId?:string,planYear?:number) {
  z.uuid().parse(reviewId);if(recordId&&recordId!=='current')z.uuid().parse(recordId);
@@ -29,12 +31,8 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
    .map(p=>personalPlan(p,activeYear));
   // Where Year-End holds the cycle, its own release decides the bands; elsewhere the platform's stamps do.
   const yearEnd=await ownReleasedBands(tx,ctx,rows.map(r=>({key:r.id,periodEnd:r.periodEnd,kind:policySchema.parse(r.policy).kind})));
-  const shown=(r:typeof rows[number])=>{
-   const performance=r.card?.performanceReleasedAt?r.card.result.performance:null,potential=r.card?.potentialReleasedAt?r.card.result.potential:null;
-   const talent=r.card?.talentReleasedAt?r.card.result.talent:null,ye=yearEnd.get(r.id);
-   return ye?{...ye,talent:ye.performance&&ye.potential?talent:null}:{performance,potential,talent};
-  };
-  const history=rows.filter(r=>r.status==='closed'||(yearEnd.has(r.id)?Object.values(shown(r)).some(Boolean):r.card?.performanceReleasedAt||r.card?.potentialReleasedAt||r.card?.talentReleasedAt)).map(r=>({
+  const shown=(r:typeof rows[number])=>yearEnd.get(r.id)??{performance:r.card?.performanceReleasedAt?r.card.result.performance:null,potential:r.card?.potentialReleasedAt?r.card.result.potential:null};
+  const history=rows.filter(r=>r.status==='closed'||(yearEnd.has(r.id)?Object.values(shown(r)).some(Boolean):r.card?.performanceReleasedAt||r.card?.potentialReleasedAt)).map(r=>({
    id:r.id,name:r.name,current:r.status!=='closed',
    ...shown(r),
    report:personalFeedback(r.card?.feedbackReleasedAt?r.card.result.anonymousFeedback??null:null),
@@ -46,20 +44,23 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const defaultPlan=plans.find(p=>p.planYear===Number(todayInKualaLumpur().slice(0,4)))??plans[0]??null;
   const selectedPlan=planYear===undefined?defaultPlan:plans.find(p=>p.planYear===planYear)??null;
   if(planYear!==undefined&&!selectedPlan)throw Error('This development plan is not available.');
-  return {currentId:current?.id??null,selection,selected,history,plans,selectedPlan,trend:personalTrend(history)};
+  const currentOut=ownReleased(current?.card,current?yearEnd.get(current.id):undefined);
+  return {currentId:current?.id??null,currentOut,selection,selected,history,plans,selectedPlan,trend:personalTrend(history)};
  })();
- const v=data.currentId?await getOnehrReviewTx(tx,ctx,data.currentId):null;
+ const {currentOut:out,...record}=data;
+ const v=record.currentId?await getOnehrReviewTx(tx,ctx,record.currentId):null;
+ const reviewed=out.potential&&v?.competencyStatus==='reviewed';
  const allLocked=!!v?.kpis.length&&v.kpis.every(k=>k.locked);
  const privateResults=v?.drafts.find(d=>d.kind==='results')?.payload;
  const privateCompetencies=v?.drafts.find(d=>d.kind==='competency_self')?.payload;
  const current=v?{
   id:v.reviewId,name:v.cycle.name,planYear:v.planYear,
-  kpis:v.kpis.map(k=>({id:k.id,title:k.title,weightBp:k.weightBp,unit:k.unit,actual:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.actual??k.actual:k.actual,note:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.note??k.note:k.note,locked:k.locked,approvedActual:k.locked?k.approvedActual:null,managerRemark:k.locked?k.moderationRemark:'',band:k.locked&&k.approvedActual!==null?bandFor(scoreKPI(k.approvedActual,k.scoring),k.scoring.mechanism==='A'?v.policy.aBands:v.policy.bBands.find(b=>b.companyId===v.companyId)!.minima):null})),
-  allLocked,performance:allLocked?v.managerPerformance:null,managerRemark:allLocked?v.managerRemark:'',reviewerRemarks:allLocked?v.reviewerRemarks:[],ownRemark:v.selfRemark,
-  competencyStatus:v.competencyStatus,competencies:v.competencies.map(c=>({id:c.id,text:c.text,title:c.skillTitle??c.text,principle:c.principle,self:privateCompetencies?.kind==='competency_self'?privateCompetencies.answers[c.id]?.answer??c.self:c.self,manager:v.competencyStatus==='reviewed'?c.manager:null})),
-  competencyOwnSections:privateCompetencies?.kind==='competency_self'?privateCompetencies.sections??v.competencySelfSections:v.competencySelfSections,competencyManagerSections:v.competencyStatus==='reviewed'?v.competencyManagerSections:{},
-  competencyOwnRemark:privateCompetencies?.kind==='competency_self'?privateCompetencies.remark:v.competencySelfRemark,competencyManagerRemark:v.competencyStatus==='reviewed'?v.competencyManagerRemark:'',
-  report:personalFeedback(v.anonymousFeedback),plan:data.plans.find(p=>p.planYear===v.planYear)??null,
+  kpis:v.kpis.map(k=>({id:k.id,title:k.title,weightBp:k.weightBp,unit:k.unit,actual:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.actual??k.actual:k.actual,note:privateResults?.kind==='results'?privateResults.lines.find(l=>l.id===k.id)?.note??k.note:k.note,locked:k.locked,approvedActual:out.performance&&k.locked?k.approvedActual:null,managerRemark:out.performance&&k.locked?k.moderationRemark:'',band:out.performance&&k.locked&&k.approvedActual!==null?bandFor(scoreKPI(k.approvedActual,k.scoring),k.scoring.mechanism==='A'?v.policy.aBands:v.policy.bBands.find(b=>b.companyId===v.companyId)!.minima):null})),
+  allLocked,held:{performance:!out.performance,potential:!out.potential},performance:out.performance&&allLocked?v.managerPerformance:null,managerRemark:out.performance&&allLocked?v.managerRemark:'',ownRemark:v.selfRemark,
+  competencyStatus:v.competencyStatus==='reviewed'&&!out.potential?'submitted' as const:v.competencyStatus,competencies:v.competencies.map(c=>({id:c.id,text:c.text,title:c.skillTitle??c.text,principle:c.principle,self:privateCompetencies?.kind==='competency_self'?privateCompetencies.answers[c.id]?.answer??c.self:c.self,manager:reviewed?c.manager:null})),
+  competencyOwnSections:privateCompetencies?.kind==='competency_self'?privateCompetencies.sections??v.competencySelfSections:v.competencySelfSections,competencyManagerSections:reviewed?v.competencyManagerSections:{},
+  competencyOwnRemark:privateCompetencies?.kind==='competency_self'?privateCompetencies.remark:v.competencySelfRemark,competencyManagerRemark:reviewed?v.competencyManagerRemark:'',
+  report:personalFeedback(out.feedback?v.anonymousFeedback:null),plan:data.plans.find(p=>p.planYear===v.planYear)??null,
  }:null;
- return {...data,current};
+ return {...record,current};
 }

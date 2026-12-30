@@ -137,7 +137,7 @@ describe('the Performance block for a line manager and an employee (PM only)', (
     expect(must(blk.team, 'team row').chips).toContainEqual({ kind: 'calibration', count: 1 });
   });
 
-  it('APR-028: before release the person sees only their manager\'s confirmed band (no score); after release the released band', async () => {
+  it('APR-028: the person sees that their manager has rated, then the released band', async () => {
     await perf.saveOnehrKpis(self, reviewId, await rev(self), [kpi(manager)], true);
     await perf.approveOnehrScorecard(mgr, reviewId, await rev(mgr), true, 'Objectives agreed.');
     await perf.submitOnehrResults(self, reviewId, await rev(self), [{ id: kpiId, actual: 2, note: 'Fictional record.' }], 'Delivered the agreed milestones this year.');
@@ -148,11 +148,11 @@ describe('the Performance block for a line manager and an employee (PM only)', (
       catch (e) { if (!/calculated/i.test((e as Error).message)) throw e; }
     }
     const band = must(confirmed, 'confirmed band');
-    // Non-vacuous: the manager's band exists and the subject's own page CAN see it is decided.
-    expect((await perf.getOnehrReview(self, reviewId))?.managerPerformance).toBe(band);
+    // Non-vacuous: the manager's band exists, and the subject's own page knows only that it is decided.
+    expect(await perf.getOnehrReview(self, reviewId)).toMatchObject({ managerPerformance: null, managerRated: true });
 
     const before = must(await block(self), 'subject block');
-    expect(before.standing.performance).toEqual({ state: 'lineManagerApproved', band });
+    expect(before.standing.performance).toEqual({ state: 'notReleased' });
     expect([...keysOf(before)].filter((k) => /score/i.test(k))).toEqual([]);
     expect(stepOf(before, 'kpi')?.state).toBe('done');
     expect(stepOf(before, 'results')?.state).toBe('locked');

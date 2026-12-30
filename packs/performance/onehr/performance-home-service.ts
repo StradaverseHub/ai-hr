@@ -103,7 +103,7 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
   const record = own[0] ? await getAssessmentPersonalRecord(ctx, own[0].id) : null;
   const past = record ? record.history.filter((r) => !r.current) : [];
   view.history = {
-    rows: past.slice(0, 2).map((r) => ({ id: r.id, name: r.name, performance: r.performance, potential: r.potential, talent: r.talent })),
+    rows: past.slice(0, 2).map((r) => ({ id: r.id, name: r.name, performance: r.performance, potential: r.potential })),
     fullHref: own[0] && record && (record.currentId || past[0]) ? recordHref(own[0].id, record.currentId ? 'current' : past[0]!.id) : null,
   };
 
@@ -127,7 +127,7 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
   const lastOwn = last ? own.find((r) => r.id === last.id) ?? null : null;
   if (last) {
     const href = recordHref(last.id, last.id);
-    const results: HomeResults = { id: last.id, name: last.name, performance: last.performance, potential: last.potential, talent: last.talent, recordHref: href, reportHref: last.report ? recordHref(last.id, last.id, 'feedback') : null };
+    const results: HomeResults = { id: last.id, name: last.name, performance: last.performance, potential: last.potential, recordHref: href, reportHref: last.report ? recordHref(last.id, last.id, 'feedback') : null };
     view.results = results;
   }
   if (lastOwn) {
