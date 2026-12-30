@@ -29,7 +29,7 @@ export async function DashboardAgent({ view }: { view: PerformanceHomeView }) {
   const noun = own?.kind === 'kpiSetting' ? 'kpiSetting' : 'checkIn';
   const note = own
     ? own.dueOn ? t(`closes.${noun}`, { date: day(own.dueOn) }) : t(`open.${noun}`)
-    : view.next?.primary ? null : t('nothing', { cycle: view.rail?.cycleName ?? '' });
+    : view.next?.primary || !(view.rail ?? view.past) ? null : t('nothing', { cycle: (view.rail ?? view.past)!.cycleName });
   return (
     <aside data-dashboard-agent className={cn(CARD, 'self-start lg:self-stretch')}>
       <div className="flex items-center gap-2.5">
