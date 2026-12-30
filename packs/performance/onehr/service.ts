@@ -615,7 +615,7 @@ export async function assessment(tx:Tx,reviewId:string,policy:Policy) {
 }
 /** The person being reviewed never reads the raters' overall remarks (the result card holds them back too). */
 const feedbackFor=(report:FrozenResult['anonymousFeedback'],self:boolean)=>report?{...report,remarks:self?[]:report.remarks}:null;
-function assessmentFromInputs(input:Inputs,policy:Policy){
+export function assessmentFromInputs(input:Inputs,policy:Policy){
   const c=input.competencies;
   const tech=input.competencyStatus==='reviewed'&&c.length?scoreAnswers(c,Object.fromEntries(c.map(s=>[s.id,s.manager??s.self!]))):null;
   const bands=input.leadershipBands??null,held={pct:null,band:bands?.manager??null,valid:bands?.manager!=null};
