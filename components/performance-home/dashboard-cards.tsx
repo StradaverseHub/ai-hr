@@ -71,8 +71,8 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
   } else if (primary) lines.push(rowLine(primary.row));
   for (const row of next?.rows ?? []) if (row.kind === 'lead' || (row.kind === 'team' ? row.total : row.count) > 0) lines.push(rowLine(row));
   const complete = !lines.length && !!rail && rail.total > 0 && rail.done === rail.total;
-  // Own review is only the 360 they give (no step of their own), or nothing at all is theirs this round.
-  const only360 = complete && rail.steps.every((s) => s.key === 'feedback360' || s.state === 'notRequired');
+  // Production's test: not a participant and no Career Plan of their own, so only the feedback they give is done.
+  const only360 = complete && !rail.own;
   const notRequired = !lines.length && !!rail?.steps.length && rail.steps.every((s) => s.state === 'notRequired');
   const head = !rail ? null : !rail.steps.length ? t('noSteps') : rail.closesOn ? t('railTitle', { cycle: rail.cycleName, date: day(rail.closesOn) }) : rail.cycleName;
   const nextDate = next?.nextDate;

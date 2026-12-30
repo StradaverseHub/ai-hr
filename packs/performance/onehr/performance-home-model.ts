@@ -102,7 +102,8 @@ export function homeNext(block: PerformanceHomeBlock | null, items: readonly Hom
   return { primary: null, rows, nextDate: block && block.next.kind === 'none' ? block.next.nextDate : null };
 }
 
-export type HomeRail = { cycleId: string; cycleName: string; closesOn: string | null; parts?: Partial<Record<HomeStepKey, HomePartDates>>; steps: HomeStep[]; done: number; total: number };
+/** `own`: a participating review, or a part of their own (a Career Plan) without one. False = they only rate others. */
+export type HomeRail = { own: boolean; cycleId: string; cycleName: string; closesOn: string | null; parts?: Partial<Record<HomeStepKey, HomePartDates>>; steps: HomeStep[]; done: number; total: number };
 export type HomeSlot =
   | { kind: 'leader'; status: RunningLeaderStatus }
   | { kind: 'notIn'; cycleName: string; reason: NotInReason; team: TeamCounts | null; leads: boolean }
