@@ -31,3 +31,18 @@ export async function permittedCompaniesTx(tx: Tx, ctx: SessionContext, purpose:
 export async function canApproveOnBehalfForCompanyTx(tx: Tx, ctx: SessionContext, companyId: string) {
   return (await permittedCompaniesTx(tx, ctx, 'approve')).includes(companyId);
 }
+
+/** The caller's administrative downline, once, set-based: mirrors app.is_admin_report_of (company-clamped, active). */
+export const administrativeDownline = (personId: string) => sql`with recursive me as (
+    select e.id,e.company_id from employment e where e.person_id=${personId}::uuid and e.tenant_id=app.current_tenant_id() and e.terminated_on is null
+  ), down as (
+    select l.subordinate_employment_id as id,me.company_id as root from reporting_line l join me on me.id=l.manager_employment_id
+     join employment sub on sub.id=l.subordinate_employment_id
+     where l.tenant_id=app.current_tenant_id() and l.line_type='administrative' and l.superseded_at is null and l.valid_from<=current_date and (l.valid_to is null or l.valid_to>current_date)
+      and sub.terminated_on is null and app.is_company_descendant(sub.company_id,me.company_id)
+    union
+    select l.subordinate_employment_id,d.root from reporting_line l join down d on d.id=l.manager_employment_id
+     join employment sub on sub.id=l.subordinate_employment_id
+     where l.tenant_id=app.current_tenant_id() and l.line_type='administrative' and l.superseded_at is null and l.valid_from<=current_date and (l.valid_to is null or l.valid_to>current_date)
+      and sub.terminated_on is null and app.is_company_descendant(sub.company_id,d.root)
+  ) select distinct id from down`;
