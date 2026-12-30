@@ -916,6 +916,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14450,when:1795495011050,tag:'11050_work_email_generator'},
  // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
  {idx:14460,when:1795495011060,tag:'11060_leave_workflow_order'},
+ // 30 Dec 2026 (board 8c6b510b, 11090, PROVISIONAL) — Approve on Behalf decides leave cancellations too: acting_mode, on_behalf_of_employment_id and decided_by_user_id on leave_cancellation_step, and the same three facts of the final decision on leave_cancellation_request (null allowed, a CHECK on the four modes of 10140). No row, policy, grant, function or trigger change.
+ {idx:14490,when:1795495011090,tag:'11090_leave_cancellation_on_behalf'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1104,6 +1106,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
  '11050_work_email_generator':'2b49aa76d77d72652262974b5432ee485f7e0a4b84463f8942826913a71ce1d9',
  '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
+ '11090_leave_cancellation_on_behalf':'792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1692,6 +1695,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10940_leave_earning_changed_at',table:'leave_type',columns:['earning_changed_at']},
  // 86f2a191 (11060): no workflow of these fixtures is in an account whose order it starts, so none gets a code or a place.
  {tag:'11060_leave_workflow_order',table:'leave_approval_template',columns:['code','priority']},
+ // 8c6b510b (11090): no cancellation or step that predates it records how it was decided on behalf of its approver.
+ {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
+ {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_request',columns:['decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

@@ -1,3 +1,19 @@
+# Approve on Behalf decides leave cancellations too (board 8c6b510b, revision 1), 30 December 2026
+
+Reserve `11090_leave_cancellation_on_behalf`, journal index `14490`, timestamp `1795495011090`, SQL SHA-256
+`792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7`. PROVISIONAL: allocated by the release
+coordinator on 30 December 2026. Built on `11060_leave_workflow_order` (index `14460`). `11070` and `11080` belong to another item
+that is not merged yet, so the gap below it is expected. A lower number arriving after a higher one is applied would be silently
+skipped, so nothing below 11090 may be installed after it. It needs `0132` and `0471`, whose tables it extends, and none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+as the restricted owner.
+
+Three nullable columns on `leave_cancellation_step` (`acting_mode`, `on_behalf_of_employment_id`, `decided_by_user_id`) and three on
+`leave_cancellation_request` (`decided_acting_mode`, `decided_on_behalf_of_employment_id`, `decided_by_user_id`), each pair of tables
+with a CHECK on the four acting modes of `10140_leave_on_behalf`. No backfill, no data script, no grant, policy or function changes and
+no existing row changes. `lock_timeout` is 5 seconds. The previous build ignores the columns. This record carries no deployment
+authority.
+
 # The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026
 
 Reserve `11060_leave_workflow_order`, journal index `14460`, timestamp `1795495011060`, SQL SHA-256

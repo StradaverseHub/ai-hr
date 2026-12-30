@@ -229,10 +229,11 @@ export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; request
 
 export type CurrentLeaveApprover = { approverEmploymentId: string; personId: string; kind: string; ord: number; stepIndex: number | null };
 
-/** The open steps' named approvers of ONE request, with each approver's person (one statement), in the order of the steps. */
-export async function currentLeaveApproversTx(tx: Tx, leaveRequestId: string): Promise<CurrentLeaveApprover[]> {
+/** The open steps' named approvers of ONE request (a leave application, or a request to cancel approved leave), with each
+ *  approver's person (one statement), in the order of the steps. */
+export async function currentLeaveApproversTx(tx: Tx, requestId: string, of: 'application' | 'cancellation' = 'application'): Promise<CurrentLeaveApprover[]> {
   const rows = await tx.execute<CurrentLeaveApprover>(sql`select a.approver_employment_id as "approverEmploymentId",e.person_id as "personId",a.kind,a.ord::int as ord,a.step_index as "stepIndex"
-    from (${currentLeaveApproversSql(sql`lr.id=${leaveRequestId}::uuid`)}) a join employment e on e.id=a.approver_employment_id
+    from (${leaveStepApproversSql({ of, requests: sql`lr.id=${requestId}::uuid` })}) a join employment e on e.id=a.approver_employment_id
     order by a.step_index,a.ord,a.approver_employment_id`);
   return [...rows];
 }

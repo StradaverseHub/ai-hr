@@ -3168,6 +3168,11 @@ export const leaveCancellationRequest = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 8c6b510b (migration 11090) — as on leave_request: how the final decision was taken, for whom, and the acting user.
+     *  Written by Approve on Behalf only; NULL on every ordinary decision and every row before 11090. */
+    decidedActingMode: text('decided_acting_mode'),
+    decidedOnBehalfOfEmploymentId: uuid('decided_on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [
     index('leave_cancellation_request_request_idx').on(t.leaveRequestId),
@@ -3203,6 +3208,10 @@ export const leaveCancellationStep = pgTable(
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
+    /** 8c6b510b (migration 11090) — as on leave_approval_step. Written by Approve on Behalf only. */
+    actingMode: text('acting_mode'),
+    onBehalfOfEmploymentId: uuid('on_behalf_of_employment_id').references(() => employment.id),
+    decidedByUserId: uuid('decided_by_user_id').references(() => appUser.id),
   },
   (t) => [
     uniqueIndex('leave_cancellation_step_request_idx').on(t.cancellationRequestId, t.stepIndex),
