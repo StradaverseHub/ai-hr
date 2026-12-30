@@ -154,6 +154,8 @@ export function toolDoors(facts: PerformanceAreaFacts): HomeToolGroup[] {
 }
 
 export type PerformanceHomeView = {
+  /** The viewer's own first (or preferred) name, for the agent's opening message. */
+  firstName?: string | null;
   mode: 'running' | 'record';
   facts: PerformanceAreaFacts;
   /** Running: the cycle's rail. */

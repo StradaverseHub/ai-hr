@@ -7,7 +7,7 @@
  */
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
-import { employment, onehrCycle, onehrPanel, onehrReview, reviewCycle } from '../../../db/schema';
+import { employment, onehrCycle, onehrPanel, onehrReview, reviewCycle, person } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
 import { deriveHomeBlock, getPerformanceHomeBlock, leaderRailSteps, stripProgress } from './home-cards';
@@ -70,9 +70,14 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
   const [block, area] = await Promise.all([getPerformanceHomeBlock(ctx, scopeIds, now), getPerformanceAreaFactsAndItems(ctx)]);
   const { facts, items } = area;
   const view: PerformanceHomeView = {
-    mode: 'record', facts, rail: null, next: null, slot: null, past: null, results: null, led: null, plan: null, talentBox: null,
+    firstName: null, mode: 'record', facts, rail: null, next: null, slot: null, past: null, results: null, led: null, plan: null, talentBox: null,
     history: { rows: [], fullHref: null }, tools: toolDoors(facts), checkIns: null,
   };
+  if (ctx.personId) {
+    const personId = ctx.personId;
+    const [me] = await withPerformanceTenant(ctx, (tx) => tx.select({ first: person.firstName, preferred: person.preferredName }).from(person).where(eq(person.id, personId)).limit(1));
+    view.firstName = me?.preferred ?? me?.first ?? null;
+  }
   if (!ctx.userId || !facts.performanceOn || !isModuleEnabled(ctx, 'performance')) return view;
 
   // DQ-11: the door to /performance for a viewer with check-ins or reviews waiting there. A failed read leaves no door.
