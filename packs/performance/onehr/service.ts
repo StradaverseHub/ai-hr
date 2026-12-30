@@ -16,7 +16,8 @@ import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } fr
 import { talentBandTrail,potentialReviewReady } from './talent-trail-model';
 import { talentMovement,talentMoveAxes,talentOrigin } from './talent-move-model';
 import { talentBoxSettings,talentMoveCapBreach,talentMoveUsage,type CapPerson,type CapUsage } from './talent-board-model';
-import { finalBandExplanation,suggestFinalBand,type GroupMode } from './final-band-model';
+import { finalBandExplanation,suggestBand,suggestFinalBand,type GroupMode } from './final-band-model';
+import { finalBandExportRow,finalBandHeaders,finalBandsHolds,sortFinalBandRows,type FinalBandAxis,type FinalBandRow } from './final-band-export';
 import { toOpenXmlReport } from '../../../lib/report-xlsx';
 import { assessmentAiQuotaTx } from './ai-usage';
 import { emptyHeldCalibration,heldCalibrationSchema } from './calibration-command-model';
@@ -882,8 +883,54 @@ export async function decideAssessmentFinalBands(ctx:SessionContext,sessionId:st
   return {count:selected.length};
  });
 }
+/** Every calibration group's people in the cycle, on both axes, for the super admin's file. People are read in one batch a table. */
+async function cycleFinalBandRowsTx(tx:Tx,ctx:SessionContext,cycleId:string):Promise<{cycle:string;scopes:number;rows:FinalBandRow[]}>{
+ const cycle=await loadCycle(tx,cycleId),{pm,pot}=needsAxes(cycle.policy,'both');
+ if(cycle.policy.kind!=='year_end')throw Error('Final bands are available for a year-end cycle.');
+ const all=await tx.select({entry:onehrCalibrationEntry,session:onehrCalibration}).from(onehrCalibrationEntry).innerJoin(onehrCalibration,eq(onehrCalibration.id,onehrCalibrationEntry.sessionId)).where(eq(onehrCalibration.cycleId,cycleId));
+ const members=all.filter(r=>r.session.tier==='group'),scopes=await tx.select({id:onehrCalibration.id}).from(onehrCalibration).where(and(eq(onehrCalibration.cycleId,cycleId),eq(onehrCalibration.tier,'group')));
+ if(!members.length)return {cycle:cycle.native.name,scopes:scopes.length,rows:[]};
+ const ids=sql.join([...new Set(members.map(r=>r.entry.reviewId))].map(id=>sql`${id}::uuid`),sql`, `);
+ const sources=new Map((await tx.execute<{id:string;participates:boolean;input:Inputs|null;decisions:Awaited<ReturnType<typeof decisions>>|null}>(sql`select r.id,app.assessment_review_participates(r.id) as participates,app.onehr_assessment_inputs(r.id) as input,app.onehr_decisions(r.id) as decisions from unnest(array[${ids}]) r(id)`)).map(r=>[r.id,r]));
+ // The newest decision a person has on each axis of the final tier.
+ const decided=await tx.execute<{session:string;review:string;axis:string;actor:string|null;at:string}>(sql`select distinct on (d.aggregate_id,d.payload->>'reviewId',d.payload->>'axis') d.aggregate_id::text as session,d.payload->>'reviewId' as review,coalesce(d.payload->>'axis','both') as axis,d.actor_id::text as actor,d.occurred_at::text as at from domain_event d join performance_onehr_calibration s on s.id=d.aggregate_id and s.tenant_id=d.tenant_id where d.tenant_id=${ctx.tenantId}::uuid and s.cycle_id=${cycleId}::uuid and s.tier='final' and d.event_type='onehr.calibration-recorded' order by d.aggregate_id,d.payload->>'reviewId',d.payload->>'axis',d.occurred_at desc,d.id desc`);
+ const actors=[...new Set([...members.flatMap(r=>r.session.reviewerUserIds),...decided.flatMap(d=>d.actor?[d.actor]:[])])];
+ const names=new Map(actors.length?(await tx.execute<{id:string;name:string|null}>(sql`select id::text as id,full_name as name from app.actor_display_names(array[${sql.join(actors.map(id=>sql`${id}::uuid`),sql`, `)}])`)).map(r=>[r.id,r.name]):[]);
+ const nameOf=(id:string|null)=>id?names.get(id)??'not available':'';
+ const units=new Map((await tx.select({id:company.id,name:company.legalName}).from(company)).map(c=>[c.id,c.name]));
+ const codes=new Map((await tx.select({id:onehrEmployment.id,code:onehrEmployment.employeeCode}).from(onehrEmployment).where(inArray(onehrEmployment.id,[...new Set(members.map(r=>r.entry.employmentId))]))).map(e=>[e.id,e.code]));
+ const byReview=new Map<string,typeof all>();for(const r of all)byReview.set(r.entry.reviewId,[...(byReview.get(r.entry.reviewId)??[]),r]);
+ const rows:FinalBandRow[]=[];
+ for(const {entry,session} of members){
+  const source=sources.get(entry.reviewId);if(!source?.participates||!source.input)continue;
+  const r=resolveAssessment(assessmentFromInputs(source.input,cycle.policy),source.decisions??[]),own=byReview.get(entry.reviewId)!,final=own.find(o=>o.session.tier==='final');
+  const early=r.rows.filter(d=>['hod','bu','bg'].includes(d.tier));
+  const axis=<T extends string>(key:'performance'|'potential',order:readonly T[],raw:T|null,ready:boolean):FinalBandAxis=>{
+   const pick=(v:string|null)=>order.find(b=>b===v)??null,filled=(e?:typeof entry)=>(key==='performance'?e?.performancePinSource:e?.potentialPinSource)==='default';
+   const bg=resolveBand<T>(raw,early.map(d=>({...d,band:pick(d[key]),locked:key==='performance'?d.performanceLocked:d.potentialLocked})));
+   const lockedAt=key==='performance'?entry.performanceLockedAt??session.performanceLockedAt:entry.potentialLockedAt??session.potentialLockedAt,group=lockedAt?pick(entry[key]):null;
+   const band=pick(final?.entry[key]??null),event=band&&final?decided.filter(d=>d.session===final.session.id&&d.review===entry.reviewId&&(d.axis===key||d.axis==='both')).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]:undefined;
+   return {bg:bg.band,bgDefault:!!bg.band&&filled(own.find(o=>o.session.tier===bg.source)?.entry),group,groupDefault:!!group&&filled(entry),lockedAt,
+    suggestion:ready&&lockedAt?suggestBand(order,bg.band,group,session.mode as GroupMode,session.bgWeight):null,
+    final:band,finalDefault:!!band&&filled(final?.entry),remark:band?(key==='performance'?final?.entry.performanceNote:final?.entry.potentialNote)??'':'',by:nameOf(event?.actor??null),at:event?.at??null};
+  };
+  const potentialRaw=potentialReviewReady(r.input.potential.valid,r.input.competencyAssigned,r.input.competencyStatus)?r.input.potential.band:null;
+  rows.push({scope:session.name,chief:session.reviewerUserIds.map(nameOf).join(', '),employeeCode:codes.get(entry.employmentId)??'not available',name:r.input.name,businessGroup:r.input.businessGroup,company:units.get(r.input.companyId)??'',department:r.input.department,
+   performance:pm?axis('performance',pmBands,r.input.performance,!!r.input.performance):null,potential:pot&&!noBand(r.input)?axis('potential',potentialBands,potentialRaw,true):null});
+ }
+ return {cycle:cycle.native.name,scopes:scopes.length,rows:sortFinalBandRows(rows)};
+}
+export async function exportCycleFinalBands(ctx:SessionContext,cycleId:string){
+ const data=await withPerformanceTenant(ctx,async tx=>{
+  const [reader]=await tx.execute<{ok:boolean}>(sql`select app.onehr_super_panel_all() as ok`);if(!reader?.ok)throw Error('This file is not available to you.');
+  const found=await cycleFinalBandRowsTx(tx,ctx,cycleId);
+  await audit(tx,ctx,cycleId,'final-bands-exported',{people:found.rows.length,scopes:found.scopes});
+  return found;
+ });
+ return toOpenXmlReport({filename:'performance-final-bands',title:'Final bands',layout:{header:data.cycle,subtitle:finalBandsHolds,description:`Group Chief scopes in the file: ${data.scopes}`},columns:finalBandHeaders,rows:data.rows.map(finalBandExportRow)});
+}
 export async function exportAssessmentFinalBands(ctx:SessionContext,sessionId:string){
- const view=await getAssessmentFinalBands(ctx,sessionId);
+ const view=await withPerformanceTenant(ctx,async tx=>{const found=await finalBandQueueTx(tx,ctx,sessionId);await audit(tx,ctx,sessionId,'final-bands-exported',{people:found.rows.length});return found;});
  const myt=(value:Date|string|null|undefined)=>value?new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,19).replace('T',' '):'';
  return toOpenXmlReport({filename:'performance-final-bands',title:'Final bands',columns:['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department',`${ORGANISATION_NAME_DEFAULTS.en['groupRoot.short']} call`,'Calibration group call','Calibration group locked at (MYT)','Suggested','Final','Reason','Decided by','Decided at (MYT)'],rows:view.rows.map(r=>[r.employeeCode,r.name,r.businessGroup,r.company,r.department,r.bg??'',r.group??'',myt(r.groupLockedAt),r.suggestion?.band??r.suggestion?.tie?.join(' or ')??'',r.final?.performance??'',r.final?.reason??'',r.final?.by??'',myt(r.final?.at)])});
 }

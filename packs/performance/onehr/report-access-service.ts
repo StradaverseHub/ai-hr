@@ -15,6 +15,8 @@ export async function reportReaderTx(tx: Tx, ctx: SessionContext, cycleId?: stri
   const ticks = new Set<ReportTick>(), on = new Set<ReportNeed>();
   const [any] = await tx.execute<{ ok: boolean }>(sql`select app.is_group_admin() or exists(select 1 from company c where c.tenant_id=app.current_tenant_id() and app.onehr_admin(c.id)) as ok`);
   if (any?.ok) ticks.add('any_admin');
+  const [all] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_super_panel_all() as ok`);
+  if (all?.ok) ticks.add('super_admin');
   const { viewer } = await coreViewsRuntime(tx, ctx);
   if (viewer && can(viewer.roles, 'performance.admin_kpis.download')) ticks.add('kpi_list');
   if (cycleId && z.uuid().safeParse(cycleId).success) {

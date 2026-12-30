@@ -4,11 +4,10 @@
  * (through report-access-service.ts) before it builds anything. A download not built yet has no row.
  * Every file is Excel with text cells only, so nothing typed can run as a formula.
  */
-import { adminPageHref } from './admin-sections';
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
  * `any_admin`: group admin, or performance administrator of any company. */
-export type ReportTick = 'cycle_admin' | 'kpi_list' | 'any_admin';
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'any_admin';
 /** What must be on in the cycle for the file to hold anything. */
 export type ReportNeed = 'started' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle';
@@ -34,7 +33,7 @@ export const reportRegistry = {
   'assessor-progress': { section: 'feedback', name: 'Assessor progress', holds: 'Who still owes an assessment.', tick: 'cycle_admin', needs: ['started', 'tm'], file: 'assessor-progress.xlsx', opens: 'file', address: (c) => `/performance/${c}/progress/export?kind=assessors` },
   'competency-status': { section: 'competency', name: 'Submission status', holds: "Each person's self-assessment: where they are, submitted and reviewed.", tick: 'cycle_admin', needs: ['started', 'tm'], file: 'competency-progress.xlsx', opens: 'file', address: progress('competency') },
   'calibration-progress': { section: 'calibration', name: 'Calibration progress', holds: "Each person taking part: where their calibration is and what's waiting.", tick: 'cycle_admin', needs: ['started', 'calibration'], file: 'calibration-progress.xlsx', opens: 'file', address: progress('calibration') },
-  'final-bands': { section: 'calibration', name: 'Final bands', holds: "A calibration group's calls, the suggestion, the final band and its reason. One file a group.", tick: 'cycle_admin', needs: ['started', 'calibration'], file: 'performance-final-bands.xlsx', opens: 'page', address: (c) => adminPageHref(c, 'calibration', 'run', 'lockStatus') },
+  'final-bands': { section: 'calibration', name: 'Final bands', holds: "Every Group Chief scope: the calls, the suggestion, the final band and its remark, on both axes.", tick: 'super_admin', needs: ['started', 'calibration'], file: 'performance-final-bands.xlsx', opens: 'file', address: (c) => `/performance/${c}/final-bands/export` },
   'rating-records': { section: 'calibration', name: 'Ratings record', holds: 'Self, line manager and final bands per person, as recorded.', tick: 'cycle_admin', needs: [], file: 'performance-rating-records.xlsx', opens: 'file', address: (c) => `/performance/${c}/records/export` },
   'plan-progress': { section: 'career', name: 'Plan progress', holds: "Each person: where their Career Plan is (not started, drafted, shared, closed) and when it last changed.", tick: 'cycle_admin', needs: ['started', 'idp'], file: 'career-progress.xlsx', opens: 'file', address: progress('career') },
   'built-by-agent': { section: 'cycle', name: 'Built by the agent', holds: "A report you asked the assistant for, built again from today's data when you open it.", tick: 'cycle_admin', needs: [], file: 'performance-report.xlsx', opens: 'page', address: (c) => `/performance/${c}/reports` },
