@@ -10221,6 +10221,13 @@
       "when": 1795495019001,
       "tag": "19001_onehr_group_admin_finish",
       "breakpoints": true
+    },
+    {
+      "idx": 23050,
+      "version": "7",
+      "when": 1795495019750,
+      "tag": "19750_onehr_chair_review",
+      "breakpoints": true
     }
   ]
 }
