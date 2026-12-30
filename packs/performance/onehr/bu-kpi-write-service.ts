@@ -79,10 +79,11 @@ async function openCycle(tx: Tx, ctx: SessionContext, cycleId: string, companyId
 }
 
 /** The unit's participating people with their lines, locked for this write, in one read. */
-async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<HolderRow[]> {
-  const rows = await tx.execute<{ review_id: string; grade: string | null; kpis: unknown; name: string | null; code: string | null; submitted: boolean; released: boolean; department: string | null }>(sql`
+async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<(HolderRow & { revision: number })[]> {
+  const rows = await tx.execute<{ review_id: string; grade: string | null; kpis: unknown; name: string | null; code: string | null; submitted: boolean; released: boolean; rated: boolean; revision: number; department: string | null }>(sql`
     select d.name as department, r.review_id, r.grade, r.kpis, p.full_name as name, e.employee_code as code, r.results_submitted_at is not null as submitted,
-      (pr.closed_at is not null or r.manager_performance is not null or exists(select 1 from performance_onehr_result f where f.review_id = r.review_id and f.tenant_id = r.tenant_id)) as released
+      r.manager_performance is not null as rated, r.revision,
+      (pr.closed_at is not null or r.review_id = any((select app.onehr_unit_kpi_released(${cycleId}::uuid, ${companyId}::uuid))::uuid[])) as released
     from performance_onehr_review r
     join performance_review pr on pr.id = r.review_id and pr.tenant_id = r.tenant_id
     join employment e on e.id = r.employment_id and e.tenant_id = r.tenant_id
@@ -97,7 +98,7 @@ async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<Hol
   return rows.map((r) => {
     const grade = r.grade === null || r.grade.trim() === '' ? NaN : Number(r.grade);
     return { reviewId: r.review_id, department: r.department, name: r.name ?? r.code ?? r.review_id, code: r.code, grade: Number.isFinite(grade) ? Math.trunc(grade) : null,
-      kpis: z.array(kpiSchema).parse(r.kpis ?? []), submitted: r.submitted, released: r.released };
+      kpis: z.array(kpiSchema).parse(r.kpis ?? []), submitted: r.submitted, released: r.released, rated: r.rated, revision: Number(r.revision) };
   });
 }
 
@@ -112,10 +113,25 @@ export async function buKpiRedoTx(tx: Tx, ctx: SessionContext, reviewId: string,
 }
 
 /** One write and one audit row a person. A line taken off or given back, or a total no longer 100%, is theirs to redo. */
-async function writeCarried(tx: Tx, ctx: SessionContext, unit: { policy: Policy; companyId: string }, setupId: string, rows: HolderRow[], changes: Change[], wrong: Total[]) {
+async function writeCarried(tx: Tx, ctx: SessionContext, unit: { policy: Policy; companyId: string }, setupId: string, rows: (HolderRow & { revision: number })[], changes: Change[], wrong: Total[]) {
   const latest = new Map(changes.map((c) => [c.reviewId, c.kpis]));
+  let remoderated = 0;
+  // A line already answered: the database keeps the answer and hands a moderation back where the figures moved.
+  const revision = new Map(rows.map((r) => [r.reviewId, r.revision]));
+  const answered = new Set<string>();
+  for (const c of changes) {
+    if (!c.answered || !c.after) continue;
+    const card = c.kpis.every((k) => k.locked) && totalOf(c.kpis) === 10000 ? scorecard(c.kpis, unit.policy, unit.companyId, true) : null;
+    const rating = card?.score != null ? card : null;
+    const [done] = await tx.execute<{ out: { line: unknown; remoderated: boolean } }>(sql`select app.onehr_retarget_unit_kpi(${c.reviewId}::uuid, ${revision.get(c.reviewId)!}::integer,
+      ${c.after.id}::uuid, ${JSON.stringify(c.after)}::jsonb, ${rating?.band ?? null}::text, ${rating ? String(rating.score) : null}::numeric) as out`);
+    c.after = kpiSchema.parse(done!.out.line);
+    if (done!.out.remoderated) remoderated++;
+    answered.add(c.reviewId);
+  }
   const submitted = new Set(rows.filter((r) => r.submitted).map((r) => r.reviewId));
   for (const [reviewId, kpis] of latest) {
+    if (answered.has(reviewId)) continue;
     // The one line Group People still had to fill came off: the rating follows, as it does when they fill it.
     const final = submitted.has(reviewId) && kpis.every((k) => k.locked) && totalOf(kpis) === 10000 ? scorecard(kpis, unit.policy, unit.companyId, true) : null;
     await touchReview(tx, reviewId, { kpis, ...(final?.score != null ? { managerPerformance: final.band, managerScore: String(final.score) } : {}) });
@@ -127,6 +143,7 @@ async function writeCarried(tx: Tx, ctx: SessionContext, unit: { policy: Policy;
     if (!latest.has(row.reviewId) || !(lost.has(row.reviewId) || off.has(row.reviewId))) continue;
     await buKpiRedoTx(tx, ctx, row.reviewId, setupId, off.get(row.reviewId) ?? 10000);
   }
+  return { withResults: answered.size, remoderated };
 }
 
 /** What to tell the admin about totals; names, never a rescale. */
@@ -284,14 +301,14 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
       id, name, unit, scoring, libraryId: old ? old.library_id : libraryId, category: old ? old.category : entry!.category ?? '',
       weightMode, weightBp, weightBands, ...(early ? { covers } : {}),
     }, rows);
-    if (carried.submitted) {
-      throw Error(`'${name}': ${people(carried.submitted)} submitted a result on this KPI, and changing a line they have answered is not built yet. Nothing was saved.`);
-    }
-    await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, id, rows, carried.changes, carried.wrongTotals);
-    const counts = { updated: carried.changes.length, held: carried.held, differs: carried.differs, released: carried.released };
+    const done = await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, id, rows, carried.changes, carried.wrongTotals);
+    const counts = { updated: carried.changes.length, held: carried.held, differs: carried.differs, released: carried.released, ...done };
     await auditAssessmentAdminTx(tx, ctx, id, 'bu-kpi-saved', { cycleId: v.cycleId, companyId: v.companyId, name, unit, scoring, weightBp, added: !old, ...counts });
     const note = `Saved. ${people(counts.updated)} updated.`
-      + (counts.held ? ` ${people(counts.held)} held: someone acted on the line.` : '')
+      + (counts.withResults ? ` ${people(counts.withResults)} with results took the target.` : '')
+      + (counts.remoderated ? ` ${counts.remoderated} went back to their moderators.` : '')
+      + (counts.differs ? ` ${people(counts.differs)} held: the method or unit differs.` : '')
+      + (counts.held > counts.differs ? ` ${people(counts.held - counts.differs)} held: someone acted on the line.` : '')
       + (counts.released ? ` ${people(counts.released)} whose rating is set or result released left as they were.` : '')
       + totalsNote(carried.wrongTotals);
     return { id, name, note, ...counts, wrongTotals: carried.wrongTotals };
