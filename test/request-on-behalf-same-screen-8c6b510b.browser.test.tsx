@@ -46,7 +46,7 @@ vi.mock('../app/leave/actions', () => ({
       needsConsent: false, fromTypeName: 'Annual Leave', toTypeName: 'Emergency Leave', daysInAdvance: 1, minAdvanceDays: 7, minAdvanceDayType: 'calendar_days' }] } : {}) }),
   leaveApplySummaryAction: async () => ({ pending: 1, taken: 4, balance: 12, available: 11, expiringSoon: 0 }),
 }));
-vi.mock('../app/leave/on-behalf/actions', () => ({ requestLeaveOnBehalfAction: (data: FormData) => actions.submit(data), 
+vi.mock('../app/leave/on-behalf/actions', () => ({ requestLeaveOnBehalfAction: (data: FormData) => actions.submit(data),
   previewLeaveOnBehalfApprovalFlowAction: async () => (server.notice ? (await import('./helpers/leave-approval-flow-examples')).EXAMPLES.onBehalf : null) }));
 /** What the "Why?" panels of other pages read; this page never asks the Assistant about somebody else. */
 vi.mock('../core/assistant-grant', () => ({ mayUseAssistant: async () => { throw new Error('the Assistant is not asked here'); } }));
