@@ -74,7 +74,8 @@ const overlapping = createServer({ matching: 12345, names: NAMES, other: LONG })
 type Answer = ReturnType<typeof overlapping>;
 /** What the next reads answer. */
 let answer: (ask: CreateAsk) => Answer | { ok: false; error: string };
-const refusedAs = (refusal: 'emptied' | 'out_of_scope') => createServer({ matching: 12345, names: [], other: LONG, check: { refusal, refusedTables: [LONG.name, `${LONG.name}, second`, `${LONG.name}, third`] } });
+const refusedAs = (refusal: 'emptied' | 'out_of_scope', refusedTables = [ALL_STAFF.name]) => createServer({ matching: 12345, names: [], other: LONG, check: { refusal, refusedTables } });
+const THREE_LONG = [LONG.name, `${LONG.name}, second`, `${LONG.name}, third`];
 
 async function mount(width: Width, locale: Locale, look: UiTheme) {
   await page.viewport(width, SCREENS[width]);
@@ -138,6 +139,12 @@ const moved = (before: Places) => {
   const after = places();
   return [...before].flatMap(([name, was]) => (after.get(name)?.every((n, i) => Math.abs(n - was[i]) <= 0.5) ? [] : [`${name}: ${was.join(' ')} -> ${after.get(name)?.join(' ') ?? 'gone'}`]));
 };
+/** The sentences HR has to read are read whole, without a scroll in their place. */
+const cutOff = () =>
+  ['entitlement-create-notice', 'entitlement-create-off', 'entitlement-create-carry-line', 'entitlement-create-matching', 'entitlement-create-overlapping', 'entitlement-create-only', 'entitlement-create-review-message']
+    .flatMap((id) => screen.queryAllByTestId(id))
+    .filter((e) => e.scrollHeight > e.clientHeight + 1)
+    .map((e) => `cut off: ${e.dataset.testid} ${e.scrollHeight} in ${e.clientHeight}`);
 /** What is wider than the part of the page it stands in. */
 const tooWide = (root: HTMLElement) => {
   const area = root.getBoundingClientRect();
@@ -162,7 +169,14 @@ describe('the page holds still', () => {
     const start = places();
     expect(start.size, 'non-vacuous').toBeGreaterThan(30);
     const steps: Record<string, string[]> = {};
-    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide(form)]; };
+    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide(form), ...cutOff()]; };
+    /** Three tables with the longest names: the place of the sentence grows, and what stands above it stays. */
+    const grown = (name: string) => {
+      const bottom = start.get('entitlement-create-notice')![1] + 1;
+      const above = new Map([...start].filter(([place, [, top]]) => top < bottom && !['the form', 'entitlement-create-employees', 'entitlement-create-notice'].includes(place)));
+      expect(above.size, 'non-vacuous').toBeGreaterThan(20);
+      steps[name] = [...moved(above), ...tooWide(form), ...cutOff()];
+    };
     step('as it stands');
 
     await type(box(2, 0), '1');
@@ -188,7 +202,8 @@ describe('the page holds still', () => {
     await choose();
     step('employees chosen, not counted yet');
     await answered();
-    expect(byId('entitlement-create-overlapping').textContent).toContain(LONG.name);
+    expect(byId('entitlement-create-overlapping').textContent, 'a name too long for a figure is in the panel').not.toContain(LONG.name);
+    if (locale === 'en') expect(byId('entitlement-create-overlapping').textContent).toContain('Also in 1 other table');
     step('an overlap');
     const headings = brokenWords(form.querySelector('[data-testid="entitlement-tiers"] thead')!);
     expect(headings, 'the headings of the tiers').toEqual([]);
@@ -216,14 +231,14 @@ describe('the page holds still', () => {
     const confirm = byId('entitlement-create-confirm');
     const buttons = () => ['entitlement-create-confirm', 'entitlement-create-back', 'entitlement-create-review-message'].map((id) => { const r = byId(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2); });
     const still = buttons();
-    steps['the review'] = [...tooWide(review()), ...[...byId('entitlement-create-review-step').querySelectorAll('thead')].flatMap(brokenWords).map((w) => `broken: ${w}`)];
+    steps['the review'] = [...tooWide(review()), ...cutOff(), ...[...byId('entitlement-create-review-step').querySelectorAll('thead')].flatMap(brokenWords).map((w) => `broken: ${w}`)];
     for (const refusal of [{ ok: false, error: '', busy: { work: 'recalculating', done: 1046, total: 12345 } }, { ok: false, error: words.refused.stale, stale: true }]) {
       await press(confirm);
       steps[`${refusal.stale ? 'stale' : 'busy'}: creating`] = buttons().every((b, i) => b.every((n, j) => n === still[i][j])) ? [] : [`${JSON.stringify(still)} -> ${JSON.stringify(buttons())}`];
       await act(async () => { finish(refusal); });
       if (!refusal.stale) {
         await vi.waitFor(() => expect(byId<HTMLButtonElement>('entitlement-create-confirm').disabled).toBe(false), { timeout: 3000 });
-        steps['busy: refused'] = buttons().every((b, i) => b.every((n, j) => n === still[i][j])) ? [] : ['the review moved'];
+        steps['busy: refused'] = [...(buttons().every((b, i) => b.every((n, j) => n === still[i][j])) ? [] : [`the review moved: ${JSON.stringify(still)} -> ${JSON.stringify(buttons())}`]), ...cutOff()];
       }
     }
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 });
@@ -234,6 +249,8 @@ describe('the page holds still', () => {
     for (const [name, next] of [
       ['tables of other companies', refusedAs('out_of_scope')],
       ['a list of names left with nobody', refusedAs('emptied')],
+      ['three long names, tables of other companies', refusedAs('out_of_scope', THREE_LONG)],
+      ['three long names, nobody left', refusedAs('emptied', THREE_LONG)],
       ['employees who lose their table', createServer({ matching: 12345, names: [], check: { losing: 23456 } })],
       ['the read failed', () => ({ ok: false as const, error: `${messages.admin.entitlementSelection.panel.readFailed} ${words.refused.unknown}` })],
     ] as const) {
@@ -242,7 +259,7 @@ describe('the page holds still', () => {
       await choose();
       await answered();
       await vi.waitFor(() => expect(['', said]).not.toContain(byId('entitlement-create-notice').textContent), { timeout: 3000 });
-      step(name);
+      (name.startsWith('three') ? grown : step)(name);
     }
     expect(steps).toEqual(Object.fromEntries(Object.keys(steps).map((name) => [name, []])));
 
@@ -260,7 +277,7 @@ describe('the page holds still', () => {
   it('the measurement itself says so when a place follows its words', async () => {
     const style = document.createElement('style');
     style.dataset.testStyle = '';
-    style.textContent = '[data-block="notice"] { height: auto !important; }';
+    style.textContent = '[data-block="notice"] { min-height: 0 !important; }';
     document.head.append(style);
     await mount(390, 'en', 'atelier');
     const before = places();

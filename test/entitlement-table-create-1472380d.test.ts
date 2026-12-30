@@ -283,7 +283,7 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
       settled: draft.settled.map((s, i) => ({ table: c.steps![i].keep, employees: s.employees })),
     });
     const report = await checkEntitlementTableOverlap(ctxOf('group'), { leaveTypeIds: [type.id], asOf });
-    expect(report.conflictCountByTable.get(created.lineageId) ?? 0).toBe(0);
+    expect(report.conflictTables.has(created.lineageId), 'the check behind a save finds it in nobody\'s way').toBe(false);
     if (asOf === today) {
       const summary = await entitlementCoverageSummary(ctxOf('group'), { leaveTypeId: type.id, asOf: today });
       expect(summary.perTable.find((x) => x.lineageId === created.lineageId)?.employees).toBe(now.new);

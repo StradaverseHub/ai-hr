@@ -12,8 +12,9 @@
  *
  * WHAT HR TYPED STAYS until the table is created or HR cancels: a refusal changes nothing on the page but the sentence that says why.
  *
- * IT HOLDS STILL: every sentence and figure that changes has its room from the start, and a long one scrolls in it. The section for
- * Carry Forward and Maximum Balance is the one part that opens, and only when HR opens it.
+ * IT HOLDS STILL: every sentence and figure that changes has its room from the start. One that needs more than that (several long table
+ * names) is still read whole: its place grows, and only what stands below it makes room. The section for Carry Forward and Maximum
+ * Balance is the one part that opens, and only when HR opens it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -55,6 +56,9 @@ type CreateTableProps = {
   /** What a table without employees does on this leave type, when it reaches nobody. */
   reach: string | null;
 };
+
+/** The longest table name a figure has room for on a narrow screen. */
+const NAME_FITS = 40;
 
 export function CreateTable(props: CreateTableProps) {
   const router = useRouter();
@@ -391,6 +395,7 @@ function CreateForm({
   })();
   const carryLine = carryChanged || perTier('carryForwardDays') || perTier('maxBalanceDays') ? carryWords : t('sameAsType', { settings: carryWords });
 
+  // A longer name is in the panel, beside the employees who are in that table.
   const also = check?.overlapping;
   const figure = (n: number | undefined) => (n === undefined ? '–' : format.number(n));
   const dim = cn(waiting && 'opacity-50');
@@ -425,7 +430,7 @@ function CreateForm({
 
       <Section n={3} name="employees" title={t('employees')}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-16 sm:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
+          <div className="max-h-48 min-h-24 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-16 sm:flex-1" data-block="sentence" data-testid="entitlement-create-sentence">
             {choice ? (
               <>
                 <p>{sentence}</p>
@@ -452,7 +457,7 @@ function CreateForm({
           </Figure>
           <Figure
             n={figure(also?.employees)}
-            label={also?.tables.length === 1 ? t('alsoIn', { table: also.tables[0].name }) : t('alsoInOthers', { count: also?.tables.length ?? 0 })}
+            label={also?.tables.length === 1 && also.tables[0].name.length <= NAME_FITS ? t('alsoIn', { table: also.tables[0].name }) : t('alsoInOthers', { count: also?.tables.length ?? 0 })}
             dim={dim}
             warn={(also?.employees ?? 0) > 0}
             testId="entitlement-create-overlapping"
@@ -464,7 +469,7 @@ function CreateForm({
           data-block="notice"
           data-testid="entitlement-create-notice"
           className={cn(
-            'flex h-40 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:h-20 sm:flex-row sm:items-center sm:gap-4',
+            'flex min-h-40 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:min-h-20 sm:flex-row sm:items-center sm:gap-4',
             !notice
               ? 'border-transparent'
               : notice.look === 'fault'
@@ -476,7 +481,7 @@ function CreateForm({
         >
           {notice ? (
             <>
-              <p className="max-h-full min-h-0 min-w-0 overflow-y-auto [overflow-wrap:anywhere]">{notice.text}</p>
+              <p className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</p>
               {notice.button ? (
                 <button type="button" className={cn(selectionBtn, 'shrink-0 self-start bg-card font-medium text-foreground sm:self-center')} onClick={notice.button.on} data-testid={notice.button.testId}>
                   {notice.button.label}
@@ -499,7 +504,7 @@ function CreateForm({
           >
             {t('carry')}
           </button>
-          <p className={cn('h-10 min-w-0 overflow-y-auto leading-5 sm:h-5', carry?.wrong ? 'text-destructive' : 'text-muted-foreground')} data-testid="entitlement-create-carry-line">
+          <p className={cn('min-h-15 min-w-0 leading-5 sm:min-h-10', carry?.wrong ? 'text-destructive' : 'text-muted-foreground')} data-testid="entitlement-create-carry-line">
             {carry?.wrong ? t('carryWrong') : carryLine}
           </p>
         </div>
@@ -527,7 +532,7 @@ function CreateForm({
           id="entitlement-create-off"
           aria-live="polite"
           data-testid="entitlement-create-off"
-          className={cn('h-16 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-10 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
+          className={cn('min-h-25 min-w-0 text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-15 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
         >
           {refusalText ? `${refusalText} ` : null}
           {offWords ?? (waiting && choice !== null ? tPanel('panel.off.checking') : null)}

@@ -78,7 +78,7 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
           <div
             aria-live="polite"
             data-testid="entitlement-create-review-message"
-            className={cn('h-20 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-15 sm:flex-1', refusal?.busy ? 'text-amber-900 dark:text-amber-200' : refusal || readError || off ? 'text-destructive' : 'text-muted-foreground')}
+            className={cn('min-h-20 min-w-0 text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-15 sm:flex-1', refusal?.busy ? 'text-amber-900 dark:text-amber-200' : refusal || readError || off ? 'text-destructive' : 'text-muted-foreground')}
           >
             {readError ? (
               <>
