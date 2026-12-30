@@ -7,9 +7,10 @@ import { finalResult, pmEffectiveBand, type Band, type ResultKind } from './core
 import { potBandPlaces, potEffectiveBand, type LivePerson } from './core-live-result';
 import { effectiveValue, pyTruthy, scoreKpiLine, type Approval, type KpiLine, type MechanismCfg } from './source-rules';
 import { talentCategory } from './source-scorers';
+import { blendHalves, type SplitSide } from './split-year-model';
 
 export type Mechanism = 'A' | 'B';
-export type SplitHalf = { value: number | null; label: string | null; mechanism: Mechanism };
+export type SplitHalf = SplitSide;
 export type SplitInfo = {
   mid: SplitHalf; ye: SplitHalf; weight_mid: number; weight_ye: number; mixed: boolean; role_from: string; role_to: string;
 };
@@ -196,13 +197,20 @@ function weighted(lines: readonly Scored[]): number | null {
   return total <= 0 ? null : sum / total;
 }
 
-/** _pm_overall_lines over one person's lines, every line locked and scored: else null, never a partial total. */
-function overallOfLines(data: OverallData, cycle: OverallCycle, subjectId: number, lines: readonly OverallLine[]): Overall | null {
+/**
+ * _pm_overall_lines over one person's lines, every line locked and scored: else null, never a partial total.
+ * `requireLocked` false is OneHR's provisional figure (the lines that have a score), for the split-year preview only.
+ */
+function overallOfLines(
+  data: OverallData, cycle: OverallCycle, subjectId: number, lines: readonly OverallLine[], requireLocked = true,
+): Overall | null {
   if (!lines.length) return null;
-  const scored = [...lines].sort((a, b) => a.id - b.id).map((t) => scoreLine(data, t));
+  let scored = [...lines].sort((a, b) => a.id - b.id).map((t) => scoreLine(data, t));
   const real = scored.filter((s) => !pyTruthy(s.line.rating_line));
   if (real.length && (new Set(real.map((s) => s.mechanism)).size > 1 || real.some((s) => pyTruthy(s.line.bgPending)))) return null;
-  if (scored.some((s) => !s.locked) || scored.some((s) => s.value === null)) return null;
+  if (requireLocked && (scored.some((s) => !s.locked) || scored.some((s) => s.value === null))) return null;
+  if (!requireLocked) scored = scored.filter((s) => s.value !== null);
+  if (!scored.length) return null;
   // a rating line is mechanism A in every group, and A wins over B when both are present
   const a = scored.filter((s) => s.mechanism === 'A');
   const mechanism: Mechanism = a.length ? 'A' : 'B';
@@ -213,7 +221,6 @@ function overallOfLines(data: OverallData, cycle: OverallCycle, subjectId: numbe
   return { mechanism, value, label: labelIn(rows, value) };
 }
 
-const POINTS: Readonly<Record<string, number>> = { UA: 1, BE: 2, ME: 3, AE: 4, OU: 5 };
 const BANDS = ['UA', 'BE', 'ME', 'AE', 'OU'] as const;
 const half = (o: Overall): SplitHalf => ({ value: o.value, label: o.label, mechanism: o.mechanism });
 const unitName = (data: OverallData, bg: string | null, company: string) => (company ? data.names.displayCompany(bg, company) : '');
@@ -232,7 +239,7 @@ function roleFrom(data: OverallData, raw: string | null, bg: string | null): str
   return roleText([data.names.properName(trimmed(o.title)), unitName(data, o.bg || bg, trimmed(o.company))]);
 }
 
-/** _pm_split_blend: the two halves' weighted value on one scale, else their band points (a half rounds up). */
+/** _pm_split_blend: the two halves' figures and roles around `blendHalves`. */
 function blend(data: OverallData, cycle: OverallCycle, sid: number, row: SplitRow, ye: Overall, mid: Overall): Overall | null {
   const user = data.users.get(sid);
   const bg = user?.businessGroup ?? null;
@@ -243,16 +250,11 @@ function blend(data: OverallData, cycle: OverallCycle, sid: number, row: SplitRo
     role_to: roleText([data.names.properName(trimmed(user?.jobTitle)), unitName(data, bg, trimmed(user?.company))]),
   };
   const mechanism = ye.mechanism;
-  if (mid.mechanism === mechanism && mid.value !== null && ye.value !== null) {
-    const value = (mid.value * wm + ye.value * wy) / 100;
-    const rows = mechanism === 'A' ? bandTable(cycle.bands, '') : bandsFor(cycle.bands, bg ?? '', sid, user);
-    return { mechanism, value, label: labelIn(rows, value), split };
-  }
-  const pm = own(POINTS, mid.label ?? ''), py = own(POINTS, ye.label ?? '');
-  if (pm === undefined || py === undefined) return null;
-  const points = Math.floor((pm * wm + py * wy + 50) / 100);
-  split.mixed = true;
-  return { mechanism, value: null, label: BANDS[Math.max(1, Math.min(5, points)) - 1], split };
+  const out = blendHalves(split.mid, split.ye, wm, wy,
+    (v) => labelIn(mechanism === 'A' ? bandTable(cycle.bands, '') : bandsFor(cycle.bands, bg ?? '', sid, user), v));
+  if (!out) return null;
+  split.mixed = out.mixed;
+  return { mechanism, value: out.value, label: out.label, split };
 }
 
 export type Overalls = {
@@ -285,6 +287,16 @@ export function finalOveralls(data: OverallData, cycleId: number, subjectIds: re
 }
 
 /** OneHR's `final_result` dict. */
+/** `_split_figures`: what a weighting would give, before or after every Year-End line is moderated. */
+export function splitFigures(data: OverallData, cycleId: number, subjectId: number, row: SplitRow) {
+  const cycle = data.cycles.get(cycleId);
+  const mid = finalOveralls(data, row.midCycleId, [subjectId], false).overalls.get(subjectId) ?? null;
+  const locked = finalOveralls(data, cycleId, [subjectId], false).overalls.get(subjectId) ?? null;
+  const ye = locked ?? (cycle ? overallOfLines(data, cycle, subjectId, cycle.lines.get(subjectId) ?? [], false) : null);
+  const blended = cycle && mid && ye ? blend(data, cycle, subjectId, row, ye, mid) : null;
+  return { mid, ye, yeFinal: locked !== null, blended };
+}
+
 export type FinalRead = { band: string; final: boolean; stage: string; score_valid: boolean };
 export type OverallLabels = ReadonlyMap<number, { label: string | null } | null>;
 
