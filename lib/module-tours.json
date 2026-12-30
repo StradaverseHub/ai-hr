@@ -1396,5 +1396,142 @@
         ]
       }
     ]
+  },
+  "yearEnd": {
+    "id": "yearEnd",
+    "steps": [
+      {
+        "id": "top",
+        "target": "header:has([data-tour=\"theme\"])",
+        "placement": "bottom",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "The top bar",
+          "body": "Your picture opens your account menu, where your Profile shows your work details."
+        }
+      },
+      {
+        "id": "rail",
+        "target": "[data-home-card=\"rail\"]",
+        "placement": "bottom",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "The cycle, step by step",
+          "body": "Every part of the cycle, who does it, and where you are in it. Each step opens where it is done."
+        }
+      },
+      {
+        "id": "past",
+        "target": "[data-home-card=\"past\"]",
+        "placement": "bottom",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Your last cycle, step by step",
+          "body": "What happened at each step of your last cycle, and when."
+        }
+      },
+      {
+        "id": "next",
+        "target": "[data-home-card=\"next\"]",
+        "placement": "bottom",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "You are here",
+          "body": "What needs you now. Its button opens where you do the work."
+        }
+      },
+      {
+        "id": "results",
+        "target": "[data-home-card=\"results\"]",
+        "placement": "top",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Your results",
+          "body": "Your last cycle's results show here once Group People releases them."
+        }
+      },
+      {
+        "id": "led",
+        "target": "[data-home-card=\"led\"]",
+        "placement": "top",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "What you led",
+          "body": "Your people's results, once they are released to you."
+        }
+      },
+      {
+        "id": "stand",
+        "target": "[data-home-card=\"stand\"]",
+        "placement": "left",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Where you stand",
+          "body": "Your own entries this cycle, as you filled them. Your final bands reach your history once Group People releases them."
+        }
+      },
+      {
+        "id": "leader",
+        "target": "[data-home-card=\"leader\"]",
+        "placement": "top",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Where your business is",
+          "body": "Where your units, or your Calibration Group, stand in the reviews and calibration, and whether each is ready to lock."
+        }
+      },
+      {
+        "id": "not-in",
+        "target": "[data-home-card=\"notIn\"]",
+        "placement": "top",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Not in this cycle's review",
+          "body": "Why you aren't reviewed this cycle, and what is still yours."
+        }
+      },
+      {
+        "id": "plan",
+        "target": "[data-home-card=\"plan\"]",
+        "placement": "left",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "This year's plan",
+          "body": "Your Career Plan for the year, and your check-ins on it."
+        }
+      },
+      {
+        "id": "history",
+        "target": "[data-home-card=\"history\"]",
+        "placement": "top",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Your history",
+          "body": "Your past cycles by year, each with its talent status once it's released."
+        }
+      },
+      {
+        "id": "tools",
+        "target": "[data-home-card=\"tools\"]",
+        "placement": "left",
+        "ifPresent": true,
+        "text": {
+          "lang": "en",
+          "title": "Your tools",
+          "body": "Your Career Plan, your 360 report and the rest of your tools."
+        }
+      }
+    ]
   }
 }
