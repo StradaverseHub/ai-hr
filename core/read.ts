@@ -6196,7 +6196,7 @@ export async function leaveEntitlementBreakdownTx(
         const schedule = policy.method === 'earned_daily' ? type.dailySchedule : undefined;
         const room = policy.maxBalanceDays == null ? figure : Math.max(0, r2(policy.maxBalanceDays - Math.min(carried, policy.maxBalanceDays)));
         const waiting = schedule && asOf <= todayInKualaLumpur() ? Math.max(0, r2(Math.min(figure, room) - cycleAccrual)) : 0;
-        const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: emp.terminatedOn, day: asOf, waiting: waiting > 0 }) : undefined;
+        const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: emp.terminatedOn, day: asOf, waiting: waiting > 0, yearEnd: cycleEnd }) : undefined;
         return {
           asOf: until,
           annualDays: eligibleDays,

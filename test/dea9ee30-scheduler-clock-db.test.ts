@@ -103,6 +103,20 @@ describe('the two groups of employees', () => {
       const runs = await w.runs();
       expect(runs.map((r) => [r.employeeGroup, r.status, r.employeesSelected, r.employeesPassed])).toEqual([['new_joiner', 'completed', 2, 2], ...looks.map(() => ['new_joiner', 'completed', 0, 0])]);
     }, 120_000);
+
+    it('New Joiners alone, with runs before it: what December\'s last day gives, by the day and by the month, and nothing of the new year', async () => {
+      const daily = await dailyLeave();
+      const monthly = await w.addType('MONTHLY', 'Fictional MONTHLY Leave', { role: 'annual', accrualMethod: 'earned_monthly', accrualDay: 31, carryForwardMax: '50' });
+      await seedEntitlement(w.ctx, { leaveTypeId: monthly, annualDays: 12, validFrom: '2020-01-01' });
+      const december = await w.hire('Fictional December', '2025-12-31'), january = await w.hire('Fictional January', '2026-01-01'), november = await w.hire('Fictional November', '2026-11-01');
+      for (const id of [daily, monthly]) await w.schedule(id, '2026-12-01T09:00', { existing: false, newJoiners: true });
+      for (const at of ['2026-12-02T00:01', ...looks, '2027-01-02T00:01', '2027-01-31T00:01']) await w.look(at);
+      expect([await accruals(december, daily), await accruals(december, monthly)]).toEqual([[], []]);
+      expect(await accruals(january, daily)).toEqual(['33.6 on 2026-12-02 accrual', '2.9 on 2026-12-31 accrual']);
+      expect(await accruals(november, daily)).toEqual(['3.2 on 2026-12-02 accrual', '2.9 on 2026-12-31 accrual']);
+      expect(await accruals(january, monthly)).toEqual(['11 on 2026-12-02 accrual', '1 on 2026-12-31 accrual']);
+      expect(await accruals(november, monthly)).toEqual(['1 on 2026-12-02 accrual', '1 on 2026-12-31 accrual']);
+    }, 120_000);
   });
 });
 

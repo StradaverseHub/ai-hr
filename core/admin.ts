@@ -4526,6 +4526,8 @@ export async function updateLeaveType(
         approvalTemplateId: leaveType.approvalTemplateId,
         // ea12f4c1: Entitlement Type, for its checks and the audit diff.
         entitlementType: leaveType.entitlementType,
+        // dea9ee30: whether the save may have to turn its schedule off. Not part of the audit diff.
+        onSchedule: onScheduleSql(p.id),
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
@@ -5074,7 +5076,7 @@ export async function updateLeaveType(
         ...(reason ? { reason } : {}),
       },
     });
-    await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (before?.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
   });
 }
 
@@ -5353,7 +5355,7 @@ export async function setLeaveTypeRules(
     // r299 (3de1453a) — WHAT THIS TYPE IS, read apart from the rule row below so the rules event keeps
     // exactly the shape it always had. `role` + `code` are what `isEarnedAccrualType` reads.
     const [identity] = await tx
-      .select({ id: leaveType.id, name: leaveType.name, createdAt: leaveType.createdAt, accrualMethod: leaveType.accrualMethod, ...leaveEarningColumns })
+      .select({ id: leaveType.id, name: leaveType.name, createdAt: leaveType.createdAt, accrualMethod: leaveType.accrualMethod, ...leaveEarningColumns, onSchedule: onScheduleSql(p.id) })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
       .limit(1);
@@ -5481,7 +5483,7 @@ export async function setLeaveTypeRules(
       // 54667f1a (D2) — that HR confirmed the warning is recorded with the save it allowed.
       payload: { before, after: { ...before, ...set }, ...(confirming ? { earningWarningConfirmed: true } : {}) },
     });
-    await stopLeaveTypeScheduleTx(tx, ctx, p.id);
+    if (identity.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
     // bc36c768 — reported to the CALLER, not acted on here. The catch-up cohort reproject must run AFTER
     // this transaction commits (each per-employee recalc opens its own transaction and must read the
     // COMMITTED rules), so this returns the fact and the action fires the reproject. Doing it inline would
