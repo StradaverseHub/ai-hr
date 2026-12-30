@@ -26,15 +26,15 @@ import {
 import { statusOfLetter, type GenerationPersonStatus } from '../lib/leave-generation-status';
 import { entitlementGrantedRowCond, informationLeaveCorrectionsTx } from './leave';
 
-/** Who has a line in a run, each with the letter the run stored for them; nobody, when the two are no longer as many. */
+/** Who has a line in a run, each with the letter the run stored for them; nobody, when the two are no longer as many. Read as bytes:
+ *  the letter in a place is found at once, and not by counting to it for each of thousands of employees. */
 export const runLettersSql = (run: { id: string; tenantId: string }): SQL => sql`
-  select logged.employment_id, letter.status
-  from leave_generation_run g
-    cross join lateral regexp_split_to_table(g.summary #>> '{people,statuses}', '') with ordinality letter(status, place)
-    join (select x.employment_id, row_number() over (order by x.employment_id) as place, count(*) over () as people
-      from (select distinct i.employment_id from leave_generation_run_item i where i.tenant_id = ${run.tenantId}::uuid and i.run_id = ${run.id}::uuid) x) logged
-      on logged.place = letter.place
-  where g.tenant_id = ${run.tenantId}::uuid and g.id = ${run.id}::uuid and length(g.summary #>> '{people,statuses}') = logged.people`;
+  with kept as materialized (select convert_to(g.summary #>> '{people,statuses}', 'UTF8') as letters
+    from leave_generation_run g where g.tenant_id = ${run.tenantId}::uuid and g.id = ${run.id}::uuid)
+  select logged.employment_id, chr(get_byte(kept.letters, logged.place::int - 1)) as status
+  from kept join (select x.employment_id, row_number() over (order by x.employment_id) as place, count(*) over () as people
+    from (select distinct i.employment_id from leave_generation_run_item i where i.tenant_id = ${run.tenantId}::uuid and i.run_id = ${run.id}::uuid) x) logged
+    on octet_length(kept.letters) = logged.people`;
 
 /** Those of these pairs of an employee and a leave type that hold days of the year's entitlement, as `employment|leave type`. */
 export async function pairsHoldingDays(tx: Tx, year: number, pairs: readonly { employmentId: string; leaveTypeId: string }[]): Promise<ReadonlySet<string>> {

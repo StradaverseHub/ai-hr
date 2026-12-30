@@ -190,7 +190,9 @@ it('the month field, the six columns and the record, at three widths and in six 
     });
     expect(box, `${device}: the six columns`).toMatchObject({ stays: true, lastInView: true, frameInWindow: true });
     if (device === 'desktop') expect(box.room, 'all six fit').toBe(0);
-    expect(await page.locator(`tr[data-employee="${nur}"]`).last().innerText()).toContain(`05-Oct-${YEAR}`);
+    // fed8129b: Nur still gets Medical Leave, which makes them Ready to Generate; why Annual Leave gives nothing is in the details.
+    await details(page, nur);
+    expect(await page.locator(`tr[data-details="${nur}"]`).innerText()).toContain(`05-Oct-${YEAR}`);
     await shot(page, `03-step3-${device}`);
     wide[`${device} step 3`] = await sideways(page);
     spills[`${device} step 3`] = await outOfTheirBox(page);

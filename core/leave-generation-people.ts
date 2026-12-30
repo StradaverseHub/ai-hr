@@ -44,7 +44,8 @@ export function storedPeople(people: readonly RunPerson[]): GenerationStoredPeop
 }
 
 /** The columns `shownCounts` reads, for the rows `r` of leave_generation_run. A run made before the counts were kept has none of
- *  them; the employees it gave leave to are in its own log, and are counted there. */
+ *  them; the employees it gave leave to are in its own log, and are counted there. Its log holding none of them, while the record says
+ *  leave was given, is not nobody: it is not known. */
 export const peopleColumns = (ctx: SessionContext): SQL => sql`,
     (r.summary -> 'people') - 'statuses' - 'companies' as people, r.actor_user_id is not distinct from ${ctx.userId ?? null}::uuid as mine,
     ${
@@ -55,8 +56,8 @@ export const peopleColumns = (ctx: SessionContext): SQL => sql`,
         where ${administersCompanyWhere(ctx, sql`c.key::uuid`)} group by v.place) s) as own,
       (select count(*)::int from jsonb_object_keys(r.summary #> '{people,companies}') c(id) where not ${administersCompanyWhere(ctx, sql`c.id::uuid`)}) as others`
     },
-    case when r.execution_type = 'manual' and r.summary -> 'people' is null then (select count(distinct i.employment_id)::int from leave_generation_run_item i
-      where i.tenant_id = r.tenant_id and i.run_id = r.id and ((i.outcome = 'granted' and i.days > 0) or i.earned_days > 0)) end as given`;
+    case when r.execution_type = 'manual' and r.summary -> 'people' is null then nullif((select count(distinct i.employment_id)::int from leave_generation_run_item i
+      where i.tenant_id = r.tenant_id and i.run_id = r.id and ((i.outcome = 'granted' and i.days > 0) or i.earned_days > 0)), case when r.granted > 0 then 0 end) end as given`;
 export type PeopleRow = { people: unknown; mine: boolean; own: number[] | null; others: number; given: number | null };
 
 /** The counts one reader is shown of one run. */
@@ -68,7 +69,7 @@ export type ShownCounts = {
   counts: GenerationEmployeeCounts;
   /** Null: the run was made before they were kept. */
   people: GenerationPeople | null;
-  /** Employees who got leave. Null: an automatic run made before the counts were kept. */
+  /** Employees who got leave. Null: a run made before the counts were kept, and nothing says it. */
   given: number | null;
 };
 

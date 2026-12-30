@@ -37,11 +37,12 @@ const RUNNING_MS = 5_000;
 const COLUMNS = 15;
 /** The five counts of the employees chosen, and the four of the ones processed. */
 const COUNTS = 9;
-/** As wide as five figures, or as the longest word over it. */
-const countHead = cn(thCls, 'w-13 min-w-13 text-right');
+/** As wide as five figures, and as the longest word over it. */
+const countHead = cn(thCls, 'w-14 min-w-14 text-right');
 const wideCountHead = cn(thCls, 'w-17 min-w-17 text-right');
 /** The two links of a run, on one line each. Where a language's words are too long for that they go on to a second line, between
- *  words, so the column stays in view; the lines of one link are closer than the two links. Every line of the list has the same two, so all of them are as tall. */
+ *  words, so the column stays in view; the lines of one link are closer than the two links. Every line of the list has the same two,
+ *  so all of them are as tall. */
 const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
@@ -185,20 +186,20 @@ export function GenerateRecords({
       <div className="relative overflow-x-auto border-t border-border">
         {/* `relative`: a hidden heading is positioned, and it must stay inside the table's own scroll, not widen the page. */}
         {/* Fifteen columns, all of them in view beside the menu on a 1440 px screen. So the leave year, the month and the leave types
-            share one, a count is as wide as five figures, and the headings are not in capitals. Each has the same width on every
-            page of records (Leave year and types takes what is left), and the padding holds in every theme, so a line of two rows
-            of words is never taller than ROW_HEIGHT. */}
+            share one, a count is as wide as five figures, and the headings are a little smaller and not in capitals. Each has the
+            same width on every page of records (Leave year and types takes what is left), and the padding holds in every theme, so
+            a line of two rows of words is never taller than ROW_HEIGHT. */}
         <table
           aria-label={t('generateRunsTitle')}
           data-wrap-headings=""
-          className="w-full text-sm [&_th]:px-1.5! [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:[overflow-wrap:anywhere] [&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
+          className="w-full text-sm [&_th]:px-1.5! [&_th]:text-[11px] [&_th]:tracking-normal! [&_th]:normal-case! [&_th]:[overflow-wrap:anywhere] [&_[data-count]]:px-1! [&_td]:px-1.5! [&_td]:py-1! [&_td]:[overflow-wrap:anywhere]"
         >
           <thead className={theadCls}>
             <tr>
-              <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('executedAt')}</th>
-              <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('executionType')}</th>
+              <th scope="col" className={cn(thCls, 'w-22 min-w-22')}>{tRecords('executedAt')}</th>
+              <th scope="col" className={cn(thCls, 'w-22 min-w-22')}>{tRecords('executionType')}</th>
               <th scope="col" className={cn(thCls, 'min-w-30')}>{tRecords('yearAndTypes')}</th>
-              <th scope="col" className={cn(thCls, 'w-22 min-w-22')}>{tRecords('employeeGroup')}</th>
+              <th scope="col" className={cn(thCls, 'w-20 min-w-20')}>{tRecords('employeeGroup')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('selected')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('new')}</th>
               <th scope="col" data-count="" className={countHead}>{tPeople('granted')}</th>
@@ -209,7 +210,7 @@ export function GenerateRecords({
               <th scope="col" data-count="" className={countHead}>{tRecords('notGranted')}</th>
               <th scope="col" data-count="" className={countHead}>{tRecords('failed')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tRecords('status')}</th>
-              <th scope="col" className={cn(thCls, 'w-26 min-w-26')}><span className="sr-only">{tRecords('actions')}</span></th>
+              <th scope="col" className={cn(thCls, 'w-28 min-w-28')}><span className="sr-only">{tRecords('actions')}</span></th>
             </tr>
           </thead>
           <tbody className={tbodyCls}>

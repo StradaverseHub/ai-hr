@@ -96,6 +96,17 @@ const overruns = (inside: Element) => [...inside.querySelectorAll('*')]
   .filter((el) => !el.closest('.sr-only') && !el.closest('table') && at(el).width > 0 && at(el).right > at(inside).right + 0.5).map(nameOf);
 const spills = (inside: Element) => [...inside.querySelectorAll<HTMLElement>('th, td, dt, dd, button, a, h3')]
   .filter((el) => !el.closest('.sr-only') && el.clientWidth > 1 && el.scrollWidth - el.clientWidth > 1).map((el) => `${nameOf(el)} by ${el.scrollWidth - el.clientWidth}`);
+/** Words that a heading breaks in two to fit its column. */
+const brokenWords = (headings: Iterable<HTMLElement>) => [...headings].flatMap((th) => {
+  const text = th.firstChild;
+  if (!(text instanceof Text)) return [];
+  return [...text.data.matchAll(/\S+/g)].filter((word) => {
+    const range = document.createRange();
+    range.setStart(text, word.index);
+    range.setEnd(text, word.index + word[0].length);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+  }).map((word) => word[0]);
+});
 const lines = () => [...document.querySelectorAll<HTMLElement>('tr[data-run]')];
 const places = () => lines().map((el) => [at(el).top, at(el).height].map((n) => Math.round(n * 2) / 2).join(' '));
 
@@ -148,7 +159,11 @@ describe('the list', () => {
     expect(spills(screen.getByTestId('generate-records'))).toEqual([]);
     expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(width);
     const box = main.querySelector('table')!.parentElement!;
-    if (width >= 1440) expect(box.scrollWidth, 'all fifteen columns in view').toBeLessThanOrEqual(box.clientWidth);
+    const headings = [...box.querySelectorAll<HTMLElement>('th')];
+    expect(headings).toHaveLength(15);
+    if (width >= 1440) expect(box.scrollWidth, `all fifteen columns in view: ${headings.map((th) => Math.round(at(th).width)).join(' ')}`).toBeLessThanOrEqual(box.clientWidth);
+    // Tamil has words longer than any column of figures; Thai and Chinese are written without spaces.
+    if (locale === 'en' || locale === 'ms' || locale === 'vi') expect(brokenWords(headings)).toEqual([]);
     if (width === 390) expect(box.scrollWidth, 'scrolls in its own box').toBeGreaterThan(box.clientWidth);
   });
 

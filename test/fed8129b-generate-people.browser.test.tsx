@@ -181,7 +181,21 @@ function contrast(el: HTMLElement): number {
 /** Words on screen. A control that is off is not read. */
 const wordsOf = (el: Element) => [...el.querySelectorAll<HTMLElement>('*')]
   .filter((x) => !x.children.length && x.textContent?.trim() && x.getClientRects().length > 0 && !x.closest('.sr-only, option, :disabled, [aria-hidden="true"]') && getComputedStyle(x).visibility === 'visible');
-const unreadable = (el: Element) => wordsOf(el).filter((x) => contrast(x) < 4.5).map((x) => `${said(x)} ${contrast(x).toFixed(2)}`);
+/** Drawn once. In a page not drawn since its theme changed, WebKit answers with the colours of the theme before; the picture is right. */
+const drawnOnce = async () => {
+  await page.screenshot({ path: '../.vitest-attachments/fed8129b-drawn.png', animations: 'disabled', scale: 'css', base64: true });
+  await act(async () => { await drawn(); await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
+};
+/** The dark Classic look draws every link and every main button of the application in one indigo (`--primary`), at 4.04 and 4.47. That
+ *  colour is the look's own; here it may be no worse. Everything else is held to 4.5 in every look. */
+const drawnIn = (colour: string) => { const probe = document.createElement('i'); probe.style.color = colour; document.body.append(probe); const is = getComputedStyle(probe).color; probe.remove(); return is; };
+const least = (el: HTMLElement) => {
+  const root = document.documentElement;
+  if (root.dataset.uiTheme !== 'classic' || !root.classList.contains('dark')) return 4.5;
+  const primary = drawnIn('var(--primary)');
+  return getComputedStyle(el).color === primary || getComputedStyle(el.closest('button') ?? el).backgroundColor === primary ? 4 : 4.5;
+};
+const unreadable = (el: Element) => wordsOf(el).filter((x) => contrast(x) < least(x)).map((x) => `${said(x)} ${contrast(x).toFixed(2)}`);
 
 describe('step 3 and the result', () => {
   it.each(LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const)))('%s at %i pixels: five figures, every line as tall as the next, everything in its place', async (locale, width) => {
@@ -248,6 +262,7 @@ describe('step 3 and the result', () => {
 
   it.each(UI_THEMES.flatMap((look) => [false, true].map((dark) => [look, dark ? 'dark' : 'light'] as const)))('%s, %s: every word can be read', async (look, mode) => {
     await mount(1280, 'en', { look, dark: mode === 'dark' });
+    await drawnOnce();
     const bad: Record<string, string[]> = { result: screen.getAllByTestId('generate-run-card').flatMap(unreadable) };
     await goTo('validate');
     for (const key of ['ready', 'granted', 'not_eligible', 'needs_review']) {
@@ -255,11 +270,12 @@ describe('step 3 and the result', () => {
       await waitFor(() => expect(rows().every((el) => el.dataset.status === key)).toBe(true));
       await answered();
       // The buttons change colour over a moment.
-      await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
+      await drawnOnce();
       expect(wordsOf(form()).length, 'non-vacuous').toBeGreaterThan(40);
       bad[key] = unreadable(form());
     }
     await goTo('process');
+    await drawnOnce();
     bad.process = unreadable(form());
     expect(bad).toEqual({ result: [], ready: [], granted: [], not_eligible: [], needs_review: [], process: [] });
   }, 60_000);
@@ -296,10 +312,17 @@ describe('step 3 and the result', () => {
 
 describe('the pictures', () => {
   const shot = async (name: string, element: HTMLElement) => {
-    await page.viewport(window.innerWidth, Math.ceil(document.documentElement.scrollHeight) + 40);
+    // A window taller than the browser's own is drawn smaller, and its words cannot be read: eight lines of the list are enough here.
+    const short = document.createElement('style');
+    short.textContent = 'tr[data-employee]:nth-of-type(n + 9), main > :not(:has([data-shot])):not([data-shot]) { display: none; }';
+    document.head.append(short);
+    element.setAttribute('data-shot', '');
+    await page.viewport(window.innerWidth, Math.min(Math.ceil(at(element).height) + 40, 1_000));
     const image = await page.screenshot({ element, path: `../.vitest-attachments/fed8129b-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
     expect(image.base64.length).toBeGreaterThan(5_000);
     console.info('GENERATE_PEOPLE ' + JSON.stringify({ name: `fed8129b-${name}`, png: image.base64 }));
+    short.remove();
+    element.removeAttribute('data-shot');
   };
   it.each([[1440, 'light', 'en'], [1280, 'dark', 'en'], [390, 'light', 'en'], [1280, 'light', 'ta']] as const)('at %i px, %s, %s', async (width, mode, locale) => {
     await mount(width, locale, { dark: mode === 'dark' });

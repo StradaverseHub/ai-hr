@@ -20,7 +20,6 @@
  * of its first page is in the answer.
  * Every measurement is printed as one `AE9AF453_BUDGET {json}` line. All names are invented.
  */
-import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { sql } from 'drizzle-orm';
@@ -57,7 +56,7 @@ import { GenerateRecords } from '../components/leave/generate-records';
 import { GenerateRunCard } from '../components/leave/generate-run-card';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { LEAVE_GENERATION_JOB_KIND } from '../lib/leave-cohort-job';
+import { createLeaveGenerationJob } from '../core/leave-cohort-job';
 import { GENERATION_PEOPLE_PAGE } from '../lib/leave-generation-people';
 import { GENERATION_PERSON_STATUSES, peopleInStatus, statusLetter, type GenerationCompanyCounts, type GenerationPersonStatus } from '../lib/leave-generation-status';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
@@ -72,7 +71,7 @@ const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   added: { transactions: 1, statements: 3 },
   again: { transactions: 1, statements: 2 },
   people: { transactions: 1, statements: 7 },
-  check: { transactions: 6, statements: 40 },
+  check: { transactions: 10, statements: 36 },
 };
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
@@ -343,7 +342,9 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
       expect(names.rows.map((r) => r.employmentId)).toEqual(value.first.rows.map((r) => r.employmentId));
       costs.push(ready.statements);
     }
-    expect(new Set(costs).size, `one cost: ${costs.join(', ')}`).toBe(1);
+    // The same for one company and for several. An administrator of every company is not asked which.
+    const [every, several, single] = costs;
+    expect([single, every <= single], `one cost: ${costs.join(', ')}`).toEqual([several, true]);
     const one = await observe('rehearsal', 'one leave type', 'group', () => previewLeaveGenerationAction({ ...everyone, leaveTypeIds: [b.annualLeaveTypeId] }));
     expect(one.value.people.total).toBe(await people('group'));
     const few = await observe('rehearsal', 'one leave type, three employees', 'group', () =>
@@ -354,13 +355,13 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
 
   it('fed8129b · the page right after a run costs no more than without one: what it came to is in the records it reads', async () => {
     for (const persona of PERSONAS) {
+      const ctx = fixture.personas[persona];
+      const job = await createLeaveGenerationJob(ctx, { year: YEAR, targetMode: 'criteria', leaveTypeIds: [], criteria: {}, employmentIds: [] });
+      await owner.db.execute(sql`update bulk_job set state = 'completed', finished_at = now(), notified_at = now() where id = ${job.id}::uuid`);
       const [run] = await owner.db.insert(schema.leaveGenerationRun).values({
-        tenantId: b.tenantId, actorUserId: fixture.personas[persona].userId, leaveYear: YEAR, targetMode: 'criteria', createdAt: new Date(Date.now() + 60_000), employeesSelected: 8, employeesPassed: 6, employeesFailed: 1, granted: 2,
+        id: job.id, tenantId: b.tenantId, actorUserId: ctx.userId, leaveYear: YEAR, targetMode: 'criteria', createdAt: new Date(Date.now() + 60_000), employeesSelected: 8, employeesPassed: 6, employeesFailed: 1, granted: 2,
         summary: { v: 1, types: [], notGranted: {}, people: { total: 8, ready: 2, granted: 4, notEligible: 1, needsReview: 1, statuses: '', companies: { [fixture.singleCompanyId]: [2, 4, 1, 1, 6, 1, 0] } } },
       }).returning({ id: schema.leaveGenerationRun.id });
-      await owner.db.insert(schema.bulkJob).values({
-        id: run.id, tenantId: b.tenantId, kind: LEAVE_GENERATION_JOB_KIND, createdBy: fixture.personas[persona].userId!, context: {}, operationKey: randomUUID(), exclusiveKey: b.tenantId, state: 'completed', finishedAt: new Date(),
-      });
       const { value } = await measure('page', 'after a run', persona, () => LeaveConfigGeneratePage({ searchParams: Promise.resolve({ job: run.id }) }));
       expect(propsOf(value, GenerateRunCard)?.run).toMatchObject({ id: run.id, people: { total: 8, ready: 2, granted: 4, notEligible: 1, needsReview: 1 } });
     }

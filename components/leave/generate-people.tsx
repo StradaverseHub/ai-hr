@@ -265,7 +265,7 @@ function PeopleTable({
           <col className="w-40" />
           {ownReasonsOnly ? null : <col className="w-24" />}
           <col />
-          <col className="w-32" />
+          <col className="w-36" />
         </colgroup>
         <thead className={theadCls}>
           <tr>

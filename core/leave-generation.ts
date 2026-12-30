@@ -161,7 +161,7 @@ import type { GenerationWhy } from '../lib/leave-generation-people';
 import { generationFailureReasonOf, generationRunReference, logGenerationFailure } from './leave-generation-failure';
 import { explainStoredLines, pairsHoldingDays, whyInLog } from './leave-generation-log';
 import { leftOut, peopleColumns, shownCounts, storedPeople, type PeopleRow } from './leave-generation-people';
-import { administersCompanyWhere, adminStandingsTx } from './approvals';
+import { administersCompanyWhere, administersEveryCompany, callerAdministeredCompaniesSql } from './approvals';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
@@ -433,21 +433,29 @@ function generationYear(p: Pick<LeaveGenerationRequest, 'year'>): number {
   return year;
 }
 
-/** The employments a run is for, in the order of their ids: matched, or picked and employed, on either of its two dates. */
+/** The companies an administrator of some companies is HR for; null for an administrator of every company, whom nothing narrows. */
+async function ownCompaniesTx(tx: Tx, ctx: SessionContext): Promise<string[] | null> {
+  if (administersEveryCompany(ctx)) return null;
+  const own = callerAdministeredCompaniesSql(ctx);
+  if (!own) return [];
+  const [row] = await tx.execute<{ ids: string[] }>(sql`select to_json(${own}) as ids`);
+  return row?.ids ?? [];
+}
+
+/** The employments a run is for, in the order of their ids: matched, or picked and employed, on either of its two dates. fed8129b: an
+ *  administrator of some companies generates for those companies only, whoever else row security shows them. */
 async function selectedEmployments(ctx: SessionContext, p: Pick<LeaveGenerationPlan, 'targetMode' | 'criteria' | 'givenIds' | 'asOf' | 'asOfLate'>): Promise<string[]> {
   return withTenant(ctx, async (tx) => {
+    const withinCompanies = (await ownCompaniesTx(tx, ctx)) ?? undefined;
     const at = (on: string) =>
       p.targetMode === 'individual'
         ? // Even a typed list goes through the SHARED resolver, with an empty criteria object, so the
           // individual path inherits the identical active-on-`asOf` rule (hired by then, not already gone)
           // instead of a second hand-written one. `employmentIds` is a RESTRICTION on that predicate.
-          resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: on, employmentIds: p.givenIds })
-        : resolveOrgCriteriaTargets(tx, { criteria: p.criteria, asOf: on });
+          resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: on, employmentIds: p.givenIds, withinCompanies })
+        : resolveOrgCriteriaTargets(tx, { criteria: p.criteria, asOf: on, withinCompanies });
     const early = await at(p.asOf);
-    const selected = p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])];
-    // fed8129b — an administrator of some companies generates for those companies only, whoever else row security shows them.
-    const standing = await adminStandingsTx(tx, ctx, selected);
-    return selected.filter((id) => standing(id).admin);
+    return p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])];
   });
 }
 

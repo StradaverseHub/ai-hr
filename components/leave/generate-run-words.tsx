@@ -36,7 +36,8 @@ export function useRunWords() {
 
 export function RunStatus({ run }: { run: Pick<LeaveGenerationRunRecord, 'status'> }) {
   const words = useRunWords();
-  return <Badge variant={STATUS_LOOK[run.status]} className="normal-case">{words.status(run.status)}</Badge>;
+  // On two lines where the place for it is narrow, as in the list of records.
+  return <Badge variant={STATUS_LOOK[run.status]} className="whitespace-normal! normal-case">{words.status(run.status)}</Badge>;
 }
 
 /** A count of employees, or a dash where there is none to give. */

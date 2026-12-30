@@ -96,12 +96,12 @@ export function ChoicesInShort({ run, leaveTypes, sections }: { run: GenerationR
   const tCheck = useTranslations('admin.leaveGenerate.check');
   const tMonth = useTranslations('admin.leaveGenerate.month');
   const locale = useLocale();
-  const { asked, result } = run;
+  const { asked } = run;
   const types = chosenTypes(asked, leaveTypes);
   const filters = chosenFilters(sections, asked.criteria);
   const what = [
     tCheck('leaveYear', { year: asked.year }),
-    result.untilMonth === undefined ? null : tMonth('until', { month: generationMonthName(result.untilMonth, locale) }),
+    asked.untilMonth === undefined ? null : tMonth('until', { month: generationMonthName(asked.untilMonth, locale) }),
     types.length ? types.join(', ') : t('generateReviewAllTypes'),
   ].filter(Boolean).join(', ');
   const who =

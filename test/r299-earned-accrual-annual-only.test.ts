@@ -833,7 +833,9 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(rule).toMatch(
       /case 'earned_method':\s*return l\.earnedMethodNotAnnualLeave\s*\?\s*\{ key: 'generateOutcomeEarnedMethodNotAnnualLeave'/,
     );
-    expect(rule).toContain('earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,');
+    // fed8129b: the status of an employee and the sentence in their row read the same flag, each in one place.
+    expect(rule).toContain("l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome)");
+    expect(read('lib/leave-generation-people.ts')).toContain("code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome");
     expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
     const history = read('core/leave-generation.ts');
     expect(history).toContain(
