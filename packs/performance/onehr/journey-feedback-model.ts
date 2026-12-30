@@ -10,10 +10,10 @@ export const gradeHFeedbackPersonas = ['gh_employee', 'gh_lm', 'gh_hod', 'gh_buc
 export const feedbackPersonas = [...reviewFeedbackPersonas, ...gradeHFeedbackPersonas] as const;
 export type FeedbackPersona = (typeof feedbackPersonas)[number];
 /** The personas whose finish is connected to the card. Grade H's are not. */
-export const wiredFeedbackPersonas = ['employee', 'lm', 'hod', 'buceo', 'bgceo'] as const;
+export const wiredFeedbackPersonas = ['employee', 'lm', 'hod', 'buceo', 'bgceo', 'group'] as const;
 export type WiredFeedbackPersona = (typeof wiredFeedbackPersonas)[number];
-/** The role a calibration tier's sign-off asks as. A tier not listed asks nothing. */
-export const leaderFeedbackPersonas: Partial<Record<Tier, WiredFeedbackPersona>> = { hod: 'hod', bu: 'buceo', bg: 'bgceo' };
+/** The role a calibration tier's sign-off asks as. The final override is an administrator's and asks nothing. */
+export const leaderFeedbackPersonas: Partial<Record<Tier, WiredFeedbackPersona>> = { hod: 'hod', bu: 'buceo', bg: 'bgceo', group: 'group' };
 
 export const FEEDBACK_COMMENT_MAX = 300;
 export const feedbackStatuses = ['asked', 'rated', 'commented', 'closed'] as const;
