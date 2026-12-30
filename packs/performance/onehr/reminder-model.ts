@@ -9,7 +9,7 @@ export const assessmentReminderRulesSchema=z.object({
 }).strict();
 export type AssessmentReminderRules=z.infer<typeof assessmentReminderRulesSchema>;
 export const defaultAssessmentReminderRules=assessmentReminderRulesSchema.parse({});
-const cellModule:Record<WindowCell,keyof Policy['modules']>={pm_setting:'pm',pm_setting_approve:'pm',pm_results:'pm',pm_approve:'pm',tc_self:'tm',tc_approve:'tm',f360:'tm',idp_self:'idp',idp_review:'idp',pm_hod:'pm',pot_hod:'calibration',pm_buceo:'pm',pot_buceo:'calibration',tb_bgceo:'calibration',gradeh_kpi:'gradeh',gradeh_ack:'gradeh'};
+const cellModule:Record<WindowCell,keyof Policy['modules']>={pm_setting:'pm',pm_setting_approve:'pm',pm_results:'pm',pm_approve:'pm',tc_self:'tm',tc_approve:'tm',f360:'tm',idp_self:'idp',idp_review:'idp',pm_hod:'pm',pot_hod:'calibration',pm_buceo:'pm',pot_buceo:'calibration',tb_bgceo:'calibration',gradeh_kpi:'gradeh',gradeh_ack:'gradeh',gradeh_hod_pot:'gradeh',gradeh_hod_perf:'gradeh'};
 export type AssessmentReminderReason={cell:WindowCell|null;kind:'opening'|'closing'|'repeat';days:number};
 const dayDifference=(later:string,earlier:string)=>Math.round((Date.parse(`${later}T00:00:00Z`)-Date.parse(`${earlier}T00:00:00Z`))/86_400_000);
 const dateOf=(instant:string|null|undefined)=>instant?todayInKualaLumpur(new Date(instant)):null;
