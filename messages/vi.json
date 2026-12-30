@@ -16034,6 +16034,29 @@
         "people": "People",
         "logins": "Logins",
         "empty": "No logins in the last 14 days."
+      },
+      "aiUse": {
+        "link": "Use of AI",
+        "back": "Audit Trail",
+        "title": "Use of AI",
+        "description": "OneHR's AI requests, as counts. No words from any request are shown. Days are Malaysian.",
+        "requests": "Requests",
+        "people": "People",
+        "blocked": "Blocked",
+        "tokens": "Tokens",
+        "byFeature": "By feature, all time",
+        "byDay": "Last 30 days",
+        "feature": "Feature",
+        "date": "Date",
+        "fewer": "Under {min} people",
+        "empty": "No AI requests.",
+        "feature_performance_360": "360 feedback",
+        "feature_performance_assistant": "Assistant",
+        "feature_performance_calib": "Calibration",
+        "feature_performance_idp": "Development plan",
+        "feature_performance_pm": "KPI",
+        "feature_performance_review": "Review",
+        "feature_performance_tc": "Technical competency"
       }
     },
     "claims": {

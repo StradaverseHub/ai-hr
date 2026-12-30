@@ -194,7 +194,12 @@ export default async function AuditPage({
         <PageHeader
           title={t('title')}
           description={t('description')}
-          actions={isSuperSession(s) ? <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link> : undefined}
+          actions={isSuperSession(s) ? (
+            <>
+              <Link href="/admin/audit/ai-use" className={btnGhost}>{t('aiUse.link')}</Link>
+              <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link>
+            </>
+          ) : undefined}
         />
       </div>
 
