@@ -552,6 +552,8 @@ export function LeaveDurationFields({
   }, [summaryAction, employeeOptions, employmentId, balanceTypeId, sentEventDate]);
   // 559b2b0e — beside "will be submitted as", a figure of the other leave type is never shown, not for a moment.
   const balance = summaryAnswers === summaryQuestion ? summary : null;
+  // Until it is read the figure is a dash and is marked as being read, from the moment another leave type's is needed.
+  const balanceWaits = !!balanceTypeId && (!employeeOptions || !!employmentId) && summaryAnswers !== summaryQuestion;
 
   // "{value} Days" — the same format the balance table uses; a gated (null) figure shows a dash.
   //
@@ -978,7 +980,7 @@ export function LeaveDurationFields({
           available={balance?.available}
           thisApplication={preview?.days}
           left={left}
-          busy={isUpdating || isSummarizing}
+          busy={isUpdating || balanceWaits}
         />
       ),
       reason: reasonPart,
@@ -1095,12 +1097,12 @@ export function LeaveDurationFields({
           chosen={selected?.label ?? ''}
           to={to}
           possible={shortNotice?.to ?? null}
-          busy={isUpdating || isSummarizing}
+          busy={isUpdating || balanceWaits}
         />
       )}
 
       {/* 4ba2e127 (decision D2) — below the dates, so that another leave type with other approvers moves no date box. */}
-      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} submittedAs={to?.label ?? null} />}
+      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} submittedAs={to?.label ?? null} possible={shortNotice?.to?.label ?? null} />}
 
       {applyNotice}
 

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'r
 import { useTranslations } from 'next-intl';
 import type { LeaveApprovalFlow, LeaveApprovalFlowAction, LeaveApprovalFlowQuestion, LeaveFlowApprover, LeaveFlowLevel } from '@/lib/leave-approval-flow';
 import { superiorDepthOf } from '@/lib/leave-approval-kinds';
+import { SameSpace } from '../ui/same-space';
 
 /** A choice made while clicking through the list is not asked about. */
 const ASK_AFTER_MS = 150;
@@ -21,7 +22,7 @@ type Answer = { key: string; subject: string; flow: LeaveApprovalFlow | null };
  * are counted again, the last answer stays, dimmed. Meanwhile the section keeps the height it had, so what stands below it
  * does not move and come back. It stands below the dates, so nothing it does can move a date box.
  */
-export function ApprovalFlow({ action, question, waiting, submittedAs = null }: {
+export function ApprovalFlow({ action, question, waiting, submittedAs = null, possible = null }: {
   action: LeaveApprovalFlowAction;
   /** Null until an employee and a leave type are chosen. */
   question: LeaveApprovalFlowQuestion | null;
@@ -30,9 +31,13 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null }: 
   /** 559b2b0e — the leave type the application will be submitted as when it is not the one on the form: the heading names it,
    *  and the approvers of the one are never drawn under the name of the other. */
   submittedAs?: string | null;
+  /** What it can be submitted as with too little notice. A heading with that name has its room from the start: a long one takes
+   *  more lines, and what stands below must not move when the dates decide it. */
+  possible?: string | null;
 }) {
   const t = useTranslations('leave');
   const titleId = useId();
+  const longer = submittedAs ?? possible;
   const box = useRef<HTMLElement>(null);
   const [height, setHeight] = useState(FIRST_HEIGHT);
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -74,7 +79,11 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null }: 
       style={busy ? { minHeight: height } : undefined}
       className="rounded-lg border border-border p-3 text-sm sm:col-span-2"
     >
-      <h3 id={titleId} className="font-semibold text-foreground">{submittedAs ? t('approvalFlow.titleFor', { typeName: submittedAs }) : t('approvalFlow.title')}</h3>
+      <h3 id={titleId} className="font-semibold text-foreground">
+        {longer ? (
+          <SameSpace show={submittedAs ? 'for' as const : 'own' as const} options={[{ key: 'own', text: t('approvalFlow.title') }, { key: 'for', text: t('approvalFlow.titleFor', { typeName: longer }) }]} />
+        ) : t('approvalFlow.title')}
+      </h3>
       <div aria-live="polite" aria-busy={busy} className={busy && shown ? 'opacity-60' : undefined}>
         {!question ? <Note>{t('approvalFlow.chooseType')}</Note>
           : !shown ? <Note>{t('preview.loading')}</Note>

@@ -44,9 +44,10 @@ const EL: ShortNoticeSubmission = { id: 'emergency', label: 'Emergency Leave', s
 /** Leave type names as long as a company writes them. */
 const LONG: ShortNoticeSubmission = { ...EL, label: 'Emergency and Compassionate Leave (Head Office and Branches)', takesFrom: { id: 'annual', label: 'Annual Leave for Permanent and Contract Staff' } };
 type Target = ShortNoticeSubmission | null;
+/** With the days beside each type, as the page of the employee gives them: the list is then the one that page draws. */
 const typesWith = (to: Target): LeaveTypeOption[] => [
-  { id: 'annual', label: to === LONG ? LONG.takesFrom!.label : 'Annual Leave', code: 'ANNUAL', durations: ['full_day', 'half_day_am'], reasonRule: { setting: 'optional', reasonIds: [] }, shortNotice: { days: 14, workingDays: true, to } },
-  { id: 'medical', label: 'Medical Leave', code: 'SICK', durations: null, reasonRule: { setting: 'optional', reasonIds: [] } },
+  { id: 'annual', label: to === LONG ? LONG.takesFrom!.label : 'Annual Leave', code: 'ANNUAL', durations: ['full_day', 'half_day_am'], reasonRule: { setting: 'optional', reasonIds: [] }, offer: { kind: 'days', days: 8 }, shortNotice: { days: 14, workingDays: true, to } },
+  { id: 'medical', label: 'Medical Leave', code: 'SICK', durations: null, reasonRule: { setting: 'optional', reasonIds: [] }, offer: { kind: 'days', days: 14 } },
 ];
 const answer = (to: Target) => (q: { leaveTypeId: string; startDate: string }): LeavePreview => {
   const converted = q.leaveTypeId === 'annual' && q.startDate < ENOUGH;
@@ -77,13 +78,14 @@ const moved = (before: Record<string, Place>, now: Record<string, Place>) => {
   expect(Object.keys(now)).toEqual(Object.keys(before));
   return Object.keys(before).filter((part) => before[part]!.some((n, i) => Math.abs(n - now[part]![i]!) > 0.5)).map((part) => `${part}: ${before[part]!.map((n) => n.toFixed(2))} -> ${now[part]!.map((n) => n.toFixed(2))}`);
 };
+const typeBox = () => document.querySelector<HTMLElement>('[data-testid="leave-type-field"] [role="combobox"]')!;
 const area = () => screen.getByTestId('submitted-as');
 const figures = () => screen.getByTestId('submitted-as-figures');
 const flow = () => screen.getByTestId('approval-flow');
 const buttons = () => { const all = [...screen.getByRole('dialog').querySelectorAll('button')]; return { submit: all.find((b) => b.type === 'submit')!, close: all.filter((b) => b.type === 'button').at(-1)! }; };
 /** Everything on the form, by name. Close and Submit apart, because Submit is the one whose words change. */
 const layout = () => ({
-  type: place(document.querySelector('select[name="leaveTypeId"]')!), start: place(document.querySelector('input[name="startDate"]')!), end: place(document.querySelector('input[name="endDate"]')!),
+  type: place(typeBox()), start: place(document.querySelector('input[name="startDate"]')!), end: place(document.querySelector('input[name="endDate"]')!),
   area: place(area()), figures: place(figures()), flow: place(flow()),
   reason: place(document.querySelector('[name="leaveReasonId"]') ?? screen.getByTestId('leave-reason-place').querySelector('input')!),
   document: place(document.querySelector('input[name="document"]')!), remark: place(document.querySelector('textarea[name="employeeRemark"]')!),
@@ -99,10 +101,18 @@ const settled = async (state: string) => {
 };
 const setStart = (value: string) => act(async () => { fireEvent.change(document.querySelector('input[name="startDate"]')!, { target: { value } }); });
 const runsOver = (root: Element) => [...root.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > root.getBoundingClientRect().right + 0.5).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`);
+/** What makes the form wider than its place: the innermost parts without which it would fit. */
+const tooWide = (dialog: HTMLElement) => {
+  const by = () => dialog.scrollWidth - dialog.clientWidth;
+  if (by() <= 0) return [];
+  const without = (el: HTMLElement) => { const was = el.style.display; el.style.display = 'none'; const fitted = by() <= 0; el.style.display = was; return fitted; };
+  const blamed = [...dialog.querySelectorAll<HTMLElement>('*')].filter(without);
+  return [`${by()} px too wide`, ...blamed.filter((el) => !blamed.some((other) => other !== el && el.contains(other))).map((el) => el.outerHTML.slice(0, 200))];
+};
 /** Nothing on the form is wider than its place, and no line of the area is taller than the area. */
 const fits = (dialog: HTMLElement) => {
-  for (const part of [area(), figures(), buttons().submit]) expect(runsOver(part)).toEqual([]);
-  expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+  for (const part of [area(), figures(), flow(), buttons().submit]) expect(runsOver(part)).toEqual([]);
+  expect(tooWide(dialog)).toEqual([]);
   const message = area().querySelector('[data-part="message"]')!.getBoundingClientRect();
   expect(message.bottom).toBeLessThanOrEqual(area().getBoundingClientRect().bottom + 0.5);
   for (const button of Object.values(buttons())) {
@@ -215,7 +225,7 @@ describe.each(WIDTHS)('Edit & Resubmit, %i px wide', (width) => {
     const at = (selector: string) => place(form.querySelector(selector)!);
     const layoutOf = () => {
       const submit = form.querySelector('button[type="submit"]')!;
-      return { type: at('[name="leaveTypeId"]'), start: at('[name="startDate"]'), end: at('[name="endDate"]'), area: place(area()), figures: place(screen.getByTestId('resubmit-figures')),
+      return { type: place(typeBox()), start: at('[name="startDate"]'), end: at('[name="endDate"]'), area: place(area()), figures: place(screen.getByTestId('resubmit-figures')),
         reason: at('[name="leaveReasonId"]'), remark: at('[name="employeeRemark"]'), submit: place(submit), cancel: place(submit.previousElementSibling!) };
     };
     const state = (value: string) => waitFor(() => { expect(area().dataset.state).toBe(value); expect(area().getAttribute('aria-busy')).toBe('false'); }, { timeout: 5000 });
@@ -227,7 +237,10 @@ describe.each(WIDTHS)('Edit & Resubmit, %i px wide', (width) => {
     await state('chosen');
     await frames();
     expect(moved(before, layoutOf()), 'enough notice').toEqual([]);
-    await act(async () => { fireEvent.change(form.querySelector('[name="leaveTypeId"]')!, { target: { value: 'medical' } }); });
+    await act(async () => typeBox().click());
+    await waitFor(() => expect(document.querySelector('[role="listbox"] [data-value="medical"]')).toBeTruthy());
+    await act(async () => document.querySelector<HTMLElement>('[role="listbox"] [data-value="medical"]')!.click());
+    expect(form.querySelector<HTMLInputElement>('[name="leaveTypeId"]')!.value).toBe('medical');
     await state('chosen');
     await frames();
     expect(moved(before, layoutOf()), 'a leave type without the setting').toEqual([]);

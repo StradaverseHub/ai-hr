@@ -88,7 +88,7 @@ describe('too little notice', () => {
       ['This application', '2.00 Days', 'Emergency Leave'], ['Available Balance', '12.00 Days', 'Emergency Leave takes its days from Annual Leave'],
     ]), { timeout: 3000 });
     expect(summary.mock.calls.at(-1)![0]).toMatchObject({ leaveTypeId: 'emergency' });
-    expect(within(screen.getByTestId('approval-flow')).getByRole('heading').textContent).toBe('Approval flow for Emergency Leave');
+    expect(within(screen.getByTestId('approval-flow')).getByRole('heading', { name: 'Approval flow for Emergency Leave' })).toBeTruthy();
     // The server works the approvers out from the leave type that was chosen and the dates.
     await waitFor(() => expect(flow.mock.calls.at(-1)![0]).toMatchObject({ leaveTypeId: 'annual', startDate: LATE }), { timeout: 3000 });
     expect(submitButton('Submit as Emergency Leave')).toBeTruthy();
@@ -114,7 +114,7 @@ describe('too little notice', () => {
     expect(said()).toEqual(['Will be submitted as', 'Annual Leave', 'Annual Leave needs 5 working days of notice. With less, it is submitted as Emergency Leave.']);
     await waitFor(() => expect(figures()).toEqual([['This application', '1.00 Days', 'Annual Leave'], ['Available Balance', '8.00 Days', 'Pending approval: 1.00 Days']]), { timeout: 3000 });
     expect(summary.mock.calls.at(-1)![0]).toMatchObject({ leaveTypeId: 'annual' });
-    expect(within(screen.getByTestId('approval-flow')).getByRole('heading').textContent).toBe('Approval Flow');
+    expect(within(screen.getByTestId('approval-flow')).getByRole('heading', { name: 'Approval Flow' })).toBeTruthy();
     expect(submitButton('Submit request')).toBeTruthy();
     expect(submitButton('Submit as Emergency Leave')).toBeNull();
     expect(offered()).toEqual(['Family emergency', 'Holiday']);
@@ -140,8 +140,9 @@ describe('too little notice', () => {
     expect(submitButton('Submit as Emergency Leave')).toBeTruthy();
     await act(async () => { waiting[1]!(); });
     expect(area().dataset.state).toBe('chosen');
-    expect(figures()[1]![1], 'until the balance of Annual Leave is read').toBe('—');
-    await waitFor(() => expect(figures()[1]![1]).toBe('8.00 Days'), { timeout: 3000 });
+    const reading = () => screen.getByTestId('submitted-as-figures').getAttribute('aria-busy');
+    expect([figures()[1]![1], reading()], 'until the balance of Annual Leave is read').toEqual(['—', 'true']);
+    await waitFor(() => expect([figures()[1]![1], reading()]).toEqual(['8.00 Days', 'false']), { timeout: 3000 });
   });
 
   it('no active Emergency Leave: says that it cannot be submitted, and names the setting', async () => {
