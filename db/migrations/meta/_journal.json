@@ -9416,6 +9416,13 @@
       "when": 1795495012520,
       "tag": "12520_onehr_seat_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 16700,
+      "version": "7",
+      "when": 1795495013300,
+      "tag": "13300_onehr_admin_role_writes",
+      "breakpoints": true
     }
   ]
 }

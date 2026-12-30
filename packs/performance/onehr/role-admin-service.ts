@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
 import { onehrYeActivityLog } from '../../../db/onehr-yearend-schema';
-import { isAdminItem, type AdminItem, type AdminScopeKind, type BuiltInAdminRole } from './access-admin-items';
+import { BUILT_IN_ROLES, isAdminItem, type AdminItem, type AdminScopeKind, type BuiltInAdminRole } from './access-admin-items';
 import { sessionGrants } from './core-intake-store';
 import {
   BUILT_IN_ORDER, cleanRoleName, isNewRoleScope, peopleWords, planTicks, presetTicks, roleStamp, SCOPE_WORDS,
@@ -67,10 +67,33 @@ async function readRoles(tx: Tx, only?: string, lock = false): Promise<AdminRole
   });
 }
 
+/** One role writer at a time per tenant, so two cannot seed, add or rename over each other. */
+const lockRoles = (tx: Tx) =>
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('onehr_admin_role:' || app.current_tenant_id()::text, 0))`);
+
+/** The built-in roles as rows, made once. Ticks go only on a row made just now, so a later untick is never put back.
+ *  BG and BU admin start View only; L&D and CSF start with nothing. No holder is written. */
+async function ensureBuiltInRoles(tx: Tx): Promise<void> {
+  for (const key of BUILT_IN_ORDER) {
+    const role = BUILT_IN_ROLES[key];
+    const made = [...await tx.execute<{ id: string }>(sql`
+      INSERT INTO public.onehr_admin_role (tenant_id, builtin, name, scope_kind)
+      VALUES (app.current_tenant_id(), ${key}, ${role.label}, ${role.scope})
+      ON CONFLICT DO NOTHING RETURNING id`)];
+    if (!made.length || !role.preset) continue;
+    for (const item of presetTicks(role.preset, role.scope)) {
+      await tx.execute(sql`INSERT INTO public.onehr_admin_role_item (tenant_id, role_id, item)
+        VALUES (app.current_tenant_id(), ${made[0]!.id}::uuid, ${item})`);
+    }
+  }
+}
+
 /** Built-ins first in OneHR's order, then the rest as made. Retired roles are left out. Null: not the super admin. */
 export async function listAdminRoles(session: SessionContext): Promise<AdminRoleRow[] | null> {
   if (!isSuperSession(session)) return null;
   return withTenant(session, async (tx) => {
+    await lockRoles(tx);
+    await ensureBuiltInRoles(tx);
     const rank = (r: AdminRoleRow) => (r.builtin ? BUILT_IN_ORDER.indexOf(r.builtin) : BUILT_IN_ORDER.length);
     return (await readRoles(tx)).filter((r) => !r.retired).sort((a, b) => rank(a) - rank(b));
   });
@@ -104,8 +127,8 @@ async function current(tx: Tx, roleId: string, stamp: string): Promise<AdminRole
 async function superWrite(session: SessionContext, fn: (tx: Tx) => Promise<RoleResult>): Promise<RoleResult> {
   if (!isSuperSession(session)) return { ok: false, message: NOT_YOURS };
   return withTenant(session, async (tx) => {
-    // One role writer at a time per tenant, so two adds or renames cannot pick the same name.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('onehr_admin_role:' || app.current_tenant_id()::text, 0))`);
+    await lockRoles(tx);
+    await ensureBuiltInRoles(tx);
     return fn(tx);
   });
 }
