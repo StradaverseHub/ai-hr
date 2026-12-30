@@ -7,6 +7,7 @@ import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from '../co
 import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationTx, lockLeaveDependencyConfigurationWaitTx, lockLeaveDependencyReadConfigurationTx,lockLeaveReadOnlySourceConfigurationTx,lockLeaveReadOnlySourceDependenciesTx, LeaveDependencyUnavailable } from '../core/leave-dependency-lock';
 import { adminCtx, closeAll, harnessSnapshot, migrateTestDb, resetDb, seedBase, type Base } from './harness';
 import { saveTakingItsTurn, savesWaiting } from './helpers/leave-settings-turn';
+import { observeStatements } from './helpers/statement-observer';
 
 const signal = () => {
   let resolve!: () => void, reject!: (error: unknown) => void;
@@ -137,6 +138,12 @@ describe('participating leave dependency locks, not universal fencing', () => {
     await expect(save(), 'nobody in front of it').resolves.toBe('saved');
     expect(await saveTakingItsTurn(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [randomUUID()]), save)).toBe('saved');
     expect(await saveTakingItsTurn(ctx, tx => lockLeaveDependencyConfigurationTx(tx, base.tenantId), save)).toBe('saved');
+  });
+  it('with nobody in front of it a save sends exactly what the no-wait form sends: one statement for the lock', async () => {
+    const sent = async (work: (tx: Tx) => Promise<void>) => (await observeStatements(() => withTenant(adminCtx(base), work))).statements.length;
+    const nothing = await sent(async () => {});
+    expect(await sent(tx => lockLeaveDependencyConfigurationTx(tx, base.tenantId)) - nothing).toBe(1);
+    expect(await sent(tx => lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId)) - nothing).toBe(1);
   });
   it('while it waits nothing new goes in front of it, so a long run of steps lets it in after the step it is on', async () => {
     const ctx = adminCtx(base), order: string[] = [], other = randomUUID();
