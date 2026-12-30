@@ -7,12 +7,14 @@
  *     anybody else's; creating a table, stopping one and a leave type tab's Save refuse with the same words, the tab once;
  *  B. the reported journey: a table is created and its employees saved at once, then edited, made the default, chosen by group and
  *     another one stopped, all while the recalculations those saves start are running: every save is applied, no step fails, and
- *     the balances end as the last configuration says.
+ *     the balances end as the last configuration says;
+ *  C. the same while the Automatic Entitlement Scheduler (board dea9ee30) is on its run: the saves are applied, the run ends
+ *     without a failure and everybody has their days once; a save that does not get its turn is told that the scheduler is running.
  * How the lock itself waits: test/leave-dependency-lock.test.ts. Every name is invented.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: undefined as unknown }));
 vi.mock('next/headers', () => ({
@@ -52,13 +54,16 @@ import { runBulkJobTick } from '../core/bulk-job-worker';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { openLeaveYear, reprojectEntitlementForLeaveTypeCohort } from '../core/leave';
 import { createLeaveRecalcJob } from '../core/leave-cohort-job';
-import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
+import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
 import { leaveRecalcJobHandler } from '../core/leave-follow-up-worker';
+import { saveLeaveTypeSchedule } from '../core/leave-type-schedule';
 import { hireEmployee } from '../core/org';
 import type { Tx } from '../db/client';
+import * as schema from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import type { SelectionOp } from '../packs/leave/service';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { moment, scheduleWorld, type ScheduleWorld } from './helpers/leave-schedule-world';
 import { holdLock, savesWaiting, saveTakingItsTurn } from './helpers/leave-settings-turn';
 
 const TODAY = todayInKualaLumpur();
@@ -86,7 +91,7 @@ beforeEach(async () => {
   }
 });
 
-const table = async (name: string, days: number) => (await createEntitlementTemplate(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, name, serviceBands: flat(days), validFrom: FROM })).lineageId;
+const table = async (name: string, days: number, leaveTypeId = b.annualLeaveTypeId, validFrom = FROM) => (await createEntitlementTemplate(adminCtx(b), { leaveTypeId, name, serviceBands: flat(days), validFrom })).lineageId;
 /** One step of a recalculation, or an application being sent, as far as a save can tell. */
 const inUse = (tx: Tx) => lockLeaveDependenciesTx(tx, b.tenantId, [people[0]]);
 type Choice = { mode: 'named'; ops: SelectionOp[] } | { mode: 'criteria'; criteria: Record<string, unknown> };
@@ -121,6 +126,25 @@ type Job = { id: string; state: string; steps_done: number; steps_total: number;
 const jobs = async () =>
   Array.from(await owner.db.execute<Job>(sql`select j.id, j.state, j.steps_done, j.steps_total, (j.counters->>'failedEmployees')::int as failed
     from bulk_job j where j.tenant_id = ${b.tenantId}::uuid order by j.created_at, j.id`));
+/** What `save` answers while the leave settings stay held for longer than it waits. Nothing is written meanwhile. */
+async function refusedWhileHeld<T>(attempt: () => Promise<T>, acquire: (tx: Tx) => Promise<unknown> = inUse): Promise<T> {
+  const held = await holdLock(adminCtx(b), acquire, 20_000);
+  try {
+    const before = await written();
+    const answer = await attempt();
+    expect(await written(), 'nothing was written').toEqual(before);
+    return answer;
+  } finally {
+    await held.release();
+  }
+}
+/** The scheduler's card of a leave type, as its tab posts it. */
+const schedulerCard = (leaveTypeId: string, hour: number) => saveLeaveTypeTabAction({
+  leaveTypeId, tab: 'identity',
+  cards: [{ kind: 'schedule', entries: [['id', leaveTypeId], ['scheduleEnabled', '1'], ['scheduleHour', String(hour)], ['scheduleExisting', '1'], ['scheduleNewJoiners', '1']] }],
+});
+const scheduledHour = async (leaveTypeId: string) =>
+  (await owner.db.execute<{ hour: number }>(sql`select run_hour as hour from leave_type_schedule where leave_type_id = ${leaveTypeId}::uuid`))[0]?.hour ?? null;
 const tick = () => runBulkJobTick(owner.client, { handlers: [leaveRecalcJobHandler] });
 /** This year's leave of each of the people, in their order. */
 async function balances(): Promise<number[]> {
@@ -146,23 +170,13 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
     const office = await table('Office Staff', 14);
     const choice = named(people.slice(0, 5));
     const basis = await basisOf(office, choice);
-    const refusedWhileHeld = async () => {
-      const held = await holdLock(adminCtx(b), inUse, 20_000);
-      try {
-        const before = await written();
-        const answer = await save(office, choice, basis);
-        expect(await written(), 'nothing was written').toEqual(before);
-        return answer;
-      } finally {
-        await held.release();
-      }
-    };
+    const refused = () => refusedWhileHeld(() => save(office, choice, basis));
     // An application, somebody else's work: nothing this administrator could be told more about.
-    expect(await refusedWhileHeld()).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
+    expect(await refused()).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
 
     // Their own recalculation, some of the way through.
     const job = await createLeaveRecalcJob(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, trigger: 'test', asOf: TODAY });
-    const waiting = await refusedWhileHeld();
+    const waiting = await refused();
     expect(waiting, 'a job that has not started holds nothing').toMatchObject({ busy: { work: 'other' } });
     let now = (await jobs())[0];
     for (let i = 0; i < 50 && now.steps_done === 0; i++) {
@@ -171,21 +185,21 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
     }
     expect([now.id, now.state, now.steps_done > 0, now.steps_done < now.steps_total], 'it is running').toEqual([job.id, 'running', true, true]);
     const figures = { done: now.steps_done, total: now.steps_total };
-    expect(await refusedWhileHeld()).toEqual({
+    expect(await refused()).toEqual({
       ok: false,
       error: `Nothing was changed yet. Leave balances are being worked out from an earlier change (${figures.done} of ${figures.total} employees done). Try again in about a minute.`,
       busy: { work: 'recalculating', ...figures },
     });
     // Another administrator of the same tenant is not told of it.
     state.session = { ...adminCtx(b), userId: await createAppUser(b.tenantId, null, 'hr_admin') };
-    expect(await refusedWhileHeld()).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
+    expect(await refused()).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
     state.session = adminCtx(b);
     // A run that adds leave is called what it is.
     await owner.client.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`update bulk_job set kind = 'leave_generation' where id = ${job.id}::uuid`;
     });
-    expect(await refusedWhileHeld()).toMatchObject({
+    expect(await refused()).toMatchObject({
       error: `Nothing was changed yet. Leave days are being added by a run you started (${figures.done} of ${figures.total} employees done). Try again in about a minute.`,
       busy: { work: 'adding', ...figures },
     });
@@ -216,6 +230,32 @@ describe('0daeb440 A: a save takes its turn, and says so when it does not get it
       await held.release();
     }
   }, 90_000);
+});
+
+describe('0daeb440 A: the Automatic Entitlement Scheduler of a leave type', () => {
+  const settingsSave = (tx: Tx) => lockLeaveDependencyConfigurationTx(tx, b.tenantId);
+
+  it('is saved beside background work, takes its turn behind a settings save, and past the bound says so with nothing changed', async () => {
+    const [{ id }] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: 'TURN', name: 'Fictional Turn Leave', paid: true, accrualMethod: 'grant_on_hire_prorated' }).returning({ id: schema.leaveType.id });
+    const step = await holdLock(adminCtx(b), inUse);
+    try {
+      expect(await schedulerCard(id, 1), 'a step of a recalculation is not in its way').toEqual({ ok: true, saved: 1 });
+    } finally {
+      await step.release();
+    }
+    expect(await scheduledHour(id)).toBe(1);
+    expect(await saveTakingItsTurn(adminCtx(b), settingsSave, () => schedulerCard(id, 2), async () => { expect(await scheduledHour(id)).toBe(1); }, 'ShareLock')).toEqual({ ok: true, saved: 1 });
+    expect(await scheduledHour(id)).toBe(2);
+    // The service refuses in the same way for a caller of its own.
+    const direct = () => saveLeaveTypeSchedule(adminCtx(b), { leaveTypeId: id, enabled: true, hour: 4, existing: true, newJoiners: true }).then(() => null, (e: unknown) => e);
+    const started = performance.now();
+    const [answer, error] = await refusedWhileHeld(() => Promise.all([schedulerCard(id, 3), direct()]), settingsSave);
+    const took = performance.now() - started;
+    expect(answer).toEqual({ ok: false, errors: [{ index: -1, error: OTHER }] });
+    expect(error).toMatchObject({ name: 'LeaveDependencyUnavailable', reason: 'busy' });
+    expect([took >= 4_900, took < 9_000], `${took} ms: it waited, once`).toEqual([true, true]);
+    expect(await scheduledHour(id)).toBe(2);
+  }, 60_000);
 });
 
 describe('0daeb440 B: saves during the recalculations they start', () => {
@@ -275,4 +315,83 @@ describe('0daeb440 B: saves during the recalculations they start', () => {
     expect(await balances(), 'the last days typed for Office Staff, twenty for Senior Management').toEqual([...Array<number>(12).fill(17), ...Array<number>(4).fill(20)]);
     expect((await reprojectEntitlementForLeaveTypeCohort(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, trigger: 'test', asOf: TODAY })).affected, 'nothing is left to correct').toBe(0);
   }, 240_000);
+});
+
+describe('0daeb440 C: saves during an automatic entitlement run', () => {
+  const EVE = '2026-11-15T09:00', NIGHT = '2026-11-16T00:01';
+  let w: ScheduleWorld;
+  beforeEach(() => {
+    w = scheduleWorld(b);
+    vi.setSystemTime(moment(EVE));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** A leave type that earns every day, on a schedule since the day before: its first run adds everything earned so far. */
+  async function daily(): Promise<string> {
+    const id = await w.addType('DAILY', 'Fictional Daily Leave', { role: 'annual', accrualMethod: 'earned_daily' });
+    await setLeaveTypeDefaultTemplate(adminCtx(b), { leaveTypeId: id, templateLineageId: await table('Everyone Else', 36.5, id, '2020-01-01') });
+    await w.schedule(id, EVE);
+    return id;
+  }
+
+  it('each takes its turn between two batches; the run ends without a failure, and everybody has their days once', async () => {
+    const id = await daily();
+    const contract = await table('Contract Staff', 36.5, id, '2020-01-01');
+    vi.setSystemTime(moment(NIGHT));
+    const three = named(people.slice(0, 3));
+    const basis = await basisOf(contract, three);
+    // Every credit takes a moment, so a batch of five holds the settings for about as long as a batch may.
+    await owner.client.unsafe(`create or replace function public.test_slow_credit() returns trigger language plpgsql as $$ begin perform pg_sleep(0.18); return new; end $$`);
+    await owner.client.unsafe(`create trigger test_slow_credit before insert on leave_ledger for each row execute function public.test_slow_credit()`);
+    let working = true, mostWaiting = 0;
+    const errors: unknown[] = [], whileRunning: boolean[] = [];
+    const credited = async () => (await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from leave_ledger where leave_type_id = ${id}::uuid`))[0].n;
+    const running = async () => (await w.runs()).some((r) => r.status === 'running');
+    const watcher = (async () => {
+      while (working) {
+        mostWaiting = Math.max(mostWaiting, await savesWaiting(b.tenantId));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    })().catch((error) => { errors.push(error); });
+    const run = w.look(NIGHT).catch((error) => { errors.push(error); });
+    try {
+      for (let i = 0; i < 2_000 && (await credited()) === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      expect([await credited() > 0, await credited() < 16], 'the run is under way').toEqual([true, true]);
+      whileRunning.push(await running());
+      expect(await save(contract, three, basis)).toMatchObject({ ok: true, value: { employees: 3, recalculating: true } });
+      whileRunning.push(await running());
+      expect(await sent(createEntitlementTemplateAction(form({ tablesLeaveTypeId: id, leaveTypeId: id, name: 'Office Staff', serviceBands: JSON.stringify(flat(14)), validFrom: '2020-01-01' })))).toMatchObject({ error: null, toast: 'Saved Office Staff' });
+      expect(await schedulerCard(id, 1)).toEqual({ ok: true, saved: 1 });
+    } finally {
+      await run;
+      working = false;
+      await watcher;
+      await owner.client.unsafe(`drop trigger if exists test_slow_credit on leave_ledger; drop function if exists public.test_slow_credit()`);
+    }
+    expect(errors).toEqual([]);
+    expect(whileRunning, 'the run went on around the save').toEqual([true, true]);
+    expect(mostWaiting, 'a save did stand behind a batch').toBeGreaterThan(0);
+    expect((await w.runs()).map((r) => [r.employeeGroup, r.status, r.employeesPassed, r.employeesFailed, r.employeesErrored])).toEqual([['existing', 'completed', 16, 0, 0], ['new_joiner', 'completed', 0, 0, 0]]);
+    for (const person of people) expect(await w.rows(person, id)).toEqual(['32 on 2026-11-16 accrual']);
+    expect(await scheduledHour(id)).toBe(1);
+  }, 120_000);
+
+  it('one that does not get its turn says that the scheduler is running, but not for a run a crash left', async () => {
+    await daily();
+    const office = await table('Office Staff', 14, b.annualLeaveTypeId, '2020-01-01');
+    await w.look(NIGHT);
+    const choice = named(people.slice(0, 5));
+    const basis = await basisOf(office, choice);
+    const refused = () => refusedWhileHeld(() => save(office, choice, basis));
+    const [run] = await w.runs();
+    expect(await refused(), 'its run has ended').toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
+    await owner.client`update leave_generation_run set status = 'running', finished_at = null, heartbeat_at = now(), claim_token = gen_random_uuid() where id = ${run.id}::uuid`;
+    expect(await refused()).toEqual({
+      ok: false,
+      error: 'Nothing was changed yet. The Automatic Entitlement Scheduler is running right now. Try again in about a minute.',
+      busy: { work: 'automatic' },
+    });
+    await w.abandon(run.id);
+    expect(await refused()).toEqual({ ok: false, error: OTHER, busy: { work: 'other' } });
+  }, 90_000);
 });

@@ -155,6 +155,28 @@ describe('participating leave dependency locks, not universal fencing', () => {
     expect(order).toEqual(['save', 'step']);
     await withTenant(ctx, tx => lockLeaveDependenciesTx(tx, base.tenantId, [other]));
   });
+  it('a save that holds the settings runs an ordinary command inside its own transaction, also while another save is queued behind it', async () => {
+    const ctx = adminCtx(base), mine = randomUUID(), taken = randomUUID();
+    const employee = (id: string) => sql`select pg_advisory_xact_lock(hashtextextended(${`leave-dependency-employment:${base.tenantId}:${id}`},0))`;
+    let queued: Promise<unknown> | undefined;
+    await held(async tx => { await tx.execute(employee(taken)); }, async () => {
+      await withTenant(ctx, async tx => {
+        await lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId);
+        queued = withTenant(ctx, next => lockLeaveDependencyConfigurationWaitTx(next, base.tenantId));
+        queued.catch(() => {});
+        for (let i = 0; i < 400 && (await savesWaiting(base.tenantId)) === 0; i++) await new Promise(resolve => setTimeout(resolve, 10));
+        expect(await savesWaiting(base.tenantId), 'another save stands behind this one').toBe(1);
+        await lockLeaveDependencyReadConfigurationTx(tx, base.tenantId);
+        await lockLeaveDependenciesTx(tx, base.tenantId, [mine]);
+        await lockLeaveDependenciesTx(tx, base.tenantId, [mine, randomUUID()]);
+        await lockLeaveDependenciesWaitTx(tx, base.tenantId, [mine]);
+        // Its own hold covers the settings only: an employee somebody else holds is refused as before.
+        await expect(lockLeaveDependenciesTx(tx, base.tenantId, [taken])).rejects.toMatchObject({ reason: 'busy' });
+        await expect(lockLeaveDependenciesTx(tx, base.tenantId, [mine, taken])).rejects.toMatchObject({ reason: 'busy' });
+      });
+      await queued;
+    });
+  });
   it('it waits about five seconds at most, half a second when it holds the exclusive Access lock, and never past a tighter limit of its caller', async () => {
     await held(tx => lockLeaveDependenciesTx(tx, base.tenantId, [randomUUID()]), async () => {
       const wait = (tx: Tx) => lockLeaveDependencyConfigurationWaitTx(tx, base.tenantId);

@@ -7,10 +7,12 @@
 export type LeaveSettingsBusy =
   /** The reader's own running work: balances worked out again after a change, or leave added by a run. */
   | { work: 'recalculating' | 'adding'; done: number; total: number }
+  /** An Automatic Entitlement Scheduler (board dea9ee30) is on its run. Nobody started it, so it has no figures here. */
+  | { work: 'automatic' }
   | { work: 'other' };
 
 /** `t` reads `admin.leaveSettingsBusy`. */
 export function leaveBusyWork(t: (key: string, values?: Record<string, number>) => string, busy: LeaveSettingsBusy): string {
-  if (busy.work === 'other') return t('other');
+  if (busy.work === 'other' || busy.work === 'automatic') return t(busy.work);
   return busy.total > 0 ? t(busy.work, { done: busy.done, total: busy.total }) : t(`${busy.work}NoFigures`);
 }

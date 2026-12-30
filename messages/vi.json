@@ -18076,6 +18076,7 @@
       "recalculatingNoFigures": "Số dư nghỉ phép đang được tính lại từ một thay đổi trước đó.",
       "adding": "Lượt xử lý bạn đã khởi chạy đang cộng ngày nghỉ phép (đã xong {done, number} trên {total, number} nhân viên).",
       "addingNoFigures": "Lượt xử lý bạn đã khởi chạy đang cộng ngày nghỉ phép.",
+      "automatic": "Lịch tự động cộng quyền lợi đang chạy.",
       "other": "Công việc nghỉ phép khác đang sử dụng các cài đặt này.",
       "refused": "Chưa có gì thay đổi. {work} Hãy thử lại sau khoảng một phút.",
       "changed": "Không có gì thay đổi. Các bản ghi được dùng đã thay đổi cùng lúc. Hãy kiểm tra trang này rồi thử lại."

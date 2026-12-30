@@ -62,6 +62,12 @@ async function advisoryHoldTx(tx: Tx, key: string): Promise<{exclusive: boolean;
   return {exclusive: row?.exclusive === true, shared: row?.shared === true, others: row?.others === true};
 }
 
+/** Does this transaction hold `key` alone? It then needs no shared lock of the same key, and PostgreSQL 16 would refuse it a no-wait
+ * one while another exclusive request is queued (the note in `acquireBoundedAdvisoryLockTx`). */
+export async function holdsAdvisoryLockAloneTx(tx: Tx, key: string): Promise<boolean> {
+  return (await advisoryHoldTx(tx, key)).exclusive;
+}
+
 async function acquireBounded(tx: Tx, tenantId: string, shared: boolean): Promise<void> {
   return acquireBoundedAdvisoryLockTx(tx, accessConfigurationKey(tenantId), shared);
 }

@@ -18076,6 +18076,7 @@
       "recalculatingNoFigures": "系统正在根据之前的更改计算假期余额。",
       "adding": "您启动的处理正在增加假期天数（已完成 {done, number}/{total, number} 名员工）。",
       "addingNoFigures": "您启动的处理正在增加假期天数。",
+      "automatic": "自动假期额度计划正在运行。",
       "other": "其他假期处理正在使用这些设置。",
       "refused": "尚未更改任何内容。{work}请在约一分钟后重试。",
       "changed": "未更改任何内容。所用的记录在同一时间发生了变化。请查看此页面，然后重试。"

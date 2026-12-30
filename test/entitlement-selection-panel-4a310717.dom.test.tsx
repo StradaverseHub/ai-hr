@@ -381,6 +381,7 @@ describe('saving', () => {
       [{ work: 'recalculating', done: 0, total: 0 }, 'Leave balances are being worked out from an earlier change.'],
       [{ work: 'adding', done: 3, total: 40 }, 'Leave days are being added by a run you started (3 of 40 employees done).'],
       [{ work: 'adding', done: 0, total: 0 }, 'Leave days are being added by a run you started.'],
+      [{ work: 'automatic' }, 'The Automatic Entitlement Scheduler is running right now.'],
       [{ work: 'other' }, 'Other leave work is using these settings right now.'],
     ] as const;
     answer({ chosen: 64 });

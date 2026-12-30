@@ -18076,6 +18076,7 @@
       "recalculatingNoFigures": "Leave balances are being worked out from an earlier change.",
       "adding": "Leave days are being added by a run you started ({done, number} of {total, number} employees done).",
       "addingNoFigures": "Leave days are being added by a run you started.",
+      "automatic": "The Automatic Entitlement Scheduler is running right now.",
       "other": "Other leave work is using these settings right now.",
       "refused": "Nothing was changed yet. {work} Try again in about a minute.",
       "changed": "Nothing was changed. The records this uses changed at the same moment. Check the page, then try again."

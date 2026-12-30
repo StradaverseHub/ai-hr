@@ -32,7 +32,7 @@ import { and, eq } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
-import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
+import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
@@ -125,7 +125,10 @@ export async function saveLeaveTypeTab(
     await withTenant(ctx, async (tx) => {
       // 0daeb440 — every card takes this lock first. Taken here once, the save waits its turn once: a refusal is the whole save's
       // (LeaveDependencyUnavailable), not one card's after another, each having waited as long.
-      await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
+      // The scheduler's card alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts), so background work
+      // is not in its way.
+      if (commands.every((c) => c.kind === 'schedule')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
+      else await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const [type] = await tx
         .select({ id: leaveType.id, name: leaveType.name, paid: leaveType.paid })
         .from(leaveType)

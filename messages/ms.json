@@ -18076,6 +18076,7 @@
       "recalculatingNoFigures": "Baki cuti sedang dikira daripada perubahan terdahulu.",
       "adding": "Hari cuti sedang ditambah oleh proses yang anda mulakan ({done, number} daripada {total, number} pekerja selesai).",
       "addingNoFigures": "Hari cuti sedang ditambah oleh proses yang anda mulakan.",
+      "automatic": "Penjadual Kelayakan Automatik sedang berjalan sekarang.",
       "other": "Kerja cuti lain sedang menggunakan tetapan ini sekarang.",
       "refused": "Belum ada apa-apa yang diubah. {work} Cuba lagi dalam kira-kira satu minit.",
       "changed": "Tiada apa-apa yang diubah. Rekod yang digunakan berubah pada masa yang sama. Semak halaman ini, kemudian cuba lagi."
