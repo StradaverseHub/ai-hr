@@ -426,6 +426,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14470,version:'7',when:1795495011070,tag:'11070_leave_generation_execution_records',breakpoints:true},
  // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
  {idx:14480,version:'7',when:1795495011080,tag:'11080_leave_type_schedule',breakpoints:true},
+ // 31 Dec 2026 (board 1472380d, 11150, PROVISIONAL) — the employees HR took out of an entitlement table chosen by group: the new entitlement_eligibility_exclusion table (tenant read, admin add and remove, no update). 11090 to 11140 belong to other items. No row is written, so every employee keeps the table they had. No existing row, policy, grant, function or trigger changes.
+ {idx:14550,version:'7',when:1795495011150,tag:'11150_entitlement_selection_exclusions',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

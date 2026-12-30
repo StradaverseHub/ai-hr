@@ -4,11 +4,11 @@
  * packs/leave/service.
  *
  * NOT A SECOND MATCHER. The answer is `buildTemplateEntitlementResolver`'s (core/entitlement-template.ts) for every employee,
- * asked as a set. Who a selection includes is `orgCriteriaPredicate`, the resolver's own predicate; the named employees are
- * `entitlement_eligibility_member`; which selection wins is `beatsEligibility` over the resolver's own input order
- * (created_at, id), worked out ONCE for the leave type's few rules, so SQL only takes the lowest place in that order. Then
- * the one table when the type has no rule, then the default table, then none. test/entitlement-coverage-ef42c78b.test.ts holds
- * the two against each other for every employee of the scale fixture.
+ * asked as a set. Who a selection includes is `orgCriteriaPredicate`, the resolver's own predicate, with the employees it names or
+ * without the ones HR took out of it (core/entitlement-rule-people.ts); which selection wins is `beatsEligibility` over the
+ * resolver's own input order (created_at, id), worked out ONCE for the leave type's few rules, so SQL only takes the lowest
+ * place in that order. Then the one table when the type has no rule, then the default table, then none.
+ * test/entitlement-coverage-ef42c78b.test.ts holds the two against each other for every employee of the scale fixture.
  *
  * COST. Three small reads of the configuration, then ONE statement, whatever the number of rules, companies and employees.
  * Employment is read once, into `emp`, within the administrator's companies, and each employee brings their own assignments in
@@ -21,7 +21,7 @@
  * A LEAVE BENEFIT DATE STILL TO COME (7ee0135e revision 3): on a day before it the employee has the table of the Job Grade they
  * came from, or today's grade's when that grade has none, as the resolver answers. The Job Grade shown stays their own.
  */
-import { asc, eq, sql, type SQL } from 'drizzle-orm';
+import { asc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
@@ -56,6 +56,7 @@ import {
   type EligibilityRuleRow,
   type EntitlementTemplateRow,
 } from './entitlement-template';
+import { heldByRule, takenOutOf, takesOut } from './entitlement-rule-people';
 import { hasAnyEligibilityRestriction, isLeaveEligible, type LeaveEligibility, type ProbationEligibility } from './leave';
 import { bandFor, isWellFormedBands, type ServiceBand } from './leave-compute';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
@@ -119,7 +120,9 @@ export type CoverageTypeRow = {
   defaultLineageId: string | null;
 };
 
-type RuleRow = typeof entitlementEligibilityRule.$inferSelect;
+type RuleRow = typeof entitlementEligibilityRule.$inferSelect & { takenOut?: boolean };
+/** What `eligibilityRuleOf` takes: the rule's own columns, and whether HR took anybody out of this version. */
+export const eligibilityRuleColumns = { ...getTableColumns(entitlementEligibilityRule), takenOut: takesOut };
 export const eligibilityRuleOf = (r: RuleRow): EligibilityRuleRow => ({
   id: r.id,
   lineageId: r.lineageId,
@@ -130,6 +133,7 @@ export const eligibilityRuleOf = (r: RuleRow): EligibilityRuleRow => ({
   validTo: r.validTo,
   createdAt: r.createdAt,
   selectionMode: r.selectionMode === 'named' ? 'named' : 'criteria',
+  ...(r.takenOut ? { takenOut: true } : {}),
 });
 
 /** THE ONE ORDER in which selections win: the resolver's sort over the resolver's input order (created_at, id), so a pair
@@ -183,7 +187,7 @@ async function coverageConfigTx(tx: Tx, ctx: SessionContext, p: { leaveTypeId: s
   // means "HR chose who gets what", so the only table left is then not given to everyone (the resolver's r193 gate).
   const inForce = (
     await tx
-      .select()
+      .select(eligibilityRuleColumns)
       .from(entitlementEligibilityRule)
       .where(
         sql`${entitlementEligibilityRule.validFrom} <= ${p.asOf}::date
@@ -194,6 +198,11 @@ async function coverageConfigTx(tx: Tx, ctx: SessionContext, p: { leaveTypeId: s
   ).map(eligibilityRuleOf);
   return coverageConfigOf(p, type, templates, inForce);
 }
+
+/** The tables an employee is in, of the places `coverage` gave them: the default one, a fallback, is never among them. */
+export const overlappingTables = (config: CoverageConfig, ordinals: readonly number[]): string[] => [
+  ...new Set(ordinals.map((ordinal) => config.ranked[ordinal]).filter((rule) => isSelecting(config, rule)).map((rule) => rule.templateLineageId)),
+];
 
 /** The default table is a fallback, not a selection (core/entitlement-selection.ts): its own rule is never a conflict. */
 export const isSelecting = (config: Pick<CoverageConfig, 'defaultLineageId'>, rule: EligibilityRuleRow) => rule.templateLineageId !== config.defaultLineageId;
@@ -266,10 +275,6 @@ export function selectedByGrade(criteria: OrgCriteria): { today: SQL; kept: SQL 
   return { today: sql`coalesce(employment.grade_id = any(${named}), false)`, kept: sql`coalesce(employment.coverage_kept_grade = any(${named}), false)` };
 }
 
-/** This employee is one of the people a selection made by name holds. */
-export const namedBy = (ruleId: string): SQL =>
-  sql`exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${ruleId}::uuid and cm.employment_id = employment.id)`;
-
 // ── The one statement ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Which employees `emp` holds, on top of "active on the day, in a company this administrator may view", and whether rows are
@@ -279,9 +284,10 @@ type EmpScope = { rows?: boolean; filter?: EntitlementCoverageFilter; employment
 /**
  * `with emp …, coverage …`: one row of `coverage` for each employee of `emp`, with the table they receive (`lineage_id`), the
  * places of every selection that includes them (`ordinals`, the winner first), the number of tables other than the default one
- * that select them, the details that are missing, and their status. The three reads below only choose what to take from it.
+ * that select them, the details that are missing, whether HR took them out of a selection, and their status. The three reads below,
+ * and the overlap panel (core/entitlement-overlap.ts), only choose what to take from it.
  */
-function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
+export function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
   const { asOf, ranked } = config;
   const { q, companyIds, gradeIds, employmentTypes } = scope.filter ?? {};
   const byCriteria = ranked.filter((r) => r.selectionMode !== 'named');
@@ -291,6 +297,7 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
     const empty = missingFieldSql(field);
     return empty ? [sql`case when ${empty} then ${field}::text end`] : [];
   });
+  const takingOut = ranked.flatMap((r) => (r.takenOut ? [r.id] : []));
   const placed = [...PLACEMENT_COLUMNS].filter(([field]) => selectedBy.has(field));
   const byPlacement = readsPlacement(read);
   // Only a selection by Job Grade can tell the kept grade from today's, so without one no leave benefit date is read.
@@ -309,11 +316,11 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
   const branches = [
     sql`select null::int, null::uuid, null::boolean${byGrade ? sql`, null::boolean, null::boolean` : sql``} where false`,
     ...ranked.map((r, ordinal) => {
-      const named = r.selectionMode === 'named' ? sql` and ${namedBy(r.id)}` : sql``;
+      const held = heldByRule(r, asOf);
       const selected = sql`${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean`;
-      if (!byGrade) return sql`select ${selected} where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
+      if (!byGrade) return sql`select ${selected} where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${held}`;
       const { today, kept } = selectedByGrade(r.criteria);
-      return sql`select ${selected}, ${today}, ${kept} where (${today} or ${kept}) and ${orgCriteriaPredicate({ criteria: { ...r.criteria, gradeIds: undefined }, asOf })}${named}`;
+      return sql`select ${selected}, ${today}, ${kept} where (${today} or ${kept}) and ${orgCriteriaPredicate({ criteria: { ...r.criteria, gradeIds: undefined }, asOf })}${held}`;
     }),
   ];
   // One employee's selections: every place, the winning table, and how many tables other than the default one select them.
@@ -335,7 +342,8 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
       group by employment.id),
     judged as (select employment.id, greatest(0, extract(year from age(${asOf}::date, employment.hired_on))::int) as years,
         ${wonFor('ordinals')} as ordinals, coalesce(${wonFor('lineage_id')}, ${fallback}::uuid) as lineage_id, coalesce(${wonFor('tables')}, 0) as tables,
-        ${missing.length ? sql`array_remove(array[${sql.join(missing, sql`, `)}], null)` : sql`'{}'::text[]`} as missing
+        ${missing.length ? sql`array_remove(array[${sql.join(missing, sql`, `)}], null)` : sql`'{}'::text[]`} as missing,
+        ${takingOut.length ? takenOutOf(takingOut, asOf) : sql`false`} as taken_out
       from emp as employment left join won on won.employment_id = employment.id
         ${placed.length
           ? sql`cross join lateral (select ${sql.join(placed.map(([field, column]) => sql`bool_or(${column} is not null) as ${sql.identifier(field)}`), sql`, `)}
@@ -349,9 +357,10 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
 }
 
 /** The sentence behind the status `coverage` gave, first match first. */
-function reasonOf(status: CoverageStatus, tables: number, missing: string[]): CoverageReason | null {
+function reasonOf(status: CoverageStatus, tables: number, missing: string[], takenOut: boolean): CoverageReason | null {
   if (status === 'covered') return null;
   if (status === 'review') return tables > 1 ? { kind: 'several_tables', tables } : { kind: 'default_with_missing_details', fields: missing };
+  if (takenOut) return { kind: 'taken_out' };
   return missing.length ? { kind: 'missing_details', fields: missing } : { kind: 'no_matching_criteria' };
 }
 
@@ -369,8 +378,9 @@ export async function entitlementCoverageSummary(
   const asOf = asked.asOf ?? todayInKualaLumpur();
   return readAsHr(ctx, async (tx) => {
     const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
-    const groups = await tx.execute<{ status: CoverageStatus; lineage_id: string | null; years: number; n: number; several: number }>(
-      sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, count(*)::int as n, (count(*) filter (where c.tables > 1))::int as several from coverage c group by c.status, c.lineage_id, c.years`,
+    // The employees in several tables are grouped by which ones, so the same rows say how many each table shares with another.
+    const groups = await tx.execute<{ status: CoverageStatus; lineage_id: string | null; years: number; shared: number[] | null; n: number }>(
+      sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, case when c.tables > 1 then c.ordinals end as shared, count(*)::int as n from coverage c group by 1, 2, 3, 4`,
     );
     const counts: Record<CoverageStatus, number> = { covered: 0, uncovered: 0, review: 0 };
     let severalTables = 0;
@@ -378,11 +388,14 @@ export async function entitlementCoverageSummary(
     for (const [lineageId, t] of config.tables) {
       // Ranges the engine cannot read give nobody days, so the table shows none (`bandFor`'s own rule).
       const ranges = isWellFormedBands(t.serviceBands) ? t.serviceBands : [];
-      perTable.set(lineageId, { lineageId, employees: 0, ranges, bands: ranges.map((b) => ({ fromYears: b.fromYears, employees: 0 })) });
+      perTable.set(lineageId, { lineageId, employees: 0, overlapping: 0, ranges, bands: ranges.map((b) => ({ fromYears: b.fromYears, employees: 0 })) });
     }
     for (const g of groups) {
       counts[g.status] += g.n;
-      severalTables += g.several;
+      if (g.shared) {
+        severalTables += g.n;
+        for (const lineageId of overlappingTables(config, g.shared)) perTable.get(lineageId)!.overlapping += g.n;
+      }
       const table = g.lineage_id ? perTable.get(g.lineage_id) : undefined;
       if (!table) continue;
       table.employees += g.n;
@@ -398,7 +411,7 @@ export async function entitlementCoverageSummary(
       defaultTable: config.defaultTable,
       defaultTableLineageId: config.defaultLineageId,
       hasOwnEligibility: hasAnyEligibilityRestriction(config.eligibility),
-      perTable: [...perTable.values()].map(({ lineageId, employees, bands }) => ({ lineageId, employees, bands })),
+      perTable: [...perTable.values()].map(({ lineageId, employees, overlapping, bands }) => ({ lineageId, employees, overlapping, bands })),
     };
   });
 }
@@ -417,6 +430,7 @@ type CoverageRowRead = {
   ordinals: number[] | null;
   tables: number;
   missing: string[];
+  taken_out: boolean;
   status: CoverageStatus;
   /** What the leave type's own "Who is eligible" reads. Never leaves this module. */
   own: Omit<NonNullable<Parameters<typeof isLeaveEligible>[1]>, 'hiredOn'>;
@@ -426,7 +440,7 @@ type CoverageRowRead = {
 const rowsJson = (asOf: string) => sql`(select coalesce(jsonb_agg(jsonb_build_object(
       'id', r.id, 'code', e.employee_code, 'name', e.coverage_name, 'company', rc.legal_name, 'grade', rg.name,
       'employment_type', ra.employment_type, 'hired_on', e.hired_on, 'lineage_id', r.lineage_id, 'ordinals', r.ordinals,
-      'tables', r.tables, 'missing', r.missing, 'status', r.status,
+      'tables', r.tables, 'missing', r.missing, 'taken_out', r.taken_out, 'status', r.status,
       'own', jsonb_build_object('gender', e.coverage_genders, 'marital', e.coverage_marital, 'confirmationDate', e.confirmation_date,
         'finalConfirmationDate', e.final_confirmation_date, 'orgDivision', e.org_division, 'orgBranch', e.org_branch,
         'orgRegion', e.org_region, 'orgLine', e.org_line, 'orgSection', e.org_section, 'orgTeam', e.org_team,
@@ -452,7 +466,7 @@ function toRow(config: CoverageConfig, r: CoverageRowRead): EntitlementCoverageR
     years,
     entitledDays: table ? (bandOf(table, years)?.days ?? null) : null,
     status: r.status,
-    reason: reasonOf(r.status, r.tables, r.missing),
+    reason: reasonOf(r.status, r.tables, r.missing, r.taken_out),
     eligibleForLeaveType: isLeaveEligible(config.eligibility, { ...r.own, hiredOn: r.hired_on }, config.asOf),
   };
 }

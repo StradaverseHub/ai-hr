@@ -35,6 +35,7 @@ import {
   serializeApprovalLevels,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { takesOut } from './entitlement-rule-people';
 import { assertLeaveWorkflowNotChosenTx } from './leave-type-workflow';
 import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
@@ -541,6 +542,7 @@ async function resolveEligibilityRuleScopes(tx: Tx, lineageIds?: string[]): Prom
       name: entitlementEligibilityRule.name,
       criteria: entitlementEligibilityRule.criteria,
       selectionMode: entitlementEligibilityRule.selectionMode,
+      takenOut: takesOut,
     })
     .from(entitlementEligibilityRule)
     .where(and(...conds))
@@ -578,6 +580,8 @@ async function resolveEligibilityRuleScopes(tx: Tx, lineageIds?: string[]): Prom
     // 16282297 — a NAMED table lists people, and the rule matrix has no "these people" scope: its companies
     // alone would widen the assignment to everyone in them. Refused, the safe direction, like an unassignable axis.
     if (r.selectionMode === 'named') return refuse('chooses its employees by name, which an approval template cannot express.');
+    // 1472380d — the same for a table HR took employees out of: a scope would give the template to them as well.
+    if (r.takenOut) return refuse('leaves out employees by name, which an approval template cannot express.');
     const unexpressible = narrowedOrgCriteriaAxes(criteria).filter((a) => !ASSIGNABLE_ELIGIBILITY_AXES.has(a));
     if (unexpressible.length) {
       return refuse(

@@ -319,6 +319,8 @@ export type EligibilityRuleNotice = {
   failsOnCombination: boolean;
   /** 16282297 — a named table that does not list this employee. */
   notNamed?: boolean;
+  /** 1472380d — HR took this employee out of the table. */
+  takenOut?: boolean;
   /** Where an administrator opens this rule. Null on the employee's own panel, which links nowhere — and
    *  null on the admin panel too for a lineage with no editable version, because a link that lands on a
    *  screen with nothing to show is worse than no link. */

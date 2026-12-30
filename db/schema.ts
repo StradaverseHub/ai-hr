@@ -2418,6 +2418,41 @@ export const entitlementEligibilityMember = pgTable(
   ],
 );
 
+// entitlement_eligibility_exclusion = the employees HR TOOK OUT of one eligibility rule VERSION, from a day on
+// (1472380d, migration 11150).
+//
+// The other half of "who is in a table": a rule holds the employees its criteria match, or the ones it names, WITHOUT the rows of
+// that version with `valid_from` on or before the day. Written by HR's choice between two tables (Follow This Table) and removed by
+// putting somebody back; a change of the employee's own record never touches it. A superseding edit copies the rows it keeps.
+// A move adds rows and no rule version, because a later started version could win the employees HR did not move (`beatsEligibility`).
+// Read tenant-wide, added and removed by administrators, never updated.
+export const entitlementEligibilityExclusion = pgTable(
+  'entitlement_eligibility_exclusion',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    ruleId: uuid('rule_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    /** The first day they are out of it. */
+    validFrom: date('valid_from').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'entitlement_eligibility_exclusion_rule_fk',
+      columns: [t.ruleId, t.tenantId],
+      foreignColumns: [entitlementEligibilityRule.id, entitlementEligibilityRule.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entitlement_eligibility_exclusion_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('entitlement_eligibility_exclusion_uq').on(t.ruleId, t.employmentId),
+    index('entitlement_eligibility_exclusion_employment_idx').on(t.tenantId, t.employmentId),
+  ],
+);
+
 // entitlement_reset_archive = THE WRITTEN RECORD OF WHAT THE RESET WILL CLEAR. A record, not a mechanism.
 //
 // The plan promises the reporter: "you read the old figures off that record while you retype them". The
