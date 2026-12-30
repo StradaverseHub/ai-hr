@@ -186,7 +186,7 @@ export async function retireUserRole(session: SessionContext, input: { roleId: n
     const [held] = [...await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM public.onehr_ye_person
       WHERE tenant_id = app.current_tenant_id() AND user_role_id = ${role.id} AND left_at IS NULL`)];
     const n = Number(held?.n ?? 0);
-    if (n > 0) return { ok: false, message: `${holderWords(n)} still hold ${role.name}: give them another role first.` };
+    if (n > 0) return { ok: false, message: `${holderWords(n)} still ${n === 1 ? 'has' : 'have'} ${role.name}: give them another role first.` };
     await tx.execute(sql`UPDATE public.onehr_ye_user_role SET retired_at = now()
       WHERE tenant_id = app.current_tenant_id() AND id = ${role.id}`);
     await audit(tx, session, 'user_role_retire', `${role.name}: retired (nobody held it)`);
