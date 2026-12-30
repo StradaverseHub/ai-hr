@@ -44,7 +44,8 @@ Request on Behalf had a line of text and the apply form. HR saw neither the bala
 11. **May apply is not may read.** The key `leave.apply_on_behalf` can be given to a role that does not see leave records. Row
     security would answer 0 for every balance, so nothing is read for such a caller and the page says that the balances are not
     visible to them. Who may apply for whom does not change.
-12. **What HR hides from the employee is hidden on the cards** (D5), because they are the employee's own cards.
+12. **What HR hides from the employee is hidden on the cards** (D5), because they are the employee's own cards. The form still
+    tells HR the balance of the chosen type, as it did.
 13. **HR's exceptions when applying for others stay** (D4): the submission is `requestLeave`, as before.
 
 ## Read cost
