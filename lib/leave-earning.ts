@@ -28,6 +28,16 @@ import { leaveTypeIs, type LeaveTypeRole } from './leave-type-role';
 /** Lump-sum policies (the default) grant at hire + year-open; these earn through the year instead. core/leave.ts re-exports both
  *  names; 'earned_quarterly' and 'earned_yearly' are no longer offered and keep computing what they always computed. */
 export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'] as const;
+/** An earning method in the words of the Earning Method step, as an `admin.leave` key. Any other method gives its leave up front. */
+const EARNING_METHOD_KEYS = {
+  earned_monthly: 'subStep.earningByMonth',
+  earned_daily: 'subStep.earningDaily',
+  earned_quarterly: 'earnedMethodQuarterly',
+  earned_yearly: 'subStep.earningYearlyLegacy',
+  earned_yearly_end: 'subStep.earningYearlyEndName',
+} as const;
+export const earningMethodKey = (method: string | null) => EARNING_METHOD_KEYS[method as keyof typeof EARNING_METHOD_KEYS] ?? 'subStep.earningNone';
+
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
   return typeof m === 'string' && (EARNED_METHODS as readonly string[]).includes(m);
 }

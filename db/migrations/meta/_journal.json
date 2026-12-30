@@ -9397,6 +9397,20 @@
       "breakpoints": true
     },
     {
+      "idx": 14470,
+      "version": "7",
+      "when": 1795495011070,
+      "tag": "11070_leave_generation_execution_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 14480,
+      "version": "7",
+      "when": 1795495011080,
+      "tag": "11080_leave_type_schedule",
+      "breakpoints": true
+    },
+    {
       "idx": 15410,
       "version": "7",
       "when": 1795495012010,
@@ -9677,13 +9691,6 @@
       "breakpoints": true
     },
     {
-      "idx": 16000,
-      "version": "7",
-      "when": 1795495012600,
-      "tag": "12600_onehr_setting_remark",
-      "breakpoints": true
-    },
-    {
       "idx": 16100,
       "version": "7",
       "when": 1795495012700,
@@ -9754,27 +9761,6 @@
       "breakpoints": true
     },
     {
-      "idx": 16192,
-      "version": "7",
-      "when": 1795495012792,
-      "tag": "12792_onehr_yearend_tbox_round2_bg_reads",
-      "breakpoints": true
-    },
-    {
-      "idx": 16193,
-      "version": "7",
-      "when": 1795495012793,
-      "tag": "12793_onehr_yearend_bg_tbox_locked",
-      "breakpoints": true
-    },
-    {
-      "idx": 16194,
-      "version": "7",
-      "when": 1795495012794,
-      "tag": "12794_onehr_yearend_bg_tbox_lock",
-      "breakpoints": true
-    },
-    {
       "idx": 16200,
       "version": "7",
       "when": 1795495012800,
@@ -9810,38 +9796,115 @@
       "breakpoints": true
     },
     {
+      "idx": 16600,
+      "version": "7",
+      "when": 1795495013200,
+      "tag": "13200_onehr_late_pass_reopen",
+      "breakpoints": true
+    },
+    {
+      "idx": 16601,
+      "version": "7",
+      "when": 1795495013201,
+      "tag": "13201_onehr_setting_remark",
+      "breakpoints": true
+    },
+    {
+      "idx": 16602,
+      "version": "7",
+      "when": 1795495013202,
+      "tag": "13202_onehr_yearend_tbox_round2_bg_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 16603,
+      "version": "7",
+      "when": 1795495013203,
+      "tag": "13203_onehr_yearend_bg_tbox_locked",
+      "breakpoints": true
+    },
+    {
+      "idx": 16604,
+      "version": "7",
+      "when": 1795495013204,
+      "tag": "13204_onehr_yearend_bg_tbox_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 16605,
+      "version": "7",
+      "when": 1795495013205,
+      "tag": "13205_onehr_bu_kpis",
+      "breakpoints": true
+    },
+    {
+      "idx": 16606,
+      "version": "7",
+      "when": 1795495013206,
+      "tag": "13206_onehr_bu_kpi_write",
+      "breakpoints": true
+    },
+    {
+      "idx": 16607,
+      "version": "7",
+      "when": 1795495013207,
+      "tag": "13207_onehr_early_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 16608,
+      "version": "7",
+      "when": 1795495013208,
+      "tag": "13208_onehr_early_year_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 16610,
+      "version": "7",
+      "when": 1795495013210,
+      "tag": "13210_onehr_late_pass_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 16620,
+      "version": "7",
+      "when": 1795495013220,
+      "tag": "13220_onehr_team_reopen",
+      "breakpoints": true
+    },
+    {
+      "idx": 16621,
+      "version": "7",
+      "when": 1795495013221,
+      "tag": "13221_onehr_rater_forms",
+      "breakpoints": true
+    },
+    {
+      "idx": 20500,
+      "version": "7",
+      "when": 1795495017100,
+      "tag": "17100_onehr_release_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 20600,
+      "version": "7",
+      "when": 1795495017200,
+      "tag": "17200_onehr_notice_bar",
+      "breakpoints": true
+    },
+    {
+      "idx": 20800,
+      "version": "7",
+      "when": 1795495017400,
+      "tag": "17400_onehr_split_year",
+      "breakpoints": true
+    },
+    {
       "idx": 16300,
       "version": "7",
       "when": 1795495012900,
       "tag": "12900_onehr_email",
-      "breakpoints": true
-    },
-    {
-      "idx": 16400,
-      "version": "7",
-      "when": 1795495013000,
-      "tag": "13000_onehr_bu_kpis",
-      "breakpoints": true
-    },
-    {
-      "idx": 16410,
-      "version": "7",
-      "when": 1795495013010,
-      "tag": "13010_onehr_bu_kpi_write",
-      "breakpoints": true
-    },
-    {
-      "idx": 16440,
-      "version": "7",
-      "when": 1795495013040,
-      "tag": "13040_onehr_early_year",
-      "breakpoints": true
-    },
-    {
-      "idx": 16441,
-      "version": "7",
-      "when": 1795495013041,
-      "tag": "13041_onehr_early_year_release",
       "breakpoints": true
     },
     {
@@ -9894,34 +9957,6 @@
       "breakpoints": true
     },
     {
-      "idx": 16600,
-      "version": "7",
-      "when": 1795495013200,
-      "tag": "13200_onehr_late_pass_reopen",
-      "breakpoints": true
-    },
-    {
-      "idx": 16610,
-      "version": "7",
-      "when": 1795495013210,
-      "tag": "13210_onehr_late_pass_scope",
-      "breakpoints": true
-    },
-    {
-      "idx": 16620,
-      "version": "7",
-      "when": 1795495013220,
-      "tag": "13220_onehr_team_reopen",
-      "breakpoints": true
-    },
-    {
-      "idx": 16621,
-      "version": "7",
-      "when": 1795495013221,
-      "tag": "13221_onehr_rater_forms",
-      "breakpoints": true
-    },
-    {
       "idx": 20000,
       "version": "7",
       "when": 1795495016600,
@@ -9940,27 +9975,6 @@
       "version": "7",
       "when": 1795495016800,
       "tag": "16800_onehr_idp27_feedback",
-      "breakpoints": true
-    },
-    {
-      "idx": 20500,
-      "version": "7",
-      "when": 1795495017100,
-      "tag": "17100_onehr_release_facts",
-      "breakpoints": true
-    },
-    {
-      "idx": 20600,
-      "version": "7",
-      "when": 1795495017200,
-      "tag": "17200_onehr_notice_bar",
-      "breakpoints": true
-    },
-    {
-      "idx": 20800,
-      "version": "7",
-      "when": 1795495017400,
-      "tag": "17400_onehr_split_year",
       "breakpoints": true
     },
     {

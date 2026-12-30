@@ -154,6 +154,8 @@ const ALL_TABLES = [
   'entitlement_eligibility_member',
   // df384f3d (10930) — the reasons ticked for a leave type. Before the reasons and the leave types it names.
   'leave_type_reason',
+  // dea9ee30 (11080) — a leave type's automatic entitlement schedule. Before the leave types and the logins it names.
+  'leave_type_schedule',
   // f03e1456 (10190) — the leave reason list: a leaked name would trip the (tenant, lower(name)) unique index later.
   'leave_reason',
   // 6e7d2d2f (10180) — Payroll Transaction Submission: grants, reviewers, submissions and their children, listed explicitly.

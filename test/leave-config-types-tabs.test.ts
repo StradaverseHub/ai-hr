@@ -37,6 +37,8 @@ const read = (rel: string) => readFileSync(resolve(here, '..', rel), 'utf8');
 const TABS = 'app/admin/leave-config/types/leave-type-tabs.tsx';
 const FORMS = 'app/admin/leave-config/types/leave-type-sub-forms.tsx';
 const LIMITS = 'app/admin/leave-config/types/application-limits.tsx';
+/** acf8325b: Application Fields with the document rules under Attachment, and Cancel Approved Leave. */
+const FIELDS = 'app/admin/leave-config/types/application-fields.tsx';
 const PAGE = 'app/admin/leave-config/types/page.tsx';
 /** df384f3d: the Reason setting the Application Fields form mounts. */
 const REASON_SETTING = 'app/admin/leave-config/types/leave-reason-setting.tsx';
@@ -55,8 +57,8 @@ const asForms = (src: string) =>
     .replace(/<UnpaidLeaveCard(?=\s)/g, '<form')
     .replaceAll('</UnpaidLeaveCard>', '</form>');
 const rawTabsSrc = read(TABS);
-/** 54667f1a: the Application Limits form is in a file of its own; it is read with the other sub-forms. */
-const rawFormsSrc = [FORMS, LIMITS].map(read).join('\n');
+/** 54667f1a, acf8325b: the forms of Application Rules that are in files of their own are read with the other sub-forms. */
+const rawFormsSrc = [FORMS, LIMITS, FIELDS].map(read).join('\n');
 const tabsSrc = asForms(rawTabsSrc);
 const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
@@ -224,16 +226,25 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
 
   it('every form posting a leave-type action carries a marker, an id and the name', () => {
     // Split on the form openings; each chunk up to its </form> is one form body (no nesting here).
-    const bodies = tabsSrc
-      .split('<form')
-      .slice(1)
-      .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
-    const configForms = bodies.filter((b) => b.includes('updateTypeAction'));
+    const bodiesOf = (src: string) =>
+      src
+        .split('<form')
+        .slice(1)
+        .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
+    const configForms = bodiesOf(tabsSrc).filter((b) => b.includes('updateTypeAction'));
+    // acf8325b — the forms of Application Fields and Cancel Approved Leave are in a file of their own. The id and the name of every
+    // one of them are drawn by one component, read here in its place.
+    const fieldsSrc = read(FIELDS);
+    const ofLeaveType = fieldsSrc.slice(fieldsSrc.indexOf('function OfLeaveType('), fieldsSrc.indexOf('/** The supporting document rules as stored. */'));
+    expect(ofLeaveType).toContain('name="id" value={leaveType.id}');
+    const fieldForms = bodiesOf(asForms(fieldsSrc)).map((body) => body.replace('<OfLeaveType leaveType={leaveType} />', ofLeaveType));
+    expect(fieldForms, 'attachment, its document rules, reason, message, cancellation').toHaveLength(5);
     // The tabs file writes leave-type CONFIGURATION through updateTypeAction; the archive / delete forms
     // post their own actions and deliberately carry no marker (they touch no configuration column).
-    expect(configForms.length, 'expected the configuration forms to be found').toBeGreaterThan(10);
-    for (const body of configForms) {
-      expect(body).toContain('value="1"');
+    expect([...configForms, ...fieldForms].length, 'expected the configuration forms to be found').toBeGreaterThan(10);
+    for (const body of [...configForms, ...fieldForms]) {
+      // df384f3d — the Reason setting is a marker of its own: its card posts no other.
+      if (!body.includes('<LeaveReasonSettingField')) expect(body).toContain('value="1"');
       expect(body).toContain('name="id"');
       // The hidden `name` is half of the contract: updateLeaveTypeAction always writes it, so a form
       // that omits it renames the leave type to an empty string on every save.
@@ -342,13 +353,8 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
     posted('maxFileSizeMb'),
     posted('hrRemarkRequired'),
   ],
-  applicationFields: [
-    posted('requiresDocumentValue'),
-    // df384f3d: Required, Optional or Not shown, and the reasons ticked for Required. The setting is a marker of its own: a
-    // page without it (an older one) leaves both as stored.
-    posted('leaveReasonSetting'),
-    posted('leaveTypeReasonIds'),
-  ],
+  // acf8325b: the reason left this card for one of its own (REASON_FIELDS below); the action reads either.
+  applicationFields: [posted('requiresDocumentValue')],
   minDays: [posted('minDaysPerApplication'), posted('customMessageMinDays')],
   minDaysDurations: [posted('minDaysPerApplication')],
   counting: [posted('countingValue')],
@@ -371,6 +377,12 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   ],
   partialApproval: [posted('perDateApproval')],
 };
+
+/**
+ * df384f3d: Required, Optional or Not shown, and the reasons ticked for Required. The setting is a marker of its own: a page
+ * without it (an older one) leaves both as stored. acf8325b: they are a card of their own.
+ */
+const REASON_FIELDS = [posted('leaveReasonSetting'), posted('leaveTypeReasonIds')];
 
 /**
  * A form's SCOPE is its body plus the source of every component it mounts (transitively). Three of these
@@ -434,6 +446,15 @@ describe('a6fe37fc R2 · rule 1 one level down — the marker’s form still pos
           `setLeaveTypeRulesAction still READS it under that marker — every save through this form would ` +
           `write the absent reading (false / null / cleared) over whatever is stored`,
       ).toBe(true);
+    }
+  });
+
+  it('df384f3d, acf8325b — the reason has one form, which posts the setting and the reasons ticked for it', () => {
+    const forms = FORM_SCOPES.filter((f) => f.body.includes('<LeaveReasonSettingField'));
+    expect(forms).toHaveLength(1);
+    for (const field of REASON_FIELDS) {
+      expect(field.inForm.test(forms[0].scope), field.label).toBe(true);
+      expect(field.inAction.test(actionsSrc), `${field.label} is read by the action`).toBe(true);
     }
   });
 
@@ -920,7 +941,7 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'entitlementType.refused.statutory', 'entitlementType.refused.balance_used', 'entitlementType.refused.follows_credit', 'entitlementType.refused.always_unpaid',
     'entitlementType.refused.source_has_no_balance', 'entitlementType.refused.balance_held', 'saveBar.eligibilityRemoved',
     // 54667f1a — the message for a page from before the change, and the limits card with its table.
-    'saveBar.pageChanged', 'step1Rules.noLimit', 'step1Rules.keptDurations', 'step1Rules.choiceCaption', 'step1Rules.choiceMinimum', 'step1Rules.choiceDurations', 'step1Rules.choiceNow',
+    'saveBar.pageChanged', 'step1Rules.keptDurations', 'step1Rules.attachmentOptional', 'step1Rules.choiceCaption', 'step1Rules.choiceMinimum', 'step1Rules.choiceDurations', 'step1Rules.choiceNow',
     'step1Rules.choiceRow.full', 'step1Rules.choiceRow.half', 'step1Rules.choiceRow.hours', 'step1Rules.choice.full', 'step1Rules.choice.half', 'step1Rules.choice.hours',
     'step1Rules.minDaysMessageLabel', 'step1Rules.durationCount',
     'employeeAccessNote', 'employeeAccessNoteNone', 'employeeAccessNoteConditions',
