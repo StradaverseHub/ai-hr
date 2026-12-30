@@ -486,7 +486,7 @@ describe('saving', () => {
 });
 
 describe('copy from another table', () => {
-  const source = (over: Partial<SelectionSource>): SelectionSource => ({ lineageId: SENIOR.lineageId, name: 'Fictional Seniors', leaveType: 'Fictional Medical Leave', sameLeaveType: false, mode: 'criteria', criteria: null, employees: null, outsideScope: false, ...over });
+  const source = (over: Partial<SelectionSource>): SelectionSource => ({ lineageId: SENIOR.lineageId, name: 'Fictional Seniors', leaveType: 'Fictional Medical Leave', sameLeaveType: false, mode: 'criteria', criteria: null, employees: null, outsideScope: false, takesOut: false, ...over });
 
   it('is read when it is opened and not before; a group fills the filters and the limits, and nothing is saved', async () => {
     actions.listEntitlementSelectionSourcesAction.mockResolvedValue({ ok: true, value: [source({ criteria: { departmentIds: ['d1'], minYearsOfService: 5 } as never }), source({ lineageId: 'x', name: 'Named', mode: 'named', employees: 4 })] });
