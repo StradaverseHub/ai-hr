@@ -14,7 +14,9 @@ export type QueueRow = {
   id: string; kind: string; name: string | null; address: string | null; subject: string; bodyHtml: string;
   sendAfter: string | null; batch: string; status: string; error: string | null; createdAt: string;
 };
-export type EmailToQueue = { userId: string; kind: string; subject: string; bodyHtml: string; detail?: Record<string, unknown> };
+export type EmailToQueue = { userId: string; kind: string; subject: string; bodyHtml: string; detail?: Record<string, unknown>;
+  /** Kinds of one run sharing one count of waves. */
+  waveGroup?: string };
 
 export function catalogueEntry(kind: string): EmailCatalogueEntry {
   const entry = EMAIL_CATALOGUE.find((e) => e.key === kind);
@@ -77,30 +79,36 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
   ];
   const stamp = now.toISOString();
   const wave = new Map<string, number>();
+  let queued = 0;
   for (const e of rows) {
-    const i = wave.get(e.kind) ?? 0;
-    wave.set(e.kind, i + 1);
+    const group = e.waveGroup ?? e.kind;
+    const i = wave.get(group) ?? 0;
+    wave.set(group, i + 1);
     const after = EMAIL_TIMING[e.kind]?.waves ? emailWaveAt(i, waves, now) : null;
-    await tx.execute(sql`
+    // A kind with a once-only index (the check-in emails) keeps the first.
+    queued += [...await tx.execute(sql`
       INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, subject, body_html, detail, send_after, batch, created_by)
       VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
-        ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})`);
+        ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})
+      ON CONFLICT DO NOTHING RETURNING 1`)].length;
   }
-  return { queued: rows.length, off: emails.length - live.length };
+  return { queued, off: emails.length - live.length };
 }
 
 /** A queued email worked out again just before it would go: `again` returns it as it reads now, or null when nothing is
- * left. Returns false when it was dropped (also when its kind has since been switched off). */
+ * left (or, in words, why it is dropped). Returns false when it was dropped (also when its kind has since been switched off). */
 export async function recheckQueued(tx: Tx, tenantId: string, id: string,
-  again: (kind: string, userId: string) => Promise<{ subject: string; bodyHtml: string } | null>): Promise<boolean> {
+  again: (kind: string, userId: string, detail: unknown) => Promise<{ subject: string; bodyHtml: string } | string | null>,
+): Promise<boolean> {
   await requireYearendSuper(tx, tenantId, 'the email queue');
-  const [row] = rowsOf<{ kind: string; recipient_user_id: string }>(await tx.execute(sql`
-    SELECT kind, recipient_user_id FROM public.onehr_email_queue
+  const [row] = rowsOf<{ kind: string; recipient_user_id: string; detail: unknown }>(await tx.execute(sql`
+    SELECT kind, recipient_user_id, detail FROM public.onehr_email_queue
     WHERE tenant_id = ${tenantId} AND id = ${id} AND status = 'queued' FOR UPDATE`));
   if (!row) return false;
   if (!(await emailKindOn(tx, tenantId, row.kind))) return drop(tx, tenantId, id, 'switched off before it was due');
   if (!EMAIL_TIMING[row.kind]?.recheck) return true;
-  const fresh = await again(row.kind, row.recipient_user_id);
+  const fresh = await again(row.kind, row.recipient_user_id, row.detail);
+  if (typeof fresh === 'string') return drop(tx, tenantId, id, fresh);
   if (!fresh) return drop(tx, tenantId, id, 'nothing left for them when it was due');
   await tx.execute(sql`UPDATE public.onehr_email_queue SET subject = ${fresh.subject}, body_html = ${fresh.bodyHtml}
     WHERE tenant_id = ${tenantId} AND id = ${id}`);
