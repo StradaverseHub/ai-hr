@@ -8,12 +8,14 @@ import { requireAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
 import { getScopeIds } from '@/lib/scope';
+import { replacementCreditDaysFrom } from '@/packs/leave/service';
 import {
   grantLeaveCreditRowsAction,
   leaveCreditGrantClaimReviewAction,
   leaveCreditGrantContextAction,
   leaveCreditGrantDayFactsAction,
   readReplacementCreditAttendanceAction,
+  readReplacementCreditDatesAction,
   readReplacementCreditDayAction,
 } from '../actions';
 
@@ -60,6 +62,7 @@ export default async function AddReplacementCreditPage() {
           .sort((a, b) => (a.code ?? a.name).localeCompare(b.code ?? b.name))}
         today={todayInKualaLumpur()}
         replacementType={type ? { id: type.id, name: type.name } : { id: '', name: t('add.leaveTypeValue') }}
+        daysByHr={replacementCreditDaysFrom() === 'hr' ? { datesAction: readReplacementCreditDatesAction } : undefined}
         actions={{
           save: grantLeaveCreditRowsAction,
           context: leaveCreditGrantContextAction,

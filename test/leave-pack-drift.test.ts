@@ -107,6 +107,8 @@ const BOUNDARIES = [
   // 939767d3 — HR's Replacement Credit screen: whose credits it may show, and its Audit History. In BOTH lists, same reasoning.
   'core/replacement-credit-scope',
   'core/leave-credit-movements',
+  // 08baa4ba — the credits whose days HR enters. In BOTH lists, same reasoning; outside callers reach it through packs/leave/service.
+  'core/leave-credit-declared',
   // 296fc027 Step 2 — the employee replacement-leave request path. In BOTH lists, same reasoning.
   'core/replacement-request',
   // r343 cbfa8b0b — the single-table Leave Credit request (Day Type as an input, adjudicated against the
@@ -242,6 +244,7 @@ const ALWAYS_ALLOWED = [
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-scope.ts', // 939767d3 — see the BOUNDARIES note above
   'core/leave-credit-movements.ts', // 939767d3 — see the BOUNDARIES note above
+  'core/leave-credit-declared.ts', // 08baa4ba — see the BOUNDARIES note above
   'core/replacement-request.ts', // 296fc027 Step 2 — see the BOUNDARIES note above
   'core/leave-credit-request.ts', // r343 cbfa8b0b — see the BOUNDARIES note above
   'core/leave-inquiry.ts',

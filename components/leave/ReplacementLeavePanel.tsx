@@ -49,6 +49,7 @@ export type ReplacementCreditRow = {
   requestedOn: string | null;
   approvedOn: string | null;
   otMinutes: number;
+  enteredByHr?: true;
 };
 
 /** The envelope the RSC pre-computes for the Replacement Leave card. */
@@ -135,7 +136,9 @@ export function ReplacementLeavePanel({
   const unitLabel = t(data.leaveUnit === 'hour' ? 'replacement.unitHour' : 'replacement.unitDay');
   // The Number column reads in the unit HR named the type in. 'hour' renders the RAW banked minutes rather
   // than re-deriving hours from the rounded day figure — a 2-decimal day count cannot round-trip to hours.
-  const amountOf = (r: ReplacementCreditRow) => (data.leaveUnit === 'hour' ? r.otMinutes / 60 : r.daysCredited);
+  // 08baa4ba: a credit whose days HR entered has no hours worked, so it stays in days and says who gave the number.
+  const inDays = (r: ReplacementCreditRow) => data.leaveUnit === 'hour' && r.enteredByHr === true;
+  const amountOf = (r: ReplacementCreditRow) => (data.leaveUnit === 'hour' && !inDays(r) ? r.otMinutes / 60 : r.daysCredited);
 
   // NEWEST FIRST, by the date the credit was APPROVED — which is when it entered the balance, and the
   // question a reader scanning this table is asking ("what did I get most recently?"). A legacy row with no
@@ -312,7 +315,16 @@ export function ReplacementLeavePanel({
                             <td className="whitespace-nowrap py-1.5 pr-3 text-right tabular-nums">
                               {formatDays(amountOf(r))}
                             </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3">{unitLabel}</td>
+                            <td className="whitespace-nowrap py-1.5 pr-3">
+                              {inDays(r) ? (
+                                <>
+                                  {t('replacement.unitDay')}
+                                  <span className="block text-xs text-muted-foreground">{t('replacement.enteredByHr')}</span>
+                                </>
+                              ) : (
+                                unitLabel
+                              )}
+                            </td>
                             <td className="whitespace-nowrap py-1.5 pr-3">{asDay(r.approvedOn) ?? PLACEHOLDER}</td>
                             <td className="whitespace-nowrap py-1.5 pr-3">
                               <span className={isSpent(r) ? 'line-through' : undefined}>{r.expiresOn}</span>

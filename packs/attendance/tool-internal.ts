@@ -22,7 +22,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'lockAttendanceClockDependenciesTx','lockAttendanceClockPolicyConfigurationTx','lockAttendanceDayScheduleIntervalTx',
   'lockAttendanceDayScheduleReviewTx','lockAttendanceLeaveDependenciesTx','lockAttendancePolicyImportTx','lockAutoPreplannedSubjectTx',
   'lockOvertimeDatesTx','lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',
-  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeClaimSchedulesSql','overtimeClaimsForDatesTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
+  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeClaimSchedulesSql','overtimeClaimsForDatesTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeOnDatesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
   'ownOvertimeBackdateLimitTx','planOfflineClockTx','planWithdrawalEffectTx','postedWorkingDayOvertimeTx','prepareAttendanceCorrectionRequestTx','prepareAttendanceWorkflowSnapshotTx',
   'previewAttendanceDayScheduleTx','proposedOvertimeInputTx','rawScheduleDayFactsTx','rawScheduleDaysTx','readAttendanceDayScheduleEvidenceTx','readAttendanceFormulaResultTx',
   'readClockingEmploymentsTx','readOfflineClockSnapshotTx','readOfflineClockingPolicyTx','readOfflineClockingSettingsTx','readOvertimeCalculationTx',

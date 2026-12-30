@@ -4913,7 +4913,8 @@
         "approvedLabel": "Replacement Leave",
         "approvedHint": "Approved and ready to use",
         "cardPending": "{days} in lieu",
-        "statusReversed": "Reversed"
+        "statusReversed": "Reversed",
+        "enteredByHr": "Entered by HR"
       },
       "statusNotGeneratedTitle": "Configured, but not yet generated",
       "statusNotGeneratedBody": "An entitlement table applies to this leave type for this leave year. The entitlement has not been generated yet, so the figures below are not the amount you are entitled to. Running Generate Entitlement grants it. If the figures do not change afterwards, this balance may be frozen for an encashment, or the country pack for this [[legalEntity.oneLower]] may not be active.",
@@ -18757,6 +18758,33 @@
         "kindRestDay": "Rest day",
         "kindOffDay": "Off day",
         "kindHoliday": "Public holiday"
+      },
+      "declared": {
+        "dates": "Dates Worked",
+        "help": "Start and end times come from attendance, for reference only. You decide the number of days.",
+        "dateWorked": "Date Worked",
+        "dayType": "Day Type",
+        "fromAttendance": "From attendance",
+        "creditedDays": "Credited Days",
+        "youEnter": "You enter this",
+        "addDate": "+ Add Date",
+        "viewRecords": "View records",
+        "checking": "Checking attendance… You can add the credit without waiting for it.",
+        "noRecords": "No attendance records found for this date. You can manually enter the credited days.",
+        "noClockIn": "No clock-in is on record for this date.",
+        "noClockOut": "No clock-out is on record for this date.",
+        "notLoaded": "Attendance could not be loaded, so overtime could not be checked. You can still add this credit.",
+        "moreThanOne": "More than 1 day for one date. Check that {days} is what you mean.",
+        "overtime": "Overtime is recorded for this date; this credit takes the place of that overtime pay.",
+        "overtimeUnknown": "The overtime for this date is not worked out yet; this credit takes the place of any overtime pay for it.",
+        "overtimeClaimed": "The overtime for this date is already reserved for pay, so no credit can be added for it.",
+        "invalidDays": "Enter the days in steps of 0.5, from 0.5 to 31.",
+        "needDates": "Add each date with its credited days to continue.",
+        "total": "Total credited days",
+        "totalValue": "<b>{days} days</b> for {count, plural, one {# date} other {# dates}}",
+        "submit": "Add Credit",
+        "changeBody": "The dates and credited days entered are for this employee and will be cleared. The reason stays.",
+        "recordsFailedBody": "The day type comes from the roster, and the number of days from you. If attendance still cannot be read when you add the credit, the credit record says so."
       }
     },
     "systemTesting": {

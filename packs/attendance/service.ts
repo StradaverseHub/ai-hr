@@ -86,6 +86,8 @@ export { createOvertimeCalculationOwner, readOvertimeSettlementForDayTx, readOve
 export {resolveOvertimePolicyDatedToilQualificationTx, resolveOvertimeToilDurationTx, OvertimeToilEligibilityError, type OvertimeToilDuration} from './overtime-toil';
 
 export {formulaOvertimeForRowsTx, formulaOvertimeCashForRowsTx, type FormulaOvertimeCashRecord} from './overtime-records';
+// 08baa4ba — the clock times and the overtime of a list of dates, in one statement: HR's Add Replacement Credit.
+export {overtimeOnDatesTx, type OvertimeOnDate} from './overtime-dates';
 // d1ac7134 — Self Overtime > Overtime Records: own overtime per date, display only (no calculation, no money).
 export {ownOvertimeRecords,OWN_OVERTIME_RECORD_STATUSES,type OwnOvertimeRecord,type OwnOvertimeRecordStatus,type OwnOvertimeRecordType,type OwnOvertimeRecordsPage,type OwnOvertimeRecordCounts} from './own-overtime-records';
 // 9f7e15ef stage 2 — one application for several dates: the table before Submit, the all-or-nothing Submit, withdraw what is left.

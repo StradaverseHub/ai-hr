@@ -30,6 +30,8 @@ import {
   REPLACEMENT_CREDIT_HREF as PAGE,
   shownDaysFrom,
   type AttendanceRecordsView,
+  type CreditDateView,
+  type DeclaredCreditRowInput,
   type LeaveCreditGrantAnswer,
   type LeaveCreditGrantDayView,
 } from '@/lib/leave-credit-grant';
@@ -45,7 +47,9 @@ import {
 } from '@/lib/leave-credit-movements';
 import { datesReversed } from '@/lib/replacement-credit-list';
 import {
+  grantDeclaredLeaveCredits,
   grantLeaveCreditRows,
+  leaveCreditDates,
   leaveCreditDayFactsUnavailable,
   isLeaveCreditDayType,
   replacementCreditDetails,
@@ -57,7 +61,9 @@ import {
   listLeaveCreditMovements,
   searchCreditEmployees,
   LeaveCreditShownDaysChangedError,
+  replacementCreditDaysFrom,
   reverseLeaveCredit,
+  type DeclaredLeaveCreditsResult,
   type GrantLeaveCreditRowInput,
   type LeaveCreditGrantContext,
   type ReplacementCreditDetails,
@@ -145,6 +151,21 @@ export async function readReplacementCreditAttendanceAction(workedDate: string, 
   };
 }
 
+/**
+ * 08baa4ba — what attendance holds for the dates of the form, all of them in one question: the figures and notes beside the days HR
+ * enters. A date that could not be read says so (`read: false`), and a rejected call means none could; neither stops HR.
+ */
+export async function readReplacementCreditDatesAction(dates: string[], employmentId: string): Promise<CreditDateView[]> {
+  const s = await requireAdmin();
+  const asked = Array.isArray(dates) ? dates.map(String) : [];
+  const views = await leaveCreditDates(s, { employmentId: String(employmentId ?? ''), dates: asked });
+  return views.map((day) =>
+    day.read
+      ? { workedDate: day.workedDate, read: true, clockIn: day.clockIn, clockOut: day.clockOut, overtime: day.overtime, overtimeClaimed: day.overtimeClaimed }
+      : { workedDate: day.workedDate, read: false },
+  );
+}
+
 export async function leaveCreditGrantDayFactsAction(workedDate: string, employmentId?: string) {
   const s = await requireAdmin();
   if (!employmentId || !/^\d{4}-\d{2}-\d{2}$/.test(workedDate)) return null;
@@ -175,9 +196,12 @@ export async function leaveCreditGrantDayFactsAction(workedDate: string, employm
  *
  * 3f49a779 — it ANSWERS instead of redirecting, so a refusal keeps HR on the page with everything typed, and the page opens
  * the list by itself after a save. `shownDays` is the credit the page showed: the service compares it and never credits it.
+ *
+ * 08baa4ba — where HR enters the days themselves, the rows carry those instead of times. Which of the two is never the request's to say.
  */
 export async function grantLeaveCreditRowsAction(formData: FormData): Promise<LeaveCreditGrantAnswer> {
   const s = await requireAdmin();
+  if (replacementCreditDaysFrom() === 'hr') return addEnteredDays(s, formData);
   const dates = formData.getAll('workedDate').map(String);
   const dayTypes = formData.getAll('dayType').map(String);
   const starts = formData.getAll('claimStart').map(String);
@@ -209,6 +233,35 @@ export async function grantLeaveCreditRowsAction(formData: FormData): Promise<Le
       return { figures: e.figures.map((f) => ({ workedDate: f.workedDate, claimStart: f.claimStart, claimEnd: f.claimEnd, minutes: f.minutes, days: f.days })) };
     return { error: publicErrorMessage(e) };
   }
+  return { navigate: listAfterAdding(granted) };
+}
+
+/** Each row is a date, its day type and the days as HR typed them. They go to the service as they came, which takes or refuses them. */
+async function addEnteredDays(s: Awaited<ReturnType<typeof requireAdmin>>, formData: FormData): Promise<LeaveCreditGrantAnswer> {
+  const [dates, dayTypes, days] = ['workedDate', 'dayType', 'creditedDays'].map((name) => formData.getAll(name).map((value) => String(value).trim()));
+  const rows = Array.from({ length: Math.max(dates.length, days.length) }, (_, i): DeclaredCreditRowInput => {
+    const dayType = dayTypes[i];
+    return { workedDate: dates[i] ?? '', dayType: isLeaveCreditDayType(dayType) ? dayType : '', creditedDays: days[i] ?? '' };
+  }).filter((row) => row.workedDate !== '' || row.creditedDays !== '');
+  try {
+    return {
+      navigate: listAfterAdding(
+        await grantDeclaredLeaveCredits(s, {
+          employmentId: str(formData.get('employmentId')),
+          rows,
+          reason: str(formData.get('reason')),
+          firstScheduleConsent: str(formData.get('firstScheduleConsent')) === 'on',
+          today: todayInKualaLumpur(),
+        }),
+      ),
+    };
+  } catch (e) {
+    return { error: publicErrorMessage(e) };
+  }
+}
+
+/** The list, with what was added in its address for the banner. */
+function listAfterAdding(granted: DeclaredLeaveCreditsResult): string {
   const q = new URLSearchParams({ granted: String(granted.totalDays) });
   if (granted.overtimeSuppressedMinutes > 0) {
     // ⚠️ MONEY, carried to the banner: every date whose overtime this grant suppressed, and the total.
@@ -217,7 +270,7 @@ export async function grantLeaveCreditRowsAction(formData: FormData): Promise<Le
   }
   // The dates whose attendance could not be read: nobody knows what overtime they hold, and the banner says so.
   if (granted.attendanceUncheckedDates.length > 0) q.set('unchecked', granted.attendanceUncheckedDates.join(','));
-  return { navigate: `${PAGE}?${q.toString()}` };
+  return `${PAGE}?${q.toString()}`;
 }
 
 /** cc6006e7 — one credit's details panel: its counted hours, the rule used, where it came from and the approver's remarks.

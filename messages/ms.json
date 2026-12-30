@@ -4913,7 +4913,8 @@
         "approvedLabel": "Cuti Gantian",
         "approvedHint": "Diluluskan dan boleh digunakan",
         "cardPending": "{days} dalam proses",
-        "statusReversed": "Dibatalkan"
+        "statusReversed": "Dibatalkan",
+        "enteredByHr": "Dimasukkan oleh HR"
       },
       "statusNotGeneratedTitle": "Telah dikonfigurasi, tetapi belum dijana",
       "statusNotGeneratedBody": "Jadual kelayakan terpakai untuk jenis cuti ini bagi tahun cuti ini. Kelayakan belum dijana, jadi angka di bawah bukan jumlah kelayakan anda. Jalankan Jana Kelayakan untuk memberikannya. Jika angka tidak berubah selepas itu, baki ini mungkin dibekukan untuk penunaian, atau pakej negara bagi [[legalEntity.oneLower]] ini mungkin tidak aktif.",
@@ -18757,6 +18758,33 @@
         "kindRestDay": "Hari rehat",
         "kindOffDay": "Hari cuti",
         "kindHoliday": "Cuti umum"
+      },
+      "declared": {
+        "dates": "Tarikh Bekerja",
+        "help": "Masa mula dan masa tamat datang daripada kehadiran, untuk rujukan sahaja. Anda yang menentukan bilangan hari.",
+        "dateWorked": "Tarikh Bekerja",
+        "dayType": "Jenis Hari",
+        "fromAttendance": "Daripada kehadiran",
+        "creditedDays": "Hari Dikreditkan",
+        "youEnter": "Anda masukkan",
+        "addDate": "+ Tambah Tarikh",
+        "viewRecords": "Lihat rekod",
+        "checking": "Menyemak kehadiran… Anda boleh menambah kredit tanpa menunggunya.",
+        "noRecords": "Tiada rekod kehadiran ditemui untuk tarikh ini. Anda boleh memasukkan hari dikreditkan secara manual.",
+        "noClockIn": "Tiada waktu masuk direkodkan untuk tarikh ini.",
+        "noClockOut": "Tiada waktu keluar direkodkan untuk tarikh ini.",
+        "notLoaded": "Kehadiran tidak dapat dimuatkan, jadi kerja lebih masa tidak dapat disemak. Anda masih boleh menambah kredit ini.",
+        "moreThanOne": "Lebih daripada 1 hari untuk satu tarikh. Pastikan {days} memang yang anda maksudkan.",
+        "overtime": "Kerja lebih masa direkodkan untuk tarikh ini; kredit ini menggantikan bayaran kerja lebih masa tersebut.",
+        "overtimeUnknown": "Kerja lebih masa untuk tarikh ini belum dikira; kredit ini menggantikan sebarang bayaran kerja lebih masa untuknya.",
+        "overtimeClaimed": "Kerja lebih masa untuk tarikh ini sudah ditempah untuk bayaran, jadi kredit tidak boleh ditambah untuknya.",
+        "invalidDays": "Masukkan hari dalam gandaan 0.5, dari 0.5 hingga 31.",
+        "needDates": "Tambah setiap tarikh dengan hari dikreditkannya untuk meneruskan.",
+        "total": "Jumlah hari dikreditkan",
+        "totalValue": "<b>{days} hari</b> untuk {count} tarikh",
+        "submit": "Tambah Kredit",
+        "changeBody": "Tarikh dan hari dikreditkan yang dimasukkan adalah untuk pekerja ini dan akan dikosongkan. Sebab dikekalkan.",
+        "recordsFailedBody": "Jenis hari datang daripada roster, dan bilangan hari daripada anda. Jika kehadiran masih tidak dapat dibaca semasa anda menambah kredit, rekod kredit akan menyatakannya."
       }
     },
     "systemTesting": {

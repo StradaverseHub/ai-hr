@@ -20,11 +20,13 @@ import type { LeaveCreditDayFactsResult } from '@/lib/leave-credit-day-facts-res
 import {
   REPLACEMENT_CREDIT_HREF,
   type AttendanceRecordsView,
+  type CreditDateView,
   type LeaveCreditGrantAnswer,
   type LeaveCreditGrantDayView,
   type LeaveCreditGrantFigure,
 } from '@/lib/leave-credit-grant';
 import { hrGrantExpiry } from '@/lib/replacement-credit-expiry';
+import { DeclaredCreditTable } from './declared-credit-table';
 import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditLeaveTypeView } from './leave-credit-request-table';
 import { useAnswers, useRetryFocus } from './use-answers';
 
@@ -85,6 +87,9 @@ const staysHere = (link: HTMLAnchorElement) => link.target === '_blank';
  *
  * NOTHING IS LOST: a refusal is shown beside the button with everything kept, and leaving asks first.
  *
+ * TWO WAYS TO A NUMBER OF DAYS, one of them drawn (`daysByHr`): worked out from the times HR enters, or entered by HR
+ * (08baa4ba, `DeclaredCreditTable`). Everything here is the same for both.
+ *
  * NOT THE CONTROL. `grantLeaveCreditRows` works every row out again and refuses everything shown here; this only stops HR
  * filling in a form the save would refuse.
  */
@@ -92,6 +97,7 @@ export function LeaveCreditGrantForm({
   employees,
   today,
   replacementType,
+  daysByHr,
   actions,
 }: {
   /** In the order shown. */
@@ -99,6 +105,9 @@ export function LeaveCreditGrantForm({
   /** Today in the tenant's zone: the latest selectable date worked. */
   today: string;
   replacementType: LeaveCreditLeaveTypeView;
+  /** 08baa4ba · given where HR enters the credited days themselves, with the read of attendance for all dates at once. Without it HR
+   *  enters times. Decided on the server. */
+  daysByHr?: { datesAction: (dates: string[], employmentId: string) => Promise<CreditDateView[]> };
   actions: LeaveCreditGrantActions;
 }) {
   const t = useTranslations('admin.leaveCredit');
@@ -231,10 +240,13 @@ export function LeaveCreditGrantForm({
     </div>
   );
 
+  const employee = chosen ? { name: chosen.name, code: chosen.code, companyName: chosen.company } : null;
+  const cancel = () => (unsaved ? setAskingToLeave(true) : setLeavingTo(REPLACEMENT_CREDIT_HREF));
+
   return (
     <div className="space-y-4" data-testid="leave-credit-grant-form">
-      <SectionCard index={1} title={t('add.employee')}>
-        <div className="grid items-center gap-x-6 gap-y-2 @2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <SectionCard index={daysByHr ? undefined : 1} title={t('add.employee')}>
+        <div className={cn('grid items-center', daysByHr ? 'gap-3 @2xl:grid-cols-2' : 'gap-x-6 gap-y-2 @2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]')}>
           <div ref={pickerBox} data-testid="leave-credit-employee-picker">
             <Combobox
               value={picked}
@@ -256,9 +268,20 @@ export function LeaveCreditGrantForm({
               }}
             />
           </div>
-          <p className="min-h-5 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="leave-credit-company">
-            {chosen && t.rich('page.company', { name: chosen.company, b: bold })}
-          </p>
+          {daysByHr ? (
+            <p className={cn(inputCls, 'h-auto min-h-11 items-center bg-muted text-muted-foreground sm:min-h-9 sm:pointer-coarse:min-h-11')} data-testid="leave-credit-company">
+              {chosen && (
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className="sr-only">{t.rich('page.company', { name: '', b: () => null })}</span>
+                  {chosen.company}
+                </span>
+              )}
+            </p>
+          ) : (
+            <p className="min-h-5 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="leave-credit-company">
+              {chosen && t.rich('page.company', { name: chosen.company, b: bold })}
+            </p>
+          )}
         </div>
         {/* Its line is always there, so the dates below stay where they are while the employee is checked. */}
         <div id="leave-credit-employee-state" aria-live="polite" className="mt-2 min-h-5 max-w-3xl text-xs">
@@ -284,38 +307,62 @@ export function LeaveCreditGrantForm({
         </div>
       </SectionCard>
 
-      <LeaveCreditRequestTable
-        key={subject || 'none'}
-        replacementType={replacementType}
-        submitAction={save}
-        today={today}
-        requiresFirstScheduleConsent={agreementNeeded}
-        dayFactsAction={actions.dayFacts}
-        claimReviewAction={actions.claimReview}
-        tiers={context?.tiers ?? null}
-        ordinaryDayAllowed={context?.ordinaryDayAllowed ?? false}
-        hr={{
-          employmentId: subject,
-          employee: chosen ? { name: chosen.name, code: chosen.code, companyName: chosen.company } : null,
-          dayAction: actions.day,
-          recordsAction: actions.records,
-          expiredNote,
-          refusal,
-          reason,
-          onReason: setReason,
-          saving,
-          figures,
-          refusals,
-          notice,
-          onEntered: setEntered,
-          onCancel: () => (unsaved ? setAskingToLeave(true) : setLeavingTo(REPLACEMENT_CREDIT_HREF)),
-        }}
-      />
+      {daysByHr ? (
+        <DeclaredCreditTable
+          key={subject || 'none'}
+          employmentId={subject}
+          employee={employee}
+          today={today}
+          consent={agreementNeeded}
+          ordinaryDayAllowed={context?.ordinaryDayAllowed ?? false}
+          dayAction={actions.day}
+          datesAction={daysByHr.datesAction}
+          recordsAction={actions.records}
+          expiredNote={expiredNote}
+          refusal={refusal}
+          reason={reason}
+          onReason={setReason}
+          saving={saving}
+          refusals={refusals}
+          notice={notice}
+          submitAction={save}
+          onEntered={setEntered}
+          onCancel={cancel}
+        />
+      ) : (
+        <LeaveCreditRequestTable
+          key={subject || 'none'}
+          replacementType={replacementType}
+          submitAction={save}
+          today={today}
+          requiresFirstScheduleConsent={agreementNeeded}
+          dayFactsAction={actions.dayFacts}
+          claimReviewAction={actions.claimReview}
+          tiers={context?.tiers ?? null}
+          ordinaryDayAllowed={context?.ordinaryDayAllowed ?? false}
+          hr={{
+            employmentId: subject,
+            employee,
+            dayAction: actions.day,
+            recordsAction: actions.records,
+            expiredNote,
+            refusal,
+            reason,
+            onReason: setReason,
+            saving,
+            figures,
+            refusals,
+            notice,
+            onEntered: setEntered,
+            onCancel: cancel,
+          }}
+        />
+      )}
 
       {changingTo !== null && (
         <ConfirmDialog
           title={t('page.changeTitle')}
-          description={t('page.changeBody')}
+          description={daysByHr ? t('declared.changeBody') : t('page.changeBody')}
           confirmLabel={t('page.change')}
           cancelLabel={t('page.stay')}
           variant="default"

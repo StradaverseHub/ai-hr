@@ -4913,7 +4913,8 @@
         "approvedLabel": "替代假",
         "approvedHint": "已批准，可以使用",
         "cardPending": "{days} 待批",
-        "statusReversed": "已冲销"
+        "statusReversed": "已冲销",
+        "enteredByHr": "由 HR 输入"
       },
       "statusNotGeneratedTitle": "已配置，但尚未生成",
       "statusNotGeneratedBody": "本休假年度此假期类型已有适用的额度表。额度尚未生成，因此下方数字并非您应得的额度。请运行“生成额度”以发放。若之后数字仍无变化，此余额可能因套现而被冻结，或此[[legalEntity.oneLower]]所属的国家配套未启用。",
@@ -18757,6 +18758,33 @@
         "kindRestDay": "休息日",
         "kindOffDay": "休假日",
         "kindHoliday": "公共假期"
+      },
+      "declared": {
+        "dates": "工作日期",
+        "help": "开始和结束时间来自考勤，仅供参考。天数由您决定。",
+        "dateWorked": "工作日期",
+        "dayType": "日期类型",
+        "fromAttendance": "来自考勤",
+        "creditedDays": "额度天数",
+        "youEnter": "由您填写",
+        "addDate": "+ 添加日期",
+        "viewRecords": "查看记录",
+        "checking": "正在检查考勤… 您无需等待即可添加额度。",
+        "noRecords": "未找到此日期的考勤记录。您可以手动填写额度天数。",
+        "noClockIn": "此日期没有上班打卡记录。",
+        "noClockOut": "此日期没有下班打卡记录。",
+        "notLoaded": "无法加载考勤，因此无法核对加班。您仍可添加此额度。",
+        "moreThanOne": "一个日期超过 1 天。请确认您要填写的是 {days}。",
+        "overtime": "此日期已记录加班；此额度将取代该加班费。",
+        "overtimeUnknown": "此日期的加班尚未计算；此额度将取代该日期的任何加班费。",
+        "overtimeClaimed": "此日期的加班已预留用于支付，因此不能添加额度。",
+        "invalidDays": "天数须以 0.5 为单位，范围为 0.5 至 31。",
+        "needDates": "请填写每个日期及其额度天数后继续。",
+        "total": "额度天数合计",
+        "totalValue": "<b>{days} 天</b>，共 {count} 个日期",
+        "submit": "添加额度",
+        "changeBody": "已填写的日期和额度天数属于该员工，将被清除。原因会保留。",
+        "recordsFailedBody": "日期类型来自排班表，天数由您填写。如果添加额度时仍无法读取考勤，额度记录会注明。"
       }
     },
     "systemTesting": {

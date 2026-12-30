@@ -1,8 +1,8 @@
 /** Overtime Pattern cash inputs and retained Attendance Formula cash evidence. */
 import {allowanceCents} from '../lib/attendance-allowance-rules';
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../db/client';
-import { attendance, attendanceOvertimeSource, company, compensation, employment, payComponent, payrollBatch, payrollCycle, type PayrollPolicyConfig } from '../db/schema';
+import { attendance, attendanceOvertimeSource, company, compensation, employment, payComponent, payrollBatch, payrollCycle, toilAccrual, type PayrollPolicyConfig } from '../db/schema';
 import { withPayrollTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import { appendEvent, actorOf } from '../db/events';
@@ -119,7 +119,10 @@ export async function readPayrollOvertimeCoverageTx(tx:Tx,ctx:SessionContext,p:{
  const covered=ids.length?await listCoveredOvertimeDaysTx(tx,ctx,{employmentIds:ids,from:p.from,to:p.to}):[];
  const keys=new Set(covered.filter(r=>r.companyId===p.companyId).map(r=>r.employmentId+'|'+r.date));
  const unresolved:{employmentId:string;date:string}[]=[];
- for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);unresolved.push(day);}}
+ for(const day of days){const marker=record(record(day.trace)?.overtimePattern);if(marker?.status==='refused'&&marker.reason==='sourceUnavailable'){keys.add(day.employmentId+'|'+day.date);
+  // 08baa4ba — a day with a Replacement Credit pays no overtime, whatever the overtime is, and its attendance cannot change while the
+  // credit stands: holding the run for it would leave nothing HR could do.
+  if(day.cashEligible)unresolved.push(day);}}
  const held:HeldOvertimeDay[]=[];
  if(p.refuseUnresolved&&unresolved.length){
   const windows=await resolveEmploymentOvertimeWindowsTx(tx,{companyId:p.companyId,employmentIds:unresolved.map(day=>day.employmentId),payPeriod:p.payPeriod??p.to.slice(0,7)});
@@ -445,6 +448,12 @@ export function composePayrollOvertime(p:{config:PayrollPolicyConfig|null;legacy
  return {capped:capped.capped,excess:capped.excess,preCap:capped.preCap,allocations,minutes,evidence:{order:'legacy-policy-then-formula-filter-then-hours-then-amount',allocation:'proportional-minor-floor-stable-capacity-residual',hourBasis:'all-evidenced-ot-minutes-before-day-type-money-filter',sourceLines:p.lines,allocations,...(p.monthlyLimit?{monthlyLimit:p.monthlyLimit}:{})}};
 }
 
+/** 08baa4ba — does a Replacement Credit stand on this day? Its days take the place of the day's overtime pay, with or without a reservation
+ * (days entered by HR reserve none). The database refuses the cash too (0551); this refuses it in words. */
+async function dayHasCreditTx(tx:Tx,p:{employmentId:string;date:string}):Promise<boolean>{
+ const [credit]=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(and(eq(toilAccrual.employmentId,p.employmentId),eq(toilAccrual.workedDate,p.date),ne(toilAccrual.status,'reversed'))).limit(1);
+ return credit!==undefined;
+}
 export async function overtimePatternTransferOptions(ctx:SessionContext,p:{employmentId:string;date:string}){
  assertModuleGate(ctx,'attendance');uuid(p.employmentId);date(p.date);
  return withPayrollTenant(ctx,async tx=>{
@@ -462,7 +471,9 @@ export async function overtimePatternTransferOptions(ctx:SessionContext,p:{emplo
   const batches=await tx.select({batch:payrollBatch,cycleName:payrollCycle.name}).from(payrollBatch).leftJoin(payrollCycle,eq(payrollCycle.id,payrollBatch.payrollCycleId)).where(and(eq(payrollBatch.companyId,read.source.companyId),eq(payrollBatch.status,'draft'),eq(payrollBatch.runType,'regular'))).orderBy(asc(payrollBatch.payPeriod),asc(payrollBatch.id)).limit(1001);if(batches.length>1000)fail('unavailable');
   for(const r of batches){try{await targetTx(tx,ctx,{batchId:r.batch.id,...p,dates:calculationDates(read),companyId:read.source.companyId,status:'draft'});runs.push({id:r.batch.id,payPeriod:r.batch.payPeriod,runType:r.batch.runType,batchDate:r.batch.batchDate,cycleName:r.cycleName,status:'draft',transferable:false,refusal:'unavailable'});}catch(error){if(!(error instanceof OvertimePayrollError)||error.code!=='coverage')throw error;}}
   let transferable=false;
+  const credited=runs.length>0&&!claim?.settlement&&await dayHasCreditTx(tx,p);
   for(const run of runs){
+   if(credited){run.refusal='conflict';continue;}
    if(claim?.settlement&&(claim.settlement.mode==='toil'||claim.settlement.payrollBatchId!==run.id)){run.refusal='conflict';continue;}
    try{
     const candidate=batches.find(r=>r.batch.id===run.id)!.batch;
@@ -483,6 +494,7 @@ export async function transferOvertimePatternToPayroll(ctx:SessionContext,p:{emp
   // This owner helper takes employee advisory then existing source; only then may the batch lock be taken.
   const available=await assertOvertimeSettlementAvailableTx(tx,ctx,{employmentId:p.employmentId,date:p.date,mode:'cash'});
   if(available.source.revision!==p.expectedSourceRevision||available.source.currentCalculationId!==p.expectedCalculationId)fail('stale');
+  if(!available.existing&&await dayHasCreditTx(tx,p))fail('conflict');
   const read=await readOvertimeCalculationTx(tx,ctx,p);if(!read)fail('unavailable');
   // Employee/source precede the policy epoch; the fresh binding must finish before batch.
   await boundCalculationTx(tx,ctx,read);

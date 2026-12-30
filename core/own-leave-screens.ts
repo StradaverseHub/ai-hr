@@ -13,6 +13,7 @@ import { and, desc, eq, exists, inArray, isNotNull, not, notExists, or, sql } fr
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { domainEvent, employment, leaveLedger, leaveRequest, leaveType, replacementLeaveRequest, toilAccrual } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { automaticAdjustmentSql, leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { isReplacementLeaveType } from './ess-view';
@@ -58,6 +59,7 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
       dayType: toilAccrual.dayType,
       source: toilAccrual.source,
       otMinutes: toilAccrual.otMinutes,
+      enteredByHr: daysEnteredByHr,
       daysCredited: toilAccrual.daysCredited,
       approvedOn: toilAccrual.approvedOn,
       createdAt: toilAccrual.createdAt,
@@ -104,7 +106,7 @@ export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { e
       workedDate: lot.workedDate,
       dayType: kind && (CREDIT_DAY_TYPES as readonly string[]).includes(kind) ? (kind as CreditDayType) : null,
       source: (lot.source && SOURCE_OF_ACCRUAL[lot.source]) || 'other',
-      hours: lot.otMinutes > 0 ? lot.otMinutes / 60 : null,
+      hours: lot.otMinutes > 0 && !lot.enteredByHr ? lot.otMinutes / 60 : null,
       approvedDays: Number(lot.daysCredited),
       approvedOn: todayInKualaLumpur(granted),
       approvedTime: timeInKualaLumpur(granted),

@@ -4913,7 +4913,8 @@
         "approvedLabel": "Nghỉ Bù",
         "approvedHint": "Đã duyệt và sẵn sàng sử dụng",
         "cardPending": "{days} chờ duyệt",
-        "statusReversed": "Đã hủy bỏ"
+        "statusReversed": "Đã hủy bỏ",
+        "enteredByHr": "Do HR nhập"
       },
       "statusNotGeneratedTitle": "Đã cấu hình, nhưng chưa được tạo",
       "statusNotGeneratedBody": "Có một bảng định mức áp dụng cho loại nghỉ phép này trong năm nghỉ phép này. Định mức chưa được tạo, nên các con số bên dưới không phải là số ngày bạn được hưởng. Hãy chạy Tạo định mức để cấp. Nếu sau đó các con số vẫn không thay đổi, số dư này có thể đang bị đóng băng để quy đổi thành tiền, hoặc gói quốc gia của [[legalEntity.oneLower]] này có thể chưa được kích hoạt.",
@@ -18757,6 +18758,33 @@
         "kindRestDay": "Ngày nghỉ hằng tuần",
         "kindOffDay": "Ngày nghỉ",
         "kindHoliday": "Ngày lễ"
+      },
+      "declared": {
+        "dates": "Các ngày làm việc",
+        "help": "Giờ bắt đầu và giờ kết thúc lấy từ chấm công, chỉ để tham khảo. Bạn quyết định số ngày.",
+        "dateWorked": "Ngày làm việc",
+        "dayType": "Loại ngày",
+        "fromAttendance": "Từ chấm công",
+        "creditedDays": "Số ngày tín dụng",
+        "youEnter": "Bạn nhập ô này",
+        "addDate": "+ Thêm ngày",
+        "viewRecords": "Xem bản ghi",
+        "checking": "Đang kiểm tra chấm công… Bạn có thể thêm tín dụng mà không cần chờ.",
+        "noRecords": "Không tìm thấy bản ghi chấm công cho ngày này. Bạn có thể tự nhập số ngày tín dụng.",
+        "noClockIn": "Không có giờ vào được ghi nhận cho ngày này.",
+        "noClockOut": "Không có giờ ra được ghi nhận cho ngày này.",
+        "notLoaded": "Không thể tải chấm công nên không kiểm tra được giờ làm thêm. Bạn vẫn có thể thêm tín dụng này.",
+        "moreThanOne": "Hơn 1 ngày cho một ngày làm việc. Hãy kiểm tra {days} có đúng là số bạn muốn nhập không.",
+        "overtime": "Ngày này có ghi nhận giờ làm thêm; tín dụng này thay cho tiền làm thêm giờ đó.",
+        "overtimeUnknown": "Giờ làm thêm của ngày này chưa được tính; tín dụng này thay cho mọi khoản tiền làm thêm giờ của ngày đó.",
+        "overtimeClaimed": "Giờ làm thêm của ngày này đã được giữ để trả lương nên không thể thêm tín dụng.",
+        "invalidDays": "Nhập số ngày theo bước 0.5, từ 0.5 đến 31.",
+        "needDates": "Thêm từng ngày cùng số ngày tín dụng để tiếp tục.",
+        "total": "Tổng số ngày tín dụng",
+        "totalValue": "<b>{days} ngày</b> cho {count} ngày làm việc",
+        "submit": "Thêm tín dụng",
+        "changeBody": "Các ngày và số ngày tín dụng đã nhập là của nhân viên này và sẽ bị xóa. Lý do được giữ lại.",
+        "recordsFailedBody": "Loại ngày lấy từ lịch trực và số ngày do bạn nhập. Nếu khi thêm tín dụng vẫn không đọc được chấm công, bản ghi tín dụng sẽ nêu rõ điều đó."
       }
     },
     "systemTesting": {
