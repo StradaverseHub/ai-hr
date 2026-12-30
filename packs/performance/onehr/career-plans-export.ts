@@ -31,7 +31,7 @@ export async function careerPlanSheets(tx: Tx, ctx: SessionContext, cycleId: str
   const companies = await tx.select({ id: company.id, name: company.legalName, parentId: company.parentCompanyId }).from(company);
   const byId = new Map(companies.map((c) => [c.id, c]));
   const found = await tx.select({
-    plan: onehrPlan, companyId: onehrReview.companyId, employeeNo: onehrEmployment.employeeCode,
+    plan: onehrPlan, companyId: onehrReview.companyId, employeeNo: sql<string>`coalesce(${onehrEmployment.employeeCode},'')`,
     name: onehrLabel.labelOrPerson(person.fullName, onehrEmployment.id), grade: jobGrade.code,
     jobTitle: sql<string>`coalesce((select p.title from app.onehr_assignment a join position p on p.id=a.position_id and p.tenant_id=a.tenant_id where a.employment_id=${onehrPlan.employmentId} and a.tenant_id=${onehrPlan.tenantId} and a.superseded_at is null and a.valid_from<=${today}::date and (a.valid_to is null or a.valid_to>${today}::date) order by a.valid_from desc,a.id limit 1),'')`,
     department: sql<string>`coalesce((select d.name from app.onehr_assignment a join department d on d.id=a.department_id and d.tenant_id=a.tenant_id where a.employment_id=${onehrPlan.employmentId} and a.tenant_id=${onehrPlan.tenantId} and a.superseded_at is null and a.valid_from<=${today}::date and (a.valid_to is null or a.valid_to>${today}::date) order by a.valid_from desc,a.id limit 1),'')`,
