@@ -1,14 +1,26 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { Card, PageHeader } from '@/components/ui';
 import { ROUTE_LABEL } from '@/packs/performance/onehr/gradeh-people-model';
-import { gradehFinalAction, gradehReopenAction, openGradehAction } from '../actions';
+import { gradehFinalAction, gradehReopenAction, offlineResultAction, openGradehAction } from '../actions';
 import { FinalBand } from './final-band';
+import { OfflineResult } from './offline-result';
 import { ReopenGradeh } from './reopen';
 
 /** One person on the Grade H list. Where the appraisal stands is not shown until it can be worked out. */
 export default async function GradehPersonPage({ params }: { params: Promise<{ employmentId: string }> }) {
   await requireOnehrAdminAccess();
-  const { cycle, row } = await openGradehAction((await params).employmentId);
+  const { employmentId } = await params;
+  // Someone rated on paper is off the list, so their page holds that result alone.
+  const offline = await offlineResultAction(employmentId);
+  if (offline) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <PageHeader title={offline.name} description={[offline.eid, offline.cycleName].filter(Boolean).join(' · ')} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
+        <OfflineResult form={offline} />
+      </div>
+    );
+  }
+  const { cycle, row } = await openGradehAction(employmentId);
   const reopen = await gradehReopenAction(row.employmentId), final = await gradehFinalAction(row.employmentId);
   const facts: [string, string | null][] = [
     ['Employee ID', row.employeeNo],

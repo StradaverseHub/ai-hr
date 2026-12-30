@@ -61570,6 +61570,25 @@
     "reopenPass": "{count, plural, one {Reopen and give pass} other {Reopen and give passes}}",
     "confirm": "{clears} Reason: {reason}"
   },
+  "gradehOffline": {
+    "title": "Offline result",
+    "list": "Offline results",
+    "eid": "Employee ID",
+    "name": "Name",
+    "result": "Result",
+    "perf": "Performance",
+    "pot": "Potential",
+    "ratedBy": "Rated by",
+    "ratedOn": "Rated on",
+    "remark": "Remark",
+    "notSet": "Not set",
+    "replaced": "{result}, replaced on {on}",
+    "change": "{field} from {from} to {to}",
+    "why": "Why it changes",
+    "button": "Change",
+    "ask": "Change {name}’s offline result?",
+    "confirm": "Changes: {changes}. Remark: {reason}. The old result stays in the record, marked replaced."
+  },
   "gradehRelease": {
     "title": "Grade H Appraisal · ready to release?",
     "intro": "Release goes unit by unit, once that unit is signed off and every person in it has a final band. Staff then see their final result on their page. Nothing in a released unit changes after that.",

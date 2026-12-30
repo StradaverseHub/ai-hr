@@ -11,6 +11,7 @@ import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
 import { changeGradehFinal, gradehFinalForm, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
+import { changeOfflineResult, offlineResultForm, offlineResults } from '@/packs/performance/onehr/offline-result-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
 const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all', ...(SearchField | 'all')[]];
@@ -99,6 +100,31 @@ export async function changeGradehFinalAction(_before: GradehActionState, form: 
   try {
     const done = await changeGradehFinal(s, {
       cycleId: text('cycleId'), employmentId: text('employmentId'), perf: text('perf'), pot: text('pot'), remark: text('remark'), seen: text('seen'),
+    });
+    revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+/** The current offline results; null for anyone but the super admin. */
+export async function offlineResultsAction() {
+  return offlineResults(await requireOnehrAdminAccess());
+}
+
+/** One person's offline result; null for anyone but the super admin, or when there is none. */
+export async function offlineResultAction(employmentId: string) {
+  return offlineResultForm(await requireOnehrAdminAccess(), employmentId);
+}
+
+export async function changeOfflineResultAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  try {
+    const done = await changeOfflineResult(s, {
+      cycleId: text('cycleId'), employmentId: text('employmentId'), seen: text('seen'), perf: text('perf'), pot: text('pot'),
+      rater: text('rater'), on: text('on'), remark: text('remark'), reason: text('reason'),
     });
     revalidatePath('/performance/gradeh', 'layout');
     return { message: done.message };

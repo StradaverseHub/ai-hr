@@ -1,8 +1,9 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
-import { listGradehAction } from './actions';
+import { listGradehAction, offlineResultsAction } from './actions';
 import { AddGradehPerson } from './add-person';
 
 type Query = { q?: string; in?: string; route?: string; company?: string };
@@ -12,7 +13,7 @@ const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appra
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireOnehrAdminAccess();
   const q = await searchParams;
-  const v = await listGradehAction(q);
+  const v = await listGradehAction(q), offline = await offlineResultsAction(), t = await getTranslations('gradehOffline');
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Grade H people" description={v.cycle ? v.cycle.name : 'No year-end cycle is running.'} />
@@ -65,6 +66,29 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
                   </tr>
                 ))}
                 {!v.rows.length && <tr><td colSpan={COLUMNS.length} className="px-3 py-4 text-muted-foreground">Nobody to show.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {!!offline?.length && (
+        <Card className="space-y-4 p-5">
+          <h2 className="text-base font-semibold">{t('list')}</h2>
+          <div className={tableWrapCls}>
+            <table className="w-full text-sm">
+              <thead className={theadCls}>
+                <tr>{[t('eid'), t('name'), t('result'), t('ratedBy'), t('ratedOn')].map((c) => <th key={c} className={thCls}>{c}</th>)}</tr>
+              </thead>
+              <tbody className={tbodyCls}>
+                {offline.map((r) => (
+                  <tr key={r.employmentId}>
+                    <td className="px-3 py-2">{r.eid}</td>
+                    <td className="px-3 py-2"><Link href={`/performance/gradeh/${r.employmentId}`} className="text-primary">{r.name}</Link></td>
+                    <td className="px-3 py-2">{r.result}</td>
+                    <td className="px-3 py-2">{r.ratedBy ?? t('notSet')}</td>
+                    <td className="px-3 py-2">{r.ratedOn ?? t('notSet')}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
