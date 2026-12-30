@@ -117,6 +117,17 @@ async function drafts(tx: Tx, cycleId: string, rows: ReadonlyArray<{ employmentI
 // does not open it yet.
 const ready = (d: Draft) => d.route !== 'A' || d.record.staffSubmittedAt !== null;
 
+/** Whether they appraise anyone in Grade H now: for a way in elsewhere, never an error. */
+export async function gradehTeamOpen(ctx: SessionContext): Promise<boolean> {
+  if (process.env.ONEHR_GRADEH !== '1') return false;
+  try {
+    return (await gradehTeam(ctx)).people.length > 0;
+  } catch (error) {
+    if (error instanceof Error && error.message === NOT_FOUND) return false;
+    throw error;
+  }
+}
+
 export async function gradehTeam(ctx: SessionContext) {
   return withPerformanceTenant(ctx, async (tx) => {
     const { a, me, cycle, settings } = await open(tx, ctx);

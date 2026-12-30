@@ -34,6 +34,12 @@ export async function loadBar(tx: Tx, all = false): Promise<{ notices: StoredNot
   return { notices, announcements };
 }
 
+/** The next planned work not yet over, within seven days: what Ask OneHR may say to anyone signed in. */
+export async function nextWork(tx: Tx): Promise<{ kind: NoticeKind; startsAt: Date; endsAt: Date; closes: boolean } | null> {
+  const [r] = (await tx.execute(sql`select * from app.onehr_bar_next()`)) as unknown as { work_kind: NoticeKind; starts_at: string; ends_at: string; closes: boolean }[];
+  return r ? { kind: r.work_kind, startsAt: new Date(r.starts_at), endsAt: new Date(r.ends_at), closes: r.closes } : null;
+}
+
 export type BarWrite =
   | { bar: 'work'; notice: Omit<ClosureNotice, 'id' | 'cancelledAt'> }
   | { bar: 'announce'; announcement: Omit<Announcement, 'id' | 'endedAt'> };

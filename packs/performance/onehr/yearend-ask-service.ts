@@ -12,20 +12,34 @@ import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { isModuleEnabled } from '../../../core/entitlements';
 import { loadAccess } from './access-store';
+import { gradehTeamOpen } from './gradeh-appraisal-service';
+import { gradehSelfOpen } from './gradeh-self-service';
+import { NOTICE_KINDS, dayLead, mytTime, noticeIn } from './notice-bar';
+import { nextWork } from './notice-bar-store';
 import { getPerformanceHome } from './performance-home-service';
 import type { PerformanceHomeView } from './performance-home-model';
 import { yearendAskContext } from './yearend-ask-context';
 import type { YearendAskContext } from './yearend-ask-model';
 
 /** A part switched off for the person's user role has no way in: the access rule is asked before any card is built. */
-async function contextOf(ctx: SessionContext, view: PerformanceHomeView) {
-  const access = await withPerformanceTenant(ctx, (tx) => loadAccess(tx, ctx));
-  return yearendAskContext(view, (key) => access.module(key), isModuleEnabled(ctx, 'support_tickets'));
+async function contextOf(ctx: SessionContext, view: PerformanceHomeView, now: Date) {
+  const { access, work } = await withPerformanceTenant(ctx, async (tx) => ({ access: await loadAccess(tx, ctx), work: await nextWork(tx) }));
+  const when = work && dayLead(work.startsAt, now);
+  return yearendAskContext(view, (key) => access.module(key), isModuleEnabled(ctx, 'support_tickets'), {
+    notice: work && when ? {
+      when, soon: !when.includes(' '), what: NOTICE_KINDS[work.kind].what, from: mytTime(work.startsAt), to: mytTime(work.endsAt),
+      about: noticeIn(work.endsAt.getTime() - work.startsAt.getTime()), closes: work.closes,
+    } : null,
+    gradeh: {
+      own: await gradehSelfOpen(ctx) ? '/me/performance/gradeh' : null,
+      team: await gradehTeamOpen(ctx) ? '/performance/team/gradeh' : null,
+    },
+  });
 }
 
 /** The viewer's own, read now. */
 export async function getYearendAskContext(ctx: SessionContext, scopeIds: string[] | undefined, now = new Date()): Promise<YearendAskContext> {
-  return contextOf(ctx, await getPerformanceHome(ctx, scopeIds, now));
+  return contextOf(ctx, await getPerformanceHome(ctx, scopeIds, now), now);
 }
 
 const DICTIONARIES = { en, ms, zh, vi, ta, th };
@@ -38,7 +52,7 @@ export async function getYearendAskOpening(ctx: SessionContext, scopeIds: string
   const format = createFormatter({ locale: known, timeZone: 'UTC' });
   const t = askWords(known);
   const view = await getPerformanceHome(ctx, scopeIds, now);
-  const context = await contextOf(ctx, view);
+  const context = await contextOf(ctx, view, now);
   const hi = view.firstName ? agent('hi', { name: view.firstName.replace(/\.+$/, '') }) : agent('hiPlain');
   const note = context.mode !== 'running' || !context.cycle ? t('noCycle')
     : ownStepNote(view, agent, (iso) => format.dateTime(new Date(iso), { day: 'numeric', month: 'short', timeZone: 'UTC' }))

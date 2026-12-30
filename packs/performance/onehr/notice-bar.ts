@@ -100,7 +100,7 @@ export function noticeIn(ms: number): string {
   return m ? `${h} hr ${m} min` : `${h} hr`;
 }
 
-function dayLead(at: Date, now: Date): string {
+export function dayLead(at: Date, now: Date): string {
   if (mytDate(at) === mytDate(now)) return myt(at).getUTCHours() >= 18 ? "Tonight" : "Today";
   if (mytDate(at) === mytDate(new Date(now.getTime() + DAY))) return "Tomorrow";
   const d = myt(at);

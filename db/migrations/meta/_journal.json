@@ -10510,6 +10510,13 @@
       "breakpoints": true
     },
     {
+      "idx": 22305,
+      "version": "7",
+      "when": 1795495019005,
+      "tag": "19005_onehr_bar_next",
+      "breakpoints": true
+    },
+    {
       "idx": 22800,
       "version": "7",
       "when": 1795495019500,

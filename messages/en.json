@@ -35294,7 +35294,11 @@
         "plan": "My Career Plan",
         "due": "Due {date}",
         "toGo": "{count} to go",
-        "waitingOnYou": "{count, plural, one {# person} other {# people}} waiting on you"
+        "waitingOnYou": "{count, plural, one {# person} other {# people}} waiting on you",
+        "myAppraisal": "My Appraisal",
+        "myAppraisalSub": "Your Grade H appraisal",
+        "gradeh": "Grade H Appraisal",
+        "gradehSub": "Your Grade H staff to appraise"
       },
       "what": {
         "targets": "KPI targets",
@@ -35372,7 +35376,13 @@
         "ledNone": "There's nothing you led to show yet: it appears once a cycle you led closes.",
         "cannotTell": "I can’t tell from your record or the guide. Group People can help with this question.",
         "matches": "Here is what matches in your workspace, record and Performance guide.",
-        "unclear": "I can help with your own tasks, your dates and where things are. Choose a suggested question or ask about your own review."
+        "unclear": "I can help with your own tasks, your dates and where things are. Choose a suggested question or ask about your own review.",
+        "noticeNone": "No upgrade or maintenance is planned right now. If one is, you'll see a notice at the top of OneHR at least an hour before, and get an email if you still have something to do.",
+        "noticeOn": "on {day}",
+        "noticeCloses": "Yes. OneHR closes {when} for {what}, {from} – {to}. About {about}. Save your work before {from}. Anything saved is kept.",
+        "noticeOpen": "There's {what} {when}, {from} – {to}. OneHR stays open. Some pages may be slow while it runs.",
+        "gradehOwn": "Your Grade H appraisal is on My Appraisal, a page of its own. You choose English or Bahasa Melayu there, and it shows what to do next.",
+        "gradehTeam": "Your Grade H staff are in Grade H Appraisal, under Your team. It shows who is ready for you."
       },
       "suggest": {
         "targets": "Show my KPI targets",

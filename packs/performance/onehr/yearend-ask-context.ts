@@ -30,7 +30,8 @@ export function workItemAllowed(item: Pick<PerformanceWorkspaceItem, 'kind' | 'v
 const ledOpen = (led: NonNullable<PerformanceHomeView['led']>) => 'performance' in led && [led.performance, led.potential, led.talent].some((tally) => tally.released > 0);
 
 /** Pure, so it can be run on an invented dashboard. `module` is the access rule's own answer. */
-export function yearendAskContext(view: PerformanceHomeView, module: Access['module'], helpReport: boolean): YearendAskContext {
+export function yearendAskContext(view: PerformanceHomeView, module: Access['module'], helpReport: boolean,
+  more: Pick<YearendAskContext, 'notice' | 'gradeh'> = { notice: null, gradeh: { own: null, team: null } }): YearendAskContext {
   const allowed = (part: Parameters<Access['module']>[0] | undefined) => !part || module(part);
   const stepAllowed = (key: HomeStepKey) => key === 'feedback360' ? module('tm_rated') || module('tm_rate') : allowed(STEP_PART[key]);
 
@@ -87,5 +88,6 @@ export function yearendAskContext(view: PerformanceHomeView, module: Access['mod
     led: view.led ? { open: ledOpen(view.led), href: `/performance/led?${new URLSearchParams({ cycle: view.led.cycleId })}` } : null,
     notIn: view.slot?.kind === 'notIn',
     helpReport,
+    ...more,
   };
 }
