@@ -1,11 +1,11 @@
 // The Lock status file: every calibration scope of a cycle in four sheets, locks and inputs only, never a band
 // (live: _calib_progress_sheets). A scope is listed when the reader holds calibration.read over someone in it, and only
-// those people are counted. The Calibrator sheet has its headings only: unit calibration groups are not in this build.
+// those people are counted. The Calibrator sheet holds a unit's calibration groups, each under its own calibrator.
 // A HOD row counts the line manager's KPI moderation and competency review once that part has opened. A HOD's review
 // also counts as in where a higher tier's lock has closed it.
 import { and, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '@/db/client';
-import { company, employment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, reviewCycle } from '@/db/schema';
+import { company, employment, leaderSeat, onehrBuGroup, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, reviewCycle } from '@/db/schema';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { loadAccess } from './access-store';
 import { businessGroupOf } from './business-group';
@@ -77,6 +77,9 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
   const companies = new Map((await tx.select({ id: company.id, parentId: company.parentCompanyId, name: company.legalName }).from(company)).map((c) => [c.id, c]));
   const people = [...scopes.values()].flatMap((s) => s.entries.map((e) => e.employmentId));
   const placed = new Map(people.length ? (await tx.select({ id: employment.id, companyId: employment.companyId, department: sql<string>`coalesce((select d.name from app.onehr_assignment a join department d on d.id=a.department_id and d.tenant_id=a.tenant_id where a.employment_id=employment.id and a.tenant_id=employment.tenant_id and a.superseded_at is null and a.valid_from<=${today}::date and (a.valid_to is null or a.valid_to>${today}::date) order by a.valid_from desc,a.id limit 1),'')` }).from(employment).where(inArray(employment.id, people))).map((p) => [p.id, p]) : []);
+  const groupIds = [...new Set([...scopes.values()].flatMap((s) => s.session.buGroupId ?? []))];
+  const unitGroups = new Map(groupIds.length ? (await tx.select({ id: onehrBuGroup.id, name: onehrBuGroup.name, calibrator: onehrBuGroup.calibratorEmploymentId })
+    .from(onehrBuGroup).where(inArray(onehrBuGroup.id, groupIds))).map((g) => [g.id, g]) : []);
   const seats = await tx.select({ type: leaderSeat.seatType, companyId: leaderSeat.companyId, holder: leaderSeat.holderEmploymentId }).from(leaderSeat)
     .where(and(isNull(leaderSeat.endedAt), or(isNull(leaderSeat.validTo), gte(leaderSeat.validTo, today))));
 
@@ -109,13 +112,15 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
     return unreviewed ? 'none' : r.competency === 'reviewed' ? 'done' : 'waiting';
   };
 
-  const rows: Record<'hod' | 'bu' | 'bg', string[][]> = { hod: [], bu: [], bg: [] };
+  const rows: Record<'hod' | 'calibrator' | 'bu' | 'bg', string[][]> = { hod: [], calibrator: [], bu: [], bg: [] };
   for (const { session: s, entries } of scopes.values()) {
     const tier = s.tier as 'hod' | 'bu' | 'bg';
     const unitId = s.companyId ?? placed.get(entries[0]!.employmentId)?.companyId ?? '';
     const unit = companies.get(unitId)?.name ?? '';
     const group = unitId ? companies.get(businessGroupOf(companies, unitId))?.name ?? '' : '';
-    const holders = tier === 'hod' ? (s.anchorEmploymentId ? [s.anchorEmploymentId] : [])
+    const unitGroup = s.buGroupId ? unitGroups.get(s.buGroupId) : undefined;
+    const holders = s.buGroupId ? (unitGroup ? [unitGroup.calibrator] : [])
+      : tier === 'hod' ? (s.anchorEmploymentId ? [s.anchorEmploymentId] : [])
       : seats.filter((x) => x.type === `${tier}_ceo` && x.companyId === s.companyId).map((x) => x.holder);
     const who = holders.map((id) => access.link.person(id));
     const names = who.map((p) => p?.name ?? '').filter(Boolean).join(', ');
@@ -136,7 +141,9 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
     } else if (tier === 'bu') {
       const hods = [...new Set(entries.flatMap((e) => hodOf.get(e.reviewId) ?? []))];
       const inputs = entries.filter((e) => { const id = hodOf.get(e.reviewId); return !id || hodIn(id); }).length;
-      rows.bu.push([group, unit, names, codes, String(n), `${hods.filter(hodIn).length} of ${hods.length}`,
+      if (s.buGroupId) rows.calibrator.push([group, unit, unitGroup?.name ?? s.name, names, codes, String(n),
+        String(inputs), String(n - inputs), axis(pm, at.performance), axis(pot, at.potential), closes]);
+      else rows.bu.push([group, unit, names, codes, String(n), `${hods.filter(hodIn).length} of ${hods.length}`,
         String(inputs), String(n - inputs), axis(pm, at.performance), axis(pot, at.potential), closes]);
     } else {
       const under = entries.flatMap((e) => bu.has(e.reviewId) ? [bu.get(e.reviewId)!] : []);
@@ -148,7 +155,7 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
   const sorted = (list: string[][]) => list.sort((a, b) => a.slice(0, 3).join('\u0000').localeCompare(b.slice(0, 3).join('\u0000')));
   return [
     { name: 'HOD', head: HEADS.hod, rows: sorted(rows.hod) },
-    { name: 'Calibrator', head: HEADS.calibrator, rows: [] },
+    { name: 'Calibrator', head: HEADS.calibrator, rows: sorted(rows.calibrator) },
     { name: 'BU CEO', head: HEADS.bu, rows: sorted(rows.bu) },
     { name: 'BG CEO', head: HEADS.bg, rows: sorted(rows.bg) },
   ];
