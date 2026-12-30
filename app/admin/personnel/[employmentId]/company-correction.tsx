@@ -23,12 +23,15 @@ import { personnelControl, personnelWorkflowCarry } from '@/lib/personnel-form-c
 import { movementPageHref, type MovementPageContext } from '@/lib/personnel-movement-navigation';
 import { firstDirtyGuard } from '@/lib/unsaved-changes';
 import { saveMovementPageAction } from './actions';
+import { PerformanceMoves } from '../performance-moves';
+import type { PerformanceMovesView } from '@/packs/performance/onehr/profile-change-preview-service';
 
 export type CompanyCorrectionStep =
   | { step: 'choose'; companyId: string; companies: ChoiceSelectOption[] }
   | {
       step: 'move'; company: { id: string; name: string }; businessGroup: BusinessGroupState;
       departments: ChoiceSelectOption[]; businessUnits: ChoiceSelectOption[]; positions: ChoiceSelectOption[]; locations: ChoiceSelectOption[];
+      performance: PerformanceMovesView;
     };
 type Props = { employmentId: string; context: MovementPageContext };
 
@@ -103,6 +106,7 @@ function MoveCompany({ employmentId, context, state }: Props & { state: Extract<
             value={choice.locationId} onChange={choose('locationId')} blank={t('locationNone')} options={state.locations} />
         </PersonnelField>
       </div>
+      <PerformanceMoves view={state.performance} />
       <div className="flex flex-wrap items-center gap-3">
         <button className={btnPrimary} disabled={saving}>{t('employmentInfo.companyChangeSave')}</button>
         <Link href={movementPageHref(employmentId, 'correct-hire', undefined, context)} scroll={false} data-unsaved-guard="ignore" className="text-sm text-primary underline">

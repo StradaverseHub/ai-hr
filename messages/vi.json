@@ -3113,7 +3113,8 @@
           "movement_replace_blocked_companies": "Bị loại ra: bạn phải có quyền quản lý mọi [[legalEntity.oneLower]] trong lịch sử của nhân viên này, trước và sau khi nhập.",
           "movement_replace_blocked_settings": "Bị loại ra: không thể giữ chính sách lương hoặc phân bổ chi phí của nhân viên này: %detail%",
           "movement_rate_required": "Hình thức trả lương theo ngày hoặc theo giờ cần đơn giá lớn hơn 0. Hãy điền Đơn giá (mỗi ngày) / (mỗi giờ).",
-          "movement_hire_date_mismatch": "Trên dòng Tuyển dụng, Ngày hiệu lực phải là Ngày gia nhập hoặc Ngày gia nhập tập đoàn (Tuyển dụng lần đầu) sau khi sửa."
+          "movement_hire_date_mismatch": "Trên dòng Tuyển dụng, Ngày hiệu lực phải là Ngày gia nhập hoặc Ngày gia nhập tập đoàn (Tuyển dụng lần đầu) sau khi sửa.",
+          "performance_change_refused": "Performance không cho phép thay đổi này: %detail%"
         },
         "v2": {
           "type": "Loại Biến động",
@@ -34536,7 +34537,8 @@
         "lm-reports": "Cấp dưới trực tiếp của {subject}",
         "hod-people": "Những người {subject} phụ trách",
         "ready-no-lm": "Không có quản lý trực tiếp",
-        "home-cell": "{subject}"
+        "home-cell": "{subject}",
+        "profile-refused": "Thay đổi chưa cập nhật"
       },
       "titleNarrowed": "{title} trong tập đoàn hoặc đơn vị của bạn",
       "sub": {
@@ -34544,14 +34546,16 @@
         "lm-reports": "Quản lý trực tiếp của họ trong hồ sơ là {subject}.",
         "hod-people": "Trưởng bộ phận của họ trong hồ sơ là {subject}, ở bất kỳ khối kinh doanh nào.",
         "ready-no-lm": "Đang tham gia nhưng không có quản lý trực tiếp còn làm việc.",
-        "home-cell": "Chưa xong xếp trước."
+        "home-cell": "Chưa xong xếp trước.",
+        "profile-refused": "Đã đổi trong Nhân sự nhưng chưa có trong Hiệu suất, kèm lý do."
       },
       "empty": {
         "bu-people": "Hiện không có ai ở {subject}.",
         "lm-reports": "Không ai báo cáo cho {subject}.",
         "hod-people": "{subject} không phụ trách ai.",
         "ready-no-lm": "Mọi người đều có quản lý trực tiếp.",
-        "home-cell": "Không có ai được tính ở đây."
+        "home-cell": "Không có ai được tính ở đây.",
+        "profile-refused": "Hiệu suất đã có mọi thay đổi."
       },
       "buCeo": "CEO đơn vị: {names}",
       "vacant": "CEO đơn vị: Trống",
@@ -34614,7 +34618,8 @@
         "grade": "Cấp bậc",
         "unit": "Đơn vị",
         "dept": "Phòng ban"
-      }
+      },
+      "profileRefused": "Thay đổi chưa cập nhật"
     },
     "personPage": {
       "people": "People",
@@ -60309,5 +60314,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "Những thay đổi trong Hiệu suất",
+    "missing": "Không có gì thay đổi: {units} chưa khớp với một đơn vị duy nhất.",
+    "refused": "Thay đổi này sẽ bị từ chối:",
+    "more": "Còn {count} người khác cũng thay đổi và không được liệt kê ở đây.",
+    "failed": "Không thể lập danh sách này. Bạn vẫn có thể lưu thay đổi."
   }
 }

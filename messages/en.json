@@ -3113,7 +3113,8 @@
           "movement_replace_blocked_companies": "Left out: you must be able to maintain every [[legalEntity.oneLower]] in this employee’s history, before and after the import.",
           "movement_replace_blocked_settings": "Left out: this employee’s payroll policy or cost sharing could not be kept: %detail%",
           "movement_rate_required": "A daily or hourly pay mode needs a rate greater than zero. Fill Rate (per day) / (per hours).",
-          "movement_hire_date_mismatch": "On a Hired row the Effective Date must be the Join Date or the Group Join Date (First Hired) after the correction."
+          "movement_hire_date_mismatch": "On a Hired row the Effective Date must be the Join Date or the Group Join Date (First Hired) after the correction.",
+          "performance_change_refused": "Performance does not allow this change: %detail%"
         },
         "v2": {
           "type": "Movement type",
@@ -34536,7 +34537,8 @@
         "lm-reports": "Direct reports of {subject}",
         "hod-people": "People {subject} heads",
         "ready-no-lm": "No line manager",
-        "home-cell": "{subject}"
+        "home-cell": "{subject}",
+        "profile-refused": "Changes not followed"
       },
       "titleNarrowed": "{title} in your group or units",
       "sub": {
@@ -34544,14 +34546,16 @@
         "lm-reports": "Their line manager on file is {subject}.",
         "hod-people": "{subject} is their HOD on file, in any business group.",
         "ready-no-lm": "Taking part, with no line manager who is still here.",
-        "home-cell": "Not done first."
+        "home-cell": "Not done first.",
+        "profile-refused": "Changed in Personnel, not yet in Performance, and why."
       },
       "empty": {
         "bu-people": "Nobody is in {subject} right now.",
         "lm-reports": "Nobody reports to {subject}.",
         "hod-people": "{subject} heads nobody.",
         "ready-no-lm": "Everyone has a line manager.",
-        "home-cell": "Nobody is counted here."
+        "home-cell": "Nobody is counted here.",
+        "profile-refused": "Performance has every change."
       },
       "buCeo": "BU CEO: {names}",
       "vacant": "BU CEO: Vacant",
@@ -34614,7 +34618,8 @@
         "grade": "Job grade",
         "unit": "Unit",
         "dept": "Department"
-      }
+      },
+      "profileRefused": "Changes not followed"
     },
     "personPage": {
       "people": "People",
@@ -60309,5 +60314,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "What moves in Performance",
+    "missing": "Nothing moves: {units} is not matched to one unit.",
+    "refused": "This change will be refused:",
+    "more": "{count} more people also change. They are not listed here.",
+    "failed": "This list could not be worked out. The change can still be saved."
   }
 }

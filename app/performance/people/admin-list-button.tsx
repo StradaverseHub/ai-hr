@@ -33,7 +33,7 @@ export function AdminListButton({ listKey, args = {}, label, className, children
       intro={intro} status={status} total={ok?.total} fields={fields}
       rows={(ok?.rows ?? []).map((r) => ({
         id: r.id, name: r.name, code: r.code, unit: r.unit, dept: r.dept, title: r.title, grade: r.grade, email: r.email,
-        note: r.note ? r.note.kind === 'seats' ? t('note.seats', { done: r.note.done, total: r.note.total }) : t(`note.${r.note.kind}`) : null,
+        note: r.note ? r.note.kind === 'words' ? r.note.text : r.note.kind === 'seats' ? t('note.seats', { done: r.note.done, total: r.note.total }) : t(`note.${r.note.kind}`) : null,
       }))}
       searchLabel={ts('searchList')} emptyText={ok ? t(`empty.${ok.key}`, { subject: ok.subject }) : ''}
       noMatchText={ts('noMatch')} onClose={() => setResult(null)} />}

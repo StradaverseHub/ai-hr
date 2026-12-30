@@ -3113,7 +3113,8 @@
           "movement_replace_blocked_companies": "Dikecualikan: anda mesti boleh menyelenggara setiap [[legalEntity.oneLower]] dalam sejarah pekerja ini, sebelum dan selepas import.",
           "movement_replace_blocked_settings": "Dikecualikan: polisi gaji atau perkongsian kos pekerja ini tidak dapat dikekalkan: %detail%",
           "movement_rate_required": "Mod bayaran harian atau sejam memerlukan kadar lebih daripada sifar. Isi Kadar (sehari) / (sejam).",
-          "movement_hire_date_mismatch": "Pada baris Diambil bekerja, Tarikh Berkuat Kuasa mesti Tarikh Sertai atau Tarikh Sertai Kumpulan (Pengambilan Pertama) selepas pembetulan."
+          "movement_hire_date_mismatch": "Pada baris Diambil bekerja, Tarikh Berkuat Kuasa mesti Tarikh Sertai atau Tarikh Sertai Kumpulan (Pengambilan Pertama) selepas pembetulan.",
+          "performance_change_refused": "Performance tidak membenarkan perubahan ini: %detail%"
         },
         "v2": {
           "type": "Jenis Pergerakan",
@@ -34536,7 +34537,8 @@
         "lm-reports": "Bawahan terus {subject}",
         "hod-people": "Orang di bawah ketua {subject}",
         "ready-no-lm": "Tiada pengurus barisan",
-        "home-cell": "{subject}"
+        "home-cell": "{subject}",
+        "profile-refused": "Perubahan belum diikuti"
       },
       "titleNarrowed": "{title} dalam kumpulan atau unit anda",
       "sub": {
@@ -34544,14 +34546,16 @@
         "lm-reports": "Pengurus barisan mereka dalam rekod ialah {subject}.",
         "hod-people": "{subject} ialah ketua jabatan mereka dalam rekod, dalam mana-mana kumpulan perniagaan.",
         "ready-no-lm": "Mengambil bahagian, tanpa pengurus barisan yang masih ada.",
-        "home-cell": "Yang belum siap dahulu."
+        "home-cell": "Yang belum siap dahulu.",
+        "profile-refused": "Diubah dalam Personnel, belum dalam Prestasi, dan sebabnya."
       },
       "empty": {
         "bu-people": "Tiada sesiapa dalam {subject} sekarang.",
         "lm-reports": "Tiada sesiapa melapor kepada {subject}.",
         "hod-people": "{subject} tidak mengetuai sesiapa.",
         "ready-no-lm": "Semua orang ada pengurus barisan.",
-        "home-cell": "Tiada sesiapa dikira di sini."
+        "home-cell": "Tiada sesiapa dikira di sini.",
+        "profile-refused": "Prestasi mempunyai semua perubahan."
       },
       "buCeo": "CEO unit: {names}",
       "vacant": "CEO unit: Kosong",
@@ -34614,7 +34618,8 @@
         "grade": "Gred jawatan",
         "unit": "Unit",
         "dept": "Jabatan"
-      }
+      },
+      "profileRefused": "Perubahan belum diikuti"
     },
     "personPage": {
       "people": "People",
@@ -60309,5 +60314,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "Apa yang berubah dalam Prestasi",
+    "missing": "Tiada perubahan: {units} tidak dipadankan dengan satu unit.",
+    "refused": "Perubahan ini akan ditolak:",
+    "more": "{count} orang lagi turut berubah. Mereka tidak disenaraikan di sini.",
+    "failed": "Senarai ini tidak dapat disediakan. Perubahan masih boleh disimpan."
   }
 }

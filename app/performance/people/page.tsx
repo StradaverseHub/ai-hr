@@ -42,6 +42,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             {select('show', 'shows', peopleShows, 'active')}
             {select('who', 'whos', peopleWho, 'all')}
           </div>
+          {isSuperSession(session) && <AdminListButton listKey="profile-refused" label={t('profileRefused')} className={btnGhost}>{t('profileRefused')}</AdminListButton>}
           {isSuperSession(session) && <AdminListButton listKey="ready-no-lm" args={{ cycleId }} label={t('noLineManager')} className={btnGhost}>{t('noLineManager')}</AdminListButton>}
           <button type="submit" className={btnPrimary}>{t('apply')}</button>
         </div>

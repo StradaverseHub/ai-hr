@@ -20,6 +20,7 @@ import {businessGroupState,type BusinessGroupState} from '@/lib/business-group-s
 import {assignmentInForce,assignmentSince} from '@/lib/organisation-assignment-layout';
 import {OrganisationAssignment} from './organisation-assignment';
 import {CompanyCorrection,type CompanyCorrectionStep} from './company-correction';
+import {companyMovePreview} from '@/packs/performance/onehr/profile-change-preview-service';
 import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
@@ -732,12 +733,13 @@ export default async function EmployeePage({
     : !correctionCompany
       ? { step: 'choose', companyId: emp.companyId, companies: (hireHeaderOptions?.managed ?? []).map((company) => ({ value: company.id, label: company.name })) }
       : await (async (): Promise<CompanyCorrectionStep> => {
-          const [[deps, poss, bus, locs], group] = await Promise.all([
+          const [[deps, poss, bus, locs], group, performance] = await Promise.all([
             readOrganisationOptions(s, correctionCompany.id),
             businessGroupOf(correctionCompany.id, emp.hiredOn ?? today),
+            companyMovePreview(s, employmentId, correctionCompany.id),
           ]);
           return {
-            step: 'move', company: { id: correctionCompany.id, name: correctionCompany.name }, businessGroup: group,
+            step: 'move', company: { id: correctionCompany.id, name: correctionCompany.name }, businessGroup: group, performance,
             departments: organisationChoiceLabels(deps).map((d) => ({ value: d.id, label: d.displayLabel })),
             positions: organisationChoiceLabels(poss).map((pos) => ({ value: pos.id, label: pos.displayLabel })),
             businessUnits: organisationChoiceLabels(bus).map((bu) => ({ value: bu.id, label: bu.displayLabel })),

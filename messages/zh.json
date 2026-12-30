@@ -3113,7 +3113,8 @@
           "movement_replace_blocked_companies": "未纳入：您必须能够维护该员工历史中（导入前后）的每一个[[legalEntity.oneLower]]。",
           "movement_replace_blocked_settings": "未纳入：无法保留该员工的薪资政策或成本分摊：%detail%",
           "movement_rate_required": "按日或按小时的支付方式需要大于零的费率。请填写费率（每日）/（每小时）。",
-          "movement_hire_date_mismatch": "在入职行中，生效日期必须是更正后的入职日期或集团入职日期（首次入职）。"
+          "movement_hire_date_mismatch": "在入职行中，生效日期必须是更正后的入职日期或集团入职日期（首次入职）。",
+          "performance_change_refused": "Performance 不允许此更改：%detail%"
         },
         "v2": {
           "type": "人事异动类型",
@@ -34536,7 +34537,8 @@
         "lm-reports": "{subject} 的直属下属",
         "hod-people": "{subject} 主管的人员",
         "ready-no-lm": "没有直属经理",
-        "home-cell": "{subject}"
+        "home-cell": "{subject}",
+        "profile-refused": "未同步的变更"
       },
       "titleNarrowed": "{title}（限您的集团或单位）",
       "sub": {
@@ -34544,14 +34546,16 @@
         "lm-reports": "其档案中的直属经理是 {subject}。",
         "hod-people": "其档案中的部门主管是 {subject}，不限业务集团。",
         "ready-no-lm": "参与人员中没有在职直属经理的人。",
-        "home-cell": "未完成的排在前面。"
+        "home-cell": "未完成的排在前面。",
+        "profile-refused": "已在人事中更改，但尚未更新到绩效，以及原因。"
       },
       "empty": {
         "bu-people": "{subject} 目前没有人员。",
         "lm-reports": "没有人向 {subject} 汇报。",
         "hod-people": "{subject} 没有主管任何人。",
         "ready-no-lm": "所有人都有直属经理。",
-        "home-cell": "这里没有计入任何人。"
+        "home-cell": "这里没有计入任何人。",
+        "profile-refused": "绩效已同步所有变更。"
       },
       "buCeo": "单位 CEO：{names}",
       "vacant": "单位 CEO：空缺",
@@ -34614,7 +34618,8 @@
         "grade": "职级",
         "unit": "单位",
         "dept": "部门"
-      }
+      },
+      "profileRefused": "未同步的变更"
     },
     "personPage": {
       "people": "People",
@@ -60309,5 +60314,12 @@
       "goCalibration": "AI+ Calibration",
       "goTalentBox": "AI+ Talent Box"
     }
+  },
+  "performanceMoves": {
+    "title": "绩效中会变动的内容",
+    "missing": "不会变动：{units} 未对应到唯一的单位。",
+    "refused": "此更改将被拒绝：",
+    "more": "另有 {count} 人也会变动，此处未列出。",
+    "failed": "无法生成此列表。仍可保存更改。"
   }
 }
