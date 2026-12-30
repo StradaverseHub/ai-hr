@@ -3956,7 +3956,7 @@ export async function updateLeaveType(
     // against the closed trigger/action vocabulary AND against "at most one enabled action per trigger",
     // because two enabled actions for one trigger is a contradiction rather than a precedence question.
     overrideRules?: LeaveOverrideRule[] | null;
-    /** 54667f1a: the tick box "Offer Emergency Leave when the notice is too short" in Minimum Advance Notice. OWN tri-state
+    /** 54667f1a: the tick box "When the minimum advance notice is not met, submit as Emergency Leave" in Minimum Advance Notice. OWN tri-state
      *  (undefined ⇒ the rules stay as stored). It is one of the rules above, stored as it always was, with the
      *  organisation's active Emergency Leave type as its target; the rules of the other trigger are not touched. Refused on
      *  Emergency Leave itself and while there is no active Emergency Leave type (core/leave-override.ts). */

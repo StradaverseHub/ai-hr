@@ -246,7 +246,7 @@ const OPENING: LeaveResubmissionOpening = {
   originalId: '3f9a1c2b-1111-4111-8111-111111111111', reference: '3F9A1C2B', employmentId: 'own', types: TYPES, replacementCredits: null, was: { start: 'Was 28-Dec-2026', end: 'Was 29-Dec-2026' },
   reasons: ACTIVE, reason: 'Funeral', remark: '', document: null, notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
   values: { typeId: 'annual', durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-29', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '', survivingChildren: '',
-    preview: PREVIEW, summary: SUMMARY, emergencySplits: false },
+    preview: PREVIEW, summary: SUMMARY },
 };
 const FORMS = {
   'Apply for Leave': () => (

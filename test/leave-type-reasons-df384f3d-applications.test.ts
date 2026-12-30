@@ -11,7 +11,8 @@
  *   · Required with none ticked: any active reason (D3); an account with no reasons: the typed box, as before.
  *
  * Then: a caller that has no list (the mobile app, the assistant) as before (D6); an application already submitted is never
- * judged again; Emergency Leave, an application a rule converts and per-date approval keep the reason that was given.
+ * judged again; Emergency Leave and per-date approval keep the reason that was given; an application a rule converts is judged
+ * by Emergency Leave's setting (559b2b0e).
  *
  * All names are invented. Dates: one day each, from the Monday of test/helpers/leave-booking-frame.ts.
  */
@@ -21,7 +22,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { updateLeaveType } from '../core/admin';
 import { cancelOwnLeave, decideLeave, decideLeaveDate, editLeaveRequest, LeaveRemarkRequiredError, requestLeave } from '../core/leave';
-import { leaveOverrideConsentToken } from '../core/leave-override';
 import {
   LeaveReasonNotListedError, LeaveReasonRequiredError, LeaveReasonUnavailableError, renameLeaveReason, setLeaveReasonActive,
 } from '../core/leave-reason';
@@ -281,17 +281,27 @@ describe('the reason belongs to the leave type the employee chose', () => {
     expect(await parts()).toEqual([{ type, reason: 'Funeral', id: r.Funeral }, { type: unpaid, reason: 'Funeral', id: r.Funeral }]);
   });
 
-  it('an application that a rule files as Emergency Leave keeps it, and is not asked for one the form never showed', async () => {
+  it('559b2b0e: an application that a rule files as Emergency Leave answers to Emergency Leave\'s setting and its list', async () => {
     const emergency = await addType('EMERGENCY', 'Fictional Emergency Leave', { counting: 'calendar_days', balanceSourceTypeId: type });
     const notice = await addType('FICT_NOTICE', 'Fictional Notice Leave', { counting: 'calendar_days', minAdvanceDays: 60,
       overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true }] });
     await save(required('Wedding'), notice);
     await save(required('Funeral'), emergency);
-    const submit = (given: Given) => requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: notice, ...nextDay(), today: APPLY_ON, ...LISTED, ...given,
-      overrideConsent: [leaveOverrideConsentToken('advance_notice_not_met', 'convert_to_emergency')] });
-    const { leaveRequestId } = await submit({ leaveReasonId: r.Wedding });
-    expect((await owner.db.select({ type: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId)))[0]).toEqual({ type: emergency });
-    expect(await recorded(leaveRequestId)).toMatchObject({ reason: 'Wedding', leaveReasonId: r.Wedding });
+    const submit = async (given: Given, form: { listedReasonOnly?: true } = LISTED) => (await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: notice, ...nextDay(), today: APPLY_ON, ...form, ...given })).leaveRequestId;
+    const id = await submit({ leaveReasonId: r.Funeral });
+    expect((await owner.db.select({ type: schema.leaveRequest.leaveTypeId }).from(schema.leaveRequest).where(eq(schema.leaveRequest.id, id)))[0]).toEqual({ type: emergency });
+    expect(await recorded(id)).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
+    // The reason of the leave type that was chosen is not one of Emergency Leave's, and a remark stands in for none.
+    expect(await refusal(submit({ leaveReasonId: r.Wedding }))).toBeInstanceOf(LeaveReasonUnavailableError);
+    for (const given of [{}, { employeeRemark: 'My words' }]) expect(await refusal(submit(given))).toBeInstanceOf(LeaveReasonRequiredError);
+    // A caller without the list (the mobile app, the assistant) types one, as before.
+    expect(await recorded(await submit({ reason: 'Typed on the phone' }, {}))).toMatchObject({ reason: 'Typed on the phone', leaveReasonId: null });
+    // Optional for Emergency Leave: it may be left empty although the chosen leave type requires one, and only Emergency Leave's
+    // own reasons can be chosen.
+    await save(optional('Funeral'), emergency);
+    expect(await recorded(await submit({}))).toMatchObject({ reason: null, leaveReasonId: null });
+    expect(await refusal(submit({ leaveReasonId: r.Wedding }))).toBeInstanceOf(LeaveReasonUnavailableError);
+    expect(await recorded(await submit({ leaveReasonId: r.Funeral }))).toMatchObject({ reason: 'Funeral', leaveReasonId: r.Funeral });
   });
 
   it('approval date by date records it once, on the application, as before', async () => {

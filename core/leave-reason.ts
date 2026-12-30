@@ -274,12 +274,14 @@ const isOfferedBy = (leaveTypeId: string) => sql<boolean>`(
   or not exists(select 1 from public.leave_type_reason ticked join public.leave_reason still on still.id = ticked.leave_reason_id and still.active
     where ticked.leave_type_id = ${leaveTypeId}::uuid))`;
 
-/** What the decision needs of the leave type the employee chose. */
+/** What the decision needs of the leave type the application is submitted as. */
 export type LeaveReasonLeaveType = StoredLeaveReasonSetting & { id: string; name: string };
 
 /**
  * Decide the reason an application records, inside the submitting transaction (tenant row security applies), by the Reason
- * setting of the leave type the employee chose.
+ * setting of the leave type it is submitted as: the one the employee chose, or Emergency Leave when the notice is too short and
+ * HR's setting submits it as that (559b2b0e, core/leave.ts submittedLeaveTypeTx). For an Emergency Leave application that is
+ * divided, before it is divided.
  *  - `keep` (the edit form): the reason the application already records, text and id, however it has been renamed, switched
  *    off or unticked since. Only while the leave type stays the same; on another leave type the form asks again.
  *  - `leaveReasonId`: it must be an active reason of the tenant, and one ticked for the leave type, Required or Optional (any

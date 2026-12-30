@@ -34,7 +34,9 @@ and which ones.
    one is told to try again, so the two checks cannot pass each other.
 
 5. **What an application may record** is still decided in one place, `resolveLeaveReasonForApplicationTx`, now by the
-   setting of the leave type the employee chose (for Emergency Leave, before it is divided).
+   setting of the leave type the employee chose (for Emergency Leave, before it is divided). Since board 559b2b0e an
+   application with too little notice is judged by the setting of the leave type it is submitted as
+   ([decision 6](2026-12-30-short-notice-is-emergency-leave.md)).
 
    | Caller | Has the list | Required | Not shown |
    | --- | --- | --- | --- |

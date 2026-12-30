@@ -107,7 +107,8 @@ describe('RequestLeaveDialog: client modal hosting the unchanged apply form', ()
     // f03e1456 (Leave Reasons, approved plan): the Reason field moved into LeaveReasonField, shared with the edit form.
     // With no active reasons it is the same typed box; with reasons it is a drop-down of them.
     // df384f3d: drawn by the leave type the employee chose, inside LeaveDurationFields and above the remark.
-    expect(src.includes('reasonField={(leaveType) => <LeaveReasonField reasons={reasons} rule={leaveType?.reasonRule} />}')).toBe(true);
+    // 559b2b0e: by the rule of the leave type it will be submitted as, which is the chosen one unless the notice is too short.
+    expect(src.includes('reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}')).toBe(true);
     const reasonField = read('components/leave/leave-reason-field.tsx');
     expect(reasonField.includes('name="reason"')).toBe(true);
     expect(reasonField.includes('name="leaveReasonId"')).toBe(true);

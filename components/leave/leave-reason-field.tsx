@@ -27,6 +27,10 @@ const OPTIONAL: LeaveReasonRule = { setting: 'optional', reasonIds: [] };
  * is selected; anything else (typed by hand, a reason since renamed or deactivated, or one no longer ticked) shows as "kept",
  * selected, so saving the edit without touching the field keeps exactly what was recorded. It can be kept only while the
  * application stays on its leave type (`keep`). The server decides everything again (core/leave-reason.ts).
+ *
+ * 559b2b0e — while an application will be submitted as Emergency Leave for its short notice, `rule` is Emergency Leave's, on the
+ * apply forms: its list, and whether a reason must be given. A reason chosen before that Emergency Leave does not offer is no
+ * longer chosen; it comes back with dates that keep the original leave type.
  */
 export function LeaveReasonField({
   reasons,

@@ -2040,7 +2040,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
             | 'working_days',
         }
     : {};
-  // 54667f1a — "Offer Emergency Leave when the notice is too short" is in the same card, with a marker of its own,
+  // 54667f1a — "When the minimum advance notice is not met, submit as Emergency Leave" is in the same card, with a marker of its own,
   // `offerEmergencyShown=1`, sent only when the box was drawn: a card without the box (Emergency Leave itself, no active
   // Emergency Leave type, or a page from before the box) never reads as an untick.
   const emergencyOfferFields: { offerEmergencyLeave?: boolean } =

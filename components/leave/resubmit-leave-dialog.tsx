@@ -9,7 +9,7 @@
  * message and buttons at the foot, each field keeps its place whatever is chosen, and what a leave type has not is
  * greyed out rather than taken away.
  *
- * Nothing is agreed to in advance: unpaid days and a rule that changes the application are confirmed again on this form.
+ * Nothing is agreed to in advance: unpaid days are confirmed again on this form.
  * The service decides everything (core/leave-resubmission.ts, which calls requestLeave); a refusal shows above the
  * buttons and nothing is sent.
  */
@@ -22,6 +22,7 @@ import { LeaveDurationFields, type LeaveFormOpening, type LeaveTypeOption } from
 import { useActionFeedbackToast } from '../ui/toast-trigger';
 import { Button, Field, inputCls } from '../ui';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { SubmitWords, sizeOf, submissionLabels, submitWordsCls } from './submitted-as';
 import { type ActionNavigation, inAppHref, redrawPageKeepingFrame, splitActionFeedback } from '@/lib/action-navigation';
 
 /** What the form opens with (app/leave/resubmit-actions.ts), worded for the reader already. */
@@ -75,8 +76,11 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   const [pending, startSubmit] = useTransition();
   const [refusal, setRefusal] = useState({ text: '', attempt: 0 });
   const [zeroDays, setZeroDays] = useState(false);
-  // While it is sent the button says so in the width it had, so Cancel beside it does not move.
-  const [sendWidth, setSendWidth] = useState<string>();
+  // 559b2b0e — the leave type it will be submitted as, when that is not the one chosen: the button says it.
+  const [submitAs, setSubmitAs] = useState<string | null>(null);
+  const submitNames = submissionLabels(opening?.types ?? []);
+  // While it is sent the button says so in the size it had, so Cancel beside it does not move.
+  const [sendSize, setSendSize] = useState<ReturnType<typeof sizeOf>>();
   const button = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
@@ -118,7 +122,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
   const send = (data: FormData) => {
     if (sending.current || zeroDays) return;
     sending.current = true;
-    if (sendButton.current) setSendWidth(getComputedStyle(sendButton.current).width);
+    setSendSize(sizeOf(sendButton.current));
     startSubmit(async () => {
       try {
         const answer = await submitAction(data);
@@ -199,10 +203,11 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                       onZeroDaysChange={setZeroDays}
                       replacementCredits={opening.replacementCredits}
                       // A new application takes its reason from today's list, so nothing is kept (df384f3d).
-                      reasonField={(leaveType) => (
+                      onSubmittedAsChange={setSubmitAs}
+                      reasonField={(_leaveType, rule) => (
                         <LeaveReasonField
                           reasons={opening.reasons}
-                          rule={leaveType?.reasonRule}
+                          rule={rule}
                           current={{ reason: opening.reason }}
                           keep={false}
                           note={<Note text={opening.notes.reason} />}
@@ -218,6 +223,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                           </div>
                           <Note text={opening.notes.dates} />
                           {part.halfDays}
+                          {part.submittedAs}
                           {part.figures}
                           {part.reason}
                           <div>
@@ -247,8 +253,16 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                     )}
                     <div className="flex items-center justify-end gap-3">
                       <Button type="button" variant="outline" onClick={close}>{t('resubmit.cancel')}</Button>
-                      <Button ref={sendButton} type="submit" disabled={pending || zeroDays} aria-busy={pending} pendingLabel={t('submittingRequest')} style={{ width: sendWidth }}>
-                        {t('resubmit.submit')}
+                      <Button
+                        ref={sendButton}
+                        type="submit"
+                        disabled={pending || zeroDays}
+                        aria-busy={pending}
+                        pendingLabel={t('submittingRequest')}
+                        className={submitNames.length || submitAs ? submitWordsCls : undefined}
+                        style={pending ? sendSize : undefined}
+                      >
+                        <SubmitWords words={t('resubmit.submit')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} />
                       </Button>
                     </div>
                   </div>
