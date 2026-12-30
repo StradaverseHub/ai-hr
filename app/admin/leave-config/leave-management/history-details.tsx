@@ -225,7 +225,7 @@ async function Timeline({ entries, words }: { entries: readonly HistoryEntry[]; 
               {/* A cancellation the system approved at once has nobody to name: its own entry already says it is cancelled. */}
               {e.decided && !(e.decided.outcome === 'approved' && e.decided.automatic) && (
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" data-part="decided">
-                  {lineOf(e.decided.outcome === 'closed' ? personOf(e.decided.who, e.decided.automatic) : tLeave(e.decided.outcome === 'approved' ? 'myLeave.approvedBy' : 'myLeave.rejectedBy', { name: personOf(e.decided.who, e.decided.automatic) }), e.decided.at)}
+                  {lineOf(e.decided.outcome === 'closed' ? personOf(e.decided.who, e.decided.automatic) : tLeave(e.decided.outcome === 'approved' ? 'myLeave.approvedBy' : 'myLeave.rejectedBy', { name: actingDeciderName((key, values) => tLeave(key, values), personOf(e.decided.who, e.decided.automatic), e.decided.actingMode, e.decided.onBehalfOf) }), e.decided.at)}
                 </p>
               )}
               {note && <p className={cn('whitespace-pre-line rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]', !e.remark && 'text-muted-foreground')} data-part="remark" data-recorded={e.remark ? 'true' : 'false'}>{note}</p>}
