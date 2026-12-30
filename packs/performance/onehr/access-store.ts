@@ -39,6 +39,15 @@ export async function loadAdminItems(tx: Tx, session: SessionContext, areas: Are
   return adminItemsFor({ isSuper: superOf(session), grant, stored: mine.adminRole }, areas);
 }
 
+/** Who is changing a leader seat: super or not, their ticks, their role's kind and the companies they manage. */
+export async function loadSeatAuthority(tx: Tx, session: SessionContext): Promise<{
+  isSuper: boolean; items: ReadonlySet<AdminItem>; scopeKind: AdminScopeKind | null; companyIds: ReadonlySet<string>;
+}> {
+  const mine = await readMine(tx);
+  const companyIds = new Set((await onehrGrants(tx, session)).filter((g) => g.role === SCOPE_ROLE).map((g) => g.companyId as string));
+  return { isSuper: superOf(session), items: await loadAdminItems(tx, session), scopeKind: mine?.adminRole?.scopeKind ?? null, companyIds };
+}
+
 export async function loadAccess(tx: Tx, session: SessionContext, areas: AreaSwitches = AREAS_OFF): Promise<Access> {
   const link = await peopleLink(tx, session);
   const mine = await readMine(tx);

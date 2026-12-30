@@ -26,6 +26,8 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
+import { seatChangeRefusal } from './access-rules';
+import { loadAccess, loadSeatAuthority } from './access-store';
 import { calibrationWindowState } from './calibration-list-model';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
@@ -125,6 +127,8 @@ const appointSchema = z.object({
   validFrom: isoDate.optional(),
   /** Business unit CEO only: also end the holder's other unit seats (otherwise one person may hold several). */
   moveFromOtherUnits: z.boolean().default(false),
+  /** Who the page showed in the seat (null: vacant). A different holder now refuses the write. */
+  expectedHolderEmploymentId: uuid.nullable().optional(),
 }).refine((p) => (p.seatType === 'group_chief' ? !!p.calibrationGroupId && !p.companyId : !!p.companyId && !p.calibrationGroupId), 'Choose the company or calibration group this seat belongs to.');
 type AppointInput = z.infer<typeof appointSchema>;
 
@@ -137,10 +141,25 @@ async function endSeatRowTx(tx: Tx, ctx: SessionContext, row: typeof leaderSeat.
   await leaderEvent(tx, ctx, row.id, 'performance.leader-seat.ended', { seatType: row.seatType, companyId: row.companyId, calibrationGroupId: row.calibrationGroupId, holderEmploymentId: row.holderEmploymentId, validTo: to, reason });
 }
 
+type SeatAuthority = Awaited<ReturnType<typeof loadSeatAuthority>>;
+
+/** OneHR's ticks and the admin's own scope, asked on top of the database's writer check. */
+function requireSeatTick(who: SeatAuthority, seat: LeaderSeatType, action: 'seat' | 'unseat', companyId: string | null) {
+  const refusal = seatChangeRefusal({ ...who, inScope: companyId !== null && who.companyIds.has(companyId) }, seat, action);
+  if (refusal) throw Error(refusal);
+}
+
 /** Appoints a holder, ending the current holder's row on the same day. The successor needs no other change. */
 async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput, source: 'admin' | 'import', sourceRef: string | null) {
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (source === 'admin' && validFrom < today) throw Error('A seat cannot start before today.');
+  const who = await loadSeatAuthority(tx, ctx);
+  requireSeatTick(who, p.seatType, 'seat', p.companyId);
+  // Only someone in the admin's own data is seated by them.
+  if (!who.isSuper && !(await loadAccess(tx, ctx)).adminFor(p.holderEmploymentId, 'leaders.seat')) throw Error('Pick a person from the data you manage.');
+  if (p.calibrationGroupId && (await flag(tx, sql`exists(select 1 from ${calibrationGroupMember} where ${calibrationGroupMember.groupId}=${p.calibrationGroupId}::uuid and ${calibrationGroupMember.employmentId}=${p.holderEmploymentId}::uuid and ${live(calibrationGroupMember.validFrom, calibrationGroupMember.validTo, validFrom)})`))) {
+    throw Error('This person is in the group, so they cannot be its chief.');
+  }
   if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${p.seatType}::text,${p.companyId}::uuid)`))) {
     throw Error(p.seatType === 'group_chief' ? 'A group-wide HR administrator appoints calibration group chiefs.' : 'Only a group-wide HR administrator or the HR administrator of the business group can appoint this seat.');
   }
@@ -152,6 +171,9 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
     .orderBy(asc(leaderSeat.validFrom)).for('update');
   if (anchorRows.some((r) => r.validFrom > validFrom)) throw Error('A later appointment is already scheduled for this seat. End it first.');
   const current = anchorRows.find((r) => r.validFrom <= validFrom) ?? null;
+  if (p.expectedHolderEmploymentId !== undefined && (current?.holderEmploymentId ?? null) !== p.expectedHolderEmploymentId) {
+    throw Error('This seat changed since the page was loaded. Reload and try again.');
+  }
   if (current?.holderEmploymentId === p.holderEmploymentId) return { id: current.id, unchanged: true as const };
   if (current) await endSeatRowTx(tx, ctx, current, validFrom, 'replaced');
   // One business group per CEO: appointing someone who leads another group leaves that group vacant.
@@ -161,6 +183,8 @@ async function appointLeaderSeatTx(tx: Tx, ctx: SessionContext, p: AppointInput,
       .where(and(eq(leaderSeat.seatType, p.seatType), eq(leaderSeat.holderEmploymentId, p.holderEmploymentId), isNull(leaderSeat.endedAt),
         sql`${leaderSeat.companyId} is distinct from ${p.companyId}::uuid`, sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${validFrom}::date)`))
       .orderBy(asc(leaderSeat.validFrom)).for('update');
+    // Leaving another seat is an unseat there, with its own tick and scope.
+    for (const other of others) requireSeatTick(who, p.seatType, 'unseat', other.companyId);
     for (const other of others) await endSeatRowTx(tx, ctx, other, validFrom, 'moved');
   }
   const [created] = await tx.insert(leaderSeat).values({
@@ -190,6 +214,7 @@ export async function endLeaderSeat(ctx: SessionContext, seatId: string, raw: un
     // Read first (readers see the seat), decide authority, then lock: FOR UPDATE applies the write policy.
     const [seen] = await tx.select().from(leaderSeat).where(eq(leaderSeat.id, seatId));
     if (!seen) throw Error('Seat not found.');
+    requireSeatTick(await loadSeatAuthority(tx, ctx), seen.seatType as LeaderSeatType, 'unseat', seen.companyId);
     if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${seen.seatType}::text,${seen.companyId}::uuid)`))) throw Error('You cannot change this seat.');
     const [row] = await tx.select().from(leaderSeat).where(eq(leaderSeat.id, seatId)).for('update');
     if (!row) throw Error('You cannot change this seat.');
@@ -724,6 +749,7 @@ export async function importLeaders(ctx: SessionContext, raw: LeaderImportInput,
         if (!(await flag(tx, sql`app.onehr_leader_seat_writer(${s.seatType}::text,${s.companyId}::uuid)`))) throw Error(`Seat row ${s.line}: you cannot change this seat.`);
         const current = await tx.select().from(leaderSeat).where(and(eq(leaderSeat.seatType, s.seatType), s.companyId ? eq(leaderSeat.companyId, s.companyId) : eq(leaderSeat.calibrationGroupId, s.calibrationGroupId!), isNull(leaderSeat.endedAt), sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date)`)).for('update');
         if (!current.length) { result.seats.unchanged++; continue; }
+        requireSeatTick(await loadSeatAuthority(tx, ctx), s.seatType, 'unseat', s.companyId);
         for (const row of current) await endSeatRowTx(tx, ctx, row, today, 'import');
         result.seats.ended++;
         continue;
