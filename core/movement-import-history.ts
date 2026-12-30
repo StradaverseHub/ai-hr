@@ -3,6 +3,7 @@
  * with its original file, every movement an employee's transaction created is an item, and a whole import
  * can be reverted once, all or nothing, through the Movement owner's own rollback.
  */
+import {withProfileFollowsTx} from '../packs/performance/onehr/profile-change-store';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {createImportAttemptTx,importAttemptEventsTx,importAttemptItemsTx,lockImportAttemptTx,recordImportEventTx,recordImportFailure,recordImportItemTx,sealImportPlan,ImportHistoryError,type ImportAttemptItemRow,type ImportRevertHandler} from './import-history';
@@ -286,7 +287,9 @@ async function revertItemTx(tx:Tx,ctx:SessionContext,i:ImportAttemptItemRow,reas
 export async function applyMovementRevertTx(tx:Tx,ctx:SessionContext,items:ImportAttemptItemRow[],reason:string){
  let reversed=0,restored=0;
  const done=await historicalAlreadyReversedTx(tx,ctx,items);
- for(const i of revertOrder(items)){if(isReplaceItem(i)||isHistoricalItem(i)&&done.has(itemState(i.after).movementId??''))continue;await revertItemTx(tx,ctx,i,reason);if(isCorrectionItem(i))restored++;else reversed++;}
+ await withProfileFollowsTx(tx,ctx,items.flatMap(i=>i.employmentId??[]),async()=>{
+  for(const i of revertOrder(items)){if(isReplaceItem(i)||isHistoricalItem(i)&&done.has(itemState(i.after).movementId??''))continue;await revertItemTx(tx,ctx,i,reason);if(isCorrectionItem(i))restored++;else reversed++;}
+ });
  return{movements:reversed,...(restored?{corrections:restored}:{})};
 }
 /** The employments of a revert in the order its compensation runs (revertOrder sorts by employment first). */
@@ -345,7 +348,10 @@ export const movementRevertHandler:ImportRevertHandler={
    }
    if(access?.ok&&list.some(isCorrectionItem)&&list.every(i=>!found.get(i.id)!.length)){
     let failing:ImportAttemptItemRow|undefined,refusal:unknown;
-    try{await tx.transaction(async rehearsal=>{for(const i of revertOrder(list)){try{await revertItemTx(rehearsal,ctx,i,CHECK_REASON);}catch(error){failing=i;refusal=error;throw error;}}throw new RevertRehearsal();});}
+    try{await tx.transaction(async rehearsal=>{
+     try{await withProfileFollowsTx(rehearsal,ctx,list.flatMap(i=>i.employmentId??[]),async()=>{for(const i of revertOrder(list)){failing=i;await revertItemTx(rehearsal,ctx,i,CHECK_REASON);}});}
+     catch(error){refusal=error;throw error;}
+     throw new RevertRehearsal();});}
     catch(error){if(!(error instanceof RevertRehearsal)){if(!failing)throw error;found.get(failing.id)!.push(blockerText(refusal));}}
    }
    for(const i of list){

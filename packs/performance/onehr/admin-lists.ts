@@ -26,6 +26,7 @@ export const ADMIN_LIST_ROWS = 500;
 
 export type AdminListNote =
   | Readonly<{ kind: 'noManager' | 'ownManager' | 'managerLeft' | 'managerMissing' | 'done' | 'notDone' }>
+  | Readonly<{ kind: 'words'; text: string }>
   | Readonly<{ kind: 'seats'; done: number; total: number }>;
 export type AdminListRow = Readonly<{
   id: string; name: string; code: string | null; unit: string; dept: string | null; title: string | null;
@@ -33,7 +34,7 @@ export type AdminListRow = Readonly<{
 }>;
 export type AdminList =
   | Readonly<{
-    status: 'ok'; key: 'bu-people' | 'lm-reports' | 'hod-people' | 'ready-no-lm' | 'home-cell';
+    status: 'ok'; key: 'bu-people' | 'lm-reports' | 'hod-people' | 'ready-no-lm' | 'profile-refused' | 'home-cell';
     /** The unit or the leader the list is about. */
     subject: string; narrowed: boolean; ceos: string[]; rows: AdminListRow[]; total: number;
   }>
@@ -122,6 +123,20 @@ const noLineManager: Loader = async (tx, args) => {
   return ok('ready-no-lm', rows);
 };
 
+/** Changes in Personnel that OneHR could not follow, each with the plain words of why (`profile-change-catch-up.ts`). */
+const profileRefused: Loader = async (tx) => {
+  const open = await tx.execute<{ id: string; words: string }>(sql`
+    select p.employment_id as id, r.words from onehr_ye_profile_refusal r
+    join onehr_ye_person p on p.tenant_id = r.tenant_id and p.id = r.person_id
+    where r.tenant_id = app.current_tenant_id() and r.cleared_at is null and p.employment_id is not null`);
+  const words = new Map([...open].map((r) => [r.id, r.words]));
+  if (!words.size) return ok('profile-refused', []);
+  const ids = JSON.stringify([...words.keys()]);
+  const found = await adminPeopleTx(tx, todayInKualaLumpur(), {},
+    sql`${e.id} in (select v::uuid from jsonb_array_elements_text(${ids}::jsonb) v) and app.onehr_admin(${e.companyId})`);
+  return ok('profile-refused', listRows(found, (r) => ({ kind: 'words', text: words.get(r.id) ?? '' })));
+};
+
 /** The people behind one overview count, not done first. Calibration is counted by unit, so has no list here. */
 const overviewCell: Loader = async (tx, args) => {
   const groupId = uuid(args.id);
@@ -182,6 +197,7 @@ const registry = new Map<string, Entry>([
   ['lm-reports', { item: 'cycle.team_reopen', load: peopleUnder('lm') }],
   ['hod-people', { load: peopleUnder('hod') }],
   ['ready-no-lm', { load: noLineManager }],
+  ['profile-refused', { load: profileRefused }],
   ['home-cell', { load: overviewCell }],
 ]);
 

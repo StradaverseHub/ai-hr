@@ -80,6 +80,7 @@ import { PAYMENT_METHODS, bankTransferLacksBank, type PaymentMethod } from '../l
 import { contractPeriodIssues } from '../lib/contract-period';
 import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import { followEmploymentLeavingTx } from '../packs/performance/onehr/leaver-follow-service';
+import { withProfileFollowTx } from '../packs/performance/onehr/profile-change-store';
 import {
   domainEvent,
   person,
@@ -2766,7 +2767,7 @@ export async function changeEmploymentCompany(
 ) {
   p=structuredClone(p);
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => withProfileFollowTx(tx, ctx, p.employmentId, async () => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     await assertWorkforceEmploymentTx(tx,ctx,p.employmentId,'maintain');
@@ -2905,7 +2906,7 @@ export async function changeEmploymentCompany(
     });
 
     return { employmentId: p.employmentId, from: emp.companyId, to: p.newCompanyId };
-  });
+  }));
 }
 
 /**

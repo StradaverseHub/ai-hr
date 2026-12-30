@@ -56,16 +56,21 @@ function parsed(raw: string | null | undefined): unknown {
 const nonEmpty = (v: unknown): v is readonly Tier[] => Array.isArray(v) && v.length > 0;
 
 /** effective_tiers: the cycle's own, else the `tiers` setting, else the four built in. */
-function tiersOf(r: Pot360Rules): readonly Tier[] {
-  const own = parsed(r.cycle?.tiersJson);
+function effectiveTiers(tiersJson: string | null | undefined, setting: string | null | undefined): readonly Tier[] {
+  const own = parsed(tiersJson);
   if (nonEmpty(own)) return own;
-  const set = parsed(r.settings['tiers']);
+  const set = parsed(setting);
   return nonEmpty(set) ? set : DEFAULT_TIERS;
 }
+const tiersOf = (r: Pot360Rules): readonly Tier[] => effectiveTiers(r.cycle?.tiersJson, r.settings['tiers']);
 
 /** tier_for_grade: a grade that is not a number reads as 12; outside every tier, the first or the last. */
-function tierN(r: Pot360Rules, jobGrade: string | null): number {
-  const tiers = tiersOf(r);
+function tierN(r: Pot360Rules, jobGrade: string | null): number { return tierIn(tiersOf(r), jobGrade); }
+/** The same tier from the cycle's own tiers and the `tiers` setting, for a reader without the rest of the rules. */
+export function tierForGrade(tiersJson: string | null, setting: string | null | undefined, jobGrade: string | null): number {
+  return tierIn(effectiveTiers(tiersJson, setting), jobGrade);
+}
+function tierIn(tiers: readonly Tier[], jobGrade: string | null): number {
   const level = pyInt(jobGrade) ?? 12;
   const hit = tiers.find((t) => t.min <= level && level <= t.max);
   return (hit ?? (level <= tiers[0]!.max ? tiers[0]! : tiers[tiers.length - 1]!)).n;

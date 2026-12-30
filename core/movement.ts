@@ -130,6 +130,7 @@ import {
   type MovementAttachmentSummary,
   type MovementDocumentUpload,
 } from './movement-attachments';
+import { withProfileFollowTx } from '../packs/performance/onehr/profile-change-store';
 import { movementFieldRuleViolations, type MovementFieldRule, type MovementFieldRuleViolation } from '../lib/movement-field-rules';
 // Board 154511c4 — history recorded backwards from the current record. Its event projects a movement row and
 // its row replacements join the hire correction's in the chain Roll Back follows.
@@ -4288,8 +4289,12 @@ export async function createMovementEventSharedTx(tx:Tx,ctx:SessionContext,rawIn
   return createMovementEventTx(tx,ctx,rawInput,options);
 }
 
-/** Canonical dispatcher in a caller-owned transaction; every writer/ledger leg shares this Tx. */
+/** Canonical dispatcher in a caller-owned transaction; every writer/ledger leg shares this Tx. Performance follows a
+ * change of unit, department, grade or title that took effect here, once, after every replayed leg. */
 export async function createMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:CreateMovementInput,options?:{captureGradeBefore?:boolean}){
+  return withProfileFollowTx(tx,ctx,rawInput.employmentId,()=>recordMovementEventTx(tx,ctx,rawInput,options));
+}
+async function recordMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:CreateMovementInput,options?:{captureGradeBefore?:boolean}){
   rawInput = { ...rawInput };
   await assertWorkforceEmploymentTx(tx,ctx,rawInput.employmentId,'maintain');
   // Board 8f959c7a — after authorization and before any replay planning: a resubmit of a committed
@@ -4707,6 +4712,16 @@ export type ApplyDueResult = {
  * lands in the order HR intended.
  */
 export async function applyDueMovementsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentId: string,
+  today: string,
+): Promise<ApplyDueResult> {
+  // Performance follows the facts these movements change, on the day they take effect.
+  return withProfileFollowTx(tx, ctx, employmentId, () => applyDueMovementLegsTx(tx, ctx, employmentId, today));
+}
+/** The legs alone, for an import's rehearsal of a later date: it is rolled back, so Performance is not asked yet. */
+export async function applyDueMovementLegsTx(
   tx: Tx,
   ctx: SessionContext,
   employmentId: string,
@@ -5892,7 +5907,7 @@ export async function reverseMovementForImportTx(tx: Tx, ctx: SessionContext, em
   // Manual Delete and whole-import reverts share the same fresh Delete permission and preservation owner.
   const run = () => deleteMovementInEffectiveOrderTx(tx,ctx,employmentId,movementId,reason.trim());
   await lockPayrollInputsTx(tx, { employmentIds: [employmentId] });
-  await withClosedPayrollCorrectionAuthorityTx(tx, employmentId, run);
+  await withProfileFollowTx(tx, ctx, employmentId, () => withClosedPayrollCorrectionAuthorityTx(tx, employmentId, run));
 }
 
 /** Delete the selected decision, then restore every later intentional decision in effective order.
@@ -6190,7 +6205,8 @@ export async function reverseMovementEvent(
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     const run = () => deleteMovementInEffectiveOrderTx(tx,ctx,p.employmentId,p.movementId,reason);
     await lockPayrollInputsTx(tx, { employmentIds: [p.employmentId] });
-    await withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, run);
+    // OneHR follows the facts as they stand after the reversal, never the old values.
+    await withProfileFollowTx(tx, ctx, p.employmentId, () => withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, run));
     // Board 8753bcbc — a deleted historical record changed nothing, so the caller has no entitlement to recompute.
     // Its id is its own event's; another movement may be named by a group instead, and is not one.
     const [deleted] = /^[0-9a-f-]{36}$/i.test(p.movementId) ? await tx.select({ historical: sql<boolean>`(${domainEvent.payload}->'historicalImport') is not null` }).from(domainEvent)
@@ -6235,7 +6251,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
   // An INACTIVE type is allowed here — a movement already recorded under a type since switched off must
   // still be correctable, or switching a type off would strand its history.
   rawEdit = { ...rawEdit };
-  return (async (tx: Tx) => {
+  const edit = async (tx: Tx) => {
     await assertWorkforceEmploymentTx(tx,ctx,rawEdit.employmentId,'maintain');
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await lockPayrollInputsTx(tx, { employmentIds: [rawEdit.employmentId], companyIds: rawEdit.companyId ? [rawEdit.companyId] : [] });
@@ -6605,7 +6621,9 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
     const {result,leaveBenefitDate} = await keepLeaveBenefitDateAcrossTx(tx,ctx,p.employmentId,()=>
       withMovementRecalcPlanTx(tx,ctx,p.employmentId,p.movementId,p,()=>withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, correctAndReplay)));
     return {...result,leaveBenefitDate,behaviourKind:p.kind,previousBehaviourKind,effectiveDate:p.effectiveDate,replayed:replay.length};
-  })(outerTx);
+  };
+  // The rollback and the replay are one change to OneHR.
+  return withProfileFollowTx(outerTx, ctx, rawEdit.employmentId, () => edit(outerTx));
 }
 
 export type ResignationInformation = Record<typeof RESIGNATION_INFO_FIELDS[number],{

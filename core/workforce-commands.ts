@@ -1,3 +1,4 @@
+import {withProfileFollowTx} from '../packs/performance/onehr/profile-change-store';
 import {probationDateAuthorityTx} from './probation-effect-authority';
 import {lockAccessConfigurationTx} from './access-configuration-lock';
 import {lockEmploymentLeaveDependenciesTx} from './workforce-lock-mode';
@@ -24,10 +25,10 @@ export function hireEmployee(ctx:SessionContext,p:Parameters<typeof org.hireEmpl
  return org.hireEmployee(ctx,p,outerTx);
 }
 export async function setEmploymentInfo(ctx:SessionContext,p:Parameters<typeof org.setEmploymentInfo>[1],outerTx?:Tx){ctx=captureCommandContext(ctx);p=structuredClone(p);return outerTx&&probationDateAuthorityTx(outerTx,p as unknown as Record<string,unknown>)?org.setEmploymentInfo(ctx,p,outerTx):maintain(ctx,p.employmentId,tx=>org.setEmploymentInfo(ctx,p,tx),outerTx,'shared');}
-export function setEmploymentGrade(ctx:SessionContext,p:Parameters<typeof org.setEmploymentGrade>[1],outerTx?:Tx){return maintain(ctx,p.employmentId,tx=>org.setEmploymentGrade(ctx,p,tx),outerTx,'shared');}
-export async function setEmploymentAssignment(ctx:SessionContext,p:Parameters<typeof org.setEmploymentAssignment>[1],outerTx?:Tx){ctx=captureCommandContext(ctx);p=structuredClone(p);return maintain(ctx,p.employmentId,tx=>org.setEmploymentAssignment(ctx,p,tx),outerTx,p.companyId===undefined?'shared':'exclusive');}
+export function setEmploymentGrade(ctx:SessionContext,p:Parameters<typeof org.setEmploymentGrade>[1],outerTx?:Tx){return maintain(ctx,p.employmentId,tx=>withProfileFollowTx(tx,ctx,p.employmentId,()=>org.setEmploymentGrade(ctx,p,tx)),outerTx,'shared');}
+export async function setEmploymentAssignment(ctx:SessionContext,p:Parameters<typeof org.setEmploymentAssignment>[1],outerTx?:Tx){ctx=captureCommandContext(ctx);p=structuredClone(p);return maintain(ctx,p.employmentId,tx=>withProfileFollowTx(tx,ctx,p.employmentId,()=>org.setEmploymentAssignment(ctx,p,tx)),outerTx,p.companyId===undefined?'shared':'exclusive');}
 export function setEmploymentBlacklist(ctx:SessionContext,p:Parameters<typeof org.setEmploymentBlacklist>[1],outerTx?:Tx){return maintain(ctx,p.employmentId,tx=>org.setEmploymentBlacklist(ctx,p,tx),outerTx);}
-export async function transferEmployee(ctx:SessionContext,p:Parameters<typeof org.transferEmployee>[1],outerTx?:Tx){ctx=captureCommandContext(ctx);p=structuredClone(p);return maintain(ctx,p.employmentId,tx=>org.transferEmployee(ctx,p,tx),outerTx);}
+export async function transferEmployee(ctx:SessionContext,p:Parameters<typeof org.transferEmployee>[1],outerTx?:Tx){ctx=captureCommandContext(ctx);p=structuredClone(p);return maintain(ctx,p.employmentId,tx=>withProfileFollowTx(tx,ctx,p.employmentId,()=>org.transferEmployee(ctx,p,tx)),outerTx);}
 export async function setReportingLine(ctx:SessionContext,p:Parameters<typeof org.setReportingLine>[1],outerTx?:Tx){
  ctx=captureCommandContext(ctx);p=structuredClone(p);
  // Delegation is its own relationship owner; structural reporting is a Workforce mutation.
