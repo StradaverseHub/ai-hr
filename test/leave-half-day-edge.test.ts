@@ -245,7 +245,7 @@ describe('counting (D1)', () => {
     expect(await ledgerBalance(subject.employmentId, annualId)).toBe(14.5);
   });
 
-  it('a half working day on the edge weighs 0.5 with the leave type's full-deduction tick off and on', async () => {
+  it('a half working day on the edge weighs 0.5 with the full-deduction tick of the leave type off and on', async () => {
     await setSchedule([6]); // Saturday is a half working day
     // Sat 16 (half) .. Mon 18: Sat 0.5, Sun 0, Mon 1.
     expect((await apply({ startDate: '2027-01-16', endDate: '2027-01-18', halfDayEdge: 'first' })).days).toBe(1.5);
