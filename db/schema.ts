@@ -12241,6 +12241,7 @@ export const onehrCalibrationEntryRetired = pgTable('performance_onehr_calibrati
 /** WP-B2 (0663): a named calibration group, the group chief's anchor. Retired, never deleted. */
 export const calibrationGroup = pgTable('performance_calibration_group', {
   id:id(),tenantId:tenantId(),name:text('name').notNull(),
+  mode:text('mode').notNull().default('after'),bgWeight:integer('bg_weight').notNull().default(50),
   createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
   retiredBy:uuid('retired_by').references(()=>appUser.id),retiredAt:timestamp('retired_at',{withTimezone:true}),
 });
