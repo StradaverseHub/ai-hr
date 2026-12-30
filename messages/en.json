@@ -59044,5 +59044,25 @@
       "rejected": "Rejected.",
       "withdrawn": "Request withdrawn."
     }
+  },
+  "gradehAppraisal": {
+    "teamTitle": "Grade H Appraisal · your team",
+    "teamSub": "Rate, talk with each person, then submit.",
+    "ready": "Ready for you",
+    "withStaff": "With staff",
+    "done": "Done",
+    "person": "Person",
+    "route": "Route",
+    "where": "Where it is",
+    "rating": "Rating",
+    "potential": "Potential",
+    "routeA": "KPI",
+    "routeB": "Line manager",
+    "appraise": "Appraise",
+    "continue": "Continue",
+    "view": "View",
+    "waiting": "Waiting",
+    "none": "None of the Grade H staff are yours to appraise in this cycle.",
+    "open": "Open"
   }
 }
