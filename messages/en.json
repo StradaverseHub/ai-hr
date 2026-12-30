@@ -59112,6 +59112,16 @@
     "promoNote": "Goes to Group People with the result. {name} does not see it.",
     "todo": "Before you submit",
     "submitted": "Submitted",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "submitConfirm": "Submit the appraisal of {name}? It cannot be changed afterwards.",
+    "ackTitle": "Acknowledged in person",
+    "ackHelp": "If {name} cannot sign in, record the date you talked it through with them.",
+    "ackDate": "Date of your talk",
+    "ackButton": "Record it",
+    "ackConfirm": "Record that you talked the appraisal of {name} through in person on {date}? They will then not need to acknowledge it on their page.",
+    "ackPerson": "Acknowledged in person on {date}.",
+    "ackDeemed": "The deadline passed, so this is deemed acknowledged.",
     "textMissing": "The form text isn't loaded yet. Ask Group People.",
     "readOnly": "Submitted. This appraisal can no longer be changed."
   }

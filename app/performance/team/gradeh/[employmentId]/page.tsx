@@ -8,6 +8,7 @@ import { scopedSession } from '@/lib/scope';
 import { draftProgress } from '@/packs/performance/onehr/gradeh-appraisal-model';
 import { gradehDraft } from '@/packs/performance/onehr/gradeh-appraisal-service';
 import { AppraisalForm, type Step } from './appraisal-form';
+import { InPersonAck } from './in-person-ack';
 
 /** One person's Grade H appraisal, a step at a time. Someone else's person, or Grade H switched off, is not found. */
 export default async function GradehAppraisalPage({ params, searchParams }: {
@@ -47,6 +48,9 @@ export default async function GradehAppraisalPage({ params, searchParams }: {
         draft={v.draft} scores={v.scores} blockers={v.blockers} closed={submitted || !v.ready}
         closedNote={submitted ? t('readOnly') : v.status}
       /> : <p role="alert" className="text-sm font-medium">{t('textMissing')}</p>}
+      {submitted && step === 'results' && (
+        <InPersonAck employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} talkedOn={v.ack?.talkedOn ?? null} deemed={v.deemed} />
+      )}
     </div>
   );
 }

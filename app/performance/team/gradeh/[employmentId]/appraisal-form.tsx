@@ -11,7 +11,8 @@ import { Button, Card, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from 
 import type { Draft, draftScores } from '@/packs/performance/onehr/gradeh-appraisal-model';
 import { exampleKeys, type FormText } from '@/packs/performance/onehr/form-text-model';
 import { GRADEH_ATTRIBUTES, GRADEH_STATEMENTS } from '@/packs/performance/onehr/gradeh-model';
-import { saveGradehAction } from '../actions';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { saveGradehAction, submitGradehAction } from '../actions';
 
 export type Step = 'attributes' | 'kpis' | 'statements' | 'comments' | 'results';
 type Values = Record<string, string>;
@@ -62,6 +63,7 @@ export function AppraisalForm({ employmentId, cycleId, name, step, next, text, d
   const [version, setVersion] = useState(draft.record.version);
   const [error, setError] = useState(''), [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [asking, setAsking] = useState(false);
   const dirty = Object.keys(values).some((k) => values[k] !== baseline[k]);
   const get = (k: string) => values[k] ?? '';
   const set = (k: string, x: string) => { setSaved(false); setValues((old) => ({ ...old, [k]: x })); };
@@ -76,6 +78,23 @@ export function AppraisalForm({ employmentId, cycleId, name, step, next, text, d
       setBaseline(values);
       setSaved(true);
       if (step !== 'results' && next) router.push(`/performance/team/gradeh/${employmentId}?step=${next}`);
+    } catch {
+      setError(t('saveFailed'));
+    }
+  });
+
+  const submit = () => start(async () => {
+    setAsking(false);
+    setError('');
+    setSaved(false);
+    const sent = payload(step, draft, values);
+    if (sent.name !== 'comments') return;
+    try {
+      const { conversationHeld, promo, promoReason } = sent;
+      const done = await submitGradehAction({ employmentId, cycleId, version, conversationHeld, promo, promoReason });
+      if (done.error !== undefined) { setError(done.error); return; }
+      setBaseline(values);
+      router.refresh();
     } catch {
       setError(t('saveFailed'));
     }
@@ -253,10 +272,17 @@ export function AppraisalForm({ employmentId, cycleId, name, step, next, text, d
         <div className="flex flex-wrap items-center justify-end gap-3">
           {error && <p role="alert" className="text-sm font-medium">{error}</p>}
           {saved && <p role="status" className="text-sm">{t('saved')}</p>}
-          <Button type="button" onClick={save} disabled={pending}>
+          <Button type="button" variant={step === 'results' ? 'secondary' : 'default'} onClick={save} disabled={pending}>
             {pending ? t('saving') : step === 'results' ? t('save') : t('saveNext')}
           </Button>
+          {step === 'results' && <Button type="button" onClick={() => setAsking(true)} disabled={pending}>{t('submit')}</Button>}
         </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={t('submit')} description={t('submitConfirm', { name })} confirmLabel={t('submit')} cancelLabel={t('cancel')}
+          variant="default" onConfirm={submit} onCancel={() => setAsking(false)}
+        />
       )}
     </div>
   );
