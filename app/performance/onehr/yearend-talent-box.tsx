@@ -18,6 +18,8 @@ export interface TalentBoxProps {
   confirm?: (box: TalentBoxConfirm) => Promise<boolean>;
   /** Resolves to the words to show; the host passes the new `box` back. Left out, with `confirm`, where the box is read only. */
   onMove?: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
+  /** What opens under a name where the box is read only. */
+  summary?: (person: BoxPerson) => ReactNode;
   /** Left out where this box has no lock. */
   onLock?: () => Promise<string>;
 }
@@ -71,7 +73,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
   );
 }
 
-export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, onLock }: TalentBoxProps) {
+export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, summary, onLock }: TalentBoxProps) {
   const [locking, setLocking] = useState(false);
   const [cell, setCell] = useState<{ column: number; pot: string } | null>(null);
   const [movedOnly, setMovedOnly] = useState(false);
@@ -105,7 +107,7 @@ export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, 
   );
   const row = (p: BoxPerson) => (
     <li key={p.id} className="border-b py-2">
-      {onMove ? (
+      {onMove || summary ? (
         <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={open === p.id}
           onClick={() => setOpen(open === p.id ? null : p.id)}>{face(p)}</button>
       ) : <div className="flex w-full items-center gap-2">{face(p)}</div>}
@@ -113,6 +115,7 @@ export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, 
       {open === p.id && onMove && confirm ? (
         <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} confirm={confirm} onMove={onMove} say={setWords} />
       ) : null}
+      {open === p.id && summary ? summary(p) : null}
     </li>
   );
   return (

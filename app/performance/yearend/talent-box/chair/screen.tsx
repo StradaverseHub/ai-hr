@@ -3,11 +3,12 @@
 import type { ReactNode } from 'react';
 import type { TalentBox } from '@/packs/performance/onehr/yearend-talent-box-service';
 import { YearendTalentBox } from '../../../onehr/yearend-talent-box';
+import { ChairPersonSummary } from './summary';
 
 export function ChairTalentBoxScreen({ title, unit, nav, box, notReleased }: {
   title: string; unit: string; nav: ReactNode; box: TalentBox; notReleased: { status: string; text: string } | null;
 }) {
-  if (!notReleased) return <YearendTalentBox title={title} unit={unit} nav={nav} box={box} />;
+  if (!notReleased) return <YearendTalentBox title={title} unit={unit} nav={nav} box={box} summary={(p) => <ChairPersonSummary id={p.id} />} />;
   return (
     <section className="rounded-xl border p-4">
       <header className="flex flex-wrap items-center gap-3">

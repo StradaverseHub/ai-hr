@@ -6,12 +6,14 @@ import { mytDate } from './notice-bar';
 import { properName } from './source-guards';
 import { calibJoin, displayBg, displayCompany, displayMapOf, type UnitEnv } from './yearend-calibration-unit-model';
 import { talentCategory } from './yearend-talent-move-model';
-import { inPopulation, populationFacts, type PopulationTables } from './yearend-tbox-round2-read-service';
+import { inPopulation, PM_LABEL_NAMES, populationFacts, type PopulationTables } from './yearend-tbox-round2-read-service';
 
 export interface ChairPersonRow {
   id: number; role: string; business_group: string; company: string | null; department: string | null; job_grade: string | null;
   manager_id: number | null; left_at: string | null; is_demo: number | null; user_role_id: number | null; years_of_service: number | null;
   confirmed: boolean; released: boolean; full_name: string | null; employee_id: string | null; job_title: string | null;
+  /** Their line manager's name, only where released. */
+  manager_name: string | null;
 }
 type Rows = readonly Record<string, unknown>[];
 export interface ChairRead {
@@ -159,5 +161,23 @@ export function chairView(r: ChairReview, pick: ChairPick = {}): ChairView {
     unitsLocked: counted.filter((u) => u.locked).length, unitsAll: counted.length,
     totals: notReleased ? null : { n: people.length, superStar, star, pip, solidCore: people.length - superStar - star - pip },
     people,
+  };
+}
+
+export type ChairSummary = {
+  name: string; kpiBand: string; potentialBand: string; talentStatus: string;
+  jobTitle: string; unit: string; businessGroup: string; lineManager: string;
+};
+
+/** `chair_person_summary`: these facts and nothing else. No remark, 360 line, KPI line, competency, Career Plan or past
+ * talent status. Null for anyone who is not on his box. */
+export function chairSummary(r: ChairRead, review: ChairReview, id: number): ChairSummary | null {
+  const p = review.people.find((x) => x.id === id);
+  if (!p) return null;
+  const g = review.groups.find((x) => x.key === p.group);
+  return {
+    name: p.name, kpiBand: `${p.performance} (${PM_LABEL_NAMES[p.performance] ?? p.performance})`, potentialBand: p.potential,
+    talentStatus: p.category, jobTitle: p.title, unit: g?.units.find((u) => u.key === p.unit)?.label ?? '',
+    businessGroup: g?.label ?? '', lineManager: r.people.find((x) => x.id === id)?.manager_name ?? '',
   };
 }

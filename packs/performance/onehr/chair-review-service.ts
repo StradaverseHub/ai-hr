@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
-import { chairPopulation, chairReview, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairView } from './chair-review-model';
+import { chairPopulation, chairReview, chairSummary, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairReview, type ChairSummary, type ChairView } from './chair-review-model';
 import { chairState, ownsAny } from './chair-state';
 import { pmEffectiveBand } from './core-bands';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
@@ -24,7 +24,7 @@ async function bandsNow(tenantId: string, cycleId: number, ids: readonly number[
 }
 
 /** Null for anyone but the holder of the seat, and while the Chairman view is off. */
-export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): Promise<ChairView | null> {
+async function loadChairReview(s: SessionContext): Promise<{ read: ChairRead; review: ChairReview } | null> {
   if (!chairOn(process.env)) return null;
   const got = await withTenant(s, async (tx) => {
     const [row] = await tx.execute<{ r: ChairRead | null }>(sql`select app.onehr_ye_chair_read() as r`);
@@ -35,7 +35,18 @@ export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): P
   const population = chairPopulation(read);
   const released = population.filter((p) => p.released && p.id !== read.me).map((p) => p.id);
   const bands: ChairBands = read.cycle ? await bandsNow(s.tenantId, read.cycle.id, released) : new Map();
-  return chairView(chairReview(read, population, bands, seat), pick);
+  return { read, review: chairReview(read, population, bands, seat) };
+}
+
+export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): Promise<ChairView | null> {
+  const got = await loadChairReview(s);
+  return got && chairView(got.review, pick);
+}
+
+/** One person of his box. Null for anyone else, and for every viewer but the holder. */
+export async function chairSummaryFor(s: SessionContext, id: number): Promise<ChairSummary | null> {
+  const got = await loadChairReview(s);
+  return got && chairSummary(got.read, got.review, id);
 }
 
 /** Whether this session holds the seat: who is shown the way to the page. */

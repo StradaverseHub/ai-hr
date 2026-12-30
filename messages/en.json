@@ -32209,7 +32209,19 @@
       "totals": "Super Star {superStar} · Star {star} · PIP {pip} · All others {others}",
       "notReleased": "Not released yet",
       "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
-      "notReleasedScope": "Nothing in {scope} is released to leaders yet."
+      "notReleasedScope": "Nothing in {scope} is released to leaders yet.",
+      "summary": {
+        "loading": "Loading…",
+        "none": "Not in the released results.",
+        "failed": "Couldn’t open their summary. Try again.",
+        "kpiBand": "Final KPI band",
+        "potentialBand": "Final potential band",
+        "talentStatus": "Talent status",
+        "jobTitle": "Job title",
+        "unit": "Business unit",
+        "businessGroup": "Business group",
+        "lineManager": "Line manager"
+      }
     },
     "buLine": {
       "head": "Set by the unit",
