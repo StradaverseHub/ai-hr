@@ -51,7 +51,7 @@ async function calibrationAxes(tx: Tx, tenantId: string, cycleId: number, subjec
   const res = await tx.execute(sql`SELECT u.*, EXISTS (SELECT 1 FROM onehr_ye_kpi_target k WHERE k.tenant_id = u.tenant_id
     AND k.cycle_id = ${cycleId} AND k.subject_id = u.id) AS has_target
     FROM onehr_ye_person u WHERE u.tenant_id = ${tenantId} AND u.id = ${subjectId}`);
-  const found = ((res as unknown as { rows?: unknown[] }).rows ?? (res as unknown as unknown[])) as (Parameters<typeof inPopulation>[0] & { has_target?: unknown })[];
+  const found = ((res as unknown as { rows?: unknown[] }).rows ?? (res as unknown as unknown[])) as (Parameters<typeof inPopulation>[0] & { id?: unknown; has_target?: unknown })[];
   const [u] = await withConfirmed(tx, found, [subjectId]);
   const within = (modules?: readonly string[]) => !!u && inPopulation(u, populationFacts(tables, Date.now(), modules), { bgceoBox: false });
   return { pm: within(['pm']) && u.has_target === true, pot: within() };
