@@ -29,7 +29,6 @@ export default async function JoinersPage({ searchParams }: {
   const at = (section: string, tab: string, page?: string) => (data.cycle ? adminPageHref(data.cycle.id, section, tab, page) : null);
   const places: Record<JoinerGap, (personId: string | null) => string | null> = {
     noLm: () => '/performance/leaders?tab=lines',
-    noHod: () => '/performance/leaders?tab=hod',
     noJob: (personId) => (personId ? `/admin/personnel/${personId}` : null),
     noKpi: () => at('performance', 'run', 'progress'),
     noCompetency: () => at('competency', 'run', 'assignCompetencies'),

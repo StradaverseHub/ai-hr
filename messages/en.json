@@ -34838,7 +34838,6 @@
         "out": "Not taking part",
         "all": "All",
         "noLm": "No line manager",
-        "noHod": "No HOD",
         "noJob": "No job",
         "noKpi": "No KPIs",
         "noCompetency": "No competencies",
@@ -34846,7 +34845,6 @@
       },
       "gap": {
         "noLm": "No line manager",
-        "noHod": "No HOD",
         "noJob": "No job",
         "noKpi": "No KPIs",
         "noCompetency": "No competencies",

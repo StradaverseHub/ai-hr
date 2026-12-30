@@ -49,13 +49,14 @@ export async function readJoiners(
           and l.line_type = 'administrative' and l.superseded_at is null and ${current('l')}
           and not exists(select 1 from app.onehr_employment m
             where m.id = l.manager_employment_id and m.terminated_on <= ${today}::date))`,
-      hod: sql<boolean>`exists(
-        select 1 from performance_hod_assignment h where h.subject_employment_id = ${e.id} and ${current('h')})`,
     }, sql`app.onehr_admin(${e.companyId}) and (${e.terminatedOn} is null or ${e.terminatedOn} > ${today}::date)`);
 
+    const made = new Map([...await tx.execute<{ id: string; at: string; day: string }>(sql`
+      select id, extract(epoch from created_at)::text as at, (created_at at time zone 'Asia/Kuala_Lumpur')::date::text as day
+      from app.onehr_employment_made()`)].map((r) => [r.id, r]));
     const seen = new Set<string>();
     const joiners = found.filter((p) => {
-      if (seen.has(p.id) || !isJoiner({ joinedOn: p.joinedOn, confirmedOn: p.confirmedOn }, openedOn, today)) return false;
+      if (seen.has(p.id) || !isJoiner({ recordedOn: made.get(p.id)?.day ?? p.joinedOn, confirmedOn: p.confirmedOn }, openedOn, today)) return false;
       seen.add(p.id);
       return true;
     });
@@ -70,7 +71,7 @@ export async function readJoiners(
     const all: JoinerRow[] = joiners.map((p) => {
       const part = parts.get(p.id), mine = work.get(p.id), takingPart = !!part?.takingPart;
       const missing = joinerMissing({
-        takingPart, rated: !!policy?.modules.tm, lm: p.lm, hod: p.hod, job: !!p.title,
+        takingPart, rated: !!policy?.modules.tm, lm: p.lm, job: !!p.title,
         kpis: mine?.kpis ?? 0, competencies: mine?.competencies ?? 0, panel: mine?.panel ?? 0, minRaters: policy?.minValid ?? 1,
       });
       return {
@@ -79,9 +80,9 @@ export async function readJoiners(
         takingPart, why: takingPart || !cycle ? null : outReason(part?.reason ?? '') ?? 'native_rule', missing,
       };
     });
-    // Newest first, by the later of the day they joined and the day that brought them in.
-    const since = (r: JoinerRow) => (r.newlyConfirmed && r.confirmedOn! > r.joinedOn ? r.confirmedOn! : r.joinedOn);
-    all.sort((a, b) => since(b).localeCompare(since(a)) || a.name.localeCompare(b.name));
+    // Newest record first.
+    const madeAt = (r: JoinerRow) => Number(made.get(r.id)?.at ?? 0);
+    all.sort((a, b) => madeAt(b) - madeAt(a) || a.name.localeCompare(b.name));
 
     const counts = Object.fromEntries(joinerTabs.map((tab) => [tab, all.filter((r) => inJoinerTab(tab, r)).length])) as Record<JoinerTab, number>;
     const tab = joinerTabs.find((x) => x === query.tab) ?? (counts.taking ? 'taking' : 'all');
