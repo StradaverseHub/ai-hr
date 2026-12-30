@@ -536,7 +536,7 @@ describe('d5444f97 · "Leavers this period" and the run itself', () => {
     const slip = async () => (await owner.db.select().from(schema.payslip).where(eq(schema.payslip.batchId, batchId)))[0];
     const amounts = (s: Awaited<ReturnType<typeof slip>>) => {
       const statutory = Object.fromEntries(Object.entries((s.statutory ?? {}) as Record<string, unknown>).filter(([key]) => /^(epf|socso|eis|pcb|unpaidLeaveDeduction)/i.test(key)));
-      return { basic: s.basic, gross: s.grossPay, net: s.netPay, other: s.otherDeductions, statutory };
+      return { basic: s.basicSalary, gross: s.grossPay, net: s.netPay, other: s.otherDeductions, statutory };
     };
     const without = await slip();
     expect(Object.keys(amounts(without).statutory).length, 'non-vacuous').toBeGreaterThan(2);
