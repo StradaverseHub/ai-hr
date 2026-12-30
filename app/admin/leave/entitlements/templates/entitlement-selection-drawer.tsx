@@ -61,7 +61,7 @@ import { saveEntitlementSelectionAction, searchEntitlementSelectionAction, type 
 type Mode = 'criteria' | 'named';
 type SaveRefusal = Extract<Awaited<ReturnType<typeof saveEntitlementSelectionAction>>, { ok: false }>;
 /** `putBack` (1472380d): who of the employees HR took out of this table's group comes back into it. */
-type EmployeeChoice = { mode: 'criteria'; criteria: GroupLimits; everyone: boolean; putBack?: PutBack } | { mode: 'named'; ops: SelectionOp[] };
+export type EmployeeChoice = { mode: 'criteria'; criteria: GroupLimits; everyone: boolean; putBack?: PutBack } | { mode: 'named'; ops: SelectionOp[] };
 
 /** Always on screen; the others are under More filters. */
 const FIRST_FILTERS = ['companyIds', 'gradeIds', 'employmentTypes'];

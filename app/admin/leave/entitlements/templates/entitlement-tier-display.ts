@@ -65,7 +65,9 @@ export function tierProblems(tiers: readonly { fromYears: string; toYears: strin
   const at: TierProblem =
     range.code === 'lastNotOpen'
       ? { field: 'toYears', code: 'lastNotOpen' }
-      : { field: 'fromYears', code: range.code === 'overlap' || range.code === 'gap' ? range.code : 'firstNotZero', years: range.startAt ?? 0 };
+      : 'startAt' in range
+        ? { field: 'fromYears', code: range.code, years: range.startAt }
+        : { field: 'fromYears', code: 'firstNotZero', years: 0 };
   return own.map((x, i) => (i === range.index && (x === null || x.code === 'missing') ? at : x));
 }
 
