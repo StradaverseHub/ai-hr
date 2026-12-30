@@ -65,6 +65,7 @@ const ENTRIES:Record<string,readonly Reader[]>={
  'scripts/capture-usage.ts':[],
  'scripts/entitlement-alarm.ts':[],
  'scripts/expire-carry.ts':[],
+ 'scripts/leave-entitlement-schedule.ts':[],
  'scripts/payroll-read-access-check.ts':[],
  'scripts/provision-runner.ts':[],
  'scripts/resync-child-relief-grid.ts':[],

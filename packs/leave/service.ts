@@ -217,6 +217,9 @@ export * from '../../core/leave-ledger-archive';
 // 93249794 — the Generate Entitlement service. Outside callers reach it HERE, never through core/,
 // which is what keeps it inside the pack boundary declared in test/leave-pack-drift.test.ts.
 export * from '../../core/leave-generation';
+// dea9ee30 — what the Automatic Entitlement Scheduler leaves to the monthly run (scripts/accrue-earned.ts). Named: the settings
+// themselves are saved and read by the leave type's own page.
+export { monthlyRunScope } from '../../core/leave-type-schedule';
 
 // Shared canonical reads, with explicit transaction handles for one read-only report snapshot.
 export { leaveBalancesTx, leaveEntitlementBreakdownTx } from '../../core/read';

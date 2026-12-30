@@ -25,6 +25,7 @@ import type {
   LeaveGenerationRunResults,
   LeaveYearGrantFigures,
 } from '../core/leave-generation';
+import { GENERATION_RUN_STATUSES, type GenerationExecutionType, type GenerationRunStatus } from './leave-generation-status';
 
 /**
  * Does this line count as PASSED for its employee? granted, already granted this year, or an earned Annual
@@ -33,6 +34,12 @@ import type {
  */
 export function generationLinePasses(l: Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual'>): boolean {
   return l.outcome === 'granted' || l.outcome === 'already_open' || l.earnedAccrual != null;
+}
+
+/** a90db304 — why no entitlement is due on a line that did not pass, as a run's summary counts it: the engine's outcome, or the
+ *  detail it gave with it. */
+export function notGrantedCode(l: { outcome: string; noEntitlementDetail?: string; earnedMethodNotAnnualLeave: boolean }): string {
+  return l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome);
 }
 
 /** Where a reason can be fixed. Fixed admin addresses; the screen renders them as links. */
@@ -119,10 +126,37 @@ export function notIncludedReason(
 }
 
 /** The address of the screen, and the query parameters of its Recent Generation Records (ae9af453): the run whose results are
- *  open, and the page of records. The page's own names, so they never mix with `job` and `error`. */
+ *  open, the page of records, and what the records are narrowed to (a90db304). The page's own names, so they never mix with `job`
+ *  and `error`. */
 export const GENERATE_HREF = '/admin/leave-config/generate';
 export const GENERATION_RUN_PARAM = 'results';
-export const GENERATION_RUNS_PARAMS = { page: 'runsPage', after: 'runsAfter', before: 'runsBefore' } as const;
+export const GENERATION_RUNS_PARAMS = {
+  page: 'runsPage', after: 'runsAfter', before: 'runsBefore', executionType: 'runsExecution', status: 'runsStatus', leaveType: 'runsLeaveType',
+} as const;
+
+/** a90db304 — what the records are narrowed to, as the address holds it. Anything the address cannot mean is left out. */
+export type GenerationRunsNarrowing = { executionType?: GenerationExecutionType; status?: GenerationRunStatus; leaveTypeId?: string };
+export function readGenerationRunsNarrowing(one: (key: string) => string | undefined): GenerationRunsNarrowing {
+  const executionType = one(GENERATION_RUNS_PARAMS.executionType);
+  const status = GENERATION_RUN_STATUSES.find((x) => x === one(GENERATION_RUNS_PARAMS.status));
+  const leaveTypeId = one(GENERATION_RUNS_PARAMS.leaveType);
+  return {
+    ...(executionType === 'manual' || executionType === 'scheduler' ? { executionType } : {}),
+    ...(status ? { status } : {}),
+    ...(leaveTypeId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(leaveTypeId) ? { leaveTypeId } : {}),
+  };
+}
+/** The records narrowed so, from the first page; `cursor` for another one. */
+export function generationRunsHref(to: GenerationRunsNarrowing, cursor: Record<string, string | number | undefined> = {}): string {
+  const query = new URLSearchParams();
+  const put = (key: string, value: string | number | undefined) => { if (value !== undefined && value !== '') query.set(key, String(value)); };
+  put(GENERATION_RUNS_PARAMS.executionType, to.executionType);
+  put(GENERATION_RUNS_PARAMS.status, to.status);
+  put(GENERATION_RUNS_PARAMS.leaveType, to.leaveTypeId);
+  for (const [key, value] of Object.entries(cursor)) put(key, value);
+  const text = query.toString();
+  return text ? `${GENERATE_HREF}?${text}` : GENERATE_HREF;
+}
 
 /** The cards above the per-employee results, in the order they are shown. */
 export const GENERATION_RESULT_FILTERS = ['all', 'granted', 'not_granted', 'not_included'] as const;
