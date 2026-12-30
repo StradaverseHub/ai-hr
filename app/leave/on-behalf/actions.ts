@@ -82,7 +82,7 @@ async function decideForApprover(
     return { navigate: backToApprover(formData, { error: await onBehalfErrorMessage(e) }) };
   }
 }
-const decisionOf = (value: unknown) => (value === 'approved' || value === 'rejected' ? value : null);
+const decisionOf = (value: unknown): 'approved' | 'rejected' | null => (value === 'approved' || value === 'rejected' ? value : null);
 const reasonOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
 
 /** Approve on Behalf: the open step of one application, whole. */

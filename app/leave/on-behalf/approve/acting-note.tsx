@@ -27,6 +27,7 @@ export function ActingNoteProvider({ children }: { children: ReactNode }) {
       return false;
     },
     fields: { note },
+    steady: true,
   }), [note]);
   const shown = useMemo(() => ({ value, set, missing: asked && !note, field }), [value, asked, note]);
   return (

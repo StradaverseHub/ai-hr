@@ -9,7 +9,7 @@ import { Button, inputCls } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { decideLeaveDatesAction } from './actions';
 import type { ActionNavigation } from '@/lib/action-navigation';
-import { DecisionForm, useDecisionGate, type DecisionFields } from './decision-gate';
+import { DecisionButton, DecisionForm, useDecisionGate, type DecisionFields } from './decision-gate';
 
 // ADR-0068 §6 / R17 600be8ac / R18 7e532d23 — the per-date DECISION TABLE of ONE per-date-approval leave
 // request. R18 restyled the presentation from an inline <details> expander into a MODAL opened from an
@@ -242,9 +242,9 @@ export function LeaveDateBreakdown({
                     <input type="hidden" name="sort" value={nav.sort} />
                   </>
                 )}
-                <Button type="submit" size="sm" disabled={missingReason}>
+                <DecisionButton disabled={missingReason}>
                   {labels.submitDecisions}
-                </Button>
+                </DecisionButton>
               </DecisionForm>
             )}
           </div>
