@@ -84,6 +84,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const placed = box.people.filter((p) => p.placed);
   const unplaced = box.people.filter((p) => !p.placed);
   const movedCount = box.people.filter(moved).length;
+  const someOpen = box.people.some((p) => p.reason === null);
   const list = placed.filter((p) => (!movedOnly || moved(p))
     && (cell === null || inCell(p, COLUMNS[cell.column]!.bands, cell.pot)));
   const row = (p: BoxPerson) => (
@@ -96,7 +97,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <span className="block text-xs text-muted-foreground">
             {[p.company, p.placed ? talentCategory(p.pm.band, p.pot.band) : 'Not placed yet', moved(p) ? 'Moved' : null,
               p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null,
-              p.reason !== null && box.closedReason === null ? 'Closed' : null].filter(Boolean).join(' · ')}
+              p.reason !== null && someOpen ? 'Closed' : null].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
