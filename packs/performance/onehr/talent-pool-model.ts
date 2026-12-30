@@ -13,7 +13,10 @@ export type TalentPoolPerson = {
   id: number; name: string; title: string; grade: string; department: string; unit: string; businessGroup: string;
   status: TalentPoolStatus; performance: PMBand | null; potential: PotentialBand | null;
 };
-export type TalentPoolList = { year: number | null; releasedOn: string | null; byUnit: boolean; people: TalentPoolPerson[]; hasBox: boolean };
+export type TalentPoolList = { year: number | null; releasedOn: string | null; byUnit: boolean; people: TalentPoolPerson[]; hasBox: boolean;
+  /** In this list with nothing in next year's development plan. Null until that Early Year starts. */
+  noPlan: number[] | null;
+};
 
 export const TALENT_POOL_VIEWS = ['year', 'plan', 'kpis'] as const;
 export type TalentPoolView = (typeof TALENT_POOL_VIEWS)[number];
@@ -37,8 +40,8 @@ export const talentPoolYears = (joinedOn: string | null, today: string): number 
   joinedOn ? Math.round((Date.parse(today) - Date.parse(joinedOn)) / 86_400_000 / 365.25 * 10) / 10 : null;
 export type TalentPoolRecord = { person: TalentPoolPerson } & TalentPoolFacts;
 
-export type TalentPoolFilters = { status: TalentPoolStatus | ''; words: string; unit: string; department: string; grade: string };
-export const NO_FILTERS: TalentPoolFilters = { status: '', words: '', unit: '', department: '', grade: '' };
+export type TalentPoolFilters = { status: TalentPoolStatus | ''; words: string; unit: string; department: string; grade: string; noPlan: boolean };
+export const NO_FILTERS: TalentPoolFilters = { status: '', words: '', unit: '', department: '', grade: '', noPlan: false };
 
 /** Super Stars first, then by name. */
 export const talentPoolOrder = <T extends Pick<TalentPoolPerson, 'id' | 'name' | 'status'>>(people: readonly T[]): T[] =>
@@ -51,10 +54,10 @@ export const talentPoolOrder = <T extends Pick<TalentPoolPerson, 'id' | 'name' |
 export const talentPoolCount = (people: readonly TalentPoolPerson[], status: TalentPoolStatus | ''): number =>
   status ? people.filter((p) => p.status === status).length : people.length;
 
-export function talentPoolRows(people: readonly TalentPoolPerson[], f: TalentPoolFilters): TalentPoolPerson[] {
+export function talentPoolRows(people: readonly TalentPoolPerson[], f: TalentPoolFilters, noPlan: readonly number[]): TalentPoolPerson[] {
   const words = f.words.trim().toLowerCase();
   return people.filter((p) => (!f.status || p.status === f.status) && (!f.unit || p.unit === f.unit)
-    && (!f.department || p.department === f.department) && (!f.grade || p.grade === f.grade)
+    && (!f.department || p.department === f.department) && (!f.grade || p.grade === f.grade) && (!f.noPlan || noPlan.includes(p.id))
     && (!words || p.name.toLowerCase().includes(words) || p.title.toLowerCase().includes(words)));
 }
 

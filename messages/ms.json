@@ -33415,6 +33415,8 @@
       "unit": "Unit",
       "department": "Department",
       "grade": "Grade",
+      "noPlan": "No plan",
+      "noPlanHint": "Nothing in next year's development plan yet",
       "anyUnit": "All units",
       "anyDepartment": "All departments",
       "anyGrade": "All grades",

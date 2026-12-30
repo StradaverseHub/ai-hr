@@ -85,8 +85,9 @@ export async function loadTalentPool(ctx: SessionContext): Promise<TalentPoolLis
     const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_open() as ok`);
     if (!open?.ok) return null;
     const year = await poolYear(tx, ctx.tenantId);
-    if (!year) return { year: null, releasedOn: null, byUnit: false, people: [], hasBox: false };
-    const [row] = await tx.execute<{ pool: { byUnit: boolean; people: Row[] } | null; box: boolean }>(sql`select app.onehr_talent_pool(${year.cycleId}::int) as pool, app.onehr_talent_pool_box_open() as box`);
+    if (!year) return { year: null, releasedOn: null, byUnit: false, people: [], hasBox: false, noPlan: null };
+    const [row] = await tx.execute<{ pool: { byUnit: boolean; people: Row[] } | null; box: boolean; noPlan: number[] | null }>(sql`select app.onehr_talent_pool(${year.cycleId}::int) as pool,
+      app.onehr_talent_pool_box_open() as box, to_jsonb(app.onehr_talent_pool_no_plan(${year.cycleId}::int)) as "noPlan"`);
     if (!row?.pool) return null;
     const { byUnit, people } = row.pool;
     const bands = await leaderBands(ctx.tenantId, year.cycleId, people.map((p) => p.id));
@@ -95,6 +96,7 @@ export async function loadTalentPool(ctx: SessionContext): Promise<TalentPoolLis
       releasedOn: releasedOn(year.releasedAt),
       byUnit,
       hasBox: row.box,
+      noPlan: row.noPlan,
       people: talentPoolOrder(people.map((p) => shown(p, bands))),
     };
   });

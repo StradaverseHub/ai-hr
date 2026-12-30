@@ -14,8 +14,8 @@ const ANY = { unit: 'anyUnit', department: 'anyDepartment', grade: 'anyGrade' } 
 export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
   const t = useTranslations('onehr.talentPool');
   const [f, setF] = useState<TalentPoolFilters>(NO_FILTERS);
-  const { people } = pool;
-  const rows = useMemo(() => talentPoolRows(people, f), [people, f]);
+  const { people, noPlan } = pool;
+  const rows = useMemo(() => talentPoolRows(people, f, noPlan ?? []), [people, noPlan, f]);
   if (pool.year === null || !people.length) {
     return <div className="rounded-md border border-border p-5 text-sm">
       <p className="font-medium">{pool.year === null ? t('noResults') : t('none')}</p>
@@ -26,11 +26,13 @@ export function TalentPoolTable({ pool }: { pool: TalentPoolList }) {
   const selects = ([['unit', units], ['department', talentPoolChoices(people, 'department')], ['grade', talentPoolChoices(people, 'grade')]] as const)
     .filter(([key, values]) => key !== 'unit' || values.length > 1);
   const th = 'px-3 py-2 text-left font-medium', td = 'px-3 py-2 align-top';
+  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-xs ${on ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`;
   return <div className="space-y-4">
     {people.length >= TALENT_POOL_FILTERS_FROM && <>
       <div role="group" aria-label={t('status')} className="flex flex-wrap items-center gap-2">
-        {(['', ...TALENT_POOL_STATUSES] as const).map((s) => <button key={s || 'all'} type="button" aria-pressed={f.status === s} onClick={() => setF({ ...f, status: s })}
-          className={`rounded-full border px-3 py-1 text-xs ${f.status === s ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{s ? t(TALENT_POOL_STATUS_WORD[s]) : t('all')} <b>{talentPoolCount(people, s)}</b></button>)}
+        {(['', ...TALENT_POOL_STATUSES] as const).map((s) => <button key={s || 'all'} type="button" aria-pressed={!f.noPlan && f.status === s} onClick={() => setF({ ...f, status: s, noPlan: false })} className={chip(!f.noPlan && f.status === s)}>
+          {s ? t(TALENT_POOL_STATUS_WORD[s]) : t('all')} <b>{talentPoolCount(people, s)}</b></button>)}
+        {!!noPlan?.length && <button type="button" aria-pressed={f.noPlan} title={t('noPlanHint')} onClick={() => setF({ ...NO_FILTERS, noPlan: !f.noPlan })} className={chip(f.noPlan)}>{t('noPlan')} <b>{noPlan.length}</b></button>}
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <input type="search" aria-label={t('search')} placeholder={t('search')} value={f.words} onChange={(e) => setF({ ...f, words: e.target.value })} className={`${inputCls} max-w-xs`} />
