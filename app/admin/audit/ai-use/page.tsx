@@ -2,8 +2,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader, SectionHeader, tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { requireAdmin } from '@/lib/authz';
-import { aiUseReport, type AiUseRow } from '@/packs/performance/onehr/ai-use-report';
-import { USAGE_MIN_PEOPLE } from '@/packs/performance/onehr/system-usage';
+import { AI_USE_MIN_PEOPLE, aiUseReport, type AiUseRow } from '@/packs/performance/onehr/ai-use-report';
 
 const FEATURES = ['performance_360', 'performance_assistant', 'performance_calib', 'performance_idp', 'performance_pm', 'performance_review', 'performance_tc'] as const;
 
@@ -11,12 +10,12 @@ export default async function AiUsePage() {
   const report = await aiUseReport(await requireAdmin());
   if (!report) notFound();
   const t = await getTranslations('admin.audit.aiUse');
-  const small = t('fewer', { min: USAGE_MIN_PEOPLE });
+  const withheld = t('withheld');
   const feature = (key: string) => {
     const known = FEATURES.find((f) => f === key);
     return known ? t(`feature_${known}`) : key;
   };
-  const tiles = (['requests', 'people', 'blocked', 'tokens'] as const).map((k) => ({ label: t(k), value: report.total[k].toLocaleString('en-MY') }));
+  const tiles = (['requests', 'people', 'blocked', 'tokens'] as const).map((k) => ({ label: t(k), value: report.total[k]?.toLocaleString('en-MY') ?? t('underMin', { min: AI_USE_MIN_PEOPLE }) }));
   const table = (first: string, rows: AiUseRow[], name: (key: string) => string) =>
     rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : (
       <div className={tableWrapCls}>
@@ -31,7 +30,7 @@ export default async function AiUsePage() {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="px-3 py-2">{name(r.key)}</td>
-                {r.requests === null ? <td colSpan={4} className={`px-3 py-2 ${tableAmountCls}`}>{small}</td> : (
+                {r.requests === null ? <td colSpan={4} className={`px-3 py-2 ${tableAmountCls}`}>{withheld}</td> : (
                   [r.people, r.requests, r.blocked, r.tokens].map((n, i) => <td key={i} className={`px-3 py-2 ${tableAmountCls}`}>{n?.toLocaleString('en-MY')}</td>)
                 )}
               </tr>
