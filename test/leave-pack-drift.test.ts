@@ -297,6 +297,10 @@ const ALWAYS_ALLOWED = [
   // a90db304: which reason code an error of a generation run becomes. Part of core/leave-generation, which it is read by, and it
   // names the engines' own refusals. Not a BOUNDARY: the drivers (core/leave-cohort-worker) read it too.
   'core/leave-generation-failure.ts',
+  // fed8129b: core/leave-generation's own parts, which read what it stored: why each line of a run is what it is, and its employees a
+  // page at a time. Implementation, like the file they were written beside.
+  'core/leave-generation-log.ts',
+  'core/leave-generation-list.ts',
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

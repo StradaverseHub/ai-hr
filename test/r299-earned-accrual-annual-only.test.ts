@@ -753,7 +753,7 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect((await leaveEntitlementBreakdown(ctx(), employmentId, typeId, MID))!.entitlementStatus).toBe('earned_accrual');
   });
 
-  it('GENERATE ENTITLEMENT — the stranded line is flagged, Annual Leave is not; the STORED outcome is unchanged', async () => {
+  it('GENERATE ENTITLEMENT — the stranded line is flagged, Annual Leave is not; the run keeps which of the two it was', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     for (const id of [sick, b.annualLeaveTypeId]) {
       await setMethod(id, 'earned_monthly');
@@ -775,14 +775,15 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(lineFor(preview.lines, sick)).toEqual([{ outcome: 'earned_method', flag: true }]);
     expect(lineFor(preview.lines, b.annualLeaveTypeId)).toEqual([{ outcome: 'earned_method', flag: false }]);
 
-    // NOT A NEW STORED VALUE: the processing log keeps the engine's outcome verbatim for both.
+    // The engine's outcome is the same for both. fed8129b: the record keeps the stranded one under its own reason, so a method HR
+    // chooses later does not change what an old run says.
     const run = await runLeaveGeneration(ctx(), req);
     const stored = await owner.db
       .select({ leaveTypeId: schema.leaveGenerationRunItem.leaveTypeId, outcome: schema.leaveGenerationRunItem.outcome })
       .from(schema.leaveGenerationRunItem)
       .where(eq(schema.leaveGenerationRunItem.runId, run.runId!))
       .orderBy(asc(schema.leaveGenerationRunItem.leaveTypeId));
-    expect(stored.filter((r) => r.leaveTypeId === sick).map((r) => r.outcome)).toEqual(['earned_method']);
+    expect(stored.filter((r) => r.leaveTypeId === sick).map((r) => r.outcome)).toEqual(['unconfigured_method']);
     expect(stored.filter((r) => r.leaveTypeId === b.annualLeaveTypeId).map((r) => r.outcome)).toEqual(['earned_method']);
     const csv = await leaveGenerationRunCsv(ctx(), { runId: run.runId! });
     expect(csv.content).not.toContain('not_annual');
@@ -833,23 +834,29 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(rule).toMatch(
       /case 'earned_method':\s*return l\.earnedMethodNotAnnualLeave\s*\?\s*\{ key: 'generateOutcomeEarnedMethodNotAnnualLeave'/,
     );
-    expect(rule).toContain('earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,');
+    // fed8129b: the status of an employee and the sentence in their row read the same flag, each in one place.
+    expect(rule).toContain("l.noEntitlementDetail ?? (l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome)");
+    expect(read('lib/leave-generation-people.ts')).toContain("code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome");
     expect(rule).not.toContain('earnedMethodNotAnnualLeave: false');
     const history = read('core/leave-generation.ts');
     expect(history).toContain(
       "i.outcome === 'earned_method' && !creditRunCovers(i.type),",
     );
-    expect(read('components/leave/generate-validation.tsx')).toContain('previewResultRows(result)');
-    expect(read('components/leave/generate-run-results.tsx')).toContain('runResultRows(results)');
-    expect(read('components/leave/generate-results-list.tsx')).toContain('t(reason.key');
+    // fed8129b: the rows are built on the server (rehearsalRows, and olderRunRows for a run that kept only its lines), by the same
+    // rule, and the list prints the sentence they came with.
+    expect(read('core/leave-generation-list.ts')).toContain('rehearsalRows(res, facts)');
+    expect(read('components/leave/generate-run-results.tsx')).toContain('olderRunRows(results.employees)');
+    expect(read('lib/leave-generation-people.ts')).toContain("code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome");
+    expect(read('components/leave/generate-people.tsx')).toContain('t(reason.key');
     for (const rel of [
       'components/leave/generate-form.tsx',
       'components/leave/generate-validation.tsx',
       'components/leave/generate-records.tsx',
       'components/leave/generate-run-results.tsx',
-      'components/leave/generate-results-list.tsx',
+      'components/leave/generate-people.tsx',
       'components/leave/generate-employee-panes.tsx',
       'lib/leave-generation-results.ts',
+      'lib/leave-generation-people.ts',
       'components/leave/LeaveDetailsPanel.tsx',
       'components/leave/leave-working.tsx',
       'components/leave/leave-balance-table.tsx',

@@ -11,11 +11,10 @@
  * one — but an earned part that did not run is not a success either, and a green toast would bury it. The
  * action posts `error` through the page's existing `?error=` channel beside the toast.
  *
- * ⚠️ WHAT `granted` COUNTS. It is EMPLOYEE × LEAVE TYPE records — `openLeaveYear` counts one per pair — and the
- * old toast said "{granted} employee(s)", which overstated the head count by the number of types selected.
- * The earned figures ARE employees while only Annual Leave earned: an accrual pair is one employee on the one active Annual
- * Leave. Those two nouns are the difference between the sentences below and the one they replace. 54667f1a: with another leave
- * type among them the figures are records too, and the sentence says "earned leave" (the keys that end in `Any`).
+ * WHAT IT COUNTS (fed8129b): EMPLOYEES, by the run's own four counts, the ones step 3 and the record show. It used to say the
+ * records of the year-open, one for each employee and leave type, which nobody reads as a number of people. The earned figures are
+ * employees too while only Annual Leave earned; 54667f1a: with another leave type among them they are records, and the sentence
+ * says "earned leave record(s)" (the keys that end in `Any`).
  *
  * 790f6fbc — a run until a month also says which month. Its earned part is up to two accruals, so one can fail while the other's
  * days are in: both are said, and the failed leave types are named with what adds their days.
@@ -30,13 +29,16 @@ export type GenerationTranslate = (key: string, values?: Record<string, string |
 
 export function leaveGenerationMessages(
   t: GenerationTranslate,
-  res: Pick<LeaveGenerationResult, 'year' | 'granted' | 'skipped' | 'forfeits' | 'accrual' | 'untilMonth'>,
+  res: Pick<LeaveGenerationResult, 'year' | 'forfeits' | 'accrual' | 'untilMonth' | 'people'>,
   /** 'YYYY-MM' in the reader's words, for a run until a month. */
   monthName: (yearMonth: string) => string = (yearMonth) => yearMonth,
 ): { toast: string; error: string | null } {
   const year = res.year;
   const any = res.accrual?.otherTypes ? 'Any' : '';
-  const parts = [t('generateToast', { year, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits })];
+  const { ready, needsReview } = res.people;
+  const parts = [t(ready > 0 ? 'generateToast' : 'generateToastNone', { year, count: ready })];
+  if (needsReview > 0) parts.push(t('generateToastReview', { count: needsReview }));
+  if (res.forfeits > 0) parts.push(t('generateToastForfeits', { count: res.forfeits }));
   if (res.untilMonth !== undefined) parts.push(t('generateToastMonth', { month: monthName(generationMonthKey(year, res.untilMonth)) }));
   let error: string | null = null;
   const acc = res.accrual;
