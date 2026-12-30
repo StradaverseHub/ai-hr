@@ -19,9 +19,9 @@ async function openList(tx: Tx, ctx: SessionContext, reviewId: string, lock: boo
   if (await isSelf(tx, r.row.employmentId)) throw Error('Ask another administrator to change your own competencies.');
   if (!r.cycle.policy.modules.tm || !['open', 'calibration'].includes(r.cycle.native.status)) throw Error('There is no active cycle to change.');
   if (r.row.competencyStatus === 'reviewed') throw Error(`Their manager has reviewed the self-assessment, so the list is final for ${r.cycle.native.name}.`);
-  const [state] = await tx.execute<{ open: boolean; name: string | null }>(sql`select app.onehr_added_item_open(${reviewId}::uuid) as open,
+  const [state] = await tx.execute<{ open: boolean; name: string | null }>(sql`select app.onehr_competency_add_open(${reviewId}::uuid) as open,
     (select l.full_name from app.onehr_person_labels(array[${r.row.employmentId}]::uuid[]) l) as name`);
-  if (!state?.open) throw Error('Their result is already worked out or they are not taking part, so their competencies are final.');
+  if (!state?.open) throw Error(`${state?.name ?? 'This person'}'s ${r.cycle.native.name} potential result is released, so their competencies are final.`);
   return { ...r, name: state.name ?? 'This person', library: r.cycle.policy.skills ?? [] };
 }
 

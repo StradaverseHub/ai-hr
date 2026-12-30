@@ -10130,6 +10130,13 @@
       "when": 1795495018340,
       "tag": "18340_onehr_add_competency",
       "breakpoints": true
+    },
+    {
+      "idx": 21407,
+      "version": "7",
+      "when": 1795495018341,
+      "tag": "18341_onehr_add_competency_until_release",
+      "breakpoints": true
     }
   ]
 }

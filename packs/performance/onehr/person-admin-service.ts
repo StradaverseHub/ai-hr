@@ -142,7 +142,7 @@ async function reviewTx(tx: Tx, id: string, cycleId: string): Promise<ReviewRow 
       (select count(*)::int from performance_onehr_panel p where p.review_id = r.review_id and p.archived_at is null and p.submitted_at is not null) as submitted,
       x.performance_released_at is not null as performance_released, x.potential_released_at is not null as potential_released,
       x.feedback_released_at is not null as feedback_released,
-      r.competency_status <> 'reviewed' and app.onehr_cycle_admin(r.cycle_id) and app.onehr_added_item_open(r.review_id) as can_add
+      app.onehr_cycle_admin(r.cycle_id) and app.onehr_competency_add_open(r.review_id) as can_add
     from performance_onehr_review r left join performance_assessment_release x on x.review_id = r.review_id
     where r.cycle_id = ${cycleId}::uuid and r.employment_id = ${id}::uuid and r.tenant_id = app.current_tenant_id() and app.onehr_admin(r.company_id)`);
   return r ?? null;
