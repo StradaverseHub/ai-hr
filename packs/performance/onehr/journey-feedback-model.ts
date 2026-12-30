@@ -33,7 +33,10 @@ export function feedbackWhere(stored: string | null): FeedbackWhere {
 
 type Part = { state: 'open' | 'waiting' | 'done' | 'later' };
 
-/** The person's own parts of one cycle: something is done, and nothing is open or waiting. A later part holds nothing back. */
+/**
+ * The person's own parts of one cycle: something is done, and nothing is open or waiting. A later part holds nothing back.
+ * A part whose dates have closed with nothing submitted is still open and does hold it back: live's stages read no deadline.
+ */
 export const ownPartFinished = (parts: readonly Part[]) =>
   parts.some((p) => p.state === 'done') && !parts.some((p) => p.state === 'open' || p.state === 'waiting');
 

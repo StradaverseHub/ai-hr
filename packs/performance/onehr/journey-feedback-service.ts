@@ -25,12 +25,12 @@ export async function feedbackWhereTx(tx: Tx) {
 }
 
 /**
- * Which cycles the signed-in person has finished, per wired persona. No entry for a closed or Early Year cycle, and none at
- * all for an admin account, which takes no part as itself.
+ * Which cycles the signed-in person has finished, per wired persona. No entry for a closed or Early Year cycle. Live never
+ * asks an admin account, which is a login apart that takes no part; here an admin who takes part as staff is one login,
+ * and is asked for their own part like anyone. One who takes no part has nothing to finish.
  */
 export async function finishedFeedbackTx(tx: Tx, ctx: SessionContext) {
   const access = await loadAccess(tx, ctx);
-  if (access.isSuper) return [];
   const reports = new Set<string>(access.link.reports().filter((p) => access.relations(p.employmentId).has('lm')).map((p) => p.employmentId));
   const own = (await myEmploymentsTx(tx, ctx)).map((e) => e.employmentId);
   const { items, reviews, cycles } = await journeyFinishFactsTx(tx, ctx);
