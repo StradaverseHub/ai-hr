@@ -9424,6 +9424,7 @@
       "tag": "13300_onehr_admin_role_writes",
       "breakpoints": true
     },
-    {"idx": 16710, "version": "7", "when": 1795495013400, "tag": "13400_onehr_admin_role_holders", "breakpoints": true}
+    {"idx": 16710, "version": "7", "when": 1795495013400, "tag": "13400_onehr_admin_role_holders", "breakpoints": true},
+    {"idx": 16720, "version": "7", "when": 1795495013401, "tag": "13401_onehr_admin_role_scope", "breakpoints": true}
   ]
 }

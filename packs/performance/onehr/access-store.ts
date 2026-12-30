@@ -10,8 +10,8 @@ import { createAccess, type Access } from './access';
 import { LEADER_ABILITIES } from './access-leader';
 import { adminItemsFor, AREAS_OFF, type AdminItem, type AdminScopeKind, type AreaSwitches } from './access-admin-items';
 import { automaticUserRole, USER_ROLE_DEFAULTS } from './access-user-role';
-import { ADMIN_GRANT_ROLES } from './core-intake';
-import { sessionGrants } from './core-intake-store';
+import { SCOPE_ROLE } from './core-intake';
+import { onehrGrants, sessionGrants } from './core-intake-store';
 import { peopleLink } from './people-link';
 
 type MyAccess = {
@@ -32,8 +32,9 @@ const superOf = (session: SessionContext): boolean =>
 export async function loadAdminItems(tx: Tx, session: SessionContext, areas: AreaSwitches = AREAS_OFF): Promise<ReadonlySet<AdminItem>> {
   const mine = await readMine(tx);
   if (!mine) return new Set();
-  const scoped = sessionGrants(session).some((g) => g.companyId !== null && ADMIN_GRANT_ROLES.has(g.role));
-  const grant = scoped.has('bg_admin') ? 'bg' : scoped.has('bu_admin') ? 'bu' : null;
+  const scoped = (await onehrGrants(tx, session)).some((g) => g.role === SCOPE_ROLE);
+  // `adminItemsFor` asks only whether there is a scope; the name follows the role's kind.
+  const grant = !scoped ? null : mine.adminRole?.scopeKind === 'units' ? 'bu' : 'bg';
   return adminItemsFor({ isSuper: superOf(session), grant, stored: mine.adminRole }, areas);
 }
 

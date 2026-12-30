@@ -17,7 +17,7 @@ import type { SessionContext, Tx } from '../../../db/client';
 import { employment, jobGrade } from '../../../db/schema';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { createIntake, employeeIdIndex, employmentOfCode, type IntakeGrant, type IntakeSnapshot } from './core-intake';
-import { loadIntakeSnapshot, sessionGrants } from './core-intake-store';
+import { loadIntakeSnapshot, onehrGrants } from './core-intake-store';
 import type { CoreRole, LeaderRelation } from './core-permissions';
 import { hodHasRole } from './core-seats';
 
@@ -166,5 +166,5 @@ export async function peopleLink(tx: Tx, session: SessionContext): Promise<Peopl
   const seated = await tx.execute<SeatPersonRow>(sql`select * from app.onehr_seat_people()`);
   const gradeOf = new Map(grades.map((g) => [g.employmentId, g.name]));
   for (const r of seated) if (r.grade_name && !gradeOf.has(r.employment_id)) gradeOf.set(r.employment_id, r.grade_name);
-  return createPeopleLink(withSeatPeople(snap, seated), own.map((e) => e.employmentId), sessionGrants(session), gradeOf);
+  return createPeopleLink(withSeatPeople(snap, seated), own.map((e) => e.employmentId), await onehrGrants(tx, session), gradeOf);
 }

@@ -1,15 +1,12 @@
 // Who holds an admin role and where they act (OneHR `admin_admins`, `admin_admin_role`, `_admin_scope_apply`). The super admin's alone.
-// The role is one `onehr_admin_role_holder` row. Where they act is ai-hr's own company grants (`role_assignment`): a business group
-// is a root company, a unit is a company under it, and this page gives and removes the `performance_comp_partner` ones.
-// An HR admin company grant made on Users counts as scope too (`adminGrantsOf`), so a choice it would widen is refused.
+// The role is one `onehr_admin_role_holder` row and where they act is its `onehr_admin_role_scope` rows (13401): a business group
+// is a root company, a unit is a company under it. ai-hr's own role grants (`role_assignment`) are never written here.
 import { sql } from 'drizzle-orm';
-import { assignRoleTx, revokeRoleTx } from '../../../core/admin';
 import { lockAccessConfigurationWriteTx } from '../../../core/access-configuration-lock';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
 import type { AdminScopeKind } from './access-admin-items';
 import { audit, isSuperSession, superWrite, type RoleResult } from './role-admin-service';
 
-const SCOPE_GRANT = 'performance_comp_partner';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PICK_PERSON = 'Choose the person from the list: an active staff member.';
 const PICK_ROLE = 'Choose their role.';
@@ -36,7 +33,6 @@ export interface PersonRow {
 export interface AdminHolders { admins: PersonRow[]; people: PersonRow[]; more: boolean; roles: RoleOption[]; groups: GroupOption[] }
 
 interface Company { id: string; name: string; parentId: string | null }
-interface Grant { id: string; userId: string; role: string; companyId: string | null }
 interface Person { userId: string; personId: string; name: string; code: string; roleId: string | null; roleName: string | null }
 
 async function companies(tx: Tx): Promise<Company[]> {
@@ -72,14 +68,23 @@ async function people(tx: Tx, only: string | null): Promise<Person[]> {
     ORDER BY lower(p.full_name), u.id`)];
 }
 
-async function grants(tx: Tx, only: string | null): Promise<Grant[]> {
-  return [...await tx.execute<{ id: string; userId: string; role: string; companyId: string | null }>(sql`
-    SELECT id, app_user_id AS "userId", role::text AS role, company_id AS "companyId" FROM public.role_assignment
-    WHERE tenant_id = app.current_tenant_id() AND (${only}::uuid IS NULL OR app_user_id = ${only}::uuid)`)];
+async function superAdmins(tx: Tx, only: string | null): Promise<Set<string>> {
+  return new Set([...await tx.execute<{ userId: string }>(sql`
+    SELECT app_user_id AS "userId" FROM public.role_assignment
+    WHERE tenant_id = app.current_tenant_id() AND role::text = 'super_admin'
+      AND (${only}::uuid IS NULL OR app_user_id = ${only}::uuid)`)].map((r) => r.userId));
 }
 
-const scopeGrants = (mine: readonly Grant[]) =>
-  mine.filter((g) => g.companyId !== null && (g.role === SCOPE_GRANT || g.role === 'hr_admin'));
+/** Each admin's OneHR scope: company ids by user. */
+async function scopes(tx: Tx, only: string | null): Promise<Map<string, string[]>> {
+  const by = new Map<string, string[]>();
+  for (const r of await tx.execute<{ userId: string; companyId: string }>(sql`
+    SELECT app_user_id AS "userId", company_id AS "companyId" FROM public.onehr_admin_role_scope
+    WHERE tenant_id = app.current_tenant_id() AND (${only}::uuid IS NULL OR app_user_id = ${only}::uuid)`)) {
+    by.set(r.userId, [...(by.get(r.userId) ?? []), r.companyId]);
+  }
+  return by;
+}
 
 /** 'All of <group>', '<group>: N business unit(s)', or that there is none. */
 function whereWords(all: readonly Company[], ids: readonly string[]): string {
@@ -96,14 +101,12 @@ function whereWords(all: readonly Company[], ids: readonly string[]): string {
   return parts.length ? parts.join(', ') : 'No business group';
 }
 
-function rowOf(all: readonly Company[], p: Person, mine: readonly Grant[]): PersonRow {
-  const scope = scopeGrants(mine);
-  const ids = scope.map((g) => g.companyId!);
+function rowOf(all: readonly Company[], p: Person, ids: readonly string[]): PersonRow {
   const groupId = ids.length ? rootOf(all, ids[0]!)?.id ?? '' : '';
   return {
     userId: p.userId, name: p.name, code: p.code, roleId: p.roleId, roleName: p.roleName, groupId,
     unitIds: ids.filter((id) => id !== groupId), where: whereWords(all, ids),
-    stamp: `${p.roleId ?? '-'}|${scope.map((g) => `${g.role}:${g.companyId}`).sort().join(',')}`,
+    stamp: `${p.roleId ?? '-'}|${[...ids].sort().join(',')}`,
   };
 }
 
@@ -122,9 +125,8 @@ export async function listAdminHolders(session: SessionContext, search: string):
   return withTenant(session, async (tx) => {
     const all = await companies(tx);
     const everyone = await people(tx, null);
-    const byUser = new Map<string, Grant[]>();
-    for (const g of await grants(tx, null)) byUser.set(g.userId, [...(byUser.get(g.userId) ?? []), g]);
-    const supers = new Set([...byUser].filter(([, g]) => g.some((x) => x.role === 'super_admin')).map(([id]) => id));
+    const byUser = await scopes(tx, null);
+    const supers = await superAdmins(tx, null);
     const self = everyone.find((p) => p.userId === session.userId)?.personId;
     const rows = everyone.map((p) => ({ p, row: rowOf(all, p, byUser.get(p.userId) ?? []) }));
     const found = (r: PersonRow) => !q || [r.name, r.code, r.roleName ?? '', r.where].join(' ').toLowerCase().includes(q);
@@ -150,14 +152,14 @@ async function target(tx: Tx, session: SessionContext, userId: string, stamp: st
   const own = [...await tx.execute<{ personId: string | null }>(sql`SELECT person_id AS "personId" FROM public.app_user
     WHERE tenant_id = app.current_tenant_id() AND id = ${session.userId}::uuid`)][0]?.personId;
   if (userId === session.userId || person.personId === own) return { ok: false as const, message: OWN };
-  const mine = await grants(tx, userId);
-  if (mine.some((g) => g.role === 'super_admin')) return { ok: false as const, message: IS_SUPER };
+  if ((await superAdmins(tx, userId)).has(userId)) return { ok: false as const, message: IS_SUPER };
   const all = await companies(tx);
-  const now = rowOf(all, person, mine);
+  const held = (await scopes(tx, userId)).get(userId) ?? [];
+  const now = rowOf(all, person, held);
   if (now.stamp !== stamp) {
     return { ok: false as const, message: `Someone changed ${person.name} after you opened the page, so nothing was saved. Here is how it is now: make your change again.` };
   }
-  return { ok: true as const, person, mine, all, now };
+  return { ok: true as const, person, held, all, now };
 }
 
 const said = (role: string | null, where: string) => (role ? `${role}, ${where}` : `no role, ${where}`);
@@ -178,20 +180,17 @@ export async function giveAdminRole(
       want = [...new Set(input.unitIds)];
       if (!want.length || want.some((id) => !group.units.some((u) => u.id === id))) return { ok: false, message: PICK_UNIT };
     }
-    const scope = scopeGrants(t.mine);
-    if (scope.some((g) => g.role === 'hr_admin' && !want.includes(g.companyId!))) {
-      return { ok: false, message: `${t.person.name} already acts somewhere else as HR admin, so this would not be their only scope. Change that on Users first.` };
-    }
-    const held = scope.filter((g) => g.role === SCOPE_GRANT);
-    const same = t.now.roleId === role.id && held.length === want.length && want.every((id) => held.some((g) => g.companyId === id));
+    const same = t.now.roleId === role.id && t.held.length === want.length && want.every((id) => t.held.includes(id));
     if (same) return { ok: true, message: `${t.person.name}'s role is unchanged.` };
-    for (const g of held.filter((x) => !want.includes(x.companyId!))) await revokeRoleTx(tx, session, { roleAssignmentId: g.id });
-    for (const companyId of want.filter((id) => !held.some((g) => g.companyId === id))) {
-      await assignRoleTx(tx, session, { appUserId: input.userId, role: SCOPE_GRANT, companyId });
-    }
     await tx.execute(sql`INSERT INTO public.onehr_admin_role_holder (tenant_id, app_user_id, role_id)
       VALUES (app.current_tenant_id(), ${input.userId}::uuid, ${role.id}::uuid)
       ON CONFLICT (tenant_id, app_user_id) DO UPDATE SET role_id = EXCLUDED.role_id, given_at = now()`);
+    await tx.execute(sql`DELETE FROM public.onehr_admin_role_scope
+      WHERE tenant_id = app.current_tenant_id() AND app_user_id = ${input.userId}::uuid`);
+    for (const companyId of want) {
+      await tx.execute(sql`INSERT INTO public.onehr_admin_role_scope (tenant_id, app_user_id, company_id)
+        VALUES (app.current_tenant_id(), ${input.userId}::uuid, ${companyId}::uuid)`);
+    }
     const where = whereWords(t.all, want);
     const unitNames = role.scope === 'units' ? ` (${group.units.filter((u) => want.includes(u.id)).map((u) => u.name).join(', ')})` : '';
     await audit(tx, session, 'admin_admin_role',
@@ -200,7 +199,7 @@ export async function giveAdminRole(
   });
 }
 
-/** Take the role away: they hold nothing from their next click, and the company grants this page gave are removed. */
+/** Take the role away: they hold nothing from their next click; the scope goes with the holder row. */
 export async function takeAdminRole(session: SessionContext, input: { userId: string; stamp: string }): Promise<RoleResult> {
   return superWrite(session, async (tx) => {
     const t = await target(tx, session, input.userId, input.stamp);
@@ -208,9 +207,6 @@ export async function takeAdminRole(session: SessionContext, input: { userId: st
     if (!t.now.roleId) return { ok: false, message: `${t.person.name} holds no role. Nothing was saved.` };
     await tx.execute(sql`DELETE FROM public.onehr_admin_role_holder
       WHERE tenant_id = app.current_tenant_id() AND app_user_id = ${input.userId}::uuid`);
-    for (const g of t.mine.filter((x) => x.role === SCOPE_GRANT && x.companyId !== null)) {
-      await revokeRoleTx(tx, session, { roleAssignmentId: g.id });
-    }
     await audit(tx, session, 'admin_admin_role', `${t.person.name}: ${said(t.now.roleName, t.now.where)}; now no role`);
     return { ok: true, message: `Taken away: ${t.person.name} is no longer ${t.now.roleName}.` };
   });

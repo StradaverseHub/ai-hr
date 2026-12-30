@@ -17,7 +17,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery } from '../../../lib/pagination';
 import { loadAdminItems } from './access-store';
 import { createIntake } from './core-intake';
-import { loadAdminScopeSnapshot, sessionGrants } from './core-intake-store';
+import { loadAdminScopeSnapshot, onehrGrants } from './core-intake-store';
 import type { CoreRole, CoreScope } from './core-permissions';
 import type { AdminListQuery, AdminPeoplePage, CorePerson } from './core-read-service';
 
@@ -37,7 +37,7 @@ export async function adminListForSession(tx: Tx, s: SessionContext, viewerEmplo
   const today = todayInKualaLumpur();
   const snapshot = await loadAdminScopeSnapshot(tx, s.tenantId, viewerEmploymentId, today);
   const intake = createIntake(snapshot);
-  const grants = sessionGrants(s);
+  const grants = await onehrGrants(tx, s);
   const companyName = new Map(snapshot.companies.map((c) => [c.id, c.name]));
   const viewerPersonId = snapshot.employments[0]?.personId ?? null;
 
