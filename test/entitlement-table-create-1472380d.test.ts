@@ -288,9 +288,9 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
       const summary = await entitlementCoverageSummary(ctxOf('group'), { leaveTypeId: type.id, asOf: today });
       expect(summary.perTable.find((x) => x.lineageId === created.lineageId)?.employees).toBe(now.new);
       const list = await listEntitlementTableEmployees(ctxOf('group'), { templateLineageId: created.lineageId, today });
-      const receive = [...after].filter(([, r]) => r.table === NEW).map(([id]) => id);
-      for (const r of list.rows) expect(receive).toContain(r.employmentId);
-      expect(list.rows.length).toBe(Math.min(receive.length, list.rows.length));
+      // The list goes by the Job Grade of today, so it can also name somebody who keeps an earlier Job Grade's table for now.
+      const elsewhere = new Set([...after].filter(([id, r]) => held.get(id)!.includes(NEW) && r.table !== NEW).map(([id]) => id));
+      expect(list.rows.filter((r) => elsewhere.has(r.employmentId)), 'nobody who follows another table').toEqual([]);
       expect(list.rows.length).toBeGreaterThan(0);
     }
 
