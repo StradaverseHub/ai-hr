@@ -117,46 +117,56 @@ export const addPersonSchema = z.object({
 
 export async function addGradehPerson(ctx: SessionContext, input: z.input<typeof addPersonSchema>) {
   const p = addPersonSchema.parse(input);
+  if (!ctx.userId) throw new Error('Sign in to add someone.');
+  return withPerformanceTenant(ctx, async (tx) => addGradehPersonTx(tx, ctx, await open(tx, ctx), p));
+}
+
+/**
+ * THE insert of one person on the list: Add a person and the list import both use it. `listed` is the import's alone (super
+ * admin): the appraiser and HOD the file names, and `holdByCutoff`, which lists someone the confirmation cut-off will then
+ * hold out (the caller runs the cut-off sync afterwards) without bringing them in.
+ */
+export async function addGradehPersonTx(tx: Tx, ctx: SessionContext, a: Access, p: z.output<typeof addPersonSchema>,
+  listed_: { appraiserId: string | null; hodId: string | null; holdByCutoff: boolean } | null = null) {
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to add someone.');
-  return withPerformanceTenant(ctx, async (tx) => {
-    const a = await open(tx, ctx);
-    if (a.adminRefusal('gradeh.people')) throw new Error(ADD_NOT_ALLOWED);
-    const person = a.link.person(p.employmentId);
-    if (!person || a.adminRefusal('gradeh.people', p.employmentId)) throw new Error(PERSON_NOT_FOUND);
-    if (p.bringIn && !a.isSuper) throw new Error(OVERRIDE_SUPER_ONLY);
-    const cycle = await yearEnd(tx);
-    if (!cycle) {
-      const [other] = await tx.select({ name: reviewCycle.name }).from(reviewCycle).where(inArray(reviewCycle.status, ['open', 'calibration'])).limit(1);
-      throw new Error(other ? `Grade H Appraisal runs on a Year-End cycle only: ${other.name} isn't one.` : NO_CYCLE);
-    }
-    const policy = policySchema.parse(cycle.policy);
-    if (!policy.modules.gradeh) throw new Error(NOT_ON_CYCLE);
-    if (cycle.cycleId !== p.cycleId) throw new Error('This page is out of date. Open it again.');
-    const [own] = await tx.select({ confirmedOn: employment.confirmationDate, leftOn: employment.terminatedOn })
-      .from(employment).where(inArray(employment.id, [p.employmentId]));
-    const listed = await tx.select({ id: T.id }).from(T).where(and(eq(T.cycleId, cycle.cycleId), eq(T.employmentId, p.employmentId)));
-    const cutoff = policy.confirmCutoff ?? null, confirmedOn = own?.confirmedOn ?? null;
-    const why = addRefusal({ name: person.name, cycleName: cycle.name, grade: person.jobGrade, leftOn: own?.leftOn ?? null,
-      confirmedOn, cutoff, listed: listed.length > 0, bringIn: p.bringIn });
-    if (why) throw new Error(why);
-    if ((await offlineIds(tx, cycle.cycleId)).has(p.employmentId)) {
-      throw new Error(`${person.name} already has an offline result for ${cycle.name}, so they stay off the Grade H list.`);
-    }
-    if (p.route !== 'A' && p.route !== 'B') throw new Error(CHOOSE_ROUTE);
-    const badReason = reasonRefusal(p.reason);
-    if (badReason) throw new Error(badReason);
-    if (storedTextRefusal(p.reason)) throw new Error(REASON_SCREENED);
-    const cutOverride = p.bringIn && heldByCutoff(confirmedOn, cutoff);
-    const [row] = await tx.insert(T).values({
-      tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId: p.employmentId, route: p.route,
-      addedBy: userId, addedReason: p.reason.trim(), cutOverride,
-    }).onConflictDoNothing().returning({ id: T.id });
-    if (!row) throw new Error(`${person.name}'s Grade H row changed just now: open the page again.`);
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: row.id, eventType: 'onehr.gradeh_person_added', actor: actorOf(ctx),
-      payload: { cycleId: cycle.cycleId, employmentId: p.employmentId, route: p.route, cutOverride, reason: p.reason.trim() },
-    });
-    return { message: cutOverride ? `${person.name} brought in to ${cycle.name} Grade H despite the cut-off.` : `${person.name} added to ${cycle.name} Grade H.` };
+  if (listed_ && !a.isSuper) throw new Error(ADD_NOT_ALLOWED);
+  if (a.adminRefusal('gradeh.people')) throw new Error(ADD_NOT_ALLOWED);
+  const person = a.link.person(p.employmentId);
+  if (!person || a.adminRefusal('gradeh.people', p.employmentId)) throw new Error(PERSON_NOT_FOUND);
+  if (p.bringIn && !a.isSuper) throw new Error(OVERRIDE_SUPER_ONLY);
+  const cycle = await yearEnd(tx);
+  if (!cycle) {
+    const [other] = await tx.select({ name: reviewCycle.name }).from(reviewCycle).where(inArray(reviewCycle.status, ['open', 'calibration'])).limit(1);
+    throw new Error(other ? `Grade H Appraisal runs on a Year-End cycle only: ${other.name} isn't one.` : NO_CYCLE);
+  }
+  const policy = policySchema.parse(cycle.policy);
+  if (!policy.modules.gradeh) throw new Error(NOT_ON_CYCLE);
+  if (cycle.cycleId !== p.cycleId) throw new Error('This page is out of date. Open it again.');
+  const [own] = await tx.select({ confirmedOn: employment.confirmationDate, leftOn: employment.terminatedOn })
+    .from(employment).where(inArray(employment.id, [p.employmentId]));
+  const listed = await tx.select({ id: T.id }).from(T).where(and(eq(T.cycleId, cycle.cycleId), eq(T.employmentId, p.employmentId)));
+  const cutoff = policy.confirmCutoff ?? null, confirmedOn = own?.confirmedOn ?? null;
+  const why = addRefusal({ name: person.name, cycleName: cycle.name, grade: person.jobGrade, leftOn: own?.leftOn ?? null,
+    confirmedOn, cutoff, listed: listed.length > 0, bringIn: p.bringIn || !!listed_?.holdByCutoff });
+  if (why) throw new Error(why);
+  if ((await offlineIds(tx, cycle.cycleId)).has(p.employmentId)) {
+    throw new Error(`${person.name} already has an offline result for ${cycle.name}, so they stay off the Grade H list.`);
+  }
+  if (p.route !== 'A' && p.route !== 'B') throw new Error(CHOOSE_ROUTE);
+  const badReason = reasonRefusal(p.reason);
+  if (badReason) throw new Error(badReason);
+  if (storedTextRefusal(p.reason)) throw new Error(REASON_SCREENED);
+  const cutOverride = p.bringIn && heldByCutoff(confirmedOn, cutoff);
+  const [row] = await tx.insert(T).values({
+    tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId: p.employmentId, route: p.route,
+    addedBy: userId, addedReason: p.reason.trim(), cutOverride,
+    appraiserEmploymentId: listed_?.appraiserId ?? null, hodEmploymentId: listed_?.hodId ?? null,
+  }).onConflictDoNothing().returning({ id: T.id });
+  if (!row) throw new Error(`${person.name}'s Grade H row changed just now: open the page again.`);
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: row.id, eventType: 'onehr.gradeh_person_added', actor: actorOf(ctx),
+    payload: { cycleId: cycle.cycleId, employmentId: p.employmentId, route: p.route, cutOverride, reason: p.reason.trim() },
   });
+  return { message: cutOverride ? `${person.name} brought in to ${cycle.name} Grade H despite the cut-off.` : `${person.name} added to ${cycle.name} Grade H.` };
 }
