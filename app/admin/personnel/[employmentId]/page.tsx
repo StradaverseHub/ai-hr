@@ -1,6 +1,7 @@
 import type { MovementHistoryRow } from '@/core/movement';
 import { PendingExitNotice, type PendingExit } from './pending-exit-notice';
 import { EmploymentDatesSections } from './employment-dates-sections';
+import { OneHrUserRoleCard } from './onehr-user-role-card';
 import {isContractPostingMovementKind} from '@/core/movement-kinds';
 import { MovementComparisonTable } from './movement-comparison-table';
 import {HIRE_SCALAR_INFORMATION_FIELDS} from '@/core/hire-employment-information';
@@ -4663,6 +4664,7 @@ export default async function EmployeePage({
         )}
         <fieldset disabled={!canMaintainWorkforce} className="min-w-0">{directSuperiorCard}</fieldset>
         {delegationsCard}
+        <OneHrUserRoleCard session={s} employmentId={employmentId} />
         {costAllocationView && <CostCenterAllocations key={employmentId} value={costAllocationView}/>}
       </>
     ),
