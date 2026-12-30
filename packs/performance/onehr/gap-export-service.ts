@@ -65,7 +65,7 @@ async function peopleTx(tx: Tx, today: string, ids?: readonly string[]): Promise
 type Extra = readonly (readonly [string, (p: Person) => string])[];
 interface Picked { ids?: readonly string[]; extra: Extra; keep?: (p: Person) => boolean }
 
-async function pickTx(tx: Tx, kind: GapKind, cycleId: string, today: string, progressIds: readonly { reviewId: string; employmentId: string; grade: string | null; has: boolean }[], allRaters: boolean): Promise<Picked> {
+async function pickTx(tx: Tx, kind: GapKind, cycleId: string, today: string, progressIds: readonly { reviewId: string; employmentId: string; grade: string | null; has: boolean }[]): Promise<Picked> {
   if (kind === 'no-kpi' || kind === 'no-competencies') return { ids: progressIds.filter((p) => !p.has).map((p) => p.employmentId), extra: [] };
   if (kind === 'no-panel' || kind === 'short-panel') {
     const members = panelMembers(tx, { cycleId });
@@ -84,8 +84,7 @@ async function pickTx(tx: Tx, kind: GapKind, cycleId: string, today: string, pro
     }
     const extra: Extra = kind === 'no-panel' ? [] : [
       ['Reference: raters now', (p) => String(raters.get(p.id)?.length ?? 0)],
-      // A rater's name goes to the super admin alone; anyone else gets the count.
-      ...(allRaters ? [['Reference: raters', (p: Person) => (raters.get(p.id) ?? []).join('; ')] as const] : []),
+      ['Reference: raters', (p) => (raters.get(p.id) ?? []).join('; ')],
       ['Reference: panel target', (p) => String(target.get(p.id) ?? '')],
     ];
     return { ids: [...target.keys()], extra };
@@ -139,7 +138,7 @@ export async function exportGapList(ctx: SessionContext, cycleId: string, rawKin
       const employmentId = employment.get(r.reviewId);
       return employmentId ? [{ reviewId: r.reviewId, employmentId, grade: r.grade ?? null, has: !!r.cells[module]?.count }] : [];
     });
-    const picked = await pickTx(tx, kind.data, cycleId, today, progressIds, reader.ticks.has('super_admin'));
+    const picked = await pickTx(tx, kind.data, cycleId, today, progressIds);
     const people = (await peopleTx(tx, today, picked.ids)).filter(picked.keep ?? (() => true));
     const columns: readonly string[] = kind.data === 'no-kpi' ? KPI_TARGETS_IMPORT_COLUMNS
       : kind.data === 'no-panel' || kind.data === 'short-panel' ? ['Subject Employee ID', 'Assessor Employee ID', 'Relationship']
