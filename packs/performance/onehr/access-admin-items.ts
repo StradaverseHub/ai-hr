@@ -76,7 +76,7 @@ export const BUILT_IN_ROLES: Record<BuiltInAdminRole, { label: string; scope: Ad
   csf: { label: 'CSF admin', scope: 'company', preset: null },
 };
 
-/** The ticks a caller holds. `stored` null = no role row: only a BG or BU admin gets anything, and only View only. */
+/** The ticks a caller holds. `stored` null = no role row: they hold nothing, whatever their grant. */
 export function adminItemsFor(
   who: { isSuper: boolean; grant: 'bg' | 'bu' | null; stored: { scopeKind: AdminScopeKind; items: readonly string[] } | null },
   on: AreaSwitches = AREAS_OFF,
@@ -89,7 +89,7 @@ export function adminItemsFor(
     return new Set(who.stored.items.filter(isAdminItem).filter((i) =>
       !itemHidden(i, on) && (!learningOnly || itemModule(i) === 'learning')));
   }
-  return who.grant ? presetItems(BUILT_IN_ROLES[who.grant].preset!, on) : new Set();
+  return new Set();
 }
 
 /** A write names every item it needs and needs them ALL; naming none is a super-admin-only write (unclassified = super). */
