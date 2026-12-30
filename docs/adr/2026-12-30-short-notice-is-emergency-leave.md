@@ -51,6 +51,9 @@ the form never drew, so it could not be sent.
 
 - HR can no longer enter a late Annual Leave as Annual Leave where the box is ticked. To record one, HR unticks the box, or
   imports it: importing leave history does not go through these rules and is unchanged.
+- Daily Accrual days that were earned and not added yet ([entitlement scheduler](2026-12-29-entitlement-scheduler.md), D5) are asked
+  for the leave type the days of the converted application come from: Emergency Leave's own, the one its balance is taken from, or
+  Annual and Sick Leave where it is divided. Never for the leave type that was chosen.
 - The parts of a divided conversion show the leave types they are charged to, with "Emergency Leave" beside them, as directly
   chosen ones do.
 - Dividing Emergency Leave now meets its eligibility rules first. A person it is not open to is refused; the forms already did

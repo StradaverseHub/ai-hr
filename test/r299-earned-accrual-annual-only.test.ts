@@ -840,12 +840,13 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
       "i.outcome === 'earned_method' && !creditRunCovers(i.type),",
     );
     expect(read('components/leave/generate-validation.tsx')).toContain('previewResultRows(result)');
-    expect(read('components/leave/generate-records.tsx')).toContain('runResultRows(results)');
+    expect(read('components/leave/generate-run-results.tsx')).toContain('runResultRows(results)');
     expect(read('components/leave/generate-results-list.tsx')).toContain('t(reason.key');
     for (const rel of [
       'components/leave/generate-form.tsx',
       'components/leave/generate-validation.tsx',
       'components/leave/generate-records.tsx',
+      'components/leave/generate-run-results.tsx',
       'components/leave/generate-results-list.tsx',
       'components/leave/generate-employee-panes.tsx',
       'lib/leave-generation-results.ts',

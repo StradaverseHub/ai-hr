@@ -145,10 +145,13 @@ describe('§6 one owner', () => {
       'core/leave-benefit-date-reached.ts',
       'core/leave-benefit-date.ts',
       'core/leave-config-health-input.ts',
+      'core/leave-entitlement-scheduler.ts',
       'core/leave-generation.ts',
       'core/leave-policy-review.ts',
+      'core/leave-type-schedule.ts',
       'core/leave.ts',
       'core/read.ts',
+      'lib/leave-schedule.ts',
       'scripts/reset-entitlement-configuration.ts',
     ]);
   });

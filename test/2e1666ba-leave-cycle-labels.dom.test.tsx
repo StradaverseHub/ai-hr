@@ -250,7 +250,7 @@ describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual
       // 54667f1a — the four sentences of the approved picture; the worked figure (16 days, 180 days, 7.89) is behind the "i".
       ['full', 'Full Entitlement', 'All days at the start of the leave year.', false],
       ['monthly', 'Monthly Accrual', 'A part of the days every month.', false],
-      ['daily', 'Daily Accrual', 'A part of the days every day.', false],
+      ['daily', 'Daily Accrual', 'Earned every day, added together once a month.', false],
       ['yearly', 'Yearly Accrual', 'At the start or the end of the leave year.', false],
     ]);
     // The grey description box is gone.
@@ -288,7 +288,7 @@ describe('Earning Method — Full Entitlement, Monthly, Daily and Yearly Accrual
     expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
       ['full', 'Kelayakan Penuh', 'Semua hari pada awal tahun cuti.'],
       ['monthly', 'Akruan Bulanan', 'Sebahagian daripada hari cuti setiap bulan.'],
-      ['daily', 'Akruan Harian', 'Sebahagian daripada hari cuti setiap hari.'],
+      ['daily', 'Akruan Harian', 'Diperoleh setiap hari, ditambah sekali gus setiap bulan.'],
       ['yearly', 'Akruan Tahunan', 'Pada awal atau akhir tahun cuti.'],
     ]);
     expect(fieldNamed(sub('ms').creditOn)).toHaveTextContent('Hari pertama bulan');

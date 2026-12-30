@@ -167,6 +167,8 @@ import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReason
 import { noticeConversionRule, noticeConversionTargetOf } from './leave-override';
 import type { ShortNoticeSetting } from '../lib/leave-short-notice';
 import { leaveTypeIs } from '../lib/leave-type-role';
+import { leaveTypeScheduleSql, type StoredLeaveTypeSchedule } from './leave-type-schedule';
+import { dailyLeaveScheduleSql, nextDailyCreditOn, type DailyLeaveSchedule } from './leave-daily-schedule';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2275,11 +2277,13 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  *
  * df384f3d: and, for the one leave type named by `reasonsFor`, every leave reason of the account with whether it is ticked:
  * the Reason setting's list. Null for the others.
+ *
+ * dea9ee30: and, for the one named by `scheduleFor`, what is stored of its Automatic Entitlement Scheduler. Null for the others.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-  opts: { reasonsFor?: string | null } = {},
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null }[]> {
+  opts: { reasonsFor?: string | null; scheduleFor?: string | null } = {},
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null }[]> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -2292,6 +2296,7 @@ export function listLeaveTypeApplicationRules(
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
+        schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
       })
       .from(leaveType);
     // 54667f1a: the durations a type kept although its minimum does not stand for them, or null where the minimum decides.
@@ -5611,7 +5616,11 @@ const selectBreakdownEmployment = (tx: Tx, employmentId: string) =>
     .innerJoin(company, eq(company.id, employment.companyId))
     .where(eq(employment.id, employmentId))
     .limit(1);
-type BreakdownTypeRow = Awaited<ReturnType<typeof selectBreakdownTypes>>[number];
+type BreakdownTypeRow = Awaited<ReturnType<typeof selectBreakdownTypes>>[number] & { dailySchedule?: DailyLeaveSchedule | null };
+/** One leave type. dea9ee30 — the read that explains the figures also asks for the schedule that adds Daily Accrual days. */
+const readBreakdownType = (tx: Tx, id: string, explained: boolean): PromiseLike<BreakdownTypeRow[]> => explained
+  ? tx.select({ ...breakdownTypeColumns(), dailySchedule: dailyLeaveScheduleSql }).from(leaveType).where(eq(leaveType.id, id)).limit(1)
+  : selectBreakdownTypes(tx).where(eq(leaveType.id, id)).limit(1);
 type BreakdownEmploymentRow = Awaited<ReturnType<typeof selectBreakdownEmployment>>[number];
 
 /**
@@ -5654,7 +5663,7 @@ export async function leaveEntitlementBreakdownTx(
       : await Promise.all([
           // 9816a5ad step 2: the type's own rules ride along — the carry cap and expiry this panel shows
           // must be the ones openLeaveYear / expireCarriedLeave actually enforce.
-          selectBreakdownTypes(tx).where(eq(leaveType.id, leaveTypeId)).limit(1),
+          readBreakdownType(tx, leaveTypeId, opts.derivation === true),
           selectBreakdownEmployment(tx, employmentId),
         ]);
     if (!type || !emp) return null;
@@ -6181,12 +6190,20 @@ export async function leaveEntitlementBreakdownTx(
           policy.method === 'earned_monthly' || policy.method === 'earned_quarterly'
             ? earnedPeriodWorking({ ...kernelWorking, method: policy.method, accrualDay: policy.accrualDay ?? null })
             : null;
+        const growsOn = lastDay !== null && nextChangeOn !== null && nextChangeOn > lastDay ? null : nextChangeOn;
+        // dea9ee30 — Daily Accrual on a schedule: earned every day and added at month end. What waits is the credit run's own
+        // comparison, the limit on the balance included. Nothing waits on a date that has not come.
+        const schedule = policy.method === 'earned_daily' ? type.dailySchedule : undefined;
+        const room = policy.maxBalanceDays == null ? figure : Math.max(0, r2(policy.maxBalanceDays - Math.min(carried, policy.maxBalanceDays)));
+        const waiting = schedule && asOf <= todayInKualaLumpur() ? Math.max(0, r2(Math.min(figure, room) - cycleAccrual)) : 0;
+        const addedOn = schedule ? nextDailyCreditOn(schedule, { hiredOn: emp.hiredOn, lastDay: emp.terminatedOn, day: asOf, waiting: waiting > 0 }) : undefined;
         return {
           asOf: until,
           annualDays: eligibleDays,
           raw,
           figure,
-          nextChangeOn: lastDay !== null && nextChangeOn !== null && nextChangeOn > lastDay ? null : nextChangeOn,
+          nextChangeOn: addedOn === undefined || (growsOn === null && waiting === 0) ? growsOn : addedOn,
+          ...(addedOn && waiting > 0 ? { waiting: { days: waiting, addedOn } } : {}),
           maxBalanceDays: policy.maxBalanceDays ?? null,
           // 7ee0135e: over two tables neither method's one-table working holds; the parts are the working.
           ...(kept ? { benefitDate: { parts: kept.parts, legalMinimumUsed: kept.legalMinimumUsed } } : {}),

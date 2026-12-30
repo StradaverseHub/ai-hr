@@ -8,6 +8,12 @@
 | `provision`: `scripts/provision-runner.ts` (provisioning, module changes, replacement holidays, employee master reports) | crontab `* * * * *` under `flock` and `cron-alert.sh provision` | `--job provision=every-minute` |
 | `notification-email`: `scripts/notification-email-sweep.ts` | `aihr-notification-email.timer` (staging: two minutes after each run, under `flock -n -E 0` and `cron-alert.sh notification-email`, `AIHR_ALERT_TAIL=0`) or a `* * * * *` crontab line | `--job notification-email=after-120s,alert-tail=0` |
 
+A third job is in the code and **not in the unit**: `leave-entitlement`, the Automatic Entitlement Scheduler of leave
+types (board dea9ee30, `scripts/leave-entitlement-schedule.ts`). It starts only when an operator adds
+`--job leave-entitlement=every-minute` to the unit's `ExecStart`, which is an installation change with its own approval.
+Until then a leave type whose section is switched on shows "The scheduler is not running. Contact support." A pass with
+nothing due makes four small statements. The job adds 2 owner connections to the count under "Connections stay open".
+
 Why: each cold start allocated about 0.6 GB a minute on staging and opened new direct database connections. Those
 connections planned every statement cold under row security (166 ms against 8–9 ms warm) and were the main
 remaining source of new database sessions (about 4 a minute).
