@@ -14,8 +14,8 @@ const counts = (c: LastRun['counts']) =>
   (['rows', 'valid', 'added', 'changed', 'removed'] as const).filter((k) => c[k] !== undefined).map((k) => `${c[k]} ${k}`).join(', ');
 /** ai-hr's own imports and calendar: linked, never copied. */
 const elsewhere = [
-  { title: 'Employees and movements', href: '/admin/personnel/import', open: 'Open employee import' },
-  { title: 'Holidays', href: '/admin/holidays', open: 'Open holidays' },
+  { title: 'Employees and movements', href: '/admin/personnel/import', open: 'Open employee import', check: '/performance/onehr/imports/check' },
+  { title: 'Holidays', href: '/admin/holidays', open: 'Open holidays', check: null },
 ];
 
 export default async function ImportHomePage() {
@@ -57,7 +57,8 @@ export default async function ImportHomePage() {
         {elsewhere.map((x) => (
           <Card key={x.href}>
             <h2 className="font-semibold">{x.title}</h2>
-            <div className="mt-3 flex justify-end text-sm">
+            <div className="mt-3 flex justify-end gap-3 text-sm">
+              {x.check && <Link className="rounded-md border border-border px-3 py-1.5" href={x.check}>What OneHR still needs</Link>}
               <Link className="rounded-md border border-border px-3 py-1.5" href={x.href}>{x.open}</Link>
             </div>
           </Card>
