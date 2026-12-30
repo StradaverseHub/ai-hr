@@ -18,7 +18,9 @@ export type HodPerson = {
 };
 /** What app.onehr_gradeh_hod_review gives. */
 export type HodStored = {
-  people: HodPerson[]; signed: Partial<Record<HodStage, string>>; unitCurve: 'negative' | 'normal' | 'positive';
+  people: HodPerson[]; signed: Partial<Record<HodStage, string>>;
+  /** The BU CEO has signed off the unit of anyone here: nothing changes from then on. */
+  unitSigned: boolean; unitCurve: 'negative' | 'normal' | 'positive';
 };
 
 /** The band that counts now: the head of department's own, else the submitted line manager's, else none. */

@@ -103,14 +103,16 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                           <td rowSpan={2} className="px-4 py-3">
                             <div className="font-medium">{p.name}</div>
                             <div className="opacity-70">{p.department}</div>
-                            {p.waiting && <div>{t('waiting')}</div>}
                           </td>
                           <td rowSpan={2} className="px-4 py-3">{p.route === 'A' ? t('routeA') : t('routeB')}</td>
                         </>
                       )}
                       <td className="px-4 py-3">{t(b.axis)}</td>
                       <td className="px-4 py-3">{b.lm === null ? t('noRating') : b.figure === null ? b.lm : `${b.figure} · ${b.lm}`}</td>
-                      <td className="px-4 py-3">{b.hod ?? '-'}</td>
+                      <td className="px-4 py-3">
+                        <div>{b.hod ?? '-'}</div>
+                        {b.hodOpen && <div className="opacity-70">{t('waiting')}</div>}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="font-medium">{b.isDefault ? t('byDefault', { band: b.shown }) : b.shown}</div>
                         {b.moved && b.remark && <div className="opacity-70">{b.remark}</div>}
@@ -121,7 +123,9 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
                           {!final && (
                             <td rowSpan={2} className="px-4 py-3">
                               <div className="flex justify-end">
-                                <Button type="button" variant="outline" disabled={pending} onClick={() => openMove(p)}>{t('move')}</Button>
+                                {p.self ? <span title={t('youTitle')}>{t('you')}</span> : (
+                                  <Button type="button" variant="outline" disabled={pending} onClick={() => openMove(p)}>{t('move')}</Button>
+                                )}
                               </div>
                             </td>
                           )}
@@ -174,7 +178,9 @@ export function UnitReview({ cycleId, companyId, unitName, review, signedOn }: {
       </Card>
       {asking && (
         <ConfirmDialog
-          title={t('sign')} description={t('signConfirm', { unit: unitName, n: review.people.length })}
+          title={t('sign')} description={[
+            review.openHods.length > 0 && t('signOpen', { names: review.openHods.join(', ') }), t('signConfirm', { unit: unitName, n: review.people.length }),
+          ].filter(Boolean).join(' ')}
           confirmLabel={t('sign')} cancelLabel={t('cancel')} variant="default"
           onConfirm={() => run('sign', () => signGradehBuAction(target))} onCancel={() => setAsking(false)}
         />

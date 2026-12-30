@@ -4,8 +4,14 @@ import { GRADEH_DEFAULT_BAND, gradehSetting, gradehTalentLabel } from './gradeh-
 import { tbRatioEntry, tbStatusFull, tbStatusFullWords } from './yearend-tbox-enforce-model';
 import { ratioScopesFrom, ratioSettingsFor } from './yearend-tbox-limits-model';
 
-export type BuBand = { lm: string | null; hod: string | null; bu: string | null; moved: boolean; remark: string | null };
+export type BuBand = {
+  lm: string | null; hod: string | null; bu: string | null; moved: boolean; remark: string | null;
+  /** The head of department has not submitted this part: a band of theirs shown here is a move they may still change. */
+  hodOpen: boolean;
+};
 export type BuPerson = {
+  /** The BU CEO's own record: it counts like anyone's, and they never move it. */
+  self: boolean;
   employmentId: string; name: string; department: string | null; route: 'A' | 'B'; perfRating: number | null; potScore: number | null;
   /** Their head of department still has a part to submit. */
   waiting: boolean; bands: Record<HodStage, BuBand>;
@@ -52,6 +58,7 @@ export type BuRatio = ReturnType<typeof buRatio>;
 
 /** Why this pair of bands cannot be given, or null. Moving out of a full status, or within one, is always open. */
 export function buMoveBlock(p: BuPerson, next: BuPair, ratio: BuRatio): string | null {
+  if (p.self) return "You can't calibrate your own band. Your BG CEO does that.";
   if (!STAGE_BANDS.perf.includes(next.perf) || !STAGE_BANDS.pot.includes(next.pot)) return 'Pick a band from the list.';
   const now = buPair(p);
   if (now.perf === next.perf && now.pot === next.pot) return 'Nothing changed: pick a different band.';
@@ -59,9 +66,8 @@ export function buMoveBlock(p: BuPerson, next: BuPair, ratio: BuRatio): string |
   return status === talentOf(now) ? null : ratio?.full(status) ?? null;
 }
 
-/** Why the unit cannot be signed off yet, or null. The page and the sign-off both ask here. */
-export function buSignBlock(unit: BuStored, ratio: BuRatio): string | null {
-  if (unit.openHods.length) return `Sign-off waits for the head of department's review: ${unit.openHods.join(', ')}.`;
+/** Why the unit cannot be signed off yet, or null. An open head of department review never holds it up. The page and the sign-off both ask here. */
+export function buSignBlock(ratio: BuRatio): string | null {
   if (!ratio || ratio.entry.fits) return null;
   return `Sign-off waits for the curve. ${ratio.entry.reason.replace(/then lock\.$/, 'then sign off.')}`;
 }

@@ -1,5 +1,5 @@
 // The BU CEO's Grade H review, one unit at a time. The tables are closed to them: they read through app.onehr_gradeh_bu_review,
-// which gives a head of department's band only once that part is submitted, and write through app.onehr_gradeh_bu_move and _sign.
+// which gives a head of department's moves as they stand, and write through app.onehr_gradeh_bu_move and _sign.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
@@ -56,11 +56,11 @@ function writable(o: Opened) {
   if (o.shut) throw new Error(o.shut);
 }
 const row = (p: BuPerson) => ({
-  employmentId: p.employmentId, name: p.name, department: p.department, route: p.route, waiting: p.waiting, status: talentOf(buPair(p)),
+  employmentId: p.employmentId, self: p.self, name: p.name, department: p.department, route: p.route, status: talentOf(buPair(p)),
   bands: HOD_STAGES.map((axis) => {
     const b = p.bands[axis];
     return {
-      axis, lm: b.lm, hod: b.hod, figure: axis === 'pot' ? p.potScore : p.perfRating, shown: buBand(p, axis),
+      axis, lm: b.lm, hod: b.hod, hodOpen: b.hodOpen, figure: axis === 'pot' ? p.potScore : p.perfRating, shown: buBand(p, axis),
       isDefault: b.bu === null && b.hod === null && b.lm === null, moved: b.moved, remark: b.remark,
     };
   }),
@@ -75,7 +75,7 @@ export async function gradehBuReview(ctx: SessionContext, companyId?: string) {
     return {
       ...base, shut: null,
       review: {
-        signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(unit, o.ratio), people: unit.people.map(row),
+        signedAt: unit.signedAt, block: unit.signedAt ? null : buSignBlock(o.ratio), openHods: unit.openHods, people: unit.people.map(row),
         spreads: HOD_STAGES.map((axis) => ({ axis, rows: o.spread(axis).rows })),
         ratio: o.ratio?.entry.statuses.map((s) => ({ status: s.cat, count: s.n, target: s.target, allow: s.allow, word: s.word, fits: s.fits })) ?? null,
       },
@@ -113,7 +113,7 @@ export async function signGradehBu(ctx: SessionContext, input: z.infer<typeof gr
   return withPerformanceTenant(ctx, async (tx) => {
     const o = await open(tx, ctx, input);
     writable(o);
-    const block = buSignBlock(o.unit, o.ratio);
+    const block = buSignBlock(o.ratio);
     if (block) throw new Error(block);
     // The bands just checked: the database refuses if any has changed since.
     const bands = Object.fromEntries(o.unit.people.map((p) => [p.employmentId, buPair(p)]));

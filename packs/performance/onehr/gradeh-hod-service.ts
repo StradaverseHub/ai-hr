@@ -47,7 +47,8 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   /** Everything one stage shows and is checked by. The page and every writer read it from here. */
   const stage = (key: HodStage) => {
     const signedAt = review.signed[key] ?? null;
-    const shut = gradehWindowShut(policy, key === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf') ?? early
+    const shut = (review.unitSigned && !signedAt ? 'The BU CEO has signed off this unit, so nothing changes now.' : null)
+      ?? gradehWindowShut(policy, key === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf') ?? early
       ?? (key === 'perf' && !review.signed.pot ? 'Submit Grade H potential first: performance opens after it.' : null)
       ?? (signedAt ? `You have submitted ${STAGE_WORD[key]}, so it can't change now.` : null);
     const spread = stageSpread(review.people, key, stageCurve(key, stored, cycle.cycleId, review.unitCurve), policy);
