@@ -920,8 +920,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14470,when:1795495011070,tag:'11070_leave_generation_execution_records'},
  // 29 Dec 2026 (board dea9ee30, 11080, PROVISIONAL) — the automatic entitlement schedule of a leave type: the new leave_type_schedule table (tenant read, admin write), one row for each leave type HR has saved a schedule for. No row is written: every leave type starts without a schedule and nothing is switched on. No existing row, policy, grant, function or trigger changes.
  {idx:14480,when:1795495011080,tag:'11080_leave_type_schedule'},
- // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. An index only: no row, policy, grant or function changes.
- {idx:14530,when:1795495011130,tag:'11130_attendance_requests_waiting_index'},
+ // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
+ {idx:14530,when:1795495011130,tag:'11130_attendance_requests_waiting'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1112,7 +1112,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
  '11070_leave_generation_execution_records':'a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2',
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
- '11130_attendance_requests_waiting_index':'2a3f92b98111656440fa1d88e73ba824086ec20f73eacf596a2785f8834c5129',
+ '11130_attendance_requests_waiting':'f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

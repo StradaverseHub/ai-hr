@@ -93,7 +93,8 @@ export default async function ApproveOnBehalfPage({ searchParams }: { searchPara
                             {reviewing && (
                               <StackedRow className={cn('border-t-0!', reviewingCls)} id={`review-${row.correctionId}`}>
                                 <StackedTd label={t('review')} role="full" hideLabel colSpan={COLUMNS.length + 1} className="px-3 pb-3 pt-0">
-                                  <OnBehalfReview s={s} query={query} approver={approver} request={row} focusId={headingId(approver)} />
+                                  {/* Outside the table's sum of widths: a refusal would divide the columns again, and the rows above would grow. */}
+                                  <div className="contain-inline-size"><OnBehalfReview s={s} query={query} approver={approver} request={row} focusId={headingId(approver)} /></div>
                                 </StackedTd>
                               </StackedRow>
                             )}

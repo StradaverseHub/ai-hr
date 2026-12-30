@@ -22,9 +22,10 @@
  * An applicant employed by another company than the request's is named by app.attendance_application_subject, as in Approvals.
  *
  * COST: one statement whatever the number of companies, approvers and requests. The requests are found by the index of those
- * still waiting (11130), so decided ones and other companies' never reach the per-row part of the read rules, which is most of
- * what is left. An approver carries their own requests, so nothing is looked up by approver again. The company tree is walked only
- * for a company the caller's own roles do not name.
+ * still waiting (11130), so decided ones and other companies' never reach the read rules, and of those the rule on
+ * the visible people is asked first: the function of each request is asked only where the applicant is not one of them. An approver
+ * carries their own requests, so nothing is looked up by approver again. The company tree is walked only for a company the caller's
+ * own roles do not name.
  * test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts measures it.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -111,6 +112,9 @@ export async function attendanceOnBehalfPending(ctx: SessionContext, query: Pick
   if (!userId || !personId) return null;
   const { filters } = query, approversAt = query.approvers ?? {}, requestsAt = query.requests ?? {};
   return withTenant(ctx, async tx => {
+    // Many requests are read here: the list of visible people is asked before the function of each request (11130). It opens nothing.
+    // First of all, as a shared read hands a transaction with a setting of its own back to its owner.
+    await tx.execute(sql`select set_config('app.attendance_visible_first','on',true)`);
     const permitted = await permittedCompaniesTx(tx, ctx, 'approve');
     if (!permitted.length) return null;
     const me = sql`${personId}::uuid`, mine = (d: SQL, user: SQL) => sql`(${d}.actual_user_id=${user} or ${d}.actual_person_id=${me})`;

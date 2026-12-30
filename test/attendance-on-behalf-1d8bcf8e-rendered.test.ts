@@ -53,14 +53,13 @@ const NOTHING = { page: 0, main: 0, list: 0, beyond: 0 };
 /** Where every field and button of the filter and of the decision stands, and how large it is. */
 const places = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, scrolled = main.scrollTop + window.scrollY;
-  return Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-testid="on-behalf-filter"] :is(input:not([type="hidden"]), select, button, a), [data-testid="on-behalf-review"] :is(textarea, button)')]
+  return Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-testid="on-behalf-filter"] :is(input:not([type="hidden"]), select, button, a), [data-testid="on-behalf-approver"] [role="columnheader"], [data-testid="on-behalf-review"] :is(textarea, button)')]
     .filter((el) => !el.closest('[role="dialog"]')).map((el): [string, number[]] => { const r = el.getBoundingClientRect(); return [el.getAttribute('value') ?? el.getAttribute('name') ?? el.getAttribute('aria-labelledby') ?? el.textContent!, [r.x, r.y + scrolled, r.width, r.height]]; }));
 });
 type Places = Awaited<ReturnType<typeof places>>;
-/** What stands somewhere else than before, with both places. A row can end on half a pixel, and what is added back for the scrolling is
- *  then rounded either way: a whole pixel counts as moved, less does not. */
+/** What stands somewhere else than before, with both places. */
 const movedFrom = (before: Places, now: Places) => [...new Set([...Object.keys(before), ...Object.keys(now)])]
-  .filter((name) => !before[name] || !now[name] || now[name].some((n, i) => Math.abs(n - before[name]![i]!) >= 0.75)).map((name) => ({ name, before: before[name] ?? null, now: now[name] ?? null }));
+  .filter((name) => !before[name] || !now[name] || now[name].some((n, i) => Math.abs(n - before[name]![i]!) >= 0.5)).map((name) => ({ name, before: before[name] ?? null, now: now[name] ?? null }));
 
 it('fits, holds still, decides and comes back, in every look and language', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);

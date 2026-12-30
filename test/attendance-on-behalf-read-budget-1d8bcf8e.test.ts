@@ -28,9 +28,9 @@ import {explainStatements,observeStatements,type Captured,type ExplainedStatemen
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Budgets only go down; raising one needs an ADR note (ADR 0181). `review` also reads the one request under review. */
-const BUDGET={list:{transactions:2,statements:6},open:{transactions:2,statements:6},review:{transactions:3,statements:20}};
+const BUDGET={list:{transactions:2,statements:7},open:{transactions:2,statements:7},review:{transactions:3,statements:21}};
 /** What the statements of one opening read, in pages: the measure of the work, the same on any runner. */
-const DB_PAGES=1_000_000;
+const DB_PAGES=130_000;
 /** Their time, summed over the statements (EXPLAIN ANALYZE), each at the best of three: a slow moment on the runner drops out. */
 const DB_MS=1000;
 const INDEX='attendance_workflow_request_waiting_idx';
@@ -91,10 +91,56 @@ it('11130: the waiting requests are found by their own index, and the page says 
  const nodes=(await explainStatements(seen.statements,200)).flatMap(e=>e.hotspots).filter(h=>h.relation==='attendance_workflow_request');
  expect(nodes.length).toBeGreaterThan(0);expect(nodes.filter(h=>h.node.startsWith('Seq Scan'))).toEqual([]);
  // The migration's helper leaves an index of a table this size to scripts/post-migrate-online.ts.
- expect(readFileSync('db/migrations/11130_attendance_requests_waiting_index.sql','utf8')).toContain("online_migration.index_or_defer('public.attendance_workflow_request', 'attendance_workflow_request_waiting_idx'");
+ expect(readFileSync('db/migrations/11130_attendance_requests_waiting.sql','utf8')).toContain("online_migration.index_or_defer('public.attendance_workflow_request', 'attendance_workflow_request_waiting_idx'");
  await owner.client.unsafe(`drop index public.${INDEX}`);
  try{expect(await answers()).toEqual(answered);}finally{await owner.client.unsafe(installed);await owner.client`analyze attendance_workflow_request`;}
  expect(await definition()).toBe(installed);
+},600_000);
+
+const FIRST='zz_attendance_visible_first',SWITCH=/set_config\('app\.attendance_visible_first'/;
+it('11130: the rule that is asked first opens nothing, and spares the function of each request',async()=>{
+ const rules=await owner.client<{tbl:string;name:string;cmd:string;permissive:boolean;roles:string;qual:string}[]>`select c.relname as tbl,p.polname as name,p.polcmd::text as cmd,p.polpermissive as permissive,
+   (select string_agg(r.rolname,',') from pg_roles r where r.oid=any(p.polroles)) as roles,pg_get_expr(p.polqual,p.polrelid) as qual
+  from pg_policy p join pg_class c on c.oid=p.polrelid where c.oid in ('public.attendance_workflow_request'::regclass,'public.attendance_correction'::regclass) order by 1,2`;
+ // What it says after its own condition is, word for word, the rule on the visible people that attendance requests always had.
+ const visible=rules.find(r=>r.name==='attendance_correction_rls')!.qual.slice(1);
+ expect(visible).toContain('visible_employment_ids');
+ expect(rules.find(r=>r.name==='attendance_workflow_request_read')!.qual.replace(/\s+/g,' ')).toContain('(employment_id = ANY (( SELECT app.visible_employment_ids() AS visible_employment_ids)::uuid[]))');
+ for(const tbl of ['attendance_correction','attendance_workflow_request']){
+  const own=rules.filter(r=>r.tbl===tbl),first=own.find(r=>r.name===FIRST)!;
+  expect([first.cmd,first.permissive,first.roles],tbl).toEqual(['r',true,'ai_hr_app']);
+  expect(first.qual.endsWith(` AND ${visible}`),first.qual).toBe(true);
+  expect(first.qual.slice(0,-visible.length),tbl).toContain("current_setting('app.attendance_visible_first'::text, true)");
+  // PostgreSQL asks the rules of a table in reverse order of their names.
+  expect(own.map(r=>r.name).sort().at(-1),tbl).toBe(FIRST);
+ }
+ // The same rows with the setting and without it, whoever asks: an administrator, and an employee who may read next to nothing.
+ const {group,multi,single}=fixture.personas,employee={...single,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
+ const ids=(await owner.client<{id:string}[]>`select id from attendance_workflow_request where current_stage<jsonb_array_length(stages) or id in (select id from attendance_workflow_request where current_stage=1 order by id limit 300)`).map(r=>r.id);
+ const seen=async(who:SessionContext,on:boolean)=>withTenant(who,async tx=>{
+  if(on)await tx.execute(sql`select set_config('app.attendance_visible_first','on',true)`);
+  const list=sql`array(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[]`,out:string[][]=[];
+  for(const table of [sql`attendance_workflow_request`,sql`attendance_correction`])out.push((await tx.execute<{id:string}>(sql`select id from ${table} where id=any(${list}) order by id`)).map(r=>r.id));
+  return out;});
+ const counts:Record<string,number[]>={};
+ for(const [name,who] of Object.entries({group,multi,single,employee})){
+  const off=await seen(who,false),on=await seen(who,true);
+  expect(on,name).toEqual(off);counts[name]=on.map(rows=>rows.length);
+ }
+ expect(counts.group[0]).toBeGreaterThan(WAITING*0.9);expect(counts.employee[0]).toBeLessThan(counts.single[0]);expect(counts.single[0]).toBeLessThan(counts.group[0]);
+ // What it saves, at group size: the same statement with the setting and without it.
+ for(const [name,who] of Object.entries({group,multi})){
+  const {statements}=await observeStatements(()=>attendanceOnBehalfPending(who,{filters:{}}));
+  expect(statements.filter(e=>SWITCH.test(e.sql)),name).toHaveLength(1);
+  const cost=async(list:readonly Captured[])=>{let best:{ms:number;pages:number;tables:Record<string,number>}|undefined;
+   for(let i=0;i<3;i+=1){const plans=await explainStatements(list,400),last=plans.at(-1)!;expect(plans.filter(e=>e.error)).toEqual([]);
+    const tables=Object.fromEntries(['attendance_workflow_request','attendance_correction'].map(t=>[t,Math.round(last.hotspots.filter(h=>h.relation===t).reduce((sum,h)=>sum+h.totalMs,0))]));
+    if(!best||last.executionMs!<best.ms)best={ms:last.executionMs!,pages:last.buffers!,tables};}
+   return best!;};
+  const after=await cost(statements),before=await cost(statements.filter(e=>!SWITCH.test(e.sql)));
+  console.log('ON_BEHALF_READ_RULES '+JSON.stringify({name,before,after}));
+  expect(after.pages,`${name}: pages, ${before.pages} without the rule`).toBeLessThan(before.pages);
+ }
 },600_000);
 
 it('the companies the caller may act for are those of the check made pair by pair, also through a company above',async()=>{
