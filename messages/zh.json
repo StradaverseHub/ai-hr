@@ -16016,7 +16016,25 @@
       "action_archived": "已归档",
       "action_unarchived": "已还原",
       "action_superseded": "已取代",
-      "personnelSubjectScope": "显示所选员工及其关联档案记录的变更。"
+      "personnelSubjectScope": "显示所选员工及其关联档案记录的变更。",
+      "usage": {
+        "link": "Use of the system",
+        "back": "Audit Trail",
+        "title": "Use of the system",
+        "description": "Who has signed in, as counts. Active means signed in at least once in the period. Days are Malaysian.",
+        "activeEver": "Active ever",
+        "active7": "Active in the last 7 days",
+        "active30": "Active in the last 30 days",
+        "loginsToday": "Logins today",
+        "feedbackSubmitted": "360 feedback submitted",
+        "ofPeople": "of {people} people ({pct}%)",
+        "fewer": "Under {min} people",
+        "byDay": "Logins in the last 14 days",
+        "date": "Date",
+        "people": "People",
+        "logins": "Logins",
+        "empty": "No logins in the last 14 days."
+      }
     },
     "claims": {
       "title": "报销配置",

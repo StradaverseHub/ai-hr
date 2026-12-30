@@ -16016,7 +16016,25 @@
       "action_archived": "Đã lưu trữ",
       "action_unarchived": "Đã khôi phục",
       "action_superseded": "Đã thay thế",
-      "personnelSubjectScope": "Hiển thị thay đổi của nhân viên đã chọn và các hồ sơ liên quan."
+      "personnelSubjectScope": "Hiển thị thay đổi của nhân viên đã chọn và các hồ sơ liên quan.",
+      "usage": {
+        "link": "Use of the system",
+        "back": "Audit Trail",
+        "title": "Use of the system",
+        "description": "Who has signed in, as counts. Active means signed in at least once in the period. Days are Malaysian.",
+        "activeEver": "Active ever",
+        "active7": "Active in the last 7 days",
+        "active30": "Active in the last 30 days",
+        "loginsToday": "Logins today",
+        "feedbackSubmitted": "360 feedback submitted",
+        "ofPeople": "of {people} people ({pct}%)",
+        "fewer": "Under {min} people",
+        "byDay": "Logins in the last 14 days",
+        "date": "Date",
+        "people": "People",
+        "logins": "Logins",
+        "empty": "No logins in the last 14 days."
+      }
     },
     "claims": {
       "title": "Cấu hình khoản chi",

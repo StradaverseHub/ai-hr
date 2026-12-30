@@ -2,6 +2,7 @@ import { ExportDownloadLink } from '@/components/export-download-link';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
+import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
 import {
   auditActors,
   auditAggregateTypes,
@@ -9,7 +10,7 @@ import {
   listCompanies,
   listLeaveTypes,
 } from '@/core/read';
-import { Card, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
+import { Card, Field, PageHeader, SectionHeader, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { AuditTable } from '@/components/audit-table';
 import { resolveAuditLabels } from '@/core/audit-labels';
 import { onehrAuditEvents, onehrAuditFilters } from '@/core/onehr-audit';
@@ -190,7 +191,11 @@ export default async function AuditPage({
   return (
     <div className="space-y-6">
       <div data-tour="admin-audit">
-        <PageHeader title={t('title')} description={t('description')} />
+        <PageHeader
+          title={t('title')}
+          description={t('description')}
+          actions={isSuperSession(s) ? <Link href="/admin/audit/usage" className={btnGhost}>{t('usage.link')}</Link> : undefined}
+        />
       </div>
 
       {filters.employmentId && <p role="status" className="text-sm text-muted-foreground">{t('personnelSubjectScope')}</p>}

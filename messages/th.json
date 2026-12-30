@@ -16016,7 +16016,25 @@
       "action_archived": "เก็บถาวรแล้ว",
       "action_unarchived": "กู้คืนแล้ว",
       "action_superseded": "ถูกแทนที่",
-      "personnelSubjectScope": "แสดงการเปลี่ยนแปลงของพนักงานที่เลือกและข้อมูลประวัติที่เกี่ยวข้อง"
+      "personnelSubjectScope": "แสดงการเปลี่ยนแปลงของพนักงานที่เลือกและข้อมูลประวัติที่เกี่ยวข้อง",
+      "usage": {
+        "link": "Use of the system",
+        "back": "Audit Trail",
+        "title": "Use of the system",
+        "description": "Who has signed in, as counts. Active means signed in at least once in the period. Days are Malaysian.",
+        "activeEver": "Active ever",
+        "active7": "Active in the last 7 days",
+        "active30": "Active in the last 30 days",
+        "loginsToday": "Logins today",
+        "feedbackSubmitted": "360 feedback submitted",
+        "ofPeople": "of {people} people ({pct}%)",
+        "fewer": "Under {min} people",
+        "byDay": "Logins in the last 14 days",
+        "date": "Date",
+        "people": "People",
+        "logins": "Logins",
+        "empty": "No logins in the last 14 days."
+      }
     },
     "claims": {
       "title": "ตั้งค่าการเบิก",
