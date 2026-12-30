@@ -104,7 +104,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove }: TalentBoxP
           {[unit, box.pat === null ? null : `PAT ${box.pat}%`, `${placed.length} placed`,
             unplaced.length ? `${unplaced.length} not placed yet` : null].filter(Boolean).join(' · ')}
         </span>
-        {box.closedReason ? null : (
+        {box.locked ? null : (
           <button type="button" className="ml-auto text-sm" aria-pressed={all} onClick={() => { setCell(null); setMovedOnly(false); setAll(!all); }}>
             View all
           </button>
