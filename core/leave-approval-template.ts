@@ -40,17 +40,19 @@ import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
 import {
   ApprovalTemplateRefusedError,
+  OlderApprovalSourceError,
   assertCcEmployeesVisibleTx,
   cleanTemplate,
   isUniqueViolation,
   listApprovalTemplatesTx,
   readApprovalTemplateTx,
+  refuseAddedOlderSources,
   type ApprovalTemplate,
   type ApprovalTemplateInput,
 } from './leave-approval-template-fields';
 
 // What a template reads as, and what a posted one must be: core/leave-approval-template-fields.ts since 86f2a191.
-export { ApprovalTemplateRefusedError, type ApprovalTemplate, type ApprovalTemplateInput };
+export { ApprovalTemplateRefusedError, OlderApprovalSourceError, type ApprovalTemplate, type ApprovalTemplateInput };
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
@@ -224,6 +226,7 @@ export async function createApprovalTemplate(ctx: SessionContext, p: ApprovalTem
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationWaitTx(tx,ctx.tenantId);
     await refuseBesideWorkflowOrderTx(tx);
+    refuseAddedOlderSources(c.levels, null);
     await assertCcEmployeesVisibleTx(tx, c.cc);
     let row: { id: string };
     try {
@@ -262,6 +265,7 @@ export async function updateApprovalTemplate(ctx: SessionContext, id: string, p:
       .where(eq(leaveApprovalTemplate.id, id))
       .limit(1);
     if (!before) throw new ApprovalTemplateRefusedError('Template not found');
+    refuseAddedOlderSources(c.levels, before.levels);
     await assertCcEmployeesVisibleTx(tx, c.cc);
     try {
       await tx
@@ -303,6 +307,9 @@ export async function duplicateApprovalTemplate(ctx: SessionContext, id: string)
       .where(eq(leaveApprovalTemplate.id, id))
       .limit(1);
     if (!src) throw new Error('Template not found');
+    const levels = sanitizeApprovalLevels(src.levels);
+    // bf9cab9e: a copy is a new workflow, so its older source is replaced first, on the form that Copy opens.
+    refuseAddedOlderSources(levels, null);
     // De-dup the "(copy)" suffix among ACTIVE templates so the unique-name index never trips.
     const active = await tx
       .select({ name: leaveApprovalTemplate.name })
@@ -319,7 +326,7 @@ export async function duplicateApprovalTemplate(ctx: SessionContext, id: string)
         description: src.description,
         // The duplicate copies the levels VERBATIM, named approvers included: a copy that silently
         // dropped the person would look like the original in the list and route somewhere else.
-        levels: serializeApprovalLevels(sanitizeApprovalLevels(src.levels)),
+        levels: serializeApprovalLevels(levels),
         // d2736b4c — and its CC sources, for the same reason.
         cc: storedLeaveCcSources(src.cc),
         isTenantDefault: false,
