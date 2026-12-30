@@ -72,7 +72,10 @@ export function dbRound2Store(tx: Tx, tenantId: string): Round2WriteStore {
     begin: async () => { await tx.execute(sql`SAVEPOINT onehr_tb_round`); open = true; },
     commit: async () => { await tx.execute(sql`RELEASE SAVEPOINT onehr_tb_round`); end(); },
     rollback: async () => {
-      if (open) await tx.execute(sql`ROLLBACK TO SAVEPOINT onehr_tb_round; RELEASE SAVEPOINT onehr_tb_round`);
+      if (open) {
+        await tx.execute(sql`ROLLBACK TO SAVEPOINT onehr_tb_round`);
+        await tx.execute(sql`RELEASE SAVEPOINT onehr_tb_round`);
+      }
       end();
     },
     inTx: () => open,
