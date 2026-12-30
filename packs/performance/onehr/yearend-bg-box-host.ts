@@ -1,14 +1,13 @@
 // The BG CEO's Talent Box: the seat, checked on the server, and the whole group but its BG CEO, by group and unit.
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
-import { pmPopulation } from './core-population';
 import { loadCalibFacts } from './yearend-calib-facts';
 import { asPerson, byName, NO_DATES, NO_LOCK, RELEASED, withHost, type CalibWiring, type Host } from './yearend-calib-host';
-import { bgceoBox } from './yearend-calibration-unit-model';
+import { bgceoBox, pmPopulation } from './yearend-calibration-unit-model';
 import { dbRound2ReadStore } from './yearend-tbox-round2-read-db';
 import { round2Refusal } from './yearend-tbox-round2-gate';
 import type { R2Ctx, R2Ports, R2User } from './yearend-tbox-round2-model';
-import type { TableDeps } from './yearend-calib-table-service';
+import type { BoxDeps } from './yearend-talent-box-service';
 import { properName } from './source-guards';
 
 type Row = Record<string, any>;
@@ -39,7 +38,7 @@ async function round2Ports(tx: Tx, h: Host, bg: string): Promise<R2Ports> {
 /** The BG CEO's box. Null without that seat for the group asked. */
 export function withBgBoxDeps<T>(
   pick: BgSeatPick, wiring: CalibWiring,
-  fn: (tx: Tx, deps: TableDeps, options: BgSeatOption[]) => Promise<T>,
+  fn: (tx: Tx, deps: BoxDeps, options: BgSeatOption[]) => Promise<T>,
 ): Promise<T | null> {
   return withHost(async (tx, h) => {
     const groups = bgSeats(h);
@@ -90,7 +89,7 @@ export function withBgBoxDeps<T>(
         .some((r) => Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),
       waitingOn: () => Promise.resolve([]), lockedOnTalentBox: false,
       curveRefusal: wiring.curveRefusal ?? (() => Promise.resolve(NO_LOCK)), textRefusal: h.textRefusal,
-    } as unknown as TableDeps;
+    } as unknown as BoxDeps;
     return fn(tx, deps, groups.map((g) => ({ key: g, label: String(properName(g as never)), pick: { seat: 'bg' as const, bg: g } })));
   });
 }
