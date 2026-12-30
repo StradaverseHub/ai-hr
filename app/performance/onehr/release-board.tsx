@@ -14,7 +14,8 @@ import type { ReleaseBoardCell, ReleaseBoardRow } from '@/packs/performance/serv
 import { bulkReleaseAction } from '../onehr-actions';
 
 type Result = 'three' | 'performance' | 'potential' | 'talent' | 'feedback';
-type Dialog = { kind: 'leaders' | 'employees' | 'revokeEmployees' | 'revokeBoth'; rows: ReleaseBoardRow[] } | null;
+type Below = NonNullable<Awaited<ReturnType<typeof bulkReleaseAction>>>['below'];
+type Dialog = { kind: 'leaders' | 'employees' | 'revokeEmployees' | 'revokeBoth'; rows: ReleaseBoardRow[] } | { kind: 'below'; rows: ReleaseBoardRow[]; below: Below } | null;
 const day = (iso: string | null) => (iso ? todayInKualaLumpur(new Date(iso)) : '');
 const cellsOf = (r: ReleaseBoardRow, result: Result): ReleaseBoardCell[] =>
   (result === 'three' ? [r.performance, r.potential, r.talent] : result === 'feedback' ? [] : [r[result]]).filter((c): c is ReleaseBoardCell => !!c);
@@ -22,7 +23,7 @@ const cellsOf = (r: ReleaseBoardRow, result: Result): ReleaseBoardCell[] =>
 /** One person, for the result picked: something not with leaders yet (lead), something with leaders not yet with them (emp), a result still waiting on step 1 (gate), and what is not final. */
 function stand(r: ReleaseBoardRow, result: Result) {
   const out = { lead: false, emp: false, gate: false, open: false, since: null as string | null };
-  if (result === 'feedback') { out.emp = !!r.report?.final && !r.report.employeeAt; return out; }
+  if (result === 'feedback') { out.emp = !!r.report && !r.report.employeeAt; return out; }
   for (const c of cellsOf(r, result)) {
     if (!c.final) out.open = true;
     if (!c.leaderAt) out.lead = true;
@@ -49,22 +50,28 @@ export function ReleaseBoard({ cycleId, cycleName, potential, midYear, email, fi
     for (const r of chosen) { const s = stand(r, result); if (s.lead) n1++; if (s.emp) n2++; else if (s.gate) gate++; }
     return { n1, n2, gate };
   }, [chosen, result]);
+  const released = (list: ReleaseBoardRow[]) => (result === 'feedback' ? list.filter((r) => r.report?.employeeAt) : list);
   const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.reviewId)), somePicked = !allPicked && rows.some((r) => picked.has(r.reviewId));
   const toggle = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const what = !potential && result === 'three' ? t('what.performance') : t(`what.${result}`);
 
-  function post(to: 'leaders' | 'employees' | 'both', action: 'release' | 'revoke', ids: string[]) {
+  function post(to: 'leaders' | 'employees' | 'both', action: 'release' | 'revoke', ids: string[], below?: string) {
     const f = new FormData();
     f.set('cycleId', cycleId); f.set('result', result); f.set('to', to); f.set('action', action);
     for (const [k, v] of Object.entries(filters)) if (v) f.set(k, v);
     for (const id of ids) f.append('ids', id);
-    start(async () => { await bulkReleaseAction(f); });
+    if (below) f.set('below', below);
+    start(async () => {
+      const answer = await bulkReleaseAction(f);
+      if (answer) setDialog({ kind: 'below', rows: rows.filter((r) => ids.includes(r.reviewId)), below: answer.below });
+    });
   }
   function confirm() {
     if (!dialog) return;
+    if (dialog.kind === 'below') { post('employees', 'release', dialog.rows.map((r) => r.reviewId), dialog.below.key); return; }
     if (dialog.kind === 'leaders') post('leaders', 'release', dialog.rows.filter((r) => stand(r, result).lead).map((r) => r.reviewId));
     else if (dialog.kind === 'employees') post('employees', 'release', dialog.rows.filter((r) => stand(r, result).emp).map((r) => r.reviewId));
-    else post(dialog.kind === 'revokeEmployees' ? 'employees' : 'both', 'revoke', dialog.rows.map((r) => r.reviewId));
+    else post(dialog.kind === 'revokeEmployees' ? 'employees' : 'both', 'revoke', released(dialog.rows).map((r) => r.reviewId));
   }
   function rowStep(r: ReleaseBoardRow, step: 'leaders' | 'employees') { setResult('three'); setDialog({ kind: step, rows: [r] }); }
   function goTo(id: string) {
@@ -125,9 +132,19 @@ export function ReleaseBoard({ cycleId, cycleName, potential, midYear, email, fi
         <p className="text-xs text-muted-foreground">{t('dialog.canRevoke')}</p>
       </> };
     }
+    if (dialog.kind === 'below') {
+      const { rows: short, selected } = dialog.below, one = short[0]!;
+      const words = selected === 1 ? t('dialog.belowOne', { n: one.n, min: one.min }) : t('dialog.belowMany', { count: short.length, selected });
+      return { kicker: t('dialog.step2Kicker'), title: t('dialog.belowTitle'), confirm: t('dialog.belowConfirm'), danger: true, off: false, content: <>
+        <p className="text-sm">{words}</p>
+        <table className="w-full text-sm"><thead><tr><th className="text-left">{t('dialog.belowName')}</th><th className="text-right">{t('dialog.belowIn')}</th><th className="text-right">{t('dialog.belowMinimum')}</th></tr></thead>
+          <tbody>{short.map((b) => <tr key={b.reviewId}><td>{dialog.rows.find((r) => r.reviewId === b.reviewId)?.name}</td><td className="text-right">{b.n}</td><td className="text-right">{b.min}</td></tr>)}</tbody></table>
+      </> };
+    }
     const both = dialog.kind === 'revokeBoth';
-    return { kicker: both ? t('dialog.revokeKickerBoth') : t('dialog.revokeKickerEmployees'), title: t('dialog.revokeTitle', { what, count: dialog.rows.length }), confirm: t('dialog.revokeConfirm'), danger: true, off: !dialog.rows.length,
-      content: <p className="text-sm">{both ? t('dialog.revokeBothBody') : t('dialog.revokeEmployeesBody')}</p> };
+    const back = released(dialog.rows);
+    return { kicker: both ? t('dialog.revokeKickerBoth') : t('dialog.revokeKickerEmployees'), title: t('dialog.revokeTitle', { what, count: back.length }), confirm: t('dialog.revokeConfirm'), danger: true, off: !back.length,
+      content: <><p className="text-sm">{both ? t('dialog.revokeBothBody') : t('dialog.revokeEmployeesBody')}</p>{list(back, () => null)}</> };
   })();
 
   return <section className="space-y-3">
@@ -136,7 +153,7 @@ export function ReleaseBoard({ cycleId, cycleName, potential, midYear, email, fi
       <label className="flex items-center gap-2 text-sm">{t('results')}
         <select aria-label={t('results')} value={result} onChange={(e) => setResult(e.target.value as Result)} className={`${inputCls} w-auto`}>
           {potential ? <><option value="three">{t('resultThree')}</option><option value="performance">{t('resultPerformance')}</option><option value="potential">{t('resultPotential')}</option><option value="talent">{t('resultTalent')}</option></> : <option value="three">{t('resultPerformance')}</option>}
-          {potential && <option value="feedback">{t('resultFeedback')}</option>}
+          {potential && rows.some((r) => r.report) && <option value="feedback">{t('resultFeedback')}</option>}
         </select></label>
     </div>
     <div className="relative overflow-x-auto rounded-md border border-border">

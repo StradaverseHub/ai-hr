@@ -11,6 +11,7 @@ import { assignOnehrPanelTx, changeAssessmentPanelStateTx } from './service';
 import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
 import { panelMembers } from './panel-membership';
+import { panelSizeFor, raterCapOf, raterCapRefusal } from './panel-limits';
 
 async function applyOrValidate(tx:Tx,apply:boolean,write:(tx:Tx)=>Promise<void>){
  if(apply){await write(tx);return;}
@@ -46,11 +47,15 @@ export async function buildAssessmentPanels(ctx:SessionContext,cycleId:string,mo
   const cycle=await loadAssessmentAdminCycleTx(tx,cycleId);if(!cycle.policy.modules.tm)throw Error('Talent assessment is disabled.');if(cycle.cycle.status==='draft')throw Error('Open the cycle before building panels.');
   const people=await population(tx,cycleId),current=await state(tx,cycleId),byId=new Map(people.map(p=>[p.id,p]));
   const [loads]=await tx.execute<{value:Record<string,number>}>(sql`select app.assessment_peer_load(${cycleId}::uuid) as value`);
-  const candidates=buildPanelCandidates(people,cycle.policy.panelTarget,loads.value);
+  const size=cycle.policy.panelTarget,cap=raterCapOf(cycle.policy);
+  if(size===null)throw Error('The panel build is off while the panel size has no maximum.');
+  const candidates=buildPanelCandidates(people,size,loads.value,cap??Number.MAX_SAFE_INTEGER),load={...loads.value};
   const rows=current.reviews.filter(r=>!r.self).flatMap(r=>{
    const candidate=candidates.find(p=>p.subjectId===r.employmentId),subject=byId.get(r.employmentId);if(!candidate||!subject)return [];
    const existing=current.panels.filter(p=>p.reviewId===r.id).map(p=>({...p,archived:!!p.archivedAt,submitted:!!p.submittedAt}));
-   const target=subject.grade==null?1:cycle.policy.panelTarget,plan=additivePanelPlan(candidate,existing,mode,target,r.released,r.finalized);
+   const target=subject.grade==null?1:size,plan=additivePanelPlan(candidate,existing,mode,target,r.released,r.finalized);
+   const add=plan.add.filter(m=>{const n=load[m.employmentId]??0;if(raterCapRefusal(null,n,cap))return false;load[m.employmentId]=n+1;return true;});
+   Object.assign(plan,{add,after:plan.before+add.length,status:plan.status==='add'&&!add.length?'short':plan.status});
    return [{reviewId:r.id,revision:r.revision,code:subject.code,name:subject.name,target,managerStatus:candidate.managerStatus,...plan,members:[...existing.filter(p=>!p.archived).map(p=>({employmentId:p.employmentId,relationship:p.relationship as PanelRelationship})),...plan.add.map(p=>({employmentId:p.employmentId,relationship:p.relationship}))]}];
   });
   const currentToken=digest({revision:cycle.config.revision,mode,people,current,rows});if(token&&token!==currentToken)throw Error('People, panels or cycle rules changed. Preview the build again.');
@@ -84,8 +89,8 @@ export async function importAssessmentPanels(ctx:SessionContext,cycleId:string,c
    if(newManager)for(const [id,rel] of members)if(rel==='line_manager'&&id!==newManager)members.set(id,'matrix_manager');
    for(const [id,rel] of selected)members.set(id,rel);
    if(prior.some(p=>!p.archivedAt&&p.submittedAt&&!members.has(p.employmentId)))throw Error(`Keep every submitted assessor for ${subject.name}, or archive their feedback explicitly first.`);
-   const target=subject.grade==null?1:cycle.policy.panelTarget;
-   if(members.size>target||new Set([...members.keys()].map(id=>people.find(p=>p.id===id)?.personId??id)).size!==members.size)throw Error(`The panel for ${subject.name} exceeds its limit or contains the same person twice.`);
+   const target=panelSizeFor(subject.grade==null?'H':String(subject.grade),cycle.policy.panelTarget);
+   if((target!==null&&members.size>target)||new Set([...members.keys()].map(id=>people.find(p=>p.id===id)?.personId??id)).size!==members.size)throw Error(`The panel for ${subject.name} exceeds its limit or contains the same person twice.`);
    const restore=prior.filter(p=>p.archivedAt&&p.submittedAt&&members.has(p.employmentId));
    const archive=prior.filter(p=>!p.archivedAt&&!members.has(p.employmentId));
    return {reviewId,revision:review.revision,code:subject.code,name:subject.name,members:[...members].map(([employmentId,relationship])=>({employmentId,relationship})),restore,archive,created:[...members.keys()].filter(id=>!prior.some(p=>p.employmentId===id)).length,updated:[...members].filter(([id,rel])=>prior.some(p=>p.employmentId===id&&(p.archivedAt||p.relationship!==rel))).length};

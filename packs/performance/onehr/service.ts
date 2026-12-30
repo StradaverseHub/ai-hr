@@ -1,6 +1,7 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
 import { viewerHoldsNoHodRole } from './core-intake-store';
 import { ONE_WAY_REFUSAL, settingDone } from './setting27-model';
+import { assertRaterRemark, assertRemarkStorable } from './rater-remark';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -10,6 +11,7 @@ import {hideUnreleasedCalls,hideUnreleasedRatings,hideUnsubmittedCompetencies} f
 import { ownReleasedBands } from './yearend-released-host';
 import {lockCompetencyReviewTx} from './competency-lock';
 import {filledGoals,shareBlocker} from './career-plan-model';
+import { feedbackClosedMessage } from './rater-model';
 import { currentPrincipleComments,editLeadershipFramework,frameworkEditSchema } from './framework-model';
 import { profitCurveFor } from './calibration-curve-model';
 import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } from './profit-service';
@@ -31,7 +33,8 @@ import { evidenceCitationSchema, evidenceDetailsSchema, evidenceFieldsSchema, ev
 import { assessmentParticipantsTx } from './participation-service';
 import { talentContext, writeTalentAction } from './talent-service';
 import { careerRoutes, careerDirections, careerGap, careerSkillEvidence, resolveTechnicalProfile, technicalProfilePlan } from './career-model';
-import { changePanelMember, lockPanelMember, panelMembers } from './panel-membership';
+import { changePanelMember, lockPanelMember, panelMembers,assertRaterCapTx} from './panel-membership';
+import { overPanelSize, raterCapOf, selfRating } from './panel-limits';
 import { assertOverallRemark } from './journey-model';
 import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
@@ -56,6 +59,7 @@ import { scaleError } from './kpi-scale';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
 import { keepLinkedKpis, LINKED_KPI_REFUSAL, assertWindow, earlyYearPolicy, isEarlyYearCycle, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema, kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, type Tier, type WindowCell, letteredGrade, minimumRaters, type KpiWork } from './model';
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
+import { reportReleaseBelowTx } from './release-service';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import { loadAccess } from './access-store';
 import { mayCheckInAs } from './check-in-model';
@@ -178,11 +182,35 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
     }
     const [existing]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+    // The panel size and rater cap are the super admin's: anyone else saves the policy with both unchanged.
+    const before=existing?policySchema.parse(existing.policy):policySchema.parse(await assessmentDefaultPolicyTx(tx,native.companyId));
+    if(policy.panelTarget!==before.panelTarget||raterCapOf(policy)!==raterCapOf(before))await requireLimitsOwner(tx);
     if(raw!=null)await publishAssessmentCatalogueTx(tx,ctx,cycleId,existing?policySchema.parse(existing.policy):defaultPolicy(framework),policy);
     if(existing){revision(existing.revision,expected!);await tx.update(onehrCycle).set({policy,revision:existing.revision+1}).where(eq(onehrCycle.cycleId,cycleId));}
     else {if(expected!=null)throw Error('Reload before configuring this cycle.');await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});}
     await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy)});
   });
+}
+
+async function requireLimitsOwner(tx:Parameters<Parameters<typeof withPerformanceTenant>[1]>[0]){
+ const [who]=await tx.execute<{ok:boolean}>(sql`select app.onehr_ye_super() as ok`);
+ if(!who?.ok)throw Error('Only the super admin changes the panel size and the most people one person rates.');
+}
+
+export async function isAssessmentLimitsOwner(ctx:SessionContext) {
+ return withPerformanceTenant(ctx,async tx=>Boolean((await tx.execute<{ok:boolean}>(sql`select app.onehr_ye_super() as ok`))[0]?.ok));
+}
+
+/** The 360 panel size and rater cap stay editable while a cycle is open. A lower figure removes nobody. */
+export async function updateAssessmentPanelLimits(ctx:SessionContext,cycleId:string,expected:number,raw:unknown){
+ const limits=z.object({panelTarget:policySchema.shape.panelTarget,raterCap:policySchema.shape.raterCap}).parse(raw);
+ return withPerformanceTenant(ctx,async tx=>{
+  uuid.parse(cycleId);await requireAdmin(tx,cycleId);await requireLimitsOwner(tx);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
+  if(!['open','calibration'].includes(cycle.native.status))throw Error('Change the panel size and rater cap in an active cycle.');
+  const next=policySchema.parse({...cycle.policy,...limits});
+  await tx.update(onehrCycle).set({policy:next,revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
+  await audit(tx,ctx,cycleId,'panel-limits-updated',{previous:{panelTarget:cycle.policy.panelTarget,raterCap:raterCapOf(cycle.policy)},next:{panelTarget:next.panelTarget,raterCap:raterCapOf(next)}});
+ });
 }
 
 /** Group HR can amend the active cycle's framework; the database refreshes only unfinished reviews. */
@@ -384,7 +412,7 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
      if(frozen||r.native.closedAt||!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment is finalized or closed.');
     }else await writable(tx,r,'f360',expected,'manager');
     if(!r.cycle.policy.modules.tm)throw Error('Talent assessment is disabled.');
-    if(/^\d+$/.test(r.row.grade)&&inputs.length>r.cycle.policy.panelTarget)throw Error('The panel exceeds the configured assessor limit.');
+    if(!letteredGrade(r.row.grade)&&overPanelSize(r.row.grade,r.cycle.policy.panelTarget,inputs.length))throw Error('The panel exceeds the configured assessor limit.');
     const prior:PanelMember[]=admin?await tx.select().from(panelMembers(tx,[reviewId])):await managerPanel(tx,reviewId);
     const omitted=prior.filter(p=>!p.archivedAt&&!inputs.some(i=>i.employmentId===p.peerEmploymentId));
     if(omitted.some(p=>p.submittedAt))throw Error('Submitted reviewers must remain on the panel.');
@@ -396,13 +424,14 @@ export async function assignOnehrPanelTx(tx:Tx,ctx:SessionContext,reviewId:strin
     const peerPeople=new Set<string>();
     for(const input of inputs){
       const [peer]=await tx.select({id:onehrEmployment.id,personId:onehrEmployment.personId,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),grade:jobGrade.code}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).leftJoin(jobGrade,eq(jobGrade.id,onehrEmployment.gradeId)).where(and(eq(onehrEmployment.id,input.employmentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`,sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
-      if(!peer||peer.personId===subject.personId||peerPeople.has(peer.personId)||!/^\d+$/.test((peer.grade??'').replace(/^JG\s*/i,'')))throw Error('Choose distinct active reviewers with numeric job grades, other than the subject.');
+      if(!peer||selfRating(subject,peer)||peerPeople.has(peer.personId)||!/^\d+$/.test((peer.grade??'').replace(/^JG\s*/i,'')))throw Error('Choose distinct active reviewers with numeric job grades, other than the subject.');
       peerPeople.add(peer.personId);
       if(input.relationship==='line_manager'&&peer.id!==r.native.reviewerEmploymentId)throw Error('The line manager must be the assigned manager.');
       if(!admin&&input.relationship==='matrix_manager'&&!(await moderatorChoices(tx,reviewId)).some(m=>m.id===peer.id&&m.id!==r.native.reviewerEmploymentId))throw Error('Choose a current matrix manager.');
       if(input.relationship==='direct_report'){const [edge]=await tx.execute<{ok:boolean}>(sql`select app.is_admin_report_of(${peer.id}::uuid,${r.row.employmentId}::uuid) as ok`);if(!edge?.ok)throw Error('Choose a current report of the subject.');}
       if(!/^\d+$/.test(r.row.grade)&&(inputs.length!==1||peer.id!==r.native.reviewerEmploymentId||input.relationship!=='line_manager'))throw Error('A letter-grade subject is assessed only by their line manager.');
       const existing=prior.find(p=>p.peerEmploymentId===peer.id);
+      if(!existing||(existing.archivedAt&&!existing.submittedAt))await assertRaterCapTx(tx,reviewId,peer.id,peer.name,raterCapOf(r.cycle.policy));
       if(existing){if(existing.submittedAt){if(existing.archivedAt)throw Error('Restore archived submitted feedback through the panel controls.');if(existing.relationship!==input.relationship){if(!admin)throw Error('Only scoped HR may change a submitted reviewer relationship.');await changePanelMember(tx,existing.requestId,'relationship',input.relationship);}continue;}
        if(admin)await changePanelMember(tx,existing.requestId,'assign',input.relationship);else await setManagerPanelMember(tx,existing.requestId,false,input.relationship);
        await tx.update(peerFeedbackRequest).set({status:'pending'}).where(eq(peerFeedbackRequest.id,existing.requestId));continue;
@@ -431,8 +460,9 @@ export async function changeAssessmentPanelStateTx(tx:Tx,ctx:SessionContext,revi
   }else if(operation==='restore'){
    if(!panel.archivedAt)return;
    const active=(await tx.select().from(panelMembers(tx,[reviewId]))).filter(m=>!m.archivedAt);
-   const cap=/^\d+$/.test(r.row.grade)?r.cycle.policy.panelTarget:1;if(active.length>=cap)throw Error('The panel is already at its configured assessor limit.');
-   const [peer]=await tx.select({id:onehrEmployment.id}).from(onehrEmployment).where(and(eq(onehrEmployment.id,panel.peerEmploymentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`));if(!peer)throw Error('A departed reviewer cannot be restored.');
+   if(overPanelSize(r.row.grade,r.cycle.policy.panelTarget,active.length+1))throw Error('The panel is already at its configured assessor limit.');
+   const [peer]=await tx.select({id:onehrEmployment.id,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id)}).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).where(and(eq(onehrEmployment.id,panel.peerEmploymentId),sql`(${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${todayInKualaLumpur()}::date)`));if(!peer)throw Error('A departed reviewer cannot be restored.');
+   await assertRaterCapTx(tx,reviewId,panel.peerEmploymentId,peer.name,raterCapOf(r.cycle.policy));
    await changePanelMember(tx,requestId,'restore');
    await tx.update(peerFeedbackRequest).set({status:panel.submittedAt?'submitted':'pending'}).where(eq(peerFeedbackRequest.id,requestId));
   }else{
@@ -475,11 +505,14 @@ export async function getOnehrFeedbackTx(tx:Tx,ctx:SessionContext,requestId:stri
  const payload=draft?assessmentDraftSchema.parse(draft.payload):null;
  return {...card,aiEnabled:ai.features['360'],commandAiEnabled:ai.moduleHeld&&ai.providerConfigured,draft:draft&&payload?{...draft,payload:payload.kind==='feedback'?{...payload,comments:currentPrincipleComments(card.statements,payload.comments??{})}:payload}:null};
 }
-async function raterEmploymentId(tx:Tx,requestId:string){const [row]=await tx.select({id:onehrPanel.peerEmploymentId}).from(onehrPanel).where(eq(onehrPanel.requestId,requestId));return row?.id??null;}
+export async function raterEmploymentId(tx:Tx,requestId:string){const [row]=await tx.select({id:onehrPanel.peerEmploymentId}).from(onehrPanel).where(eq(onehrPanel.requestId,requestId));return row?.id??null;}
 /** The 360 dates, with the rater's own late pass if they hold one. */
 async function assertFeedbackWindow(tx:Tx,ctx:SessionContext,cycle:Awaited<ReturnType<typeof loadCycle>>,card:FeedbackCard,requestId:string){
   const rater=await raterEmploymentId(tx,requestId);
-  assertWindow(await openedPolicy(tx,ctx,card.cycleId,cycle.policy,['f360'],rater?[rater]:[]),'f360');
+  const policy=await openedPolicy(tx,ctx,card.cycleId,cycle.policy,['f360'],rater?[rater]:[]);
+  const closesAt=policy.windows.f360?.closesAt;
+  if(closesAt&&Date.now()>=Date.parse(closesAt))throw Error(feedbackClosedMessage(closesAt));
+  assertWindow(policy,'f360');
 }
 /** One late pass covers every form the rater still owes, so it is used up only by the last one. */
 async function feedbackFinished(tx:Tx,cycleId:string,requestId:string){
@@ -488,16 +521,25 @@ async function feedbackFinished(tx:Tx,cycleId:string,requestId:string){
     sql`app.onehr_feedback_card(${onehrPanel.requestId})->>'cycleId' = ${cycleId}`)).limit(1);
   if(!owed)await useOpenings(tx,cycleId,rater,['f360'],null);
 }
-export async function submitOnehrFeedback(ctx:SessionContext,requestId:string,raw:unknown,remark:string,comments:Record<string,string>={}) {
+// A form with no per-principle boxes says nothing about them: what is already stored (the draft's, else the
+// response's) is kept. A form that sends them may blank one.
+async function keptPrincipleComments(tx:Tx,ctx:SessionContext,card:FeedbackCard) {
+  const [draft]=await tx.select().from(assessmentDraft).where(and(eq(assessmentDraft.contextId,card.requestId),eq(assessmentDraft.kind,'feedback'),eq(assessmentDraft.actorUserId,ctx.userId!)));
+  const payload=draft?assessmentDraftSchema.parse(draft.payload):null;
+  return currentPrincipleComments(card.statements,(payload?.kind==='feedback'?payload.comments:undefined)??card.comments??{});
+}
+export async function submitOnehrFeedback(ctx:SessionContext,requestId:string,raw:unknown,remark:string,comments?:Record<string,string>) {
   const answers=z.record(z.string(),z.enum(['yes','no'])).parse(raw);note.parse(remark);
-  const principleComments=z.record(z.string().max(200),z.string().trim().max(2000)).parse(comments);
+  const sent=comments===undefined?null:z.record(z.string().max(200),z.string().trim().max(2000)).parse(comments);
   return withPerformanceTenant(ctx,async tx=>{
     // Serialize all writes and freezing for the review, including peer responses.
     const initial=await feedbackCard(tx,requestId);await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${initial.reviewId},0))`);
     const card=await feedbackCard(tx,requestId);if(card.submitted||card.frozen)throw Error('Feedback is already submitted or finalized.');
     const cycle=await loadCycle(tx,card.cycleId);if(!['open','calibration'].includes(cycle.native.status))throw Error('The cycle is closed.');await assertFeedbackWindow(tx,ctx,cycle,card,requestId);
+    const principleComments=sent??await keptPrincipleComments(tx,ctx,card);
     if(Object.keys(principleComments).some(key=>!card.statements.some(s=>s.principle===key)))throw Error('Use only the assigned leadership principles.');
-    const score=scoreAnswers(card.statements,answers);assertOverallRemark(remark,score.score/score.max*100>cycle.policy.midMaxPct);
+    const blank=card.statements.filter(st=>!answers[st.id]).length;if(blank)throw Error(`${blank} item(s) are still blank. Answer every statement before submitting.`);
+    const score=scoreAnswers(card.statements,answers);assertRaterRemark(remark,score.score/score.max*100>cycle.policy.midMaxPct?'high':card.statements.every(st=>answers[st.id]==='no')?'all_developing':null,card.subject);
     await clearAssessmentDraftTx(tx,ctx,card.reviewId,'feedback',requestId);
     await tx.update(onehrPanel).set({answers,remark,principleComments,submittedAt:new Date()}).where(eq(onehrPanel.requestId,requestId));
     await tx.update(peerFeedbackRequest).set({status:'submitted'}).where(eq(peerFeedbackRequest.id,requestId));await feedbackFinished(tx,card.cycleId,requestId);await audit(tx,ctx,requestId,'feedback-submitted');
@@ -1418,7 +1460,7 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
         for(const own of r.native.ownEmploymentIds){const o=openings.get(own,cell,r.row.employmentId),until=o.reopenUntil??o.latePassUntil;if(until&&(!managerOpen[cell]||Date.parse(until)>Date.parse(managerOpen[cell].until)))managerOpen[cell]={until,closedAt};}}}
     return {managerOpen,developmentQuota,careerDraftQuota,participating:!!participant?.ok,careerInLaterPlan,careerProfile:careerProfile?{...careerProfile,career:careerSchema.parse(careerProfile.career)}:null,careerRoutes:careerGraph.routes.map(route=>({...route,profile:reviewProfile(route.profile)})),careerDirections:careerGraph.directions.map(reviewProfile),careerTargetGap:careerGraph.targetGap?{...careerGraph.targetGap,profile:reviewProfile(careerGraph.targetGap.profile)}:null,profile:profile?reviewProfile(profile):null,profileMatch:r.row.profileMatch,companyId:r.row.companyId,kpiLibrary,ownReviewerRemark,reviewerRemarks,drafts:drafts.map(d=>{const payload=assessmentDraftSchema.parse(d.payload);return {...d,payload:payload.kind==='moderation'?{...payload,remark:ownReviewerRemark}:payload};}),attachmentLinks,managerRated:!pmHidden&&managerRated,calculatedPerformance:pmHidden||!shown.performance?null:scorecard(r.kpis,r.cycle.policy,r.row.companyId,true).band,selfRemark:pmHidden?'':r.row.selfRemark,competencySelfSections:tmHidden?{}:r.row.competencySelfSections,competencyManagerSections:tmHidden?{}:r.row.competencyManagerSections,competencySelfRemark:tmHidden?'':r.row.competencySelfRemark,competencyManagerRemark:tmHidden?'':r.row.competencyManagerRemark,aiEnabled,aiFeatures,viewerUserId:ctx.userId,reviewId,name:name?.name??'',cycle:{id:r.cycle.native.id,name:r.cycle.native.name,status:r.cycle.native.status},policy:pmHidden?{...visiblePolicy,modules:{pm:moderator,tm:reviewer&&visiblePolicy.modules.tm,idp:visiblePolicy.modules.idp,evidence:false}}:visiblePolicy,grade:r.row.grade,revision:r.row.revision,self,manager,planReviewer:manager||moderator||reviewer,planLocked:self&&ownPlanLocked(r.cycle.policy,{kpis:r.kpis,competenciesAssigned:r.competencies.length>0,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:managerRated?'rated':null}),planRemarkWriter:await canWritePlanRemark(tx,reviewId),admin,moderator,reviewer,moderators:self||manager||admin?moderators.map(({id,name})=>({id,name})):[],mechanism:r.cycle.policy.bBands.some(b=>b.companyId===r.row.companyId)?'B' as const:'A' as const,reviewerEmploymentId:r.native.reviewerEmploymentId,assignedKpiIds:r.kpis.filter(k=>!k.hrOwned&&kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))).map(k=>k.id),canApproveSettingIds:r.kpis.filter(k=>{const next=pendingSettingApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),canModerateIds:r.kpis.filter(k=>{const next=pendingKpiApprover(k);return next&&r.native.ownEmploymentIds.includes(next)&&moderators.some(m=>m.id===next);}).map(k=>k.id),
       kpis:pmHidden?r.kpis.filter(k=>kpiApprovers(k).some(id=>r.native.ownEmploymentIds.includes(id))):r.kpis,competencies:tmHidden?[]:r.competencies,competencyStatus:r.row.competencyStatus,resultsSubmitted:!!r.row.resultsSubmittedAt,managerPerformance:pmHidden?null:r.row.managerPerformance,managerScore:pmHidden||r.row.managerScore==null?null:Number(r.row.managerScore),managerRemark:pmHidden?'':reviewerRemarks.find(n=>n.role==='Line manager')?.remark??'',
-      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
+      potential:leadership?.potential.band??null,potentialHeld:!!leadership&&noBand(leadership),finalized:!!record?.frozen||!!r.native.closedAt||r.cycle.native.status==='closed'||!participant?.ok,result:result?{id:record!.id,digest:record!.digest,interim:!record!.frozen,performance:self?(record!.performanceReleasedAt?result.performance:null):leaderSees&&!leaderSees.performance?null:result.performance,potential:self?(record!.potentialReleasedAt?result.potential:null):leaderSees&&!leaderSees.potential?null:result.potential,talent:self?(record!.talentReleasedAt?result.talent:null):leaderSees&&!leaderSees.talent?null:result.talent,performanceReleased:!!record!.performanceReleasedAt,potentialReleased:!!record!.potentialReleasedAt,talentReleased:!!record!.talentReleasedAt,feedbackReleased:!!record!.feedbackReleasedAt}:null,reportBelow:admin?await reportReleaseBelowTx(tx,r.row,r.cycle.policy):null,plans,planStatus:planState?.status??plans[0]?.status??null,planYear,feedbackReport,anonymousFeedback:result&&record!.feedbackReleasedAt?feedbackFor(result.anonymousFeedback,self):null,evidence:evidence.map(e=>({...e,authorName:evidencePeople?.names[e.authorUserId]??'',files:attachments.filter(a=>a.evidenceId===e.id),details:evidenceDetailsSchema.parse(e.details),links:evidenceLinkSchema.array().parse(e.links),citations:evidenceCitationSchema.array().parse(e.citations).map(c=>({...c,name:evidencePeople?.names[c.userId]??''})),responses:standingResponses(evidenceResponseSchema.array().parse(e.responses)).map(c=>({...c,name:evidencePeople?.names[c.userId]??''}))})),attachments,peers,choices};
 }
 export async function getOnehrCycle(ctx:SessionContext,cycleId:string) {
   return withPerformanceTenant(ctx,async tx=>{uuid.parse(cycleId);const [config]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));if(!config)return null;await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId);
@@ -1597,7 +1639,7 @@ export async function saveAssessmentDraft(ctx:SessionContext,reviewId:string,exp
 }
 
 export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:string,expectedReview:number,expectedDraft:number|null,raw:unknown,contextId=reviewId) {
-  uuid.parse(reviewId);uuid.parse(contextId);const payload=assessmentDraftSchema.parse(raw);assertOverallRemark(payload.remark);
+  uuid.parse(reviewId);uuid.parse(contextId);const payload=assessmentDraftSchema.parse(raw);if(payload.kind==='feedback')assertRemarkStorable(payload.remark);else assertOverallRemark(payload.remark);
   if(!ctx.userId)throw Error('Sign in to save your draft.');
   let reviewRevision=expectedReview;
   if(payload.kind==='feedback'){
@@ -1607,6 +1649,7 @@ export async function saveAssessmentDraftTx(tx:Tx,ctx:SessionContext,reviewId:st
     const cycle=await loadCycle(tx,card.cycleId);if(!['open','calibration'].includes(cycle.native.status))throw Error('The cycle is closed.');await assertFeedbackWindow(tx,ctx,cycle,card,contextId);
     if(Object.keys(payload.comments??{}).some(key=>!card.statements.some(s=>s.principle===key)))throw Error('Use only the assigned leadership principles.');
     if(Object.keys(payload.answers).some(id=>!card.statements.some(st=>st.id===id)))throw Error('Use only the assigned feedback statements.');
+    payload.comments??=await keptPrincipleComments(tx,ctx,card);
     reviewRevision=0;
   }else{
     if(contextId!==reviewId)throw Error('Invalid assessment draft context.');

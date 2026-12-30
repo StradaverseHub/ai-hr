@@ -12379,6 +12379,7 @@ export const onehrPanel = pgTable('performance_onehr_panel', {
   principleComments:jsonb('principle_comments').$type<Record<string,string>>().notNull().default({}),
   resetAt:timestamp('reset_at',{withTimezone:true}),archiveReason:text('archive_reason'),
   answers: jsonb('answers'), remark: text('remark').notNull().default(''), submittedAt: timestamp('submitted_at',{withTimezone:true}), archivedAt: timestamp('archived_at',{withTimezone:true}),
+  raterRank: uuid('rater_rank').notNull().defaultRandom(),
 },t=>[index('performance_onehr_panel_review_idx').on(t.reviewId)]);
 // Reminder runs reference the existing notification/delivery ledger; SMTP outcomes remain owned there.
 export const assessmentReminderRun=pgTable('performance_assessment_reminder_run',{

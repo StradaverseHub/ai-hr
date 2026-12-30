@@ -9838,6 +9838,55 @@
       "breakpoints": true
     },
     {
+      "idx": 16500,
+      "version": "7",
+      "when": 1795495013100,
+      "tag": "13100_onehr_360_rater_load",
+      "breakpoints": true
+    },
+    {
+      "idx": 16510,
+      "version": "7",
+      "when": 1795495013110,
+      "tag": "13110_onehr_360_open_cycle_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 16520,
+      "version": "7",
+      "when": 1795495013120,
+      "tag": "13120_onehr_360_rater_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 16530,
+      "version": "7",
+      "when": 1795495013130,
+      "tag": "13130_onehr_360_rater_rank",
+      "breakpoints": true
+    },
+    {
+      "idx": 16540,
+      "version": "7",
+      "when": 1795495013140,
+      "tag": "13140_onehr_360_results_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 16550,
+      "version": "7",
+      "when": 1795495013150,
+      "tag": "13150_onehr_360_report_release_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 16551,
+      "version": "7",
+      "when": 1795495013151,
+      "tag": "13151_onehr_360_release_anyway",
+      "breakpoints": true
+    },
+    {
       "idx": 16600,
       "version": "7",
       "when": 1795495013200,

@@ -100,7 +100,7 @@ export async function onehrCycleAction(f:FormData){
       let catalogue={framework:view.policy.framework,leadershipPrinciples:view.policy.leadershipPrinciples,profiles:view.policy.profiles,skills:view.policy.skills??[],careerRoutes:view.policy.careerRoutes??[]};
       const file=f.get('catalogue');if(file instanceof File&&file.size){if(file.size>750_000)throw Error('Choose an assessment catalogue smaller than 750 KB.');catalogue=JSON.parse(await file.text());}
       const bBands=view.companies.filter(c=>str(f,`b.${c.id}.0`)).map(c=>({companyId:c.id,variant:str(f,`b.${c.id}.variant`)||'base',minima:[0,1,2,3,4].map(i=>num(f,`b.${c.id}.${i}`))}));
-      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),panelTarget:num(f,'panelTarget'),idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
+      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),panelTarget:str(f,'panelTarget').trim()?num(f,'panelTarget'):null,raterCap:str(f,'raterCap').trim()?num(f,'raterCap'):null,idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
     }else if(str(f,'action')==='framework'){
       const edit={action:str(f,'edit'),principleId:str(f,'principleId'),statementId:str(f,'statementId'),name:str(f,'name'),description:str(f,'description'),text:str(f,'text'),tier:Number(str(f,'tier')),future:f.has('future')};
       await perf.updateAssessmentFramework(s,id,num(f,'revision'),edit);
@@ -112,6 +112,8 @@ export async function onehrCycleAction(f:FormData){
       await perf.setAssessmentCareerRoute(s,id,num(f,'revision'),str(f,'fromProfileId'),str(f,'toProfileId'),z.enum(['pinned','hidden','automatic']).parse(str(f,'kind')));
     }else if(str(f,'action')==='modules'){
       await perf.updateAssessmentModules(s,id,num(f,'revision'),Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])));
+    }else if(str(f,'action')==='limits'){
+      await perf.updateAssessmentPanelLimits(s,id,num(f,'revision'),{panelTarget:str(f,'panelTarget').trim()?num(f,'panelTarget'):null,raterCap:str(f,'raterCap').trim()?num(f,'raterCap'):null});
     }else if(str(f,'action')==='participation'){
       await perf.setAssessmentParticipation(s,id,num(f,'revision'),str(f,'employmentId'),str(f,'participantRevision')?num(f,'participantRevision'):null,z.enum(['add','remove','clear']).parse(str(f,'mode')));
     }else if(str(f,'action')==='profit-achievement'){
@@ -153,7 +155,7 @@ export async function onehrReviewAction(f:FormData){
       case 'panel-state':await perf.changeAssessmentPanelState(s,id,expected,str(f,'requestId'),z.enum(['archive','restore','reset']).parse(str(f,'operation')),str(f,'reason'));break;
       case 'reassign':await perf.reassignOnehrReviewer(s,id,expected,str(f,'reviewerEmploymentId'));break;
       case 'freeze':await perf.freezeOnehrReview(s,id,expected);break;
-      case 'release':await perf.releaseOnehrResult(s,id,str(f,'component') as 'performance'|'potential'|'talent'|'feedback',str(f,'release')==='true');break;
+      case 'release':await perf.releaseOnehrResult(s,id,str(f,'component') as 'performance'|'potential'|'talent'|'feedback',str(f,'release')==='true',str(f,'below')||undefined);break;
       case 'plan':{
         const input=planInput(f);
         if(f.has('careerOnly')){await perf.saveAssessmentCareerProfile(s,id,input.careerRevision,input.career);break;}
@@ -181,7 +183,7 @@ export async function onehrReviewAction(f:FormData){
 export async function onehrFeedbackAction(f:FormData){
   const s=await getSession(),id=z.uuid().parse(str(f,'requestId'));const url=destination(f,`/performance/assessment/feedback/${id}`);
   const declined=str(f,'action')==='decline';
-  try{if(declined)await perf.declineOnehrFeedback(s,id);else if(str(f,'intent')==='draft')await saveDraftForm(s,f);else await perf.submitOnehrFeedback(s,id,Object.fromEntries(f.getAll('statementId').map(v=>[String(v),str(f,`answer.${v}`)])),str(f,'remark'),Object.fromEntries(f.getAll('principle').map(p=>[String(p),str(f,`comment.${p}`)])));}catch(e){redirect(withError(url,e));}
+  try{if(declined)await perf.declineOnehrFeedback(s,id);else if(str(f,'intent')==='draft')await saveDraftForm(s,f);else await perf.submitOnehrFeedback(s,id,Object.fromEntries(f.getAll('statementId').map(v=>[String(v),str(f,`answer.${v}`)])),str(f,'remark'),principleCommentsOf(f));}catch(e){redirect(withError(url,e));}
   revalidatePath('/me/performance');revalidatePath(url.split('?')[0]);revalidateAssessmentWorkspace();redirect(declined?'/me/performance':url);
 }
 export async function agreeDepartmentAction(f:FormData){
@@ -215,11 +217,17 @@ export async function onehrDraftAction(reviewId:string,words:string) {
   try{return {draft:await perf.draftOnehrNarrative(s,reviewId,words)};}catch(e){return {error:await actionError(e)};}
 }
 
+/** Undefined when the form carries no per-principle boxes, so the stored comments stay. */
+function principleCommentsOf(f:FormData){
+  const principles=f.getAll('principle');
+  return principles.length?Object.fromEntries(principles.map(p=>[String(p),str(f,`comment.${p}`)])):undefined;
+}
+
 async function saveDraftForm(s:Awaited<ReturnType<typeof getSession>>,f:FormData) {
   const kind=str(f,'draftKind'),reviewId=z.uuid().parse(str(f,'reviewId'));
   let payload:unknown;
   if(kind==='results'||kind==='moderation')payload={kind,lines:ids(f,'kpiId').map(id=>({id,actual:nullableNumber(f,`${id}.actual`),note:str(f,`${id}.note`)})),remark:str(f,'overallRemark')};
-  else if(kind==='feedback')payload={kind,comments:Object.fromEntries(f.getAll('principle').map(p=>[String(p),str(f,`comment.${p}`)])),answers:Object.fromEntries(f.getAll('statementId').map(id=>[String(id),str(f,`answer.${id}`)]).filter(([,answer])=>!!answer)),remark:str(f,'remark')};
+  else if(kind==='feedback')payload={kind,comments:principleCommentsOf(f),answers:Object.fromEntries(f.getAll('statementId').map(id=>[String(id),str(f,`answer.${id}`)]).filter(([,answer])=>!!answer)),remark:str(f,'remark')};
   else payload={kind,sections:readCompetencySections(f),answers:Object.fromEntries(f.getAll('statementId').map(id=>[String(id),{answer:str(f,`answer.${id}`)||null,remark:str(f,`remark.${id}`)}])),remark:str(f,'overallRemark')};
   return perf.saveAssessmentDraft(s,reviewId,kind==='feedback'?0:num(f,'revision'),str(f,'draftRevision')?num(f,'draftRevision'):null,payload,kind==='feedback'?str(f,'requestId'):reviewId);
 }
@@ -264,12 +272,15 @@ export async function bulkReleaseAction(f:FormData){
  const s=await getSession(),cycleId=z.uuid().parse(str(f,'cycleId'));
  const filters=new URLSearchParams(Object.entries({businessGroup:str(f,'businessGroup'),companyId:str(f,'companyId'),department:str(f,'department'),status:str(f,'status')}).filter(([,v])=>!!v));
  const base=`/performance/${cycleId}/release`,back=filters.size?`${base}?${filters}`:base;
- let summary:string;
+ let summary:string,below:Awaited<ReturnType<typeof perf.releaseOnehrResults>>['below'];
  try{
   const step=z.enum(perf.releaseSteps).parse(str(f,'to')),action=z.enum(['release','revoke']).parse(str(f,'action'));
-  const result=await perf.releaseOnehrResults(s,{cycleId,reviewIds:ids(f,'ids'),result:z.enum(perf.releaseResults).parse(str(f,'result')),step,action});
+  const result=await perf.releaseOnehrResults(s,{cycleId,reviewIds:ids(f,'ids'),result:z.enum(perf.releaseResults).parse(str(f,'result')),step,action,anyway:str(f,'below')||undefined});
+  below=result.below;
   summary=Buffer.from(JSON.stringify({step,action,...result}),'utf8').toString('base64url');
  }catch(e){redirect(withError(back,e));}
+ // Too few raters: nothing was released; the board asks before sending again.
+ if(below)return {below};
  const q=new URLSearchParams(filters);q.set('outcome',summary);
  revalidatePath(base);revalidatePath(`/performance/${cycleId}`);revalidatePath('/performance/led');redirect(`${base}?${q}`);
 }

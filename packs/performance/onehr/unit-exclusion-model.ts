@@ -66,7 +66,7 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** First occurrence wins, order kept. */
 export function dedupeChain(ids: readonly string[]): string[] { return ids.filter((v, i) => ids.indexOf(v) === i); }
 /** Numeric job grades carry the configured panel; a letter grade has one assessor (the source rule). */
-export function fullPanelTarget(grade: string, panelTarget: number): number { return /^\d+$/.test(grade.replace(/^JG\s*/i, '').trim()) ? panelTarget : 1; }
+export function fullPanelTarget(grade: string, panelTarget: number | null): number | null { return /^\d+$/.test(grade.replace(/^JG\s*/i, '').trim()) ? panelTarget : 1; }
 
 /** A KPI line's move, or why it stays: 'skip' (does not qualify or names nobody in scope), 'nobody', or the new chain. */
 export function planKpiLine(line: UnitExclusionFacts['kpiLines'][number]): { kind: 'skip' } | { kind: 'nobody' } | { kind: 'move'; from: string[]; to: string[] } {
@@ -78,7 +78,7 @@ export function planKpiLine(line: UnitExclusionFacts['kpiLines'][number]): { kin
   return JSON.stringify(from) === JSON.stringify(to) ? { kind: 'skip' } : { kind: 'move', from, to };
 }
 
-export function planUnitExclusion(facts: UnitExclusionFacts, policy: { panelTarget: number }): UnitExclusionPlan {
+export function planUnitExclusion(facts: UnitExclusionFacts, policy: { panelTarget: number | null }): UnitExclusionPlan {
   const { companyId, departmentId } = facts.scope;
   const alreadyActive = facts.activeRules.find((r) => r.companyId === companyId && r.departmentId === departmentId) ?? null;
   const subsumedRuleIds = alreadyActive || departmentId ? [] : facts.activeRules.filter((r) => r.companyId === companyId && r.departmentId !== null).map((r) => r.id).sort(byText);
@@ -90,7 +90,7 @@ export function planUnitExclusion(facts: UnitExclusionFacts, policy: { panelTarg
   const frozenSkipped = live.filter((p) => p.frozen).map(({ requestId, reviewId }) => ({ requestId, reviewId }));
   const belowFullPanel = (quiet ? [] : facts.panelSubjects).flatMap((s) => {
     const lost = archive.filter((a) => a.reviewId === s.reviewId).length, target = fullPanelTarget(s.grade, policy.panelTarget), after = s.live - lost;
-    return lost > 0 && after < target ? [{ reviewId: s.reviewId, before: s.live, after, target }] : [];
+    return lost > 0 && target !== null && after < target ? [{ reviewId: s.reviewId, before: s.live, after, target }] : [];
   });
   const moves: UnitExclusionMove[] = [];
   const nobody = new Map<string, UnitExclusionPlan['nobodyAbove'][number]>();
