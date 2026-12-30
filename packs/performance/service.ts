@@ -114,3 +114,4 @@ export * from './onehr/admin-lists';
 export * from './onehr/people-find-service';
 export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';
 export {readJoiners,type Joiners} from './onehr/joiners-service';
+export {readDataCheck,exportDataCheck,clearEmptyPanelPlaces,type DataCheck} from './onehr/data-check-service';

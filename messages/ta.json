@@ -34818,6 +34818,51 @@
       "follow": "இயல்புநிலையைப் பின்பற்று",
       "followConfirm": "இந்தச் சுழற்சியின் சொந்த விதிகள் அழிக்கப்பட்டு, இயல்புநிலை பின்பற்றப்படும்."
     },
+    "dataCheck": {
+      "title": "Data check",
+      "intro": "Odd or missing facts about people, leaders and 360 panels. Fix each on its own page.",
+      "back": "People",
+      "all": "All",
+      "empty": "Nothing to fix here.",
+      "fix": "Fix",
+      "page": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
+      "download": "Download",
+      "clear": "Clear panels",
+      "clearTitle": "Clear panels",
+      "clearConfirm": "Remove {count, plural, one {# rater place} other {# rater places}} held by people who have left, with nothing filled in? Given answers stay.",
+      "clearReason": "Rater has left and had filled in nothing (Data check)",
+      "cleared": "{count, plural, one {# rater place} other {# rater places}} cleared.",
+      "column": {
+        "rule": "Rule",
+        "code": "Employee ID",
+        "name": "Name",
+        "unit": "Business unit",
+        "department": "Department",
+        "detail": "Detail"
+      },
+      "rule": {
+        "noHod": "No head of department",
+        "hodLeft": "Head of department has left",
+        "managerLeft": "Line manager has left",
+        "seatLeft": "Seat holder has left",
+        "noPanel": "No 360 panel",
+        "raterLeft": "360 rater has left",
+        "selfRater": "On their own panel",
+        "twoManagers": "Two or more line managers on a panel"
+      },
+      "detail": {
+        "noHod": "Taking part with no head of department.",
+        "hodLeft": "{other} has left.",
+        "managerLeft": "{other} has left.",
+        "seatLeft": "Has left and still holds a leader seat.",
+        "noPanel": "Taking part with nobody on the panel.",
+        "raterLeft": "Has left with {count, plural, one {# rating} other {# ratings}} not given.",
+        "selfRater": "Is a rater on their own panel.",
+        "twoManagers": "{count} line managers on the panel."
+      }
+    },
     "joiners": {
       "title": "New joiners",
       "intro": "People who joined or were confirmed lately, and what OneHR still needs for each.",
