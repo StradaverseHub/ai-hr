@@ -3,6 +3,7 @@ import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { getPerformanceHome } from '@/packs/performance/service';
 import { PerformanceAreaHome } from '@/components/performance-home/area-home';
+import { YearEndTourButton } from '@/components/year-end-tour-button';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,6 +22,7 @@ export default async function PerformanceHomePage({ searchParams }: { searchPara
   const view = await getPerformanceHome(s, scopeIds);
   return (
     <div className="mx-auto max-w-6xl">
+      <div className="flex justify-end"><YearEndTourButton /></div>
       {view.mode === 'running' ? <DashboardHome view={view} unit={unit} /> : <PerformanceAreaHome view={view} unit={unit} />}
     </div>
   );

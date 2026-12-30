@@ -47,7 +47,9 @@ export function OnboardingTour({
     return () => window.removeEventListener('resize', resize);
   }, []);
 
-  const steps = activeTourId ? (tours[activeTourId] ?? []) : [];
+  // What a started tour can show on this page; null for a tour started by the shell.
+  const [onPage, setOnPage] = useState<TourStep[] | null>(null);
+  const steps = activeTourId ? (onPage ?? tours[activeTourId] ?? []) : [];
   const step = steps[index];
   const open = activeTourId !== null && steps.length > 0;
   const isLast = index === steps.length - 1;
@@ -67,7 +69,9 @@ export function OnboardingTour({
   useEffect(() => {
     const onStart = (e: Event) => {
       const id = (e as CustomEvent<{ tourId?: string }>).detail?.tourId ?? 'welcome';
-      if (!tours[id]?.length) return;
+      const shown = (tours[id] ?? []).filter((s) => !s.ifPresent || !s.target || (document.querySelector<HTMLElement>(s.target)?.getClientRects().length ?? 0) > 0);
+      if (!shown.length) return;
+      setOnPage(shown);
       setActiveTourId(id);
       setIndex(0);
     };

@@ -32,7 +32,7 @@ import { WorkspaceRail } from './workspace-rail';
 
 import { pageGreeting } from '@/packs/performance/onehr/greeting-world';
 import { Greeting } from './greeting';
-export type WorkspaceQuery={cycle?:string;view?:string;module?:string;review?:string;feedback?:string;calibration?:string;stage?:string;record?:string;recordTab?:string;planYear?:string;error?:string};
+export type WorkspaceQuery={cycle?:string;view?:string;module?:string;review?:string;feedback?:string;calibration?:string;stage?:string;record?:string;recordTab?:string;planYear?:string;error?:string;intro?:string};
 /**
  * The review workspace: worklist rail, module journey and the selected item's widget. /performance/workspace
  * renders it whole. A D-P1-32 tab route (PT-X2) passes `scope`: the worklist is narrowed to that tab's items
@@ -103,13 +103,13 @@ export async function PerformanceWorkspaceScreen({s,query,scope}:{s:Awaited<Retu
  const own=review?.self&&stage==='tm'&&selected?.stage==='competency'&&!selected.locked?await ownCompetencyPart(s,review.reviewId,inView,item=>href({module:item.module,stage:item.module==='tm'?item.stage:undefined},item),conversation&&'revision' in conversation?conversation as {revision:number|null;messages:ReviewMessage[]}:null,items.filter(i=>i.cycleId===cycle&&i.view!==view),item=>href({view:item.view,module:undefined,stage:undefined}),item=>viewNames[item.view]):null;
 const kpi=review?.self&&stage==='pm'&&selected?.stage!=='setting'&&!selected?.locked?await ownKpiPart(s,review.reviewId,conversation&&'revision' in conversation?conversation.messages as ReviewMessage[]:[]):null;
  const greeting=selected&&stage!=='record'&&stage!=='evidence'?pageGreeting({items,inView,cards,selected,landing:!scope&&!query.module&&!query.stage&&!requested,
-  untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),
+  untouched:!conversation?.messages.length&&!review?.drafts.length&&!feedback?.draft,policy:review?.policy??null,now:new Date(),replay:query.intro==='1',
   review:review&&selected.module==='pm'?{buOnly:review.kpis.length>0&&review.kpis.every(k=>!!k.hrOwned),answered:stepProgress.answered,total:stepProgress.total,remark:stepProgress.remark,submitted:review.resultsSubmitted,nextKpi:navigation.find(n=>n.id.startsWith('kpi-')&&!n.done)?.title}:null,
   hrefOf:item=>href({view:item.view,module:item.module,stage:item.module==='tm'?item.stage:undefined},item),composerHref:own||kpi?'':'#review-assistant-message'}):null;
  const greeted=greeting?.lines.length&&!own&&!kpi?<><Greeting lines={greeting.lines} links={greeting.links}/>{journeyWidget}</>:journeyWidget;
  return <JourneyProgressProvider key={own||kpi?`${selected?.key}.own`:`${selected?.key}.${stage}.${review?.revision}.${review?.drafts.map(d=>d.revision).join(".")}`} initial={stepProgress} labels={journeyLabels}><div className="mx-auto max-w-[100rem] space-y-3 max-sm:-mx-2">
   <h1 className="sr-only">{t('workspace.title')}</h1>
-  <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
+  <ErrorBanner message={query.error}/><div className="flex flex-wrap items-center justify-end gap-x-6">{department&&<Link href="/performance/department" className="inline-flex min-h-11 items-center text-sm text-primary underline">{t('department.link')}</Link>}{review?.policy.kind==='year_end'&&<Link lang="en" href={`${basePath}?${new URLSearchParams({...(cycle?{cycle}:{}),intro:'1'})}`} className="inline-flex min-h-11 items-center text-sm text-primary underline">Show the welcome</Link>}<PerformanceGuide key={`${s.tenantId}.${s.userId}`}/></div>
   {!items.length?<section className="rounded-lg border border-border p-8"><h2 className="font-semibold">{t('workspace.empty')}</h2><p className="mt-2 text-sm text-muted-foreground">{t('workspace.emptyHelp')}</p><Link href="/me/performance" className="mt-4 mr-6 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.record')}</Link><Link href="/performance" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline">{t('workspace.manageCycles')}</Link></section>:<>
    <div className="grid gap-3 lg:grid-cols-[224px_minmax(0,1fr)]">
     <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><JourneyViews views={availableViews} view={view} names={viewNames} href={v=>href({view:v,module:undefined,stage:undefined})}/></div><div id={TODO_SLOT} className="flex-none empty:hidden"/></div>

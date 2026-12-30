@@ -19,6 +19,8 @@ type TourStepBase = {
   roles?: string[];
   /** If set, navigate here before showing this step (cross-page walkthroughs). */
   route?: string;
+  /** If set, the step is left out when its target is not on screen as the tour starts (no centred fallback). */
+  ifPresent?: boolean;
 };
 
 /** Older tours use translated keys; the refreshed English guides carry explicitly English copy. */
@@ -30,6 +32,7 @@ export type TourStep = TourStepBase & (
 export type Tour = { id: string; steps: TourStep[] };
 
 export const WELCOME_TOUR_ID = 'welcome';
+export const YEAR_END_TOUR_ID = 'yearEnd';
 
 /**
  * The window event that (re)starts a tour (`detail.tourId` selects which one). It lives HERE, in the leaf data module, and not on the tour
