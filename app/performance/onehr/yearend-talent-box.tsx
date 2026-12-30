@@ -18,6 +18,8 @@ export interface TalentBoxProps {
   confirm?: (box: TalentBoxConfirm) => Promise<boolean>;
   /** Resolves to the words to show; the host passes the new `box` back. Left out, with `confirm`, where the box is read only. */
   onMove?: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
+  /** True where a move needs no remark. */
+  remarkOptional?: boolean;
   /** What opens under a name where the box is read only. */
   summary?: (person: BoxPerson) => ReactNode;
   /** The card's own actions, bottom right. */
@@ -41,8 +43,8 @@ const inCell = (p: BoxPerson, bands: readonly string[], pot: string): boolean =>
   p.placed && bands.includes(p.pm.band ?? '') && p.pot.band === pot;
 const labelOf = (axis: 'pm' | 'pot', band: string): string => TABLE_BANDS[axis].find(([b]) => b === band)?.[1] ?? band;
 
-function Editor({ person, locked, confirm, onMove, say }: {
-  person: BoxPerson; locked: boolean; confirm: NonNullable<TalentBoxProps['confirm']>; onMove: NonNullable<TalentBoxProps['onMove']>; say: (w: string) => void;
+function Editor({ person, locked, remarkOptional, confirm, onMove, say }: {
+  person: BoxPerson; locked: boolean; remarkOptional: boolean; confirm: NonNullable<TalentBoxProps['confirm']>; onMove: NonNullable<TalentBoxProps['onMove']>; say: (w: string) => void;
 }) {
   const [perf, setPerf] = useState(person.pm.isDefault ? '' : person.pm.band ?? '');
   const [pot, setPot] = useState(person.pot.isDefault ? '' : person.pot.band ?? '');
@@ -66,7 +68,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
           </select>
         </label>
       ))}
-      <textarea className="rounded border p-2 text-sm" aria-label={`Remark for ${person.name}`} placeholder="Remark" rows={2}
+      <textarea className="rounded border p-2 text-sm" aria-label={`Remark for ${person.name}`} placeholder={remarkOptional ? 'Remark (optional)' : 'Remark'} rows={2}
         value={remark} disabled={locked || busy} onChange={(e) => setRemark(e.target.value)} />
       <div className="flex justify-end">
         <button type="button" className="primary" disabled={locked || busy || !perf || !pot} onClick={() => void move()}>Move</button>
@@ -75,7 +77,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
   );
 }
 
-export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, summary, actions, onLock }: TalentBoxProps) {
+export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, remarkOptional = false, summary, actions, onLock }: TalentBoxProps) {
   const [locking, setLocking] = useState(false);
   const [cell, setCell] = useState<{ column: number; pot: string } | null>(null);
   const [movedOnly, setMovedOnly] = useState(false);
@@ -115,7 +117,7 @@ export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, 
       ) : <div className="flex w-full items-center gap-2">{face(p)}</div>}
       {open === p.id && p.reason && p.reason !== box.closedReason ? <p role="status" className="mt-1 text-sm">{p.reason}</p> : null}
       {open === p.id && onMove && confirm ? (
-        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} confirm={confirm} onMove={onMove} say={setWords} />
+        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} remarkOptional={remarkOptional} confirm={confirm} onMove={onMove} say={setWords} />
       ) : null}
       {open === p.id && summary ? summary(p) : null}
     </li>

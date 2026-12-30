@@ -32210,6 +32210,16 @@
       "notReleased": "Not released yet",
       "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
       "notReleasedScope": "Nothing in {scope} is released to leaders yet.",
+      "leaders": {
+        "title": "Your leaders' Talent Box",
+        "navLink": "Your leaders",
+        "back": "Group Talent Box",
+        "groupsLabel": "Group",
+        "all": "All",
+        "unit": "Your leaders",
+        "failedMove": "That change wasn't saved. Refresh the page and try again.",
+        "failedLock": "The Talent Box wasn't locked. Refresh the page and try again."
+      },
       "summary": {
         "loading": "Loading…",
         "none": "Not in the released results.",

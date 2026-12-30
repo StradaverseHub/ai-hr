@@ -30,6 +30,9 @@ export default async function YearendChairTalentBoxPage({ searchParams }: { sear
   const nav = (
     <>
       <nav className={row}>
+        <Link className="ml-auto text-primary" href="/performance/yearend/talent-box/chair/leaders">{t('leaders.navLink')}</Link>
+      </nav>
+      <nav className={row}>
         <span className="text-muted-foreground">{t('groupsLabel')}</span>
         {pill('?', !view.group, t('allGroups'))}
         {view.groups.map((g) => pill(`?group=${encodeURIComponent(g.key)}`, g.key === view.group,

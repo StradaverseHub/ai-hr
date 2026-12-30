@@ -167,7 +167,8 @@ export async function changeChairMember(ctx: SessionContext, raw: unknown, env: 
     else if (have === kind && p.action === 'kind') return W.nothing;
     if (have) await tx.execute(sql`update public.performance_chair_member ${endRow(today)} where ended_at is null and employment_id = ${row.id}::uuid`);
     if (p.action === 'remove' || !kind) {
-      // His working moves for them go with the calibration slice: this product has no store for them yet.
+      // His working moves for them go too, unless his box is locked.
+      await tx.execute(sql`select app.onehr_ye_chair_call_clear(${row.id}::uuid)`);
       await log(tx, ctx, row.id, 'member_removed', { employmentId: row.id, kind: have });
       return W.removed(row.name);
     }

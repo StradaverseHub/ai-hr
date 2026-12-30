@@ -10235,6 +10235,13 @@
       "when": 1795495019751,
       "tag": "19751_onehr_chair_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 23052,
+      "version": "7",
+      "when": 1795495019752,
+      "tag": "19752_onehr_chair_leaders",
+      "breakpoints": true
     }
   ]
 }
