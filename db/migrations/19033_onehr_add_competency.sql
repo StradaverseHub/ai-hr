@@ -1,5 +1,5 @@
 -- An administrator adds a competency to a person's list after they have started or submitted it.
--- The added-item mark (18320) then opens only the new one. Nothing is added once the manager has reviewed.
+-- The added-item mark (19031) then opens only the new one. Nothing is added once the manager has reviewed.
 CREATE FUNCTION app.onehr_competency_only_added(o jsonb, n jsonb) RETURNS boolean LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
   SELECT n->'profile_id' IS NOT DISTINCT FROM o->'profile_id' AND n->'profile_match' IS NOT DISTINCT FROM o->'profile_match'
     AND n->>'competency_status' = o->>'competency_status' AND n->>'competency_status' <> 'reviewed'

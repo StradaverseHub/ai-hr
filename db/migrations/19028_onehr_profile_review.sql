@@ -1,7 +1,40 @@
--- Two functions were written on two branches that never met. Each body below is the newer one with the other branch's
--- lines put back; nothing else differs. CREATE OR REPLACE keeps each function's owner and grants.
---   onehr_validate_links: 18341 (an item added after a submission) with 19000's linked-unit calibration cohort.
---   onehr_profile_state: 18310 (what follows a move) with 18151's confirmation date, read from the live employment.
+-- The open review follows a change of unit or grade. `company_id` and `grade` on performance_onehr_review are read everywhere
+-- as the unit and grade of the person now; OneHR reads the person's own there. They stay an opening snapshot for every
+-- other writer: the database lets them change only as app.onehr_profile_review_target says.
+
+-- What a review's unit and grade become under the change claimed in this transaction: Personnel's facts now. No row for a
+-- closed or released review, a closed cycle, or without a claim. A calibrated band keeps the unit, since a session belongs to it.
+CREATE FUNCTION app.onehr_profile_review_target(p_review uuid) RETURNS TABLE (company_id uuid, grade text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  t uuid := app.current_tenant_id();
+  who uuid := (SELECT r.employment_id FROM public.performance_onehr_review r WHERE r.tenant_id = t AND r.review_id = p_review);
+BEGIN
+  BEGIN
+    PERFORM app.onehr_profile_followed(who);
+  EXCEPTION WHEN insufficient_privilege THEN RETURN;
+  END;
+  RETURN QUERY SELECT
+    CASE WHEN EXISTS (SELECT 1 FROM public.performance_onehr_calibration_entry x WHERE x.tenant_id = t AND x.review_id = r.review_id AND (x.performance IS NOT NULL OR x.potential IS NOT NULL))
+      THEN r.company_id ELSE e.company_id END,
+    coalesce(nullif(btrim(regexp_replace(g.code, '^JG\s*', '', 'i')), ''), r.grade)
+  FROM public.performance_onehr_review r
+  JOIN public.review_cycle c ON c.id = r.cycle_id AND c.tenant_id = t AND c.status IN ('open', 'calibration')
+  JOIN public.performance_review pr ON pr.id = r.review_id AND pr.tenant_id = t AND pr.closed_at IS NULL
+  JOIN public.employment e ON e.id = r.employment_id AND e.tenant_id = t AND e.voided_at IS NULL
+  LEFT JOIN public.job_grade g ON g.id = e.grade_id AND g.tenant_id = t
+  WHERE r.tenant_id = t AND r.review_id = p_review
+    AND NOT EXISTS (SELECT 1 FROM public.performance_onehr_result f WHERE f.tenant_id = t AND f.review_id = r.review_id);
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_profile_review_target(uuid) FROM PUBLIC;--> statement-breakpoint
+
+-- The one exception to the opening snapshot: exactly that unit and that grade.
+CREATE FUNCTION app.onehr_profile_review_follows(p_review uuid, p_company uuid, p_grade text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM app.onehr_profile_review_target(p_review) x WHERE x.company_id = p_company AND x.grade = p_grade)
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_profile_review_follows(uuid, uuid, text) FROM PUBLIC;--> statement-breakpoint
+
+-- 17403's rules word for word, with that exception.
 CREATE OR REPLACE FUNCTION app.onehr_validate_links() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE r performance_review; s performance_onehr_calibration; n jsonb:=to_jsonb(NEW); o jsonb; rid uuid:=(n->>'review_id')::uuid; eid uuid:=(n->>'employment_id')::uuid; tid uuid:=(n->>'tenant_id')::uuid;
 BEGIN
@@ -22,7 +55,7 @@ BEGIN
    IF TG_TABLE_NAME='performance_onehr_review' AND TG_OP='INSERT' AND NOT EXISTS(SELECT 1 FROM employment e WHERE e.id=eid AND e.tenant_id=tid AND e.company_id=(n->>'company_id')::uuid) THEN RAISE EXCEPTION 'Invalid assessment company'; END IF;
    IF TG_TABLE_NAME='performance_onehr_calibration_entry' THEN
     SELECT * INTO s FROM performance_onehr_calibration WHERE id=(n->>'session_id')::uuid AND tenant_id=tid;
-    IF s.id IS NULL OR s.cycle_id<>r.cycle_id OR s.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM performance_onehr_review e WHERE e.review_id=r.id AND e.tenant_id=tid AND (e.company_id=s.company_id OR app.is_company_descendant(e.company_id,s.company_id) OR s.tier='bu' AND app.onehr_calibration_lead_company(s.cycle_id,e.company_id)=s.company_id)) THEN RAISE EXCEPTION 'Invalid assessment calibration cohort'; END IF;
+    IF s.id IS NULL OR s.cycle_id<>r.cycle_id OR s.company_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM performance_onehr_review e WHERE e.review_id=r.id AND e.tenant_id=tid AND (e.company_id=s.company_id OR app.is_company_descendant(e.company_id,s.company_id))) THEN RAISE EXCEPTION 'Invalid assessment calibration cohort'; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended(r.id::text,0));
     IF EXISTS(SELECT 1 FROM performance_onehr_calibration_entry e JOIN performance_onehr_calibration c ON c.id=e.session_id WHERE e.review_id=rid AND c.tier=s.tier AND e.session_id<>s.id) THEN RAISE EXCEPTION 'A person may belong to one calibration scope at each tier'; END IF;
    END IF;
@@ -39,10 +72,9 @@ BEGIN
    RETURN NEW;
   END IF;
   IF TG_TABLE_NAME='performance_onehr_review' AND (n->'profile_id' IS DISTINCT FROM o->'profile_id' OR n->'profile_match' IS DISTINCT FROM o->'profile_match' OR
-   (SELECT coalesce(jsonb_agg(c-ARRAY['self','selfRemark','manager','managerRemark','addedOpen'] ORDER BY i),'[]'::jsonb) FROM jsonb_array_elements(n->'competencies') WITH ORDINALITY q(c,i)) IS DISTINCT FROM
-   (SELECT coalesce(jsonb_agg(c-ARRAY['self','selfRemark','manager','managerRemark','addedOpen'] ORDER BY i),'[]'::jsonb) FROM jsonb_array_elements(o->'competencies') WITH ORDINALITY q(c,i))) THEN
-   -- Once answers exist an administrator may only add: every earlier item stays as it was, in its place, and the new ones come unanswered.
-   IF NOT app.onehr_cycle_admin(r.cycle_id) OR app.assessment_competency_started(r.id) AND NOT app.onehr_competency_only_added(o,n) THEN RAISE EXCEPTION 'Only HR can replace an unstarted competency assignment'; END IF;
+   (SELECT coalesce(jsonb_agg(c-ARRAY['self','selfRemark','manager','managerRemark'] ORDER BY i),'[]'::jsonb) FROM jsonb_array_elements(n->'competencies') WITH ORDINALITY q(c,i)) IS DISTINCT FROM
+   (SELECT coalesce(jsonb_agg(c-ARRAY['self','selfRemark','manager','managerRemark'] ORDER BY i),'[]'::jsonb) FROM jsonb_array_elements(o->'competencies') WITH ORDINALITY q(c,i))) THEN
+   IF NOT app.onehr_cycle_admin(r.cycle_id) OR app.assessment_competency_started(r.id) THEN RAISE EXCEPTION 'Only HR can replace an unstarted competency assignment'; END IF;
   END IF;
   IF TG_TABLE_NAME='performance_onehr_review' AND n->'kpis' IS DISTINCT FROM o->'kpis' THEN
    IF (SELECT count(DISTINCT k->>'title') FROM jsonb_array_elements(n->'kpis') k)<>jsonb_array_length(n->'kpis') THEN RAISE EXCEPTION 'A KPI title can appear only once on a scorecard'; END IF;
@@ -60,8 +92,7 @@ BEGIN
   END IF;
   IF TG_TABLE_NAME='performance_onehr_review' AND n->'submitted_proof' IS DISTINCT FROM o->'submitted_proof'
   AND NOT (n->'submitted_proof'='[]'::jsonb AND n->>'results_submitted_at' IS NULL AND o->>'results_submitted_at' IS NOT NULL) THEN
-   IF o->>'results_submitted_at' IS NOT NULL AND (NOT n->'submitted_proof' @> (o->'submitted_proof') OR EXISTS(SELECT 1 FROM jsonb_array_elements(n->'submitted_proof') p WHERE NOT o->'submitted_proof' @> jsonb_build_array(p)
-    AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(o->'kpis') k WHERE k->>'id'=p->>'kpiId' AND k->>'addedOpen'='true'))) THEN RAISE EXCEPTION 'Submitted KPI proof is immutable'; END IF;
+   IF o->>'results_submitted_at' IS NOT NULL THEN RAISE EXCEPTION 'Submitted KPI proof is immutable'; END IF;
    IF jsonb_typeof(n->'submitted_proof') IS DISTINCT FROM 'array' OR n->>'results_submitted_at' IS NULL THEN RAISE EXCEPTION 'Proof belongs to a confirmed result'; END IF;
    IF EXISTS(SELECT 1 FROM jsonb_array_elements(n->'submitted_proof') proof WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(app.assessment_kpi_file_links((n->>'review_id')::uuid)) available WHERE available->>'attachmentId'=proof->>'attachmentId' AND available->>'kpiId'=proof->>'kpiId')) THEN RAISE EXCEPTION 'Only available KPI proof can be confirmed'; END IF;
   END IF;
@@ -102,8 +133,7 @@ BEGIN
    IF (n->'reset_at' IS DISTINCT FROM o->'reset_at' OR n->'archive_reason' IS DISTINCT FROM o->'archive_reason') AND (NOT app.onehr_cycle_admin(r.cycle_id) OR EXISTS(SELECT 1 FROM employment e WHERE e.id=r.employment_id AND app.is_self_person(e.person_id))) THEN RAISE EXCEPTION 'Only scoped HR may reset or archive feedback'; END IF;
   END IF;
   IF TG_TABLE_NAME='performance_onehr_review' AND EXISTS(SELECT 1 FROM review_cycle c WHERE c.id=r.cycle_id AND c.tenant_id=tid AND c.status='closed') THEN RAISE EXCEPTION 'An archived assessment is read-only'; END IF;
-  IF TG_TABLE_NAME='performance_onehr_review' AND EXISTS(SELECT 1 FROM performance_onehr_result f WHERE f.review_id=rid)
-   AND NOT app.onehr_competency_late_change(o,n) THEN RAISE EXCEPTION 'A finalized assessment review is immutable'; END IF;
+  IF TG_TABLE_NAME='performance_onehr_review' AND EXISTS(SELECT 1 FROM performance_onehr_result f WHERE f.review_id=rid) THEN RAISE EXCEPTION 'A finalized assessment review is immutable'; END IF;
   IF TG_TABLE_NAME='performance_onehr_evidence' THEN
    IF n->'author_user_id' IS DISTINCT FROM o->'author_user_id' THEN RAISE EXCEPTION 'Evidence authorship is immutable'; END IF;
    IF n->'responses' IS DISTINCT FROM o->'responses' AND (o->>'state'<>'shared' OR
@@ -122,68 +152,37 @@ BEGIN
   IF TG_TABLE_NAME='performance_onehr_evidence' AND o->>'state'<>'draft' AND n-ARRAY['state','responses','links','citations','revision'] IS DISTINCT FROM o-ARRAY['state','responses','links','citations','revision'] THEN RAISE EXCEPTION 'Correct shared evidence with a new entry'; END IF;
  END IF;
  RETURN NEW;
-END
-$$;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION app.onehr_profile_state(p_employment uuid, p_new jsonb) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+END $$;--> statement-breakpoint
+
+-- The unit KPI pages take the same locks, so a save there and this change never cross. Always before a row lock.
+CREATE FUNCTION app.onehr_profile_unit_locks(p_employment uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('bu-kpi:' || k.cycle_id || ':' || k.company_id, 0)) FROM (
+    SELECT DISTINCT r.cycle_id, u.company_id FROM public.performance_onehr_review r
+    JOIN public.employment e ON e.id = r.employment_id AND e.tenant_id = r.tenant_id CROSS JOIN LATERAL (VALUES (r.company_id), (e.company_id)) u(company_id)
+    WHERE r.tenant_id = app.current_tenant_id() AND r.employment_id = p_employment ORDER BY 1, 2) k
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_profile_unit_locks(uuid) FROM PUBLIC;--> statement-breakpoint
+
+-- Write: the open reviews take Personnel's unit and grade. Returns those whose unit or grade changed.
+CREATE FUNCTION app.onehr_profile_move_review(p_employment uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   t uuid := app.current_tenant_id();
-  f jsonb := app.onehr_profile_facts(p_employment);
-  p record;
-  c record;
-  old_bg text; old_co text; new_bg text; new_co text;
-  drops jsonb;
-  drop_ids integer[];
+  r record;
+  moved jsonb := '[]';
 BEGIN
-  IF f IS NULL THEN RETURN NULL; END IF;
-  IF NOT coalesce(app.onehr_admin(NULL::uuid), false) AND (f->'old') - 'businessGroup' - 'company' = f->'new'
-     AND f->'old'->>'company' IS NOT DISTINCT FROM (SELECT x->>'name' FROM jsonb_array_elements(f->'companies') x WHERE x->>'id' = f->>'companyId')
-     AND f->'old'->>'businessGroup' IS NOT DISTINCT FROM (SELECT x->>'name' FROM jsonb_array_elements(f->'companies') x WHERE x->>'parentId' IS NULL LIMIT 1)
-  THEN RETURN NULL; END IF;
-  SELECT * INTO p FROM public.onehr_ye_person WHERE tenant_id = t AND id = (f->>'personId')::integer;
-  SELECT * INTO c FROM public.onehr_ye_cycle WHERE tenant_id = t AND is_active = 1 ORDER BY id LIMIT 1;
-  IF nullif(p.calib_company, '') IS NOT NULL THEN
-    old_bg := coalesce(nullif(p.calib_business_group, ''), p.business_group); old_co := p.calib_company; new_bg := old_bg; new_co := old_co;
-  ELSE
-    old_bg := p.business_group; old_co := p.company; new_bg := p_new->>'businessGroup'; new_co := p_new->>'company';
-  END IF;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name)), '[]'), coalesce(array_agg(d.id), '{}') INTO drops, drop_ids
-    FROM app.onehr_profile_drops(p.id, old_bg, old_co, new_bg, new_co) d;
-  RETURN jsonb_build_object(
-    'buCeoSeatUnits', (SELECT coalesce(jsonb_agg(s.company ORDER BY s.business_group, s.company), '[]') FROM public.onehr_ye_buceo_seat s WHERE s.tenant_id = t AND s.user_id = p.id),
-    'bgCeoOfGroup', p.bgceo_bg,
-    'calibrationGroupNames', (SELECT coalesce(jsonb_agg(g.name ORDER BY g.name), '[]') FROM public.onehr_ye_calib_bu_group g WHERE g.tenant_id = t AND g.calibrator_id = p.id AND g.active = 1),
-    'groupChiefCount', (SELECT count(*) FROM public.onehr_ye_pm_group g WHERE g.tenant_id = t AND g.calibrator_id = p.id),
-    'hodOfCount', (SELECT count(*) FROM public.onehr_ye_person o WHERE o.tenant_id = t AND o.hod_id = p.id AND o.left_at IS NULL AND o.role <> 'admin'),
-    'bandTiers', (SELECT coalesce(jsonb_agg(DISTINCT b.tier), '[]') FROM (
-      SELECT s.tier FROM public.onehr_ye_calib_adjustment a
-      JOIN public.onehr_ye_calib_session s ON s.tenant_id = t AND s.axis = a.axis AND s.id = a.session_id
-      WHERE a.tenant_id = t AND a.subject_id = p.id AND s.cycle_id = c.id AND a.adjusted_band <> ''
-      UNION ALL
-      SELECT CASE k.tier WHEN 'bu' THEN 'buceo' WHEN 'bg' THEN 'bgceo' WHEN 'final' THEN 'super' ELSE k.tier END
-      FROM public.performance_onehr_calibration_entry x
-      JOIN public.performance_onehr_calibration k ON k.tenant_id = t AND k.id = x.session_id
-      JOIN public.review_cycle rc ON rc.tenant_id = t AND rc.id = k.cycle_id AND rc.status IN ('open', 'calibration')
-      WHERE x.tenant_id = t AND x.employment_id = p_employment AND (x.performance IS NOT NULL OR x.potential IS NOT NULL)) b),
-    'released', EXISTS (SELECT 1 FROM public.onehr_ye_result_release r WHERE r.tenant_id = t AND r.cycle_id = c.id AND r.subject_id = p.id)
-      OR EXISTS (SELECT 1 FROM public.onehr_ye_leader_release r WHERE r.tenant_id = t AND r.cycle_id = c.id AND r.subject_id = p.id)
-      OR EXISTS (SELECT 1 FROM public.performance_review r JOIN public.review_cycle rc ON rc.tenant_id = t AND rc.id = r.cycle_id AND rc.status IN ('open', 'calibration')
-        WHERE r.tenant_id = t AND r.employment_id = p_employment AND (r.closed_at IS NOT NULL
-          OR EXISTS (SELECT 1 FROM public.performance_onehr_result f WHERE f.tenant_id = t AND f.review_id = r.id))),
-    'buKpiOn', EXISTS (SELECT 1 FROM public.performance_onehr_review r WHERE r.tenant_id = t AND r.employment_id = p_employment AND app.onehr_profile_bu_open(r.cycle_id)),
-    'buScopeChanges', app.onehr_profile_scope(p.id, old_bg, old_co, p.department, '{}') IS DISTINCT FROM app.onehr_profile_scope(p.id, new_bg, new_co, p_new->>'department', drop_ids),
-    'drops', drops,
-    'calibUnit', CASE WHEN nullif(p.calib_company, '') IS NOT NULL THEN jsonb_build_object('businessGroup', old_bg, 'company', old_co) END,
-    'confirmationDate', (SELECT COALESCE(e.final_confirmation_date, e.extended_confirmation_date, e.confirmation_date)::text
-      FROM public.employment e WHERE e.tenant_id = t AND e.id = p.employment_id AND e.voided_at IS NULL), 'yearsOfService', p.years_of_service,
-    'handRoleModules', CASE WHEN p.user_role_id IS NOT NULL THEN (SELECT coalesce(jsonb_agg(m.module), '[]') FROM public.onehr_ye_user_role_module m WHERE m.tenant_id = t AND m.role_id = p.user_role_id) END,
-    'fullModules', (SELECT coalesce(jsonb_agg(m.module), '[]') FROM public.onehr_ye_user_role r JOIN public.onehr_ye_user_role_module m ON m.tenant_id = t AND m.role_id = r.id WHERE r.tenant_id = t AND r.builtin = 'full'),
-    'basicModules', (SELECT coalesce(jsonb_agg(m.module), '[]') FROM public.onehr_ye_user_role r JOIN public.onehr_ye_user_role_module m ON m.tenant_id = t AND m.role_id = r.id WHERE r.tenant_id = t AND r.builtin = 'basic'),
-    'settings', (SELECT coalesce(jsonb_object_agg(s.key, s.value), '{}') FROM public.onehr_ye_app_setting s WHERE s.tenant_id = t AND s.key IN ('tiers', 'urole_service_counts')),
-    'cycle', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object('id', c.id, 'name', c.name, 'minJobGrade', c.min_job_grade, 'tiersJson', c.tiers_json,
-      'exclusions', (SELECT coalesce(jsonb_agg(jsonb_build_object('businessGroup', x.business_group, 'company', x.company, 'department', x.department)), '[]')
-        FROM public.onehr_ye_cycle_exclusion x WHERE x.tenant_id = t AND x.cycle_id = c.id),
-      'offline', EXISTS (SELECT 1 FROM public.onehr_ye_offline_result o WHERE o.tenant_id = t AND o.cycle_id = c.id AND o.subject_id = p.id AND o.scope = 'pmtm' AND o.status = 'current'),
-      'override', (SELECT x.mode FROM public.onehr_ye_cycle_participant x WHERE x.tenant_id = t AND x.cycle_id = c.id AND x.subject_id = p.id)) END);
-END $$;
+  PERFORM app.onehr_profile_followed(p_employment);
+  PERFORM app.onehr_profile_unit_locks(p_employment);
+  FOR r IN SELECT x.review_id, x.company_id, x.grade FROM public.performance_onehr_review x
+    WHERE x.tenant_id = t AND x.employment_id = p_employment ORDER BY x.review_id FOR UPDATE LOOP
+    UPDATE public.performance_onehr_review v SET company_id = n.company_id, grade = n.grade, revision = v.revision + 1
+      FROM app.onehr_profile_review_target(r.review_id) n
+      WHERE v.tenant_id = t AND v.review_id = r.review_id AND (n.company_id, n.grade) IS DISTINCT FROM (r.company_id, r.grade);
+    IF FOUND THEN
+      moved := moved || (SELECT jsonb_build_object('reviewId', v.review_id, 'oldCompanyId', r.company_id, 'newCompanyId', v.company_id, 'oldGrade', r.grade, 'newGrade', v.grade)
+        FROM public.performance_onehr_review v WHERE v.tenant_id = t AND v.review_id = r.review_id);
+    END IF;
+  END LOOP;
+  RETURN moved;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_profile_move_review(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.onehr_profile_move_review(uuid) TO ai_hr_app;

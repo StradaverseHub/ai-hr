@@ -12,7 +12,7 @@
 -- as its owner, so it leaves OneHR's events out for the company-scoped administrators it answers.
 --
 -- Rollback: drop the policy and the function, and restore the earlier digest and anchor set.
-SELECT pg_catalog.set_config('app.onehr_event_18700_from',app.audit_filter_policy_digest(),true);
+SELECT pg_catalog.set_config('app.onehr_event_19043_from',app.audit_filter_policy_digest(),true);
 --> statement-breakpoint
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
@@ -35,7 +35,7 @@ REVOKE ALL ON FUNCTION app.onehr_plan_event_at(uuid,text) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.onehr_plan_event_at(uuid,text) TO ai_hr_app;
 --> statement-breakpoint
-DO $onehr_event_18700_anchor$
+DO $onehr_event_19043_anchor$
 DECLARE def text:=pg_catalog.pg_get_functiondef('app.audit_filter_anchor_set()'::regprocedure);
  arm constant text:='AND (e.aggregate_type<>''feedback'' OR app.feedback_event_readable(e.aggregate_id,e.subject_employment_id))';
 BEGIN
@@ -44,23 +44,23 @@ BEGIN
  END IF;
  EXECUTE replace(def,arm,'AND e.aggregate_type<>''onehr'' '||arm);
 END;
-$onehr_event_18700_anchor$;
+$onehr_event_19043_anchor$;
 --> statement-breakpoint
-DO $onehr_event_18700_pin$
-DECLARE was text:=current_setting('app.onehr_event_18700_from',true);found text:=app.audit_filter_policy_digest();reviewed text;src text;
+DO $onehr_event_19043_pin$
+DECLARE was text:=current_setting('app.onehr_event_19043_from',true);found text:=app.audit_filter_policy_digest();reviewed text;src text;
 BEGIN
  reviewed:=CASE was WHEN '871548416056a24fc5782c2f3a62013d' THEN '96d8d7366a87d1d60922c61c9c05f0c1' WHEN '95d72e97af3923d2d8e31f41145cba54' THEN '5855a9e20544eb889a8ef3eeb2dbf81b' END;
  IF reviewed IS NULL THEN
-  RAISE WARNING 'domain_event policies differed from the reviewed ones before 18700: the Audit Trail anchors keep serving legacy';
+  RAISE WARNING 'domain_event policies differed from the reviewed ones before 19043: the Audit Trail anchors keep serving legacy';
   RETURN;
  END IF;
  IF found IS DISTINCT FROM reviewed THEN
-  RAISE EXCEPTION 'domain_event policies after 18700 (digest %) differ from the reviewed ones; review before pinning them',found USING ERRCODE='55000';
+  RAISE EXCEPTION 'domain_event policies after 19043 (digest %) differ from the reviewed ones; review before pinning them',found USING ERRCODE='55000';
  END IF;
  SELECT prosrc INTO src FROM pg_catalog.pg_proc WHERE oid='app.audit_filter_pins_hold()'::regprocedure;
  IF strpos(src,was)=0 THEN RAISE EXCEPTION 'The Audit Trail pin does not name the reviewed digest %',was USING ERRCODE='55000'; END IF;
  EXECUTE format('CREATE OR REPLACE FUNCTION app.audit_filter_pins_hold() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS %L',
   replace(src,was,found));
- RAISE NOTICE '18700: Audit Trail anchors pinned to domain_event policy digest %',found;
+ RAISE NOTICE '19043: Audit Trail anchors pinned to domain_event policy digest %',found;
 END;
-$onehr_event_18700_pin$;
+$onehr_event_19043_pin$;

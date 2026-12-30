@@ -17,7 +17,7 @@ CREATE POLICY assessment_draft_results_owner_read ON performance_assessment_draf
  USING(current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.performance_assessment_draft'::regclass))
   AND tenant_id=app.current_tenant_id() AND kind='results');--> statement-breakpoint
 
--- As 18342, and a person's own line that nobody has moderated may come off once their results are in.
+-- As 19035, and a person's own line that nobody has moderated may come off once their results are in.
 CREATE OR REPLACE FUNCTION app.onehr_kpi_answer_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
 DECLARE own boolean; administrator boolean; submitting boolean; after_submit boolean; filled boolean:=false; answered text[]:=ARRAY[]::text[]; all_locked boolean;
  l record; o jsonb; n jsonb; os jsonb; ns jsonb; step integer; i integer;
@@ -128,7 +128,7 @@ BEGIN
 END
 $$;--> statement-breakpoint
 
--- As 18343, for an added KPI too.
+-- As 19036, for an added KPI too.
 CREATE OR REPLACE FUNCTION app.onehr_redo_waiting(p_review uuid, p_ids text[]) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.item->>'id', 'title', c.title) ORDER BY c.part, c.i), '[]'::jsonb)
   FROM public.performance_onehr_review r

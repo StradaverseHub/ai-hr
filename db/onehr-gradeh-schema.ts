@@ -1,4 +1,4 @@
-/** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations 15600-15699). Kept out of db/schema.ts, as
+/** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations from 19010). Kept out of db/schema.ts, as
  * db/onehr-core-schema.ts is. The migrations own the keys, checks, defaults, row security and grants. */
 import { bigint, date, boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 

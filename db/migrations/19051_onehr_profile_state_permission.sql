@@ -1,4 +1,4 @@
--- 19002's body. It answers on the permission the Personnel and Rewards writes already check before they call it.
+-- 19049's body. It answers on the permission the Personnel and Rewards writes already check before they call it.
 CREATE OR REPLACE FUNCTION app.onehr_profile_state(p_employment uuid, p_new jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE

@@ -3,7 +3,7 @@ import { domainEvent } from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 
 /** The events OneHR writes, in the Audit Trail (live OneHR's /admin/audit-log): the super administrator's, on the page,
- *  in the export and in the query. Which events those are has one home, app.onehr_written_event (18701); the database's
+ *  in the export and in the query. Which events those are has one home, app.onehr_written_event (19044); the database's
  *  own rule is onehr_audit_event_read. */
 export const onehrAuditScope = (): SQL =>
   sql`(not app.onehr_written_event(${domainEvent.aggregateType}, ${domainEvent.eventType}) or (select app.onehr_super_panel_all()))`;

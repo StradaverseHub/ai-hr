@@ -1,7 +1,7 @@
 /**
  * The BU KPI lines of a person whose unit, department or grade changed (OneHR's _profile_unit_follow, _profile_grade_follow
  * and the BU KPI part of _bg_move_apply). The old unit's KPIs come off, then the present unit's are worked out for them, by the
- * same rule a BU KPI save uses. The database (migration 18300) builds and checks every line it writes.
+ * same rule a BU KPI save uses. The database (migration 19029) builds and checks every line it writes.
  */
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
