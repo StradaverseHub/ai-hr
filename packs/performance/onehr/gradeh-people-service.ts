@@ -67,10 +67,11 @@ export async function gradehPeople(ctx: SessionContext, filter: GradehFilter = {
     const a = await open(tx, ctx);
     if (!a.admin('gradeh.read')) throw new Error('Not found.');
     const cycle = await yearEnd(tx);
-    if (!cycle) return { cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
+    const may = { canAdd: !a.adminRefusal('gradeh.people'), isSuper: a.isSuper };
+    if (!cycle) return { ...may, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
     const all = await rowsTx(tx, a, cycle.cycleId);
     return {
-      cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
+      ...may, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
       companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
       candidates: await candidatesTx(tx, a, cycle.cycleId),
     };
