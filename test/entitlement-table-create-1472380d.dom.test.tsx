@@ -15,6 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vietnamese from '../messages/vi.json';
+import zh from '../messages/zh.json';
+import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/leave-config/entitlement-tables', useSearchParams: () => new URLSearchParams() }));
@@ -61,9 +67,11 @@ const selectionPage = (): EntitlementSelectionPage => ({
   },
 });
 
-const draw = (over: Parameters<typeof createProps>[0] = {}) =>
+const RAW = { en, ms, zh, ta, th, vi: vietnamese } as const;
+const faults = vi.fn();
+const draw = (over: Parameters<typeof createProps>[0] = {}, locale: keyof typeof RAW = 'en') =>
   render(
-    <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en as never}>
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never} onError={faults}>
       <CreateTable {...createProps(over)} />
     </NextIntlClientProvider>,
   );
@@ -96,7 +104,7 @@ async function resolveAll(table: string) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  for (const f of [...Object.values(actions), ...Object.values(overlap), ...Object.values(selection), ...Object.values(router)]) f.mockReset();
+  for (const f of [...Object.values(actions), ...Object.values(overlap), ...Object.values(selection), ...Object.values(router), faults]) f.mockReset();
   const server = createServer();
   actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
   actions.createEntitlementTableAction.mockResolvedValue({ ok: true, value: { lineageId: 'new-1', name: NAME, employees: 28, startsOn: null, recalculating: true } });
@@ -104,7 +112,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', ADDRESS);
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { expect(faults.mock.calls, 'every word is there').toEqual([]); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('the form', () => {
   it('blank: it starts today with one tier from 0, says what is still to do without red, and asks the server nothing', async () => {
@@ -193,6 +201,40 @@ describe('the employees', () => {
     expect(reviewButton().disabled).toBe(true);
     await press(byId('entitlement-create-names'));
     expect(screen.getByRole('dialog'), 'the names behind the figure').toBeTruthy();
+  });
+
+  it('by name: an employee of another table can be ticked, the panel asks for no confirmation, and opens again with the ticks HR made', async () => {
+    const taken: SelectionCheckRow = { ...row(0), selected: false, tableNow: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name }, other: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name } };
+    selection.searchEntitlementSelectionAction.mockImplementation(async (ask: { ops?: unknown[] }) => {
+      const ticked = (ask.ops ?? []).length > 0;
+      const page = selectionPage();
+      return { ok: true, value: { ...page, rows: [{ ...taken, selected: ticked }], check: { ...page.check!, chosen: ticked ? 1 : 0, inOther: ticked ? { employees: 1, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 1 }] } : { employees: 0, tables: [] } } } };
+    });
+    draw();
+    await fill();
+    await press(byId('entitlement-create-select'));
+    await settle();
+    const dialog = () => screen.getByRole('dialog');
+    await press(within(dialog()).getByRole('radio', { name: new RegExp(`^${en.admin.entitlementSelection.panel.byName}`) }));
+    await settle();
+    expect(text('entitlement-selection-off')).toBe(en.admin.entitlementSelection.panel.draft.off.noName);
+    expect(byId<HTMLButtonElement>('entitlement-selection-save').disabled).toBe(true);
+    const tick = within(dialog()).getByRole<HTMLInputElement>('checkbox', { name: `Tick ${NAMES[0]}` });
+    expect(tick.disabled, 'of another table, and still free to choose').toBe(false);
+    await press(tick);
+    await settle();
+    expect(text('entitlement-selection-message')).toContain(en.admin.entitlementSelection.panel.draft.conflict);
+    expect(byId<HTMLButtonElement>('entitlement-selection-save').disabled).toBe(false);
+    await press(byId('entitlement-selection-save'));
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const ops = [{ kind: 'add', employmentIds: [taken.employmentId] }];
+    expect(asked().at(-1)!.draft.selection).toMatchObject({ mode: 'named', ops });
+    expect(text('entitlement-create-sentence')).toContain(words.joinersNotAdded);
+    await press(byId('entitlement-create-select'));
+    await settle();
+    expect(selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0]).toMatchObject({ mode: 'named', ops });
+    expect(selection.saveEntitlementSelectionAction).not.toHaveBeenCalled();
   });
 
   it('an overlap is settled without a write, for some and then for the rest, and the panel closes when nobody is left', async () => {
@@ -408,5 +450,53 @@ describe('the review and the creation', () => {
     await press(byId('entitlement-create-cancel'));
     expect(nameBox().value).toBe('');
     expect(box(1, DAYS).value).toBe('');
+  });
+});
+
+describe('the words in every language', () => {
+  it.each(Object.keys(RAW) as (keyof typeof RAW)[])('%s: the form with a fault, the panel, the overlap, the review and the message are all in it', async (locale) => {
+    draw({}, locale);
+    const seen: string[] = [];
+    const look = () => seen.push(document.body.textContent ?? '', ...[...document.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')!));
+    const [first, second] = [1, 2].map((n) => () => [...byId(`entitlement-tier-${n}`).querySelectorAll('input')]);
+    await type(nameBox(), NAME);
+    await type(first()[2], '8');
+    await type(first()[1], '2');
+    await press(byId('entitlement-tier-add'));
+    await type(second()[0], '1');
+    await type(second()[2], '12');
+    expect(text('entitlement-tier-problem-2')).not.toBe('');
+    look();
+    await press(byId('entitlement-create-select'));
+    await settle();
+    look();
+    await press(byId('entitlement-selection-panel').querySelector<HTMLInputElement>('[data-block="everyone"] input')!);
+    await settle();
+    await press(byId('entitlement-selection-save'));
+    await settle();
+    expect(figures()).toEqual(['28', '5', '23']);
+    look();
+    await type(second()[0], '2');
+    await press(byId('entitlement-create-resolve'));
+    await settle();
+    look();
+    await press(screen.getAllByRole('radio')[0]);
+    await press(byId('entitlement-overlap-all'));
+    await settle();
+    await press(byId('entitlement-overlap-follow'));
+    await settle();
+    await press(reviewButton());
+    await settle();
+    look();
+    await press(byId('entitlement-create-confirm'));
+    await settle();
+    expect(text('entitlement-table-created')).toContain(NAME);
+    look();
+    const said = seen.join(' ');
+    expect(said).not.toMatch(/\[\[|\]\]|\{\w+[,}]|admin\.entitlement/);
+    if (locale !== 'en') {
+      const english = [words.title, words.overlap.replace(/<.*?>/g, ''), words.review.open, words.review.colService, words.carry, words.employees].filter((x) => said.includes(x));
+      expect(english, 'nothing is left in English').toEqual([]);
+    }
   });
 });

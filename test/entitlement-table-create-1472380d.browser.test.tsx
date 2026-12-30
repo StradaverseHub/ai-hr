@@ -26,12 +26,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => actions);
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => others);
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => others);
-/** The panel is measured in its own test; here it hands over what HR chose there. */
+/** The panel is measured in its own test; here it hands over what HR chose there, another group every time. */
 vi.mock('../app/admin/leave/entitlements/templates/entitlement-selection-drawer', async () => {
   const { GROUP } = await import('./helpers/entitlement-create-screens');
+  let turn = 0;
+  const another = () => ({ ...GROUP, criteria: { ...GROUP.criteria, gradeIds: [++turn % 2 ? 'g1' : 'g2'] } });
   return {
     EntitlementSelectionDrawer: ({ newTable, onClose }: { newTable: { onChosen: (choice: unknown) => void }; onClose: () => void }) => (
-      <button type="button" data-testid="stand-in-panel" style={{ position: 'fixed', top: 0, left: 0 }} onClick={() => { newTable.onChosen(GROUP); onClose(); }}>
+      <button type="button" data-testid="stand-in-panel" style={{ position: 'fixed', top: 0, left: 0 }} onClick={() => { newTable.onChosen(another()); onClose(); }}>
         choose
       </button>
     ),
@@ -250,10 +252,11 @@ describe('the page holds still', () => {
       ['employees who lose their table', createServer({ matching: 12345, names: [], check: { losing: 23456 } })],
       ['the read failed', () => ({ ok: false as const, error: `${messages.admin.entitlementSelection.panel.readFailed} ${words.refused.unknown}` })],
     ] as const) {
+      const said = byId('entitlement-create-notice').textContent;
       answer = next;
       await choose();
       await answered();
-      await vi.waitFor(() => expect(byId('entitlement-create-notice').textContent).not.toBe(''), { timeout: 3000 });
+      await vi.waitFor(() => expect(['', said]).not.toContain(byId('entitlement-create-notice').textContent), { timeout: 3000 });
       step(name);
     }
     expect(steps).toEqual(Object.fromEntries(Object.keys(steps).map((name) => [name, []])));
