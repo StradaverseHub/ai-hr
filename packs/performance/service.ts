@@ -78,6 +78,11 @@ export {listMyCalibrationSessions,hasCalibrationAssignment,pendingCalibrationTas
 // WP-B2 — leader seat registry (BU CEO, BG CEO, group chief), HOD assignment, calibration groups, generated scopes.
 export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
 export {getLeaderRoster,type LeaderRoster,type LeaderRosterPerson,type LeaderRosterCompany} from './onehr/leader-roster-service';
+export {listLeaderSwitchesOff,setLeaderSwitch} from './onehr/leader-switch-service';
+export {chairState} from './onehr/chair-state';
+export {readChairBox,saveChair,changeChairMember} from './onehr/chair-service';
+export {CHAIR_KIND_LABEL,CHAIR_PILL_LABEL,CHAIR_TICKS} from './onehr/chair-model';
+export {LEADER_SWITCHES,SWITCH_LABEL,type SwitchRole} from './onehr/leader-switch-model';
 export {LEADER_SEAT_TYPES,mapLeaderImport,partitionHodPlan,hodPlanFingerprint,type LeaderSeatType,type HodBlocker,type HodWarning,type LeaderImportInput,type LeaderImportPlan} from './onehr/leader-seat-model';
 // WP-C (APR-022) — the HOD department view (read-only) and its link flag.
 export {getDepartmentView,hasDepartmentView,type DepartmentView} from './onehr/department-view';
@@ -99,3 +104,6 @@ export {performanceHomeLayout,homeNext,homeSlot,notInReason,teamCounts,toolDoors
 export {performanceAnalysisSourceTx} from './onehr/analysis-source';
 export {prepareMobilePerformanceReview} from './mobile-review';
 export {readPersonLine,previewPersonLine,applyPersonLine} from './onehr/person-line-service';
+export * from './onehr/admin-lists';
+export * from './onehr/people-find-service';
+export {readPersonAdmin,type PersonAdmin,type PersonAdminPorts} from './onehr/person-admin-service';

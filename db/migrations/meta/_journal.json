@@ -9964,6 +9964,27 @@
       "breakpoints": true
     },
     {
+      "idx": 17200,
+      "version": "7",
+      "when": 1795495013900,
+      "tag": "13900_onehr_chair_box",
+      "breakpoints": true
+    },
+    {
+      "idx": 17300,
+      "version": "7",
+      "when": 1795495014000,
+      "tag": "14000_onehr_leader_switches",
+      "breakpoints": true
+    },
+    {
+      "idx": 17500,
+      "version": "7",
+      "when": 1795495014200,
+      "tag": "14200_onehr_leaver",
+      "breakpoints": true
+    },
+    {
       "idx": 20000,
       "version": "7",
       "when": 1795495016600,
@@ -10010,6 +10031,13 @@
       "version": "7",
       "when": 1795495017500,
       "tag": "17500_onehr_reminder_openings",
+      "breakpoints": true
+    },
+    {
+      "idx": 21200,
+      "version": "7",
+      "when": 1795495017900,
+      "tag": "17900_onehr_chair_calc",
       "breakpoints": true
     }
   ]

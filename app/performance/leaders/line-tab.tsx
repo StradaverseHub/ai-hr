@@ -8,9 +8,11 @@ import { Segmented } from '@/components/ui/segmented';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { EmployeeSearchField, type EmployeeSearchOption } from '@/components/employee-search-field';
 import { applyPersonLineAction, previewPersonLineAction, readPersonLineAction } from './actions';
+import { ListPanel, type ListPanelRow } from '@/components/list-panel';
 import type { LineKind, PersonLinePreviewView, PersonLineView } from './model';
 
-export function LineTab({ options, label }: { options: EmployeeSearchOption[]; label: (id: string, fallback?: string | null) => string }) {
+export function LineTab({ options, label, needs, needRows }: { options: EmployeeSearchOption[]; label: (id: string, fallback?: string | null) => string; needs: string[]; needRows: ListPanelRow[] }) {
+  const [listed, setListed] = useState(false);
   const t = useTranslations('onehr.leaders');
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -60,9 +62,23 @@ export function LineTab({ options, label }: { options: EmployeeSearchOption[]; l
     <div className="space-y-4">
       <Segmented label={t('line.kindLabel')} value={kind} onChange={(k) => load(person, k)} options={[{ value: 'lm', label: t('line.lm') }, { value: 'matrix', label: t('line.matrix') }]} />
       {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {needs.length > 0 && (
+        <section className="space-y-1">
+          <h3 className="text-sm font-medium"><button type="button" aria-haspopup="dialog" onClick={() => setListed(true)} className="rounded text-primary underline underline-offset-4">{t('line.needs', { count: needs.length })}</button></h3>
+          {listed && <ListPanel title={t('line.needsTitle')} rows={needRows} searchLabel={t('list.search')} emptyText={t('list.empty')} noMatchText={t('search.noMatches')} onClose={() => setListed(false)} />}
+          <ul className="max-h-48 space-y-1 overflow-y-auto">
+            {needs.map((id) => (
+              <li key={id} className="flex items-center justify-between gap-3 text-sm">
+                <span>{label(id)}</span>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => { setRound((n) => n + 1); load(id, 'lm'); }}>{t('line.change')}</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="space-y-1">
         <span className="text-sm font-medium">{t('line.person')}</span>
-        <EmployeeSearchField key={`person-${round}`} employees={options} onValueChange={(v) => load(v, kind)} labels={search} />
+        <EmployeeSearchField key={`person-${round}-${person}`} value={person} employees={options} onValueChange={(v) => load(v, kind)} labels={search} />
       </div>
       {current && (
         <>

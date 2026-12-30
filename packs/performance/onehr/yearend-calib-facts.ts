@@ -5,11 +5,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import * as y from '../../../db/onehr-yearend-schema';
-import { chairOn, type LivePerson } from './core-live-result';
+import type { LivePerson } from './core-live-result';
 import type { Band } from './core-bands';
 import { finalOveralls, overallData, type OverallRows } from './yearend-overalls';
 import { loadOverallRows } from './yearend-overalls-loader';
-import { CHAIR_KEYS, competencyUnreviewedChair } from './yearend-pot360-loader';
+import { chairUnreviewedId } from './chair-state';
 import type { LiveLoaderDeps } from './yearend-live-loader';
 import type { NewlyConfirmed, ScopedBandFacts } from './yearend-released-band';
 
@@ -40,17 +40,15 @@ function ownRows(rows: OverallRows, cycleId: number): OverallRows {
 
 /** `comp` half of `_pot_review_final`: reviewed, or nothing assigned, or submitted and nobody reviews it. */
 async function competencyDone(tx: Tx, tenantId: string, cycleId: number, ids: number[], env: LiveLoaderDeps['env']): Promise<Set<number>> {
-  const ta = y.onehrYeTcAssessment, tg = y.onehrYeTcAssignment, s = y.onehrYeAppSetting, p = y.onehrYePerson;
+  const ta = y.onehrYeTcAssessment, tg = y.onehrYeTcAssignment, p = y.onehrYePerson;
   const status = new Map((await tx.select({ id: ta.subjectId, status: ta.status }).from(ta)
     .where(and(eq(ta.tenantId, tenantId), eq(ta.cycleId, cycleId), inArray(ta.subjectId, ids)))).map((r) => [r.id, r.status]));
   const assigned = new Set((await tx.selectDistinct({ id: tg.subjectId }).from(tg)
     .where(and(eq(tg.tenantId, tenantId), eq(tg.cycleId, cycleId), inArray(tg.subjectId, ids)))).map((r) => r.id));
-  const settings = Object.fromEntries((await tx.select({ key: s.key, value: s.value }).from(s)
-    .where(and(eq(s.tenantId, tenantId), inArray(s.key, [CHAIR_KEYS.chair, CHAIR_KEYS.team])))).map((r) => [r.key, r.value]));
-  const chairId = Number(settings[CHAIR_KEYS.chair]);
-  const persons = await tx.select({ id: p.id, role: p.role, leftAt: p.leftAt, jobGrade: p.jobGrade, managerId: p.managerId }).from(p)
-    .where(and(eq(p.tenantId, tenantId), inArray(p.id, Number.isSafeInteger(chairId) ? [...ids, chairId] : ids)));
-  const chair = chairOn(env) ? competencyUnreviewedChair(settings, persons) : null;
+  // `_chair_norev_id(db, 'competency')`, as `createPot360` asks it: his direct reports, while his Competency switch is off.
+  const chair = await chairUnreviewedId(tx, env);
+  const persons = await tx.select({ id: p.id, managerId: p.managerId }).from(p)
+    .where(and(eq(p.tenantId, tenantId), inArray(p.id, ids)));
   const managerOf = new Map(persons.map((r) => [r.id, r.managerId]));
   return new Set(ids.filter((id) => !assigned.has(id) || status.get(id) === 'reviewed'
     || (status.get(id) === 'submitted' && chair !== null && id !== chair && managerOf.get(id) === chair)));

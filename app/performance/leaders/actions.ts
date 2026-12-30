@@ -49,7 +49,7 @@ export async function appointLeaderSeatAction(input: { seatType: LeaderSeatKind;
   const s = await getSession();
   return run(true, async () => {
     const r = await perf.appointLeaderSeat(s, { seatType: input.seatType, companyId: input.companyId, calibrationGroupId: input.calibrationGroupId, holderEmploymentId: input.holderEmploymentId, expectedHolderEmploymentId: input.expectedHolderEmploymentId });
-    return { unchanged: r.unchanged, note: 'note' in r ? r.note : null };
+    return { unchanged: r.unchanged, note: ('note' in r ? r.note : null) ?? null };
   });
 }
 
@@ -111,4 +111,19 @@ export async function previewPersonLineAction(input: LineRequest & { managerEmpl
 export async function applyPersonLineAction(input: LineRequest & { managerEmploymentId: string; expectedManagerEmploymentId: string | null; reason: string }): Promise<ActionResult<{ moved: number }>> {
   const s = await getSession();
   return run(true, () => perf.applyPersonLine(s, input));
+}
+
+export async function setLeaderSwitchAction(input: { ability: string; on: boolean }): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.setLeaderSwitch(s, input); return null; });
+}
+
+export async function saveChairAction(input: { was: string; chair?: string | null; team?: string[] }): Promise<ActionResult<string>> {
+  const s = await getSession();
+  return run(true, () => perf.saveChair(s, input));
+}
+
+export async function changeChairMemberAction(input: { was: string; action: 'add' | 'kind' | 'remove'; leader: string; kind?: string }): Promise<ActionResult<string>> {
+  const s = await getSession();
+  return run(true, () => perf.changeChairMember(s, input));
 }

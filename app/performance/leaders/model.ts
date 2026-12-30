@@ -2,6 +2,8 @@
  * WP-B2 — the Leaders screen's view model. Client-safe (no server imports): the page maps the service rows
  * into these shapes, and the pure helpers below group them for the HOD and unit views.
  */
+import type { ChairBox } from '@/packs/performance/onehr/chair-model';
+
 export type LeaderSeatKind = 'bu_ceo' | 'bg_ceo' | 'group_chief';
 export type LeadersPerson = { employmentId: string; name: string | null; employeeCode: string | null; companyId: string; departmentId: string | null; departmentName: string | null };
 export type LeadersCompany = { id: string; name: string; parentCompanyId: string | null; isGroupNode: boolean; canWriteBuCeo: boolean; canWriteBgCeo: boolean };
@@ -10,7 +12,13 @@ export type LeadersSeat = { id: string; seatType: LeaderSeatKind; companyId: str
 export type LeadersGroup = { id: string; name: string; members: number; chief: { seatId: string; employmentId: string; name: string | null } | null };
 export type LeadersData = {
   people: LeadersPerson[]; companies: LeadersCompany[]; hods: LeadersHod[]; seats: LeadersSeat[]; groups: LeadersGroup[];
-  canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean;
+  canWriteHod: boolean; canWriteGroupChief: boolean; canWriteLine: boolean; needsLineManager: string[]; noLineManager: string[];
+  /** Companies whose people this reader may open on the person page. */
+  /** The leader switches; null for anyone but the super admin, who alone sees the tab. */
+  switches: { ability: string; role: 'lm' | 'mx' | 'hod' | 'bu' | 'bg' | 'gc'; label: string; on: boolean }[] | null;
+  /** The Executive Chairman's seat and box; null for anyone but the super admin, or while it is not in use. */
+  chair: ChairBox | null;
+  openCompanyIds: string[];
 };
 
 export type HodPreviewView = {
@@ -23,6 +31,24 @@ export type HodPreviewView = {
 export type GroupMemberView = { id: string; employmentId: string; name: string | null; employeeCode: string | null };
 export type ActionResult<T = null> = { ok: true; data: T } | { error: string };
 export type GeneratedScopesView = { created: number; extended: number; added: number; skipped: number; people: number };
+
+/**
+ * Who is not covered, over the reader's own roster: each count is the length of its list. A unit (no units
+ * below it) has no HOD while any of its people has none.
+ */
+export function leaderGaps(data: LeadersData) {
+  const headed = new Set(data.hods.map((h) => h.subjectEmploymentId));
+  const without = new Map<string, number>();
+  for (const p of data.people) if (!headed.has(p.employmentId)) without.set(p.companyId, (without.get(p.companyId) ?? 0) + 1);
+  const seated = (kind: LeaderSeatKind) => new Set(data.seats.filter((s) => s.seatType === kind).map((s) => s.companyId));
+  const bu = seated('bu_ceo');
+  const bg = seated('bg_ceo');
+  return {
+    noHod: data.companies.filter((c) => !c.isGroupNode && without.has(c.id)).map((c) => ({ company: c, people: without.get(c.id)! })),
+    noBuCeo: data.companies.filter((c) => !c.isGroupNode && !bu.has(c.id)),
+    noBgCeo: data.companies.filter((c) => c.isGroupNode && !bg.has(c.id)),
+  };
+}
 
 /** A company filter matches the company itself and the units below it. */
 export function inCompany(filter: string, companyId: string | null, companies: readonly LeadersCompany[]): boolean {

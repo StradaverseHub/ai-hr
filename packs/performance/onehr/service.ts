@@ -2,6 +2,8 @@ import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogu
 import { viewerHoldsNoHodRole } from './core-intake-store';
 import { ONE_WAY_REFUSAL, settingDone } from './setting27-model';
 import { assertRaterRemark, assertRemarkStorable } from './rater-remark';
+import { moderationAbility } from './access-leader';
+import { requireLeaderSwitchTx, requireTierSwitchTx } from './leader-switch-service';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -65,6 +67,9 @@ import { loadAccess } from './access-store';
 import { mayCheckInAs } from './check-in-model';
 import { STORE_TEXT_REFUSAL } from './midyear-competency-model';
 import { storedTextRefusal } from './source-screen';
+import { chairBarred, chairLeavesUnmoderated, followModerators, withoutBarred } from './chair-model';
+import { chairState, reviewChairBarred } from './chair-state';
+import { PM_CHAIR_UNMOD_WHY } from './midyear-moderation-model';
 import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable, assertReviewWindow, stepSubmitted } from './review-access';
 
 const uuid = z.uuid();
@@ -97,7 +102,16 @@ async function requireKernelReviewWriter(tx: Tx, companyId: string, refusal: str
   const [row]=await tx.execute<{ok:boolean}>(sql`select app.can_admin_perfcomp_for(${companyId}::uuid) as ok`);
   if(!row?.ok)throw Error(refusal);
 }
-async function moderatorChoices(tx:Tx,id:string){const [r]=await tx.execute<{value:{id:string;name:string;personId:string}[]}>(sql`select app.onehr_moderator_choices(${id}::uuid) as value`);return r?.value??[];}
+/** A line manager's rating uses `lm.moderate`; anyone else moderating a KPI uses `mx.moderate` (`_pm_mod_ability`). */
+async function requireModerationSwitchTx(tx:Tx,ctx:SessionContext,r:Awaited<ReturnType<typeof loadReview>>) {
+  const [own]=await tx.execute<{ok:boolean|null}>(sql`select app.onehr_own_employment(${r.native.reviewerEmploymentId}::uuid) as ok`);
+  await requireLeaderSwitchTx(tx,ctx,r.row.cycleId,moderationAbility(!!own?.ok,false));
+}
+async function requireConfirmSwitchTx(tx:Tx,ctx:SessionContext,reviewId:string) {
+  const r=await loadReview(tx,reviewId);await requireLeaderSwitchTx(tx,ctx,r.row.cycleId,'lm.moderate');
+}
+/** Who may moderate this person's KPIs. The Executive Chairman's rule takes him and his delegate out (chair-state.ts). */
+async function moderatorChoices(tx:Tx,id:string){const barred=await reviewChairBarred(tx,id);const [r]=await tx.execute<{value:{id:string;name:string;personId:string}[]}>(sql`select app.onehr_moderator_choices(${id}::uuid) as value`);return (r?.value??[]).filter(m=>!barred.includes(m.id));}
 async function notifyKpiApprovers(tx:Tx,ctx:SessionContext,id:string,kpis:KPI[],phase:'setting'|'results') {
  const allowed=await moderatorChoices(tx,id);
  const employmentIds=[...new Set(kpis.map(k=>phase==='setting'?pendingSettingApprover(k):pendingKpiApprover(k)).filter((id):id is string=>!!id&&allowed.some(m=>m.id===id)))];
@@ -260,12 +274,13 @@ export async function saveOnehrKpisTx(tx:Tx,ctx:SessionContext,reviewId:string,e
   if(new Set(inputs.map(k=>k.title)).size!==inputs.length)throw Error('A KPI title can appear only once on your scorecard.');
     const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_setting',expected,'self');if(!r.cycle.policy.modules.pm)throw Error('Performance assessment is disabled.');if(r.cycle.policy.kpiOneWay)throw Error(ONE_WAY_REFUSAL);
     if(r.kpis.some(k=>k.setting==='approved'||k.setting==='proposed'))throw Error('The scorecard is already proposed or approved.');
-    const moderators=await moderatorChoices(tx,reviewId);
+    const moderators=await moderatorChoices(tx,reviewId),barred=await reviewChairBarred(tx,reviewId);
     const catalogue=await availableKpiLibraryTx(tx,r);
     if(inputs.some(k=>k.libraryId&&!catalogue.some(item=>item.id===k.libraryId)&&!r.kpis.some(old=>old.id===k.id&&old.buKpiId&&old.libraryId===k.libraryId)))throw Error('A selected library KPI is no longer available for your role.');
     const posted:KPI[]=inputs.map(k=>{
-      const moderatorEmploymentId=settingModerator(r.kpis.find(old=>old.id===k.id),r.native.reviewerEmploymentId,moderators.map(m=>m.id),k.approverEmploymentIds,k.moderatorEmploymentId);
-      if(propose&&!moderatorEmploymentId)throw Error('HR must assign an active KPI moderator before this scorecard can be proposed.');
+      const moderatorEmploymentId=settingModerator(r.kpis.find(old=>old.id===k.id),r.native.reviewerEmploymentId,moderators.map(m=>m.id),k.approverEmploymentIds?.filter(id=>!barred.includes(id)),k.moderatorEmploymentId&&barred.includes(k.moderatorEmploymentId)?null:k.moderatorEmploymentId);
+      // The Executive Chairman's direct reports may have nobody to name: HR has nobody to assign either.
+      if(propose&&!moderatorEmploymentId&&!barred.length)throw Error('HR must assign an active KPI moderator before this scorecard can be proposed.');
       const previous=r.kpis.find(old=>old.id===k.id),choice=catalogue.find(l=>l.id===k.libraryId);
       const aiBase=aiBases.get(k.id);
       const generated=choice&&aiBase!=null&&Number.isFinite(aiBase)&&aiBase>0&&hasLibrarySpread(choice)&&JSON.stringify(spreadScoring(choice.scoring,choice.spread,aiBase))===JSON.stringify(k.scoring);
@@ -349,6 +364,7 @@ export async function moderateOnehrKpiTx(tx:Tx,ctx:SessionContext,reviewId:strin
 
     const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_approve',expected,'moderator');
     if(!await isModerator(tx,reviewId,kpiId))throw Error('This KPI is assigned to another moderator.');
+    await requireModerationSwitchTx(tx,ctx,r);
     const k=r.kpis.find(k=>k.id===kpiId);if(!r.row.resultsSubmittedAt||!k||k.locked)throw Error('This KPI is not awaiting moderation.');
     if(actual!==(k.approvedActual??k.actual)&&!remark.trim())throw Error('Explain the adjusted result.');
     const chain=k.approvalChain?.length?k.approvalChain:[{employmentId:k.moderatorEmploymentId!,actual:null,remark:'',at:null}];
@@ -367,6 +383,7 @@ export async function confirmOnehrPerformance(ctx:SessionContext,reviewId:string
 }
 export async function confirmOnehrPerformanceTx(tx:Tx,ctx:SessionContext,reviewId:string,expected:number,band:PMBand,remark:string) {
   z.enum(pmBands).parse(band);note.parse(remark);
+  await requireConfirmSwitchTx(tx,ctx,reviewId);
 
     const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_approve',expected,'manager');
     if(!ratedPerformance(r.cycle.policy))throw Error('This cycle does not produce performance ratings.');
@@ -387,6 +404,7 @@ export async function submitOnehrCompetenciesTx(tx:Tx,ctx:SessionContext,reviewI
   const answers=z.record(z.string(),z.object({answer:z.enum(['yes','no']),remark:note.default('')})).parse(raw);
 
     const r=await loadReview(tx,reviewId,true);await writable(tx,r,manager?'tc_approve':'tc_self',expected,manager?'reviewer':'self');
+    if(manager)await requireLeaderSwitchTx(tx,ctx,r.row.cycleId,'lm.competency');
     if(!r.cycle.policy.modules.tm||!r.competencies.length)throw Error('No technical competency profile is assigned.');
     const sections=competencySectionsFor(rawSections,r.competencies);
     assertOverallRemark(overallRemark,!manager);
@@ -686,6 +704,7 @@ export async function moveAssessmentTalentBox(ctx:SessionContext,sessionId:strin
  */
 export async function saveOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,p:{reviewId:string;axis:'performance'|'potential'|'both';performance:PMBand|null;potential:PotentialBand|null;performanceNote:string;potentialNote:string;pip?:boolean;promotion?:boolean;specialReward?:boolean;confirmTalentDecisions?:boolean},dryRun=false,talentBoxMove=false,options:{enforceMoveCap?:boolean}={}) {
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(session.lockedAt||!['open','calibration'].includes(cycle.native.status))throw Error('This calibration is locked.');
+  await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'move');
   let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&await viewerHoldsNoHodRole(tx,ctx))throw Error('A calibrator or CEO holds no HOD role.');
   calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
   if(talentBoxMove&&!['bu','bg','group'].includes(session.tier))throw Error('This action belongs to the Talent Box.');
@@ -734,7 +753,8 @@ export async function lockOnehrCalibration(ctx:SessionContext,sessionId:string,e
  return withPerformanceTenant(ctx,tx=>lockOnehrCalibrationTx(tx,ctx,sessionId,expected,overrideReason,axis,reviewId,companyId));
 }
 export async function lockOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,overrideReason:string,axis:Axis,reviewId?:string,companyId?:string) {
-  const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(!['open','calibration'].includes(cycle.native.status))throw Error('Closed calibration periods are read-only.');const {pm,pot}=needsAxes(cycle.policy,axis,session.tier);
+  const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(!['open','calibration'].includes(cycle.native.status))throw Error('Closed calibration periods are read-only.');
+  await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'lock');const {pm,pot}=needsAxes(cycle.policy,axis,session.tier);
   if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.lockedAt||pm&&session.performanceLockedAt||pot&&session.potentialLockedAt)throw Error('Calibration axis is already locked.');calibrationWindows(cycle.policy,session.tier as Tier,axis);
   const [own]=await tx.execute<{present:boolean}>(sql`select app.onehr_cohort_own(${sessionId}::uuid) as present`);if(!reviewId&&!companyId&&own?.present)throw Error('A reviewer cannot lock their own calibration.');
   const entries=await tx.select().from(onehrCalibrationEntry).where(eq(onehrCalibrationEntry.sessionId,sessionId)).orderBy(asc(onehrCalibrationEntry.reviewId));if(!entries.length)throw Error('An empty cohort cannot be locked.');
@@ -971,6 +991,7 @@ export async function getOnehrCalibration(ctx:SessionContext,sessionId:string,vi
 export async function getOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,viewAxis:Axis='both',detail:'all'|'roster'='all') {
  z.enum(['performance','potential','both']).parse(viewAxis);
     const {session,cycle}=await loadCalibration(tx,sessionId);
+    await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'view');
     // Read the authorized cohort in bulk. The database functions retain their per-person
     // permission checks; batching removes application/database round trips, not those checks.
     const entries=await tx.select().from(onehrCalibrationEntry).where(and(eq(onehrCalibrationEntry.sessionId,sessionId),sql`not exists(select 1 from employment e join app_user u on u.person_id=e.person_id and u.tenant_id=e.tenant_id where e.id=${onehrCalibrationEntry.employmentId} and e.tenant_id=app.current_tenant_id() and u.id=app.current_user_id() and u.archived_at is null and not app.login_blocked(u.id))`)).orderBy(asc(onehrCalibrationEntry.reviewId));
@@ -1014,7 +1035,8 @@ export async function getAssessmentCalibrationPerson(ctx:SessionContext,sessionI
 }
 /** Same cohort/axis writer and canonical calculations as manual calibration. No private moderation or ballots leave this projection. */
 async function calibrationFitContextTx(tx:Tx,ctx:SessionContext,sessionId:string,axis:'performance'|'potential',companyId:string|null){
- const {session,cycle}=await loadCalibration(tx,sessionId);if(!['bu','bg'].includes(session.tier))throw Error('A department review has no curve to fit.');
+ const {session,cycle}=await loadCalibration(tx,sessionId);
+  await requireTierSwitchTx(tx,ctx,session.cycleId,session.tier,'fit');if(!['bu','bg'].includes(session.tier))throw Error('A department review has no curve to fit.');
  if(session.lockedAt||!['open','calibration'].includes(cycle.native.status)||(axis==='performance'?session.performanceLockedAt:session.potentialLockedAt))throw Error('This calibration is locked.');
  const enabled=needsAxes(cycle.policy,axis);if(!enabled.pm&&!enabled.pot)throw Error('This assessment axis is disabled.');calibrationWindows(cycle.policy,session.tier as Tier,axis);
  const entries=await tx.select().from(onehrCalibrationEntry).where(eq(onehrCalibrationEntry.sessionId,sessionId)).orderBy(asc(onehrCalibrationEntry.reviewId));
@@ -1205,7 +1227,7 @@ export async function reviewOnehrPlanTx(tx:Tx,ctx:SessionContext,planId:string,e
   uuid.parse(planId);note.parse(comment);note.parse(conversation);assertOverallRemark(comment);if(heldOn)z.iso.date().parse(heldOn);
 
     const [plan]=await tx.select().from(onehrPlan).where(eq(onehrPlan.id,planId)).for('update');if(!plan)throw Error('Plan not found.');revision(plan.revision,expected);
-    const r=await loadReview(tx,activeReviewId??plan.reviewId);if(!r.cycle.policy.modules.idp)throw Error('Development plans are disabled.');const activeYear=Number(r.cycle.native.periodEnd.slice(0,4))+(r.cycle.policy.kind==='year_end'?1:0);if(r.row.employmentId!==plan.employmentId||activeYear!==plan.planYear)throw Error('This assessment does not own the plan year.');if(await isSelf(tx,plan.employmentId)||!await isEffectiveReviewer(tx,activeReviewId??plan.reviewId)&&!await isModerator(tx,activeReviewId??plan.reviewId))throw Error('Only the assigned manager may review this plan.');await requireParticipant(tx,r.row.reviewId);if(!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment period is read-only.');await assertReviewWindow(tx,r,'idp_review',false);
+    const r=await loadReview(tx,activeReviewId??plan.reviewId);await requireLeaderSwitchTx(tx,ctx,r.row.cycleId,'lm.plan');if(!r.cycle.policy.modules.idp)throw Error('Development plans are disabled.');const activeYear=Number(r.cycle.native.periodEnd.slice(0,4))+(r.cycle.policy.kind==='year_end'?1:0);if(r.row.employmentId!==plan.employmentId||activeYear!==plan.planYear)throw Error('This assessment does not own the plan year.');if(await isSelf(tx,plan.employmentId)||!await isEffectiveReviewer(tx,activeReviewId??plan.reviewId)&&!await isModerator(tx,activeReviewId??plan.reviewId))throw Error('Only the assigned manager may review this plan.');await requireParticipant(tx,r.row.reviewId);if(!['open','calibration'].includes(r.cycle.native.status))throw Error('This assessment period is read-only.');await assertReviewWindow(tx,r,'idp_review',false);
     if(comment!==plan.managerComment&&!await canWritePlanRemark(tx,r.row.reviewId))throw Error('Only the eligible line manager writes the overall plan feedback.');
     if(plan.status!=='shared'&&plan.status!=='closed')throw Error('The employee must share the plan first.');if(plan.status==='closed'&&comment!==plan.managerComment)throw Error('An agreed plan remark cannot change. Record a new conversation or update goal progress instead.');
     await tx.update(onehrPlan).set({managerComment:comment,conversation,conversationHeldOn:heldOn===undefined?plan.conversationHeldOn:heldOn,acknowledgedAt:conversation!==plan.conversation||heldOn!==undefined&&heldOn!==plan.conversationHeldOn?null:plan.acknowledgedAt,status:close||plan.status==='closed'?'closed':'shared',revision:plan.revision+1}).where(eq(onehrPlan.id,planId));if(close)await stepSubmitted(tx,r,'idp_review',false);await audit(tx,ctx,planId,close?'plan-closed':'plan-reviewed',{reviewId:activeReviewId??plan.reviewId,previous:{comment:plan.managerComment,conversation:plan.conversation,heldOn:plan.conversationHeldOn,status:plan.status},next:{comment,conversation,heldOn:heldOn===undefined?plan.conversationHeldOn:heldOn,status:close||plan.status==='closed'?'closed':'shared'}});
@@ -1405,6 +1427,7 @@ export async function getOnehrReviewTx(tx:Tx,ctx:SessionContext,reviewId:string)
     // D-P1-22: PM stays with the stored reviewer and the approvers; the one-level-up reviewer sees competencies and plans.
     const pmHidden=(moderator||reviewer)&&!admin,tmHidden=moderator&&!reviewer&&!admin;
     const name={name:r.native.name};const moderators=await moderatorChoices(tx,reviewId);
+    r.kpis=withoutBarred(r.kpis,await reviewChairBarred(tx,reviewId));
     const [stored]=self||admin?[]:await frozenResultsTx(tx,[reviewId],true);
     const [card]=self||admin?await tx.execute<{value:ResultCard|null}>(sql`select app.onehr_result_card(${reviewId}::uuid) as value`):[];
     const record=self||admin?card?.value:stored?{...stored,frozen:true}:null;
@@ -1617,7 +1640,10 @@ export async function reassignOnehrReviewer(ctx:SessionContext,reviewId:string,e
   await requireKernelReviewWriter(tx,r.row.companyId,'Only an HR administrator can reassign the reviewer.');
   const moved=await tx.update(performanceReview).set({reviewerEmploymentId}).where(eq(performanceReview.id,reviewId)).returning({id:performanceReview.id});
   if(!moved.length)throw Error('Only an HR administrator can reassign the reviewer.');
-  await touchReview(tx,reviewId,{kpis:r.kpis.map(k=>({...k,moderatorEmploymentId:k.moderatorEmploymentId===r.native.reviewerEmploymentId?reviewerEmploymentId:k.moderatorEmploymentId,approvalChain:k.approvalChain?.map(step=>step.employmentId===r.native.reviewerEmploymentId?{...step,employmentId:reviewerEmploymentId}:step)}))});await audit(tx,ctx,reviewId,'reviewer-reassigned',{reviewerEmploymentId});
+  const seat=await chairState(tx),old=r.native.reviewerEmploymentId;
+  // With no reviewer before, the new one takes the lines that name nobody.
+  const kpis=old?followModerators(seat,r.row.employmentId,old,reviewerEmploymentId,r.kpis):withoutBarred(r.kpis.map(k=>({...k,moderatorEmploymentId:k.moderatorEmploymentId??reviewerEmploymentId})),chairBarred(seat,r.row.employmentId,reviewerEmploymentId));
+  await touchReview(tx,reviewId,{kpis});await audit(tx,ctx,reviewId,'reviewer-reassigned',{reviewerEmploymentId});
  });
 }
 
@@ -1645,8 +1671,8 @@ export async function followLineManagerReviewsTx(tx:Tx,ctx:SessionContext,change
   if(dryRun)continue;
   const moved=await tx.update(performanceReview).set({reviewerEmploymentId:change.to}).where(eq(performanceReview.id,reviewId)).returning({id:performanceReview.id});
   if(!moved.length)throw Error('Only an HR administrator can reassign the reviewer.');
-  // A moderator that was never set stays unset: only a step naming the old manager changes hands.
-  await touchReview(tx,reviewId,{kpis:old?r.kpis.map(k=>({...k,moderatorEmploymentId:k.moderatorEmploymentId===old?change.to:k.moderatorEmploymentId,approvalChain:k.approvalChain?.map(step=>step.employmentId===old?{...step,employmentId:change.to}:step)})):r.kpis});
+  // A moderator that was never set stays unset, except on a move away from an Executive Chairman who does not moderate.
+  await touchReview(tx,reviewId,{kpis:followModerators(await chairState(tx),r.row.employmentId,old,change.to,r.kpis)});
   await audit(tx,ctx,reviewId,'reviewer-reassigned',{reviewerEmploymentId:change.to});
  }
  return out;
@@ -1743,6 +1769,7 @@ export async function assessmentReviewTaskRecipientsTx(tx:Tx,reviewId:string,tas
  if(!participant?.ok)return [];
  const [frozen]=task==='plan'?[]:await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,reviewId));
  if(frozen||task!=='plan'&&r.native.closedAt)return [];
+ r.kpis=withoutBarred(r.kpis,await reviewChairBarred(tx,reviewId));
  const allowed=await moderatorChoices(tx,reviewId),assigned=new Set(r.kpis.filter(k=>!k.hrOwned).flatMap(kpiApprovers));
  // D-P1-22: competencies and the plan go to the effective reviewer; an approver whose unit is out cannot act.
  const [effective]=await tx.execute<{id:string|null}>(sql`select app.onehr_effective_reviewer_employment(${reviewId}::uuid) as id`);
@@ -1790,13 +1817,14 @@ export async function performanceNavigationOffer(ctx:SessionContext):Promise<Wor
 /** `statusFor` null: only which parts exist (the menu's question), so no plan and no draft is read. */
 async function reviewWorkspaceItemsTx(tx:Tx,statusFor:SessionContext|null) {
   const items:PerformanceWorkspaceItem[]=[];
-  const reviews=await tx.select({row:onehrReview,cycle:reviewCycle,policy:onehrCycle.policy,header:sql<{name:string;ownEmploymentIds:string[]}>`app.onehr_review_header(${onehrReview.reviewId})`,self:sql<boolean>`exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id))`,manager:sql<boolean>`app.onehr_effective_reviewer(${onehrReview.reviewId})`})
+  const reviews=await tx.select({row:onehrReview,cycle:reviewCycle,policy:onehrCycle.policy,header:sql<{name:string;reviewerEmploymentId:string|null;ownEmploymentIds:string[]}>`app.onehr_review_header(${onehrReview.reviewId})`,self:sql<boolean>`exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id))`,manager:sql<boolean>`app.onehr_effective_reviewer(${onehrReview.reviewId})`})
    .from(onehrReview).innerJoin(reviewCycle,eq(reviewCycle.id,onehrReview.cycleId)).innerJoin(onehrCycle,eq(onehrCycle.cycleId,onehrReview.cycleId))
    .where(sql`${reviewCycle.status}<>'closed' and app.assessment_review_participates(${onehrReview.reviewId}) and (app.onehr_effective_reviewer(${onehrReview.reviewId}) or app.onehr_moderator(${onehrReview.reviewId}) or exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id)))`).orderBy(desc(reviewCycle.periodEnd),asc(onehrReview.reviewId));
   const planYear=(policy:z.infer<typeof policySchema>,periodEnd:string)=>policy.modules.idp&&policy.kind==='year_end'?Number(periodEnd.slice(0,4))+1:null;
   const status=statusFor&&await workspaceStatusTx(tx,statusFor,reviews.map(r=>({reviewId:r.row.reviewId,employmentId:r.row.employmentId,self:r.self,planYear:planYear(policySchema.parse(r.policy),r.cycle.periodEnd)})));
+  const seat=await chairState(tx);
   for(const {row,cycle,policy:raw,header,self,manager} of reviews){
-   const policy=policySchema.parse(raw),competencies=competencySchema.array().parse(row.competencies),kpis=kpiSchema.array().parse(row.kpis),closed=cycle.status==='closed';
+   const policy=policySchema.parse(raw),competencies=competencySchema.array().parse(row.competencies),kpis=withoutBarred(kpiSchema.array().parse(row.kpis),chairBarred(seat,row.employmentId,header.reviewerEmploymentId)),closed=cycle.status==='closed';
    const base={id:row.reviewId,kind:'review' as const,cycleId:cycle.id,cycle:cycle.name,periodEnd:cycle.periodEnd,view:self?'mine' as const:'team' as const,title:header.name,locked:false};
    const parts=reviewWorkspaceParts(policy,{kpis,competenciesAssigned:competencies.length>0,competencyStatus:row.competencyStatus,resultsSubmitted:!!row.resultsSubmittedAt,managerPerformance:row.managerPerformance,planStatus:status?.plan(row.employmentId,planYear(policy,cycle.periodEnd))??null},{self,manager,employmentIds:header.ownEmploymentIds});
    const count=(part:{module:string;stage:string})=>!status||!self?undefined:part.stage==='competency'?competencyCount(competencies,status.draft(row.reviewId,'competency_self')):part.module==='pm'&&part.stage!=='setting'?kpiCount(kpis,!!row.resultsSubmittedAt,status.draft(row.reviewId,'results')):undefined;
@@ -1931,6 +1959,7 @@ export async function assignAssessmentKpiModerator(ctx:SessionContext,reviewId:s
  return withPerformanceTenant(ctx,async tx=>{
   const r=await loadReview(tx,reviewId,true);await requireAdmin(tx,r.row.cycleId);revision(r.row.revision,expected);
   if(!['open','calibration'].includes(r.cycle.native.status)||r.native.closedAt)throw Error('This cycle is read-only.');
+  if(chairLeavesUnmoderated(await chairState(tx),r.row.employmentId,r.native.reviewerEmploymentId))throw Error(PM_CHAIR_UNMOD_WHY);
   await writeKpiApprovalChainTx(tx,ctx,r,r.kpis,kpiId,[moderatorEmploymentId],moderatorEmploymentId===r.native.reviewerEmploymentId?'line':'matrix',true);
  });
 }
@@ -2003,6 +2032,7 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
   const departments=await tx.select({id:department.id,name:department.name,companyId:department.companyId}).from(department).where(isNull(department.archivedAt));
   const employees=await tx.select({id:onehrEmployment.id,personId:onehrEmployment.personId,code:onehrEmployment.employeeCode,companyId:onehrEmployment.companyId,terminatedOn:onehrEmployment.terminatedOn}).from(onehrEmployment).orderBy(asc(onehrEmployment.id));
   const reviews=await tx.select({row:onehrReview,reviewerEmploymentId:performanceReview.reviewerEmploymentId,closedAt:performanceReview.closedAt}).from(onehrReview).innerJoin(performanceReview,eq(performanceReview.id,onehrReview.reviewId)).where(and(eq(onehrReview.cycleId,cycleId),sql`app.assessment_review_participates(${onehrReview.reviewId})`));
+  const seat=await chairState(tx);
   const library=kind==='library'?await tx.select().from(performanceKpiLibrary).orderBy(asc(performanceKpiLibrary.id)):[];
   const errors:string[]=[],seen=new Set<string>();
   const targets=new Map<string,{row:typeof onehrReview.$inferSelect;kpis:KPI[]}>();
@@ -2038,10 +2068,11 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
      const matrix=importValue(record,'Matrix manager ID','Matrix manager employee id','matrix manager');
      const candidate=matrix?resolveEmployee(matrix,e=>!e.terminatedOn||e.terminatedOn>todayInKualaLumpur()):employees.find(e=>e.id===review.reviewerEmploymentId);
      if(matrix&&candidate&&(candidate.personId===employee.personId||candidate.terminatedOn&&candidate.terminatedOn<=todayInKualaLumpur()))throw Error('A matrix manager must be an active person other than the subject.');
-     const moderatorEmploymentId=candidate&&candidate.personId!==employee.personId&&(!candidate.terminatedOn||candidate.terminatedOn>todayInKualaLumpur())?candidate.id:null;
+     const barred=chairBarred(seat,review.row.employmentId,review.reviewerEmploymentId);
+     const moderatorEmploymentId=candidate&&!barred.includes(candidate.id)&&candidate.personId!==employee.personId&&(!candidate.terminatedOn||candidate.terminatedOn>todayInKualaLumpur())?candidate.id:null;
      const next=kpiSchema.parse({...previous,id:previous?.id??randomUUID(),title:definition.title,category:definition.category,description:definition.description,weightBp:definition.weightBp,unit:definition.unit,scoring:definition.scoring,moderatorEmploymentId,moderatorSource:matrix?'matrix':'line',approvalChain:moderatorEmploymentId?[{employmentId:moderatorEmploymentId,actual:null,remark:'',at:null}]:[],setting:'approved',settingApprovals:[],settingRemark:'Agreed offline; imported by HR.',actual:previous?.actual??null,note:previous?.note??'',approvedActual:null,moderationRemark:'',locked:false});
      current.kpis=previous?current.kpis.map(k=>k.id===previous.id?next:k):[...current.kpis,next];targets.set(review.row.reviewId,current);
-     preview.push({row:index+2,subject:employee.code??employee.id,title,action:previous?'update':'create',note:moderatorEmploymentId?'':'No moderator resolved. HR must assign one.'});
+     preview.push({row:index+2,subject:employee.code??employee.id,title,action:previous?'update':'create',note:moderatorEmploymentId?'':barred.length?PM_CHAIR_UNMOD_WHY:'No moderator resolved. HR must assign one.'});
     }else{
      const groupValue=importValue(record,'Business Group','bg');
      const group=groupValue&&groupValue!=='*'?resolveName(companies,groupValue,'Business Group'):null;

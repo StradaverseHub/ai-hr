@@ -14,6 +14,7 @@ import { company, department } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadSeatAuthority } from './access-store';
+import { lineProblemsTx } from './person-line-service';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 
@@ -33,6 +34,10 @@ export type LeaderRoster = {
   canWriteHod: boolean;
   canWriteLine: boolean;
   canWriteGroupChief: boolean;
+  /** Reports whose line manager left and who have no new one yet; empty without the line manager item. */
+  needsLineManager: string[];
+  /** Listed people with no administrative line today; empty without the line manager item. */
+  noLineManager: string[];
 };
 
 export async function getLeaderRoster(ctx: SessionContext): Promise<LeaderRoster> {
@@ -70,10 +75,16 @@ export async function getLeaderRoster(ctx: SessionContext): Promise<LeaderRoster
     for (const a of assignments) if (!currentOf.has(a.employmentId)) currentOf.set(a.employmentId, { departmentId: a.departmentId, departmentName: a.departmentName ?? null });
     const [caps] = await tx.execute<{ hod: boolean | null; chief: boolean | null }>(sql`select app.onehr_hod_writer() as hod, app.onehr_leader_seat_writer('group_chief'::text,null::uuid) as chief`);
     const authority = await loadSeatAuthority(tx, ctx);
+    const canWriteLine = authority.isSuper || authority.items.has('people.lm');
+    const orphans = canWriteLine ? await tx.execute<{ id: string }>(sql`select employment_id as id from app.onehr_needs_line_manager()`) : [];
+    const listed = new Set(people.map((p) => p.employmentId));
+    const lineProblems = canWriteLine ? await lineProblemsTx(tx, today, people.map((p) => p.employmentId)) : new Map<string, unknown>();
     return {
+      noLineManager: people.map((p) => p.employmentId).filter((id) => lineProblems.has(id)),
+      needsLineManager: [...orphans].map((o) => o.id).filter((id) => listed.has(id)),
       companies,
       people: people.map((p) => ({ ...p, name: p.name ?? null, employeeCode: p.employeeCode ?? null, departmentId: currentOf.get(p.employmentId)?.departmentId ?? null, departmentName: currentOf.get(p.employmentId)?.departmentName ?? null })),
-      canWriteHod: !!caps?.hod, canWriteLine: authority.isSuper || authority.items.has('people.lm'), canWriteGroupChief: !!caps?.chief,
+      canWriteHod: !!caps?.hod, canWriteLine, canWriteGroupChief: !!caps?.chief,
     };
   });
 }

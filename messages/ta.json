@@ -33851,7 +33851,9 @@
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
         "bg": "[[groupRoot.one]] CEOs",
-        "lines": "Managers"
+        "lines": "Managers",
+        "switches": "Switches",
+        "chair": "Executive Chairman"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -33973,7 +33975,116 @@
           "other-reviewer": "{cycle} stays with its own assessor.",
           "assessment-started": "{cycle} stays: the manager assessment has started.",
           "finalised": "{cycle} stays: it is final."
+        },
+        "needs": "புதிய நேரடி மேலாளர் தேவை ({count})",
+        "change": "மாற்று",
+        "needsTitle": "புதிய நேரடி மேலாளர் தேவை"
+      },
+      "switches": {
+        "title": "Leader switches",
+        "note": "What each leader role can do. A switch applies from their next click; administrators are never stopped.",
+        "on": "On",
+        "off": "Off",
+        "turnOff": "Switch off",
+        "turnOn": "Switch on",
+        "confirmOffTitle": "Switch this off?",
+        "confirmOnTitle": "Switch this on?",
+        "confirmOff": "{role}: \"{name}\" will be switched off. It applies from their next click.",
+        "confirmOn": "{role}: \"{name}\" will be switched on. It applies from their next click.",
+        "roles": {
+          "lm": "Line manager",
+          "mx": "Matrix manager",
+          "hod": "HOD",
+          "bu": "[[role.legalEntityCeo]]",
+          "bg": "[[groupRoot.one]] CEO",
+          "gc": "Group Chief"
         }
+      },
+      "list": {
+        "search": "பெயர், பணியாளர் அடையாள எண் அல்லது பிரிவு மூலம் தேடுக",
+        "empty": "எதுவும் விடுபடவில்லை.",
+        "noHod": "HOD இல்லாத பிரிவுகள்",
+        "noBuCeo": "[[role.legalEntityCeo]] இல்லாத பிரிவுகள்",
+        "noBgCeo": "CEO இல்லாத [[groupRoot.one]]",
+        "noLm": "நேரடி மேலாளர் இல்லாதவர்கள்"
+      },
+      "chair": {
+        "seat": "In the seat",
+        "nobody": "Nobody",
+        "vacant": "Vacant",
+        "change": "Change",
+        "changeHolder": "Change who holds the seat",
+        "whoHolds": "Who holds it",
+        "searchPlaceholder": "Search a name, Employee ID or job, then pick",
+        "searchResults": "People found",
+        "searchNone": "No matches",
+        "searchClear": "Clear",
+        "savedLeft": "{who} is saved but has left, so nobody holds the seat now.",
+        "holderTitle": "Change who holds the seat?",
+        "holderReplace": "Make {who} the Executive Chairman? {holder} leaves the seat. One person holds it at a time.",
+        "holderFill": "Make {who} the Executive Chairman? One person holds it at a time.",
+        "emptyTitle": "Empty the seat?",
+        "emptyConfirm": "Take {who} out of the Executive Chairman's seat? Nobody holds it until you pick someone. The switches and the leaders you added stay.",
+        "team": "What they do for their team",
+        "teamAbout": "These switch only for him. The Line manager switches stay as they are for every other line manager, and do not show his.",
+        "rate360": "Rate in the 360",
+        "asLineManager": "As their line manager",
+        "fixed": "Fixed",
+        "ticks": {
+          "moderate": "Moderate their KPI results",
+          "behalf": "Assess on their behalf",
+          "competency": "Review their competency",
+          "plan": "Review and close their Career Plan"
+        },
+        "tickOn": "on: stays his",
+        "tickOff": {
+          "moderate": "off: nobody moderates; he sets their bands in his Talent Box",
+          "behalf": "off: nobody assesses for them",
+          "competency": "off: nobody reviews it; their own submitted self-assessment counts",
+          "plan": "off: nobody reviews it; it is final once they share it"
+        },
+        "ticksTitle": "Save his switches?",
+        "ticksConfirm": "Save what the Executive Chairman does for his team? It switches only for him.",
+        "box": "Their Talent Box",
+        "boxAbout": "Who he places at Year-End. His reports who are a [[groupRoot.one]] CEO or lead a Group Chief group come in by themselves, and each [[role.legalEntityCeo]] once their [[groupRoot.one]] CEO locks their unit. Add anyone else he places here. \"Senior leader\" or \"Group Chief\" sets the pill he finds them under; someone who leads a Group Chief group is a Group Chief already.",
+        "pickFirst": "Pick the Executive Chairman first: this is his box.",
+        "lockedNote": "His Talent Box is locked for {cycle} and his decision is final, so nobody can be added, moved or taken out now.",
+        "leader": "Leader",
+        "why": "Why",
+        "actions": "Actions",
+        "bgCeo": "[[groupRoot.one]] CEO",
+        "addedAs": "Added as {kind}",
+        "kinds": {
+          "gc": "Group Chief",
+          "senior": "Senior leader"
+        },
+        "states": {
+          "left": "Has left",
+          "in": "Taking part",
+          "out": "Not taking part"
+        },
+        "boxEmpty": "Nobody in it yet.",
+        "boxFoot": "[[role.legalEntityCeo]]s come in once their unit is locked.",
+        "add": "Add",
+        "addWho": "Who he places",
+        "boxAs": "In his box as",
+        "addTitle": "Add to his box?",
+        "addConfirm": "Add {who} to the Executive Chairman's Talent Box as {kind}? You can take them out again until he locks it.",
+        "toKind": "To {kind}",
+        "kindTitle": "Change where they sit?",
+        "kindConfirm": "Move {who} in the Executive Chairman's Talent Box to {kind}?",
+        "takeOutTitle": "Take them out of his box?",
+        "takeOutConfirm": "Take {who} out of his Talent Box? A move he made for them is dropped.",
+        "cycle": "This cycle",
+        "sees": "Sees results",
+        "seesWhen": "Once results are released to leaders (step 1)",
+        "lock": "Lock",
+        "lockNote": "One lock, final",
+        "locked": "Locked",
+        "lockOpen": "Open",
+        "save": "Save",
+        "cancel": "Cancel",
+        "remove": "Remove"
       }
     },
     "resultRelease": {
@@ -34336,6 +34447,271 @@
       "notTakingPart": "Not taking part",
       "openList": "Open late passes",
       "none": "No late passes are open."
+    },
+    "peopleSearch": {
+      "label": "இதில் தேடு",
+      "clear": "தேடலை அழி",
+      "submit": "தேடு",
+      "searchPeople": "நபர்களைத் தேடு",
+      "searchList": "பட்டியலில் தேடு",
+      "noMatch": "பொருத்தம் எதுவும் இல்லை.",
+      "field": {
+        "all": "அனைத்துப் புலங்கள்",
+        "name": "பெயர்",
+        "eid": "பணியாளர் ID",
+        "title": "பதவிப் பெயர்",
+        "grade": "பணி நிலை",
+        "email": "மின்னஞ்சல்",
+        "unit": "அலகு",
+        "dept": "துறை"
+      },
+      "placeholder": {
+        "all": "பெயர், ID, பதவி, மின்னஞ்சல், நிலை தேடு",
+        "name": "பெயரால் தேடு",
+        "eid": "பணியாளர் ID-ஆல் தேடு",
+        "title": "பதவிப் பெயரால் தேடு",
+        "grade": "பணி நிலையால் தேடு, எ.கா. 14",
+        "email": "மின்னஞ்சலால் தேடு",
+        "unit": "அலகால் தேடு",
+        "dept": "துறையால் தேடு"
+      },
+      "andUnit": ", அலகு",
+      "andDept": ", துறை"
+    },
+    "adminLists": {
+      "title": {
+        "bu-people": "{subject}",
+        "lm-reports": "{subject} இன் நேரடிக் கீழ்ப்பணியாளர்கள்",
+        "hod-people": "{subject} தலைமை தாங்கும் நபர்கள்",
+        "ready-no-lm": "வரிசை மேலாளர் இல்லை",
+        "home-cell": "{subject}"
+      },
+      "titleNarrowed": "{title} (உங்கள் குழு அல்லது அலகுகளில்)",
+      "sub": {
+        "bu-people": "",
+        "lm-reports": "பதிவில் இவர்களின் வரிசை மேலாளர் {subject}.",
+        "hod-people": "பதிவில் இவர்களின் துறைத் தலைவர் {subject}, எந்த வணிகக் குழுவிலும்.",
+        "ready-no-lm": "பங்கேற்பவர்களில் தற்போது பணியிலுள்ள வரிசை மேலாளர் இல்லாதவர்கள்.",
+        "home-cell": "முடிக்காதவை முதலில்."
+      },
+      "empty": {
+        "bu-people": "{subject} இல் தற்போது யாரும் இல்லை.",
+        "lm-reports": "{subject} இடம் யாரும் அறிக்கையிடவில்லை.",
+        "hod-people": "{subject} யாருக்கும் தலைமை தாங்கவில்லை.",
+        "ready-no-lm": "அனைவருக்கும் வரிசை மேலாளர் உள்ளார்.",
+        "home-cell": "இங்கு யாரும் கணக்கிடப்படவில்லை."
+      },
+      "buCeo": "அலகு CEO: {names}",
+      "vacant": "அலகு CEO: காலி",
+      "note": {
+        "noManager": "பதிவில் வரிசை மேலாளர் இல்லை",
+        "ownManager": "தாமே தமது மேலாளராக அமைக்கப்பட்டுள்ளார்",
+        "managerLeft": "இவரின் வரிசை மேலாளர் விலகிவிட்டார்",
+        "managerMissing": "இவரின் வரிசை மேலாளர் காணப்படவில்லை",
+        "done": "முடிந்தது",
+        "notDone": "முடியவில்லை",
+        "seats": "{total} இல் {done} வந்தது"
+      },
+      "loading": "ஏற்றப்படுகிறது…",
+      "unavailable": "கிடைக்கவில்லை",
+      "notFound": "காணப்படவில்லை",
+      "first": "{total} இல் முதல் {shown} காட்டப்படுகிறது."
+    },
+    "peoplePage": {
+      "title": "நபர்கள்",
+      "intro": "உங்கள் நிர்வாக வரம்பில் நபர்களைக் கண்டறியுங்கள்.",
+      "role": "OneHR பங்கு",
+      "show": "காட்டு",
+      "who": "நிலைக் குழு",
+      "apply": "பயன்படுத்து",
+      "empty": "இந்த வடிகட்டிகளுக்குப் பொருந்துபவர் யாரும் இல்லை.",
+      "unavailable": "இந்த வடிகட்டி இங்கு இன்னும் கிடைக்கவில்லை.",
+      "page": "பக்கம் {page}/{pages} · {total} நபர்கள்",
+      "previous": "முந்தையது",
+      "next": "அடுத்தது",
+      "noLineManager": "வரிசை மேலாளர் இல்லை",
+      "roles": {
+        "all": "அனைவரும்",
+        "leads": "தலைமை தாங்குபவர் யாரும்",
+        "lm": "வரிசை மேலாளர்கள்",
+        "hod": "துறைத் தலைவர்கள்",
+        "buceo": "அலகு CEOக்கள்",
+        "cg": "அளவீட்டாளர்கள்",
+        "bgceo": "வணிகக் குழு CEOக்கள்",
+        "gc": "குழுமத் தலைவர்கள்",
+        "none": "இன்னும் பங்கு இல்லை"
+      },
+      "shows": {
+        "active": "பணியில்",
+        "unconfirmed": "உறுதிப்பாட்டுத் தேதி இல்லை",
+        "left": "விலகியவர்",
+        "noemail": "மின்னஞ்சல் இல்லை",
+        "inreview": "சுழற்சியில் பங்கேற்பவர்",
+        "notinreview": "சுழற்சியில் இல்லாதவர்",
+        "all": "அனைவரும்"
+      },
+      "whos": {
+        "all": "அனைத்து நிலைகள்",
+        "normal": "H நிலை அல்ல",
+        "gradeh": "H நிலை"
+      },
+      "columns": {
+        "name": "பெயர்",
+        "eid": "பணியாளர் ID",
+        "title": "பதவிப் பெயர்",
+        "grade": "பணி நிலை",
+        "unit": "அலகு",
+        "dept": "துறை"
+      }
+    },
+    "personPage": {
+      "people": "People",
+      "cycle": "Cycle",
+      "view": "View",
+      "participants": "Participants",
+      "notAvailable": "Not available here yet",
+      "noneYet": "None yet",
+      "left": "Left",
+      "leftOn": "Left {date}",
+      "outOfScope": "Name not shown",
+      "takingPart": "Taking part in {cycle}",
+      "notTakingPart": "Not taking part in {cycle}",
+      "grade": "JG {grade}",
+      "calibratorUnknown": "Calibrator role: not available here yet",
+      "pastCycle": "Viewing {cycle}, a past cycle: read only.",
+      "role": {
+        "employee": "Employee",
+        "lm": "LM of {n}",
+        "hod": "HOD of {n}",
+        "buCeo": "BU CEO · {name}",
+        "calibrator": "CG · {name}",
+        "bgCeo": "BG CEO · {name}",
+        "groupChief": "Group Chief · {name}",
+        "matrix": "Matrix manager · {n, plural, one {# KPI} other {# KPIs}}"
+      },
+      "parts": {
+        "performance": "Performance",
+        "competency": "Competency",
+        "feedback": "360 Feedback",
+        "plan": "Career Plan",
+        "gradeh": "Grade H Appraisal"
+      },
+      "part": {
+        "off": "Not part of this cycle",
+        "noKpis": "No KPIs this cycle",
+        "kpis": "{n, plural, one {# KPI} other {# KPIs}} · {weight}%",
+        "moderated": "{n} of {total} moderated",
+        "held": "Shown once your result is released",
+        "competencies": "{n, plural, one {# competency} other {# competencies}}",
+        "panel": "Panel of {n}, target {target}",
+        "panelNoTarget": "Panel of {n}",
+        "submitted": "{n} submitted",
+        "roleChosen": "Future role chosen",
+        "noRole": "No future role chosen",
+        "roleHeld": "Future role shown once the plan is shared",
+        "plan": "Development plan {year} · {status} · {n, plural, one {# action} other {# actions}}",
+        "noPlan": "No development plan yet"
+      },
+      "planStatus": {
+        "draft": "Draft",
+        "shared": "Shared",
+        "closed": "Closed"
+      },
+      "competency": {
+        "none": "No competencies assigned",
+        "waiting": "Self-assessment not submitted yet",
+        "submitted": "Self-assessment submitted",
+        "counts": "Self-assessment submitted · nobody reviews it, so it counts",
+        "reviewed": "Reviewed by their manager"
+      },
+      "area": {
+        "cycle": "Cycle",
+        "reporting": "Reporting",
+        "performance": "Performance",
+        "feedback": "360 Feedback",
+        "competency": "Competency",
+        "plan": "Career Plan"
+      },
+      "why": {
+        "removed": "taken out by an admin",
+        "not_confirmed": "not confirmed yet",
+        "confirmed_after_open": "confirmed after the cycle opened",
+        "left": "has left",
+        "unit_out": "their unit isn't in this cycle",
+        "native_rule": "outside this cycle's rules"
+      },
+      "needs": {
+        "title": "Needs attention · {n}",
+        "nothing": "Nothing needed.",
+        "unchecked": "Not checked here yet: {list}.",
+        "notTaking": "Not taking part in {cycle}: {why}",
+        "noLm": "No line manager",
+        "lmLeft": "Their line manager has left",
+        "noHod": "No HOD, so no department review for them",
+        "hodLeft": "Their HOD has left",
+        "noBuCeo": "{unit} has no BU CEO",
+        "noGroup": "No business group on record",
+        "noBgCeo": "{group} has no BG CEO",
+        "noKpis": "No KPIs this cycle",
+        "kpiFileGone": "{kpi} has no supporting file since one was removed",
+        "kpisHeld": "{n, plural, one {# KPI line} other {# KPI lines}} to set on {group}'s {framework}",
+        "noModerator": "{n, plural, one {# KPI} other {# KPIs}} with no moderator",
+        "moderatorLeft": "{n, plural, one {# KPI} other {# KPIs}} whose moderator has left",
+        "weights": "Their KPI weights add up to {weight}%, not 100%",
+        "panelTarget": "The panel has {n} of a target {target}",
+        "panelMinimum": "The panel has {n}, below the {minimum} needed to score",
+        "raterReopened": "{who}'s rating of {rated} is reopened",
+        "partReopened": "Reopened by {who}, not sent again yet"
+      },
+      "unchecked": {
+        "files": "KPI files",
+        "held": "KPI lines waiting on a framework",
+        "reopened": "reopened submissions",
+        "gradeh": "Grade H Appraisal"
+      },
+      "go": {
+        "set": "Set",
+        "change": "Change",
+        "add": "Add",
+        "see": "See",
+        "open": "Open",
+        "leaders": "Leaders",
+        "jobDetails": "Open",
+        "takingPart": "Open"
+      },
+      "log": {
+        "title": "What changed for {name}",
+        "none": "No changes on record.",
+        "system": "System"
+      },
+      "change": {
+        "line": "Line manager changed",
+        "hodSet": "HOD set",
+        "hodEnded": "HOD removed",
+        "seatSet": "Leader seat given",
+        "seatEnded": "Leader seat ended",
+        "takingPart": "Taking part changed",
+        "released": "Result released",
+        "revoked": "Result release taken back",
+        "releasedLeaders": "Result released to their leaders",
+        "revokedLeaders": "Release to their leaders taken back"
+      },
+      "profile": {
+        "title": "Profile",
+        "unit": "Business unit",
+        "group": "Business group",
+        "dept": "Department",
+        "title2": "Job title",
+        "grade": "Job grade",
+        "joined": "Joined",
+        "email": "Work email",
+        "noEmail": "No work email",
+        "lm": "Line manager",
+        "matrix": "Matrix manager",
+        "hod": "HOD",
+        "buCeo": "BU CEO",
+        "bgCeo": "BG CEO"
+      }
     }
   },
   "performanceCore": {

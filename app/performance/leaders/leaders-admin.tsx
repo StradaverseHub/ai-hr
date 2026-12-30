@@ -19,11 +19,15 @@ import {
   addCalibrationGroupMembersAction, appointLeaderSeatAction, applyHodChangeAction, calibrationGroupMembersAction, createCalibrationGroupAction,
   endCalibrationGroupMemberAction, endLeaderSeatAction, previewHodChangeAction, renameCalibrationGroupAction,
 } from './actions';
+import { ChairTab } from './chair-tab';
 import { LineTab } from './line-tab';
-import { departmentRows, hodCards, inCompany, type GroupMemberView, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
+import { SwitchesTab } from './switches-tab';
+import { ListPanel, type ListPanelRow } from '@/components/list-panel';
+import { departmentRows, hodCards, inCompany, leaderGaps, type GroupMemberView, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
-type Tab = 'hod' | 'bu' | 'bg' | 'lines';
-const TABS: Tab[] = ['hod', 'bu', 'bg', 'lines'];
+type Tab = 'hod' | 'bu' | 'bg' | 'chair' | 'lines' | 'switches';
+const TABS: Tab[] = ['hod', 'bu', 'bg', 'chair', 'lines', 'switches'];
+const tabsFor = (data: LeadersData) => TABS.filter((k) => (k !== 'chair' || !!data.chair) && (k !== 'lines' || data.canWriteLine) && (k !== 'switches' || !!data.switches));
 const tdCls = 'px-3 py-2 align-top';
 
 function usePeople(data: LeadersData) {
@@ -37,6 +41,49 @@ function usePeople(data: LeadersData) {
     const label = (id: string, fallback?: string | null) => { const p = byId.get(id); return p ? employeeLabel(p.employeeCode, p.name ?? '') : fallback ?? id; };
     return { byId, options, label };
   }, [data]);
+}
+
+type Listed = { title: string; people?: string[]; rows?: ListPanelRow[] };
+
+/** A count that opens its list. */
+function Count({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return <button type="button" aria-haspopup="dialog" onClick={onClick} className="rounded text-primary underline underline-offset-4 tabular-nums">{children}</button>;
+}
+
+/** One person as a list row: linked to the person page only where this reader may open it. */
+function personRow(data: LeadersData, id: string, fallback?: { name: string | null; code: string | null }): ListPanelRow {
+  const p = data.people.find((x) => x.employmentId === id);
+  const unit = p ? [data.companies.find((c) => c.id === p.companyId)?.name, p.departmentName].filter(Boolean).join(' · ') : null;
+  return {
+    id, name: p?.name ?? fallback?.name ?? p?.employeeCode ?? fallback?.code ?? id, code: p?.employeeCode ?? fallback?.code, unit,
+    href: p && data.openCompanyIds.includes(p.companyId) ? `/personnel/${id}` : null,
+  };
+}
+
+function LeaderList({ data, list, status, onClose }: { data: LeadersData; list: Listed; status?: string; onClose: () => void }) {
+  const t = useTranslations('onehr.leaders');
+  return <ListPanel title={list.title} rows={list.rows ?? (list.people ?? []).map((id) => personRow(data, id))} status={status} onClose={onClose}
+    searchLabel={t('list.search')} emptyText={t('list.empty')} noMatchText={t('search.noMatches')} />;
+}
+
+/** Who is not covered: each button's number is the length of the list it opens. */
+function NotCovered({ data }: { data: LeadersData }) {
+  const t = useTranslations('onehr.leaders');
+  const [list, setList] = useState<Listed | null>(null);
+  const gaps = useMemo(() => leaderGaps(data), [data]);
+  const unitRows = (units: LeadersData['companies']) => units.map((c) => ({ id: c.id, name: c.name, unit: data.companies.find((x) => x.id === c.parentCompanyId)?.name }));
+  const items: (Listed & { count: number })[] = [
+    { title: t('list.noHod'), count: gaps.noHod.length, rows: gaps.noHod.map((g) => ({ id: g.company.id, name: g.company.name, note: t('peopleCount', { count: g.people }) })) },
+    { title: t('list.noBuCeo'), count: gaps.noBuCeo.length, rows: unitRows(gaps.noBuCeo) },
+    { title: t('list.noBgCeo'), count: gaps.noBgCeo.length, rows: unitRows(gaps.noBgCeo) },
+    ...(data.canWriteLine ? [{ title: t('list.noLm'), count: data.noLineManager.length, people: data.noLineManager }] : []),
+  ];
+  return (
+    <div className="flex flex-wrap gap-2">
+      {items.map((i) => <Button key={i.title} type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={() => setList(i)}>{i.title}: <span className="ml-1 tabular-nums">{i.count}</span></Button>)}
+      {list && <LeaderList data={data} list={list} onClose={() => setList(null)} />}
+    </div>
+  );
 }
 
 function PersonPicker({ options, onChange, id }: { options: EmployeeSearchOption[]; onChange: (v: string) => void; id?: string }) {
@@ -57,11 +104,12 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
   return (
     <div className="space-y-4">
       {readOnly && <p className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{t('readOnly')}</p>}
+      <NotCovered data={data} />
       <div role="tablist" aria-label={t('tabs.label')} className="flex overflow-x-auto border-b border-border">
-        {TABS.filter((key) => key !== 'lines' || data.canWriteLine).map((key) => (
+        {tabsFor(data).map((key) => (
           <button key={key} type="button" role="tab" id={`leaders-tab-${key}`} aria-controls={`leaders-panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
             onClick={() => setTab(key)}
-            onKeyDown={(e) => { const shown = TABS.filter((k) => k !== 'lines' || data.canWriteLine); const i = shown.indexOf(key); const next = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
+            onKeyDown={(e) => { const shown = tabsFor(data); const i = shown.indexOf(key); const next = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null; if (next) { e.preventDefault(); setTab(next); document.getElementById(`leaders-tab-${next}`)?.focus(); } }}
             className={`min-h-11 shrink-0 border-b-2 px-4 text-sm ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground'}`}>
             {t(`tabs.${key}`)}
           </button>
@@ -81,15 +129,21 @@ export function LeadersAdmin({ data, initialTab = 'hod' }: { data: LeadersData; 
         {tab === 'hod' && <HodTab data={data} company={company} />}
         {tab === 'bu' && <BuTab data={data} company={company} />}
         {tab === 'bg' && <BgTab data={data} />}
+        {tab === 'chair' && data.chair && <ChairPanel data={data} box={data.chair} />}
+        {tab === 'switches' && data.switches && <SwitchesTab switches={data.switches} />}
         {tab === 'lines' && data.canWriteLine && <LinesPanel data={data} />}
       </section>
     </div>
   );
 }
 
+function ChairPanel({ data, box }: { data: LeadersData; box: NonNullable<LeadersData['chair']> }) {
+  return <ChairTab box={box} options={usePeople(data).options} />;
+}
+
 function LinesPanel({ data }: { data: LeadersData }) {
   const { options, label } = usePeople(data);
-  return <LineTab options={options} label={label} />;
+  return <LineTab options={options} label={label} needs={data.needsLineManager} needRows={data.needsLineManager.map((id) => personRow(data, id))} />;
 }
 
 // ── HODs ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -115,6 +169,7 @@ function ByHod({ data, company, onPreview }: { data: LeadersData; company: strin
   const t = useTranslations('onehr.leaders');
   const cards = hodCards(data, company);
   const [open, setOpen] = useState<string | null>(null);
+  const [list, setList] = useState<Listed | null>(null);
   if (!cards.length) return <p className="text-sm text-muted-foreground">{t('noHods')}</p>;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -122,13 +177,14 @@ function ByHod({ data, company, onPreview }: { data: LeadersData; company: strin
         <Card key={card.hodEmploymentId} className="min-w-0 space-y-3 p-4">
           <div className="min-w-0">
             <h3 className="font-medium [overflow-wrap:anywhere]">{employeeLabel(card.employeeCode, card.name ?? '')}</h3>
-            <p className="text-sm text-muted-foreground">{t('peopleCount', { count: card.people.length })}</p>
+            <p className="text-sm"><Count onClick={() => setList({ title: card.name ?? card.employeeCode ?? '', people: card.people })}>{t('peopleCount', { count: card.people.length })}</Count></p>
           </div>
           {data.canWriteHod && (open === card.hodEmploymentId
             ? <HodManage data={data} people={card.people} hodEmploymentId={card.hodEmploymentId} onPreview={onPreview} onClose={() => setOpen(null)} />
             : <Button type="button" size="sm" variant="outline" onClick={() => setOpen(card.hodEmploymentId)}>{t('manage')}</Button>)}
         </Card>
       ))}
+      {list && <LeaderList data={data} list={list} onClose={() => setList(null)} />}
     </div>
   );
 }
@@ -160,6 +216,7 @@ function ByDepartment({ data, company, onPreview }: { data: LeadersData; company
   const { options } = usePeople(data);
   const rows = departmentRows(data, company);
   const [open, setOpen] = useState<string | null>(null);
+  const [list, setList] = useState<Listed | null>(null);
   const [next, setNext] = useState('');
   if (!rows.length) return <p className="text-sm text-muted-foreground">{t('noPeople')}</p>;
   return (
@@ -175,8 +232,8 @@ function ByDepartment({ data, company, onPreview }: { data: LeadersData; company
                 <tr key={r.key}>
                   <td className={tdCls}>{r.departmentName ?? t('noDepartment')}</td>
                   <td className={tdCls}>{r.companyName}</td>
-                  <td className={`${tdCls} text-right tabular-nums`}>{r.people.length}</td>
-                  <td className={tdCls}>{hodText}</td>
+                  <td className={`${tdCls} text-right`}><Count onClick={() => setList({ title: `${r.departmentName ?? t('noDepartment')} · ${r.companyName}`, people: r.people })}>{r.people.length}</Count></td>
+                  <td className={tdCls}>{hodText === t('mixedHods', { count: hods.length }) ? <Count onClick={() => setList({ title: r.departmentName ?? t('noDepartment'), rows: hods.map(([id, name]) => personRow(data, id, { name, code: null })) })}>{hodText}</Count> : hodText}</td>
                   {data.canWriteHod && <td className={`${tdCls} text-right`}><Button type="button" size="sm" variant="outline" onClick={() => { setNext(''); setOpen(open === r.key ? null : r.key); }}>{hods.length ? t('change') : t('assign')}</Button></td>}
                 </tr>,
                 open === r.key && (
@@ -193,6 +250,7 @@ function ByDepartment({ data, company, onPreview }: { data: LeadersData; company
           </tbody>
         </table>
       </div>
+      {list && <LeaderList data={data} list={list} onClose={() => setList(null)} />}
     </Card>
   );
 }
@@ -330,6 +388,7 @@ function holderText(seat: LeadersSeat | undefined, vacant: string) {
 function BuTab({ data, company }: { data: LeadersData; company: string }) {
   const t = useTranslations('onehr.leaders');
   const [open, setOpen] = useState<string | null>(null);
+  const [list, setList] = useState<Listed | null>(null);
   const units = data.companies.filter((c) => !c.isGroupNode && inCompany(company, c.id, data.companies));
   const writable = units.some((c) => c.canWriteBuCeo);
   if (!units.length) return <p className="text-sm text-muted-foreground">{t('noUnits')}</p>;
@@ -344,7 +403,7 @@ function BuTab({ data, company }: { data: LeadersData; company: string }) {
               return [
                 <tr key={c.id}>
                   <td className={tdCls}>{c.name}</td>
-                  <td className={`${tdCls} text-right tabular-nums`}>{data.people.filter((p) => p.companyId === c.id).length}</td>
+                  <td className={`${tdCls} text-right`}><Count onClick={() => setList({ title: c.name, people: data.people.filter((p) => p.companyId === c.id).map((p) => p.employmentId) })}>{data.people.filter((p) => p.companyId === c.id).length}</Count></td>
                   <td className={tdCls}>{holderText(seat, t('vacant'))}</td>
                   {writable && <td className={`${tdCls} text-right`}>{c.canWriteBuCeo && <Button type="button" size="sm" variant="outline" aria-label={t('changeFor', { name: c.name })} onClick={() => setOpen(open === c.id ? null : c.id)}>{t('change')}</Button>}</td>}
                 </tr>,
@@ -354,6 +413,7 @@ function BuTab({ data, company }: { data: LeadersData; company: string }) {
           </tbody>
         </table>
       </div>
+      {list && <LeaderList data={data} list={list} onClose={() => setList(null)} />}
     </Card>
   );
 }
@@ -398,6 +458,12 @@ function GroupChiefs({ data }: { data: LeadersData }) {
   const [open, setOpen] = useState<{ id: string; kind: 'chief' | 'members' } | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const [list, setList] = useState<(Listed & { status?: string }) | null>(null);
+  const showMembers = (id: string, title: string) => {
+    setList({ title, status: t('loading') });
+    void calibrationGroupMembersAction(id).then((r) => setList((now) => now && ('error' in r ? { title, status: r.error }
+      : { title, rows: r.data.map((m) => personRow(data, m.employmentId, { name: m.name, code: m.employeeCode })) })));
+  };
   const [pending, start] = useTransition();
   const writable = data.canWriteGroupChief || data.canWriteHod;
   const create = () => start(async () => {
@@ -418,7 +484,7 @@ function GroupChiefs({ data }: { data: LeadersData }) {
                 return [
                   <tr key={g.id}>
                     <td className={tdCls}>{g.name}</td>
-                    <td className={`${tdCls} text-right tabular-nums`}>{g.members}</td>
+                    <td className={`${tdCls} text-right`}><Count onClick={() => showMembers(g.id, g.name)}>{g.members}</Count></td>
                     <td className={tdCls}>{seat ? holderText(seat, t('vacant')) : g.chief?.name ?? t('vacant')}</td>
                     {writable && <td className={`${tdCls} text-right`}><div className="flex flex-wrap justify-end gap-2">
                       {data.canWriteGroupChief && <Button type="button" size="sm" variant="outline" aria-label={t('changeFor', { name: g.name })} onClick={() => setOpen(open?.id === g.id && open.kind === 'chief' ? null : { id: g.id, kind: 'chief' })}>{t('change')}</Button>}
@@ -443,6 +509,7 @@ function GroupChiefs({ data }: { data: LeadersData }) {
         </div>
       )}
       <Alert text={error} />
+      {list && <LeaderList data={data} list={list} status={list.status} onClose={() => setList(null)} />}
     </Card>
   );
 }

@@ -8,7 +8,9 @@ import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import { onehrCycle, onehrPlan, onehrResult, onehrReview, reviewCycle } from '../../../db/schema';
+import { ownsAny, reviewChairBarred } from './chair-state';
 import { openedPolicy, useOpenings } from './late-pass-store';
+import { PM_CHAIR_UNMOD_WHY } from './midyear-moderation-model';
 import { assertWindow, competencySchema, kpiSchema, policySchema, type WindowCell } from './model';
 
 const uuid = z.uuid();
@@ -45,7 +47,9 @@ export async function loadReview(tx: Tx, reviewId: string, lock = false) {
   const cycle=await loadCycle(tx,row.cycleId);
   return {row,native:header.value,cycle,kpis:z.array(kpiSchema).parse(row.kpis),competencies:z.array(competencySchema).parse(row.competencies)};
 }
-export async function isModerator(tx:Tx,id:string,kpiId?:string){const [r]=await tx.execute<{ok:boolean}>(sql`select app.onehr_moderator(${id}::uuid,${kpiId??null}::uuid) as ok`);return !!r?.ok;}
+export async function isModerator(tx:Tx,id:string,kpiId?:string){const [r]=await tx.execute<{ok:boolean}>(sql`select app.onehr_moderator(${id}::uuid,${kpiId??null}::uuid) as ok`);return !!r?.ok&&!await chairBarsMe(tx,id);}
+/** The Executive Chairman does not moderate his direct reports, nor does his delegate, while his Moderate switch is off. */
+async function chairBarsMe(tx:Tx,id:string){const barred=await reviewChairBarred(tx,id);return barred.length>0&&ownsAny(tx,barred);}
 type LoadedReview = Awaited<ReturnType<typeof loadReview>>;
 /** Who does the step: the person themselves, or the signed-in reviewer. */
 const holdersOf = (r: LoadedReview, self: boolean) => self ? [r.row.employmentId] : r.native.ownEmploymentIds;
@@ -62,6 +66,7 @@ export async function writable(tx: Tx, r: Awaited<ReturnType<typeof loadReview>>
   const [participation]=await tx.execute<{ok:boolean}>(sql`select app.assessment_review_participates(${r.row.reviewId}::uuid) as ok`);
   if(!participation?.ok)throw Error('This employee is not participating in the cycle.');
   const self=await isSelf(tx,r.row.employmentId), manager=!self&&await isManager(tx,r.row.reviewId);
+  if (actor==='moderator'&&!self&&await chairBarsMe(tx,r.row.reviewId)) throw Error(PM_CHAIR_UNMOD_WHY);
   if (actor==='self'?!self:actor==='manager'?!manager:actor==='reviewer'?self||!await isEffectiveReviewer(tx,r.row.reviewId):actor==='moderator'?self||!await isModerator(tx,r.row.reviewId):!self&&!manager) throw Error('This action is not assigned to you.');
   if (!['open','calibration'].includes(r.cycle.native.status)) throw Error('The cycle is not open.');
   const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,r.row.reviewId));
