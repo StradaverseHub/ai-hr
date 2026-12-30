@@ -58446,7 +58446,7 @@
       "takenOnly": "This leave type has no entitlement; only what {name} has taken is counted."
     },
     "submittedToast": "Leave application submitted on behalf of {name}.",
-    "stepRecorded": "Level approved on behalf. The application moves to the next approver.",
+    "stepRecorded": "Level approved on behalf. The request moves to the next approver.",
     "approvedToast": "Leave approved on behalf of the approver.",
     "rejectedToast": "Leave rejected on behalf of the approver.",
     "cancellationApprovedToast": "Leave cancellation approved on behalf of the approver.",
@@ -58460,15 +58460,15 @@
     "bulkRefusedBody": "These requests were not decided. The reason is under each one.",
     "errors": {
       "notAllowed": "You do not have permission to act on behalf for this employee.",
-      "notFound": "This application was not found.",
+      "notFound": "This request was not found.",
       "invalid": "Check the details and try again.",
-      "self": "You cannot decide your own leave application.",
-      "isApprover": "You are this application's approver. Decide it from Approvals instead.",
-      "notApprover": "The chosen person is not an approver of this application's current level.",
-      "notPending": "This application is no longer waiting for a decision.",
-      "submitter": "You submitted this application on the employee's behalf, so you cannot also decide it on behalf of the approver.",
+      "self": "You cannot decide your own request.",
+      "isApprover": "You are this request's approver. Decide it from Approvals instead.",
+      "notApprover": "The chosen person is not an approver of this request's current level.",
+      "notPending": "This request is no longer waiting for a decision.",
+      "submitter": "You applied for this leave on the employee's behalf, so you cannot also decide on behalf of the approver.",
       "noteRequired": "Add a note saying why you are deciding for the approver.",
-      "stale": "This application has moved on since you opened it. Reload the page before deciding.",
+      "stale": "This request has moved on since you opened it. Reload the page before deciding.",
       "rejectReason": "Give a reason for rejecting."
     }
   },

@@ -15,8 +15,8 @@ for one task drift apart, and the person who helps out sees less than the approv
 1. **One set of tables.** The two leave tables of Approvals and their controls (`app/approvals/leave-tables.tsx`) are drawn by
    both pages. A page hands them its rows, its actions and its hidden fields. Approvals draws what it drew.
 2. **Only what waits for the chosen approver by name** (D1). A level that waits for HR is not listed: HR decides it in Approvals.
-   `app.leave_on_behalf_queue` (10840) stays the one answer to "whom does this wait for"; the rows are read by the readers of
-   Approvals, under the caller's own row security.
+   `leaveStepApproversSql` (core/leave-on-behalf.ts) stays the one answer to "whom does this wait for"; the rows are read by the
+   readers of Approvals, under the caller's own row security.
 3. **The reason for acting is asked once, above the tables** (D2), and goes with every decision of the page. It is the one field
    the approver's own screen does not have. A decision without it is not sent.
 4. **Cancellations of approved leave are included** (D3). `decideLeaveCancellationOnBehalf` passes the same checks as the other
@@ -66,7 +66,9 @@ page. Before an employee is chosen, no leave record is read.
 ## Known limits
 
 - The queue shows the newest 200 of each kind and says how many there are.
-- An approver who works only in a company the reader cannot see is not named in the history (10840 is unchanged).
+- The approver a cancellation was decided for is named only to a reader who may open that person's record. For applications,
+  `app.leave_request_approver_names` (10840) also names an approver who works only in another company; for the levels of a
+  cancellation it does not say for whom they were decided, and it is unchanged.
 - The approval history lists the last decision on a cancellation, not its levels, whoever decides. Application Status names every
   level, with both names.
 - "Submitted on behalf by" names the person to HR on this page, also to HR of one company who cannot open that person's record

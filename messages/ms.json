@@ -58462,11 +58462,11 @@
       "notAllowed": "Anda tiada kebenaran untuk bertindak bagi pihak pekerja ini.",
       "notFound": "Permohonan ini tidak ditemui.",
       "invalid": "Semak butiran dan cuba lagi.",
-      "self": "Anda tidak boleh memutuskan permohonan cuti anda sendiri.",
+      "self": "Anda tidak boleh memutuskan permohonan anda sendiri.",
       "isApprover": "Anda ialah pelulus permohonan ini. Putuskan dari Kelulusan.",
       "notApprover": "Orang yang dipilih bukan pelulus peringkat semasa permohonan ini.",
       "notPending": "Permohonan ini tidak lagi menunggu keputusan.",
-      "submitter": "Anda menghantar permohonan ini bagi pihak pekerja, jadi anda tidak boleh juga memutuskannya bagi pihak pelulus.",
+      "submitter": "Anda memohon cuti ini bagi pihak pekerja, jadi anda tidak boleh juga membuat keputusan bagi pihak pelulus.",
       "noteRequired": "Tambah nota mengapa anda membuat keputusan untuk pelulus.",
       "stale": "Permohonan ini telah berubah sejak anda membukanya. Muat semula halaman sebelum membuat keputusan.",
       "rejectReason": "Berikan sebab penolakan."

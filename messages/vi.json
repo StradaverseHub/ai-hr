@@ -58446,7 +58446,7 @@
       "takenOnly": "Loại phép này không có định mức; chỉ tính số ngày {name} đã nghỉ."
     },
     "submittedToast": "Đã gửi đơn nghỉ phép thay cho {name}.",
-    "stepRecorded": "Đã duyệt thay cấp này. Đơn chuyển sang người duyệt tiếp theo.",
+    "stepRecorded": "Đã duyệt thay cấp này. Yêu cầu chuyển sang người duyệt tiếp theo.",
     "approvedToast": "Đã duyệt nghỉ phép thay người duyệt.",
     "rejectedToast": "Đã từ chối nghỉ phép thay người duyệt.",
     "cancellationApprovedToast": "Đã duyệt hủy nghỉ phép thay người duyệt.",
@@ -58460,15 +58460,15 @@
     "bulkRefusedBody": "Các yêu cầu này chưa được quyết định. Lý do nằm dưới mỗi yêu cầu.",
     "errors": {
       "notAllowed": "Bạn không có quyền làm thay cho nhân viên này.",
-      "notFound": "Không tìm thấy đơn này.",
+      "notFound": "Không tìm thấy yêu cầu này.",
       "invalid": "Hãy kiểm tra thông tin và thử lại.",
-      "self": "Bạn không thể quyết định đơn nghỉ phép của chính mình.",
-      "isApprover": "Bạn là người duyệt đơn này. Hãy quyết định trong mục Phê duyệt.",
-      "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của đơn này.",
-      "notPending": "Đơn này không còn chờ quyết định.",
-      "submitter": "Bạn đã gửi đơn này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
+      "self": "Bạn không thể quyết định yêu cầu của chính mình.",
+      "isApprover": "Bạn là người duyệt yêu cầu này. Hãy quyết định trong mục Phê duyệt.",
+      "notApprover": "Người được chọn không phải là người duyệt cấp hiện tại của yêu cầu này.",
+      "notPending": "Yêu cầu này không còn chờ quyết định.",
+      "submitter": "Bạn đã xin nghỉ phép này thay nhân viên, nên không thể đồng thời quyết định thay người duyệt.",
       "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
-      "stale": "Đơn này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
+      "stale": "Yêu cầu này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
       "rejectReason": "Hãy nêu lý do từ chối."
     }
   },
