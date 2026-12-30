@@ -22,9 +22,10 @@ it('shows error and rate-limit replies without inventing links',async()=>{
  mocks.ask.mockResolvedValueOnce({error:'Permission changed. Refresh.'}).mockResolvedValueOnce({text:'Give it a moment, then ask again.',facts:[],mode:'slowed',unanswered:false});renderGuide();fireEvent.click(screen.getByRole('button',{name:'Ask OneHR'}));fireEvent.click(await screen.findByRole('button',{name:'What is left for me to do?'}));expect(await screen.findByRole('alert')).toHaveTextContent('Permission changed. Refresh.');
  fireEvent.change(screen.getByLabelText('Your question'),{target:{value:'My review'}});fireEvent.click(screen.getByRole('button',{name:'Send'}));await screen.findByText('Give it a moment, then ask again.');expect(screen.queryByRole('link')).toBeNull();
 });
-it('loads filtered anonymous HR counts and empties stale results when filters change',async()=>{
- mocks.report.mockResolvedValue({week:{answered:4,unanswered:1,declined:2,people:3},rows:[{at:new Date().toISOString(),question:'Where is the development example?',company:'Example Company',businessGroup:'Group',department:'Operations'}]});
- render(<NextIntlClientProvider locale="en" messages={messages}><PerformanceGuideReportPanel companies={[{id:'company-id',name:'Example Company'}]}/></NextIntlClientProvider>);
- fireEvent.click(screen.getByText('Performance questions and usage'));fireEvent.change(screen.getByLabelText('Company'),{target:{value:'company-id'}});fireEvent.click(screen.getByRole('button',{name:'Show report'}));await screen.findByText('Where is the development example?');expect(mocks.report).toHaveBeenCalledWith({companyId:'company-id'});
- fireEvent.change(screen.getByLabelText('Department'),{target:{value:'Finance'}});expect(screen.queryByText('Where is the development example?')).toBeNull();
+it('opens the Ask OneHR questions with counts, picks a business group and shows no one who asked',async()=>{
+ mocks.report.mockResolvedValue({week:{answered:4,unanswered:1,declined:2,people:3},places:[{businessGroup:'Example Group',companyId:'company-id',company:'Example Company',department:'Operations',people:5}],rows:[{at:new Date().toISOString(),question:'Where is the development example?',company:'Example Company',businessGroup:'Example Group',department:'Operations'}]});
+ render(<NextIntlClientProvider locale="en" messages={messages}><PerformanceGuideReportPanel/></NextIntlClientProvider>);
+ const panel=screen.getByText('Ask OneHR questions').closest('details')!;panel.open=true;fireEvent(panel,new Event('toggle'));
+ await screen.findByText('Where is the development example?');expect(mocks.report).toHaveBeenLastCalledWith({});expect(screen.getByText('3 people asked')).toBeInTheDocument();
+ fireEvent.change(screen.getByRole('combobox'),{target:{value:'Example Group'}});await screen.findByRole('option',{name:'Example Company (5)'});expect(mocks.report).toHaveBeenLastCalledWith({businessGroup:'Example Group'});
 });

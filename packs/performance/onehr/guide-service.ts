@@ -22,7 +22,7 @@ import {factsLeak,type AskCard} from './midyear-ask-model';
 import {getYearendAskContext} from './yearend-ask-service';
 import {yearendAskFacts,yearendAskLeak,yearendAskSuggestions,yearendAskTurn,type YearendAskContext} from './yearend-ask-model';
 import {performanceGuideContext,performanceGuideMatches,performanceQuestionRefusal,resolvePerformanceGuideSelection,type PerformanceGuideFact} from './guide-model';
-import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+import {audit,isSuperSession} from './role-admin-service';
 
 function itemLink(item:PerformanceWorkspaceItem){return `/performance/workspace?${new URLSearchParams({cycle:item.cycleId,view:item.view,module:item.module,stage:item.stage,[item.kind]:item.id})}`;}
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -89,8 +89,7 @@ async function askPerformanceGuideActivity(ctx:SessionContext,rawQuestion:string
  if(!ctx.userId)throw Error('Sign in to ask about your Performance record.');
  const requestId=await withPerformanceTenant(ctx,async tx=>{const [row]=await tx.execute<{id:string|null}>(sql`select app.assessment_guide_reserve() as id`);return row?.id;});
  if(!requestId)return {text:t('say.slowed'),facts:[],mode:'slowed',unanswered:false};
- // Outcome counters retain no human question text, including unanswered local requests.
- const finish=(status:'answered'|'unanswered'|'declined'|'search')=>withPerformanceTenant(ctx,tx=>tx.execute(sql`select app.assessment_guide_finish(${requestId}::uuid,${status},${null})`));
+ const finish=(status:'answered'|'unanswered'|'declined'|'search')=>withPerformanceTenant(ctx,tx=>tx.execute(sql`select app.assessment_guide_finish(${requestId}::uuid,${status},${status==='unanswered'?question.slice(0,300):null})`));
  // The fixed answers come first, in OneHR's order: raters, scoring, results, a colleague, the screen, then what has one right answer.
  const asked=guideShortcut(guideNormalize(question)),english=asked?en.onehr.ask[asked.key]:askInEnglish(question),dashboard=await home(),turn=yearendAskTurn({msg:english,recent:0,context:dashboard},t);
  if(turn.mode!=='open'){
@@ -134,12 +133,21 @@ async function askPerformanceGuideActivity(ctx:SessionContext,rawQuestion:string
  return {...reply,quickReplies:reply.unanswered?quickReplies:[]};
 }
 export const performanceGuideFilters=z.object({companyId:z.uuid().optional(),businessGroup:z.string().trim().max(300).optional(),department:z.string().trim().max(300).optional()});
-export type PerformanceGuideReport={rows:{at:string;question:string;company:string;businessGroup:string;department:string}[];week:{answered:number;unanswered:number;declined:number;people:number}};
-export async function getPerformanceGuideReport(ctx:SessionContext,raw:unknown={}){
+export type PerformanceGuidePlace={businessGroup:string;companyId:string;company:string;department:string;people:number};
+export type PerformanceGuideReport={rows:{at:string;question:string;company:string;businessGroup:string;department:string}[];places:PerformanceGuidePlace[];week:{answered:number;unanswered:number;declined:number;people:number}};
+/** The questions Ask OneHR could not answer, and this week's counts. Super admin only, here and in the database function;
+ * never who asked. The caller writes the audit row in this transaction. */
+async function guideReportTx(tx:Tx,ctx:SessionContext,raw:unknown){
+ if(!isSuperSession(ctx))throw Error('Super administrator access is required.');
  const f=performanceGuideFilters.parse(raw);
- return withPerformanceTenant(ctx,async tx=>{const [row]=await tx.execute<{value:PerformanceGuideReport}>(sql`select app.assessment_guide_report(${f.companyId??null}::uuid,${f.businessGroup||null},${f.department||null}) as value`);return row.value;});
+ const [row]=await tx.execute<{value:PerformanceGuideReport}>(sql`select app.assessment_guide_report(${f.companyId??null}::uuid,${f.businessGroup||null},${f.department||null}) as value`);
+ const unit=f.companyId?row.value.places.find(p=>p.companyId===f.companyId)?.company??f.companyId:'';
+ return {report:row.value,chosen:[f.businessGroup,unit,f.department].filter(Boolean).join(' / ')||'everyone'};
+}
+export async function getPerformanceGuideReport(ctx:SessionContext,raw:unknown={}):Promise<PerformanceGuideReport>{
+ return withPerformanceTenant(ctx,async tx=>{const {report,chosen}=await guideReportTx(tx,ctx,raw);await audit(tx,ctx,'ask_log_view',`Ask OneHR questions: ${chosen} (${report.rows.length} rows)`);return report;});
 }
 export async function exportPerformanceGuideReport(ctx:SessionContext,raw:unknown={}){
- const report=await getPerformanceGuideReport(ctx,raw);
- return toOpenXmlReport({filename:'performance-unanswered-questions',title:'Unanswered questions',columns:['When (Malaysia time)','Question',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department'],rows:report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])});
+ const report=await withPerformanceTenant(ctx,async tx=>{const {report,chosen}=await guideReportTx(tx,ctx,raw);await audit(tx,ctx,'export',`ask-onehr-questions.xlsx: ${chosen} (${report.rows.length} rows)`);return report;});
+ return toOpenXmlReport({filename:'ask-onehr-questions',title:'Ask OneHR questions',columns:['When (MYT)','Question','Business group','Business unit','Department'],rows:report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])});
 }

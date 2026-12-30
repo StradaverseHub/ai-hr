@@ -6,8 +6,8 @@
  */
 
 /** What the reader must hold. `cycle_admin`: administers this cycle. `kpi_list`: the admin KPI list download ability.
- * `f360`: reads 360 results and answers (`f360.read`). `any_admin`: group admin, or performance administrator of any company. */
-export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360' | 'any_admin';
+ * `f360`: reads 360 results and answers (`f360.read`). `super_admin`: the tenant-wide super admin. */
+export type ReportTick = 'super_admin' | 'cycle_admin' | 'kpi_list' | 'f360';
 /** What must be on in the cycle for the file to hold anything. */
 export type ReportNeed = 'started' | 'pm' | 'tm' | 'calibration' | 'idp';
 export type ReportSection = 'performance' | 'feedback' | 'competency' | 'calibration' | 'career' | 'cycle';
@@ -41,7 +41,7 @@ export const reportRegistry = {
   'rating-records': { section: 'calibration', name: 'Ratings record', holds: 'Self, line manager and final bands per person, as recorded.', tick: 'cycle_admin', needs: [], file: 'performance-rating-records.xlsx', opens: 'file', address: (c) => `/performance/${c}/records/export` },
   'plan-progress': { section: 'career', name: 'Plan progress', holds: "Each person: where their Career Plan is (not started, drafted, shared, closed) and when it last changed.", tick: 'cycle_admin', needs: ['started', 'idp'], file: 'career-progress.xlsx', opens: 'file', address: progress('career') },
   'built-by-agent': { section: 'cycle', name: 'Built by the agent', holds: "A report you asked the assistant for, built again from today's data when you open it.", tick: 'cycle_admin', needs: [], file: 'performance-report.xlsx', opens: 'page', address: (c) => `/performance/${c}/reports` },
-  'guide-questions': { section: 'cycle', name: 'Ask OneHR questions', holds: "What people asked that the guide couldn't answer, over the last 90 days. Never a name.", tick: 'any_admin', needs: [], file: 'performance-unanswered-questions.xlsx', opens: 'page', address: () => '/performance' },
+  'guide-questions': { section: 'cycle', name: 'Ask OneHR questions', holds: "What people asked that the guide couldn't answer, over the last 90 days. Never a name.", tick: 'super_admin', needs: [], file: 'ask-onehr-questions.xlsx', opens: 'page', address: () => '/performance' },
 } as const satisfies Record<string, ReportRow>;
 
 export type ReportKey = keyof typeof reportRegistry;
