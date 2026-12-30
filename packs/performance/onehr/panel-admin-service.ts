@@ -18,7 +18,7 @@ async function applyOrValidate(tx:Tx,apply:boolean,write:(tx:Tx)=>Promise<void>)
 }
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 // VF-07: employment and assignment through the OneHR projection views (HR: its own rows, unchanged).
-async function population(tx:Tx,cycleId:string){
+export async function population(tx:Tx,cycleId:string){
  const today=todayInKualaLumpur();
  const rows=await tx.select({id:onehrEmployment.id,personId:onehrEmployment.personId,code:onehrEmployment.employeeCode,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),companyId:onehrEmployment.companyId,groupId:sql<string>`coalesce(${company.parentCompanyId},${company.id})`,grade:jobGrade.code,joinedOn:onehrEmployment.hiredOn,
   department:sql<string>`coalesce((select d.name from app.onehr_assignment a join department d on d.id=a.department_id and d.tenant_id=a.tenant_id where a.employment_id=${onehrEmployment.id} and a.superseded_at is null and a.valid_from<=${today}::date and (a.valid_to is null or a.valid_to>${today}::date) order by a.valid_from desc,a.id limit 1),'')`,
@@ -31,7 +31,7 @@ async function population(tx:Tx,cycleId:string){
  }).from(onehrEmployment).leftJoin(person,eq(person.id,onehrEmployment.personId)).innerJoin(company,eq(company.id,onehrEmployment.companyId)).leftJoin(jobGrade,eq(jobGrade.id,onehrEmployment.gradeId)).where(sql`${onehrEmployment.employeeCode} is not null and (${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${today}::date) and (${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`).orderBy(asc(onehrEmployment.employeeCode),asc(onehrEmployment.id));
  return rows.map(r=>({...r,code:r.code!,grade:/^\d+$/.test((r.grade??'').replace(/^JG\s*/i,''))?Number(r.grade!.replace(/^JG\s*/i,'')):null,service:Math.max(0,(Date.parse(today)-Date.parse(r.joinedOn))/(365.25*86400000))})) satisfies PanelPerson[];
 }
-async function state(tx:Tx,cycleId:string){
+export async function state(tx:Tx,cycleId:string){
  const reviews=await tx.select({id:onehrReview.reviewId,employmentId:onehrReview.employmentId,revision:onehrReview.revision,grade:onehrReview.grade,finalized:sql<boolean>`${performanceReview.closedAt} is not null or ${onehrResult.id} is not null`,released:sql<boolean>`case when ${assessmentRelease.reviewId} is not null then ${assessmentRelease.feedbackReleasedAt} is not null else ${onehrResult.feedbackReleasedAt} is not null end`,self:sql<boolean>`app.is_self_person(${onehrEmployment.personId})`})
   .from(onehrReview).innerJoin(performanceReview,eq(performanceReview.id,onehrReview.reviewId)).innerJoin(onehrEmployment,eq(onehrEmployment.id,onehrReview.employmentId)).leftJoin(onehrResult,eq(onehrResult.reviewId,onehrReview.reviewId)).leftJoin(assessmentRelease,eq(assessmentRelease.reviewId,onehrReview.reviewId))
   .where(and(eq(onehrReview.cycleId,cycleId),sql`app.onehr_admin(${onehrReview.companyId}) and app.onehr_admin(${onehrEmployment.companyId})`)).orderBy(asc(onehrReview.reviewId)).for('update',{of:onehrReview});
