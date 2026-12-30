@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import { PageHeader } from '@/components/ui';
+import { Card, PageHeader } from '@/components/ui';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { draftProgress } from '@/packs/performance/onehr/gradeh-appraisal-model';
@@ -41,6 +41,9 @@ export default async function GradehAppraisalPage({ params, searchParams }: {
           </Link>
         ))}
       </nav>
+      {v.staffNote && step === first && (
+        <Card><h2 className="font-semibold">{t('staffNote')}</h2><p className="mt-2 whitespace-pre-line text-sm">{v.staffNote}</p></Card>
+      )}
       {v.text ? <AppraisalForm
         key={`${employmentId}:${step}`}
         employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} step={step}
@@ -49,7 +52,7 @@ export default async function GradehAppraisalPage({ params, searchParams }: {
         closedNote={submitted ? t('readOnly') : v.status}
       /> : <p role="alert" className="text-sm font-medium">{t('textMissing')}</p>}
       {submitted && step === 'results' && (
-        <InPersonAck employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} talkedOn={v.ack?.talkedOn ?? null} deemed={v.deemed} />
+        <InPersonAck employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} selfAck={v.selfAck} talkedOn={v.ack?.talkedOn ?? null} deemed={v.deemed} />
       )}
     </div>
   );

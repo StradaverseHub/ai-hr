@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import {
-  onehrGradehAckInPerson as AK, onehrGradehHeld as H, onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
+  onehrGradehAckInPerson as AK, onehrGradehAckSelf as AS, onehrGradehHeld as H, onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
   onehrGradehRating as RT, onehrGradehRecord as R, onehrGradehSetting as S,
 } from '../../../db/onehr-gradeh-schema';
 import { onehrCycle, reviewCycle } from '../../../db/schema';
@@ -65,6 +65,11 @@ async function ackOf(tx: Tx, cycleId: string, employmentId: string) {
   const [row] = await tx.select({ talkedOn: AK.talkedOn, recordedAt: AK.recordedAt }).from(AK)
     .where(and(eq(AK.cycleId, cycleId), eq(AK.employmentId, employmentId)));
   return row ?? null;
+}
+// Their own acknowledgement, on their page.
+async function selfAckOf(tx: Tx, cycleId: string, employmentId: string) {
+  const [row] = await tx.select({ at: AS.acknowledgedAt }).from(AS).where(and(eq(AS.cycleId, cycleId), eq(AS.employmentId, employmentId)));
+  return row ? new Date(row.at).toISOString() : null;
 }
 
 // Past the deadline the appraisal counts as acknowledged. Stamps are UTC.
@@ -128,6 +133,13 @@ export async function gradehTeam(ctx: SessionContext) {
   });
 }
 
+// The person's own note, once they have sent it. A draft stays theirs.
+async function noteOf(tx: Tx, cycleId: string, d: Draft) {
+  if (!d.record.staffSubmittedAt) return null;
+  const [row] = await tx.select({ note: R.staffNote }).from(R).where(and(eq(R.cycleId, cycleId), eq(R.employmentId, d.employmentId)));
+  return row?.note ?? null;
+}
+
 export async function gradehDraft(ctx: SessionContext, employmentId: string, locale?: string) {
   const id = z.string().uuid().parse(employmentId);
   return withPerformanceTenant(ctx, async (tx) => {
@@ -138,7 +150,7 @@ export async function gradehDraft(ctx: SessionContext, employmentId: string, loc
     return {
       cycleId: cycle.cycleId, person, draft: d, ready: ready(d), status: draftStatus(d, ready(d)),
       scores: draftScores(d, settings), blockers: draftBlockers(d, settings),
-      ack: await ackOf(tx, cycle.cycleId, id), deemed: isDeemed(d, settings.deemed),
+      ack: await ackOf(tx, cycle.cycleId, id), selfAck: await selfAckOf(tx, cycle.cycleId, id), staffNote: await noteOf(tx, cycle.cycleId, d), deemed: isDeemed(d, settings.deemed),
       text: await gradehFormText(tx, locale),
     };
   });
@@ -284,7 +296,7 @@ export async function ackGradehInPerson(ctx: SessionContext, input: z.input<type
     const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
     if (!d) throw new Error(NOT_FOUND);
     if (!d.record.lmSubmittedAt) throw new Error('Submit the appraisal first.');
-    if (await ackOf(tx, cycle.cycleId, p.employmentId)) throw new Error(ACK_DONE);
+    if (await ackOf(tx, cycle.cycleId, p.employmentId) || await selfAckOf(tx, cycle.cycleId, p.employmentId)) throw new Error(ACK_DONE);
     if (isDeemed(d, settings.deemed)) throw new Error('The deadline passed, so this is deemed acknowledged.');
     const myt = (back: number) => new Date(Date.now() + 8 * 3600_000 - back * 86400_000).toISOString().slice(0, 10);
     if (p.talkedOn > myt(0) || p.talkedOn < myt(366)) throw new Error(ACK_DATE);

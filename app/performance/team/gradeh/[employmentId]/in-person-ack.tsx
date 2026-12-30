@@ -2,17 +2,21 @@
 /** For someone who cannot sign in: their line manager records the date they talked the appraisal through. */
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Button, Card, inputCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { ackGradehAction } from '../actions';
 
-export function InPersonAck({ employmentId, cycleId, name, talkedOn, deemed }: {
-  employmentId: string; cycleId: string; name: string; talkedOn: string | null; deemed: boolean;
+export function InPersonAck({ employmentId, cycleId, name, selfAck, talkedOn, deemed }: {
+  employmentId: string; cycleId: string; name: string; selfAck: string | null; talkedOn: string | null; deemed: boolean;
 }) {
-  const t = useTranslations('gradehAppraisal'), router = useRouter();
+  const t = useTranslations('gradehAppraisal'), router = useRouter(), format = useFormatter();
   const [date, setDate] = useState(''), [asking, setAsking] = useState(false), [error, setError] = useState('');
   const [pending, start] = useTransition();
+  if (selfAck) {
+    const date = format.dateTime(new Date(selfAck), { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' });
+    return <Card><p className="text-sm font-medium">{t('ackSelf', { name, date })}</p></Card>;
+  }
   if (talkedOn) return <Card><p className="text-sm font-medium">{t('ackPerson', { date: talkedOn })}</p></Card>;
   if (deemed) return <Card><p className="text-sm font-medium">{t('ackDeemed')}</p></Card>;
 
