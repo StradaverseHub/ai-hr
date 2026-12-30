@@ -25,3 +25,17 @@ export function serviceBeyondYear(hiredOn:string,asOf:string):boolean {
 export function gradeHOutside(jobGrade:string|null|undefined):boolean {
  return isGradeH((jobGrade??'').trim().replace(/^JG\s*/i,''));
 }
+
+export type ParticipantShow = 'out' | 'changed' | 'gradeh' | 'unit' | 'all';
+/** One rule per filter: the screen's counts and the rows it lists both come from here. */
+const participantFilters:Record<ParticipantShow,(p:{takingPart:boolean;reason:ParticipationReason;override:ParticipationOverride|undefined})=>boolean>={
+ out:p=>!p.takingPart&&p.reason!=='grade_h'&&p.reason!=='unit_out',
+ changed:p=>!!p.override,
+ gradeh:p=>p.reason==='grade_h',
+ unit:p=>p.reason==='unit_out',
+ all:()=>true,
+};
+export function participantList<P extends {takingPart:boolean;reason:ParticipationReason;override:ParticipationOverride|undefined}>(people:P[],show:ParticipantShow){
+ const counts=Object.fromEntries(Object.entries(participantFilters).map(([k,f])=>[k,people.filter(f).length])) as Record<ParticipantShow,number>;
+ return {counts,takingPart:people.filter(p=>p.takingPart).length,rows:people.filter(participantFilters[show])};
+}
