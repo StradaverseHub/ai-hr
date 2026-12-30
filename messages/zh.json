@@ -32185,6 +32185,15 @@
         "cancelled": "已取消",
         "withdrawn": "已撤回"
       }
+    },
+    "onehrReply": {
+      "subject": "Your AI+ OneHR report {ref} is resolved",
+      "heading": "Your report is resolved",
+      "reference": "Reference {ref}",
+      "greeting": "Hi {name},",
+      "resolved": "Group People has resolved your report {ref} ({topic}).",
+      "reply": "Their reply: {reply}",
+      "footer": "Sent by AI+ OneHR's Help. To add something, send a new report from Help."
     }
   },
   "pastReviews": {

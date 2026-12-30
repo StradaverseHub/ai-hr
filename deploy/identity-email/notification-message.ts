@@ -12,10 +12,21 @@ import {leaveCcMessage} from '../../lib/leave-approval-cc';
 import {assessmentReminderMessage,assessmentReminderSystemMessage} from '../../lib/assessment-reminder-message';
 const catalogues={en:en.workflowEmail,ms:ms.workflowEmail,zh:zh.workflowEmail,vi:vi.workflowEmail,ta:ta.workflowEmail,th:th.workflowEmail};
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+/** OneHR's closing email: greeting, the desk's reply and a footer, inside the platform's frame. One pass of placeholders,
+ *  so braces in a name or a reply stay as typed. */
+function onehrReplyMessage(parts:{name:string;ticketNo:string;topic:string;reply:string},mail:WorkflowMail){
+  const copy=catalogues[mail.locale],words=copy.onehrReply,values:Record<string,string>={name:parts.name,ref:parts.ticketNo,topic:parts.topic,reply:parts.reply};
+  const fill=(text:string)=>text.replace(/\{(name|ref|topic|reply)\}/g,(_,key:string)=>values[key]);
+  const lines=[words.greeting,words.resolved,words.reply].map(fill),footer=fill(words.footer),heading=fill(words.heading),reference=fill(words.reference);
+  const paragraph=(line:string)=>`<p>${escape(line).replace(/\n/g,'<br>')}</p>`;
+  return{subject:fill(words.subject),text:[heading,reference,...lines].join('\n\n')+`\n\n${copy.openApp}: ${mail.link}\n\n${footer}\n`,
+    html:`<!doctype html><html lang="${mail.locale}"><body><h2>${escape(heading)}</h2><p>${escape(reference)}</p>${lines.map(paragraph).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p><p><small>${escape(footer)}</small></p></body></html>`};
+}
+
 /** Fixed alerts or validated assessment summaries; the isolated service owns delivery. */
 export function workflowEmailSystemMessage(mail:WorkflowMail,openingInDesign=false) {
   const copy=catalogues[mail.locale],label=copy.categories[mail.category];
-  if(mail.privateMessage){const message=privateWorkflowMessageSchema.parse(mail.privateMessage);return{subject:message.subject,text:message.body+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${message.body.split('\n').map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};}
+  if(mail.privateMessage){const message=privateWorkflowMessageSchema.parse(mail.privateMessage);if(message.onehrReply)return onehrReplyMessage(message.onehrReply,mail);return{subject:message.subject,text:message.body+`\n\n${copy.openApp}: ${mail.link}\n`,html:`<!doctype html><html lang="${mail.locale}"><body>${message.body.split('\n').map(line=>`<p>${escape(line)}</p>`).join('')}<p><a href="${escape(mail.link)}">${escape(copy.openApp)}</a></p></body></html>`};}
   if(mail.attendanceCc){
     const message=attendanceCcMessage.parse(mail.attendanceCc),labels=copy.attendanceCc;
     const date=new Intl.DateTimeFormat(mail.locale,{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(message.occurredAt));
