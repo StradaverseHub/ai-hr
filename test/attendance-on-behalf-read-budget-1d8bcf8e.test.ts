@@ -3,6 +3,7 @@
  *  group administrator, one granted every company one by one, and one of a single company. The number of statements never
  *  follows the number of companies, approvers or requests. Every measurement is printed as `ON_BEHALF_BUDGET {json}`. */
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
@@ -28,6 +29,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 const BUDGET={list:{transactions:2,statements:6},open:{transactions:2,statements:6},review:{transactions:6,statements:24}};
 /** Database time of one opening, summed over its statements (EXPLAIN ANALYZE on the runner). */
 const DB_MS=1000;
+const INDEX='attendance_workflow_request_waiting_idx';
 const WAITING=2000,DECIDED=20_000;
 let b:Base,fixture:ScaleFixture;
 const day=(n:number)=>new Date(Date.parse('2024-01-01')+n*86_400_000).toISOString().slice(0,10);
@@ -69,6 +71,27 @@ async function databaseMs(label:string,statements:readonly Captured[]){
  }
  return Math.round(total);
 }
+
+it('11130: the waiting requests are found by their own index, and the page says the same without it',async()=>{
+ const definition=async()=>(await owner.client<{indexdef:string}[]>`select indexdef from pg_indexes where schemaname='public' and indexname=${INDEX}`)[0]?.indexdef;
+ const installed='CREATE INDEX attendance_workflow_request_waiting_idx ON public.attendance_workflow_request USING btree (tenant_id, company_id) WHERE (current_stage < jsonb_array_length(stages))';
+ expect(await definition()).toBe(installed);
+ const answers=async()=>{const out:Record<string,unknown>={};
+  for(const persona of ['group','multi','single'] as const){const who=fixture.personas[persona] as SessionContext,all=(await attendanceOnBehalfPending(who,{filters:{}}))!;
+   out[persona]={all,open:(await attendanceOnBehalfPending(who,{filters:{type:'irregularity',waiting:20},open:all.page.rows[0].employmentId}))!.opened};}
+  return out;};
+ const answered=await answers();
+ const [{size}]=await owner.client<{size:number}[]>`select reltuples::int as size from pg_class where oid=${`public.${INDEX}`}::regclass`;
+ // An estimate of the last ANALYZE: the decided ones are not in it.
+ expect(size).toBeGreaterThan(WAITING*0.5);expect(size).toBeLessThan(WAITING*1.5);
+ const who=fixture.personas.group as SessionContext,seen=await observeStatements(()=>attendanceOnBehalfPending(who,{filters:{}}));
+ const nodes=(await explainStatements(seen.statements,200)).flatMap(e=>e.hotspots).filter(h=>h.relation==='attendance_workflow_request');
+ expect(nodes.length).toBeGreaterThan(0);expect(nodes.filter(h=>h.node.startsWith('Seq Scan'))).toEqual([]);
+ const statement=readFileSync('db/migrations/11130_attendance_requests_waiting_index.sql','utf8').split('--> statement-breakpoint')[1].trim();
+ await owner.client.unsafe(`drop index public.${INDEX}`);
+ try{expect(await answers()).toEqual(answered);}finally{await owner.client.unsafe(statement);await owner.client`analyze attendance_workflow_request`;}
+ expect(await definition()).toBe(installed);
+},600_000);
 
 it('one opening costs the same few statements for one company and for all of them, and stays inside its time',async()=>{
  const counts:Record<string,number[]>={list:[],open:[],review:[]};

@@ -1,7 +1,7 @@
 # Attendance: Approve On Behalf opens with everything that is waiting
 
 Date: 31 December 2026. Status: built on branch `claude/attendance-approve-on-behalf-1d8bcf8e` for review (board 1d8bcf8e, plan
-approved on the board). No migration. Not installed. This record grants no deployment authority.
+approved on the board). Migration 11130, an index only. Not installed. This record grants no deployment authority.
 
 ## Context
 
@@ -22,13 +22,17 @@ waiting, or for how long, without opening each person in turn.
    compares the two, pair by pair, over every mode, routing version, decision and reassignment, for five kinds of caller.
    A change to the function needs the same change in the reader, and that test fails until it has it.
 
-3. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
+3. **The waiting requests have an index of their own (11130).** Decided requests stay in `attendance_workflow_request` for good, and
+   without it every one of them was read, and asked the read rules, before the page knew that it was decided: 2.7 s for 2,000 waiting
+   among 22,000 on the release runner, 0.7 s with it. The index holds only requests with a level left, so it does not grow with history.
+
+4. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
    (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,
    and the person returns to the same place with the numbers read again. A malformed filter is refused, never dropped.
 
-4. **One remarks box.** Needed to reject, optional to approve; on a rejection it is stored as the reason, as before.
+5. **One remarks box.** Needed to reject, optional to approve; on a rejection it is stored as the reason, as before.
 
-5. **The earlier address still works.** `/attendance/on-behalf/approve/<approver>` opens the new page with that approver open.
+6. **The earlier address still works.** `/attendance/on-behalf/approve/<approver>` opens the new page with that approver open.
 
-6. **The assistant's read is unchanged.** It still lists the people this person may decide for, with the same fields. Only its
+7. **The assistant's read is unchanged.** It still lists the people this person may decide for, with the same fields. Only its
    description changed: it no longer says that the page lists the same people. The waiting requests are not offered to it.

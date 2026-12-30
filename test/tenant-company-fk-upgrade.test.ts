@@ -632,6 +632,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14450,version:'7',when:1795495011050,tag:'11050_work_email_generator',breakpoints:true},
  // 29 Dec 2026 (board 86f2a191, 11060, PROVISIONAL) — the leave approval workflows are one ordered list: code, priority, all_companies and eligibility on leave_approval_template, the tables leave_approval_template_company, leave_approval_workflow_order and leave_workflow_use, restrictive write rules on the template by company, and app.leave_submission_approvers also names the people of a workflow of the order. An account without assignments and rules gets its order; every other account keeps its lookups. Additive.
  {idx:14460,version:'7',when:1795495011060,tag:'11060_leave_workflow_order',breakpoints:true},
+ // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. An index only: no row, policy, grant or function changes.
+ {idx:14530,version:'7',when:1795495011130,tag:'11130_attendance_requests_waiting_index',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
