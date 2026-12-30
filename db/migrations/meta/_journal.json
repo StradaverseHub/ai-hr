@@ -9871,6 +9871,13 @@
       "when": 1795495017100,
       "tag": "17100_onehr_release_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 20600,
+      "version": "7",
+      "when": 1795495017200,
+      "tag": "17200_onehr_notice_bar",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
+import { withTenant } from '@/db/client';
 import { requireAdmin } from '@/lib/authz';
+import { loadAccess } from '@/packs/performance/onehr/access-store';
 import { listNotices, NOTICE_STATUSES, type NoticeStatus } from '@/core/notice';
 import {
   Card,
@@ -41,6 +43,7 @@ export default async function NoticeBoardPage({
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('notices');
+  const isSuper = await withTenant(s, async (tx) => (await loadAccess(tx, s)).isSuper);
   const { error, q, status, sort } = await searchParams;
 
   const all = await listNotices(s, { includeArchived: true });
@@ -82,9 +85,12 @@ export default async function NoticeBoardPage({
         title={t('pageTitle')}
         description={t('pageDescription')}
         actions={
-          <Link href="/admin/notice-board/new" className={btnPrimary}>
-            {t('add')}
-          </Link>
+          <>
+            {isSuper ? <Link href="/admin/notice-board/bar">Banner and notices</Link> : null}
+            <Link href="/admin/notice-board/new" className={btnPrimary}>
+              {t('add')}
+            </Link>
+          </>
         }
       />
       <ErrorBanner message={error} />
