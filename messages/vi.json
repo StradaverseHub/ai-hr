@@ -32738,7 +32738,7 @@
       "confirmAddTitle": "Thêm vào chu kỳ này?",
       "confirmAdd": "Thêm {who} vào {cycle}? Phần theo dõi KPI và năng lực của chính họ trở thành một phần của chu kỳ này. Hãy tạo mục tiêu KPI, năng lực và hội đồng 360 như thường lệ.",
       "confirmRemoveTitle": "Loại khỏi chu kỳ này?",
-      "confirmRemove": "Loại {who} khỏi {cycle}? Các phần đánh giá của chính họ (theo dõi KPI, năng lực) không còn bắt buộc và họ không còn trong danh sách hiệu chỉnh. Họ vẫn có thể đánh giá đồng nghiệp trong 360. Mọi nội dung đã nhập vẫn được giữ.",
+      "confirmRemove": "Loại {who} khỏi {cycle}? Các phần đánh giá của chính họ (theo dõi KPI, năng lực) không còn bắt buộc và họ không còn trong danh sách hiệu chỉnh. Họ vẫn có thể đánh giá đồng nghiệp trong 360. Mọi nội dung đã nhập vẫn được giữ. 360 mà họ là người được đánh giá sẽ được lưu trữ, nên người đánh giá không còn thấy họ. Đưa họ trở lại sẽ khôi phục 360 của họ.",
       "confirmClearTitle": "Quay lại quy tắc xác nhận?",
       "confirmClear": "Xóa thiết lập của quản trị viên cho {who}? Họ chỉ tham gia lại nếu đã được xác nhận trước khi {cycle} mở.",
       "below_min_grade": "Không tham gia — dưới cấp bậc tối thiểu của chu kỳ này",

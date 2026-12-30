@@ -32738,7 +32738,7 @@
       "confirmAddTitle": "添加到本周期？",
       "confirmAdd": "将 {who} 添加到 {cycle}？其本人的 KPI 跟进与能力评估将纳入本周期。请照常生成其 KPI 目标、能力项和 360 评审小组。",
       "confirmRemoveTitle": "从本周期移出？",
-      "confirmRemove": "将 {who} 从 {cycle} 移出？其本人的考核部分（KPI 跟进、能力评估）不再要求完成，并从校准名单中移除。其仍可在 360 中评价同事。已填写的内容会保留。",
+      "confirmRemove": "将 {who} 从 {cycle} 移出？其本人的考核部分（KPI 跟进、能力评估）不再要求完成，并从校准名单中移除。其仍可在 360 中评价同事。已填写的内容会保留。以其为被评人的 360 会归档，评分人将不再看到此人。将其重新纳入后，360 会恢复。",
       "confirmClearTitle": "恢复为转正规则？",
       "confirmClear": "清除对 {who} 的管理员设置？只有在 {cycle} 开启前已转正，才会重新参与。",
       "below_min_grade": "不参与 — 低于本周期的最低职级",

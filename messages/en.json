@@ -32738,7 +32738,7 @@
       "confirmAddTitle": "Add to this cycle?",
       "confirmAdd": "Add {who} to {cycle}? Their own KPI check-in and competency become part of this cycle. Generate their KPI targets, competencies and 360 panel as usual.",
       "confirmRemoveTitle": "Take out of this cycle?",
-      "confirmRemove": "Take {who} out of {cycle}? Their own review parts (KPI check-in, competency) are no longer required and they drop out of the calibration lists. They can still rate colleagues on the 360. Anything they have already entered stays.",
+      "confirmRemove": "Take {who} out of {cycle}? Their own review parts (KPI check-in, competency) are no longer required and they drop out of the calibration lists. They can still rate colleagues on the 360. Anything they have already entered stays. Their 360, where they are the one rated, is archived, so their raters no longer see them. Bringing them back returns their 360.",
       "confirmClearTitle": "Back to the confirmation rule?",
       "confirmClear": "Clear the admin setting for {who}? They take part again only if they were confirmed before {cycle} opened.",
       "below_min_grade": "Not taking part — below this cycle's minimum job grade",

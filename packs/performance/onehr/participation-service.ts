@@ -2,13 +2,15 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { assessmentParticipationSnapshot, onehrCycle, jobGrade, onehrResult, onehrReview, performanceReview, person, reviewCycle } from '../../../db/schema';
+import { assessmentParticipationSnapshot, onehrCycle, jobGrade, onehrResult, onehrReview, performanceReview, peerFeedbackRequest, person, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { ensureAssessmentCycleReviewTx, initializeOnehrCycleTx } from '../service';
 import { assessmentParticipation, belowFloor, gradeHOutside, serviceBeyondYear, type ParticipationOverride, type ParticipationReason } from './participation-model';
 import { onehrLabel } from './person-labels';
 import { onehrEmployment } from './employment-projection';
+import { PARTICIPANT_OUT_REASON, RATED_OUT_REASONS } from './midyear-panel-model';
+import { changePanelMember, panelMembers } from './panel-membership';
 
 function defaultParticipation(e:{hiredOn:string;confirmationDate:string|null;terminatedOn:string|null;jobGrade:string|null},openedOn:string,minJobGrade:number|null=null){
  return assessmentParticipation({left:!!e.terminatedOn&&e.terminatedOn<=todayInKualaLumpur(),yearsOfService:serviceBeyondYear(e.hiredOn,openedOn)?2:0,confirmationDate:e.confirmationDate,jobGrade:e.jobGrade,minJobGrade},openedOn);
@@ -77,6 +79,21 @@ export async function assessmentParticipantsTx(tx:Tx,cycleId:string){
   return {...base,takingPart,reason:override?override==='add'?'added' as const:'removed' as const:original.reason,moved};
  });
 }
+/** The 360 about one person follows their part in the cycle: taken out, every live rater row is
+ * archived and its request declined; back in, the rows a take-out rule archived are restored. Rows
+ * an administrator removed or a rater declined stay as they are. Panels of a closed review, or of a
+ * cycle without the 360, are not touched. */
+async function syncRatedPanelTx(tx:Tx,reviewId:string,takingPart:boolean){
+ const [review]=await tx.select({closedAt:performanceReview.closedAt}).from(performanceReview).where(eq(performanceReview.id,reviewId));
+ if(!review||review.closedAt)return 0;
+ const reasons:readonly string[]=RATED_OUT_REASONS;
+ const rows=(await panelMembers(tx,[reviewId])).filter(m=>takingPart?!!m.archivedAt&&reasons.includes(m.archiveReason??''):!m.archivedAt);
+ for(const m of rows){
+  await changePanelMember(tx,m.requestId,takingPart?'restore':'archive',null,takingPart?null:PARTICIPANT_OUT_REASON);
+  await tx.update(peerFeedbackRequest).set({status:takingPart?m.submittedAt?'submitted':'pending':'declined'}).where(eq(peerFeedbackRequest.id,m.requestId));
+ }
+ return rows.length;
+}
 /** A roster override retains reviews, panels, drafts, evidence and locked history. */
 export async function setAssessmentParticipation(ctx:SessionContext,cycleId:string,expectedCycle:number,employmentId:string,expectedParticipant:number|null,mode:'add'|'remove'|'clear'){
  z.uuid().parse(cycleId);z.uuid().parse(employmentId);z.enum(['add','remove','clear']).parse(mode);
@@ -105,12 +122,13 @@ export async function setAssessmentParticipation(ctx:SessionContext,cycleId:stri
   if(old)await tx.update(assessmentParticipationSnapshot).set({override,revision:old.revision+1,updatedBy:ctx.userId,updatedAt:new Date()}).where(eq(assessmentParticipationSnapshot.id,old.id));
   else await tx.insert(assessmentParticipationSnapshot).values({tenantId:ctx.tenantId,cycleId,employmentId,eligibleAtOpen:initial.takingPart,reason:initial.reason,override,updatedBy:ctx.userId});
   const takingPart=!belowFloor(e.jobGrade,config.minJobGrade)&&(override?override==='add':current.takingPart);
+  const panelRows=existingReview&&(config.policy as {modules?:{tm?:boolean}}).modules?.tm?await syncRatedPanelTx(tx,existingReview.id,takingPart&&!unit?.out):0;
   if(takingPart&&!unit?.out&&!existingReview){
    const reviewId=await ensureAssessmentCycleReviewTx(tx,ctx,cycleId,employmentId);
    await initializeOnehrCycleTx(tx,ctx,cycleId,[reviewId]);
   }
   await tx.update(onehrCycle).set({revision:config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
-  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'review-cycle',aggregateId:cycleId,eventType:'review-cycle.participation-changed',actor:actorOf(ctx),payload:{employmentId,previous:old?.override??null,next:override,takingPart}});
+  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'review-cycle',aggregateId:cycleId,eventType:'review-cycle.participation-changed',actor:actorOf(ctx),payload:{employmentId,previous:old?.override??null,next:override,takingPart,...(panelRows?{[takingPart?'raterRowsRestored':'raterRowsArchived']:panelRows}:{})}});
  });
 }
 
