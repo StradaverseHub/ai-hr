@@ -76,6 +76,7 @@ let b: Base, admin: SessionContext, companyB: string, deptB: string;
 let aina: Person, bala: Person, busy: Person, boss: Person, hana: Person, outsider: Person;
 let unlinkedHr: SessionContext, companyHr: SessionContext, partner: SessionContext;
 const types: Record<string, string> = {};
+let familyReason: string;
 /** Figures and names that belong to the caller alone: none may appear on the page of the chosen employee. */
 const CALLERS_OWN = { name: 'Hana Holder', days: 37.25 };
 
@@ -167,7 +168,8 @@ beforeAll(async () => {
   await leaveType('family', 'Family Leave');
   await leaveType('concealed', 'Concealed Leave', { essViewConfig: { available: false } as never });
   await leaveType('women', 'Maternity Leave', { eligibility: { gender: ['female'] } as never });
-  await owner.db.insert(schema.leaveReason).values({ tenantId: b.tenantId, name: 'Family matter' } as never);
+  const [reason] = await owner.db.insert(schema.leaveReason).values({ tenantId: b.tenantId, name: 'Family matter' } as never).returning({ id: schema.leaveReason.id });
+  familyReason = reason!.id;
   const [group] = await owner.db.insert(schema.leaveSharedGroup).values({ tenantId: b.tenantId, name: 'Home days', totalLimitDays: '8.00', essPlacement: 'primary' }).returning({ id: schema.leaveSharedGroup.id });
   await owner.db.insert(schema.leaveSharedGroupMember).values(['birthday', 'family'].map((key) => ({ tenantId: b.tenantId, groupId: group!.id, leaveTypeId: types[key]! })));
   [{ id: companyB }] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Orchid Sdn Bhd' }).returning({ id: schema.company.id });
@@ -383,7 +385,7 @@ describe('8c6b510b: what the page costs', () => {
     return { ...row, text, page: seen.result };
   };
 
-  it('no more than the employee’s own page, and the same for more applications, credits, leave types and employees', async () => {
+  it('no more than the employee’s own page, and the same for more applications, credits and employees', async () => {
     const day = (i: number) => addDays('2026-03-01', i);
     await owner.db.insert(schema.leaveRequest).values(Array.from({ length: 200 }, (_, i) => ({ tenantId: b.tenantId, employmentId: busy.employmentId, leaveTypeId: types.birthday!, startDate: day(i), endDate: day(i), days: '1.00', status: 'pending' as const })));
     await owner.db.insert(schema.toilAccrual).values(Array.from({ length: 50 }, (_, i) => ({ tenantId: b.tenantId, employmentId: busy.employmentId, workedDate: addDays(TODAY, -i - 1), otMinutes: 480, daysCredited: '1.00',
@@ -393,7 +395,7 @@ describe('8c6b510b: what the page costs', () => {
       expect(screenOf(seen.page), label).toEqual(screenOf(own.page));
       expect(seen.transactions, `${label}: transactions`).toBeLessThanOrEqual(own.transactions);
       expect(seen.statements, `${label}: statements`).toBeLessThanOrEqual(own.statements);
-      return { ...seen, screen: screenOf(seen.page) };
+      return { ...seen, own, screen: screenOf(seen.page) };
     };
     const few = await both('a few', aina), many = await both('200 applications', busy);
     expect(many.screen.rows).toHaveLength(50);
@@ -401,13 +403,19 @@ describe('8c6b510b: what the page costs', () => {
     expect(many.statements, 'no read per application or credit').toBeLessThanOrEqual(few.statements);
     expect(many.transactions).toBeLessThanOrEqual(few.transactions);
 
+    for (let i = 0; i < 5; i++) await hire(`Colleague ${i + 1}`, 'employee');
+    const staffed = await both('5 more employees', busy);
+    expect(staffed.statements, 'no read per employee').toBe(many.statements);
+    expect(staffed.transactions).toBe(many.transactions);
+
+    // A leave type with days costs what it costs on the employee's own page, in the same transactions: the balance service
+    // (leaveEntitlementBreakdowns) asks for each type. This page adds nothing to that, however many types there are.
     const more = Array.from({ length: 30 }, (_, i) => `more${i}`);
     for (const [i, key] of more.entries()) { await leaveType(key, `Fictional Leave ${i + 1}`); await grant(busy, key, i + 1); }
-    for (let i = 0; i < 5; i++) await hire(`Colleague ${i + 1}`, 'employee');
-    const wide = await both('30 more leave types, 5 more employees', busy);
+    const wide = await both('30 more leave types', busy);
     expect(wide.screen.cards.length).toBe(many.screen.cards.length + 30);
     expect(offerOf(wide.screen.types, 'more29')).toEqual({ kind: 'days', days: 30 });
-    expect(wide.statements, 'no read per leave type or employee').toBe(many.statements);
+    expect(wide.statements - many.statements, 'a leave type costs what it costs the employee').toBe(wide.own.statements - many.own.statements);
     expect(wide.transactions).toBe(many.transactions);
     // Who may be applied for is asked once: one transaction reads the permission, however the page goes on.
     expect(wide.text.filter((sql) => /payroll_permission_grant/.test(sql))).toHaveLength(1);
@@ -449,7 +457,7 @@ describe('8c6b510b: too little notice is Emergency Leave here too (559b2b0e)', (
 
     // Filed for the employee: Emergency Leave, with the person who sent it, and without a question.
     const form = new FormData();
-    for (const [key, value] of Object.entries({ employmentId: nora.employmentId, ...late, reason: 'Fictional family matter' })) form.set(key, value);
+    for (const [key, value] of Object.entries({ employmentId: nora.employmentId, ...late, leaveReasonId: familyReason })) form.set(key, value);
     expect((await requestLeaveOnBehalfAction(form, true)).error).toBeUndefined();
     const filed = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.employmentId, nora.employmentId));
     expect(filed.map((row) => [row.leaveTypeId, row.startDate, row.status, row.submittedByUserId])).toEqual([[types.emergency, '2026-02-18', 'pending', hana.ctx.userId]]);

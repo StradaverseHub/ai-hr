@@ -1,8 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { isAdmin } from '@/lib/authz';
-import { applicationStatusHref, parseApplicationStatusQuery } from '@/lib/leave-application-status';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { scopedSession } from '@/lib/scope';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
@@ -11,6 +9,7 @@ import { leaveRequestScreen } from '@/app/leave/leave-request-screen';
 import { loadMyLeave } from '@/app/leave/my-leave-data';
 import { previewLeaveOnBehalfApprovalFlowAction, requestLeaveOnBehalfAction } from '../actions';
 import { LeaveOnBehalfBanner, LeaveOnBehalfPicker, parseAfter, parseQuery } from '../picker';
+import { employeeStatusHref } from './status-href';
 
 const PAGE = '/leave/on-behalf/request';
 type Search = { q?: string; after?: string; employee?: string | string[]; leaveYear?: string | string[]; why?: string | string[] };
@@ -47,10 +46,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
     session: s, scopeIds: undefined, me: { employmentId: subject.employmentId }, sp: { leaveYear }, locale, today: todayInKualaLumpur(),
     onBehalf: { readable: subject.leaveVisible },
   });
-  // Application Status is HR's, and lists the companies chosen at the top of the page.
-  const statusHref = isAdmin(s) && scopeIds.includes(subject.companyId)
-    ? applicationStatusHref(parseApplicationStatusQuery({ q: subject.employeeCode ?? subject.name.slice(0, 100), company: subject.companyId, status: 'all' }))
-    : null;
+  const statusHref = employeeStatusHref(s, scopeIds, subject);
   return (
     <div className={pageWideCls + ' space-y-5'}>
       {header(t('requestSameRules'))}

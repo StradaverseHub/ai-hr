@@ -57,14 +57,26 @@ The approval page reads the queue, its rows, their dates and the earlier applica
 number of rows. The recorded budget of the queue went down from 3 transactions with 14 statements to 2 with 11. Several decisions
 at once cost one transaction for each ticked row, as on Approvals: each is checked and recorded on its own.
 
-**The budget of the Request on Behalf form is raised**, because the approved plan puts the employee's balances, credits and upcoming
-leave on that page, which had none of them. It may not cost more than the employee's own Leave Request page for the same employee.
-Its test holds it to that, and to the same number of statements for 200 applications, 50 credits, 30 more leave types and more
-employees. Who may be applied for is asked once, in one transaction, and the services after it are the ones of the employee's own
-page. Before an employee is chosen, no leave record is read.
+**The budget of the Request on Behalf form is raised, from 5 transactions with 16 statements to 14 with 60**, because the approved
+plan puts the employee's balances, credits and upcoming leave on that page, which had none of them. It may not cost more than the
+employee's own Leave Request page for the same employee, and its test holds it to that. Measured side by side
+(transactions/statements):
+
+| Employee | Their own Leave Request | Request on Behalf |
+|---|---|---|
+| Few records | 20/94 | 17/90 |
+| 200 applications and 50 credits | 20/89 | 17/85 |
+| The same, with 30 more leave types | 20/209 | 17/205 |
+| Nobody chosen yet | | 3/11, and no leave record is read |
+
+Who may be applied for is asked once, in one transaction, and the services after it are the ones of the employee's own page. The
+number does not grow with applications, credits or employees.
 
 ## Known limits
 
+- Each leave type with days costs four statements more, on both pages alike and in the same transaction:
+  `leaveEntitlementBreakdowns` (`core/read.ts`) reads the ledger and the applications for one type at a time. It did so before this
+  change.
 - The queue shows the newest 200 of each kind and says how many there are.
 - The approver a cancellation was decided for is named only to a reader who may open that person's record. For applications,
   `app.leave_request_approver_names` (10840) also names an approver who works only in another company; for the levels of a
