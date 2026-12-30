@@ -13,7 +13,7 @@ ALTER TABLE public.notice
   ADD COLUMN bar_places text[],
   ADD COLUMN bar_ended_at timestamptz,
   ADD COLUMN bar_version integer NOT NULL DEFAULT 1;--> statement-breakpoint
-ALTER TABLE public.notice ADD CONSTRAINT notice_bar_check CHECK (bar IS NULL OR (
+ALTER TABLE public.notice ADD CONSTRAINT notice_bar_dates_check CHECK (bar IS NULL OR (
   published_at IS NULL AND archived_at IS NULL AND bar_starts_at IS NOT NULL AND bar_ends_at > bar_starts_at));--> statement-breakpoint
 CREATE POLICY notice_bar_closed ON public.notice AS RESTRICTIVE FOR ALL TO ai_hr_app
   USING (bar IS NULL) WITH CHECK (bar IS NULL);--> statement-breakpoint
