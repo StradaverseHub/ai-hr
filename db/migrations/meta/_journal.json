@@ -10181,6 +10181,20 @@
       "breakpoints": true
     },
     {
+      "idx": 21300,
+      "version": "7",
+      "when": 1795496017900,
+      "tag": "18600_onehr_idp27_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 21400,
+      "version": "7",
+      "when": 1795497017900,
+      "tag": "18601_onehr_idp27_module_rule",
+      "breakpoints": true
+    },
+    {
       "idx": 21450,
       "version": "7",
       "when": 1795495018150,
@@ -10202,10 +10216,38 @@
       "breakpoints": true
     },
     {
+      "idx": 21500,
+      "version": "7",
+      "when": 1795498017900,
+      "tag": "18602_onehr_idp27_checkin_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 21600,
+      "version": "7",
+      "when": 1795499017900,
+      "tag": "18603_onehr_idp27_active_cycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 21700,
+      "version": "7",
+      "when": 1795500017900,
+      "tag": "18604_onehr_admin_notify",
+      "breakpoints": true
+    },
+    {
       "idx": 21800,
       "version": "7",
       "when": 1795495018500,
       "tag": "18500_onehr_record_made",
+      "breakpoints": true
+    },
+    {
+      "idx": 21800,
+      "version": "7",
+      "when": 1795501017900,
+      "tag": "18605_onehr_admin_joiners",
       "breakpoints": true
     },
     {

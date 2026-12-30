@@ -106,9 +106,9 @@ export function itemLabel(it: CheckinItem): string {
 }
 
 /** The items a quarter asks about: their dates overlap the quarter and none is Done in an earlier submitted check-in. */
-export function askedItems(
-  items: readonly CheckinItem[], planYear: number, q: Quarter, doneBefore: ReadonlySet<string>,
-): CheckinItem[] {
+export function askedItems<T extends Pick<CheckinItem, 'id' | 'fromOn' | 'toOn'>>(
+  items: readonly T[], planYear: number, q: Quarter, doneBefore: ReadonlySet<string>,
+): T[] {
   const [a, b] = QUARTER_SPAN[q].map((md) => `${planYear}-${md}`);
   return items.filter((it) => !doneBefore.has(it.id) && !(it.fromOn && it.fromOn > b) && !(it.toOn && it.toOn < a));
 }

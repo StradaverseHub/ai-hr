@@ -17,6 +17,12 @@ export async function idp27QuarterDates(_tx: Tx, _cycleId: string, planYear: num
   ];
 }
 
+/** Live OneHR takes a check-in or feedback only while the cycle now running has the career plan module on. */
+export async function idp27PageOn(tx: Tx): Promise<boolean> {
+  const [row] = [...await tx.execute<{ on: boolean }>(sql`select app.onehr_idp27_page_on() as on`)];
+  return row?.on === true;
+}
+
 /** The plan year of a cycle, as SQL: a Year-End cycle's plan is for the year after. */
 export const planYearSql = sql<number>`extract(year from ${reviewCycle.periodEnd})::int + case when ${onehrCycle.policy}->>'kind' = 'year_end' then 1 else 0 end`;
 

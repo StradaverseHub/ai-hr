@@ -9,7 +9,8 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAccess } from './access-store';
 import { isSelf, loadCycle } from './review-access';
-import { idp27QuarterDates, ownPlanCountsInstead } from './idp27-checkin-gates';
+import { idp27QuarterDates, ownPlanCountsInstead, idp27PageOn } from './idp27-checkin-gates';
+import { queueIdp27Card } from './idp27-mail-service';
 import {
   CheckinRefused, NOTHING_RUNS, NO_CHECKIN, NO_PLAN, STALE_CHECKIN, askedItems, cleanCheckin, dayFull, isIn,
   quarterWindows, type Answer, type CheckinItem, type CheckinStatus, type Quarter, type QuarterWindow,
@@ -37,10 +38,10 @@ async function ownPlan(tx: Tx, session: SessionContext) {
   // The sort is stable, so within a year the plan shared last stays first.
   const [plan] = plans.sort((a, b) => b.year - a.year);
   const { modules } = plan.cycle.policy;
-  if (!modules.pm || !modules.idp || modules.review === false) return null;
+  if (!modules.idp) return null;
   if (!await isSelf(tx, plan.employmentId)) return null;
   const own = await ownPlanCountsInstead(tx, plan.employmentId, plan.year);
-  return own === true ? null : { ...plan, writable: own === false };
+  return own === true ? null : { ...plan, writable: own === false && await idp27PageOn(tx) };
 }
 
 type OwnPlan = NonNullable<Awaited<ReturnType<typeof ownPlan>>>;
@@ -174,6 +175,7 @@ export async function writeIdp27Checkin(
       subjectEmploymentId: plan.employmentId,
       payload: { cycleId: plan.cycleId, employmentId: plan.employmentId, quarter: w.q, revision: next },
     });
+    if (submit) await queueIdp27Card(tx, plan.cycleId, w.q);
     return { revision: next };
   });
 }
