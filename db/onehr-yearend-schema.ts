@@ -197,6 +197,9 @@ export const onehrYeRatingRecord = pgTable('onehr_ye_rating_record', {
   employeeId: text('employee_id').notNull(),
   frozenAt: text('frozen_at'),
   orgFrozenAt: text('org_frozen_at'),
+  jobTitle: text('job_title'),
+  businessGroup: text('business_group'),
+  company: text('company'),
 });
 
 export const onehrYePmGroupMember = pgTable('onehr_ye_pm_group_member', {
@@ -267,6 +270,7 @@ export const onehrYeKpiTarget = pgTable('onehr_ye_kpi_target', {
   cycleId: integer('cycle_id').notNull(),
   subjectId: integer('subject_id').notNull(),
   businessGroup: text('business_group').notNull(),
+  company: text('company'),
   weightage: doublePrecision('weightage').notNull(),
   bgPending: integer('bg_pending').notNull().default(0),
   method: text('method').notNull(),
@@ -393,6 +397,10 @@ export const onehrYeSplitYear = pgTable('onehr_ye_split_year', {
   weightYe: integer('weight_ye').notNull(),
   roleFrom: text('role_from'),
   removedAt: text('removed_at'),
+  remark: text('remark'),
+  setBy: integer('set_by'),
+  setAt: text('set_at').default(sql`to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')`),
+  removedBy: integer('removed_by'),
 });
 
 // Loader step 4 (migration 12020): the rows behind LiveRows and the BU-level calibration. OneHR's pm_ twins share a table, by axis.

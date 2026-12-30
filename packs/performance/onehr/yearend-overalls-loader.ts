@@ -13,7 +13,11 @@ const distinct = (ids: readonly number[]): number[] => [...new Set(ids)];
  * `cycleIds` comes back as the asked cycle plus the Mid-Year cycles its split people point at, and only those cycles'
  * lines are read. Queries run one after another (one connection), always all of them.
  */
-export async function loadOverallRows(tx: Tx, tenantId: string, cycleId: number, subjectIds: readonly number[]): Promise<OverallRows> {
+export async function loadOverallRows(
+  tx: Tx, tenantId: string, cycleId: number, subjectIds: readonly number[],
+  /** A Mid-Year cycle to load for every asked person before a split-year mark names it (the preview). */
+  alsoMidCycleId?: number,
+): Promise<OverallRows> {
   await requireYearendSuper(tx, tenantId, 'the KPI results');
   const subjects = distinct(subjectIds);
   const config = await tx.select({ businessGroup: y.onehrYePmBgConfig.businessGroup, mechanism: y.onehrYePmBgConfig.mechanism,
@@ -23,7 +27,8 @@ export async function loadOverallRows(tx: Tx, tenantId: string, cycleId: number,
   const splits = await tx.select({ cycleId: s.cycleId, subjectId: s.subjectId, midCycleId: s.midCycleId, weightMid: s.weightMid,
     weightYe: s.weightYe, roleFrom: s.roleFrom }).from(s)
     .where(and(eq(s.tenantId, tenantId), eq(s.cycleId, cycleId), inArray(s.subjectId, subjects), isNull(s.removedAt))).orderBy(asc(s.id));
-  const cycleIds = distinct([cycleId, ...splits.map((r) => r.midCycleId)]);
+  const mids = [...splits, ...(alsoMidCycleId === undefined ? [] : subjects.map((subjectId) => ({ subjectId, midCycleId: alsoMidCycleId })))];
+  const cycleIds = distinct([cycleId, ...mids.map((r) => r.midCycleId)]);
 
   const t = y.onehrYeKpiTarget;
   const targets = await tx.select({ id: t.id, cycleId: t.cycleId, subjectId: t.subjectId, businessGroup: t.businessGroup,
@@ -31,7 +36,7 @@ export async function loadOverallRows(tx: Tx, tenantId: string, cycleId: number,
     rate5: t.rate5, threshold: t.threshold, target: t.target, excellence: t.excellence, multiple: t.multiple, rating_line: t.ratingLine,
   }).from(t).where(and(eq(t.tenantId, tenantId), or(
     and(eq(t.cycleId, cycleId), inArray(t.subjectId, subjects)),
-    ...cycleIds.slice(1).map((mid) => and(eq(t.cycleId, mid), inArray(t.subjectId, splits.filter((r) => r.midCycleId === mid).map((r) => r.subjectId)))),
+    ...cycleIds.slice(1).map((mid) => and(eq(t.cycleId, mid), inArray(t.subjectId, mids.filter((r) => r.midCycleId === mid).map((r) => r.subjectId)))),
   ))).orderBy(asc(t.id));
   const targetIds = targets.map((r) => r.id);
 
