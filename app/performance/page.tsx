@@ -23,6 +23,7 @@ import { paginateRows, parsePageQuery } from '@/lib/pagination';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { isSuperSession } from '@/packs/performance/onehr/role-admin-service';
+import { holdsChairSeat } from '@/packs/performance/onehr/chair-review-service';
 
 export default async function PerformancePage({
   searchParams,
@@ -50,7 +51,8 @@ export default async function PerformancePage({
   // reaching the page grants nothing (ADR-0132): every read below is fenced by its own service and RLS.
   // WP-E — a leader (HOD, BU CEO, BG CEO or group chief seat) reaches "What you led" from here.
   const leads = await hasLedPeople(s);
-  if (!performanceAdmin && !manager && !leads && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
+  const chair = await holdsChairSeat(s);
+  if (!performanceAdmin && !manager && !leads && !chair && !(await hasAssignedPerformanceWork(s, scopeIds))) redirect('/');
   const sp = await searchParams;
   const { error } = sp;
   const today = todayInKualaLumpur();
@@ -181,6 +183,12 @@ export default async function PerformancePage({
             </ul>
           )}
         </Card>
+      )}
+
+      {chair && (
+        <div className="flex justify-end text-sm">
+          <Link className="text-primary" href="/performance/yearend/talent-box/chair">{(await getTranslations('onehr.chairReview'))('navLink')}</Link>
+        </div>
       )}
 
       {yearendSuper && (

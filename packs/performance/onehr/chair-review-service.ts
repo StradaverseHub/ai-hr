@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import { chairPopulation, chairReview, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairView } from './chair-review-model';
-import { chairState } from './chair-state';
+import { chairState, ownsAny } from './chair-state';
 import { pmEffectiveBand } from './core-bands';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
 import { loadLiveRows } from './yearend-live-loader';
@@ -36,6 +36,15 @@ export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): P
   const released = population.filter((p) => p.released && p.id !== read.me).map((p) => p.id);
   const bands: ChairBands = read.cycle ? await bandsNow(s.tenantId, read.cycle.id, released) : new Map();
   return chairView(chairReview(read, population, bands, seat), pick);
+}
+
+/** Whether this session holds the seat: who is shown the way to the page. */
+export async function holdsChairSeat(s: SessionContext): Promise<boolean> {
+  if (!chairOn(process.env)) return false;
+  return withTenant(s, async (tx) => {
+    const { chair } = await chairState(tx);
+    return !!chair && ownsAny(tx, [chair]);
+  });
 }
 
 export async function chairReviewPage(pick: ChairPick = {}): Promise<ChairView | null> {
