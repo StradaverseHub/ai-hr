@@ -33708,7 +33708,11 @@
         "competency": "self-assessed",
         "calibration": "units locked",
         "idp": "plans shared"
-      }
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports"
     },
     "adminAssistant": {
       "title": "Performance admin assistant",

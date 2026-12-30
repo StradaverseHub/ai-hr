@@ -33708,7 +33708,11 @@
         "competency": "已完成自评",
         "calibration": "已锁定单位",
         "idp": "已分享计划"
-      }
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports"
     },
     "adminAssistant": {
       "title": "绩效管理助手",

@@ -33708,7 +33708,11 @@
         "competency": "đã tự đánh giá",
         "calibration": "đã khóa đơn vị",
         "idp": "đã chia sẻ kế hoạch"
-      }
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports"
     },
     "adminAssistant": {
       "title": "Trợ lý quản trị hiệu suất",

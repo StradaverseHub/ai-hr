@@ -12,6 +12,13 @@ const windowOf=(policy:Pick<Policy,'kind'>,k:OverviewModule):WindowCell=>k==='pm
 export const overviewProgressModule={pm:'pm',f360:'feedback',competency:'competency',calibration:'calibration',idp:'career'} as const satisfies Record<OverviewModule,ProgressModule>;
 /** Whether the cycle's policy has the module on: 360 Feedback and Competency ride the talent switch. */
 export function overviewModuleOn(policy:Pick<Policy,'modules'>,k:OverviewModule):boolean{return k==='pm'?policy.modules.pm:k==='f360'||k==='competency'?policy.modules.tm:k==='calibration'?policy.modules.calibration!==false:policy.modules.idp;}
+/**
+ * Home's one rule for its cycle trackers: the cycle it looks at is open or in calibration AND today (Kuala Lumpur)
+ * is not past its end date. A cycle with no readable end date keeps its trackers.
+ */
+export function homeCycleRunning(cycle:{status:string;periodEnd:string|null},today:string):boolean{
+ return (cycle.status==='open'||cycle.status==='calibration')&&!(cycle.periodEnd&&today>cycle.periodEnd.slice(0,10));
+}
 export type OverviewCell={total:number;done:number;pct:number|null;state:'not_open'|'open'|'closed';opens:string|null;href:string|null};
 export function buildAssessmentOverview(policy:Policy,cycleId:string,groups:OverviewCounts[],now=new Date()){
  const modules=overviewModules.filter(k=>overviewModuleOn(policy,k));

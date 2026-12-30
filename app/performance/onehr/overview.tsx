@@ -7,7 +7,7 @@ import {Card} from '@/components/ui';
 import {isSuperSession} from '@/packs/performance/onehr/role-admin-service';
 import {AdminListButton} from '../people/admin-list-button';
 export async function PerformanceOverview({session}:{session:SessionContext}){
- const [{overview:o,readiness},t,ta]=await Promise.all([getAssessmentOverview(session),getTranslations('onehr.overview'),getTranslations('onehr.adminAssistant')]);
+ const [{overview:o,closed,readiness},t,ta]=await Promise.all([getAssessmentOverview(session),getTranslations('onehr.overview'),getTranslations('onehr.adminAssistant')]);
  const word=(k:OverviewModule)=>t('words.'+(k==='pm'&&o?.kind==='quarterly'?'checkins':k));
  const opensLists=isSuperSession(session);
  function cell(c:OverviewCell,k:OverviewModule,group?:{id:string;name:string}){
@@ -18,6 +18,11 @@ export async function PerformanceOverview({session}:{session:SessionContext}){
   const count=t('doneOf',{done:c.done,total:c.total,word:word(k)});
   return <>{box}<AdminListButton listKey="home-cell" args={{id:group.id,module:k,cycleId:o.cycle.id}} label={group.name} className="px-2 text-xs font-medium text-primary">{count}</AdminListButton></>;
  }
+ // Once the cycle stops running the trackers give way to one look-back line.
+ if(closed)return <section className="min-w-0 space-y-4" aria-label={t('title')}>
+  <div><h2 className="text-xl font-semibold">{t('title')}</h2><p className="mt-1 text-sm text-muted-foreground">{closed.name} · {closed.endsOn?t('closedChip',{date:new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium'}).format(new Date(closed.endsOn))}):t('closed')}</p></div>
+  <Card className="p-5"><p className="text-sm text-muted-foreground">{t('closedLine',{name:closed.name})} <Link href={'/performance/'+closed.id+'/reports'} className="font-medium text-primary hover:underline">{t('reports')} →</Link></p></Card>
+ </section>;
  const needs=readiness.steps.filter(s=>!s.done);
  return <section className="min-w-0 space-y-4" aria-label={t('title')}>
   <div><h2 className="text-xl font-semibold">{t('title')}</h2><p className="mt-1 text-sm text-muted-foreground">{o?o.cycle.name:t('notRunning')}</p></div>

@@ -33708,7 +33708,11 @@
         "competency": "ประเมินตนเองแล้ว",
         "calibration": "ล็อกหน่วยงานแล้ว",
         "idp": "แชร์แผนแล้ว"
-      }
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports"
     },
     "adminAssistant": {
       "title": "ผู้ช่วยผู้ดูแลผลการปฏิบัติงาน",

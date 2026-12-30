@@ -33708,7 +33708,11 @@
         "competency": "முடித்த சுய மதிப்பீடுகள்",
         "calibration": "பூட்டிய பிரிவுகள்",
         "idp": "பகிர்ந்த திட்டங்கள்"
-      }
+      },
+      "closed": "Closed",
+      "closedChip": "Closed {date}",
+      "closedLine": "{name} is closed.",
+      "reports": "Reports"
     },
     "adminAssistant": {
       "title": "செயல்திறன் நிர்வாக உதவியாளர்",
