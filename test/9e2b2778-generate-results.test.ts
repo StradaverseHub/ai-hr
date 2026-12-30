@@ -222,7 +222,10 @@ describe('9e2b2778 r2 · the committed run writes what it always wrote', () => {
     expect(header).toBe(
       ['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor',
         // 790f6fbc: new columns, at the end.
-        'Earning Method', 'Generated Until', 'Earned Days Added']
+        'Earning Method', 'Generated Until', 'Earned Days Added',
+        // a90db304: why a line failed, and the run the line belongs to, at the end again.
+        'Failure Reason', 'Execution Type', 'Execution Date and Time', 'Leave Year', 'Month', 'Employee Group', 'Status', 'Employees Processed',
+        'Successful', 'Not Granted', 'Failed', 'Not Included', 'Records Granted', 'Forfeits']
         .map((h) => `"${h}"`)
         .join(','),
     );

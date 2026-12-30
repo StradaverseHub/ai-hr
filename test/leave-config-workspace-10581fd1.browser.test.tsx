@@ -35,6 +35,8 @@ vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacem
 import '../app/globals.css';
 import '../app/atelier.css';
 import '../app/operational-layout.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
@@ -90,6 +92,8 @@ async function mount(step: Step, [width, height]: Size | readonly [number, numbe
       type={replacementLeaveType({
         id: ID, name: type.name, code: type.code, role: 'annual', yearCycleOverride: 'c2c', offersEmergencyLeave: false,
         allowNegativeBalance: true, maxNegativeBalance: 5, rules: { accrualMethod: 'grant_on_hire_prorated' },
+        // acf8325b — a list under a choice is there while the choice needs it.
+        maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year',
       })}
       sweep={{
         leaveTypeName: type.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
@@ -147,13 +151,13 @@ afterEach(async () => {
   await page.viewport(1280, 720);
 });
 
-/** The page after what was pressed or typed, once no animation runs and nothing scrolls any more. */
+/** The page after what was pressed or typed, once no animation that ends still runs and nothing scrolls any more. */
 const settle = () => act(async () => {
   await new Promise((done) => setTimeout(done, 40));
   let before = -1;
   for (let i = 0; i < 60; i++) {
     const now = (body()?.scrollTop ?? 0) * 10_000 + (screen.queryByTestId('main')?.scrollTop ?? 0);
-    if (now === before && document.getAnimations().every((a) => a.playState !== 'running')) return;
+    if (now === before && document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)) return;
     before = now;
     await new Promise((done) => setTimeout(done, 50));
   }
@@ -298,7 +302,7 @@ const field = <T extends HTMLElement>(selector: string) => [...body()!.querySele
 const SETTING: Partial<Record<Step, { selector: string; values: [string, string, string] }>> = {
   leaveTypes: { selector: 'input[name="name"]:not([type="hidden"])', values: ['Annual Leave', 'Fictional Renamed Leave', 'Fictional Third Name'] },
   leavePolicy: { selector: 'select[name="allowUnpaidLeaveValue"]', values: ['no', 'yes', 'no'] },
-  leaveApplicationRules: { selector: 'input[name="maxConsecutiveDays"]', values: ['', '7', '9'] },
+  leaveApplicationRules: { selector: 'input[name="minAdvanceDays"]', values: ['', '7', '9'] },
   leavePayrollImpact: { selector: 'input[name="unpaid"]:not([type="hidden"])', values: ['off', 'on', 'off'] },
 };
 const shows = (step: Step) => {
@@ -346,6 +350,7 @@ describe('10581fd1 · nothing moves while HR works on a step', () => {
     await save();
     await waitFor(() => expect(finish).not.toBeNull());
     expect(buttons().save.getAttribute('aria-busy')).toBe('true');
+    expect(buttons().save.querySelector('.action-spinner')!.getBoundingClientRect().width, 'measured with its spinner').toBeGreaterThan(5);
     expect(places(), 'saving').toEqual(start);
     await act(async () => { finish!(); });
     await settle();

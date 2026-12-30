@@ -16,6 +16,25 @@ export class LeaveDependencyUnavailable extends Error {
 }
 const uuid = z.guid();
 
+/** dea9ee30 — which employments' locks a transaction holds, noted here by the two owners below once the database has granted them.
+ * A writer that runs inside its caller's interval instead of taking the locks itself (`daysNotAddedTx`, core/leave.ts) asks it, so a
+ * caller that never took them is refused, without a statement. In memory, by the transaction object: a savepoint has its own, and
+ * one that is rolled back takes its locks with it. */
+const owned = new WeakMap<Tx, Set<string>>();
+const ownedKey = (tenantId: string, employmentId: string) => `${tenantId.toLowerCase()}:${employmentId.toLowerCase()}`;
+function noteOwned(tx: Tx, tenantId: string, employmentIds: readonly string[]): void {
+  const keys = owned.get(tx) ?? new Set<string>();
+  for (const id of employmentIds) keys.add(ownedKey(tenantId, id));
+  owned.set(tx, keys);
+}
+/** Refuses a transaction that does not hold the exclusive lock of each of these employments: an error of the program, not of a person. */
+export function assertLeaveDependenciesOwnedTx(tx: Tx, tenantId: string, employmentIds: readonly string[]): void {
+  const keys = owned.get(tx);
+  if (employmentIds.length === 0 || employmentIds.some((id) => !keys?.has(ownedKey(tenantId, id)))) {
+    throw new Error('Leave dependency locks are not held by this transaction');
+  }
+}
+
 function tryDependencyLock(key: string, shared: boolean): SQL {
   return shared ? sql`pg_try_advisory_xact_lock_shared(hashtextextended(${key},0))`
     : sql`pg_try_advisory_xact_lock(hashtextextended(${key},0))`;
@@ -98,6 +117,7 @@ export async function lockLeaveDependenciesTx(tx: Tx, tenantId: string, employme
   if (subjects.length === 1) {
     // CASE keeps configuration first and never touches the subject when it fails.
     await acquire(tx, tenantId, sql`case when ${configuration} then ${subjectLock(subjects[0])} else false end`);
+    noteOwned(tx, tenantId, subjects);
     return;
   }
   // The configuration and every subject in ONE statement, in the same order and with the same keys (a cohort batch
@@ -107,6 +127,7 @@ export async function lockLeaveDependenciesTx(tx: Tx, tenantId: string, employme
   const keys = subjects.map(id => `leave-dependency-employment:${tenantId}:${id}`);
   await acquire(tx, tenantId, sql`case when ${configuration} then (select coalesce(bool_and(pg_try_advisory_xact_lock(hashtextextended(k.key,0))),false)
     from unnest(${`{${keys.join(',')}}`}::text[]) as k(key)) else false end`);
+  noteOwned(tx, tenantId, subjects);
 }
 
 /** For ordinary writers admitted under the shared Access lock: shared configuration, then each affected
@@ -125,6 +146,7 @@ export async function lockLeaveDependenciesWaitTx(tx: Tx, tenantId: string, empl
   try {
     await acquireBoundedAdvisoryLockTx(tx, `leave-dependency-configuration:${tenantId}`, true);
     for (const id of subjects) await acquireBoundedAdvisoryLockTx(tx, `leave-dependency-employment:${tenantId}:${id}`, false);
+    noteOwned(tx, tenantId, subjects);
   } catch (error) {
     // A bound reached is the same outcome callers already handle: nothing written, retry shortly.
     if (pgSqlState(error) === '55P03') throw new LeaveDependencyUnavailable('busy');

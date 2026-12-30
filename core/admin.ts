@@ -165,6 +165,8 @@ import { leaveDurationRuleOf, leaveMinimumOf, NEW_LEAVE_TYPE_MINIMUM, storedDura
 import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
 import { earningNeedsConfirming, earningNotConfirmedError, earningNotInUse, earningRefusedError, earningRefusedFor, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
 import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
+// dea9ee30 — a leave type that can no longer be on its Automatic Entitlement Scheduler has it turned off by the same save.
+import { onScheduleSql, stopLeaveTypeScheduleTx } from './leave-type-schedule';
 import { findReplacementLeaveTypeIdTx } from './toil';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
@@ -5072,6 +5074,7 @@ export async function updateLeaveType(
         ...(reason ? { reason } : {}),
       },
     });
+    await stopLeaveTypeScheduleTx(tx, ctx, p.id);
   });
 }
 
@@ -5478,6 +5481,7 @@ export async function setLeaveTypeRules(
       // 54667f1a (D2) — that HR confirmed the warning is recorded with the save it allowed.
       payload: { before, after: { ...before, ...set }, ...(confirming ? { earningWarningConfirmed: true } : {}) },
     });
+    await stopLeaveTypeScheduleTx(tx, ctx, p.id);
     // bc36c768 — reported to the CALLER, not acted on here. The catch-up cohort reproject must run AFTER
     // this transaction commits (each per-employee recalc opens its own transaction and must read the
     // COMMITTED rules), so this returns the fact and the action fires the reproject. Doing it inline would
@@ -5559,13 +5563,14 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
       const [row] = await tx.select({ name: leaveType.name }).from(leaveType).where(eq(leaveType.id, p.id)).limit(1);
       throw new LeaveTypeReplacementInUseError(row?.name ?? '');
     }
-    const changed = await tx.update(leaveType).set({ archivedAt: p.archived ? sql`now()` : null }).where(eq(leaveType.id, p.id)).returning({ id: leaveType.id }).catch((e) => {
+    const changed = await tx.update(leaveType).set({ archivedAt: p.archived ? sql`now()` : null }).where(eq(leaveType.id, p.id)).returning({ id: leaveType.id, onSchedule: onScheduleSql(p.id) }).catch((e) => {
       if (isUniqueViolation(e)) throw new DuplicateError('An active leave type with this code already exists — it cannot be unarchived.');
       throw e;
     });
     // Deleted meanwhile, or never this organisation's: nothing changed, so nothing is recorded as changed.
     if (changed.length === 0) throw new LeaveTypeGoneError();
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'leave-type', aggregateId: p.id, eventType: p.archived ? 'leave-type.archived' : 'leave-type.unarchived', actor: actorOf(ctx), payload: {} });
+    if (p.archived && changed[0]!.onSchedule) await stopLeaveTypeScheduleTx(tx, ctx, p.id);
   });
 }
 /**

@@ -5,7 +5,7 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
  *     validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
@@ -35,6 +35,7 @@ import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
 import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
 } from './leave-unpaid-pay-item';
@@ -42,9 +43,9 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
  * The most cards one tab holds. 54667f1a: Leave Policy holds 4 card forms (Leave Cycle, Earning Method with rounding,
- * Negative Balance, Unpaid Leave) and Application Rules 10 (Application Limits, Minimum Advance Notice, how days are counted,
- * Half-day shifts, the day types also counted, Backdated leave, Application Fields, Apply Notice, Supporting Document and Cancel
- * Approved Leave); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
+ * Negative Balance, Unpaid Leave) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
+ * Half-day shifts, the day types also counted, Backdated leave, Attachment, Supporting Document, Reason, Apply Notice and Cancel
+ * Approved Leave; acf8325b made Attachment and Reason two cards); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
  * them were on Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page
  * opened before either still sends them together under `policy`, so the bound stays at 20. It refuses a hand-made request;
  * it never trims one.
@@ -64,7 +65,9 @@ export type LeaveTypeTabCommand =
   /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
   /** d5444f97 — Payroll Impact's "Negative balance", on a leave type that allows one. Null clears it. */
-  | { kind: 'negativePayItem'; payItemId: string | null };
+  | { kind: 'negativePayItem'; payItemId: string | null }
+  /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
+  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -165,6 +168,10 @@ export async function saveLeaveTypeTab(
                 return;
               case 'negativePayItem':
                 await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                return;
+              // After the details card, so it is judged against the Entitlement Type this same Save leaves.
+              case 'schedule':
+                await saveLeaveTypeSchedule(ctx, { leaveTypeId, ...command.settings }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');
