@@ -31,12 +31,14 @@ waiting, or for how long, without opening each person in turn.
    row (`app.attendance_workflow_v3_read`) before the list of visible people that is made once and says yes for nearly all of them: 1.5 s
    of database time on a busy runner for an administrator given 71 companies one by one. The migration adds that same rule once more under
    a name that is asked first (`zz_attendance_visible_first`). Its condition is the existing one and a condition more, so nobody can read
-   anything new; the test compares the text of the two and the rows of four kinds of callers. It speaks only in a transaction that sets
-   `app.attendance_visible_first`, as `app.bank_import_point_read` does since 0691, because a read of one request is cheaper in the old
-   order. Only this page sets it. Other attendance lists can, each with a measurement of its own.
+   anything new; the test compares the text of the two, and the rows of five kinds of callers, a stand-in among them. It speaks only in a
+   transaction that sets `app.attendance_visible_first`, as `app.bank_import_point_read` does since 0691: a read of one request would pay
+   for the whole list. That PostgreSQL asks the last name first is how it works, not a promise. Only the time depends on it, never who
+   reads what, and the test of the time fails if it changes. Only this page sets it. Other attendance lists can, each with a measurement
+   of its own.
 
-   **Against the targets of ADR 0181.** The measured times are in the pull request. The test holds the number of statements, the pages read, and 1 s as the best of three
-   measurements.
+   **Against the targets of ADR 0181.** The measured times are in the pull request. The test holds the number of statements, the pages
+   read, and 1 s as the best of three measurements.
 
 5. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
    (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,

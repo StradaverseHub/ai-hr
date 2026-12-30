@@ -22,7 +22,7 @@ import ApproveOnBehalfPage from '../app/attendance/on-behalf/approve/page';
 import {withTenant} from '../db/client';
 import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
 import {permittedCompaniesTx} from '../core/attendance-on-behalf-permission';
-import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured,type ExplainedStatement} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
@@ -114,7 +114,19 @@ it('11130: the rule that is asked first opens nothing, and spares the function o
   // PostgreSQL asks the rules of a table in reverse order of their names.
   expect(own.map(r=>r.name).sort().at(-1),tbl).toBe(FIRST);
  }
- // The same rows with the setting and without it, whoever asks: an administrator, and an employee who may read next to nothing.
+ // A stand-in: the manager of a company handed over to them. They see its requests for that reason alone: nobody asked them, and
+ // the people are not on their own list.
+ const near=(await owner.client<{id:string}[]>`select id from employment where tenant_id=${b.tenantId} and company_id=${fixture.singleCompanyId} and terminated_on is null and employee_code ~ '^FX-[0-9]{4}$' order by employee_code`).map(r=>r.id);
+ expect(near.length).toBeGreaterThan(3);
+ const [chief,...people]=near,[person]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Stand-in',primaryEmail:`${randomUUID()}@fixture.test`}).returning({id:schema.person.id});
+ const [post]=await owner.db.insert(schema.employment).values({tenantId:b.tenantId,personId:person.id,companyId:fixture.singleCompanyId,employeeCode:'FX-STAND',hiredOn:'2020-01-01'}).returning({id:schema.employment.id});
+ const standInUser=await createAppUser(b.tenantId,person.id,'employee');
+ await owner.db.insert(schema.reportingLine).values([...people.map(id=>({tenantId:b.tenantId,subordinateEmploymentId:id,managerEmploymentId:chief,lineType:'administrative' as const,validFrom:'2020-01-01'})),
+  {tenantId:b.tenantId,subordinateEmploymentId:chief,managerEmploymentId:post.id,lineType:'delegate' as const,validFrom:'2020-01-01'}]);
+ const standIn={...fixture.personas.single,userId:standInUser,personId:person.id,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
+ const [{ids:own}]=await withTenant(standIn,async tx=>[...await tx.execute<{ids:string[]}>(sql`select app.visible_employment_ids() as ids`)]);
+ expect(own.filter(id=>near.includes(id)),'on the list of the stand-in').toEqual([]);
+ // The same rows with the setting and without it, whoever asks: an administrator, an employee who may read next to nothing, a stand-in.
  const {group,multi,single}=fixture.personas,employee={...single,roles:['employee'],grants:[{role:'employee',companyId:null}]} as SessionContext;
  const ids=(await owner.client<{id:string}[]>`select id from attendance_workflow_request where current_stage<jsonb_array_length(stages) or id in (select id from attendance_workflow_request where current_stage=1 order by id limit 300)`).map(r=>r.id);
  const seen=async(who:SessionContext,on:boolean)=>withTenant(who,async tx=>{
@@ -123,10 +135,11 @@ it('11130: the rule that is asked first opens nothing, and spares the function o
   for(const table of [sql`attendance_workflow_request`,sql`attendance_correction`])out.push((await tx.execute<{id:string}>(sql`select id from ${table} where id=any(${list}) order by id`)).map(r=>r.id));
   return out;});
  const counts:Record<string,number[]>={};
- for(const [name,who] of Object.entries({group,multi,single,employee})){
+ for(const [name,who] of Object.entries({group,multi,single,employee,standIn})){
   const off=await seen(who,false),on=await seen(who,true);
   expect(on,name).toEqual(off);counts[name]=on.map(rows=>rows.length);
  }
+ expect(counts.standIn[0],'requests of the people of that manager').toBeGreaterThan(0);
  expect(counts.group[0]).toBeGreaterThan(WAITING*0.9);expect(counts.employee[0]).toBeLessThan(counts.single[0]);expect(counts.single[0]).toBeLessThan(counts.group[0]);
  // What it saves, at group size: the same statement with the setting and without it.
  for(const [name,who] of Object.entries({group,multi})){
@@ -138,7 +151,10 @@ it('11130: the rule that is asked first opens nothing, and spares the function o
     if(!best||last.executionMs!<best.ms)best={ms:last.executionMs!,pages:last.buffers!,tables};}
    return best!;};
   const after=await cost(statements),before=await cost(statements.filter(e=>!SWITCH.test(e.sql)));
-  console.log('ON_BEHALF_READ_RULES '+JSON.stringify({name,before,after}));
+  // One request read by itself, as every other attendance read does without the setting: why it is not on for everybody.
+  const one=(await observeStatements(()=>withTenant(who,tx=>tx.execute(sql`select id from attendance_workflow_request where id=${ids[0]}::uuid`)))).statements;
+  const oneBefore=await cost(one),oneAfter=await cost([one[0],statements.find(e=>SWITCH.test(e.sql))!,...one.slice(1)]);
+  console.log('ON_BEHALF_READ_RULES '+JSON.stringify({name,before,after,oneBefore,oneAfter}));
   expect(after.pages,`${name}: pages, ${before.pages} without the rule`).toBeLessThan(before.pages);
  }
 },600_000);
