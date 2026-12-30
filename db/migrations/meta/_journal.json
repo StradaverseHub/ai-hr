@@ -9437,6 +9437,13 @@
       "when": 1795495012750,
       "tag": "12750_onehr_yearend_curve_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 16180,
+      "version": "7",
+      "when": 1795495012780,
+      "tag": "12780_onehr_yearend_tbox_lock",
+      "breakpoints": true
     }
   ]
 }
