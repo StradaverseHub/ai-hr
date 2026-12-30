@@ -246,7 +246,7 @@ describe('8c6b510b — decided as a whole, it is refused and nothing is written'
     const offered = await withTenant(managerCtx, (tx) => DECIDE_REQUEST_STEPS.preview(tx, managerCtx, { leaveRequestId: id }));
     expect(offered).toMatchObject({ allowed: false, code: 'use_approvals_page' });
     const input = { leaveRequestId: id, decision: 'approved' as const };
-    await expect(withTenant(managerCtx, async (tx) => { await DECIDE_REQUEST_STEPS.lock(tx, managerCtx, input); await DECIDE_REQUEST_STEPS.commit(tx, managerCtx, input); }))
+    await expect(withTenant(managerCtx, async (tx) => { await DECIDE_REQUEST_STEPS.lock(tx, managerCtx, input); await DECIDE_REQUEST_STEPS.commit(tx, managerCtx, input, { review: {}, reviewedDigest: 'fictional' }); }))
       .rejects.toBeInstanceOf(LeaveDecidedByDateError);
     expect(await written(id)).toEqual(before);
   });
