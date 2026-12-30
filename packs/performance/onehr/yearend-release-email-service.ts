@@ -46,6 +46,8 @@ export interface EmailPorts {
   /** `"release-" + secrets.token_hex(6)`: the 12 hex characters. */
   newBatchToken(): string;
   waveRules(): WaveRules;
+  /** The Email page's switch for this kind: off queues nothing and records nothing as emailed. */
+  kindOn(kind: 'release_lead' | 'release_person'): Promise<boolean>;
   /** `email_tpl_words(kind)`: an opaque template-words value handed straight to the mail builder (PYTHON_ONLY here). */
   tplWords(kind: 'release_lead' | 'release_person'): unknown;
   /** `cycle_is_mid_year(db, period_id)`. */
@@ -124,13 +126,14 @@ export async function releaseEmailQueue(store: EmailStore, ports: EmailPorts, me
   const out = { leaders: 0, people: 0, no_email: 0, waves: 0 };
   const rules = ports.waveRules(); const start = ports.now(); const batch = `release-${ports.newBatchToken()}`;
   const leadTpl = ports.tplWords('release_lead'); const personTpl = ports.tplWords('release_person');
+  const leadOn = await ports.kindOn('release_lead'); const personOn = await ports.kindOn('release_person');
   const pid = period.id;
   const allIds = [...new Set([...done.values()].flatMap((v) => [...v]))].sort(numAsc);
   if (!allIds.length) return out;
   const subs = new Map<number, EmailUser>();
   for (const c of chunked(allIds)) for (const r of await store.usersByIds(c)) subs.set(r.id, r);
   const midYear = await ports.midYear(pid);
-  if (to === 'leaders' || to === 'both') {
+  if (leadOn && (to === 'leaders' || to === 'both')) {
     const leadDone = [...done].filter(([k, v]) => LEADER_RELEASE_KINDS.includes(k) && v.length);
     const leadIds = [...new Set(leadDone.flatMap(([, v]) => [...v]))].sort(numAsc);
     const reach = await releaseLeadersOf(store, leadIds.filter((i) => subs.has(i)).map((i) => subs.get(i) as EmailUser));
@@ -162,7 +165,7 @@ export async function releaseEmailQueue(store: EmailStore, ports: EmailPorts, me
       out.leaders += 1;
     }
   }
-  if (to === 'employees' || to === 'both') {
+  if (personOn && (to === 'employees' || to === 'both')) {
     const seen = await releaseEmailed(store, pid, 'person');
     const mine = new Map<number, Set<string>>();
     for (const [kind, sids] of done) for (const sid of sids) if (!seen.has(`${sid}|${sid}|${kind}`)) { const s = mine.get(sid) ?? new Set<string>(); s.add(kind); mine.set(sid, s); }
