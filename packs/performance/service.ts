@@ -33,6 +33,7 @@ export { importAssessmentArchitecture, generateAssessmentProfiles, saveAssessmen
 
 export { getFeedbackConversation, sendFeedbackMessage } from './onehr/feedback-conversation';
 
+export { getPanelRules, savePanelRuleDefaults, saveCyclePanelRules } from './onehr/panel-rules';
 export { buildAssessmentPanels, importAssessmentPanels } from './onehr/panel-admin-service';
 
 export { getAssessmentProgress, exportAssessmentProgress, getAssessmentAssessorProgress, exportAssessmentAssessorProgress } from './onehr/progress-service';

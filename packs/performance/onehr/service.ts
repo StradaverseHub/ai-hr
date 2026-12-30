@@ -1,3 +1,4 @@
+import {panelRulesTx,raterCapRefusal} from './panel-rules';
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
@@ -160,7 +161,10 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     const [native]=await tx.select().from(reviewCycle).where(eq(reviewCycle.id,cycleId)).for('update');
     if(!native)throw Error('Cycle not found.');await requireAdmin(tx,cycleId);
     if(native.status!=='draft')throw Error('Assessment policy is fixed when the cycle opens.');
-    const policy=policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId));
+    const [held]=await tx.select({policy:onehrCycle.policy}).from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+    // The panel size is the super admin's (panel-rules.ts): a policy save keeps what the cycle has.
+    const policy={...policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId)),panelTarget:held?policySchema.parse(held.policy).panelTarget:5};
+    const {size}=await panelRulesTx(tx,cycleId);if(policy.minValid>(size??20))throw Error(size===null?'The valid response minimum cannot be more than 20.':'The valid response minimum cannot exceed the assessor panel size.');
     for(const profile of policy.profiles){
       if(profile.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${profile.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('A competency profile company is outside your scope.');}
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}

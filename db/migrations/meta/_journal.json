@@ -9430,6 +9430,13 @@
       "when": 1795495014500,
       "tag": "14500_onehr_pbt_achievement_import",
       "breakpoints": true
+    },
+    {
+      "idx": 17901,
+      "version": "7",
+      "when": 1795495017800,
+      "tag": "17800_onehr_panel_rules",
+      "breakpoints": true
     }
   ]
 }
