@@ -42,7 +42,8 @@ the form never drew, so it could not be sent.
    application whose start date stays.
 9. **The form says it before anything is sent, and holds still.** "Will be submitted as" has the room of its longest message
    from the start; the figures, the approval flow and the submit button follow the leave type it names. While the days are
-   counted again the last answer stays, dimmed. An older open page still shows its question; the answer no longer matters.
+   counted again the last answer stays, dimmed. What the submission is known to refuse shows no approvers and says so in their
+   place. An older open page still shows its question; the answer no longer matters.
 10. **What is recorded.** A converted application carries `convertedBy: 'rule'` and the notice given and needed on its submitted
     event. Applications converted before this have `overrideConsentAt`, the time the employee agreed. Both are read; neither
     is rewritten.

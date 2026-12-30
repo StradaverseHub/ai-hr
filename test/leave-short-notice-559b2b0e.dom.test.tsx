@@ -146,12 +146,29 @@ describe('too little notice', () => {
   });
 
   it('no active Emergency Leave: says that it cannot be submitted, and names the setting', async () => {
-    await openForm({ to: null });
+    const { flow } = await openForm({ to: null });
     await becomes('unavailable');
+    const approvers = screen.getByTestId('approval-flow');
+    expect(approvers.textContent, 'and not that it can still be submitted').toBe('Approval FlowCannot be submitted');
+    expect(flow, 'nobody is asked who would approve it').not.toHaveBeenCalled();
     expect(said()[1]).toBe('Cannot be submitted');
     expect(said()[2]).toContain(`“${en.admin.leave.offerEmergencyLabel}”`);
     expect(said()[3]).toBe('Annual Leave needs 5 working days of notice. You have given 2.');
     expect(submitButton('Submit request')).toBeTruthy();
+    await setDate(ENOUGH);
+    await becomes('chosen');
+    await waitFor(() => expect(approvers.querySelectorAll('li').length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(approvers.textContent).not.toContain('Cannot be submitted');
+  });
+
+  it('half a day that would become a divided Emergency Leave: the approvers’ place says that it is not for this duration', async () => {
+    await openForm({ to: { ...EL, splits: true } });
+    await becomes('converted');
+    const approvers = screen.getByTestId('approval-flow');
+    await waitFor(() => expect(approvers.querySelectorAll('li').length).toBeGreaterThan(0), { timeout: 3000 });
+    await userEvent.selectOptions(document.querySelector('select[name="durationType"]')!, 'half_day_am');
+    await becomes('converted');
+    expect(approvers.querySelector('[aria-live]')!.textContent).toBe('Emergency Leave cannot be taken for this duration. Choose another duration.');
   });
 
   it('HR ticked the box after the page was opened: the server’s answer is still what is shown', async () => {

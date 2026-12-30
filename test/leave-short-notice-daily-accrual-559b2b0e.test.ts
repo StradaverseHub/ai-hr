@@ -13,6 +13,7 @@ import {
   editLeaveRequest, InsufficientLeaveBalanceOnSubmitError, leaveSubmissionApprovalFlow, leaveTypeOfRefusal, previewLeaveDeduction, requestLeave,
   UnpaidConsentRequiredError,
 } from '../core/leave';
+import { leaveEntitlementBreakdown } from '../core/read';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
@@ -57,6 +58,12 @@ const apply = (endDate: string, over: Asked = {}) => w.on(TODAY, () => requestLe
 const preview = (endDate: string, over: Asked = {}) => w.on(TODAY, () => previewLeaveDeduction(aina.ctx, { ...wanted(endDate, over), includeAvailableBalance: true }));
 const approvers = (endDate: string) => w.on(TODAY, () => leaveSubmissionApprovalFlow(aina.ctx, { employmentId: aina.employmentId, leaveTypeId: w.annual, startDate: MON, endDate, days: null, durationType: 'full_day' }));
 const accruals = async () => (await w.rows(aina.employmentId)).filter((row) => row.endsWith('accrual'));
+/** The balance of Annual Leave as it is explained to the employee on that day: what it is, what waits, and when days are added next. */
+const explained = async () => {
+  const seen = await w.on(TODAY, () => leaveEntitlementBreakdown(aina.ctx, aina.employmentId, w.annual, TODAY, 'en', { derivation: true }));
+  const { nextChangeOn, waiting } = seen!.derivation!.earned.byRule!;
+  return { balance: seen!.balance, next: nextChangeOn, waiting };
+};
 const requests = async () => (await owner.db.select().from(schema.leaveRequest).orderBy(schema.leaveRequest.startDate)).map((r) => [r.leaveTypeId, Number(r.days)]);
 const everything = async () => ({ ...(await w.stored()), requests: await requests(), rows: await w.rows(aina.employmentId) });
 
@@ -65,10 +72,12 @@ describe('Annual Leave with too little notice, submitted as Emergency Leave that
     const before = await everything();
     expect(await preview(MON)).toMatchObject({ days: 1, balanceAvailable: 1.5, balanceAfter: 0.5, availableBalance: 1.5, availableAfter: 0.5, overrides: [{ action: 'convert_to_emergency', toTypeName: 'Fictional Emergency Leave' }] });
     expect(await approvers(MON)).toMatchObject({ state: 'flow', parts: [{ leaveTypeName: 'Fictional Emergency Leave', days: 1 }] });
+    expect(await explained()).toEqual({ balance: 0.5, next: '2026-07-31', waiting: { days: 1, addedOn: '2026-07-31' } });
     expect(await everything()).toEqual(before);
     await apply(MON);
     expect(await requests()).toEqual([[emergency, 1]]);
     expect(await accruals()).toEqual([...GIVEN, ADDED]);
+    expect(await explained(), 'nothing waits any more; the next days still come at month end').toEqual({ balance: 1.5, next: '2026-07-31', waiting: undefined });
     expect(await w.rows(aina.employmentId, emergency), 'nothing under Emergency Leave itself').toEqual([]);
   }, 60_000);
 
@@ -78,6 +87,14 @@ describe('Annual Leave with too little notice, submitted as Emergency Leave that
     expect(refused).toBeInstanceOf(InsufficientLeaveBalanceOnSubmitError);
     expect(leaveTypeOfRefusal(refused)).toMatchObject({ id: emergency });
     expect(await everything()).toEqual(before);
+  }, 60_000);
+
+  it('an employee group the schedule does not cover: no days are added, and it is refused as Emergency Leave', async () => {
+    await w.schedule(w.annual, '2026-07-01T09:00', { existing: false });
+    expect(await preview(MON)).toMatchObject({ days: 1, balanceAvailable: 0.5 });
+    const refused = await apply(MON).then(() => null, (error: unknown) => error);
+    expect([refused instanceof InsufficientLeaveBalanceOnSubmitError, leaveTypeOfRefusal(refused)?.id]).toEqual([true, emergency]);
+    expect(await accruals()).toEqual(GIVEN);
   }, 60_000);
 
   it('a longer one, edited while it waits, gets what was earned meanwhile', async () => {
