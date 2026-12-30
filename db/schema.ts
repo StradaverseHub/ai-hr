@@ -12238,6 +12238,15 @@ export const onehrCalibrationEntryRetired = pgTable('performance_onehr_calibrati
   performanceLockedAt:timestamp('performance_locked_at',{withTimezone:true}),potentialLockedAt:timestamp('potential_locked_at',{withTimezone:true}),lockedAt:timestamp('locked_at',{withTimezone:true}),
   retiredAt:timestamp('retired_at',{withTimezone:true}).notNull(),retiredBy:uuid('retired_by').notNull().references(()=>appUser.id),retiredReason:text('retired_reason').notNull(),
 });
+/** Units calibrated together for one cycle (14101). */
+export const onehrUnitJoin = pgTable('performance_onehr_unit_join', {
+  id:id(),tenantId:tenantId(),cycleId:uuid('cycle_id').notNull().references(()=>reviewCycle.id),
+  businessGroupCompanyId:uuid('business_group_company_id').notNull().references(()=>company.id),
+  companyId:uuid('company_id').notNull().references(()=>company.id),
+  leadCompanyId:uuid('lead_company_id').notNull().references(()=>company.id),
+  curveCompanyId:uuid('curve_company_id').notNull().references(()=>company.id),
+  createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
+});
 /** WP-B2 (0663): a named calibration group, the group chief's anchor. Retired, never deleted. */
 export const calibrationGroup = pgTable('performance_calibration_group', {
   id:id(),tenantId:tenantId(),name:text('name').notNull(),

@@ -132,3 +132,13 @@ export async function setCalibrationRulesAction(groupId: string, share: number, 
   const s = await getSession();
   return run(true, async () => { await perf.setCalibrationGroupRules(s, groupId, { share, was }); return null; });
 }
+
+export async function joinUnitsAction(cycleId: string, companyIds: string[], leadId: string, curveId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.joinUnits(s, cycleId, { companyIds, leadId, curveId }); return null; });
+}
+
+export async function separateUnitsAction(cycleId: string, leadId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.separateUnits(s, cycleId, leadId); return null; });
+}

@@ -21,6 +21,7 @@ import {
 } from './actions';
 import { LineTab } from './line-tab';
 import { GroupsTab } from './groups-tab';
+import { UnitJoins } from './unit-joins';
 import { departmentRows, hodCards, inCompany, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
 type Tab = 'hod' | 'bu' | 'bg' | 'lines' | 'groups';
@@ -101,7 +102,7 @@ type Change = { subjectEmploymentIds: string[]; hodEmploymentId: string | null }
 
 function GroupsPanel({ data }: { data: LeadersData }) {
   const options = data.people.map((p) => ({ value: p.employmentId, label: [p.name, p.employeeCode].filter(Boolean).join(' · ') }));
-  return <GroupsTab board={data.board} chiefs={Object.fromEntries(data.groups.map((g) => [g.id, g.chief]))} options={options} />;
+  return <div className="space-y-4"><UnitJoins cycles={data.unitJoins} /><GroupsTab board={data.board} chiefs={Object.fromEntries(data.groups.map((g) => [g.id, g.chief]))} options={options} /></div>;
 }
 
 function HodTab({ data, company }: { data: LeadersData; company: string }) {

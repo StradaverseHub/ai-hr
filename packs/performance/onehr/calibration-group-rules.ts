@@ -55,3 +55,22 @@ export function groupRules(share: number): { mode: GroupMode['mode']; bgWeight: 
 export function personMode(mode: GroupMode, noBgceoRule: boolean, noBgceo: boolean): GroupMode {
   return calibGroupModeFor(1, mode, noBgceoRule, noBgceo);
 }
+
+export type JoinUnit = { id: string; name: string; businessGroupId: string; hasCeo: boolean; blocked: string | null };
+export type JoinPick = { companyIds: readonly string[]; leadId: string; curveId: string };
+
+/** Units calibrated together: two or more of one business group, with one BU CEO and one PAT curve among them. */
+export function unitJoinRefusal(pick: JoinPick, units: ReadonlyMap<string, JoinUnit>, joined: ReadonlySet<string>): string | null {
+  const picked = pick.companyIds.map((id) => units.get(id));
+  if (pick.companyIds.length < 2) return 'Tick two or more units to calibrate together.';
+  if (picked.some((u) => !u) || new Set(picked.map((u) => u!.businessGroupId)).size !== 1) return 'Choose units of one business group from the org master.';
+  if (!pick.companyIds.includes(pick.leadId)) return 'Choose whose BU CEO calibrates them: one of the units you ticked.';
+  if (!pick.companyIds.includes(pick.curveId)) return 'Choose whose PAT curve they follow: one of the units you ticked.';
+  const lead = units.get(pick.leadId)!;
+  if (!lead.hasCeo) return `${lead.name} has no BU CEO to calibrate them. Pick a unit with one, or give it one on Leaders.`;
+  for (const u of picked) {
+    if (joined.has(u!.id)) return `${u!.name} is already calibrated together with other units. Separate it first.`;
+    if (u!.blocked) return `${u!.name} can't be joined: ${u!.blocked}.`;
+  }
+  return null;
+}

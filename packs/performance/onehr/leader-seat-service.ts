@@ -20,7 +20,7 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, reviewCycle } from '../../../db/schema';
+import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, onehrUnitJoin, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
@@ -33,7 +33,7 @@ import { giveUserRoleTx } from './person-user-role-service';
 import { isSuperSession } from './role-admin-service';
 import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
-import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, type CalibrationWork, type Unit } from './calibration-group-rules';
+import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, unitJoinRefusal, type JoinUnit, type CalibrationWork, type Unit } from './calibration-group-rules';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
@@ -770,6 +770,89 @@ export async function setCalibrationGroupRules(ctx: SessionContext, groupId: str
   });
 }
 
+// ── Units calibrated together ───────────────────────────────────────────────────────────────────────────
+
+const SCOPES_MADE = 'its calibration scope is already made for this cycle';
+
+async function joinStateTx(tx: Tx, cycleId: string) {
+  const today = todayInKualaLumpur();
+  const rows = await tx.select({ id: company.id, name: company.legalName, parent: company.parentCompanyId }).from(company);
+  const seats = await tx.select({ companyId: leaderSeat.companyId }).from(leaderSeat)
+    .where(and(eq(leaderSeat.seatType, 'bu_ceo'), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
+  const scopes = await tx.select({ companyId: onehrCalibration.companyId }).from(onehrCalibration)
+    .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.tier, 'bu')));
+  const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
+  const ceo = new Set(seats.map((x) => x.companyId)), made = new Set(scopes.map((x) => x.companyId));
+  const units = new Map<string, JoinUnit>(rows.filter((r) => r.parent).sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: made.has(r.id) ? SCOPES_MADE : null }]));
+  return { units, joins, made, groupNames: new Map(rows.map((r) => [r.id, r.name])) };
+}
+
+/** Each running cycle's joined units and the units it could still join; the super admin's only. */
+export async function getUnitJoinBoard(ctx: SessionContext) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    if (!(await loadSeatAuthority(tx, ctx)).isSuper) return [];
+    const cycles = await tx.select({ id: reviewCycle.id, name: reviewCycle.name }).from(reviewCycle)
+      .where(inArray(reviewCycle.status, ['open', 'calibration'])).orderBy(asc(reviewCycle.name));
+    const out = [];
+    for (const c of cycles) {
+      const { units, joins, made, groupNames } = await joinStateTx(tx, c.id);
+      const leads = [...new Set(joins.map((j) => j.leadCompanyId))];
+      out.push({
+        id: c.id, name: c.name,
+        units: [...units.values()].map((u) => ({ ...u, businessGroup: groupNames.get(u.businessGroupId) ?? '', joined: joins.some((j) => j.companyId === u.id) })),
+        joins: leads.map((leadId) => {
+          const mine = joins.filter((j) => j.leadCompanyId === leadId);
+          return {
+            leadId, made: made.has(leadId), lead: units.get(leadId)?.name ?? '',
+            curve: units.get(mine[0]!.curveCompanyId)?.name ?? '',
+            units: mine.map((j) => units.get(j.companyId)?.name ?? '').sort(),
+          };
+        }),
+      });
+    }
+    return out;
+  });
+}
+
+/** Under the scope generator's lock, so a join never lands halfway through making the scopes. */
+async function changeJoins(ctx: SessionContext, cycleId: string, body: (tx: Tx) => Promise<void>) {
+  uuid.parse(cycleId);
+  return withPerformanceTenant(ctx, (tx) => guarded(async () => {
+    await requireSuper(tx, ctx);
+    await calibrationAssignableCycleTx(tx, cycleId);
+    await lockKey(tx, `onehr-calibration-generate:${cycleId}`);
+    await body(tx);
+  }));
+}
+
+export async function joinUnits(ctx: SessionContext, cycleId: string, raw: unknown) {
+  const p = z.object({ companyIds: z.array(uuid).max(200), leadId: z.string(), curveId: z.string() }).parse(raw);
+  const companyIds = [...new Set(p.companyIds)].sort();
+  return changeJoins(ctx, cycleId, async (tx) => {
+    const { units, joins } = await joinStateTx(tx, cycleId);
+    const refusal = unitJoinRefusal({ ...p, companyIds }, units, new Set(joins.map((j) => j.companyId)));
+    if (refusal) throw Error(refusal);
+    for (const companyId of companyIds) {
+      await tx.insert(onehrUnitJoin).values({ tenantId: ctx.tenantId, cycleId, businessGroupCompanyId: units.get(companyId)!.businessGroupId, companyId, leadCompanyId: p.leadId, curveCompanyId: p.curveId, createdBy: ctx.userId! });
+    }
+    await leaderEvent(tx, ctx, cycleId, 'performance.calibration-units.joined', { companyIds, leadId: p.leadId, curveId: p.curveId });
+  });
+}
+
+export async function separateUnits(ctx: SessionContext, cycleId: string, leadId: string) {
+  uuid.parse(leadId);
+  return changeJoins(ctx, cycleId, async (tx) => {
+    const { joins, made } = await joinStateTx(tx, cycleId);
+    const mine = joins.filter((j) => j.leadCompanyId === leadId);
+    if (!mine.length) throw Error("Those units aren't calibrated together.");
+    // Their people share one scope once it is made, so there is nothing to split back.
+    if (made.has(leadId)) throw Error(`Not separated: ${SCOPES_MADE}.`);
+    await tx.delete(onehrUnitJoin).where(and(eq(onehrUnitJoin.cycleId, cycleId), eq(onehrUnitJoin.leadCompanyId, leadId)));
+    await leaderEvent(tx, ctx, cycleId, 'performance.calibration-units.separated', { companyIds: mine.map((j) => j.companyId).sort(), leadId });
+  });
+}
+
 // ── Scope generation (D-B2-5) ───────────────────────────────────────────────────────────────────────────
 
 const GENERATED_TIERS = ['hod', 'bu', 'bg', 'group'] as const;
@@ -826,7 +909,14 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
         const headOf = new Map(heads.map((h) => [h.id, h]));
         for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, head.node, head.name ?? head.code ?? h, r); }
       } else if (tier === 'bu') {
-        for (const r of reviews) add(r.companyId, r.companyId, companyOf.get(r.companyId)?.name ?? r.companyId, r);
+        // Units calibrated together share the lead unit's scope, named for all of them.
+        const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
+        const nameOf = (id: string) => companyOf.get(id)?.name ?? id;
+        for (const r of reviews) {
+          const join = joins.find((j) => j.companyId === r.companyId), lead = join?.leadCompanyId ?? r.companyId;
+          const name = join ? `${joins.filter((j) => j.leadCompanyId === lead).map((j) => nameOf(j.companyId)).sort().join(' + ')} (PAT: ${nameOf(join.curveCompanyId)})` : nameOf(lead);
+          add(lead, lead, name, r);
+        }
       } else if (tier === 'bg') {
         for (const r of reviews) {
           const c = companyOf.get(r.companyId), node = c ? c.parent ?? c.id : null, nodeRow = node ? companyOf.get(node) : undefined;

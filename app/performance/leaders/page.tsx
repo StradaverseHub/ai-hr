@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PageHeader } from '@/components/ui';
-import { getCalibrationGroupBoard, getLeaderRoster, listCalibrationGroups, listHodAssignments, listLeaderSeats } from '@/packs/performance/service';
+import { getCalibrationGroupBoard, getLeaderRoster, getUnitJoinBoard, listCalibrationGroups, listHodAssignments, listLeaderSeats } from '@/packs/performance/service';
 import { LeadersAdmin } from './leaders-admin';
 import type { LeadersData } from './model';
 
@@ -15,12 +15,13 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
   const s = await requireOnehrAdminAccess();
   const t = await getTranslations('onehr.leaders');
   const { tab } = await searchParams;
-  const [roster, hods, seats, groups, board] = await Promise.all([
+  const [roster, hods, seats, groups, board, unitJoins] = await Promise.all([
     getLeaderRoster(s),
     listHodAssignments(s, { liveOnly: true }),
     listLeaderSeats(s, { liveOnly: true }),
     listCalibrationGroups(s),
     getCalibrationGroupBoard(s),
+    getUnitJoinBoard(s),
   ]);
   const data: LeadersData = {
     people: roster.people,
@@ -30,6 +31,7 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
     groups: groups.filter((g) => !g.retiredAt).map((g) => ({ id: g.id, name: g.name, members: g.members, chief: g.chief })),
     canWriteHod: roster.canWriteHod,
     canWriteGroupChief: roster.canWriteGroupChief,
+    unitJoins,
     canWriteLine: roster.canWriteLine,
     board,
   };
