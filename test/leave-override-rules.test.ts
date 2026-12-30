@@ -10,9 +10,9 @@
  *     absorbed items switched off, and it is asserted first because everything else is a change.
  *  2. THE TRIGGERS FIRE ON THE ENGINE'S OWN CONDITIONS, not on re-implemented ones — the advance-notice gate
  *     (65f466e2) and the submit-time balance guard (fef49b9a).
- *  3. CONSENT IS A SERVICE CONCERN. A rule that CHANGES an application is refused without the employee's
- *     explicit token, before anything is persisted, exactly as UnpaidConsentRequiredError already works. A
- *     client that skips the pop-out cannot submit a silently-converted application.
+ *  3. CONSENT IS A SERVICE CONCERN. A rule that takes days UNPAID is refused without the employee's explicit
+ *     token, before anything is persisted, exactly as UnpaidConsentRequiredError already works. The conversion to
+ *     Emergency Leave asks nobody since 559b2b0e: HR's setting decides it, for HR's own logins as well.
  *  4. THE CONVERSION ROUTES THROUGH THE EXISTING ENGINE. A converted application deducts from the source
  *     configured on Emergency Leave (Annual) — because Emergency is a CATEGORY, not an entitlement — and it
  *     is permanently distinguishable from an application filed as Emergency Leave in the first place.
@@ -20,8 +20,8 @@
  * 54667f1a — the card that listed every rule is gone from the leave type screen; one rule, (notice not met, convert to
  * Emergency Leave), is a tick box in Minimum Advance Notice now (test/leave-emergency-offer-54667f1a.test.ts). The engine and
  * the service parameter below stay: rules already saved go on deciding. Two answers changed with it: `block` for a notice
- * that is not met is "no offer", so the form no longer announces it, and a conversion whose Emergency Leave type is not
- * active is refused like any application with too little notice, instead of naming a setting the employee cannot change.
+ * that is not met is an ordinary refusal the form does not announce, and a conversion whose Emergency Leave type is not
+ * active is refused for everybody, in words that name the setting (559b2b0e).
  *
  * Harness note (mirrors leave-min-advance / leave-balance-source-upl): requestLeave's WITH CHECK RLS is
  * app.can_see_employment, so the applicant ctx must OWN the employmentId. Balance is seeded with an accrual
@@ -336,42 +336,18 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
     return { el, annual, typeId };
   }
 
-  it('THE SERVICE REFUSES A CONVERTING RULE WITHOUT CONSENT, and persists nothing', async () => {
-    const { ctx, employmentId } = await hireEmployeeCtx();
-    const { typeId } = await convertSetup();
-    const err = await requestLeave(ctx, {
-      employmentId,
-      leaveTypeId: typeId,
-      startDate: SHORT_START,
-      endDate: SHORT_END,
-      today: TODAY,
-    }).catch((e) => e);
-    expect(err).toBeInstanceOf(LeaveOverrideConsentRequiredError);
-    expect((err as LeaveOverrideConsentRequiredError).consentToken).toBe(CONVERT);
-    expect((err as LeaveOverrideConsentRequiredError).toTypeName).toBe('Emergency Leave');
-    // The employee is told WHAT they are agreeing to — the notice they gave against the notice required.
-    expect((err as LeaveOverrideConsentRequiredError).minAdvanceDays).toBe(7);
-    expect((err as LeaveOverrideConsentRequiredError).daysInAdvance).toBe(1);
-    expect(await requestRows(employmentId)).toHaveLength(0);
-  });
+  it.each([['nothing', undefined], ['the old agreement', [CONVERT]], ['an agreement to something else', [SPLIT]]])(
+    '559b2b0e: posted with %s, it is Emergency Leave and never the leave type that was sent',
+    async (_what, overrideConsent) => {
+      const { ctx, employmentId } = await hireEmployeeCtx();
+      const { el, annual, typeId } = await convertSetup();
+      await grant(employmentId, annual, 10);
+      await requestLeave(ctx, { employmentId, leaveTypeId: typeId, startDate: SHORT_START, endDate: SHORT_END, today: TODAY, overrideConsent });
+      expect((await requestRows(employmentId)).map((r) => r.leaveTypeId)).toEqual([el]);
+    },
+  );
 
-  it('consent for the OTHER rule is not consent for this one', async () => {
-    const { ctx, employmentId } = await hireEmployeeCtx();
-    const { typeId } = await convertSetup();
-    await expect(
-      requestLeave(ctx, {
-        employmentId,
-        leaveTypeId: typeId,
-        startDate: SHORT_START,
-        endDate: SHORT_END,
-        today: TODAY,
-        overrideConsent: [SPLIT],
-      }),
-    ).rejects.toBeInstanceOf(LeaveOverrideConsentRequiredError);
-    expect(await requestRows(employmentId)).toHaveLength(0);
-  });
-
-  it('WITH consent: ONE Emergency Leave application, and it still deducts the CONFIGURED SOURCE (Annual)', async () => {
+  it('ONE Emergency Leave application, and it still deducts the CONFIGURED SOURCE (Annual)', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const { el, annual, typeId } = await convertSetup();
     await grant(employmentId, annual, 10);
@@ -381,7 +357,6 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
       startDate: SHORT_START,
       endDate: SHORT_END,
       today: TODAY,
-      overrideConsent: [CONVERT],
     });
     const rows = await requestRows(employmentId);
     // ONE application, not two — the employee applied once and there is no second request to chase.
@@ -422,7 +397,6 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
       startDate: SHORT_START,
       endDate: SHORT_END,
       today: TODAY,
-      overrideConsent: [CONVERT],
     });
     const c = await latestEventPayload(b.tenantId, converted.leaveRequestId, 'leave-request.submitted');
     expect(c?.leaveOverrideApplied).toBe(true);
@@ -434,7 +408,9 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
     expect(c?.advanceNoticeOverride).toBe(true);
     expect(c?.daysInAdvance).toBe(1);
     expect(c?.minAdvanceDays).toBe(7);
-    expect(typeof c?.overrideConsentAt).toBe('string');
+    // 559b2b0e — HR's setting decided it, and nobody was asked.
+    expect(c?.convertedBy).toBe('rule');
+    expect(c?.overrideConsentAt).toBeUndefined();
 
     // …and an application the employee filed AS Emergency Leave carries none of it.
     const native = await requestLeave(ctx, {
@@ -498,7 +474,6 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
       startDate: SHORT_START,
       endDate: SHORT_END,
       today: TODAY,
-      overrideConsent: [CONVERT],
     });
     expect(res.parentGroupId).not.toBeNull();
     const rows = await requestRows(employmentId);
@@ -535,7 +510,6 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
       startDate: '2026-06-23',
       endDate: '2026-06-23',
       today: TODAY,
-      overrideConsent: [CONVERT],
     });
     const w = await latestEventPayload(b.tenantId, working.parentGroupId!, 'leave-request.emergency.submitted');
     expect(w?.leaveOverrideApplied).toBe(true);
@@ -556,7 +530,6 @@ describe('56910869 rule 1 · advance notice not met (65f466e2)', () => {
       startDate: SHORT_START,
       endDate: SHORT_END,
       today: TODAY,
-      overrideConsent: [CONVERT],
     });
     const c = await latestEventPayload(b.tenantId, calendar.parentGroupId!, 'leave-request.emergency.submitted');
     expect(c?.daysInAdvance).toBe(1);
@@ -693,7 +666,7 @@ describe('56910869 · several rules per leave type, each firing on its own trigg
     });
     await grant(employmentId, annual, 1);
 
-    // Neither consent alone is enough.
+    // The conversion is asked of nobody (559b2b0e); the unpaid day still is.
     await expect(
       requestLeave(ctx, {
         employmentId,
@@ -701,7 +674,6 @@ describe('56910869 · several rules per leave type, each firing on its own trigg
         startDate: SHORT_START,
         endDate: SHORT_END,
         today: TODAY,
-        overrideConsent: [CONVERT],
       }),
     ).rejects.toBeInstanceOf(LeaveOverrideConsentRequiredError);
     expect(await requestRows(employmentId)).toHaveLength(0);
@@ -712,7 +684,7 @@ describe('56910869 · several rules per leave type, each firing on its own trigg
       startDate: SHORT_START,
       endDate: SHORT_END,
       today: TODAY,
-      overrideConsent: [CONVERT, SPLIT],
+      overrideConsent: [SPLIT],
     });
     const rows = await requestRows(employmentId);
     expect(rows).toHaveLength(1);
@@ -723,11 +695,14 @@ describe('56910869 · several rules per leave type, each firing on its own trigg
     expect(payload?.overrideTrigger).toBe('advance_notice_not_met');
     expect(payload?.overrideAlsoSplitUnpaid).toBe(true);
     expect(payload?.overrideUnpaidDays).toBe(1);
+    // Both facts stand on one event: the setting converted it, and the employee agreed to the unpaid day.
+    expect(payload?.convertedBy).toBe('rule');
+    expect(typeof payload?.overrideConsentAt).toBe('string');
   });
 });
 
 // ── Telling the employee ──────────────────────────────────────────────────────────────────────────────
-describe('56910869 · the employee is TOLD before being asked', () => {
+describe('56910869 · the employee is TOLD before it is sent', () => {
   it('the preview reports the rule that will fire, with the figures the pop-out needs', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const { el, annual } = await emergencySetup();
@@ -748,7 +723,8 @@ describe('56910869 · the employee is TOLD before being asked', () => {
       trigger: 'advance_notice_not_met',
       action: 'convert_to_emergency',
       consentToken: CONVERT,
-      needsConsent: true,
+      needsConsent: false,
+      toTypeName: 'Emergency Leave',
       minAdvanceDays: 7,
       daysInAdvance: 1,
     });
@@ -805,23 +781,17 @@ describe('56910869 · the employee is TOLD before being asked', () => {
     expect(working.overrides![0]).toMatchObject({
       trigger: 'advance_notice_not_met',
       action: 'convert_to_emergency',
-      needsConsent: true,
+      needsConsent: false,
       minAdvanceDays: 7,
       daysInAdvance: 6,
       minAdvanceDayType: 'working_days',
     });
 
-    // …AND THE SUBMISSION AGREES. A preview that promised a question the submission does not ask (or stayed
+    // …AND THE SUBMISSION AGREES. A preview that announced a conversion the submission does not make (or stayed
     // silent about one it does) is the drift this pair exists to catch.
-    const asked = await requestLeave(ctx, {
-      employmentId,
-      leaveTypeId: workingType,
-      startDate: TUE_8_CAL_6_WORK,
-      endDate: TUE_8_CAL_6_WORK,
-      today: TODAY,
-    }).catch((e: unknown) => e);
-    expect(asked).toBeInstanceOf(LeaveOverrideConsentRequiredError);
-    expect(asked).toMatchObject({ consentToken: CONVERT, minAdvanceDays: 7, daysInAdvance: 6 });
+    const converted = await requestLeave(ctx, { employmentId, leaveTypeId: workingType, startDate: TUE_8_CAL_6_WORK, endDate: TUE_8_CAL_6_WORK, today: TODAY });
+    expect(await latestEventPayload(b.tenantId, converted.leaveRequestId, 'leave-request.submitted'))
+      .toMatchObject({ convertedFromLeaveTypeId: workingType, minAdvanceDays: 7, daysInAdvance: 6, advanceNoticeDayType: 'working_days' });
     const allowed = await requestLeave(ctx, {
       employmentId,
       leaveTypeId: calendarType,
@@ -887,15 +857,17 @@ describe('56910869 · HR configures it in the product, and the screen reads back
 // told they gave 3 days' notice when the wall calendar says 5, on the very dialog they must tick to agree
 // to. Only a source-shape assertion across the renderer sees it.
 describe('the conversion pop-out words itself in the unit the rule was judged in', () => {
-  const src = readFileSync(fileURLToPath(new URL('../components/leave-duration-fields.tsx', import.meta.url)), 'utf8')
+  // 559b2b0e — the sentence is drawn by "Will be submitted as"; the shape of what the server answers is still declared by the form.
+  const strip = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
     // Strip comments: the comment beside this branch deliberately names the very strings asserted below.
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
+  const src = strip('../components/leave/submitted-as.tsx');
 
   it('the renderer READS the unit the preview carries, and picks the wording from it', () => {
     // The client component declares the preview shape structurally (ADR-0080: the leave pack is server-side,
     // so it crosses as data, never as an import) — the field has to be declared there to be readable.
-    expect(src).toContain('minAdvanceDayType?:');
+    expect(strip('../components/leave-duration-fields.tsx')).toContain('minAdvanceDayType?:');
     expect(src).toContain("o.minAdvanceDayType === 'working_days'");
     expect(src).toContain("'override.convertNoticeWorking'");
     // The calendar sentence is still the one every other rule gets, word for word.

@@ -38,7 +38,8 @@ the form never drew, so it could not be sent.
    Sick, Annual and Unpaid Leave as when it is chosen directly. The form now draws its two questions for it as well. The
    attachment and the remark of a converted application are kept: the attachment on the first part, the remark on every part.
 8. **A waiting application cannot be moved to a date with too little notice while the box is ticked, HR included (D5).** An edit
-   never changes the leave type, so it is refused. Without the box HR can still move it.
+   never converts, so it is refused. Without the box HR can still move it, and with it HR can still change the rest of an
+   application whose start date stays.
 9. **The form says it before anything is sent, and holds still.** "Will be submitted as" has the room of its longest message
    from the start; the figures, the approval flow and the submit button follow the leave type it names. While the days are
    counted again the last answer stays, dimmed. An older open page still shows its question; the answer no longer matters.

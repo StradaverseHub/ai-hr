@@ -1091,6 +1091,7 @@ export function LeaveDurationFields({
           days={daysValue(preview?.days)}
           available={daysValue(balance?.available)}
           pending={daysValue(balance?.pending)}
+          expiringSoon={balance?.expiringSoon != null ? daysValue(balance.expiringSoon) : null}
           chosen={selected?.label ?? ''}
           to={to}
           possible={shortNotice?.to ?? null}

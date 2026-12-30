@@ -94,12 +94,14 @@ function Words({ title, name, children }: { title: string; name: string; childre
  * balance they come from, of the leave type it is submitted as. The line under each names that type, or where its days come
  * from; every line it can say has its room, so the figures change and nothing moves. A figure that is being read is a dash.
  */
-export function SubmittedAsFigures({ days, available, pending, chosen, to, possible, busy }: {
+export function SubmittedAsFigures({ days, available, pending, expiringSoon, chosen, to, possible, busy }: {
   /** Worded already, as every figure on the form is. */
   days: string;
   available: string;
   /** The days waiting for approval, while the application stays as it was chosen. */
   pending: string;
+  /** Replacement Leave only: the credit that runs out first (3fb1a611). */
+  expiringSoon?: string | null;
   chosen: string;
   /** What it is submitted as, or null while it stays as it was chosen. */
   to: ShortNoticeSubmission | null;
@@ -108,7 +110,7 @@ export function SubmittedAsFigures({ days, available, pending, chosen, to, possi
   busy: boolean;
 }) {
   const t = useTranslations('leave');
-  const waiting = `${t('breakdown.field.pendingApproval')}: ${pending}`;
+  const waiting = [`${t('breakdown.field.pendingApproval')}: ${pending}`, ...(expiringSoon ? [`${t('breakdown.field.expiringSoon')}: ${expiringSoon}`] : [])].join(' · ');
   const target = to ?? possible;
   const from = target && balanceLine(t, target);
   const show = to ? 'to' as const : 'chosen' as const;

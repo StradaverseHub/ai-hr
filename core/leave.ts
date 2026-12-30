@@ -9707,8 +9707,10 @@ async function editLeaveRequestInTransaction(
     //
     // 559b2b0e (D5) — an application that waits for a decision is not converted; it is refused, as before. Where HR's setting
     // turns too little notice into Emergency Leave, the refusal binds an administrator as well: their pass would keep the
-    // application under a type that a new one with the same dates could not have. Without the setting the pass stays.
-    const heldToNotice = !isAdmin(ctx) || noticeConversionRule(lt, p.leaveTypeId) !== null;
+    // application under a type that a new one with the same dates could not have. Without the setting the pass stays, and so it
+    // does for an administrator's edit that moves neither the start date nor the leave type: the notice was given when it was sent.
+    const moved = p.startDate !== req.startDate || p.leaveTypeId !== req.leaveTypeId;
+    const heldToNotice = !isAdmin(ctx) || (moved && noticeConversionRule(lt, p.leaveTypeId) !== null);
     const editMinAdvance = lt.minAdvanceDays ?? null;
     const editDayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
     let editNoticeSchedule: LeaveResolvedSchedule | undefined;

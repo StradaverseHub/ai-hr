@@ -219,7 +219,7 @@ describe('Edit and Edit & Resubmit say the same', () => {
       originalId: 'orig', reference: '3F9A1C2B', employmentId: OWN, types: TYPES, replacementCredits: CREDITS,
       was: { start: 'Was 28-Dec-2026', end: 'Was 28-Dec-2026' }, reasons: [], reason: 'Trip', remark: '', document: null,
       notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
-      values: { typeId, durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-28', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '', survivingChildren: '', preview: typeId ? PREVIEW : null, summary: typeId ? SUMMARY : null, emergencySplits: false },
+      values: { typeId, durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-28', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '', survivingChildren: '', preview: typeId ? PREVIEW : null, summary: typeId ? SUMMARY : null },
     });
     for (const typeId of ['', 'rl']) {
       render(said('en', <ResubmitLeaveDialog originalId="orig" reference="3F9A1C2B" returnContext="" ended={{ status: 'cancelled', line: null }}
