@@ -20,6 +20,8 @@ export interface TalentBoxProps {
   onMove?: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
   /** What opens under a name where the box is read only. */
   summary?: (person: BoxPerson) => ReactNode;
+  /** The card's own actions, bottom right. */
+  actions?: ReactNode;
   /** Left out where this box has no lock. */
   onLock?: () => Promise<string>;
 }
@@ -73,7 +75,7 @@ function Editor({ person, locked, confirm, onMove, say }: {
   );
 }
 
-export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, summary, onLock }: TalentBoxProps) {
+export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, box, confirm, onMove, summary, actions, onLock }: TalentBoxProps) {
   const [locking, setLocking] = useState(false);
   const [cell, setCell] = useState<{ column: number; pot: string } | null>(null);
   const [movedOnly, setMovedOnly] = useState(false);
@@ -187,6 +189,7 @@ export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, 
           <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(!movedOnly)}>Show moved {movedCount}</button>
         </div>
       ) : null}
+      {actions ? <div className="mt-3 flex justify-end">{actions}</div> : null}
       {box.locked || !onLock ? null : (
         <div className="mt-3 flex justify-end">
           <button type="button" className="primary" disabled={locking || box.closedReason !== null} onClick={() => void lock()}>Lock</button>

@@ -3,10 +3,11 @@
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
-import { chairPopulation, chairReview, chairSummary, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairReview, type ChairSummary, type ChairView } from './chair-review-model';
+import { chairPopulation, chairReview, chairStars, chairSummary, chairView, type ChairBands, type ChairPick, type ChairRead, type ChairReview, type ChairStars, type ChairSummary, type ChairView } from './chair-review-model';
 import { chairState, ownsAny } from './chair-state';
 import { pmEffectiveBand } from './core-bands';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
+import { audit } from './review-access';
 import { loadLiveRows } from './yearend-live-loader';
 import { calcRun, liveDeps } from './yearend-released-host';
 
@@ -47,6 +48,17 @@ export async function chairReviewFor(s: SessionContext, pick: ChairPick = {}): P
 export async function chairSummaryFor(s: SessionContext, id: number): Promise<ChairSummary | null> {
   const got = await loadChairReview(s);
   return got && chairSummary(got.read, got.review, id);
+}
+
+/** The Stars and Super Stars of the pick, for the file: one audit row a download. Null for anyone but the holder. */
+export async function chairStarsFor(s: SessionContext, pick: ChairPick = {}): Promise<ChairStars | null> {
+  const got = await loadChairReview(s);
+  if (!got) return null;
+  const stars = chairStars(got.read, got.review, pick);
+  await withTenant(s, (tx) => audit(tx, s, s.tenantId, 'chair-stars-downloaded', {
+    cycle: got.read.cycle?.id ?? null, rows: stars.rows.length, group: stars.group || null, unit: stars.unit || null,
+  }));
+  return stars;
 }
 
 /** Whether this session holds the seat: who is shown the way to the page. */

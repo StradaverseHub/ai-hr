@@ -32221,6 +32221,22 @@
         "unit": "Business unit",
         "businessGroup": "Business group",
         "lineManager": "Line manager"
+      },
+      "stars": {
+        "download": "Download",
+        "downloadTitle": "Download Stars and Super Stars (Excel)",
+        "title": "Stars and Super Stars",
+        "name": "Name",
+        "employeeId": "Employee ID",
+        "jobTitle": "Job title",
+        "businessGroup": "Business group",
+        "unit": "Unit",
+        "department": "Department",
+        "jobGrade": "Job grade",
+        "lineManager": "Line manager",
+        "kpiBand": "KPI band",
+        "potentialBand": "Potential band",
+        "talentStatus": "Talent status"
       }
     },
     "buLine": {

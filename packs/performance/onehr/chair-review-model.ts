@@ -181,3 +181,27 @@ export function chairSummary(r: ChairRead, review: ChairReview, id: number): Cha
     businessGroup: g?.label ?? '', lineManager: r.people.find((x) => x.id === id)?.manager_name ?? '',
   };
 }
+
+export type ChairStars = {
+  /** The group it was narrowed to, as it shows; null for every group. */
+  scope: string | null; group: string; unit: string;
+  /** In the file's column order: name, employee ID, job title, business group, unit, department, job grade, line manager,
+   * KPI band, potential band, talent status. */
+  rows: string[][];
+};
+
+/** `chair_stars_download`: the Stars and Super Stars of the pick the page shows, in the record's own spelling. */
+export function chairStars(r: ChairRead, review: ChairReview, pick: ChairPick = {}): ChairStars {
+  const view = chairView(review, pick);
+  const raw = new Map(r.people.map((p) => [p.id, p]));
+  const sorted = view.people.filter((p) => p.category === 'Super Star' || p.category === 'Star')
+    .sort((a, b) => order(lower(a.group), lower(b.group)) || order(lower(a.unit), lower(b.unit)) || order(lower(a.name), lower(b.name)) || a.id - b.id);
+  return {
+    scope: view.group ? view.groups.find((g) => g.key === view.group)?.label ?? view.group : null, group: view.group, unit: view.unit,
+    rows: sorted.map((p) => {
+      const u = raw.get(p.id)!;
+      return [p.name, p.employeeId, u.job_title ?? '', u.business_group, u.company ?? '', u.department ?? '', u.job_grade ?? '',
+        u.manager_name ?? '', p.performance, p.potential, p.category];
+    }),
+  };
+}

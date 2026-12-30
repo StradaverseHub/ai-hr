@@ -57,8 +57,10 @@ export default async function YearendChairTalentBoxPage({ searchParams }: { sear
     status: t('notReleased'),
     text: view.groups.some((g) => g.released) ? t('notReleasedScope', { scope: view.label ?? t('allGroups') }) : t('notReleasedFirst'),
   } : null;
+  const picked = new URLSearchParams([['group', view.group], ['unit', view.unit]].filter(([, v]) => v)).toString();
   return (
     <ChairTalentBoxScreen key={`${view.group}|${view.unit}`} title={t('title')} unit={view.label ?? t('allGroups')} nav={nav}
+      download={{ href: `/performance/yearend/talent-box/chair/stars${picked ? `?${picked}` : ''}`, label: t('stars.download'), title: t('stars.downloadTitle') }}
       notReleased={notReleased} box={{ people, pat: null, locked: true, closedReason: t('readOnly') }} />
   );
 }
