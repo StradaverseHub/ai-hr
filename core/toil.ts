@@ -17,6 +17,7 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertCanDecide } from './approvals';
 import { earnedCycleStart } from './leave';

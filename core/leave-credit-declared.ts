@@ -212,7 +212,9 @@ export async function leaveCreditDates(ctx: SessionContext, p: { employmentId: s
   if (dates.length === 0 || dates.length > CREDIT_DATES_MAX || !dates.every(isCalendarDate)) throw new LeaveCreditError('Enter a valid date worked.');
   return withTenant(ctx, async (tx) => {
     await assertAdminForEmploymentTx(tx, p.employmentId, "read this employee's attendance for a Replacement Credit");
-    await tx.execute(sql`select set_config('statement_timeout', ${String(ATTENDANCE_WAIT_MS)}, true)`);
+    // A tighter limit that is already there stays.
+    await tx.execute(sql`select set_config('statement_timeout', least(coalesce(nullif(setting::int, 0), ${ATTENDANCE_WAIT_MS}), ${ATTENDANCE_WAIT_MS})::text, true)
+      from pg_catalog.pg_settings where name = 'statement_timeout'`);
     const { overtimeOnDatesTx } = await import('../packs/attendance/service');
     const attendance = await overtimeOnDatesTx(tx, ctx, { employmentId: p.employmentId, dates });
     return dates.map((workedDate): CreditDateView => {
