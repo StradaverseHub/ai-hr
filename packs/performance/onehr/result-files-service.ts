@@ -22,7 +22,7 @@ import { careerPlanSheets } from './career-plans-export';
 import { latePassSheets } from './late-passes-export';
 import { lockStatusSheets, type Sheet } from './lock-status-export';
 import { raterExtremeSheets } from './rater-extremes-export';
-import { userSheets } from './people-files-export';
+import { panelSheets, userSheets } from './people-files-export';
 
 const kinds = ['competency-lines', 'potential', 'talent-status'] as const;
 type Kind = (typeof kinds)[number];
@@ -45,6 +45,7 @@ const NOTES: Record<Kind, readonly (readonly [string, string])[]> = {
 };
 
 const USERS_WHAT = 'The roster as it stands today, one row a person, leavers included: who leads them, their record, their user role, whether they take part in this cycle and what they lead. It never holds an identity or passport number, a password or a private display name. HOD of and Line manager of count people still here who report to them.';
+const PANELS_WHAT = 'Who rates whom in the cycle’s 360: a row for each assessor on each panel. The identity columns describe the person rated.';
 const LOCK_STATUS_WHAT = 'Each calibration scope in four sheets (HOD, Calibrator, BU CEO, BG CEO): who locks it, how many people, how many have their inputs in, whether performance and potential are locked, and when its part closes. Locks and inputs only, never a band. A lock is final for the people under it.';
 
 const LATE_PASSES_WHAT = 'Every late pass of the cycle, one row each: who has it, which part, until when, who gave it and why, and whether it is open, used or ended.';
@@ -77,6 +78,7 @@ export async function exportResultFile(ctx: SessionContext, cycleId: string, raw
   if (rawKind === 'career-plans') return exportSheetFile(ctx, cycleId, rawKind, careerPlanSheets, CAREER_PLANS_WHAT);
   if (rawKind === 'rater-extremes') return exportSheetFile(ctx, cycleId, rawKind, raterExtremeSheets, RATER_EXTREMES_WHAT);
   if (rawKind === 'users') return exportSheetFile(ctx, cycleId, rawKind, userSheets, USERS_WHAT);
+  if (rawKind === 'panels') return exportSheetFile(ctx, cycleId, rawKind, panelSheets, PANELS_WHAT);
   if (rawKind === 'late-passes') return exportSheetFile(ctx, cycleId, rawKind, latePassSheets, LATE_PASSES_WHAT);
   const parsed = z.enum(kinds).safeParse(rawKind);
   if (!parsed.success || !z.uuid().safeParse(cycleId).success) return null;
