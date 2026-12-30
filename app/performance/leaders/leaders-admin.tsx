@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Card, Field, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { Segmented } from '@/components/ui/segmented';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { EmployeeSearchField, type EmployeeSearchOption } from '@/components/employee-search-field';
 import { employeeLabel } from '@/lib/employee-code';
 import {
@@ -265,15 +266,16 @@ export function HodPreview({ data, change, onClose, onApplied }: { data: Leaders
 function SeatPanel({ data, seat, seatType, companyId, calibrationGroupId, onDone }: { data: LeadersData; seat: LeadersSeat | undefined; seatType: LeaderSeatKind; companyId: string | null; calibrationGroupId: string | null; onDone: () => void }) {
   const t = useTranslations('onehr.leaders');
   const router = useRouter();
-  const { options } = usePeople(data);
+  const { options, label } = usePeople(data);
   const [next, setNext] = useState('');
+  const [asking, setAsking] = useState<'save' | 'end' | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const r = await appointLeaderSeatAction({ seatType, companyId, calibrationGroupId, holderEmploymentId: next });
+    const r = await appointLeaderSeatAction({ seatType, companyId, calibrationGroupId, holderEmploymentId: next, expectedHolderEmploymentId: seat?.holderEmploymentId ?? null });
     if ('error' in r) { setError(r.error); return; }
-    setError(''); setNotice(r.data.unchanged ? t('seatUnchanged') : t('seatSaved')); router.refresh();
+    setError(''); setNotice(r.data.unchanged ? t('seatUnchanged') : [t('seatSaved'), r.data.note].filter(Boolean).join(' ')); router.refresh();
   });
   const end = () => start(async () => {
     if (!seat) return;
@@ -281,15 +283,33 @@ function SeatPanel({ data, seat, seatType, companyId, calibrationGroupId, onDone
     if ('error' in r) { setError(r.error); return; }
     setError(''); setNotice(t('seatEnded')); router.refresh();
   });
+  const current = holderText(seat, t('vacant'));
+  const question = () => {
+    if (asking === 'end') return t('seatConfirmEnd', { outgoing: current });
+    const incoming = label(next);
+    const main = seat ? t('seatConfirmReplace', { incoming, outgoing: current }) : t('seatConfirmFill', { incoming });
+    const moves = data.seats.some((s) => s.holderEmploymentId === next && s.id !== seat?.id);
+    return moves ? `${main} ${t('seatConfirmMove', { incoming })}` : main;
+  };
   return (
     <div className="space-y-3">
-      <p className="text-sm"><span className="text-muted-foreground">{t('now')}: </span>{seat ? employeeLabel(seat.holderEmployeeCode, seat.holderName ?? '') : t('vacant')}</p>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full space-y-1 sm:w-80"><span className="text-sm font-medium">{t('changeTo')}</span><PersonPicker options={options} onChange={setNext} /></div>
-        <Button aria-busy={pending} type="button" size="sm" disabled={!next || pending} onClick={save}>{t('save')}</Button>
-        {seat && <Button aria-busy={pending} type="button" size="sm" variant="outline" disabled={pending} onClick={end}>{t('endSeat')}</Button>}
+      <p className="text-sm"><span className="text-muted-foreground">{t('now')}: </span>{current}</p>
+      <div className="w-full space-y-1 sm:w-80"><span className="text-sm font-medium">{t('changeTo')}</span><PersonPicker options={options} onChange={setNext} /></div>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>{t('cancel')}</Button>
+        {seat && <Button aria-busy={pending} type="button" size="sm" variant="outline" disabled={pending} onClick={() => setAsking('end')}>{t('endSeat')}</Button>}
+        <Button aria-busy={pending} type="button" size="sm" disabled={!next || pending} onClick={() => setAsking('save')}>{t('save')}</Button>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title={t('seatConfirmTitle')}
+          description={question()}
+          confirmLabel={asking === 'end' ? t('endSeat') : t('save')}
+          variant={asking === 'end' ? 'destructive' : 'default'}
+          onConfirm={() => { setAsking(null); (asking === 'end' ? end : save)(); }}
+          onCancel={() => setAsking(null)}
+        />
+      )}
       <Alert text={error} />
       {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
     </div>
