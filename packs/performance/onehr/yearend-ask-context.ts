@@ -1,6 +1,7 @@
 import type { Access } from './access';
 import type { HomeStepKey } from './home-cards';
 import type { HomeRow, PerformanceHomeView } from './performance-home-model';
+import type { PerformanceWorkspaceItem } from './service';
 import type { PerformanceTabId } from './tab-model';
 import type { AskAct, AskLead, YearendAskContext } from './yearend-ask-model';
 
@@ -14,6 +15,16 @@ const STEP_PART: Partial<Record<HomeStepKey, Parameters<Access['module']>[0]>> =
 const TAB_PART: Partial<Record<PerformanceTabId, Parameters<Access['module']>[0]>> = {
   'pm.my': 'pm', 'pm.setting': 'pm', 'competency.my': 'competency', 'plan.my': 'idp', 'plan.profile': 'idp', 'feedback.assessments': 'tm_rate', 'feedback.feedback': 'tm_rated',
 };
+
+/** The same rule for a card on their work list. A card for their part in someone else's review is not theirs to lose. */
+export function workItemAllowed(item: Pick<PerformanceWorkspaceItem, 'kind' | 'view' | 'module' | 'stage'>, module: Access['module']): boolean {
+  if (item.view !== 'mine') return true;
+  if (item.kind === 'feedback') return module('tm_rate');
+  if (item.stage === 'competency') return module('competency');
+  if (item.module === 'pm') return module('pm');
+  if (item.module === 'idp') return module('idp');
+  return item.module !== 'tm' || module('tm_rated');
+}
 
 /** Only whether anything has been released to them, never how much. */
 const ledOpen = (led: NonNullable<PerformanceHomeView['led']>) => 'performance' in led && [led.performance, led.potential, led.talent].some((tally) => tally.released > 0);

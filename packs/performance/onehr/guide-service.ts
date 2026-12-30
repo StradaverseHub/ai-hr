@@ -6,18 +6,18 @@ import {bindAiSpendTaskTx} from '../../../core/ai-spend-task';
 import {draftInputDigest} from '../../../lib/ai/draft-input';
 import {assertPerformanceProviderSourceTx} from './provider-source-authority';
 import {createHash} from 'node:crypto';
-import {and,asc,desc,eq,sql} from 'drizzle-orm';
+import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../../db/client';
-import {onehrCycle,onehrReview,reviewCycle} from '../../../db/schema';
 import {withPerformanceTenant} from '../../../core/module-gate';
 import {searchKnowledgeArticlesTx} from '../../../core/knowledge-base';
 import {generateDraft,type ResolvedAiConfig} from '../../../lib/ai';
 import { toOpenXmlReport } from '../../../lib/report-xlsx';
 import {assessmentAiConfigTx,assessmentAiFeatureEnabledTx} from './ai-settings';
 import {performanceWorkspaceTx,type PerformanceWorkspaceItem} from './service';
-import {getAssessmentPersonalRecordTx} from './personal-record-service';
-import {policySchema} from './model';
+import {loadAccess} from './access-store';
+import {workItemAllowed} from './yearend-ask-context';
+import {factsLeak} from './midyear-ask-model';
 import {performanceGuideContext,performanceGuideMatches,performanceQuestionRefusal,resolvePerformanceGuideSelection,type PerformanceGuideFact} from './guide-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 
@@ -26,39 +26,22 @@ const stateNames={open:'waiting on you',waiting:'waiting on someone else',done:'
 function itemLink(item:PerformanceWorkspaceItem){return `/performance/workspace?${new URLSearchParams({cycle:item.cycleId,view:item.view,module:item.module,stage:item.stage,[item.kind]:item.id})}`;}
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 async function configTx(tx:Tx,ctx:SessionContext){try{return await assessmentAiConfigTx(tx,ctx,'review');}catch{return null;}}
-/** Same authorized worklist and own-record projector as the screens. No reviewer comments or scores from colleagues. */
+/** Where the person's own work stands, in counts, and the guide articles. No result, band, score, rater or anyone's name:
+ * a page that shows those has its own reader. A part switched off for their user role is left out. */
 export async function getPerformanceGuideFacts(ctx:SessionContext,question:string):Promise<PerformanceGuideFact[]>{
  ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))};return withPerformanceTenant(ctx,tx=>getPerformanceGuideFactsTx(tx,ctx,question));
 }
 export async function getPerformanceGuideFactsTx(tx:Tx,ctx:SessionContext,question:string):Promise<PerformanceGuideFact[]>{
- await assertPerformanceProviderSourceTx(tx,ctx);const items=await performanceWorkspaceTx(tx,ctx),facts:PerformanceGuideFact[]=[];
- facts.push({id:'dashboard',label:'Your Performance workspace',text:items.length?`You have ${items.filter(i=>i.state==='open').length} current tasks waiting on you. Your remaining Performance tasks and dates are listed in your workspace.`:'You have no current Performance tasks. Your previous reviews remain in your record.',href:'/performance/workspace',source:'Your dashboard'});
+ await assertPerformanceProviderSourceTx(tx,ctx);
+ const access=await loadAccess(tx,ctx),items=(await performanceWorkspaceTx(tx,ctx)).filter(item=>workItemAllowed(item,key=>access.module(key))),facts:PerformanceGuideFact[]=[];
+ const open=items.filter(i=>i.state==='open').length;
+ facts.push({id:'dashboard',label:'Your Performance workspace',text:items.length?`You have ${open} current ${open===1?'task':'tasks'} waiting on you. Your remaining Performance tasks and dates are listed in your workspace.`:'You have no current Performance tasks. Your previous reviews remain in your record.',href:'/performance/workspace',source:'Your dashboard'});
  for(const key of [...new Set(items.map(i=>`${i.cycleId}:${i.view}:${i.stage}`))]){const group=items.filter(i=>`${i.cycleId}:${i.view}:${i.stage}`===key),first=group[0];facts.push({id:`summary:${key}`,label:`${first.cycle}: ${stageNames[first.stage]??first.stage} progress`,text:`${first.cycle} · ${stageNames[first.stage]??first.stage}: ${group.filter(i=>i.state==='open').length} waiting on you, ${group.filter(i=>i.state==='waiting').length} waiting on someone else, ${group.filter(i=>i.state==='done').length} complete, ${group.filter(i=>i.state==='later').length} not open yet.`,href:itemLink(first),source:'Your dashboard'});}
- for(const item of items)facts.push({id:`task:${item.key}`,label:`${stageNames[item.stage]??item.stage}: ${item.view==='mine'&&item.kind==='review'?'your review':item.title}`,text:`${item.cycle} · ${stageNames[item.stage]??item.stage}: ${item.view==='mine'&&item.kind==='review'?'your review':item.title} is ${stateNames[item.state]}.`,href:itemLink(item),source:'Your dashboard'});
- const records=await(async()=>{
-  const rows=await tx.select({id:onehrReview.reviewId,employmentId:onehrReview.employmentId}).from(onehrReview).innerJoin(reviewCycle,eq(reviewCycle.id,onehrReview.cycleId)).where(and(sql`${reviewCycle.status}<>'draft'`,sql`exists(select 1 from employment e where e.id=${onehrReview.employmentId} and app.is_self_person(e.person_id))`)).orderBy(desc(reviewCycle.periodEnd),asc(onehrReview.reviewId));
-  const anchors=rows.filter((r,i)=>rows.findIndex(v=>v.employmentId===r.employmentId)===i),result=[];
-  for(const anchor of anchors)result.push({anchor:anchor.id,record:await getAssessmentPersonalRecordTx(tx,ctx,anchor.id)});
-  const cycleIds=[...new Set(items.map(i=>i.cycleId))];
-  // Calendar facts are limited to assigned work cells, including a person's 360 assignments.
-  for(const cycleId of cycleIds){const [row]=await tx.select({policy:onehrCycle.policy}).from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));if(!row)continue;const policy=policySchema.parse(row.policy);
-   for(const item of items.filter(i=>i.cycleId===cycleId)){const cell=item.kind==='feedback'?'f360':item.cell;if(!cell)continue;const window=policy.windows[cell];if(!window)continue;
-    const format=(date:string)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(date));
-    facts.push({id:`calendar:${item.key}`,label:`${stageNames[item.stage]??item.stage} dates`,text:`${item.cycle} · ${stageNames[item.stage]??item.stage}${window.opensAt?`: opens ${format(window.opensAt)}`:''}${window.closesAt?`; closes ${format(window.closesAt)}`:''} (Malaysia time).`,href:itemLink(item),source:'Your dashboard'});
-   }
-  }
-  return result;
- })();
- for(const {anchor,record} of records){const href=`/me/performance?recordFor=${anchor}`;
-  facts.push({id:`record:${anchor}`,label:'Your full Performance record',text:'Your record contains your current review, released results, 360 reports and development plan history.',href,source:'Your record'});
-  if(record.current){const current=record.current;
-   facts.push({id:`current:${anchor}`,label:'Your current result',text:`${current.name}: ${current.performance?`your approved performance band is ${current.performance}.`:'Your performance result is not available yet.'} ${current.report?'Your combined 360 report is available.':'Your 360 report appears once HR releases it.'}`,href,source:'Your record'});
-  }
-  for(const row of record.history.filter(row=>!row.current).slice(0,6))facts.push({id:`history:${row.id}`,label:`Your result: ${row.name}`,text:`${row.name}: ${row.performance?`released performance band ${row.performance}`:'no performance band released'}; ${row.potential?`released potential band ${row.potential}`:'no potential band released'}. ${row.report?'Your combined 360 report is available.':'Your 360 report is not released.'}`,href:`${href}&record=${row.id}`,source:'Your record'});
- }
+ // Only their own review is named one by one. A card about anyone else is titled with that person or unit, so it stays in the counts above.
+ for(const item of items.filter(i=>i.view==='mine'&&i.kind==='review'))facts.push({id:`task:${item.key}`,label:`${stageNames[item.stage]??item.stage}: your review`,text:`${item.cycle} · ${stageNames[item.stage]??item.stage}: your review is ${stateNames[item.state]}.`,href:itemLink(item),source:'Your dashboard'});
  const articles=await searchKnowledgeArticlesTx(tx,ctx,question,'performance-faq','dashboard');
  for(const article of articles)facts.push({id:`guide:${article.id}`,label:article.title,text:article.body.slice(0,700),href:`/knowledge-base/${article.id}`,source:'Performance guide'});
- return facts;
+ return facts.filter(f=>!factsLeak([f.label,f.text]).length);
 }
 /** Finite own-task grammar only. Keyword hits do not prove a question's subject, polarity or scope.
  * Source-owned shortcuts remain usable in all six locales; human wording stays local. */
