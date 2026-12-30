@@ -163,6 +163,9 @@ import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-ea
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
+import { noticeConversionRule, noticeConversionTargetOf } from './leave-override';
+import type { ShortNoticeSetting } from '../lib/leave-short-notice';
+import { leaveTypeIs } from '../lib/leave-type-role';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -2461,7 +2464,7 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
   const perform = async (tx: Tx) => {
     const [rows, [emp]] = await Promise.all([
       tx
-        .select({ ...ELIGIBLE_LEAVE_TYPE_FIELDS, ...leaveReasonRuleColumns })
+        .select({ ...ELIGIBLE_LEAVE_TYPE_FIELDS, ...leaveReasonRuleColumns, overrideRules: leaveType.overrideRules })
         .from(leaveType)
         .where(isNull(leaveType.archivedAt)),
       applyMenuEmploymentTx(tx,employmentId),
@@ -2469,10 +2472,24 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
     // df384f3d — what each type's Reason field asks and offers, read in the statement above; the application forms draw the
     // field by it. The mobile app and the assistant pick their own fields from this list and do not send it on.
     const reasonRules = new Map(rows.map((row) => [row.id, leaveReasonRuleOf(row)] as const));
-    const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, ...type }) => type);
+    // 559b2b0e — likewise for the web forms alone: what an application with too little notice is submitted as, by the types
+    // the statement above read. Emergency Leave need not be a type this employee may choose, so it is not in the list itself.
+    const named = (type: (typeof rows)[number] | undefined) => type ? { id: type.id, label: pickName(type.name, type.i18n, locale) } : null;
+    const shortNoticeOf = (row: (typeof rows)[number]): { shortNotice?: ShortNoticeSetting } => {
+      const rule = row.minAdvanceDays == null ? null : noticeConversionRule(row, row.id);
+      if (!rule) return {};
+      const to = noticeConversionTargetOf(rule, rows);
+      if (!to) return { shortNotice: { to: null } };
+      const splits = leaveTypeIs(to, 'emergency') && to.balanceSourceTypeId == null;
+      // Its division looks Annual Leave up by its code (core/leave.ts planEmergencyLeavePartsTx).
+      const takesFrom = named(rows.find((type) => splits ? type.code === 'ANNUAL' : type.id === to.balanceSourceTypeId));
+      return { shortNotice: { to: { ...named(to)!, splits, takesFrom, reasonRule: reasonRules.get(to.id)! } } };
+    };
+    const shortNotice = new Map(rows.map((row) => [row.id, shortNoticeOf(row)] as const));
+    const types = rows.map(({ reasonShown: _reasonShown, tickedReasonIds: _tickedReasonIds, overrideRules: _overrideRules, ...type }) => type);
     const offered = eligibleLeaveTypesFrom(types, emp, locale, employmentId,
       await replacementLeaveAudienceForTypesTx(tx, ctx, types, [employmentId], todayInKualaLumpur()));
-    return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)! }));
+    return offered.map((type) => ({ ...type, reasonRule: reasonRules.get(type.id)!, ...shortNotice.get(type.id) }));
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
 }

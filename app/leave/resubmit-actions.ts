@@ -61,6 +61,7 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
       borrowsBalance: type.balanceSourceTypeId != null,
       eventQuota: type.eventQuota,
       reasonRule: type.reasonRule,
+      shortNotice: type.shortNotice,
     }));
     const type = form.typeState === 'offered' ? (offeredTypes.find((option) => option.id === original.leaveTypeId) ?? null) : null;
     const { durationType, halfDayEdge, durationLost, halfDayLost } = resubmissionDuration(original, type);
@@ -110,7 +111,6 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
           survivingChildren: original.survivingChildren == null ? '' : String(original.survivingChildren),
           preview,
           summary,
-          emergencySplits: form.emergencySplits,
         },
         was: {
           start: t('resubmit.was', { value: formatDmy(original.startDate) }),
