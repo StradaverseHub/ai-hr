@@ -107,7 +107,7 @@ export async function recheckIdp27Mail(tx: Tx, tenantId: string, id: string, now
     const { cycleId, q } = detail as { cycleId: string; q: Quarter };
     const today = todayInKualaLumpur(now);
     const facts = await readFacts(tx);
-    if (!facts.plans.some((p) => p.cycleId === cycleId)) return MODULE_OFF;
+    if (!facts.pageOn || !facts.plans.some((p) => p.cycleId === cycleId && p.idpOn)) return MODULE_OFF;
     const people = population(facts, today).filter((p) => p.cycleId === cycleId);
     if (!people.length) return null;
     const dates = await idp27QuarterDates(tx, cycleId, people[0]!.planYear);

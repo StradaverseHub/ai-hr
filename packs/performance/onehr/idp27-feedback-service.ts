@@ -9,7 +9,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { loadAccess } from './access-store';
 import { isSelf, loadCycle } from './review-access';
-import { idp27QuarterDates, ownPlanCountsInstead } from './idp27-checkin-gates';
+import { idp27QuarterDates, ownPlanCountsInstead, idp27PageOn } from './idp27-checkin-gates';
 import {
   CheckinRefused, FEEDBACK_CLOSED, FEEDBACK_SHUT, LM_ONLY, NO_THEIR_PLAN, STALE_FEEDBACK,
   cleanFeedback, dayFull, feedbackUntil, notInYet, quarterWindows, type Answer, type CheckinItem, type CheckinStatus,
@@ -37,14 +37,15 @@ async function theirPlans(tx: Tx, ids: readonly string[]): Promise<Map<string, T
     const year = Number(cycle.native.periodEnd.slice(0, 4)) + (cycle.policy.kind === 'year_end' ? 1 : 0);
     return { ...r, cycle, year };
   }).sort((a, b) => b.year - a.year || b.savedAt!.getTime() - a.savedAt!.getTime());
+  const pageOn = await idp27PageOn(tx);
   const seen = new Set<string>();
   for (const { employmentId, cycle, year } of newest) {
     if (seen.has(employmentId)) continue;
     seen.add(employmentId);
     const { modules } = cycle.policy;
-    if (!modules.pm || !modules.idp || modules.review === false) continue;
+    if (!modules.idp) continue;
     const own = await ownPlanCountsInstead(tx, employmentId, year);
-    if (own !== true) out.set(employmentId, { employmentId, cycle, year, writable: own === false });
+    if (own !== true) out.set(employmentId, { employmentId, cycle, year, writable: own === false && pageOn });
   }
   return out;
 }

@@ -10088,6 +10088,13 @@
       "when": 1795496017900,
       "tag": "18600_onehr_idp27_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 21400,
+      "version": "7",
+      "when": 1795497017900,
+      "tag": "18601_onehr_idp27_module_rule",
+      "breakpoints": true
     }
   ]
 }

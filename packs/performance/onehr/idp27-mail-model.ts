@@ -15,11 +15,11 @@ export type MailPerson = {
 };
 export type MailPlan = {
   cycleId: string; cycle: string; planYear: number; savedAt: string; person: MailPerson; manager: MailPerson | null;
-  ownLater: boolean; items: { id: string; fromOn: string | null; toOn: string | null }[];
+  ownLater: boolean; idpOn: boolean; items: { id: string; fromOn: string | null; toOn: string | null }[];
   submitted: Quarter[]; done: { q: Quarter; itemId: string }[];
 };
 export type MailFacts = {
-  serviceCounts: boolean; builtinModules: { full?: UserRoleModule[]; basic?: UserRoleModule[] }; plans: MailPlan[];
+  pageOn: boolean; serviceCounts: boolean; builtinModules: { full?: UserRoleModule[]; basic?: UserRoleModule[] }; plans: MailPlan[];
 };
 export type MailDraft = {
   kind: Idp27DayKind; cycleId: string; q: Quarter; userId: string | null; vals: Record<string, string>;
@@ -63,7 +63,8 @@ export function population(facts: MailFacts, today: string): MailPlan[] {
     const cur = newest.get(p.person.employmentId);
     if (!cur || rank(p) > rank(cur)) newest.set(p.person.employmentId, p);
   }
-  return [...newest.values()].filter((p) => !p.ownLater);
+  // The module is asked of the newest plan only: an older one is never mailed about in its place.
+  return facts.pageOn ? [...newest.values()].filter((p) => p.idpOn && !p.ownLater) : [];
 }
 
 /** Something in the plan is asked that quarter and it is not submitted. */
