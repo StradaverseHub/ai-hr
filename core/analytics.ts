@@ -519,10 +519,10 @@ function newHiresRowsTx(tx:Tx,scopeIds:string[]|undefined,p:PeriodReportInput) {
       );
 }
 
-/** Complete export; the page API below never limits this source. */
+/** Complete export, in the order of the page: people of one date by name. The page API below never limits this source. */
 export function newHires(ctx:SessionContext,scopeIds:string[]|undefined,p:PeriodReportInput):Promise<HireRow[]>{
   return withTenant(ctx,async tx=>{
-    const rows=await newHiresRowsTx(tx,scopeIds,p).orderBy(desc(employment.hiredOn));
+    const rows=await newHiresRowsTx(tx,scopeIds,p).orderBy(desc(employment.hiredOn),person.fullName,employment.id,assignment.id);
     return rows.map(({employmentId,assignmentId,...row})=>row);
   });
 }
@@ -596,10 +596,10 @@ function terminationsRowsTx(tx:Tx,scopeIds:string[]|undefined,p:PeriodReportInpu
       );
 }
 
-/** Complete export; the page API below never limits this source. */
+/** Complete export, in the order of the page: people of one date by name. The page API below never limits this source. */
 export function terminations(ctx:SessionContext,scopeIds:string[]|undefined,p:PeriodReportInput):Promise<TerminationRow[]>{
   return withTenant(ctx,async tx=>{
-    const rows=await terminationsRowsTx(tx,scopeIds,p).orderBy(desc(employment.terminatedOn));
+    const rows=await terminationsRowsTx(tx,scopeIds,p).orderBy(desc(employment.terminatedOn),person.fullName,employment.id,sql`${sql.identifier('assignment_id')}`);
     return rows.map(({employmentId,assignmentId,...row})=>row);
   });
 }
@@ -736,10 +736,10 @@ function changeJobTransactionsRowsTx(tx:Tx,scopeIds:string[]|undefined,p:PeriodR
       );
 }
 
-/** Complete export; the page API below never limits this source. */
+/** Complete export, in the order of the page: people of one date by name. The page API below never limits this source. */
 export function changeJobTransactions(ctx:SessionContext,scopeIds:string[]|undefined,p:PeriodReportInput):Promise<ChangeJobRow[]>{
   return withTenant(ctx,async tx=>{
-    const rows=await changeJobTransactionsRowsTx(tx,scopeIds,p).orderBy(desc(assignment.validFrom), person.fullName);
+    const rows=await changeJobTransactionsRowsTx(tx,scopeIds,p).orderBy(desc(assignment.validFrom),person.fullName,employment.id,assignment.id);
     return rows.map(({employmentId,assignmentId,...row})=>row);
   });
 }

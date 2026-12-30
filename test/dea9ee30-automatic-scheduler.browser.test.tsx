@@ -317,7 +317,8 @@ describe('the pictures', () => {
     screen.getByTestId('tab-save-bar').style.visibility = 'hidden';
     const name = `dea9ee30-${state.replace(/ /g, '-')}-${width}-${mode}-${locale}`;
     const image = await page.screenshot({ element: card, path: `../.vitest-attachments/${name}.png`, animations: 'disabled', scale: 'css', base64: true });
-    expect(image.base64.length).toBeGreaterThan(5_000);
+    // The smallest card says one line.
+    expect(image.base64.length).toBeGreaterThan(2_000);
     console.info('AUTOMATIC_SCHEDULER ' + JSON.stringify({ name, png: image.base64 }));
   });
 });

@@ -41,8 +41,8 @@ const COUNTS = 9;
 const countHead = cn(thCls, 'w-13 min-w-13 text-right');
 const wideCountHead = cn(thCls, 'w-17 min-w-17 text-right');
 /** The two links of a run, on one line each. Where a language's words are too long for that they go on to a second line, between
- *  words, so the column stays in view. Every line of the list has the same two, so all of them are as tall. */
-const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:text-left [&>*]:whitespace-normal!';
+ *  words, so the column stays in view; the lines of one link are closer than the two links. Every line of the list has the same two, so all of them are as tall. */
+const linksCls = 'flex flex-col items-start [overflow-wrap:normal] [&>*]:py-0.5! [&>*]:text-left [&>*]:leading-4 [&>*]:whitespace-normal!';
 
 /** The rows, with the ones that are running read again until they end. A new page of rows starts over. */
 function useLiveRows(rows: readonly LeaveGenerationRunRecord[], readRuns: ReadRuns): readonly LeaveGenerationRunRecord[] {

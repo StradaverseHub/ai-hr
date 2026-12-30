@@ -13,12 +13,8 @@ import { page, userEvent } from 'vitest/browser';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
-const push = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/admin/leave-config/generate',
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
+// The panel is open while the address names a run, so the address is the one Next keeps: closing the panel is a step back.
+vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
 
 import '../app/globals.css';
 import '../app/atelier.css';
@@ -29,6 +25,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { GenerateRecords } from '../components/leave/generate-records';
+import { pagerStepMutedCls } from '../components/ui';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { generationResults, generationRun, noReads } from './helpers/generation-run';
 
@@ -85,7 +82,6 @@ async function mount(width: Width, locale: Locale, p: Partial<Props> & { dark?: 
 }
 afterEach(async () => {
   cleanup();
-  push.mockReset();
   window.history.replaceState(null, '', address);
   document.documentElement.removeAttribute('data-ui-theme');
   document.documentElement.classList.remove('dark');
@@ -123,7 +119,19 @@ function contrast(el: HTMLElement): number {
   const ink = light();
   return (Math.max(ground, ink) + 0.05) / (Math.min(ground, ink) + 0.05);
 }
-const wordsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('*')].filter((x) => !x.children.length && x.textContent?.trim() && !x.closest('.sr-only, option'));
+/** The words to be read. Previous and Next where there is no such page are dimmed on purpose, like every step that cannot be pressed. */
+const wordsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('*')]
+  .filter((x) => !x.children.length && x.textContent?.trim() && !x.closest('.sr-only, option, button:disabled') && x.className !== pagerStepMutedCls);
+/** Every colour is the one it ends with. */
+const settled = async () => {
+  await act(async () => { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
+  await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
+};
+/** Drawn once. In a page not drawn since its theme changed, WebKit answers with the colours of the theme before; the picture is right. */
+const drawn = async (element: HTMLElement) => {
+  await page.screenshot({ element, path: '../.vitest-attachments/a90db304-drawn.png', animations: 'disabled', scale: 'css', base64: true });
+  await settled();
+};
 
 describe('the list', () => {
   const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
@@ -159,6 +167,7 @@ describe('the list', () => {
 
   it.each(['light', 'dark'] as const)('%s: every word can be read', async (mode) => {
     const main = await mount(1280, 'en', { dark: mode === 'dark' });
+    await drawn(main);
     const words = wordsOf(main);
     expect(words.length, 'non-vacuous').toBeGreaterThan(40);
     expect(words.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}`)).toEqual([]);
@@ -169,9 +178,12 @@ describe('the list', () => {
     main.tabIndex = -1;
     main.focus();
     const reached: string[] = [];
-    for (let i = 0; i < 7; i += 1) {
+    const box = main.querySelector('table')!.parentElement!;
+    while (reached.length < 7) {
       await userEvent.tab();
       const on = document.activeElement as HTMLElement;
+      // Firefox stops at a box that scrolls as well, so its arrow keys move the table.
+      if (on === box) continue;
       reached.push(on.id || on.getAttribute('aria-label')?.split(':')[0] || on.textContent!.trim());
     }
     const L = en.admin.leave;
@@ -187,7 +199,7 @@ async function openResults(width: Width, locale: Locale, dark = false) {
   await userEvent.keyboard('{Enter}');
   const dialog = await screen.findByRole('dialog');
   await waitFor(() => expect(dialog.querySelectorAll('[data-added]')).toHaveLength(6));
-  await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
+  await settled();
   return { dialog, button };
 }
 
@@ -206,11 +218,13 @@ describe('View Results', () => {
       const box = table.parentElement!;
       box.scrollLeft = box.scrollWidth;
       expect(at(table).right, table.getAttribute('aria-label')!).toBeLessThanOrEqual(at(box).right + 1);
+      for (const first of table.querySelectorAll('tbody td:first-child')) expect(at(first).width, `${table.getAttribute('aria-label')}: room for its words`).toBeGreaterThan(60);
     }
   }, 30_000);
 
   it.each(['light', 'dark'] as const)('%s: every word can be read, and Escape goes back to the line it was opened from', async (mode) => {
     const { dialog, button } = await openResults(1280, 'en', mode === 'dark');
+    await drawn(dialog);
     const words = wordsOf(within(dialog).getByTestId('generate-run-results'));
     expect(words.length, 'non-vacuous').toBeGreaterThan(60);
     expect(words.filter((el) => contrast(el) < 4.5).map((el) => `${nameOf(el)} ${contrast(el).toFixed(2)}`)).toEqual([]);
