@@ -80,7 +80,9 @@ export function RequestLeaveDialog({
   // 559b2b0e — the leave type the application will be submitted as, when that is not the one chosen: the button says it.
   const [submitAs,setSubmitAs]=useState<string|null>(null);
   const submitNames=submissionLabels(types);
-  const steadyButton=submitNames.length>0||submitAs!==null;
+  // 8c6b510b — on behalf the button always has the room of "Submitting…", so Cancel beside it holds still while it is sent.
+  const onBehalf=forEmployee!==undefined;
+  const steadyButton=onBehalf||submitNames.length>0||submitAs!==null;
   const sendButton=useRef<HTMLButtonElement>(null);
   const [sendSize,setSendSize]=useState<ReturnType<typeof sizeOf>>();
   const [pending,startSubmit]=useTransition();
@@ -184,7 +186,7 @@ export function RequestLeaveDialog({
               </Dialog.Close>
               {steadyButton ? (
                 <Button ref={sendButton} type="submit" disabled={pending||zeroDays} aria-busy={pending} pendingLabel={t('submittingRequest')} className={submitWordsCls} style={pending?sendSize:undefined}>
-                  <SubmitWords words={t('submitRequest')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} />
+                  <SubmitWords words={t('submitRequest')} sending={t('submittingRequest')} submitAs={submitAs} possible={submitNames} steady={onBehalf} />
                 </Button>
               ) : (
                 <Button type="submit" disabled={pending||zeroDays}>{pending?t('submittingRequest'):t('submitRequest')}</Button>
