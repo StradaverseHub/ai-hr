@@ -72,7 +72,7 @@
  * ── NOBODY STOPS A RUN FOR EVERYBODY ELSE (fed8129b) ──────────────────────────────────────────────────
  * An employee whose record has a correction HR must review first is LEFT OUT of the run, and the run says so. It used to be refused
  * whole, for everyone. The engines' own guard is untouched and still refuses anything that includes them: this file, the background
- * job and the automatic scheduler take them out before the engine is asked, from the guard's own predicate. What a run did for each
+ * job and the automatic scheduler leave them out of what the engine processes, by the guard's own predicate. What a run did for each
  * employee is one of four statuses (lib/leave-generation-status.ts), decided once in `completeLeaveGeneration` for the preview, the
  * result, the record and the log. No calculation changed: whoever has the leave already is skipped by the engine, as before.
  *
@@ -267,7 +267,7 @@ export type LeaveGenerationEmployee = {
   days: number;
   notIncluded: {
     /** 'information_correction_review': an information-only correction dated after 1 January needs a historical review first
-     *  (`assertInformationLeavePeriodTx`), so the run leaves them out, before the engine is asked. */
+     *  (`assertInformationLeavePeriodTx`), so the run leaves them out. */
     reason: NotIncludedReason;
     hiredOn: string;
     terminatedOn: string | null;
@@ -414,8 +414,8 @@ export type LeaveGenerationPlan = {
   nextYearStarted: string[];
   /**
    * fed8129b — selected employments with an information-only correction dated after 1 January, which the engine's own guard
-   * (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview and the run leave them out before the engine is
-   * asked and name them ('information_correction_review'). Set by whoever asked the engine: `generate`, or the background job from
+   * (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview and the run leave them out of what the engine
+   * processes and name them ('information_correction_review'). Set by whoever asked the engine: `generate`, or the background job from
    * what each of its batches left out.
    */
   needsReview?: string[];
@@ -705,7 +705,7 @@ async function askEngine(
   return openLeaveYear(ctx, { year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds, generationRunId, dryRun, prePass });
 }
 
-/** Times the employees under review are read again when a correction is saved between reading them and asking the engine. */
+/** How often the employees under review are read at most: again when a correction is saved between reading them and asking the engine. */
 const REVIEW_READS = 5;
 
 async function generate(
@@ -723,11 +723,13 @@ async function generate(
   const generationRunId = dryRun ? undefined : runId;
 
   // fed8129b — whoever needs a review first is left out of the engine's call, in the preview and in the run alike, and named
-  // afterwards. The guard is still the engine's, under its own locks: a correction saved since they were read makes it refuse, and
-  // they are read again. When every selected employee needs review the engine is not called at all.
+  // afterwards. The guard is still the engine's, under its own locks and before it writes anything: when it refuses, they are read
+  // (again, when a correction was saved since) and the engine is asked for the others. The preview reads them first, as it always
+  // did; the run asks the engine first, so one in which nobody needs review sends no statement more. When every selected employee
+  // needs review the engine is not asked again.
   let res: Pick<OpenLeaveYearResult, 'rows' | 'granted' | 'skipped' | 'forfeits'> | null = null;
-  for (let attempt = 1; res === null; attempt += 1) {
-    const needsReview = await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets));
+  for (let attempt = dryRun ? 1 : 0; res === null; attempt += 1) {
+    const needsReview = attempt === 0 ? [] : await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets));
     const review = new Set(needsReview);
     const engineTargets = review.size ? targets.filter((id) => !review.has(id)) : targets;
     plan = review.size ? { ...planned.plan, needsReview } : planned.plan;
