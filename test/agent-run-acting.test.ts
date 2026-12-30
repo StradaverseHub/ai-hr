@@ -339,6 +339,26 @@ describe('decision and control tables refuse an acting session (the triggers the
    }
   }
  });
+ it('refuses an agent run the Year-End KPI approvals (12050): a new, a changed and a deleted one; the same writes pass outside an agent run',async()=>{
+  const tenant=world.base.tenantId;
+  const insert=(seq:number)=>`insert into onehr_ye_kpi_approval(tenant_id,kpi_target_id,seq,action) values('${tenant}',1,${seq},'confirm')`;
+  const stored=()=>owner.client`select seq,action,adjusted_value from onehr_ye_kpi_approval where tenant_id=${tenant}::uuid order by seq`;
+  await owner.client.unsafe(insert(1));
+  const refused={code:'42501',message:expect.stringMatching(/never decides/)};
+  expect(await underActing(insert(2)),'insert').toMatchObject(refused);
+  expect(await underActing(`update onehr_ye_kpi_approval set action='adjust',adjusted_value=3 where kpi_target_id=1`),'update').toMatchObject(refused);
+  expect(await underActing(`delete from onehr_ye_kpi_approval where kpi_target_id=1`),'delete').toMatchObject(refused);
+  // A real agent run, through the application's own session, is refused as well.
+  const mandateId=await agentMandateFor(world,world.alice);
+  const run=await inActingStep(world.alice.ctx,actingStep(mandateId),step=>acting(step,tx=>tx.execute(sql.raw(insert(2)))));
+  expect(run.result,'a real agent run').toBe('42501');
+  expect(await stored()).toEqual([{seq:1,action:'confirm',adjusted_value:null}]);
+  // The guard reads only whether an agent is acting: without one, the owner's same writes go through.
+  await owner.client.unsafe(insert(2));
+  await owner.client.unsafe(`update onehr_ye_kpi_approval set action='adjust',adjusted_value=3 where kpi_target_id=1 and seq=2`);
+  await owner.client.unsafe(`delete from onehr_ye_kpi_approval where kpi_target_id=1 and seq=1`);
+  expect(await stored()).toEqual([{seq:2,action:'adjust',adjusted_value:3}]);
+ });
  it('a decided-state guard lets undecided rows be written and deleted, and refuses deciding, changing or deleting a decision',async()=>{
   const decider=world.alice.employmentId;
   const outcomes=await owner.client.begin(async tx=>{

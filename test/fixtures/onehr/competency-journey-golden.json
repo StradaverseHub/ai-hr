@@ -1,0 +1,4890 @@
+{
+ "commit": "30b0b8e3",
+ "cases": [
+  {
+   "name": "nothing assigned",
+   "groups": [],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Here's your Competency Assessment.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Everything here is in.",
+     "chips": []
+    },
+    "queue": null,
+    "steps": [],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "You have no competencies assigned this cycle."
+     ],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "one, untouched",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Rate your one competency, then add one remark. Ask me anything as you go.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment: 1 competency. Rate each one on your card, and ask me what any of them means.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "0 of 2 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": null,
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 3,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "0 of 2 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill A.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 1 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 2 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 2 competencies are still to answer: Skill A. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "one level only",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Rate your one competency, then add one remark. Ask me anything as you go.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment: 1 competency. Rate each one on your card, and ask me what any of them means.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "0 of 1 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "1 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": null,
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 3,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "0 of 1 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core).",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, one competency is still to answer: Skill A. It's marked in red on the card below -- choose Demonstrate or Developing for it and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "two, untouched",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "360 Feedback",
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Rate your two competencies, then add one remark. Ask me anything as you go.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment: 2 competencies. Rate each one on your card, and ask me what any of them means.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "0 of 4 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 4,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "0 of 4 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill A, Skill B, Skill B.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 1 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 2 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 3 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 3
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 4 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 4 competencies are still to answer: Skill A and Skill B. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. What would you like to do next -- your 360 Feedback or Career Plan?",
+     "chips": [
+      "360 Feedback",
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "seven, untouched",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      },
+      {
+       "assignment_id": 11,
+       "title": "Skill F",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 11 in most weeks, without help."
+      },
+      {
+       "assignment_id": 12,
+       "title": "Skill F",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 12 in most weeks, without help."
+      },
+      {
+       "assignment_id": 13,
+       "title": "Skill G",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 13 in most weeks, without help."
+      },
+      {
+       "assignment_id": 14,
+       "title": "Skill G",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 14 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Rate your competencies, then add one remark. Ask me anything as you go.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment: 7 competencies. Rate each one on your card, and ask me what any of them means.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "0 of 14 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill F",
+       "name": "Skill F",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill G",
+       "name": "Skill G",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill F"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill G"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 9,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "0 of 14 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill A, Skill B, Skill B, Skill C, Skill C, Skill D, Skill D and 6 more.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 1 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 2 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 3 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 3
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 4 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Answer Skill F (Technical): Shows the work of kind 11 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 11
+       }
+      },
+      {
+       "text": "Answer Skill F (Technical): Shows the work of kind 12 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 12
+       }
+      },
+      {
+       "text": "Answer Skill G (Technical): Shows the work of kind 13 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 13
+       }
+      },
+      {
+       "text": "Answer Skill G (Technical): Shows the work of kind 14 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 14
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 14 competencies are still to answer: Skill A, Skill B, Skill C and Skill D and 3 more. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "half of one page",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Rate your five competencies, then add one remark. Ask me anything as you go.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Here's your Competency Assessment: 5 competencies. Rate each one on your card, and ask me what any of them means.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "1 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "1 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 7,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "1 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill B, Skill B, Skill C, Skill C, Skill D, Skill D, Skill E and 1 more.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core).",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 3 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 3
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 4 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 9 competencies are still to answer: Skill A, Skill B, Skill C and Skill D and 1 more. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "one page done",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Back to your Competency Assessment: 1 of 5 rated. Next up: Skill B.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "Back to your Competency Assessment: 1 of 5 rated. Next up: Skill B.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill B.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "2 of 10 answered",
+     "on": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "next": {
+      "id": "Leadership::Skill C",
+      "name": "Skill C",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 6,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 1,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "2 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill B, Skill B, Skill C, Skill C, Skill D, Skill D, Skill E, Skill E.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 3 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 3
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 4 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 8 competencies are still to answer: Skill B, Skill C, Skill D and Skill E. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "a later page done first",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Back to your Competency Assessment: 1 of 5 rated. Next up: Skill A.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "Back to your Competency Assessment: 1 of 5 rated. Next up: Skill A.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill A.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "2 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 6,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 1,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "2 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill A, Skill C, Skill C, Skill D, Skill D, Skill E, Skill E.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 1 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 2 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Before your remark, 8 competencies are still to answer: Skill A, Skill C, Skill D and Skill E. They're marked in red on the card below -- choose Demonstrate or Developing for each and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "all but the last",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Back to your Competency Assessment: 4 of 5 rated. Next up: Skill E.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "Back to your Competency Assessment: 4 of 5 rated. Next up: Skill E.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Skill E.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "9 of 10 answered",
+     "on": {
+      "id": "Technical::Skill E",
+      "name": "Skill E",
+      "line": "1 left",
+      "state": "turn"
+     },
+     "prev": {
+      "id": "Technical::Skill D",
+      "name": "Skill D",
+      "line": "All answered",
+      "state": "done"
+     },
+     "next": null,
+     "start": null,
+     "up": [
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill E"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 2,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 5,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "9 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill E."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill E (Technical).",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Your remark is saved. Next, one competency is still to answer: Skill E. It's marked in red on the card below -- choose Demonstrate or Developing for it and Save.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "all answered, no remark",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 5 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 5 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: your overall remark, then Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "10 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 2,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 5,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "10 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": true,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Last step before you submit: in 50-100 words, tell me your strengths and the areas you're still developing -- what's going well, and the challenges. You're still growing into the next level of Skill A, Skill B, Skill C, Skill D and Skill E -- that's a good place for your development goals. It's carried into your development plan, and your manager reads it with your ratings. Type it in the remark box on the last page of your competency card (it saves as you type), or send it to me here. Tip: the STAR method helps -- Situation, Task, Action, Result.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "all answered, blank remark",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "no",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "no",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "  \n",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 2 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 2 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: your overall remark, then Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "4 of 4 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 2,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 2,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "4 of 4 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": true,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Last step before you submit: in 50-100 words, tell me your strengths and the areas you're still developing -- what's going well, and the challenges. You marked Skill A and Skill B as Developing -- those are your development areas, so say what's getting in the way and what you'll work on. It's carried into your development plan, and your manager reads it with your ratings. Type it in the remark box on the last page of your competency card (it saves as you type), or send it to me here. Tip: the STAR method helps -- Situation, Task, Action, Result.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "both levels shown",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 3 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 3 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: your overall remark, then Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "6 of 6 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 2,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 3,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "6 of 6 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": true,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Last step before you submit: in 50-100 words, tell me your strengths and the areas you're still developing -- what's going well, and the challenges. You rated yourself as fully demonstrating Skill A and Skill C -- include what shows that. You're still growing into the next level of Skill B -- that's a good place for your development goals. It's carried into your development plan, and your manager reads it with your ratings. Type it in the remark box on the last page of your competency card (it saves as you type), or send it to me here. Tip: the STAR method helps -- Situation, Task, Action, Result.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "today's level only, all shown",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 2 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 2 are rated. Add your overall remark, then Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: your overall remark, then Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "2 of 2 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 2,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 2,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "2 of 2 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": true,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Last step before you submit: in 50-100 words, tell me your strengths and the areas you're still developing -- what's going well, and the challenges. It's carried into your development plan, and your manager reads it with your ratings. Type it in the remark box on the last page of your competency card (it saves as you type), or send it to me here. Tip: the STAR method helps -- Situation, Task, Action, Result.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "all in",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "KPI check-in",
+    "360 Feedback",
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 5 are rated and your overall remark is written. Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 5 are rated and your overall remark is written. Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "10 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 1,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 6,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "10 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": true,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": true,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": true,
+     "already": false,
+     "blockers": [],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": "Your remark is in and every competency is answered -- when you're ready, tap Save & submit on the card's last page and confirm in the pop-up.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. What would you like to do next -- your KPI check-in, 360 Feedback or Career Plan?",
+     "chips": [
+      "KPI check-in",
+      "360 Feedback",
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "submitted",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "submitted",
+   "window": null,
+   "left": [
+    "360 Feedback",
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "switch": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "here": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "queue": {
+     "progress": "10 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "done",
+       "n": 7,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Submitted",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "10 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": true,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": true,
+      "current": false,
+      "tip": "Submitted to your manager"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": true,
+     "blockers": [],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. What would you like to do next -- your 360 Feedback or Career Plan?",
+     "chips": [
+      "360 Feedback",
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "submitted, nothing left",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "submitted",
+   "window": null,
+   "left": [],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": []
+    },
+    "switch": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": []
+    },
+    "here": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "4 of 4 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "done",
+       "n": 4,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Submitted",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "4 of 4 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": true,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": true,
+      "current": false,
+      "tip": "Submitted to your manager"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": true,
+     "blockers": [],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. That's everything in your review done -- thank you!",
+     "chips": []
+    }
+   }
+  },
+  {
+   "name": "nobody reviews it",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "pending",
+   "window": null,
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": true,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. All 2 are rated and your overall remark is written. Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "switch": {
+     "say": "All 2 are rated and your overall remark is written. Save & submit when you're ready.",
+     "chips": [
+      "What do the levels mean?",
+      "Help me write my remark"
+     ]
+    },
+    "here": {
+     "say": "You're on your Competency Assessment. Next up: Save & submit.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "4 of 4 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 1,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 3,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "4 of 4 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": true,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": true,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": true,
+     "already": false,
+     "blockers": [],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Nobody reviews it, so your own answers count.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted and locked."
+    },
+    "saved": "Your remark is in and every competency is answered -- when you're ready, tap Save & submit on the card's last page and confirm in the pop-up.",
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted. Nobody reviews it, so your own answers count. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "nobody reviews it, submitted",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": "yes",
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "My words",
+   "status": "submitted",
+   "window": null,
+   "left": [
+    "KPI check-in",
+    "360 Feedback",
+    "Career Plan"
+   ],
+   "nobody": true,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "KPI check-in",
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "switch": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "KPI check-in",
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "here": {
+     "say": "Your Competency Assessment is submitted, so it's read-only now.",
+     "chips": [
+      "KPI check-in",
+      "360 Feedback",
+      "Career Plan"
+     ]
+    },
+    "queue": {
+     "progress": "4 of 4 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "All answered",
+      "state": "done"
+     },
+     "start": null,
+     "up": [],
+     "more": [],
+     "segs": [
+      {
+       "state": "done",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "done",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "done",
+       "n": 4,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "All answered",
+       "state": "done"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Written",
+       "state": "done"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Submitted",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": true,
+      "current": false,
+      "tip": "4 of 4 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": true,
+      "current": false,
+      "tip": "Your overall remark is written"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": true,
+      "current": false,
+      "tip": "Submitted to your manager"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": true,
+     "blockers": [],
+     "todo": [],
+     "title": "Submit your competency assessment?",
+     "detail": "Nobody reviews it, so your own answers count.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted. Nobody reviews it, so your own answers count. What would you like to do next -- your KPI check-in, 360 Feedback or Career Plan?",
+     "chips": [
+      "KPI check-in",
+      "360 Feedback",
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "closed, half done",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": "no",
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": "yes",
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": {
+    "state": "closed",
+    "note": "The competency self-assessment closed on 20 Oct 2026, 18:00."
+   },
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. The competency self-assessment closed on 20 Oct 2026, 18:00. You can still look through it.",
+     "chips": []
+    },
+    "switch": {
+     "say": "The competency self-assessment closed on 20 Oct 2026, 18:00. You can still look through it.",
+     "chips": []
+    },
+    "here": {
+     "say": "The competency self-assessment closed on 20 Oct 2026, 18:00. You can still look through it.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "3 of 10 answered",
+     "on": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "1 left",
+      "state": "turn"
+     },
+     "prev": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "All answered",
+      "state": "done"
+     },
+     "next": {
+      "id": "Leadership::Skill C",
+      "name": "Skill C",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "done",
+       "here": false,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 6,
+       "label": "to do"
+      },
+      {
+       "state": "done",
+       "n": 1,
+       "label": "done"
+      }
+     ],
+     "done": [
+      {
+       "id": "Core::Skill A",
+       "name": "Skill A",
+       "line": "All answered",
+       "state": "done"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "3 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill B, Skill C, Skill C, Skill D, Skill D, Skill E, Skill E.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill B (Core).",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  },
+  {
+   "name": "not open yet",
+   "groups": [
+    {
+     "category": "Core",
+     "items": [
+      {
+       "assignment_id": 1,
+       "title": "Skill A",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 1 in most weeks, without help."
+      },
+      {
+       "assignment_id": 2,
+       "title": "Skill A",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 2 in most weeks, without help."
+      },
+      {
+       "assignment_id": 3,
+       "title": "Skill B",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 3 in most weeks, without help."
+      },
+      {
+       "assignment_id": 4,
+       "title": "Skill B",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 4 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Leadership",
+     "items": [
+      {
+       "assignment_id": 5,
+       "title": "Skill C",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 5 in most weeks, without help."
+      },
+      {
+       "assignment_id": 6,
+       "title": "Skill C",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 6 in most weeks, without help."
+      }
+     ]
+    },
+    {
+     "category": "Technical",
+     "items": [
+      {
+       "assignment_id": 7,
+       "title": "Skill D",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 7 in most weeks, without help."
+      },
+      {
+       "assignment_id": 8,
+       "title": "Skill D",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 8 in most weeks, without help."
+      },
+      {
+       "assignment_id": 9,
+       "title": "Skill E",
+       "is_future": false,
+       "answer": null,
+       "detail": "Shows the work of kind 9 in most weeks, without help."
+      },
+      {
+       "assignment_id": 10,
+       "title": "Skill E",
+       "is_future": true,
+       "answer": null,
+       "detail": "Shows the work of kind 10 in most weeks, without help."
+      }
+     ]
+    }
+   ],
+   "remark": "",
+   "status": "pending",
+   "window": {
+    "state": "not_open",
+    "note": "The competency self-assessment opens on 15 Oct 2026, 09:00."
+   },
+   "left": [
+    "Career Plan"
+   ],
+   "nobody": false,
+   "want": {
+    "opening": {
+     "say": "Hi Employee. The competency self-assessment opens on 15 Oct 2026, 09:00. You can look through it now.",
+     "chips": []
+    },
+    "switch": {
+     "say": "The competency self-assessment opens on 15 Oct 2026, 09:00. You can look through it now.",
+     "chips": []
+    },
+    "here": {
+     "say": "The competency self-assessment opens on 15 Oct 2026, 09:00. You can look through it now.",
+     "chips": []
+    },
+    "queue": {
+     "progress": "0 of 10 answered",
+     "on": {
+      "id": "Core::Skill A",
+      "name": "Skill A",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "prev": null,
+     "next": {
+      "id": "Core::Skill B",
+      "name": "Skill B",
+      "line": "2 left",
+      "state": "turn"
+     },
+     "start": null,
+     "up": [
+      {
+       "id": "Core::Skill B",
+       "name": "Skill B",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Leadership::Skill C",
+       "name": "Skill C",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "Technical::Skill D",
+       "name": "Skill D",
+       "line": "2 left",
+       "state": "turn"
+      }
+     ],
+     "more": [
+      {
+       "id": "Technical::Skill E",
+       "name": "Skill E",
+       "line": "2 left",
+       "state": "turn"
+      },
+      {
+       "id": "remark",
+       "name": "Overall remark",
+       "line": "Required",
+       "state": "turn"
+      },
+      {
+       "id": "confirm",
+       "name": "Save & submit",
+       "line": "Final step",
+       "state": "turn"
+      }
+     ],
+     "segs": [
+      {
+       "state": "turn",
+       "here": true,
+       "name": "Skill A"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill B"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill C"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill D"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Skill E"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Overall remark"
+      },
+      {
+       "state": "turn",
+       "here": false,
+       "name": "Save & submit"
+      }
+     ],
+     "keys": [
+      {
+       "state": "turn",
+       "n": 7,
+       "label": "to do"
+      }
+     ],
+     "done": []
+    },
+    "steps": [
+     {
+      "key": "rate",
+      "label": "Rate",
+      "done": false,
+      "current": true,
+      "tip": "0 of 10 competencies rated"
+     },
+     {
+      "key": "remark",
+      "label": "Remark",
+      "done": false,
+      "current": false,
+      "tip": "Your overall remark -- about 100 words"
+     },
+     {
+      "key": "submit",
+      "label": "Submit",
+      "done": false,
+      "current": false,
+      "tip": "Save & submit on the card"
+     }
+    ],
+    "signOff": {
+     "ready": false,
+     "already": false,
+     "blockers": [
+      "Answer Skill A, Skill A, Skill B, Skill B, Skill C, Skill C, Skill D, Skill D and 2 more.",
+      "Write your overall remark in the remark box on the card's last page -- about 100 words on your strengths and the areas you're still developing. Your manager reads it with your ratings, and it's carried into your development plan."
+     ],
+     "todo": [
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 1 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 1
+       }
+      },
+      {
+       "text": "Answer Skill A (Core): Shows the work of kind 2 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 2
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 3 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 3
+       }
+      },
+      {
+       "text": "Answer Skill B (Core): Shows the work of kind 4 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 4
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 5 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 5
+       }
+      },
+      {
+       "text": "Answer Skill C (Leadership): Shows the work of kind 6 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 6
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 7 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 7
+       }
+      },
+      {
+       "text": "Answer Skill D (Technical): Shows the work of kind 8 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 8
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 9 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 9
+       }
+      },
+      {
+       "text": "Answer Skill E (Technical): Shows the work of kind 10 in…",
+       "go": {
+        "kind": "tc_item",
+        "id": 10
+       }
+      },
+      {
+       "text": "Write your overall remark.",
+       "go": {
+        "kind": "remark"
+       }
+      }
+     ],
+     "title": "Submit your competency assessment?",
+     "detail": "Your answers and overall remark go to your manager.",
+     "confirm": "Confirm & submit",
+     "done": "Your competency self-assessment is already submitted to your manager and locked."
+    },
+    "saved": null,
+    "after": {
+     "say": "Done -- your competency self-assessment is submitted to your manager. Next up is your Career Plan -- shall we start?",
+     "chips": [
+      "Career Plan"
+     ]
+    }
+   }
+  }
+ ]
+}
