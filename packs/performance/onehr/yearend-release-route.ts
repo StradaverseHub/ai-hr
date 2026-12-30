@@ -127,9 +127,10 @@ const nowMyt = (now?: () => string): string =>
 async function open<O, F, X>(tx: Tx, deps: ReleaseRouteDeps<O, F, X>, request: ReleaseHttpRequest, afterCommit: AfterCommit, writes: boolean) {
   const store = createYearendReleaseStore(tx, deps.tenantId, deps.store);
   const allowed = !!request.me && isReleaseSuper(request.me);
+  // a writer's first statement is the lock; the check stays in the same transaction
+  if (allowed && writes) await lockYearendReleaseWrites(tx, deps.tenantId);
   // the claim, checked against the database: RLS would show anyone else a board with no pins
   if (allowed) await requireYearendSuper(tx, deps.tenantId, 'the release board');
-  if (allowed && writes) await lockYearendReleaseWrites(tx, deps.tenantId);
   let built: ReleaseExternals<O, F, X> | undefined;
   const ext = (): ReleaseExternals<O, F, X> => (built ??= deps.externals(tx, request, store, afterCommit));
   if (allowed) ext();

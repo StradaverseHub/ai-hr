@@ -151,6 +151,7 @@ export const onehrYeReportRelease = pgTable('onehr_ye_report_release', {
   subjectId: integer('subject_id').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeResultRelease = pgTable('onehr_ye_result_release', {
@@ -160,6 +161,7 @@ export const onehrYeResultRelease = pgTable('onehr_ye_result_release', {
   kind: text('kind').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 /** OneHR `talent_status_history`: HR's imported talent status by year. Private (`talent_status_for`). */
@@ -181,6 +183,7 @@ export const onehrYeTalentRelease = pgTable('onehr_ye_talent_release', {
   subjectId: integer('subject_id').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeLeaderRelease = pgTable('onehr_ye_leader_release', {
@@ -190,6 +193,7 @@ export const onehrYeLeaderRelease = pgTable('onehr_ye_leader_release', {
   kind: text('kind').notNull(),
   releasedAt: text('released_at').notNull().default(sql`to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   releasedBy: integer('released_by'),
+  releasedByUser: uuid('released_by_user'),
 });
 
 export const onehrYeResultPin = pgTable('onehr_ye_result_pin', {
@@ -263,6 +267,7 @@ export const onehrYeActivityLog = pgTable('onehr_ye_activity_log', {
   tenantId: tenantId(),
   id: integer('id').generatedByDefaultAsIdentity(),
   userId: integer('user_id'),
+  userAccount: uuid('user_account'),
   action: text('action').notNull(),
   detail: text('detail'),
   targetUserId: integer('target_user_id'),

@@ -13,6 +13,7 @@ import {
   performanceChain, pmEffectiveBand, potDefaultBand, scopeKeys, sessionOf, talentChainPick,
   type Band, type BandSnapshot, type EffectiveBand, type PmTier,
 } from './core-bands';
+import { leaderSeesFinal, type LeaderRelation } from './core-permissions';
 import { chairOn, liveSnapshots, potBandPlaces, potEffectiveBand, type LivePerson } from './core-live-result';
 import { createYearendFinalResults } from './yearend-final-result';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
@@ -103,16 +104,27 @@ export async function scopedBands(
   return out;
 }
 
-/** OneHR `released_final_band`, for many people at once: the final band the person may see. Someone not released yet is
- *  absent, never present with an empty band, so a caller cannot print "no band" for a result that is only waiting. */
+/** OneHR `released_final_band` and `leader_sees_final`, for many people at once. `audience` is 'person' (what each person
+ *  may see of their own: release 2) or the reader's relation to each subject (what that leader may see: release 1; a BG CEO,
+ *  Group Chief or admin at once). A subject with no relation is nobody to this reader: never put the reader's own id in the
+ *  map. Someone not released to this audience is absent, never present with an empty band, so a caller cannot print
+ *  "no band" for a result that is only waiting. */
 export async function releasedBands(
   tx: Tx, tenantId: string, deps: LiveLoaderDeps,
-  store: Pick<YearendReleaseStore, 'pin' | 'wrotePins' | 'talentReleaseWrites' | 'resultReleases'>,
+  store: Pick<YearendReleaseStore, 'pin' | 'wrotePins' | 'talentReleaseWrites' | 'resultReleases' | 'leaderReleasedIds'>,
   cycleId: number, axis: CalibAxis, subjectIds: readonly number[],
+  audience: 'person' | ReadonlyMap<number, LeaderRelation> = 'person',
 ): Promise<Map<number, Band>> {
   const out = new Map<number, Band>();
-  const released = new Set((await store.resultReleases(cycleId, axis)).map((stamp) => Number(stamp.subject_id)));
-  const ids = [...new Set(subjectIds)].filter((id) => released.has(id));
+  let may: (id: number) => boolean;
+  if (audience === 'person') {
+    const released = new Set((await store.resultReleases(cycleId, axis)).map((stamp) => Number(stamp.subject_id)));
+    may = (id) => released.has(id);
+  } else {
+    const released = new Set((await store.leaderReleasedIds(axis, cycleId)).map(Number));
+    may = (id) => leaderSeesFinal(audience.get(id) ?? null, axis, released.has(id));
+  }
+  const ids = [...new Set(subjectIds)].filter(may);
   if (!ids.length) return out;
   const results = createYearendFinalResults(tx, tenantId, deps, store);
   await results.prime(cycleId, ids);

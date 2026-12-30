@@ -48,6 +48,11 @@ const isId = (v: number): boolean => Number.isInteger(v) && v >= -2147483648 && 
 
 const byName = sql`${y.onehrYePerson.fullName} COLLATE "C"`;
 
+/** The account of the person acting, read from the database session. */
+const account = sql`app.current_user_id()`;
+/** Who released: the person id, or null where the account has no HR record (the service hands 0), and the account either way. */
+const releaser = (by: number) => ({ releasedBy: by || null, releasedByUser: account });
+
 export function createYearendReleaseStore(tx: Tx, tenantId: string, opts: YearendStoreOptions = {}): YearendReleaseStore {
   const P = y.onehrYePerson, C = y.onehrYeCycle, Rep = y.onehrYeReportRelease, Res = y.onehrYeResultRelease, Tal = y.onehrYeTalentRelease;
   const Lead = y.onehrYeLeaderRelease, Pin = y.onehrYeResultPin, Rec = y.onehrYeRatingRecord, Asg = y.onehrYeAssignment;
@@ -295,8 +300,8 @@ export function createYearendReleaseStore(tx: Tx, tenantId: string, opts: Yearen
     },
     async upsertReportRelease(cycleId, sid, by) {
       await gate();
-      await tx.insert(Rep).values({ tenantId, cycleId, subjectId: sid, releasedBy: by, ...at('releasedAt') })
-        .onConflictDoUpdate({ target: [Rep.tenantId, Rep.cycleId, Rep.subjectId], set: { releasedAt: sql`excluded.released_at`, releasedBy: sql`excluded.released_by` } });
+      await tx.insert(Rep).values({ tenantId, cycleId, subjectId: sid, ...releaser(by), ...at('releasedAt') })
+        .onConflictDoUpdate({ target: [Rep.tenantId, Rep.cycleId, Rep.subjectId], set: { releasedAt: sql`excluded.released_at`, releasedBy: sql`excluded.released_by`, releasedByUser: sql`excluded.released_by_user` } });
     },
     async employeeReleased(kind, cycleId, ids) {
       if (!ids.length) return new Set();
@@ -321,19 +326,19 @@ export function createYearendReleaseStore(tx: Tx, tenantId: string, opts: Yearen
     },
     async insertLeaderRelease(cycleId, sid, kind, by) {
       await gate();
-      await tx.insert(Lead).values({ tenantId, cycleId, subjectId: sid, kind, releasedBy: by, ...at('releasedAt') }).onConflictDoNothing();
+      await tx.insert(Lead).values({ tenantId, cycleId, subjectId: sid, kind, ...releaser(by), ...at('releasedAt') }).onConflictDoNothing();
     },
     async insertEmployeeRelease(kind, cycleId, sid, by) {
       await gate();
-      if (kind === 'talent') await tx.insert(Tal).values({ tenantId, cycleId, subjectId: sid, releasedBy: by, ...at('releasedAt') }).onConflictDoNothing();
-      else await tx.insert(Res).values({ tenantId, cycleId, subjectId: sid, kind, releasedBy: by, ...at('releasedAt') }).onConflictDoNothing();
+      if (kind === 'talent') await tx.insert(Tal).values({ tenantId, cycleId, subjectId: sid, ...releaser(by), ...at('releasedAt') }).onConflictDoNothing();
+      else await tx.insert(Res).values({ tenantId, cycleId, subjectId: sid, kind, ...releaser(by), ...at('releasedAt') }).onConflictDoNothing();
       if (kind === 'talent') wroteTalent(cycleId);
     },
     // OneHR commits here, before the audit rows and the e-mail queue. Here the whole request is one transaction, so a failure after this
     // point undoes the release instead of leaving it half reported.
     async commit() {},
     async logActivity(userId, action, detail, targetUserId) {
-      await tx.insert(y.onehrYeActivityLog).values({ tenantId, userId, action, detail, targetUserId, ...at('createdAt') });
+      await tx.insert(y.onehrYeActivityLog).values({ tenantId, userId: userId || null, userAccount: account, action, detail, targetUserId, ...at('createdAt') });
     },
 
     // ---- releaseEmailWho
