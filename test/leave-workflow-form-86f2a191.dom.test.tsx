@@ -1,9 +1,9 @@
 /**
  * Board 86f2a191 — ADD, EDIT AND COPY A WORKFLOW OF THE ORDERED LIST, as an administrator uses the form:
  *   · the code: letters, digits, hyphens and underscores, 40 at most; one that is taken is refused by the server and nothing is lost;
- *   · the companies come first: until one is chosen the eligibility fields say so and nothing can be saved;
+ *   · the companies come first: until one is chosen the filters say so and nothing can be saved;
  *   · every list asks the server for what the chosen companies use, and never offers another company's values;
- *   · up to ten groups with "or" between them, and never an empty one beside others: it would cover everyone;
+ *   · up to ten groups with OR between them, in the words of Attendance (bf9cab9e), and never an empty one beside others: it would cover everyone;
  *   · D5, for each of the fourteen fields: taking a company away marks what it leaves behind, removes nothing, and stops the save;
  *   · D6: only an administrator of every company can choose All companies.
  * What the server accepts and stores is test/leave-workflow-list-86f2a191-db.test.ts. Fictional names only.
@@ -21,10 +21,12 @@ import { mountTemplateForm } from './helpers/leave-approval-template-form-mount'
 import { COMPANIES, FIELD_NAMES, FOODS_CO, NAMES, RETAIL_CO, VALUES, mountWorkflowForm, shownAs } from './helpers/leave-workflow-form-view';
 import { LOCALES, fill } from './helpers/leave-workflow-list-view';
 
-const W = en.leaveApprovalTemplates.workflows, F = W.form, WHO = W.who;
+const W = en.leaveApprovalTemplates.workflows, F = W.form, WHO = W.who, GROUPS = en.attendanceWorkflow.groups;
 const ID = '0ccccccc-0000-4000-8000-0086f2a19101';
 const who = () => screen.getByRole('region', { name: F.who });
-const group = (number: number) => screen.getByRole('region', { name: fill(WHO.group, { number }) });
+const group = (number: number) => screen.getByRole('region', { name: fill(GROUPS.groupNumber, { number }) });
+/** What the last line of a group says. The sentence it could say instead keeps its space, unseen and unread. */
+const matches = (number: number) => [...group(number).querySelectorAll('[data-matches] span')].filter((one) => !one.children.length && !one.closest('[aria-hidden]')).map((one) => one.textContent).join('');
 /** The box of a field, with its chips; the panel under it has the same name and comes after it. */
 const field = (name: string, inside: HTMLElement = who()) => within(inside).getAllByRole('group', { name, hidden: true })[0];
 const opener = (box: HTMLElement) => box.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
@@ -84,7 +86,7 @@ describe('who it applies to', () => {
     const { save, oldSave, companies, values, errors } = mountWorkflowForm();
     type(F.name, 'Retail Approval');
     expect(opener(field('Department')).textContent).toBe(WHO.companyFirst);
-    expect([opener(field('Department')).disabled, screen.getByRole<HTMLButtonElement>('button', { name: WHO.addGroup }).disabled, saveButton().disabled]).toEqual([true, true, true]);
+    expect([opener(field('Department')).disabled, screen.getByRole<HTMLButtonElement>('button', { name: GROUPS.add }).disabled, saveButton().disabled]).toEqual([true, true, true]);
 
     await user.click(opener(field('Company')));
     const search = await within(field('Company')).findByRole('searchbox', { name: 'Search Company' });
@@ -132,18 +134,18 @@ describe('who it applies to', () => {
     expect(screen.queryByText(en.leaveApprovalTemplates.form.unsaved)).toBeNull();
   });
 
-  it('two groups with "or" between them; an empty one beside another is said and cannot be saved', async () => {
+  it('two groups with OR between them; an empty one beside another is said and cannot be saved', async () => {
     const user = userEvent.setup();
     const { save } = mountWorkflowForm({ id: ID, name: 'Retail Approval', reach: { companyIds: [RETAIL_CO, FOODS_CO], eligibility: { departmentIds: [VALUES.departmentIds[0].value] } } });
-    expect(within(who()).queryByText(WHO.or)).toBeNull();
-    expect(within(group(1)).queryByRole('button', { name: fill(WHO.removeGroupNumber, { number: 1 }) }), 'the first stays').toBeNull();
-    await user.click(screen.getByRole('button', { name: WHO.addGroup }));
+    expect(within(who()).queryByText(GROUPS.or)).toBeNull();
+    expect(within(group(1)).queryByRole('button', { name: fill(GROUPS.remove, { number: 1 }) }), 'the first stays').toBeNull();
+    await user.click(screen.getByRole('button', { name: GROUPS.add }));
     expect(document.activeElement).toBe(group(2));
-    expect(within(who()).getAllByText(WHO.or)).toHaveLength(1);
-    expect(within(group(2)).getByText(WHO.groupEmpty)).toBeTruthy();
+    expect(within(who()).getAllByText(GROUPS.or)).toHaveLength(1);
+    expect(matches(2)).toBe(WHO.groupEmpty);
     expect(saveButton().disabled).toBe(true);
     await choose(user, field('Position', group(2)), 'Position of Foods');
-    expect(within(group(2)).queryByText(WHO.groupEmpty)).toBeNull();
+    expect([matches(1), matches(2)]).toEqual(['Matches: Department is Department of Retail', 'Matches: Position is Position of Foods']);
     await user.click(saveButton());
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/leave-config/approval-chains/${ID}?notice=saved`));
     expect(save.mock.calls[0][0]).toBe(ID);
@@ -154,12 +156,12 @@ describe('who it applies to', () => {
     const user = userEvent.setup();
     mountWorkflowForm({ id: ID, name: 'Retail Approval', reach: { companyIds: [RETAIL_CO] } });
     // Found once: a search by name reads every button of up to ten groups.
-    const add = screen.getByRole<HTMLButtonElement>('button', { name: WHO.addGroup });
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: GROUPS.add });
     for (let number = 2; number <= 10; number++) { expect(add.disabled).toBe(false); await user.click(add); }
     expect(add.disabled, 'ten groups').toBe(true);
-    await user.click(screen.getByRole('button', { name: fill(WHO.removeGroupNumber, { number: 10 }) }));
+    await user.click(screen.getByRole('button', { name: fill(GROUPS.remove, { number: 10 }) }));
     expect([add.isConnected, add.disabled, document.activeElement === add]).toEqual([true, false, true]);
-    expect(within(who()).getAllByText(WHO.or)).toHaveLength(8);
+    expect(within(who()).getAllByText(GROUPS.or)).toHaveLength(8);
   });
 
   it('More conditions holds the eight organisation fields, says how many are set, and opens by itself when one is', () => {
