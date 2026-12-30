@@ -319,7 +319,10 @@ describe('1472380d A: the ones HR ticked, and nobody else', () => {
         if (!page.more) break;
         cursor = { name: page.rows.at(-1)!.name, id: page.rows.at(-1)!.employmentId };
       }
-      expect(listed.some((id) => moved.has(id)), `View list of ${f.name}`).toBe(false);
+      // The list goes by the Job Grade of today. Somebody who keeps an earlier Job Grade's table was not in this one, so was not taken out.
+      const takenOut = [...moved].filter((id) => before.get(id)!.matches.some((m) => ruleOf.get(m)!.name === f.name));
+      expect(takenOut, f.name).toHaveLength(f.leaving);
+      expect(listed.filter((id) => takenOut.includes(id)), `View list of ${f.name}`).toEqual([]);
       expect(f.before - f.after).toBe(f.leaving);
     }
   }, 300_000);
