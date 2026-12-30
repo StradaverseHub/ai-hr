@@ -1519,6 +1519,37 @@ export async function reassignOnehrReviewer(ctx:SessionContext,reviewId:string,e
  });
 }
 
+export type LineStayReason='other-reviewer'|'assessment-started'|'finalised';
+export interface LineReviewFollow { moves:string[]; stays:{cycle:string;why:LineStayReason}[] }
+/**
+ * The open assessments that follow a line manager change (part of OneHR `_line_changed`): the assigned reviewer, and the
+ * KPI moderator and approval steps that named the old manager, pass to the new one. Submitted and finalised work stays
+ * with whoever did it. The preview and the write call this one decision; `dryRun` writes nothing.
+ */
+export async function followLineManagerReviewsTx(tx:Tx,ctx:SessionContext,change:{employmentId:string;from:string|null;to:string},dryRun:boolean):Promise<LineReviewFollow> {
+ const out:LineReviewFollow={moves:[],stays:[]};
+ const ids=await tx.select({reviewId:onehrReview.reviewId}).from(onehrReview).where(eq(onehrReview.employmentId,change.employmentId)).orderBy(asc(onehrReview.reviewId));
+ for(const {reviewId} of ids){
+  const r=await loadReview(tx,reviewId,!dryRun);
+  if(r.native.closedAt||r.cycle.native.status==='closed')continue;
+  const old=r.native.reviewerEmploymentId,cycle=r.cycle.native.name;
+  if(old!==change.from){out.stays.push({cycle,why:'other-reviewer'});continue;}
+  const [frozen]=await tx.select({id:onehrResult.id}).from(onehrResult).where(eq(onehrResult.reviewId,reviewId));
+  if(frozen){out.stays.push({cycle,why:'finalised'});continue;}
+  if(r.row.managerPerformance||r.kpis.some(k=>k.locked||k.settingApprovals?.length||k.approvalChain?.some(step=>step.at))||r.row.competencyStatus==='reviewed'){out.stays.push({cycle,why:'assessment-started'});continue;}
+  await requireAdmin(tx,r.row.cycleId);
+  await requireKernelReviewWriter(tx,r.row.companyId,'Only an HR administrator can reassign the reviewer.');
+  out.moves.push(cycle);
+  if(dryRun)continue;
+  const moved=await tx.update(performanceReview).set({reviewerEmploymentId:change.to}).where(eq(performanceReview.id,reviewId)).returning({id:performanceReview.id});
+  if(!moved.length)throw Error('Only an HR administrator can reassign the reviewer.');
+  // A moderator that was never set stays unset: only a step naming the old manager changes hands.
+  await touchReview(tx,reviewId,{kpis:old?r.kpis.map(k=>({...k,moderatorEmploymentId:k.moderatorEmploymentId===old?change.to:k.moderatorEmploymentId,approvalChain:k.approvalChain?.map(step=>step.employmentId===old?{...step,employmentId:change.to}:step)})):r.kpis});
+  await audit(tx,ctx,reviewId,'reviewer-reassigned',{reviewerEmploymentId:change.to});
+ }
+ return out;
+}
+
 /** Canonical final labels for native report consumers, with result RLS and module policy unchanged. WP-E (E-1):
  * a row the caller reads only as the line manager shows a band once it is released to leaders. */
 export async function onehrReportResultsTx(tx:Tx,reviewIds:string[]) {
