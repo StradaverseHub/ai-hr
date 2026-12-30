@@ -99,8 +99,8 @@ function fixture(kinds: Kind[] = KINDS) {
   const cards = kinds.map((kind) => {
     const figures = { entitlement: kind.days == null ? null : kind.days + kind.taken, earnedSoFar: null, taken: kind.taken, pending: 0, balance: kind.days, canApplyFor: kind.days, remaining: kind.days, ...kind.over } as Record<string, number | null>;
     return { leaveTypeId: kind.id, leaveType: kind.name, code: kind.code, color: null, icon: null, role: null, placement: 'primary', annualLeave: false, ...cycle, balanceIncludesLater: null, expiringSoon: null, hasEntitlement: true, takenOnly: false,
-      entitlementStatus: 'configured', sharedBalance: null, essView,
-      breakdown: kind.id !== 'annual' ? null : { ...cycle, leaveType: kind.name, essView, entitlementStatus: 'configured', entitlementTemplateName: 'Contoh Retail', eligibility: null, eligibleDays: 16, entitlement: { annualEntitlementDays: 16, prorated: false, displayEntitlementDays: 16, roundingApplied: false },
+      entitlementStatus: 'granted', sharedBalance: null, essView,
+      breakdown: kind.id !== 'annual' ? null : { ...cycle, leaveType: kind.name, essView, entitlementStatus: 'granted', entitlementTemplateName: 'Contoh Retail', eligibility: null, eligibleDays: 16, entitlement: { annualEntitlementDays: 16, prorated: false, displayEntitlementDays: 16, roundingApplied: false },
         currentYearEntitlement: 16, currentYearEntitlementRounded: 16, broughtForward: 0, adjustments: 0, totalEntitlement: 16, takenThisCycle: 4, pendingApproval: 1, forfeitedThisCycle: 0, carryForwardExpiryDate: null, totalAvailable: 11, monthlyAccruedToDate: 16,
         carriedForward: 0, carryForwardRemaining: 0, configAdjustments: 0, systemAdjustments: 0, balance: 12, transactions: [], formulaExplanations: {} },
       ...figures, ...kind.over };
@@ -120,8 +120,11 @@ function fixture(kinds: Kind[] = KINDS) {
 
 /** What the form sent, in order. */
 let sent: Record<string, string>[] = [];
+/** Words the page asked for and the catalog does not have: a raw key would be on the screen. */
+let missing: string[] = [];
 beforeEach(() => {
   sent = [];
+  missing = [];
   server.asked = [];
   server.readable = true;
   server.notice = false;
@@ -133,6 +136,7 @@ afterEach(async () => {
   document.documentElement.removeAttribute('data-ui-theme');
   document.body.style.margin = '';
   await page.viewport(1280, 720);
+  expect(missing, 'words the catalog does not have').toEqual([]);
 });
 
 async function mount(width: Width, { locale = 'en', sp = {}, data }: { locale?: Locale; sp?: Record<string, string>; data?: () => unknown } = {}) {
@@ -145,7 +149,7 @@ async function mount(width: Width, { locale = 'en', sp = {}, data }: { locale?: 
   server.data = (data ?? fixture)();
   const tree: ReactNode = await resolveServerTree(await RequestOnBehalfPage({ searchParams: Promise.resolve({ employee: EMPLOYEE, ...sp }) }));
   render(
-    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={server.messages as never}>
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={server.messages as never} onError={(e) => { missing.push(e.message); }}>
       <main data-testid="main" style={{ boxSizing: 'border-box', width: column, padding: `16px ${side}px` }}>{tree}</main>
     </NextIntlClientProvider>,
   );
