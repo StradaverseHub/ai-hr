@@ -7,6 +7,8 @@ import { getScopeIds } from '@/lib/scope';
 import { organisationLabelsForCompany, readPersonnelImportCatalogs } from '@/core/personnel-import-reference';
 import { personnelCatalogReferenceValues } from '@/lib/personnel-import-catalog';
 import { PageHeader, pageWideCls } from '@/components/ui';
+import { isModuleEnabled } from '@/core/entitlements';
+import { isImportSuper } from '@/packs/performance/onehr/imports-home-service';
 import { ImportWorkbench } from './import-workbench';
 import { IMPORT_HISTORY_PATH } from './history/import-history-views';
 
@@ -92,6 +94,7 @@ export default async function ImportPage() {
             key={personnelImportBrowserKey(s,companies.map(company=>company.id))}
             companies={companies.map((c) => ({ id: c.id, name: c.name }))}
             defaultCompanyId={defaultCompanyId}
+            oneHrCheck={isModuleEnabled(s, 'performance') && await isImportSuper(s)}
             reference={{
               organisationByCompany,
               organisationOptionsByCompany,

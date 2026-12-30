@@ -5,7 +5,7 @@
  */
 import { inArray, sql } from 'drizzle-orm';
 import { withPerformanceTenant } from '../../../core/module-gate';
-import type { SessionContext } from '../../../db/client';
+import type { SessionContext, Tx } from '../../../db/client';
 import { company } from '../../../db/schema';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { ADMIN_REFUSAL } from './access';
@@ -30,6 +30,14 @@ export type RosterCheck = {
   leavers: LeaverSeat[];
 };
 
+/** Everyone with a head of department in service today. */
+export const withHodTx = async (tx: Tx, today: string) => new Set([...await tx.execute<{ id: string }>(sql`
+  select h.subject_employment_id as id from performance_hod_assignment h
+  join app.onehr_employment m on m.id = h.hod_employment_id
+  where h.tenant_id = app.current_tenant_id() and h.valid_from <= ${today}::date
+    and (h.valid_to is null or h.valid_to > ${today}::date)
+    and (m.terminated_on is null or m.terminated_on > ${today}::date)`)].map((r) => r.id));
+
 export async function rosterCheck(ctx: SessionContext): Promise<RosterCheck> {
   const own = await withPerformanceTenant(ctx, async (tx) => {
     if (!(await loadAccess(tx, ctx)).isSuper) throw new ImportRefusal(ADMIN_REFUSAL);
@@ -39,12 +47,7 @@ export async function rosterCheck(ctx: SessionContext): Promise<RosterCheck> {
     let units: UnitGap[] | null = null;
     if (cycleId) {
       const taking = (await assessmentParticipantsTx(tx, cycleId)).filter((p) => p.takingPart);
-      const withHod = new Set([...await tx.execute<{ id: string }>(sql`
-        select h.subject_employment_id as id from performance_hod_assignment h
-        join app.onehr_employment m on m.id = h.hod_employment_id
-        where h.tenant_id = app.current_tenant_id() and h.valid_from <= ${today}::date
-          and (h.valid_to is null or h.valid_to > ${today}::date)
-          and (m.terminated_on is null or m.terminated_on > ${today}::date)`)].map((r) => r.id));
+      const withHod = await withHodTx(tx, today);
       const seats = await currentSeatsTx(tx, today);
       const ids = [...new Set(taking.map((p) => p.companyId))];
       const found = ids.length
