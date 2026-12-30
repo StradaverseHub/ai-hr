@@ -13,12 +13,8 @@ import { page, userEvent } from 'vitest/browser';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
-const push = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/admin/leave-config/generate',
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
+// The panel is open while the address names a run, so the address is the one Next keeps: closing the panel is a step back.
+vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
 
 import '../app/globals.css';
 import '../app/atelier.css';
@@ -84,7 +80,6 @@ async function mount(width: Width, locale: Locale, p: Partial<Props> & { dark?: 
 }
 afterEach(async () => {
   cleanup();
-  push.mockReset();
   window.history.replaceState(null, '', address);
   document.documentElement.removeAttribute('data-ui-theme');
   document.documentElement.classList.remove('dark');
