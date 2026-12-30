@@ -2,7 +2,7 @@
  * The feedback card asked when a person finishes their part of a cycle: who it speaks to, where it is asked and when a
  * part counts as finished. Pure. `journey-feedback-service.ts` loads the facts and is the one writer.
  */
-import { kpiApprovers, type Kpi } from './model';
+import { kpiApprovers, type KpiWork } from './model';
 
 export const reviewFeedbackPersonas = ['employee', 'lm', 'hod', 'buceo', 'bgceo', 'group'] as const;
 /** Grade H has its own keys, so its rows never collide with the review's. */
@@ -38,10 +38,10 @@ export const ownPartFinished = (parts: readonly Part[]) =>
   parts.some((p) => p.state === 'done') && !parts.some((p) => p.state === 'open' || p.state === 'waiting');
 
 /** Nothing for this manager to moderate: the report has KPI lines and the manager approves none of them. */
-export const nothingToModerate = (kpis: readonly Kpi[], ownEmploymentIds: readonly string[]) =>
+export const nothingToModerate = (kpis: readonly KpiWork[], ownEmploymentIds: readonly string[]) =>
   kpis.length > 0 && !kpis.some((k) => !k.hrOwned && kpiApprovers(k).some((id) => ownEmploymentIds.includes(id)));
 
-export type TeamPart = Part & { module: string; kpis: readonly Kpi[] };
+export type TeamPart = Part & { module: string; kpis: readonly KpiWork[] };
 /** Every team part of every direct report is done, or holds nothing of the manager's. A team with no part is not a finish. */
 export const teamPartFinished = (parts: readonly TeamPart[], ownEmploymentIds: readonly string[]) =>
   parts.length > 0 && parts.every((p) => p.state === 'done' || (p.module === 'pm' && nothingToModerate(p.kpis, ownEmploymentIds)));

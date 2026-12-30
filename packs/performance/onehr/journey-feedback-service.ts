@@ -1,11 +1,13 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
+import { isModuleEnabled } from '../../../core/entitlements';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { myEmploymentsTx } from '../../../core/read';
+import { person } from '../../../db/schema';
 import { loadAccess } from './access-store';
 import {
-  FEEDBACK_COMMENT_MAX, feedbackPersonas, feedbackWhere, ownPartFinished, teamPartFinished,
+  FEEDBACK_COMMENT_MAX, feedbackPersonas, feedbackWhere, ownPartFinished, teamPartFinished, wiredFeedbackPersonas,
   type FeedbackPersona, type FeedbackStatus,
 } from './journey-feedback-model';
 import { isEarlyYearCycle } from './model';
@@ -32,18 +34,41 @@ export async function finishedFeedbackTx(tx: Tx, ctx: SessionContext) {
   const reports = new Set<string>(access.link.reports().filter((p) => access.relations(p.employmentId).has('lm')).map((p) => p.employmentId));
   const own = (await myEmploymentsTx(tx, ctx)).map((e) => e.employmentId);
   const { items, reviews, cycles } = await journeyFinishFactsTx(tx, ctx);
-  const finished: { cycleId: string; periodEnd: string; persona: 'employee' | 'lm' }[] = [];
+  const finished: { cycleId: string; periodEnd: string; kind: string; persona: 'employee' | 'lm' }[] = [];
   for (const [cycleId, policy] of cycles) {
     if (isEarlyYearCycle(policy)) continue;
-    const here = items.filter((i) => i.cycleId === cycleId), periodEnd = here[0].periodEnd;
-    if (ownPartFinished(here.filter((i) => i.view === 'mine'))) finished.push({ cycleId, periodEnd, persona: 'employee' });
+    const here = items.filter((i) => i.cycleId === cycleId), periodEnd = here[0].periodEnd, kind = policy.kind;
+    if (ownPartFinished(here.filter((i) => i.view === 'mine'))) finished.push({ cycleId, periodEnd, kind, persona: 'employee' });
     const team = here.flatMap((i) => {
       const review = i.view === 'team' && i.kind === 'review' ? reviews.get(i.id) : undefined;
       return review && reports.has(review.employmentId) && i.state !== 'later' ? [{ state: i.state, module: i.module, kpis: review.kpis }] : [];
     });
-    if (teamPartFinished(team, own)) finished.push({ cycleId, periodEnd, persona: 'lm' });
+    if (teamPartFinished(team, own)) finished.push({ cycleId, periodEnd, kind, persona: 'lm' });
   }
   return finished;
+}
+
+/** A finished part with no card yet. The screen shows it only when it appears while the person is already there. */
+export interface FeedbackOffer { cycleId: string; persona: 'employee' | 'lm'; first: string; repeat: boolean; year: string; kind: string }
+
+export async function journeyFeedbackOffers(ctx: SessionContext): Promise<FeedbackOffer[]> {
+  if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return [];
+  return withPerformanceTenant(ctx, async (tx) => {
+    const where = await feedbackWhereTx(tx);
+    if (!wiredFeedbackPersonas.some((p) => where[p])) return [];
+    const finished = (await finishedFeedbackTx(tx, ctx)).filter((f) => where[f.persona]);
+    if (!finished.length) return [];
+    const rows = await tx.execute<{ cycleId: string; persona: string }>(
+      sql`select cycle_id as "cycleId", persona from public.onehr_journey_feedback where user_id = ${ctx.userId}::uuid`);
+    const [me] = ctx.personId
+      ? await tx.select({ first: person.firstName, preferred: person.preferredName }).from(person).where(eq(person.id, ctx.personId)).limit(1)
+      : [];
+    const first = (me?.preferred || me?.first || '').trim();
+    return finished.filter((f) => !rows.some((r) => r.cycleId === f.cycleId && r.persona === f.persona)).map((f) => ({
+      cycleId: f.cycleId, persona: f.persona, first, repeat: rows.some((r) => r.cycleId === f.cycleId),
+      year: f.periodEnd.slice(0, 4), kind: f.kind,
+    }));
+  });
 }
 
 export type FeedbackWrite =

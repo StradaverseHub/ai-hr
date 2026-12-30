@@ -60382,5 +60382,119 @@
     "refused": "此更改将被拒绝：",
     "more": "另有 {count} 人也会变动，此处未列出。",
     "failed": "无法生成此列表。仍可保存更改。"
+  },
+  "onehrFeedback": {
+    "title": "Hey {first}, thanks for {title}!",
+    "titleNoName": "Thanks for {title}!",
+    "repeatTitle": "One more, {first}: {repeat}",
+    "repeatTitleNoName": "One more: {repeat}",
+    "sub": "{question} It's optional.",
+    "partLine": "Your {year} {half} {part} · optional",
+    "partLineNoYear": "Your {part} · optional",
+    "yearEnd": "Year-End",
+    "midYear": "Mid-Year",
+    "scale": "Your experience, 1 to 5",
+    "closeNone": "Close, no feedback",
+    "close": "Close",
+    "more": "Thanks. Anything to add?",
+    "saved": "Saved: {label}",
+    "what": "What made it {label}?",
+    "hintAny": "A line about your experience",
+    "counter": "{length} / {max}",
+    "skip": "Skip",
+    "send": "Send",
+    "thankYou": "Thank you, {first}!",
+    "thankYouNoName": "Thank you!",
+    "thanksAgain": "Thanks again",
+    "helps": "It helps us make AI+ OneHR better.",
+    "unreachable": "Couldn't reach OneHR. Please try again.",
+    "failed": "Couldn't save that. Please try again.",
+    "refused": {
+      "bad": "That isn't something I can save.",
+      "off": "There is no feedback to give here.",
+      "notShown": "That card was never shown.",
+      "pickFace": "Pick one of the five faces.",
+      "tooLong": "Keep it to {max} characters or fewer: it is {length} now.",
+      "notAllowed": "Please keep it to how the check-in went."
+    },
+    "faces": {
+      "1": "Very poor",
+      "2": "Poor",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Great"
+    },
+    "personas": {
+      "employee": {
+        "title": "completing your AI+ check-in",
+        "question": "How did your check-in go?",
+        "hint": "e.g. the KPI chat, the 360",
+        "repeat": "how did your own check-in go?",
+        "part": "Check-in"
+      },
+      "lm": {
+        "title": "reviewing your team with AI+",
+        "question": "How was reviewing your team?",
+        "hint": "e.g. moderating your team's KPIs",
+        "repeat": "how was reviewing your team?",
+        "part": "team review"
+      },
+      "hod": {
+        "title": "completing your Department Review",
+        "question": "How did the Department Review go?",
+        "hint": "e.g. seeing your department in one view",
+        "repeat": "how did the Department Review go?",
+        "part": "Department Review"
+      },
+      "buceo": {
+        "title": "completing your calibration",
+        "question": "How did calibration go?",
+        "hint": "e.g. calibrating your people's bands",
+        "repeat": "how did calibration go?",
+        "part": "calibration"
+      },
+      "bgceo": {
+        "title": "completing your Talent Box",
+        "question": "How was the Talent Box?",
+        "hint": "e.g. the Talent Box, unit by unit",
+        "repeat": "how was the Talent Box?",
+        "part": "Talent Box"
+      },
+      "group": {
+        "title": "completing your group calibration",
+        "question": "How did group calibration go?",
+        "hint": "e.g. calibrating across the group",
+        "repeat": "how did group calibration go?",
+        "part": "group calibration"
+      },
+      "gh_employee": {
+        "title": "responding to your Grade H appraisal",
+        "question": "How was reading your appraisal?",
+        "hint": "e.g. seeing your result",
+        "repeat": "how was reading your appraisal?",
+        "part": "Grade H appraisal"
+      },
+      "gh_lm": {
+        "title": "submitting your Grade H appraisals",
+        "question": "How was appraising your team?",
+        "hint": "e.g. rating your people's KPIs",
+        "repeat": "how was appraising your team?",
+        "part": "Grade H appraisal"
+      },
+      "gh_hod": {
+        "title": "submitting your Grade H stage",
+        "question": "How did your Grade H calibration go?",
+        "hint": "e.g. checking your department's bands",
+        "repeat": "how did your Grade H calibration go?",
+        "part": "Grade H calibration"
+      },
+      "gh_buceo": {
+        "title": "signing off Grade H for your unit",
+        "question": "How did the Grade H sign-off go?",
+        "hint": "e.g. your unit's Talent Box",
+        "repeat": "how did the Grade H sign-off go?",
+        "part": "Grade H sign-off"
+      }
+    }
   }
 }
