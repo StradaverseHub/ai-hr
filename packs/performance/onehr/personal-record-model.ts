@@ -11,7 +11,8 @@ export function personalPlan<T extends {status:string;planYear:number;goals:unkn
  return {...plan,goals:goalSchema.array().parse(plan.goals).map(g=>({...g,managerComment:published?g.managerComment:''})),managerComment:published?plan.managerComment:'',managerRemarksPublished:published};
 }
 
-/** The source record uses words and principle aggregates, never rater counts or raw scores. */
+/** The source record uses words and principle aggregates, never rater counts or raw scores,
+ * and none of the raters' overall remarks: those are never the person's to read. */
 export function personalFeedback(report:AnonymousFeedbackReport|null) {
  if(!report)return null;
  const principles=(report.principles??[]).filter((p):p is {principle:string;agreementPct:number}=>p.agreementPct!==null)
@@ -22,7 +23,7 @@ export function personalFeedback(report:AnonymousFeedbackReport|null) {
  const grow=[...principles].reverse().filter(p=>p.agreementPct!==top).slice(0,2).map(words);
  return {strong,grow,even:principles.length>0&&grow.length===0,
   statements:report.statements.map(s=>({id:s.id,principle:s.principle,text:s.text,words:s.agreementPct===null?null:agreementWords(s.agreementPct)})),
-  comments:report.comments,remarks:report.remarks};
+  comments:report.comments,remarks:[] as string[]};
 }
 
 export type PersonalHistoryRating={id:string;name:string;performance:PMBand|null;talent:string|null};

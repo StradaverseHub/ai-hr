@@ -11,8 +11,10 @@ const fence=(text:string)=>text.replaceAll('<<<','‹‹‹').replaceAll('>>>','
 export function potentialInsightFacts(s:PotentialInsightSource){
  const lines:string[]=[],strong:string[]=[],dev:string[]=[],down:string[]=[],up:string[]=[],titles:string[]=[];
  if(s.valid){
-  for(const p of s.principles){if(!p.total)continue;const word=p.yes/p.total>=.75?'strong':p.yes/p.total>=.4?'mixed':'developing';if(word==='strong')strong.push(p.name);if(word==='developing')dev.push(p.name);
-   lines.push(`${p.name} (${p.description}): raters' view -- ${word}`);for(const comment of sorted(p.comments.filter(c=>c.trim())))lines.push(`  a rater comment on ${p.name}: <<<${fence(comment)}>>>`);
+  for(const p of s.principles){const comments=sorted(p.comments.filter(c=>c.trim())).map(comment=>`  a rater comment on ${p.name}: <<<${fence(comment)}>>>`);
+   // Without the counts (the 360 is still open) no strong or weak word is written; what the raters wrote still is.
+   if(!p.total){lines.push(...comments);continue;}const word=p.yes/p.total>=.75?'strong':p.yes/p.total>=.4?'mixed':'developing';if(word==='strong')strong.push(p.name);if(word==='developing')dev.push(p.name);
+   lines.push(`${p.name} (${p.description}): raters' view -- ${word}`);lines.push(...comments);
   }
   for(const remark of sorted(s.remarks.filter(c=>c.trim())))lines.push(`A rater's overall remark: <<<${fence(remark)}>>>`);
   if(s.competencyStatus==='reviewed'){

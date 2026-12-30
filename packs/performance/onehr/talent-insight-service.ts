@@ -16,7 +16,8 @@ import {talentSourceSchema,talentInsightCase,plainTalentInsight,type TalentInsig
 import {getAssessmentTalentIdpReadingTx} from './idp-fit-service';
 export async function getAssessmentTalentEvidenceTx(tx:Tx,ctx:SessionContext,reviewId:string,sessionId:string){
  const [row]=await tx.execute<{value:unknown;visibility:string}>(sql`select value,md5(value::text) as visibility from (select app.assessment_talent_source(${reviewId}::uuid,${sessionId}::uuid) as value) s`);
- if(!row?.value)throw Error('This person is not in your Talent Box.');
+ // A reader who is not a calibrator gets the row without its potential: there is no Talent Box to explain.
+ if(!row?.value||!(row.value as {pot?:unknown}).pot)throw Error('This person is not in your Talent Box.');
  const source=talentSourceSchema.parse(row.value);
  return {visibility:row.visibility,source,fit:source.plan?await getAssessmentTalentIdpReadingTx(tx,ctx,reviewId,sessionId):null,position:await getAssessmentTalentPositionTx(tx,ctx,reviewId,sessionId),remarks:performanceWrittenRemarks((await getAssessmentInsightSourceTx(tx,ctx,reviewId,sessionId)).facts)};
 }

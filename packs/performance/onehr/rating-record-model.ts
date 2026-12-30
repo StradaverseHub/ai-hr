@@ -5,12 +5,12 @@ const label=z.string().nullable();
 export const ratingRecordSnapshotSchema=z.object({
  employeeId:z.string(),name:z.string(),businessGroup:label,company:z.string(),department:label,grade:label,title:label,
  mechanism:z.enum(['A','B']).nullable(),selfScore:value,selfBand:label,weightCovered:value,weightTotal:value,managerScore:value,managerBand:label,
- performance:label,performanceSource:label,leadershipScore:value,leadershipMax:value,submitted:z.number().int().min(0),valid:z.boolean(),
- competencyStatus:label,competencySelf:value,competencyReviewed:value,competencyMax:value,potentialScore:value,potentialMax:value,potential360Pct:value,potentialCompetencyPct:value,potentialBasis:z.enum(['none','combined','360_only']),computedPotential:label,potential:label,potentialSource:label,
+ performance:label,performanceSource:label,leadershipScore:value,leadershipMax:value,submitted:z.number().int().min(0).nullable(),valid:z.boolean().nullable(),
+ competencyStatus:label,competencySelf:value,competencyReviewed:value,competencyMax:value,potentialScore:value,potentialMax:value,potential360Pct:value,potentialCompetencyPct:value,potentialBasis:z.enum(['none','combined','360_only']).nullable(),computedPotential:label,potential:label,potentialSource:label,
  tiers:z.record(z.string(),z.object({performance:label,potential:label})),configuration:z.object({lowMaxPct:z.number(),midMaxPct:z.number(),weight360:z.number()}),
 });
 export type RatingRecordSnapshot=z.infer<typeof ratingRecordSnapshotSchema>;
-export type RatingRecord={reviewId:string;snapshot:RatingRecordSnapshot;lastEvent:string;recordedAt:Date;frozenAt:Date|null};
+export type RatingRecord={reviewId:string;snapshot:RatingRecordSnapshot;lastEvent:string;recordedAt:Date|null;frozenAt:Date|null};
 // The source export's43 columns, in its original order. Justifications never enter this contract.
 export const ratingRecordHeaders=[
  'Employee ID','Name','Business Group','Company','Department','Job Grade','Job Title',
@@ -28,9 +28,9 @@ export function ratingRecordExportRow(record:RatingRecord):(string|number|null)[
  return [s.employeeId,s.name,s.businessGroup,s.company,s.department,s.grade,s.title,s.mechanism,figure(s.selfScore,pmDigits),s.selfBand,
  s.weightTotal&&s.weightCovered!=null?sourceRound(100*s.weightCovered/s.weightTotal):null,figure(s.managerScore,pmDigits),s.managerBand,
  s.tiers.hod?.performance??null,s.tiers.bu?.performance??null,s.tiers.bg?.performance??null,s.tiers.group?.performance??null,s.tiers.final?.performance??null,s.performance,s.performanceSource?sources[s.performanceSource]??s.performanceSource:null,
- figure(s.leadershipScore),figure(s.leadershipMax),s.submitted,s.valid?'Yes':'No',s.competencyStatus,figure(s.competencySelf),figure(s.competencyReviewed),figure(s.competencyMax),figure(s.potentialScore),figure(s.potentialMax),figure(s.potential360Pct),figure(s.potentialCompetencyPct),s.potentialBasis,s.computedPotential,
+ figure(s.leadershipScore),figure(s.leadershipMax),s.submitted,s.valid==null?null:s.valid?'Yes':'No',s.competencyStatus,figure(s.competencySelf),figure(s.competencyReviewed),figure(s.competencyMax),figure(s.potentialScore),figure(s.potentialMax),figure(s.potential360Pct),figure(s.potentialCompetencyPct),s.potentialBasis,s.computedPotential,
  s.tiers.hod?.potential??null,s.tiers.bu?.potential??null,s.tiers.bg?.potential??null,s.tiers.group?.potential??null,s.potential,s.potentialSource==='manager'?'Computed (360 + competency)':s.potentialSource?sources[s.potentialSource]??s.potentialSource:null,
- record.recordedAt.toISOString(),record.lastEvent,record.frozenAt?.toISOString()??null];
+ record.recordedAt?.toISOString()??null,record.lastEvent,record.frozenAt?.toISOString()??null];
 }
 /** Literal text stays literal in Excel, including names that resemble formulas. */
 export function ratingRecordCell(v:string|number|null):string|number|null{return typeof v==='string'&&/^[=+\-@\t\r\n]/.test(v)?`'${v}`:v;}
