@@ -18301,6 +18301,7 @@
       "check": {
         "grantNote": "hari bagi setiap jenis cuti",
         "leaveYear": "Tahun cuti {year}",
+        "everyLeaveType": "setiap jenis cuti yang dikonfigurasi",
         "everyone": "Semua pekerja, tiada penapis"
       },
       "results": {

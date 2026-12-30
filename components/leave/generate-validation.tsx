@@ -102,7 +102,7 @@ export function ChoicesInShort({ run, leaveTypes, sections }: { run: GenerationR
   const what = [
     tCheck('leaveYear', { year: asked.year }),
     asked.untilMonth === undefined ? null : tMonth('until', { month: generationMonthName(asked.untilMonth, locale) }),
-    types.length ? types.join(', ') : t('generateReviewAllTypes'),
+    types.length ? types.join(', ') : tCheck('everyLeaveType'),
   ].filter(Boolean).join(', ');
   const who =
     asked.targetMode === 'individual'
