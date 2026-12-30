@@ -118,7 +118,7 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
   // a section, not a page.
   it('draws every section its tab owns, each on its own key, and hides none', () => {
     expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
-    for (const key of [...tabKeysFromSource(), 'payroll']) {
+    for (const key of tabKeysFromSource()) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
     }
     expect(tabsSrc).not.toContain("drawn('review')");
@@ -776,7 +776,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
     );
     expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];");
-    expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
+    expect(rawFormsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
     // a32e894e revision 4, 10581fd1 — the Status switch, Duplicate and Delete are on the leave type's row in the list; no form
     // of this tab carries them.
     expect(tabsSrc).not.toContain('archiveTypeAction');

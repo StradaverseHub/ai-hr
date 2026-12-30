@@ -267,7 +267,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   // put right, the leave type is switched on, although it gives nobody any days.
   const inactive = async () => (await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, study)))[0].v != null;
   const step = (key: string) => page.getByTestId('step-progress').locator(`li[data-step="${key}"]`);
-  await open(TABS_OF_STUDY[4][1]);
+  await open(TABS_OF_STUDY[0][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
   expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
   expect(await page.locator('main').getByRole('switch').count(), 'no switch on a leave type\'s own screen').toBe(0);
@@ -291,7 +291,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await notice.waitFor({ state: 'detached' });
   expect([await control.isChecked(), await inactive()]).toEqual([false, true]);
   await owner.db.update(s.leaveType).set({ maxConsecutiveDays: '3.00' }).where(eq(s.leaveType.id, study));
-  await open(TABS_OF_STUDY[4][1]);
+  await open(TABS_OF_STUDY[0][1]);
   expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateCompleted);
   await open(list);
   await expect.poll(async () => {
