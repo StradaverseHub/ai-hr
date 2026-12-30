@@ -111,6 +111,9 @@ export function leaveOnBehalfPurposesHeld(ctx: SessionContext): Promise<Readonly
 const uuidArray = (ids: readonly string[]) => sql`ARRAY[${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]`;
 
 export type LeaveOnBehalfPerson = { employmentId: string; name: string; employeeCode: string | null; companyId: string; company: string };
+/** One chosen person. `leaveVisible` (8c6b510b): the caller may read their leave records. A payroll or performance
+ *  administrator sees the employee without them, and row security then answers every balance with 0. */
+export type LeaveOnBehalfSubject = LeaveOnBehalfPerson & { leaveVisible: boolean };
 
 /** Active employment, as the attendance precedent reads it: hired, not blacklisted, not yet ended. */
 const activeEmployment = sql`e.hired_on<=${today} and e.blacklisted_at is null and (e.terminated_on is null or e.terminated_on>${today})`;
@@ -149,11 +152,12 @@ export async function searchLeaveOnBehalfPeople(ctx: SessionContext, input: { pu
 
 /** The one authorization question for a chosen employee, inside the caller's transaction: someone else, active,
  *  visible and in a company where the caller holds the key. Null otherwise (one answer for all four). */
-export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string): Promise<LeaveOnBehalfPerson | null> {
+export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string): Promise<LeaveOnBehalfSubject | null> {
   if (!ctx.userId || typeof employmentId !== 'string' || !UUID.test(employmentId)) return null;
   const companies = await leaveOnBehalfCompaniesTx(tx, ctx, purpose, employmentId);
   if (!companies.length) return null;
-  const [row] = await tx.execute<LeaveOnBehalfPerson>(sql`select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company
+  const [row] = await tx.execute<LeaveOnBehalfSubject>(sql`select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company,
+      app.can_see_employment(e.id) as "leaveVisible"
     from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
     where e.id=${employmentId}::uuid and e.tenant_id=app.current_tenant_id() and e.company_id=any(${uuidArray(companies.map((c) => c.id))})
       and ${ctx.personId ? sql`e.person_id<>${ctx.personId}::uuid` : sql`true`} and ${activeEmployment}`);
