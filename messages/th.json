@@ -32546,6 +32546,14 @@
       "confirmBody": "Opens %opens%, closes %closes%.",
       "effect": "%people% people in this cycle: %gain% can now act, %lose% can no longer act.",
       "latePass": "%count% keep access on a late pass.",
+      "outside": "{count, plural, one {# part} other {# parts}} outside the cycle period:",
+      "outsideMove": "Change the dates below.",
+      "outsideWhy": {
+        "opensBefore": "Opens before the cycle opens ({date})",
+        "closesAfter": "After the cycle closes ({date})",
+        "opensAfter": "Opens after the cycle closes ({date})",
+        "closesBefore": "Closes before the cycle opens ({date})"
+      },
       "states": {
         "not_dated": "Nobody can act",
         "not_open": "Not open yet",
