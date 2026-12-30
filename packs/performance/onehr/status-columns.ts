@@ -19,7 +19,7 @@ export async function statusColumnsTx(tx: Tx, module: string, reviewIds: string[
   if (module !== 'pm' && module !== 'competency') return { headings: [], cells: () => [] };
   const rows = reviewIds.length ? await tx.select({ id: onehrReview.reviewId, kpis: onehrReview.kpis, competencies: onehrReview.competencies, signed: onehrReview.resultsSubmittedAt, status: onehrReview.competencyStatus })
     .from(onehrReview).where(inArray(onehrReview.reviewId, reviewIds)) : [];
-  const of = new Map(rows.map((r) => {
+  const of = new Map<string, string[]>(rows.map((r): [string, string[]] => {
     if (module === 'pm') {
       const kpis = z.array(kpiSchema).parse(r.kpis);
       return [r.id, [
@@ -27,7 +27,7 @@ export async function statusColumnsTx(tx: Tx, module: string, reviewIds: string[
         String(kpis.filter((k) => !k.hrOwned && k.actual !== null).length), String(kpis.filter((k) => k.hrOwned && k.actual !== null).length),
         r.signed ? 'Yes' : 'No', r.signed ? todayInKualaLumpur(r.signed) : '',
         String(kpis.filter((k) => k.approvedActual !== null || k.approvalChain?.some((s) => s.at)).length),
-      ]] as const;
+      ]];
     }
     const list = z.array(competencySchema).parse(r.competencies);
     const answered = list.filter((c) => c.self !== null).length;
@@ -35,7 +35,7 @@ export async function statusColumnsTx(tx: Tx, module: string, reviewIds: string[
       String(list.filter((c) => !c.future).length), String(list.filter((c) => c.future).length),
       String(answered), String(list.filter((c) => c.manager !== null).length),
       r.status === 'reviewed' ? 'Reviewed' : r.status === 'submitted' ? 'Submitted' : answered ? 'Started' : 'Not started',
-    ]] as const;
+    ]];
   }));
   return { headings: headings[module], cells: (id) => [...(of.get(id) ?? headings[module].map(() => ''))] };
 }
