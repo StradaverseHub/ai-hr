@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isCycleSuper } from '@/packs/performance/onehr/cycle-start-model';
 import { getTranslations } from 'next-intl/server';
 import { Card, SectionHeader, StatusBadge } from '@/components/ui';
 import { Pager } from '@/components/pager';
@@ -90,7 +91,7 @@ export async function PerformanceCyclesAdmin({ cycleCount, rows, pgState, basePa
       <Card data-tour="performance-new-cycle">
         <details>
           <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">{t('newCycle')}</summary>
-          <NewCycleForm companies={companies} today={today} />
+          <NewCycleForm superAdmin={isCycleSuper(s)} companies={companies} today={today} />
         </details>
       </Card>
     )}

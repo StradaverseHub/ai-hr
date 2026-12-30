@@ -1,5 +1,5 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
-import { isCycleSuper, moduleChange, SUPER_REFUSAL, type CycleHalf, type CycleModuleKey, type CycleModules } from './cycle-start-model';
+import { cycleModuleKeys, cycleModuleLabels, moduleUnused, isCycleSuper, moduleChange, SUPER_REFUSAL, type CycleHalf, type CycleModuleKey, type CycleModules } from './cycle-start-model';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -166,6 +166,10 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     if(!native)throw Error('Cycle not found.');await requireAdmin(tx,cycleId);
     if(native.status!=='draft')throw Error('Assessment policy is fixed when the cycle opens.');
     const policy=policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId));
+    if(raw!==undefined&&policy.half!==undefined)for(const key of cycleModuleKeys){
+      const why=moduleUnused(key,policy.half,Number(native.periodStart.slice(0,4)));
+      if(why&&policy.modules[key]===true)throw Error(`${cycleModuleLabels[key]} can't be switched on. ${why}.`);
+    }
     for(const profile of policy.profiles){
       if(profile.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${profile.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('A competency profile company is outside your scope.');}
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
