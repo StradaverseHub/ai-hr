@@ -7,6 +7,7 @@
  *    tenant's leave type and a forged post are refused with their reason, and the card beside it is not saved either.
  *  - Whoever is not an HR administrator is sent away by the action, refused by the service and stopped by the table itself.
  *  - The schedule stops by itself, with its reason, when the leave type can no longer be on one. It does not start again by itself.
+ *    A leave type without a schedule costs none of these saves a statement.
  *  - Duplicate does not copy it. What the section shows is what is stored: the last execution, and the next one only while the
  *    scheduler has been heard from.
  * The real action with the posts a browser makes; the messages are the real English ones. All names are invented.
@@ -39,13 +40,14 @@ vi.mock('../lib/session', async (importOriginal) => ({
 }));
 
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
-import { archiveLeaveType, deleteLeaveType, duplicateLeaveType, updateLeaveType } from '../core/admin';
+import { archiveLeaveType, deleteLeaveType, duplicateLeaveType, setLeaveTypeRules, updateLeaveType } from '../core/admin';
 import { hireEmployee } from '../core/org';
 import { leaveTypeScheduleView, LeaveTypeScheduleError, saveLeaveTypeSchedule } from '../core/leave-type-schedule';
 import { listLeaveTypeApplicationRules } from '../core/read';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, createAppUser, entitledCtx, eventTypesFor, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { observeStatements } from './helpers/statement-observer';
 
 let b: Base;
 let hr: SessionContext;
@@ -261,6 +263,34 @@ describe('it stops by itself', () => {
     await owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_monthly', earningChangedAt: null }).where(eq(schema.leaveType.id, id));
     await updateLeaveType(hr, { id, name: (await type(id)).name, backdatingLimitDays: 4 });
     expect(await stopped(id)).toEqual([false, 'no_method', null]);
+  });
+
+  /** The earning method as nothing uses it: stored, and never chosen. */
+  const unused = (id: string) => owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_monthly', earningChangedAt: null }).where(eq(schema.leaveType.id, id));
+  const saves: [string, string, (id: string) => Promise<unknown>, (id: string) => Promise<unknown>][] = [
+    ['a card of the leave type', 'event', async () => undefined, async (id) => updateLeaveType(hr, { id, name: (await type(id)).name, yearCycleOverride: 'event', eventDaysPerEvent: 3 })],
+    ['the rules of the leave type', 'no_method', unused, (id) => setLeaveTypeRules(hr, { id, carryForwardMax: 5 })],
+    ['making it inactive', 'inactive', async () => undefined, (id) => archiveLeaveType(hr, { id, archived: true })],
+  ];
+  it.each(saves)('%s: a leave type without a schedule sends no statement more; one with it is turned off, and says why', async (_, reason, arrange, save) => {
+    const never = await addType(), off = await addType(), scheduled = await addType();
+    await on(scheduled);
+    await saveLeaveTypeSchedule(hr, { leaveTypeId: off, enabled: false, hour: 0, existing: true, newJoiners: true });
+    /** What the save says to the table of the schedules: a question in a statement it sends anyway, or statements of their own. */
+    const said = async (id: string) => {
+      await arrange(id);
+      const statements = (await observeStatements(() => save(id))).statements.map((x) => x.sql);
+      const own = statements.filter((x) => x.includes('"leave_type_schedule"'));
+      return { asks: statements.filter((x) => x.includes('from leave_type_schedule own') && x.includes('"leave_type"')).length, own: own.length, all: statements.length };
+    };
+    const without = await said(never);
+    expect(without).toMatchObject({ asks: 1, own: 0 });
+    expect(await said(off), 'nor does one whose schedule is off').toEqual(without);
+    const withOne = await said(scheduled);
+    expect(withOne, 'non-vacuous: one that is on is locked and turned off').toMatchObject({ asks: 1, own: 2 });
+    expect(withOne.all).toBeGreaterThan(without.all);
+    expect(await stopped(scheduled)).toEqual([false, reason, null]);
+    expect([await stored(never), (await stored(off))!.stoppedReason]).toEqual([undefined, null]);
   });
 
   it('and an ordinary save of the leave type leaves it on', async () => {

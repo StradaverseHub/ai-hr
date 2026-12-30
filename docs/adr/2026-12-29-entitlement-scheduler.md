@@ -19,7 +19,9 @@ Generation Records listed only runs that finished, and called an employee who is
 2. **A reason is a code.** `core/leave-generation-failure.ts` turns an error into one of four codes; the database takes a short word
    only. The error itself goes to the server log beside the run's reference, without its text where that may name somebody.
 3. **An automatic run writes a line for a failure only.** Who got days is read from the ledger, whose rows carry the run's id from now
-   on. A line for each employee, leave type and day would be millions a year.
+   on. A line for each employee, leave type and day would be millions a year. The index of those rows holds the employee too, so row
+   security is answered inside it: with tenant and run alone, a page of 50 employees read the index entries of the whole ledger (66 ms
+   with 1.4 million rows, 25 ms now). A run that writes 3,000 rows pays about 2 ms for it.
 4. **The record is the claim.** It is inserted first, as Running, under a unique key of tenant, hour and employee group. Every batch
    checks in its own transaction that the claim is still its own. After ten minutes without a sign of life the next look takes the
    run over and finishes it.
@@ -43,8 +45,9 @@ Generation Records listed only runs that finished, and called an employee who is
 10. **One employee never stops the others.** A refused batch is tried employee by employee, then leave type by leave type. When 25
     employees in a row are refused and nobody has been written, the fault is not theirs, and the rest are recorded without being tried.
 11. **The system turns a schedule off, and says why,** when the leave type becomes Event / Lifetime Quota or No Balance, starts to
-    follow Replacement Credit, or is made inactive. It never turns one on. Making a leave type without a schedule inactive costs no statement more
-    than before: the update itself answers whether there is one, and a save of the section shares the lock that update holds alone.
+    follow Replacement Credit, or is made inactive. It never turns one on. Such a save of a leave type without
+    a schedule costs no statement more than before: a statement it sends anyway answers whether there is one, and a save of the section
+    shares the lock that those saves hold alone.
 12. **The days of Daily Accrual are added at month end, and when somebody needs them (D5, decided on 30 December 2026: see below).**
     Leave is still earned every day. The run is nightly and asks both engines as always, but for a daily type it writes only on the last
     day of a month, on an employee's last day of service, on the first run after the schedule was turned on, and where a carry is to be
@@ -120,6 +123,8 @@ how they are today.
   engine checks that this very transaction took the employee's lock (`assertLeaveDependenciesOwnedTx`).
 - **Reading never writes.** Every balance and list shows the days added so far, up to one month's share low. HR's details of an employee
   name the next credit date, and the employee's own view of a leave type says how much was earned since and when it is added.
+  The employee group that decides it is the one on the day of the credit: a joiner of this year is an Existing Employee from 1 January on,
+  so with only New Joiners ticked no credit follows 31 December.
 - **Generate Entitlement is as it was** and adds up to its own day. The engine adds what is earned to a date less what the leave year
   holds, so the year comes to the same whoever adds, and however often: with 16 days a year 7.93 on 30 June and 9.29 on 31 July, with or
   without Generate or an application in between. On a day the scheduler adds something, it adds what Generate would.

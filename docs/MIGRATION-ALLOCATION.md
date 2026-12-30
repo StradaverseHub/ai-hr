@@ -19,7 +19,7 @@ authority.
 # The execution records of Generate Entitlement (board a90db304, revision 1), 29 December 2026
 
 Reserve `11070_leave_generation_execution_records`, journal index `14470`, timestamp `1795495011070`, SQL SHA-256
-`499ddc5eb8fcded4e50fae5afc7c9ca14249e699a0c3325bae4135b81285f5d9`. PROVISIONAL: allocated by the release
+`a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2`. PROVISIONAL: allocated by the release
 coordinator on 29 December 2026. Built on `10950_leave_minimum_decides_durations` (index `14350`). `11050` and `11060` belong to
 release batch 51 and must reach an installation before this one; `10960` to `11040` are held for two draft pull requests, so a gap below
 it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
@@ -30,8 +30,8 @@ Eleven columns on `leave_generation_run` (how a run was started, for which group
 for each leave type, and what a running automatic run is held by), a failure code on `leave_generation_run_item`, and
 `leave_ledger.generation_run_id`, the run that wrote a row. Defaults are constants and every other column is nullable, so no table is
 rewritten and rows that exist now read as Manual and Completed with their counts unchanged. One unique index lets an hour of one tenant
-and employee group be taken once. `leave_ledger` is the busiest leave table: its column has no default and no key, and its index, over
-rows with a run only, goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
+and employee group be taken once. `leave_ledger` is the busiest leave table: its column has no default and no key, and its index (tenant, run and
+employee), over rows with a run only, goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
 table. No policy, grant, function or trigger changes. The previous build names none of the columns. Populated-table evidence:
 `test/leave-generation-11070-upgrade.test.ts`. This record carries no deployment authority.
 

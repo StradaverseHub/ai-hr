@@ -1508,15 +1508,14 @@ function notGrantedInOrder(stored: Readonly<Record<string, number>>): { reason: 
 }
 
 /**
- * a90db304 — WHAT ONE RUN ADDED, per employee and leave type. An automatic run keeps no line for it (3,000 employees by 17 types by
- * 365 days would be 18 million a year), so it is read from the ledger rows the run wrote. A manual run keeps its lines, and they
- * also answer for a run from before the ledger named it.
+ * a90db304 — WHAT ONE RUN ADDED: one line or more per employee and leave type. An automatic run keeps no line for it (3,000 employees by
+ * 17 types by 365 days would be 18 million a year), so it is read from the ledger rows the run wrote. A manual run keeps its lines, and
+ * they also answer for a run from before the ledger named it.
  */
 const addedByRun = (run: { id: string; tenantId: string; executionType: string }): SQL =>
   run.executionType === 'scheduler'
-    ? sql`select l.employment_id, l.leave_type_id, sum(l.days) as days from leave_ledger l
-        where l.tenant_id = ${run.tenantId}::uuid and l.generation_run_id = ${run.id}::uuid and l.entry_type = 'accrual' and l.days > 0
-        group by l.employment_id, l.leave_type_id`
+    ? sql`select l.employment_id, l.leave_type_id, l.days from leave_ledger l
+        where l.tenant_id = ${run.tenantId}::uuid and l.generation_run_id = ${run.id}::uuid and l.entry_type = 'accrual' and l.days > 0`
     : sql`select i.employment_id, i.leave_type_id, (case when i.outcome = 'granted' then i.days else 0 end) + coalesce(i.earned_days, 0) as days
         from leave_generation_run_item i where i.tenant_id = ${run.tenantId}::uuid and i.run_id = ${run.id}::uuid
           and (case when i.outcome = 'granted' then i.days else 0 end) + coalesce(i.earned_days, 0) > 0`;
@@ -1546,17 +1545,21 @@ export async function leaveGenerationRunAdded(
       .from(leaveGenerationRun)
       .where(and(eq(leaveGenerationRun.id, p.runId), eq(leaveGenerationRun.tenantId, ctx.tenantId)));
     if (!run) return none;
+    // The run's lines are read once. Who is in them is found and counted without adding anything up; the days are, for the page only.
     const read = await tx.execute<{ id: string; name: string; code: string | null; days: string; types: { name: string; days: number }[]; total: number }>(sql`
-      with given as materialized (${addedByRun(run)}),
+      with lines as materialized (${addedByRun(run)}),
       matching as materialized (
         select employment.id, person.full_name as name, employment.employee_code as code
         from employment join person on person.id = employment.person_id
-        where employment.id in (select g.employment_id from given g)
+        where employment.id in (select lines.employment_id from lines)
           ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
-      page as (
+      page as materialized (
         select m.* from matching m
         ${after ? sql`where (m.name, m.id) > (select a.name, a.id from matching a where a.id = ${after}::uuid)` : sql``}
-        order by m.name, m.id limit ${GENERATION_ADDED_PAGE + 1})
+        order by m.name, m.id limit ${GENERATION_ADDED_PAGE + 1}),
+      given as (
+        select lines.employment_id, lines.leave_type_id, sum(lines.days) as days from lines
+        where lines.employment_id in (select page.id from page) group by lines.employment_id, lines.leave_type_id)
       select page.id, page.name, page.code, sum(g.days)::text as days, (select count(*)::int from matching) as total,
         json_agg(json_build_object('name', t.name, 'days', g.days) order by t.name) as types
       from page join given g on g.employment_id = page.id join leave_type t on t.id = g.leave_type_id
