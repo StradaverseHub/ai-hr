@@ -27,6 +27,7 @@ type Row = Record<string, any>;
 
 export const NO_DATES = "This part can't be changed yet: its dates aren't set up here.";
 export const NO_LOCK = "Locking isn't available here yet.";
+export const RELEASED = "Results are already released, so this can't be changed here.";
 export const BAD_TEXT = "That remark can't be saved. Please reword it.";
 
 /** Readers not ported yet, passed in as they arrive. */
@@ -47,6 +48,7 @@ const TABLES = [
   'onehr_ye_app_setting', 'onehr_ye_buceo_seat', 'onehr_ye_calib_unit_join', 'onehr_ye_kpi_target',
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
   'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out',
+  'onehr_ye_result_release', 'onehr_ye_talent_release',
 ] as const;
 
 async function readWorld(tx: Tx, tenantId: string) {
@@ -204,7 +206,10 @@ export function withTableDeps<T>(
       closedByBg: () => Promise.resolve(null),
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
       joinReadOnly: null,
-      releasedRefusal: () => Promise.resolve(null),
+      // Strict: any release for anyone on the table stops a reset.
+      releasedRefusal: () => Promise.resolve(
+        [...h.w.onehr_ye_result_release, ...h.w.onehr_ye_talent_release].some((r) =>
+          Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),
       waitingOn: () => Promise.resolve([]),
       lockedOnTalentBox: false,
       curveRefusal: wiring.curveRefusal ?? (() => Promise.resolve(NO_LOCK)),
