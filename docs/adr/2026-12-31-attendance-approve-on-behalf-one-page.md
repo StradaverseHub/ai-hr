@@ -25,6 +25,7 @@ waiting, or for how long, without opening each person in turn.
 3. **The waiting requests have an index of their own (11130).** Decided requests stay in `attendance_workflow_request` for good, and
    without it every one of them was read, and asked the read rules, before the page knew that it was decided: 2.7 s for 2,000 waiting
    among 22,000 on the release runner, 0.7 s with it. The index holds only requests with a level left, so it does not grow with history.
+   Most of what is left is the read rules of the request and of its application, asked once for each waiting request.
 
 4. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
    (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,

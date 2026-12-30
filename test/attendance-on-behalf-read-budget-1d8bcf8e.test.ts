@@ -87,9 +87,10 @@ it('11130: the waiting requests are found by their own index, and the page says 
  const who=fixture.personas.group as SessionContext,seen=await observeStatements(()=>attendanceOnBehalfPending(who,{filters:{}}));
  const nodes=(await explainStatements(seen.statements,200)).flatMap(e=>e.hotspots).filter(h=>h.relation==='attendance_workflow_request');
  expect(nodes.length).toBeGreaterThan(0);expect(nodes.filter(h=>h.node.startsWith('Seq Scan'))).toEqual([]);
- const statement=readFileSync('db/migrations/11130_attendance_requests_waiting_index.sql','utf8').split('--> statement-breakpoint')[1].trim();
+ // The migration's helper leaves an index of a table this size to scripts/post-migrate-online.ts.
+ expect(readFileSync('db/migrations/11130_attendance_requests_waiting_index.sql','utf8')).toContain("online_migration.index_or_defer('public.attendance_workflow_request', 'attendance_workflow_request_waiting_idx'");
  await owner.client.unsafe(`drop index public.${INDEX}`);
- try{expect(await answers()).toEqual(answered);}finally{await owner.client.unsafe(statement);await owner.client`analyze attendance_workflow_request`;}
+ try{expect(await answers()).toEqual(answered);}finally{await owner.client.unsafe(installed);await owner.client`analyze attendance_workflow_request`;}
  expect(await definition()).toBe(installed);
 },600_000);
 

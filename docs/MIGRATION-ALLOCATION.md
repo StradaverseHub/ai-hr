@@ -1,7 +1,7 @@
 # Attendance requests still waiting, by company (board 1d8bcf8e), 31 December 2026
 
 Reserve `11130_attendance_requests_waiting_index`, journal index `14530`, timestamp `1795495011130`, SQL SHA-256
-`f53a84d429809b1d1ccdd9d0f728f49b0b195d23388b6db15fd1465d1dd85ba1`. PROVISIONAL: allocated by the release
+`2a3f92b98111656440fa1d88e73ba824086ec20f73eacf596a2785f8834c5129`. PROVISIONAL: allocated by the release
 coordinator on 31 December 2026. Built on `11060_leave_workflow_order` (index `14460`). `11070` to `11120` are held for other items, so
 the gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11130 may
 be installed after it. It needs only the table `attendance_workflow_request` and none of its neighbours. Admission must recheck both
@@ -9,8 +9,8 @@ installations' watermarks, ordered applied hashes and every competing reservatio
 
 Adds `attendance_workflow_request_waiting_idx (tenant_id, company_id)`, partial on `current_stage < jsonb_array_length(stages)`, only.
 Approve On Behalf (`core/attendance-on-behalf-pending.ts`) finds the waiting requests by it instead of asking the read rules of every
-request ever decided. No row, policy, grant or function changes; the previous build runs unchanged with it. `lock_timeout` is 5
-seconds; the build holds a SHARE lock on the table. Definition, use and identical answers with and without it:
+request ever decided. It goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
+table. No row, policy, grant or function changes; the previous build runs unchanged with it. `lock_timeout` is 5 seconds. Definition, use and identical answers with and without it:
 `test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts`. This record carries no deployment authority.
 
 # The leave approval workflows are one ordered list (board 86f2a191, revision 3), 29 December 2026

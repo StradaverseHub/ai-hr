@@ -21,9 +21,10 @@
  * them, without an Employee ID; whether they are still active is asked of the authority itself, once for each such approver.
  * An applicant employed by another company than the request's is named by app.attendance_application_subject, as in Approvals.
  *
- * COST: one statement whatever the number of companies, approvers and requests. The company and employee conditions stand
- * first and are ones the database may apply before row security, so requests outside the caller's scope never reach the
- * per-row part of the read rules. test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts measures it.
+ * COST: one statement whatever the number of companies, approvers and requests. The requests are found by the index of those
+ * still waiting (11130), so decided ones and other companies' never reach the per-row part of the read rules, which is most of
+ * what is left. An approver carries their own requests, so nothing is looked up by approver again.
+ * test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts measures it.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
@@ -167,14 +168,15 @@ export async function attendanceOnBehalfPending(ctx: SessionContext, query: Pick
       select distinct on (o.id,o.approver) o.* from open_slot o where o.approver is not null and o.approver_person<>${personId}::text and o.approver_person<>o.subject_person
        and (o.hr or o.approver=any(array(select l.id from line l))) order by o.id,o.approver,o.ordinality
      ), approver as materialized (
-      select x.approver,x.approver_person,coalesce(p.full_name,x.frozen_name) as name,e.employee_code as code
-      from (select a.approver,a.approver_person,(array_agg(a.approver_name order by a.created_at desc,a.id))[1] as frozen_name,(array_agg(a.correction_id order by a.id))[1] as sample from allowed a group by 1,2) x
+      select x.approver,x.approver_person,coalesce(p.full_name,x.frozen_name) as name,e.employee_code as code,x.ids,x.corrections,x.slots,x.sinces
+      from (select a.approver,a.approver_person,(array_agg(a.approver_name order by a.created_at desc,a.id))[1] as frozen_name,(array_agg(a.correction_id order by a.id))[1] as sample,
+        array_agg(a.id order by a.id) as ids,array_agg(a.correction_id order by a.id) as corrections,array_agg(a.slot order by a.id) as slots,array_agg(a.since order by a.id) as sinces from allowed a group by 1,2) x
        left join employment e on e.id=x.approver and e.tenant_id=app.current_tenant_id() left join person p on p.id=e.person_id and p.tenant_id=e.tenant_id
       where case when e.id is null then app.attendance_workflow_on_behalf_slot(x.sample,x.approver) is not null
         else e.person_id::text=x.approver_person and e.blacklisted_at is null and e.hired_on<=${TODAY} and (e.terminated_on is null or e.terminated_on>${TODAY}) end
        and ${employeeSearchSql(filters.approver, sql`coalesce(p.full_name,x.frozen_name)`, sql`e.employee_code`)}
      ), listed as materialized (
-      select a.id,a.correction_id,a.slot,a.since,a.approver,who.name,who.code from allowed a join approver who on who.approver=a.approver and who.approver_person=a.approver_person
+      select a.id,a.correction_id,a.slot,a.since,who.approver,who.name,who.code from approver who cross join lateral unnest(who.ids,who.corrections,who.slots,who.sinces) a(id,correction_id,slot,since)
      ), ranked as materialized (
       select g.*,row_number() over (order by g.since,g.name,g.approver) as rank from (select l.approver,l.name,l.code,count(*)::int as requests,min(l.since) as since from listed l group by 1,2,3) g
      ), opened as materialized (
