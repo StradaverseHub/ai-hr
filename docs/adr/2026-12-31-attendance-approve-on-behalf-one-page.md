@@ -27,6 +27,13 @@ waiting, or for how long, without opening each person in turn.
    among 22,000 on the release runner, 0.7 s with it. The index holds only requests with a level left, so it does not grow with history.
    Most of what is left is the read rules of the request and of its application, asked once for each waiting request.
 
+   **Against the targets of ADR 0181.** With 2,000 requests waiting, on a quiet release runner, the statements of one opening take about
+   0.26 s for the group administrator, 0.51 s for an administrator given 71 companies one by one, and 0.04 s for one company. That is
+   inside the 1 s of a page, and outside the 300 ms of a search or filter for the administrator of 71 single companies. Almost all of it
+   is the read rules (row security) of `attendance_workflow_request` and `attendance_correction`. Making those cheaper changes who may
+   read what for every attendance screen, so it is a piece of work of its own and not done here. The test holds the number of statements,
+   the pages read, and 1 s as the best of three measurements.
+
 4. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
    (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,
    and the person returns to the same place with the numbers read again. A malformed filter is refused, never dropped.

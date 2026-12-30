@@ -24,16 +24,15 @@ import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
 import {permittedCompaniesTx} from '../core/attendance-on-behalf-permission';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
+import {explainStatements,observeStatements,type Captured,type ExplainedStatement} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 /** Budgets only go down; raising one needs an ADR note (ADR 0181). `review` also reads the one request under review. */
 const BUDGET={list:{transactions:2,statements:6},open:{transactions:2,statements:6},review:{transactions:3,statements:20}};
 /** What the statements of one opening read, in pages: the measure of the work, the same on any runner. */
 const DB_PAGES=1_000_000;
-/** Their time, summed (EXPLAIN ANALYZE). A quiet runner takes up to 0.55 s and one that runs other files beside it up to 1.4 s, so this
- *  only stops an opening that has become slow altogether. */
-const DB_MS=2500;
+/** Their time, summed over the statements (EXPLAIN ANALYZE), each at the best of three: a slow moment on the runner drops out. */
+const DB_MS=1000;
 const INDEX='attendance_workflow_request_waiting_idx';
 const WAITING=2000,DECIDED=20_000;
 let b:Base,fixture:ScaleFixture;
@@ -68,13 +67,12 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 async function databaseCost(label:string,statements:readonly Captured[]){
- let ms=0,pages=0;
- for(const e of await explainStatements(statements)){
-  expect(e.error,`${label}: ${e.sql.slice(0,120)}`).toBeUndefined();
-  ms+=(e.executionMs??0)+(e.planningMs??0);pages+=e.buffers??0;
-  if((e.executionMs??0)>20)console.log('ON_BEHALF_EXPLAIN '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,jitMs:e.jitMs,hotspots:e.hotspots.slice(0,8)}));
- }
- return{ms:Math.round(ms),pages};
+ const measure=async()=>{const plans=await explainStatements(statements);expect(plans.filter(e=>e.error),label).toEqual([]);return plans;};
+ const took=(e:ExplainedStatement)=>(e.executionMs??0)+(e.planningMs??0);
+ let best=await measure();
+ for(let i=0;i<2;i+=1){const again=await measure();best=best.map((e,at)=>took(again[at])<took(e)?again[at]:e);}
+ for(const e of best)if((e.executionMs??0)>20)console.log('ON_BEHALF_EXPLAIN '+JSON.stringify({label,sql:e.sql.slice(0,120),executionMs:e.executionMs,planningMs:e.planningMs,jitMs:e.jitMs,hotspots:e.hotspots.slice(0,8)}));
+ return{ms:Math.round(best.reduce((sum,e)=>sum+took(e),0)),pages:best.reduce((sum,e)=>sum+(e.buffers??0),0)};
 }
 
 it('11130: the waiting requests are found by their own index, and the page says the same without it',async()=>{
