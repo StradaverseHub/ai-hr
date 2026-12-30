@@ -57,8 +57,14 @@ it('the records of three years are read as those of a week', async () => {
       const again = await observeStatements(read);
       if (again.ms < best.ms) best = again;
     }
-    const plans = await explainStatements(best.statements, 3);
+    // The server's own time is the best of three as well: one EXPLAIN on a busy runner said 67 ms of a read that took 40 ms in all.
+    let plans = await explainStatements(best.statements, 3);
     expect(plans.filter((p) => p.error), label).toEqual([]);
+    for (let i = 0; i < 2; i += 1) {
+      const again = await explainStatements(best.statements, 3);
+      expect(again.filter((p) => p.error), label).toEqual([]);
+      plans = plans.map((p, at) => ((again[at].executionMs ?? Infinity) < (p.executionMs ?? Infinity) ? again[at] : p));
+    }
     const figure = { statements: best.statements.length, ms: Math.round(best.ms), serverMs: Math.max(...plans.map((p) => p.executionMs ?? 0)) };
     figures[size][label] = figure;
     console.log('RUN_RECORDS ' + JSON.stringify({ size, label, ...figure, slowest: [...plans].sort((x, y) => (y.executionMs ?? 0) - (x.executionMs ?? 0))[0]?.hotspots }));
