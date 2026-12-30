@@ -99,7 +99,7 @@ async function dataCheckTx(tx: Tx): Promise<DataCheck> {
     for (const id of taking) if (!raters.has(id) && !own.has(id)) add('noPanel', id, 'panels');
     for (const [id, n] of managers) if (n > 1) add('twoManagers', id, 'panels', null, n);
     for (const [id, n] of leaving) add('raterLeft', id, 'panels', null, n);
-    await ratingChecksTx(tx, cycle.id, policy, places, managers, add);
+    await ratingChecksTx(tx, cycle.id, policy, places, managers, taking, add);
   }
   if (cycle && policy) await setupChecksTx(tx, cycle.id, policy, taking, add);
 
@@ -110,9 +110,10 @@ async function dataCheckTx(tx: Tx): Promise<DataCheck> {
 type Add = (rule: DataCheckRule, employmentId: string, fix: DataCheckFix, other?: string | null, count?: number, need?: number, note?: string | null) => void;
 type Policy = NonNullable<Awaited<ReturnType<typeof assessmentAdminReadCycleTx>>>['policy'];
 
-/** Panel size, the rater cap, admins rating and reports released too early. Null size or cap is No maximum. */
+/** Panel size, the rater cap, admins outside the cycle rating, and reports released too early. Null size or cap is No maximum. */
 async function ratingChecksTx(tx: Tx, cycleId: string, policy: Policy,
-  places: readonly { review: string; subject: string; peer: string; pending: boolean }[], managers: Map<string, number>, add: Add) {
+  places: readonly { review: string; subject: string; peer: string; pending: boolean }[], managers: Map<string, number>,
+  taking: ReadonlySet<string>, add: Add) {
   const size = new Map<string, number>(), rates = new Map<string, number>(), submitted = new Map<string, number>();
   for (const p of places) {
     size.set(p.subject, (size.get(p.subject) ?? 0) + 1);
@@ -126,14 +127,14 @@ async function ratingChecksTx(tx: Tx, cycleId: string, policy: Policy,
     const loads = await raterLoadsTx(tx, { cycleId, employmentIds: [...rates.keys()], hold: false });
     for (const [id, load] of loads) if (load.rates > rules.cap) add('overCap', id, 'panels', null, load.rates, rules.cap);
   }
-  // ai-hr has no admin-only login: a rater is flagged when their account holds an admin role.
+  // OneHR flags admin-only logins. ai-hr's admins are employees, so only a role holder not taking part is flagged.
   const admins = await tx.execute<{ id: string }>(sql`
     select distinct e.id::text as id from app.onehr_employment e
     join app_user u on u.person_id = e.person_id and u.tenant_id = e.tenant_id and u.archived_at is null
     where exists(select 1 from role_assignment g where g.app_user_id = u.id and g.tenant_id = u.tenant_id
         and g.role::text in ('hr_admin', 'super_admin', 'performance_comp_partner', 'performance_partner'))
       or exists(select 1 from onehr_admin_role_holder h where h.app_user_id = u.id and h.tenant_id = u.tenant_id)`);
-  for (const a of admins) { const n = rates.get(a.id); if (n) add('adminRater', a.id, 'panels', null, n); }
+  for (const a of admins) { const n = rates.get(a.id); if (n && !taking.has(a.id)) add('adminRater', a.id, 'panels', null, n); }
 
   const released = await tx.execute<{ review: string; subject: string; grade: string }>(sql`
     select r.review_id::text as review, r.employment_id::text as subject, r.grade from performance_onehr_review r
