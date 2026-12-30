@@ -7,6 +7,8 @@ import type { LeaderAbility, LeaderCycle } from './access-leader';
 import type { CalibAxis } from './yearend-released-band';
 import { LOCK_ON_TALENT_BOX, NO_SEAT, SWITCHED_OFF } from './yearend-calib-table-model';
 import { loadTalentBox, unitLocked, type BoxResult } from './yearend-talent-box-service';
+import { boxStamp } from './yearend-talent-box-stamp';
+import type { BoxDeps } from './yearend-talent-box-service';
 import type { TableDeps } from './yearend-calib-table-service';
 import type { LockRow } from './yearend-calib-lock-gate';
 
@@ -77,5 +79,43 @@ export async function lockTalentBox(tx: Tx, deps: TableDeps, wiring: BoxLockWiri
     const list = sql`ARRAY[${sql.join(own.map((p) => sql`${p.id}`), sql`, `)}]::integer[]`;
     await tx.execute(sql`SELECT app.onehr_ye_tbox_lock(${deps.cycle.id}::integer, ${key}::text, ${list})`);
   }
+  return { ok: true, message: BOX_LOCKED_DONE, box: await loadTalentBox(tx, deps) };
+}
+
+export const BOX_CHANGED = 'The Talent Box changed since you opened it. Check it, then lock again.';
+export const NOBODY_HERE = 'Nobody is in this box yet, so there is nothing to lock.';
+
+/** The BG CEO's lock: the whole group, both axes, in the caller's one transaction. `seen` is the stamp of the page's box. */
+export async function lockBgTalentBox(tx: Tx, deps: BoxDeps, seen: string): Promise<BoxResult> {
+  const no = (error: string): BoxResult => ({ ok: false, error });
+  if (!deps.access.module('pm')) return no(SWITCHED_OFF);
+  if (deps.seat !== 'bg' || !deps.seatHeld) return no(NO_SEAT);
+  const refusal = deps.access.leaderRefusal as unknown as (a: LeaderAbility, c: LeaderCycle) => string | null;
+  const off = refusal('bg.lock', { name: deps.cycle.name, unitOut: null });
+  if (off) return no(off);
+  for (const axis of ['pm', 'pot'] as const) {
+    const why = await deps.windowClosed(axis);
+    if (why) return no(why);
+  }
+  if (!deps.wholeRefusal || !deps.ratioLock) return no(NO_CURVE);
+  const open = await deps.wholeRefusal() ?? await deps.releasedRefusal?.();
+  if (open) return no(open);
+  const box = await loadTalentBox(tx, deps);
+  if (!box.people.length) return no(NOBODY_HERE);
+  if (boxStamp(box.people) !== seen) return no(BOX_CHANGED);
+  const ratio = await deps.ratioLock(box.people);
+  if (ratio.refusal) return no(ratio.refusal);
+  const ids = box.people.map((p) => p.id);
+  const list = sql`ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::integer[]`;
+  let locked = 0;
+  for (const axis of ['pm', 'pot']) {
+    const res: unknown = await tx.execute(sql`SELECT app.onehr_ye_bg_tbox_locked(${deps.cycle.id}::integer, ${axis}::text, ${deps.scopeKey}::text, ${list}) AS locked`);
+    const [row] = ((res as { rows?: { locked?: boolean }[] }).rows ?? res) as { locked?: boolean }[];
+    if (row?.locked === true) locked += 1;
+  }
+  if (locked === 2) return no(BOX_ALREADY_LOCKED);
+  // A database refusal throws, so the caller's transaction drops both axes and any special pass used.
+  await ratio.usePass?.(ids);
+  await tx.execute(sql`SELECT app.onehr_ye_bg_tbox_lock(${deps.cycle.id}::integer, ${deps.scopeKey}::text, ${list})`);
   return { ok: true, message: BOX_LOCKED_DONE, box: await loadTalentBox(tx, deps) };
 }

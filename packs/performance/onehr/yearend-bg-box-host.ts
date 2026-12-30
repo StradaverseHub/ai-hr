@@ -91,6 +91,10 @@ export function withBgBoxDeps<T>(
       waitingOn: () => Promise.resolve([]), lockedOnTalentBox: false,
       curveRefusal: wiring.curveRefusal ?? (() => Promise.resolve(NO_LOCK)), textRefusal: h.textRefusal,
     } as unknown as BoxDeps;
+    deps.wholeRefusal = async () => {
+      ports ??= await round2Ports(tx, h, bg);
+      return round2Refusal({ seat: 'bgceo', action: 'wholeLock', ports, ctx });
+    };
     Object.assign(deps, bgRefusals(tx, h, bg, () => deps));
     return fn(tx, deps, groups.map((g) => ({ key: g, label: String(properName(g as never)), pick: { seat: 'bg' as const, bg: g } })));
   });

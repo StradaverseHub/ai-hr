@@ -31,6 +31,10 @@ export type BoxDeps = Omit<TableDeps, 'seat'> & {
   groupRefusal?(subjectId: number, name: string): Promise<string | null>;
   /** A move into a status already at its maximum. */
   fullRefusal?(subjectId: number, perf: string, potential: string, people: BoxPerson[]): Promise<string | null>;
+  /** The BG CEO's lock only: why the group can't lock on its ratio, and the special pass it uses. */
+  ratioLock?: (people: BoxPerson[]) => Promise<{ refusal: string | null; usePass?: (ids: number[]) => Promise<void> }>;
+  /** The BG CEO's lock only: a Round 2 still open. */
+  wholeRefusal?: () => Promise<string | null>;
 };
 const tierOf = (deps: BoxDeps) => (deps.seat === 'bg' ? 'bgceo' : 'buceo');
 const lockedSays = (deps: BoxDeps) => (deps.seat === 'bg' ? BG_LOCKED : LOCKED_MSG);

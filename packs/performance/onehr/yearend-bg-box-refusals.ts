@@ -4,13 +4,14 @@ import { calibGroupMode, calibGroupModeFor, calibGroupModeKey, calibHasNoBgceo, 
 import { gcReadsOnlyMsg, talentCategory } from './yearend-talent-move-model';
 import { ratioScopes } from './yearend-tbox-limits-service';
 import { ratioSettingsFor } from './yearend-tbox-limits-model';
+import { curvePassRatioWords, tbLimitLockRefusal, tbRatioCheck } from './yearend-tbox-enforce-model';
 import { tbRatioMoveRefusal, type TbPorts, type TbRow } from './yearend-tbox-enforce-model';
 import type { TbSettingsStore } from './yearend-tbox-limits-service';
 import type { Host, Row, Tx } from './yearend-calib-host';
 import type { BoxDeps, BoxPerson } from './yearend-talent-box-service';
 
 /** The refusals only a BG CEO's box has. */
-export type BgRefusals = Pick<BoxDeps, 'offlineRefusal' | 'superTake' | 'groupRefusal' | 'fullRefusal'>;
+export type BgRefusals = Pick<BoxDeps, 'offlineRefusal' | 'superTake' | 'groupRefusal' | 'fullRefusal' | 'ratioLock'>;
 
 /** Where the unit's curve comes from; with none, a ratio that is on refuses rather than guesses. */
 export interface BgRatioWiring { curveKey?: (periodId: number, bg: string, company: string) => string }
@@ -72,7 +73,45 @@ export function bgRefusals(tx: Tx, h: Host, bg: string, deps: () => BoxDeps, rat
     countedRows: () => [],
   };
 
+  const boxRows = (people: readonly BoxPerson[]): TbRow[] => people.map((p) => ({
+    user: { id: String(p.id), company: p.company }, perf_band: p.pm.band, pot_band: p.pot.band,
+    category: talentCategory(p.pm.band, p.pot.band),
+  }));
+  const unitKey = (company: string) => ports.calibJoin(cycle, bg, company)?.lead ?? company;
+
   return {
+    // The whole group's lock: every unit on its talent status ratio, or let through by a running special pass.
+    ratioLock: async (people) => {
+      const sc = await ratioScopes(settingsStore(h.w.onehr_ye_app_setting), 'bg');
+      if (!sc.master) return { refusal: null };
+      const rows = boxRows(people);
+      const on = rows.some((r) => ratioSettingsFor(sc, bg, unitKey(String(r.user.company))).on);
+      if (on && !ratio.curveKey) return { refusal: NO_RATIO };
+      const passed = await rowsOf(tx, sql`SELECT company FROM app.onehr_ye_curve_passes(${cycle}::integer, ${bg}::text)`);
+      const done = await rowsOf(tx, sql`SELECT company FROM onehr_ye_bu_lock
+        WHERE tenant_id = ${h.tenantId} AND cycle_id = ${cycle} AND business_group = ${bg}`);
+      const at: TbPorts = {
+        ...ports, countedRows: () => rows, buLocks: () => done.map((r) => String(r.company)),
+        curvePass: (_tier, _bg, company) => passed.filter((r) => r.company === company),
+      };
+      const ctx = { business_group: bg, period: { id: cycle }, cycle_id: cycle };
+      const lifted: Record<string, unknown>[] = [];
+      const refusal = tbLimitLockRefusal(at, sc, 'bgceo', ctx, undefined, lifted) || null;
+      if (refusal || !lifted.length) return { refusal };
+      const units = [...new Set(lifted.map((r) => String(r.company)))];
+      const st = tbRatioCheck(at, sc, ctx, rows, 'bgceo');
+      const offWords = units.filter((u) => st[u]).map((u) => `${st[u].label}: ${curvePassRatioWords(st[u])}`).join('; ');
+      return {
+        refusal: null,
+        usePass: async (ids: number[]) => {
+          const list = (v: readonly (number | string)[]) => sql.join(v.map((x) => sql`${x}`), sql`, `);
+          await tx.execute(sql`SELECT app.onehr_ye_curve_pass_use(${cycle}::integer, 'bgceo', ${bg}::text,
+            ARRAY[${list(ids)}]::integer[], ${bg}::text, ARRAY[${list(units)}]::text[],
+            ${units.map((u) => st[u]?.label ?? u).join(', ')}::text, 'Talent Box', ${offWords}::text)`);
+        },
+      };
+    },
+
     offlineRefusal: (subjectId, name) => (offline.has(subjectId)
       ? `${name || 'This person'} was rated offline by Group People, so they show on the Talent Box as a record only and can't be moved here. ${NOT_A_MOVE}`
       : null),
@@ -109,16 +148,12 @@ export function bgRefusals(tx: Tx, h: Host, bg: string, deps: () => BoxDeps, rat
 
     fullRefusal: async (subjectId, perf, potential, people: BoxPerson[]) => {
       const sc = await ratioScopes(settingsStore(h.w.onehr_ye_app_setting), 'bg');
-      const rows: TbRow[] = people.map((p) => ({
-        user: { id: String(p.id), company: p.company }, perf_band: p.pm.band, pot_band: p.pot.band,
-        category: talentCategory(p.pm.band, p.pot.band),
-      }));
+      const rows = boxRows(people);
       const row = rows.find((r) => r.user.id === String(subjectId));
       if (!row || !sc.master) return null;
       const cat = talentCategory(perf, potential);
       if (!cat || (cat === row.category && row.perf_band && row.pot_band)) return null;
-      const unit = ports.calibJoin(cycle, bg, String(row.user.company))?.lead ?? String(row.user.company);
-      if (!ratioSettingsFor(sc, bg, unit).on) return null;
+      if (!ratioSettingsFor(sc, bg, unitKey(String(row.user.company))).on) return null;
       if (!ratio.curveKey) return NO_RATIO;
       return tbRatioMoveRefusal(ports, sc, { business_group: bg, period: { id: cycle }, cycle_id: cycle }, 'bgceo',
         rows, String(subjectId), perf, potential) || null;
