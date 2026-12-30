@@ -157,7 +157,10 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
         <Card>
           <p>{view.result.summary}</p>
           <ul className="list-disc pl-5 text-sm">{view.result.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-          <div className="flex justify-end"><Link href={`/performance/onehr/imports/${kind}`}>Another file</Link></div>
+          <div className="flex justify-end gap-2">
+            <Link href={`/performance/onehr/imports/${kind}`}>Another file</Link>
+            <Link href="/performance/onehr/imports/check">What OneHR still needs</Link>
+          </div>
         </Card>
       ) : null}
     </div>

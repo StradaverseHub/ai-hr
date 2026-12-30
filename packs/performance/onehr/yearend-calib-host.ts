@@ -25,6 +25,7 @@ import { bgView } from './yearend-calib-bg-view';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
 import { round2Refusal } from './yearend-tbox-round2-gate';
+import { withConfirmed } from './yearend-confirmed';
 import { yearendPartDates } from './yearend-part-dates';
 import type { WindowCell } from './model';
 import type { DeptDeps } from './yearend-dept-review-service';
@@ -70,6 +71,7 @@ async function readWorld(tx: Tx, tenantId: string) {
     const res = await tx.execute(sql`SELECT * FROM ${sql.identifier(name)} WHERE tenant_id = ${tenantId}`);
     t[name] = ((res as unknown as { rows?: Row[] }).rows ?? (res as unknown as Row[])) as Row[];
   }
+  t.onehr_ye_person = await withConfirmed(tx, t.onehr_ye_person);
   return t;
 }
 

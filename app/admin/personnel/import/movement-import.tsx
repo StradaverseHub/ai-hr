@@ -30,7 +30,7 @@ function hireClosedOf(preview:MovementImportPreview|null,selected:readonly strin
  if(!preview||preview.replaceHistory)return [];
  return [...new Set(preview.employees.filter(e=>selected.includes(movementEmployeeKey(e))).flatMap(e=>e.rows.filter(r=>r.eventType==='hired').flatMap(r=>r.closedPayrollPeriods??[])))].sort();
 }
-export function MovementImport({onCommitPendingChange,companies=[],defaultCompanyId}:{onCommitPendingChange?:(pending:boolean)=>void;companies?:{id:string;name:string}[];defaultCompanyId?:string}){
+export function MovementImport({onCommitPendingChange,companies=[],defaultCompanyId,oneHrCheck}:{oneHrCheck?:boolean;onCommitPendingChange?:(pending:boolean)=>void;companies?:{id:string;name:string}[];defaultCompanyId?:string}){
  const t=useTranslations('people.import.movement'),j=useTranslations('people.import.movementJob'),c=useTranslations('people.import.movementCheckJob'),labels=useTranslations(),tl=useTranslations('importErrorLogEmployee');
  const word=(key:string,fallback:string)=>t.has(`sheet.${key}`)?t(`sheet.${key}`):fallback;
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<MovementImportPreview|null>(null),[result,setResult]=useState<MovementImportResult|null>(null);
@@ -206,6 +206,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   {!!preview?.fileErrors.length&&!historicalMissed&&<div role="alert" className="rounded-lg border border-destructive p-4"><p>{t('fileRefused')}</p><ul>{preview.fileErrors.map((issue,i)=><li key={i} className="text-sm">{issueText(issue)}</li>)}</ul></div>}
   {historicalMissed&&<p role="alert" className="text-sm text-destructive">{t('historical.notApplied')}</p>}
   {problemLines.length>0&&!historicalMissed&&!((historical||overwriting)&&employees.length)&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
+  {result&&oneHrCheck&&<p className="text-sm"><Link href="/performance/onehr/imports/check" className="text-primary hover:underline">{labels('people.import.viewOneHrCheck')}</Link></p>}
   {!!employees.length&&historical&&<MovementHistoricalReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} acknowledge={acknowledge} onAcknowledge={setAcknowledge} busy={busy} ready={canCommit} lines={problemLines} fileName={file?.name} onImport={()=>void run('apply')} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}
   {overwriteListed&&preview&&!result&&<ImportPerformanceMoves employees={preview.employees} selected={selected}/>}
   {overwriteListed&&<MovementOverwriteReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} busy={busy||!!job} ready={canOverwrite} lines={problemLines} fileName={file?.name} rowDetails={rowDetails} onImport={confirmation=>void run('apply',confirmation)} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}

@@ -88,9 +88,12 @@ export function EmployeeImport({
   defaultCompanyId,
   reference,
   onCommitPendingChange,
+  oneHrCheck,
 }: {
   companies: { id: string; name: string }[];
   defaultCompanyId: string;
+  /** The OneHR super admin also gets the link to what the imported people still need there. */
+  oneHrCheck?: boolean;
   /** Live catalog values for the Excel template's Reference sheet (d8471481). */
   reference: ImportReference;
   onCommitPendingChange?: (pending: boolean) => void;
@@ -833,6 +836,11 @@ unknownSheet:t('headerAssistance.unknownSheet'),aiTitle:t('headerAssistance.aiTi
           {result.attemptId && (
             <p className="border-b border-border px-4 py-2 text-sm">
               <Link href={`/admin/personnel/import/history/${result.attemptId}`} className="text-primary hover:underline">{t('viewImportHistoryEntry')}</Link>
+            </p>
+          )}
+          {oneHrCheck && (
+            <p className="border-b border-border px-4 py-2 text-sm">
+              <Link href="/performance/onehr/imports/check" className="text-primary hover:underline">{t('viewOneHrCheck')}</Link>
             </p>
           )}
           {!!result.warnings?.length && <p role="status" className="px-4 py-3 text-sm text-amber-700 dark:text-amber-300">{result.warnings.join(' ')}</p>}

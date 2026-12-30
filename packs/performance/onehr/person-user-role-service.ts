@@ -40,7 +40,7 @@ async function find(tx: Tx, who: { employmentId: string } | { onehrId: number })
   return rows.length === 1 ? rows[0]! : null;
 }
 
-const serviceCounts = async (tx: Tx): Promise<boolean> => [...await tx.execute(sql`SELECT 1 FROM public.onehr_ye_app_setting
+export const serviceCounts = async (tx: Tx): Promise<boolean> => [...await tx.execute(sql`SELECT 1 FROM public.onehr_ye_app_setting
   WHERE tenant_id = app.current_tenant_id() AND key = 'urole_service_counts' AND value = '1'`)].length > 0;
 
 async function describe(tx: Tx, row: Row, roles: readonly UserRoleRow[]) {

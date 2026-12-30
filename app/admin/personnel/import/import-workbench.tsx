@@ -36,10 +36,12 @@ export function ImportWorkbench({
   companies,
   defaultCompanyId,
   reference,
+  oneHrCheck,
 }: {
   companies: { id: string; name: string }[];
   defaultCompanyId: string;
   reference: ImportReference;
+  oneHrCheck?: boolean;
 }) {
   const t = useTranslations('people.import');
   const allocations=useTranslations('costAllocations');
@@ -112,9 +114,9 @@ export function ImportWorkbench({
 
       {choice!=='cost_allocations'&&choice!=='information_correction'&&<ImportExplanations choice={choice}/>}
       {choice==='information_correction'?<InformationCorrectionImport onCommitPendingChange={setCommitting}/>:choice==='cost_allocations'?<CostAllocationImport onCommitPendingChange={setCommitting}/>:choice === 'full' ? (
-        <EmployeeImport companies={companies} defaultCompanyId={defaultCompanyId} reference={reference} onCommitPendingChange={setCommitting} />
+        <EmployeeImport companies={companies} defaultCompanyId={defaultCompanyId} reference={reference} onCommitPendingChange={setCommitting} oneHrCheck={oneHrCheck} />
       ) : choice==='movement' ? (
-        <MovementImport onCommitPendingChange={setCommitting} companies={companies} defaultCompanyId={defaultCompanyId}/>
+        <MovementImport onCommitPendingChange={setCommitting} companies={companies} defaultCompanyId={defaultCompanyId} oneHrCheck={oneHrCheck}/>
       ) : (
         // Keyed on the choice so switching sections REMOUNTS the island: the loaded file, the preview
         // and the result all belong to one column contract and must not survive a change of contract.

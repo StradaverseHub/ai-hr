@@ -26,9 +26,8 @@ export async function importHome(session: SessionContext): Promise<ImportHome> {
         FROM public.onehr_import_run
         WHERE applied_at IS NOT NULL
         ORDER BY kind, applied_at DESC)
-      SELECT l.kind, l.applied_at::text AS at, coalesce(actor.full_name, u.full_name) AS by, l.filename, l.counts
+      SELECT l.kind, l.applied_at::text AS at, actor.full_name AS by, l.filename, l.counts
       FROM latest l
-      LEFT JOIN app_user u ON u.id = l.applied_by AND u.tenant_id = l.tenant_id
       LEFT JOIN app.actor_display_names((SELECT array_agg(applied_by) FROM latest WHERE applied_by IS NOT NULL)) actor ON actor.id = l.applied_by`);
     const unfinished = await tx.execute<{ kind: string; id: string; qualityFp: string | null; changesFp: string | null }>(sql`
       SELECT DISTINCT ON (kind) kind, id, quality_fp AS "qualityFp", changes_fp AS "changesFp"
