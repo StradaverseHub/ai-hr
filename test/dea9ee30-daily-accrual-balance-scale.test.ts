@@ -93,7 +93,7 @@ beforeAll(async () => {
   fixture = await buildScaleFixture(b, { employments: 3000, events: 200 });
   hr = fixture.personas.group;
   daily = b.annualLeaveTypeId;
-  await owner.client`update leave_type set accrual_method = 'earned_daily', role = 'annual', carry_forward_enabled = true, carry_forward_max = 200 where id = ${daily}::uuid`;
+  await owner.client`update leave_type set accrual_method = 'earned_daily', role = 'annual', carry_forward_enabled = true, carry_forward_max = 200, allow_negative_balance = false where id = ${daily}::uuid`;
   await seedEntitlement(hr, { leaveTypeId: daily, annualDays: 36.5, validFrom: '2020-01-01' });
   const since = new Date('2023-11-15T09:00:00+08:00');
   await owner.db.insert(schema.leaveTypeSchedule).values({ leaveTypeId: daily, tenantId: b.tenantId, enabled: true, runHour: 0, includeExisting: true, includeNewJoiners: true, existingSince: since, newJoinersSince: since, savedAt: since });
