@@ -34,10 +34,6 @@ export function StepBar({ pick, step, closed }: { pick: SeatPick; step: StepStat
         {PARTS.map(([axis, label], i) => (
           <li key={axis} className="flex items-center gap-3">
             <span><b className="block">{i + 1}. {label}</b><span className="text-muted-foreground">{noteOf(step[axis])}</span></span>
-            {step[axis].state === 'locked' ? null : (
-              <button type="button" disabled={busy || closed || (axis === 'pot' && step.pm.state === 'open')}
-                onClick={() => setAsking(axis)}>Save {label}</button>
-            )}
           </li>
         ))}
         <li><b className="block">3. Talent Box</b>
@@ -46,6 +42,12 @@ export function StepBar({ pick, step, closed }: { pick: SeatPick; step: StepStat
           </span>
         </li>
       </ol>
+      <div className="mt-3 flex justify-end gap-2">
+        {PARTS.map(([axis, label]) => step[axis].state === 'locked' ? null : (
+          <button key={axis} type="button" disabled={busy || closed || (axis === 'pot' && step.pm.state === 'open')}
+            onClick={() => setAsking(axis)}>Save {label}</button>
+        ))}
+      </div>
       {words ? <p role="status" className="mt-2">{words}</p> : null}
       {asking && (
         <ConfirmDialog title={`Save ${asking === 'pm' ? 'Performance' : 'Potential'}?`}

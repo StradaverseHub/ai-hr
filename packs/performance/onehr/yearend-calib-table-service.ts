@@ -43,6 +43,7 @@ export interface TableDeps {
   seat: 'bu' | 'cg' | 'bg';
   /** The company's name (units calibrated together: the lead), `grp:<id>`, or the business group. */
   scopeKey: string;
+
   /** The business group the scope is in: a unit's lock is kept by business group and unit. */
   businessGroup: string;
   /** The unit's or group's name, for the unlock words. */
@@ -55,6 +56,8 @@ export interface TableDeps {
   pat: number | null;
   /** The BG CEO's close, for any member unit, or (with a person) for that person's own unit. */
   closedByBg(axis: CalibAxis, person?: TablePerson): Promise<string | null>;
+  /** The same answer as `closedByBg(axis, person)` for many people, from one read. */
+  closedEach?(axis: CalibAxis, people: TablePerson[]): Promise<Map<number, string | null>>;
   /** The window is closed and no late pass runs. */
   windowClosed(axis: CalibAxis): Promise<string | null>;
   /** `_join_read_only_msg`: another BU CEO of units calibrated together. */

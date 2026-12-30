@@ -16,7 +16,8 @@ export interface TalentBoxProps {
   confirm: (box: TalentBoxConfirm) => Promise<boolean>;
   /** Resolves to the words to show; the host passes the new `box` back. */
   onMove: (subjectId: number, perf: string, potential: string, remark: string) => Promise<string>;
-  onLock: () => Promise<string>;
+  /** Left out where this box has no lock. */
+  onLock?: () => Promise<string>;
 }
 
 /** Each column's bands; the first names the column's category. */
@@ -76,7 +77,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const [open, setOpen] = useState<number | null>(null);
   const [words, setWords] = useState<string | null>(null);
   const lock = async () => {
-    if (!(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
+    if (!onLock || !(await confirm({ title: 'Lock the Talent Box?', message: `${unit}: Performance and Potential lock together. You can't change them after.`, ok: 'Lock' }))) return;
     setLocking(true);
     setWords(await onLock());
     setLocking(false);
@@ -84,6 +85,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
   const placed = box.people.filter((p) => p.placed);
   const unplaced = box.people.filter((p) => !p.placed);
   const movedCount = box.people.filter(moved).length;
+  const someOpen = box.people.some((p) => p.reason === null);
   const list = placed.filter((p) => (!movedOnly || moved(p))
     && (cell === null || inCell(p, COLUMNS[cell.column]!.bands, cell.pot)));
   const row = (p: BoxPerson) => (
@@ -95,12 +97,14 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <span className="block text-sm">{p.name}</span>
           <span className="block text-xs text-muted-foreground">
             {[p.company, p.placed ? talentCategory(p.pm.band, p.pot.band) : 'Not placed yet', moved(p) ? 'Moved' : null,
-              p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null].filter(Boolean).join(' · ')}
+              p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null,
+              p.reason !== null && someOpen ? 'Closed' : null].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
+      {open === p.id && p.reason && p.reason !== box.closedReason ? <p role="status" className="mt-1 text-sm">{p.reason}</p> : null}
       {open === p.id ? (
-        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={box.closedReason !== null} confirm={confirm} onMove={onMove} say={setWords} />
+        <Editor key={`${p.pm.band}-${p.pot.band}`} person={p} locked={p.reason !== null} confirm={confirm} onMove={onMove} say={setWords} />
       ) : null}
     </li>
   );
@@ -173,7 +177,7 @@ export function YearendTalentBox({ unit, nav, box, confirm, onMove, onLock }: Ta
           <button type="button" aria-pressed={movedOnly} onClick={() => setMovedOnly(!movedOnly)}>Show moved {movedCount}</button>
         </div>
       ) : null}
-      {box.locked ? null : (
+      {box.locked || !onLock ? null : (
         <div className="mt-3 flex justify-end">
           <button type="button" className="primary" disabled={locking || box.closedReason !== null} onClick={() => void lock()}>Lock</button>
         </div>
