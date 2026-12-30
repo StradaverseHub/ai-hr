@@ -1,3 +1,42 @@
+# OneHR people link: the Group Chief reads their own group, 29 December 2026
+
+Reserve `11501_onehr_group_chief_group_read`, index `14901`, timestamp `1795495011501`, SQL SHA-256
+`2c17cd00e767dbe5edb82a59e1f58047b3ae71271ea0930292bba43139d9eb5f`. PROVISIONAL, for the release coordinator to confirm. It follows
+`11500_onehr_seat_people_module_and_holder`.
+
+Two SELECT policies, on `performance_calibration_group` and `performance_calibration_group_member`: the holder of a current
+`group_chief` seat reads that seat's group and its members. No table, function, row or backfill. Needs an access review.
+
+# OneHR people link: the seat function closed in two more cases, 29 December 2026
+
+Reserve `11500_onehr_seat_people_module_and_holder`, index `14900`, timestamp `1795495011500`, SQL SHA-256
+`42d85d29178fc79a10e6f3072ee77dcc1e80e9355b9703ec1bb2f5b0065bce66`. PROVISIONAL. It replaces `app.onehr_seat_people()` only. No table or policy.
+
+# OneHR people link: seat holders read their own people, 29 December 2026
+
+Reserve one migration. PROVISIONAL: numbered on the local branch `claude/onehr-people-link`, cut from the Year-End branch, for
+the release coordinator to confirm. It follows `11040_onehr_yearend_released_talent`.
+
+| Tag | Index | Timestamp |
+|---|---|---|
+| `11050_onehr_seat_people` | `14450` | `1795495011050` |
+
+One new function, `app.onehr_seat_people()`, executable by the application role. No table, policy or existing object
+changes and no backfill. Not applied to any installation. Needs an access review before use.
+
+# Performance Year-End: the AI agent guard on KPI approvals, 29 December 2026
+
+Reserve `11045_onehr_yearend_kpi_approval_guard`, index `14445`, timestamp `1795495011045`, SQL SHA-256
+`4549a0b7bb968f3eeb379b214b7d4e9b44ec7877fdc86f1a548713b01b43592d`. PROVISIONAL: for the release coordinator to confirm. Built on `11040_onehr_yearend_released_talent`
+(index `14440`) and needs `11020_onehr_yearend_inputs`, which makes the table. 11050 and up are claimed by other OneHR branches.
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11045 may be installed after it, and it
+must be in before any higher number is. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. It applies as the restricted owner.
+
+One trigger, `a_ai_agent_no_decision` on `onehr_ye_kpi_approval`: the guard 9520 put on every decision table. No existing row or other
+object changes, no backfill. This entry carries no deployment authority.
+
 # Performance Year-End: release, inputs, re-pin queue, released talent status, 29 December 2026
 
 Reserve four migrations. PROVISIONAL: numbered on 29 December 2026 while preparing the Performance Year-End pull request, for the release

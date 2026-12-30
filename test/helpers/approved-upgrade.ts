@@ -907,6 +907,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14430,when:1795495011030,tag:'11030_onehr_yearend_repin_queue'},
  // 29 Dec 2026 (Performance Year-End, 11040, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
  {idx:14440,when:1795495011040,tag:'11040_onehr_yearend_released_talent'},
+ // 29 Dec 2026 (Performance Year-End, 11045, PROVISIONAL) — the AI agent guard on the Year-End KPI approvals: one trigger, no table. Additive.
+ {idx:14445,when:1795495011045,tag:'11045_onehr_yearend_kpi_approval_guard'},
+ // 29 Dec 2026: OneHR people link, 11050, PROVISIONAL: one function, app.onehr_seat_people(). No table or policy. Additive.
+ {idx:14450,when:1795495011050,tag:'11050_onehr_seat_people'},
+ // 29 Dec 2026: OneHR people link, 11500, PROVISIONAL: the same function, closed while Performance is off and to a pending or voided holder.
+ {idx:14900,when:1795495011500,tag:'11500_onehr_seat_people_module_and_holder'},
+ // 29 Dec 2026: OneHR people link, 11501, PROVISIONAL: a current Group Chief reads their own calibration group and its members. Two SELECT policies.
+ {idx:14901,when:1795495011501,tag:'11501_onehr_group_chief_group_read'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1091,6 +1099,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11020_onehr_yearend_inputs':'10ba4d4303fec4adba47a9f6f88afdf7d1f79422c957fb149e630ad16b18e9e7',
  '11030_onehr_yearend_repin_queue':'c50c5b605ded5f8fd47332f86ae21375de11e9cdd5c1f5bd4b04798c95c55fbe',
  '11040_onehr_yearend_released_talent':'3ede4d8794ff126678a7acee476db5e14c00807e8e03c142f7c3ac75f27629c3',
+ '11045_onehr_yearend_kpi_approval_guard':'4549a0b7bb968f3eeb379b214b7d4e9b44ec7877fdc86f1a548713b01b43592d',
+ '11050_onehr_seat_people':'71f0dfc0f4cbbb1bc55eb195b257470b5027f16c82c01e7e5854e0665d3429ba',
+ '11500_onehr_seat_people_module_and_holder':'42d85d29178fc79a10e6f3072ee77dcc1e80e9355b9703ec1bb2f5b0065bce66',
+ '11501_onehr_group_chief_group_read':'2c17cd00e767dbe5edb82a59e1f58047b3ae71271ea0930292bba43139d9eb5f',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -9369,14 +9369,63 @@
       "breakpoints": true
     },
     {
-      "idx": 14441,
+      "idx": 14445,
+      "version": "7",
+      "when": 1795495011045,
+      "tag": "11045_onehr_yearend_kpi_approval_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_onehr_seat_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 14900,
+      "version": "7",
+      "when": 1795495011500,
+      "tag": "11500_onehr_seat_people_module_and_holder",
+      "breakpoints": true
+    },
+    {
+      "idx": 14901,
+      "version": "7",
+      "when": 1795495011501,
+      "tag": "11501_onehr_group_chief_group_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 15900,
+      "version": "7",
+      "when": 1795495012500,
+      "tag": "12500_onehr_access_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 15910,
+      "version": "7",
+      "when": 1795495012510,
+      "tag": "12510_onehr_my_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 15920,
+      "version": "7",
+      "when": 1795495012520,
+      "tag": "12520_onehr_seat_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 16100,
       "version": "7",
       "when": 1795495012700,
       "tag": "12700_onehr_yearend_calibration_writes",
       "breakpoints": true
     },
     {
-      "idx": 14442,
+      "idx": 16110,
       "version": "7",
       "when": 1795495012710,
       "tag": "12710_onehr_yearend_dept_review",

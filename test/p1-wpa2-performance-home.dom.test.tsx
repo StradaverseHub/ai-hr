@@ -54,7 +54,7 @@ describe.each(['classic', 'monolith', 'atelier'])('the Performance block under t
     expect(document.querySelector('[data-step="competency"]')?.getAttribute('aria-current')).toBe('step');
     const next = document.querySelector('[data-performance-next]') as HTMLElement;
     expect(within(next).getByRole('heading', { name: H.next.competencyTitle })).toBeTruthy();
-    expect(within(next).getByText(`0 of 10 answered · Due ${DAY}`)).toBeTruthy();
+    expect(within(next).getByText(`0 of 10 answered, then one overall remark. · Due ${DAY}`)).toBeTruthy();
     expect(within(next).getByRole('link', { name: H.next.open }).getAttribute('href')).toBe('/performance/workspace?cycle=c1&view=mine&module=tm');
     expect(next.querySelector('[data-performance-team] p')?.textContent).toBe('Your team · 12 reviews waiting on you');
     expect([...next.querySelectorAll('[data-chip]')].map((c) => c.textContent)).toEqual(['Performance review 2', 'Performance assessment 1', 'Career plan review 9']);

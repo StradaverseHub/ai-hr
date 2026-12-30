@@ -40631,7 +40631,7 @@
       "kpiSettingTitle": "Tetapkan KPI anda",
       "kpiSettingLine": "{done} daripada {total} KPI dicadangkan",
       "competencyTitle": "Nilai kompetensi anda",
-      "competencyLine": "{done} daripada {total} dijawab",
+      "competencyLine": "{done} daripada {total} dijawab, kemudian satu ulasan keseluruhan.",
       "careerPlanTitle": "Tulis Pelan Kerjaya anda",
       "careerPlanLine": "{done} matlamat ditulis, sekurang-kurangnya {total} diperlukan",
       "feedback360Title": "Maklum balas 360 untuk {count, plural, other {# rakan sekerja}}",
