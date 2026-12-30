@@ -208,8 +208,9 @@ the days and can add them in Leave Adjustments (D1).
   left to refuse.
 - **Release checks again.** Somebody corrected after their batch was staged makes that batch compute again without them, like any other
   change behind a staged batch. They are left out and reported, not granted.
-- The run made at once (`generate`) does the same: it reads who needs review, asks the engine for the rest, and reads again when the engine
-  refuses because a correction was saved in between, five times at most.
+- The run made at once (`generate`) asks the engine first. When the engine's guard refuses, before it wrote anything, the run reads who
+  needs review and asks for the rest, and again when a correction was saved in between, five reads at most. So a run in which nobody needs
+  review sends the statements it always sent. The preview reads them first, as it did before.
 - **An empty list means everyone to `openLeaveYear`.** So when every employee of a batch, or of the whole run, needs review, the engine is
   not called. The run is still recorded, as Completed with nothing given.
 - Automatic runs left such an employee out already and record a failure for them (11070). That does not change.

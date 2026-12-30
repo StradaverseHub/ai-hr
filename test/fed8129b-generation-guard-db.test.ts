@@ -2,7 +2,7 @@
  * Board fed8129b: A CORRECTION SAVED IN THE MOMENT A RUN READS WHO NEEDS REVIEW. The engine keeps its own guard and refuses; the run
  * leaves that employee out and goes on with the others. And THE ENGINE IS NEVER ASKED WITH AN EMPTY LIST, which it reads as everyone:
  * when nobody of the selection is left, nobody outside it is given a day. On a real database, with real corrections, saved after the
- * run has read who needs review and before it asks the engine. All names are invented.
+ * run has read who needs review and before it asks the engine again. All names are invented.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,6 +46,15 @@ const statusOf = (r: LeaveGenerationResult, id: string) => r.employees.find((e) 
 
 describe.each([['the preview', previewLeaveGeneration], ['the run', runLeaveGeneration]] as const)('%s', (what, ask) => {
   const given = what === 'the run' ? ['14 on 2026-01-01 accrual'] : [];
+
+  it('with nobody to review: the run asks the engine and reads nothing more, the preview reads once as it always did', async () => {
+    const care = await w.upFront('FICT_CARE', 'Care Leave', 3);
+    const aina = await w.hire('Fictional Aina');
+    thenCorrect();
+    const result = await ask(w.ctx, everyone(undefined, { leaveTypeIds: [care] }));
+    expect([moment.reads, result.people]).toEqual([what === 'the run' ? 0 : 1, { total: 1, ready: 1, granted: 0, notEligible: 0, needsReview: 0 }]);
+    expect(await w.rows(aina, care)).toEqual(what === 'the run' ? ['3 on 2026-01-01 accrual'] : []);
+  }, 240_000);
 
   it('leaves out who was corrected in that moment, and goes on with the others', async () => {
     const { sick, aina, dayang, emir } = await w.mixed();
