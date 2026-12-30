@@ -17795,7 +17795,7 @@
         "severalTables": "符合 {tables, plural, other {# 张额度表}}",
         "noMatch": "没有符合的资格条件",
         "missingDetails": "员工资料缺少：{fields}",
-        "takenOut": "已从符合的额度表中移出"
+        "takenOut": "已被 HR 从额度表中移出"
       },
       "employeeDetails": "员工详情",
       "employeeIdIs": "员工编号 {id}",
@@ -17838,7 +17838,7 @@
         "notRecorded": "未记录{fields}，而至少有一张额度表按此选择员工。",
         "none": "此员工没有额度表。",
         "noMatch": "没有额度表选中此员工。",
-        "takenOut": "HR 已将此员工从其符合的额度表中移出，且没有其他额度表选中此员工。"
+        "takenOut": "HR 已将此员工从一个额度表中移出，且没有其他额度表选中此员工。"
       },
       "defaultStopped": "默认额度表已停用。",
       "noDefault": "没有设置默认额度表。",

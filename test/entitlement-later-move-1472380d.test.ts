@@ -12,7 +12,7 @@
  * And which table the panel names: one the administrator can save as it stands, or none. Every name is invented.
  */
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: undefined as unknown }));
@@ -146,7 +146,10 @@ describe('1472380d: a move for a day still to come', () => {
     expect(await named('All Staff', everybody)).toBe('All Staff');
     // The table to follow reaches a second company as well: the administrator of the first one can save only the table they leave.
     const [other] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Second Company' }).returning({ id: schema.company.id });
-    await owner.client`update entitlement_eligibility_rule set criteria = ${owner.client.json({ companyIds: [b.companyId, other.id] })} where template_lineage_id = ${type.tables['Seniors from May']}::uuid`;
+    await owner.db
+      .update(schema.entitlementEligibilityRule)
+      .set({ criteria: { companyIds: [b.companyId, other.id] } })
+      .where(eq(schema.entitlementEligibilityRule.templateLineageId, type.tables['Seniors from May']));
     const [scoped] = await owner.db.insert(schema.appUser).values({ tenantId: b.tenantId, workosUserId: `user_${randomUUID()}` }).returning({ id: schema.appUser.id });
     await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: scoped.id, role: 'hr_admin', companyId: b.companyId });
     const ofOneCompany = { ...adminCtx(b), userId: scoped.id, grants: [{ role: 'hr_admin', companyId: b.companyId }] };

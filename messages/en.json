@@ -17795,7 +17795,7 @@
         "severalTables": "Fits {tables, plural, one {# table} other {# tables}}",
         "noMatch": "No matching eligibility criteria",
         "missingDetails": "Missing employee profile information: {fields}",
-        "takenOut": "Taken out of the table that matches"
+        "takenOut": "Taken out of a table by HR"
       },
       "employeeDetails": "Employee details",
       "employeeIdIs": "Employee ID {id}",
@@ -17838,7 +17838,7 @@
         "notRecorded": "{count, plural, one {{fields} is not recorded, and at least one table selects by it.} other {{fields} are not recorded, and at least one table selects by them.}}",
         "none": "This employee has no entitlement table.",
         "noMatch": "No table selects this employee.",
-        "takenOut": "HR took this employee out of the table that matches them, and no other table selects them."
+        "takenOut": "HR took this employee out of a table, and no other table selects them."
       },
       "defaultStopped": "The default entitlement table is stopped.",
       "noDefault": "No default entitlement table is configured.",

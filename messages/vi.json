@@ -17795,7 +17795,7 @@
         "severalTables": "Khớp với {tables, plural, other {# bảng}}",
         "noMatch": "Không khớp điều kiện nào",
         "missingDetails": "Hồ sơ nhân viên còn thiếu: {fields}",
-        "takenOut": "Đã đưa ra khỏi bảng khớp"
+        "takenOut": "HR đã đưa ra khỏi một bảng"
       },
       "employeeDetails": "Chi tiết nhân viên",
       "employeeIdIs": "Mã nhân viên {id}",
@@ -17838,7 +17838,7 @@
         "notRecorded": "{fields} chưa được ghi nhận, và có ít nhất một bảng chọn theo thông tin này.",
         "none": "Nhân viên này không có bảng định mức.",
         "noMatch": "Không có bảng nào chọn nhân viên này.",
-        "takenOut": "HR đã đưa nhân viên này ra khỏi bảng khớp với họ, và không có bảng nào khác chọn họ."
+        "takenOut": "HR đã đưa nhân viên này ra khỏi một bảng, và không có bảng nào khác chọn họ."
       },
       "defaultStopped": "Bảng định mức mặc định đã dừng.",
       "noDefault": "Chưa thiết lập bảng định mức mặc định.",

@@ -17795,7 +17795,7 @@
         "severalTables": "Sepadan dengan {tables, plural, other {# jadual}}",
         "noMatch": "Tiada kriteria kelayakan yang sepadan",
         "missingDetails": "Maklumat profil pekerja tiada: {fields}",
-        "takenOut": "Dikeluarkan daripada jadual yang sepadan"
+        "takenOut": "Dikeluarkan daripada jadual oleh HR"
       },
       "employeeDetails": "Butiran pekerja",
       "employeeIdIs": "ID Pekerja {id}",
@@ -17838,7 +17838,7 @@
         "notRecorded": "{fields} tidak direkodkan, dan sekurang-kurangnya satu jadual memilih mengikutnya.",
         "none": "Pekerja ini tiada jadual kelayakan.",
         "noMatch": "Tiada jadual memilih pekerja ini.",
-        "takenOut": "HR mengeluarkan pekerja ini daripada jadual yang sepadan dengannya, dan tiada jadual lain memilih pekerja ini."
+        "takenOut": "HR mengeluarkan pekerja ini daripada satu jadual, dan tiada jadual lain memilih pekerja ini."
       },
       "defaultStopped": "Jadual kelayakan lalai telah dihentikan.",
       "noDefault": "Tiada jadual kelayakan lalai ditetapkan.",

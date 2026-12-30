@@ -166,4 +166,5 @@ Migration: `11150_entitlement_selection_exclusions`, one table and nothing else.
   The type is then made inactive before it is deleted, as that function already does for a group nobody matches. It is not changed.
 - **The list of every leave type's tables** draws the same label for today, from the one-statement report the health finding reads. It
   uses each employee's Job Grade of today; the leave type's own page also applies a Job Grade kept until the Leave Benefit Date, and is
-  the one HR acts on. Where overlaps cannot be read, a list keeps its tables and says that a label may be missing.
+  the one HR acts on. The check inside a save reads the Job Grade of today too, as before this item: an employee who keeps an earlier
+  one's table can stop a wider group from being saved before the panel lists them, which it does from their date. Where overlaps cannot be read, a list keeps its tables and says that a label may be missing.
