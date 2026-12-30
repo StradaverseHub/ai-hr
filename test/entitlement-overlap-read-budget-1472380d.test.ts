@@ -41,7 +41,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 import { checkEntitlementTableOverlap } from '../core/entitlement-selection';
 import { followEntitlementTableAction, searchEntitlementOverlapAction } from '../app/admin/leave/entitlements/templates/overlap-actions';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { addDaysIso } from '../lib/roster-month';
 import { entitlementOverlapsAhead, takenOutOfSelections, type SelectionOp } from '../packs/leave/service';
@@ -117,6 +117,8 @@ async function overlapping(persona: Persona): Promise<number> {
 
 describe('1472380d: the Overlapped Tables panel at group scale (71 companies, 5,000 employments)', () => {
   it('one page costs the same over 71 companies as over one, whatever is chosen, ticked or searched', async () => {
+    // The first connection of a process asks the database for its array types; that is no part of the page.
+    await withTenant(ctxOf('group'), (tx) => tx.execute(sql`select 1`));
     const cost: Record<string, number> = {};
     for (const persona of PERSONAS) {
       const ask = { leaveTypeId: type.id, asOf: TODAY };

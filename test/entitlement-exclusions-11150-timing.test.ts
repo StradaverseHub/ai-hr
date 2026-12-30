@@ -7,9 +7,9 @@
  *  - insert, delete: the same AND `(SELECT app.is_admin())`. No update rule and no UPDATE grant.
  * No answer takes a column of the row, so each runs once per statement as an InitPlan, never once per row.
  *
- * THE DATA: one leave type with three tables ("Everybody" by group, "Every third" by name, "First forty companies" by group). Every
- * third employee and the first forty companies' employees were taken out of "Everybody" (about 3,000 rows), and a second tenant has
- * as many rows, written as the owner.
+ * THE DATA: one leave type with three tables ("Everybody" by group, "Every third" by name, and one for the first forty companies but
+ * the single administrator's). Every third employee and the employees of those companies were taken out of "Everybody" (more than
+ * 2,000 rows), and a second tenant has as many rows, written as the owner.
  *
  * For the group administrator, an administrator granted all 71 companies one by one, and a company-scoped administrator, the
  * statements of the service on the table are captured and re-run in the application role under the persona's own identity statement in
@@ -52,7 +52,8 @@ beforeAll(async () => {
   b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 5000, events: 200 });
   const everybody = { companyIds: [...fixture.companyIds] };
-  const forty = new Set(fixture.companyIds.slice(0, 40));
+  // Without the single administrator's own company, so that somebody there is still in the table: only a third of it is taken out.
+  const forty = new Set(fixture.companyIds.slice(0, 40).filter((id) => id !== fixture.singleCompanyId));
   const companyOf = new Map((await owner.db.select({ id: schema.employment.id, companyId: schema.employment.companyId }).from(schema.employment)).map((e) => [e.id, e.companyId]));
   const third = fixture.activeEmploymentIds.filter((_, i) => i % 3 === 0);
   out = [...new Set([...third, ...fixture.activeEmploymentIds.filter((id) => forty.has(companyOf.get(id)!))])];
