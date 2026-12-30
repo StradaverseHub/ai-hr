@@ -47,6 +47,7 @@ import { isModuleEnabled,resolveEntitlementsTx,assertModuleEnabled } from '../..
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { assessmentImportRecords, importKpiDefinition, importValue, kpiLibraryTemplateSchema } from './import-model';
 import framework from './framework.json';
+import { scaleError } from './kpi-scale';
 import { settingModerator, assertCurveLock, assessmentDraftSchema, type AssessmentDraft, type DraftKind } from './journey-model';
 import { assertWindow, letteredGrade, minimumRaters, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type Tier, type WindowCell } from './model';
 import { calibrationPartShut } from './calibration-list-model';
@@ -253,7 +254,9 @@ export async function approveOnehrScorecardTx(tx:Tx,ctx:SessionContext,reviewId:
     const allowed=await moderatorChoices(tx,reviewId);
     const actionable=r.kpis.filter(k=>{const id=pendingSettingApprover(k);return id&&r.native.ownEmploymentIds.includes(id)&&allowed.some(m=>m.id===id);});
     if(!actionable.length)throw Error('No proposed KPI is awaiting your turn in the approval chain.');
-    if(!approve&&!remark.trim())throw Error('Explain what needs changing.');validateScorecard(r.kpis);
+    if(!approve&&!remark.trim())throw Error('Explain what needs changing.');
+    // A card already holding a bad scale must still be returnable, so only an approval checks it.
+    if(approve)validateScorecard(r.kpis);
     const kpis=r.kpis.map(k=>{
       const pending=pendingSettingApprover(k),acts=actionable.some(a=>a.id===k.id);
       const settingApprovals=acts?[...(k.settingApprovals??[]),{employmentId:pending!,action:approve?'approved' as const:'returned' as const,remark,at:new Date().toISOString()}]:k.settingApprovals;
@@ -1279,6 +1282,8 @@ export async function prepareAssessmentKpiFileTx(tx:Tx,ctx:SessionContext,review
  const [existing]=await tx.select().from(onehrEvidence).where(and(eq(onehrEvidence.employmentId,r.row.employmentId),eq(onehrEvidence.authorUserId,ctx.userId!),eq(onehrEvidence.kind,'recognition'),eq(onehrEvidence.state,'shared'),sql`${onehrEvidence.links} @> ${JSON.stringify([{kind:'kpi',id:kpiId}])}::jsonb`)).orderBy(desc(onehrEvidence.createdAt),desc(onehrEvidence.id)).limit(1);
  let evidenceId=existing?.id;
  if(!evidenceId){const [created]=await tx.insert(onehrEvidence).values({tenantId:ctx.tenantId,employmentId:r.row.employmentId,reviewId,authorUserId:ctx.userId!,kind:'recognition',body:'',occurredOn:todayInKualaLumpur(),state:'shared',details:evidenceDetailsSchema.parse({fileOnly:true}),links:[{kind:'kpi',id:kpiId}]}).returning({id:onehrEvidence.id});evidenceId=created.id;await audit(tx,ctx,reviewId,'file-evidence-created',{evidenceId,kpiId});}
+ // OneHR's card counts a KPI's files whichever entry carries them.
+ if((await assessmentKpiFilesTx(tx,reviewId)).filter(f=>f.kpiId===kpiId).length>=evidenceFileLimit)throw Error(`That's the limit -- up to ${evidenceFileLimit} files each; remove one to add another.`);
  return prepareAssessmentEvidenceFileTx(tx,ctx,reviewId,evidenceId,fileName,sizeBytes);
 }
 async function assessmentKpiFilesTx(tx:Tx,reviewId:string) {
@@ -1890,6 +1895,7 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
      const key=`${review.row.reviewId}:${title}`;if(seen.has(key))throw Error('This employee and KPI occur more than once.');seen.add(key);
      const config=cycle.policy.bBands.find(b=>b.companyId===review.row.companyId);
      const definition=importKpiDefinition(record,config?'B':'A',config?.variant??'base');
+     const wrongScale=scaleError(definition.scoring,definition.title);if(wrongScale)throw Error(wrongScale);
      const current=targets.get(review.row.reviewId)??{row:review.row,kpis:kpiSchema.array().parse(review.row.kpis)};
      const previous=current.kpis.find(k=>k.title===definition.title);
      if(previous?.locked||previous?.approvalChain?.some(a=>a.at)){preview.push({row:index+2,subject:employee.code??employee.id,title,action:'skip',note:'A moderator has already acted on this KPI.'});continue;}
@@ -1972,7 +1978,7 @@ export async function fillAssessmentCompanyKpi(ctx:SessionContext,cycleId:string
    const review=await loadReview(tx,row.reviewId);let changed=false;
    const next=kpis.map(k=>{
     if(k.title!==input.title)return k;
-    const reason=review.native.closedAt?'Finalized assessment.':k.locked?'KPI is already locked.':k.approvalChain?.some(a=>a.at)?'A moderator has already acted.':'';
+    const reason=review.native.closedAt?'Finalized assessment.':k.locked?'KPI is already locked.':k.approvalChain?.some(a=>a.at)?'A moderator has already acted.':scaleError(k.scoring,k.title)??'';
     preview.push({reviewId:row.reviewId,kpiId:k.id,employee:review.native.name,action:reason?'skip':'fill',reason});
     if(reason)return k;changed=true;
     return {...k,hrOwned:true,actual:input.actual,approvedActual:input.actual,note:input.note,moderationRemark:input.note,locked:true,setting:'approved' as const};

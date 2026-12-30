@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { AnonymousFeedbackReport } from './feedback-report';
+import { scaleError } from './kpi-scale';
+import { pctMechanismBBase, pctMechanismBExcellence, ratingMechanismA } from './source-scorers';
 
 /** Native translation of OneHR a644fd6. These are assessment rules, never pay rules. */
 export const pmBands = ['UA', 'BE', 'ME', 'AE', 'OU'] as const;
@@ -93,21 +95,29 @@ export function frameworkFor(policy:Policy,grade:string):Statement[] {
 export function scoreKPI(actual:number,s:Scoring):number {
   const ready=completeScoring(s);
   if(!Number.isFinite(actual))throw Error('A result must be a finite number.');
-  if(ready.mechanism==='A'){let rating=1;ready.rates.forEach((t,i)=>{if(ready.method==='more'?actual>=t:actual<=t)rating=i+1;});return rating;}
-  if(ready.method==='more'?actual<=ready.threshold:actual>=ready.threshold)return 0;
-  const raw=ready.method==='more'?actual/ready.target*100:(2-actual/ready.target)*100;
-  if(ready.variant==='excellence'){if(ready.excellence==null)throw Error('An excellence value is required.');return Math.min(raw,ready.method==='more'?ready.excellence/ready.target*100:(2-ready.excellence/ready.target)*100);}
-  return raw<=100?raw:100+(raw-100)*ready.multiple/100;
+  if(ready.mechanism==='A')return ratingMechanismA(actual,ready.method,...ready.rates);
+  if(ready.variant==='base')return pctMechanismBBase(actual,ready.method,ready.threshold,ready.target,ready.multiple);
+  if(ready.excellence==null)throw Error('An excellence value is required.');
+  return pctMechanismBExcellence(actual,ready.method,ready.threshold,ready.target,ready.excellence);
 }
-export function bandFor(value:number|null,minima:readonly number[]):PMBand|null {if(value==null)return null;let result:PMBand|null=null;minima.forEach((n,i)=>{if(value>=n)result=pmBands[i];});return result;}
+// A score and a band's start are compared at 9 decimals, as OneHR does, so a floating-point tail never costs a band. The score itself is not rounded.
+const bandDigits=(n:number)=>Number(n.toFixed(9));
+export function bandFor(value:number|null,minima:readonly number[]):PMBand|null {if(value==null)return null;const score=bandDigits(value);let result:PMBand|null=null;minima.forEach((n,i)=>{if(score>=bandDigits(n))result=pmBands[i];});return result;}
+/** OneHR's overall (pm_overall_mechanism_a and _b, _kpi_lines_held): weights as percentages, added line by line, so the last
+ *  digit agrees. A line with no score is left out; lines on more than one mechanism are never totalled. */
+export function overallScore(lines:readonly {mechanism:Scoring['mechanism'];weightBp:number;score:number|null}[]):number|null {
+  if(new Set(lines.map(l=>l.mechanism)).size!==1)return null;
+  let total=0,weighted=0;for(const l of lines)if(l.score!=null){const weight=l.weightBp/100;total+=weight;weighted+=l.score*weight;}
+  return total>0?weighted/total:null;
+}
 export function scorecard(kpis:KPI[],policy:Pick<Policy,'aBands'|'bBands'>,companyId:string,manager:boolean):{score:number|null;band:PMBand|null} {
   if(!kpis.length||kpis.some(k=>manager?!k.locked:k.actual==null))return {score:null,band:null};
   if(new Set(kpis.map(k=>k.scoring.mechanism)).size!==1)throw Error('A scorecard must use one scoring mechanism.');
-  const total=kpis.reduce((n,k)=>n+k.weightBp,0);const score=kpis.reduce((n,k)=>n+scoreKPI((manager?k.approvedActual:k.actual)!,k.scoring)*k.weightBp,0)/total;
+  const score=overallScore(kpis.map(k=>({mechanism:k.scoring.mechanism,weightBp:k.weightBp,score:scoreKPI((manager?k.approvedActual:k.actual)!,k.scoring)})));if(score==null)return {score:null,band:null};
   const minima=kpis[0].scoring.mechanism==='A'?policy.aBands:policy.bBands.find(b=>b.companyId===companyId)?.minima;
   if(!minima)throw Error('Configure achievement bands for this company.');return {score,band:bandFor(score,minima)};
 }
-export function validateScorecard(kpis:KPI[]):void {for(const k of kpis)try{completeScoring(k.scoring);}catch{throw Error(`Complete the required target numbers and check the threshold order for ${k.title}.`);}if(!kpis.length||kpis.reduce((n,k)=>n+k.weightBp,0)!==10000)throw Error('KPI weights must total exactly 100%.');if(new Set(kpis.map(k=>k.scoring.mechanism)).size!==1)throw Error('A scorecard must use one mechanism.');}
+export function validateScorecard(kpis:KPI[]):void {for(const k of kpis){const wrong=scaleError(k.scoring,k.title);if(wrong)throw Error(wrong);}for(const k of kpis)try{completeScoring(k.scoring);}catch{throw Error(`Complete the required target numbers and check the threshold order for ${k.title}.`);}if(!kpis.length||kpis.reduce((n,k)=>n+k.weightBp,0)!==10000)throw Error('KPI weights must total exactly 100%.');const unweighted=kpis.find(k=>!(k.weightBp>0));if(unweighted)throw Error(`'${unweighted.title}' has no weight yet.`);if(new Set(kpis.map(k=>k.scoring.mechanism)).size!==1)throw Error('A scorecard must use one mechanism.');}
 export function scoreAnswers(statements:Statement[],answers:Record<string,'yes'|'no'>):{score:number;max:number} {
   if(Object.keys(answers).length!==statements.length||statements.some(s=>!['yes','no'].includes(answers[s.id])))throw Error('Answer every assigned statement exactly once.');
   return statements.reduce((a,s)=>({score:a.score+(answers[s.id]==='yes'?(s.future?1.5:1):0),max:a.max+(s.future?1.5:1)}),{score:0,max:0});

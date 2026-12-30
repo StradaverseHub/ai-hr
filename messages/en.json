@@ -32833,7 +32833,7 @@
       }
     },
     "evidenceFiles": {
-      "limits": "Up to four files per entry, 2 MB each. PDF, images, Word, Excel, CSV and text files.",
+      "limits": "Up to four files per entry, 5 MB each. PDF, images, Word, Excel, PowerPoint, CSV and text files.",
       "remove": "Remove file",
       "removeConfirm": "Remove {name}? Submitted KPI supporting files cannot be removed.",
       "fileEntry": "File evidence"

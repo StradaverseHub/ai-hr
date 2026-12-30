@@ -32833,7 +32833,7 @@
       }
     },
     "evidenceFiles": {
-      "limits": "Sehingga empat fail setiap entri, 2 MB setiap fail. PDF, imej, Word, Excel, CSV dan teks.",
+      "limits": "Sehingga empat fail setiap entri, 5 MB setiap fail. PDF, imej, Word, Excel, PowerPoint, CSV dan teks.",
       "remove": "Buang fail",
       "removeConfirm": "Buang {name}? Fail sokongan KPI yang telah dihantar tidak boleh dibuang.",
       "fileEntry": "Bukti fail"

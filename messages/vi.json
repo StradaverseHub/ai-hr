@@ -32833,7 +32833,7 @@
       }
     },
     "evidenceFiles": {
-      "limits": "Tối đa bốn tệp mỗi mục, mỗi tệp 2 MB. PDF, ảnh, Word, Excel, CSV và văn bản.",
+      "limits": "Tối đa bốn tệp mỗi mục, mỗi tệp 5 MB. PDF, ảnh, Word, Excel, PowerPoint, CSV và văn bản.",
       "remove": "Xóa tệp",
       "removeConfirm": "Xóa {name}? Không thể xóa tệp minh chứng KPI đã gửi.",
       "fileEntry": "Minh chứng tệp"
