@@ -2,15 +2,18 @@
  * The feedback card asked when a person finishes their part of a cycle: who it speaks to, where it is asked and when a
  * part counts as finished. Pure. `journey-feedback-service.ts` loads the facts and is the one writer.
  */
-import { kpiApprovers, type KpiWork } from './model';
+import { kpiApprovers, type KpiWork, type Tier } from './model';
 
 export const reviewFeedbackPersonas = ['employee', 'lm', 'hod', 'buceo', 'bgceo', 'group'] as const;
 /** Grade H has its own keys, so its rows never collide with the review's. */
 export const gradeHFeedbackPersonas = ['gh_employee', 'gh_lm', 'gh_hod', 'gh_buceo'] as const;
 export const feedbackPersonas = [...reviewFeedbackPersonas, ...gradeHFeedbackPersonas] as const;
 export type FeedbackPersona = (typeof feedbackPersonas)[number];
-/** The personas whose finish is connected to the card. The leader finishes are not built yet. */
-export const wiredFeedbackPersonas = ['employee', 'lm'] as const;
+/** The personas whose finish is connected to the card. Grade H's are not. */
+export const wiredFeedbackPersonas = ['employee', 'lm', 'hod'] as const;
+export type WiredFeedbackPersona = (typeof wiredFeedbackPersonas)[number];
+/** The role a calibration tier's sign-off asks as. A tier not listed asks nothing. */
+export const leaderFeedbackPersonas: Partial<Record<Tier, WiredFeedbackPersona>> = { hod: 'hod' };
 
 export const FEEDBACK_COMMENT_MAX = 300;
 export const feedbackStatuses = ['asked', 'rated', 'commented', 'closed'] as const;
@@ -39,6 +42,12 @@ type Part = { state: 'open' | 'waiting' | 'done' | 'later' };
  */
 export const ownPartFinished = (parts: readonly Part[]) =>
   parts.some((p) => p.state === 'done') && !parts.some((p) => p.state === 'open' || p.state === 'waiting');
+
+/**
+ * A leader has finished a role in a cycle when every part they sign off in it is locked, across all their sessions of that
+ * tier. Read off the locks, so a part closed by a later tier and never submitted does not count.
+ */
+export const leaderPartFinished = (parts: readonly Part[]) => parts.length > 0 && parts.every((p) => p.state === 'done');
 
 /** Nothing for this manager to moderate: the report has KPI lines and the manager approves none of them. */
 export const nothingToModerate = (kpis: readonly KpiWork[], ownEmploymentIds: readonly string[]) =>

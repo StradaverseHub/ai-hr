@@ -7,8 +7,8 @@ import { myEmploymentsTx } from '../../../core/read';
 import { person } from '../../../db/schema';
 import { loadAccess } from './access-store';
 import {
-  FEEDBACK_COMMENT_MAX, feedbackPersonas, feedbackWhere, ownPartFinished, teamPartFinished, wiredFeedbackPersonas,
-  type FeedbackPersona, type FeedbackStatus,
+  FEEDBACK_COMMENT_MAX, feedbackPersonas, feedbackWhere, leaderFeedbackPersonas, leaderPartFinished, ownPartFinished,
+  teamPartFinished, wiredFeedbackPersonas, type FeedbackPersona, type FeedbackStatus, type WiredFeedbackPersona,
 } from './journey-feedback-model';
 import { isEarlyYearCycle } from './model';
 import { journeyFinishFactsTx } from './service';
@@ -33,8 +33,8 @@ export async function finishedFeedbackTx(tx: Tx, ctx: SessionContext) {
   const access = await loadAccess(tx, ctx);
   const reports = new Set<string>(access.link.reports().filter((p) => access.relations(p.employmentId).has('lm')).map((p) => p.employmentId));
   const own = (await myEmploymentsTx(tx, ctx)).map((e) => e.employmentId);
-  const { items, reviews, cycles } = await journeyFinishFactsTx(tx, ctx);
-  const finished: { cycleId: string; periodEnd: string; kind: string; persona: 'employee' | 'lm' }[] = [];
+  const { items, reviews, cycles, leaderParts } = await journeyFinishFactsTx(tx, ctx);
+  const finished: { cycleId: string; periodEnd: string; kind: string; persona: WiredFeedbackPersona }[] = [];
   for (const [cycleId, policy] of cycles) {
     if (isEarlyYearCycle(policy)) continue;
     const here = items.filter((i) => i.cycleId === cycleId), periodEnd = here[0].periodEnd, kind = policy.kind;
@@ -45,11 +45,20 @@ export async function finishedFeedbackTx(tx: Tx, ctx: SessionContext) {
     });
     if (teamPartFinished(team, own)) finished.push({ cycleId, periodEnd, kind, persona: 'lm' });
   }
+  const signedOff = leaderParts.flatMap((l) => {
+    const persona = leaderFeedbackPersonas[l.tier];
+    return persona && !isEarlyYearCycle(l.policy) ? [{ ...l, persona }] : [];
+  });
+  for (const key of new Set(signedOff.map((l) => `${l.cycleId}.${l.persona}`))) {
+    const roles = signedOff.filter((l) => `${l.cycleId}.${l.persona}` === key);
+    const { cycleId, periodEnd, policy, persona } = roles[0];
+    if (leaderPartFinished(roles.flatMap((l) => l.parts))) finished.push({ cycleId, periodEnd, kind: policy.kind, persona });
+  }
   return finished;
 }
 
 /** A finished part with no card yet. The screen shows it only when it appears while the person is already there. */
-export interface FeedbackOffer { cycleId: string; persona: 'employee' | 'lm'; first: string; repeat: boolean; year: string; kind: string }
+export interface FeedbackOffer { cycleId: string; persona: WiredFeedbackPersona; first: string; repeat: boolean; year: string; kind: string }
 
 export async function journeyFeedbackOffers(ctx: SessionContext): Promise<FeedbackOffer[]> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return [];
