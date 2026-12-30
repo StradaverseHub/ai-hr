@@ -1,3 +1,21 @@
+# Attendance requests still waiting, by company (board 1d8bcf8e), 31 December 2026
+
+Reserve `11130_attendance_requests_waiting`, journal index `14530`, timestamp `1795495011130`, SQL SHA-256
+`f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324`. PROVISIONAL: allocated by the release
+coordinator on 31 December 2026. Follows `11090_leave_cancellation_on_behalf` (index `14490`) in the same release. `11100` to `11120`
+were given back, so the gap below it is expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11130 may
+be installed after it. It needs only the tables `attendance_workflow_request` and `attendance_correction` and none of its neighbours.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Adds `attendance_workflow_request_waiting_idx (tenant_id, company_id)`, partial on `current_stage < jsonb_array_length(stages)`,
+and the read rule `zz_attendance_visible_first` on both tables.
+Approve On Behalf (`core/attendance-on-behalf-pending.ts`) finds the waiting requests by it instead of asking the read rules of every
+request ever decided. It goes through `online_migration.index_or_defer`, which builds it concurrently after the migrations on a large
+table. The rule repeats the condition on the visible people that both tables already have, under a name that is asked first, and only in a
+transaction that sets `app.attendance_visible_first`: nobody reads anything new. No row, grant or function changes; the previous build
+runs unchanged with it. `lock_timeout` is 5 seconds. Definition, use, identical answers with and without both, and their time:
+`test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts`. This record carries no deployment authority.
+
 # Approve on Behalf decides leave cancellations too (board 8c6b510b, revision 1), 30 December 2026
 
 Reserve `11090_leave_cancellation_on_behalf`, journal index `14490`, timestamp `1795495011090`, SQL SHA-256

@@ -12658,7 +12658,9 @@ export const attendanceWorkflowRequest = pgTable('attendance_workflow_request', 
     stageReachedAt: timestamp('stage_reached_at', { withTimezone: true }),
     /** HR-local date the current level escalates (v4 levels with escalateAfterDays, never the final level). */
     escalateOn: date('escalate_on'),
-}, t => [uniqueIndex('attendance_workflow_request_correction').on(t.correctionId)]);
+}, t => [uniqueIndex('attendance_workflow_request_correction').on(t.correctionId),
+    // 11130 — the requests with a level left to decide (Approve On Behalf), whatever the number already decided.
+    index('attendance_workflow_request_waiting_idx').on(t.tenantId, t.companyId).where(sql`current_stage < jsonb_array_length(stages)`)]);
 /** Immutable automatic escalation history (5141): one row per request level, written only by the system runner. */
 export const attendanceWorkflowEscalation = pgTable('attendance_workflow_escalation', {
     id: id(), tenantId: tenantId(), requestId: uuid('request_id').notNull().references(() => attendanceWorkflowRequest.id),

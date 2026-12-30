@@ -922,6 +922,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14480,when:1795495011080,tag:'11080_leave_type_schedule'},
  // 30 Dec 2026 (board 8c6b510b, 11090, PROVISIONAL) — Approve on Behalf decides leave cancellations too: acting_mode, on_behalf_of_employment_id and decided_by_user_id on leave_cancellation_step, and the same three facts of the final decision on leave_cancellation_request (null allowed, a CHECK on the four modes of 10140). No row, policy, grant, function or trigger change.
  {idx:14490,when:1795495011090,tag:'11090_leave_cancellation_on_behalf'},
+ // 31 Dec 2026 (board 1d8bcf8e, 11130, PROVISIONAL) — attendance_workflow_request_waiting_idx: the attendance requests still waiting, by company, for Approve On Behalf. And the rule on the visible people, asked first by a transaction that reads many requests (zz_attendance_visible_first): nobody reads anything new, and no row, grant or function changes.
+ {idx:14530,when:1795495011130,tag:'11130_attendance_requests_waiting'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1113,6 +1115,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11070_leave_generation_execution_records':'a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2',
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
  '11090_leave_cancellation_on_behalf':'792d68b08db8b11365f95d489176f86eb07512a3dd75e6837bb32e78611380d7',
+ '11130_attendance_requests_waiting':'f71061d4649fb8f25423c4946e1e275f7f7961b46b215a4d6f3c9e3be0963324',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
