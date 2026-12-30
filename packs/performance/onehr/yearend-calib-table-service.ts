@@ -1,0 +1,181 @@
+// The BU CEO's and calibrator's calibration tables: load, move one person, reset, lock. Bands come from `shownBand`,
+// writes from yearend-calibration-writes.ts. A calibrator of a BU calibration group acts at the BU CEO's tier with the
+// scope key `grp:<id>`. Who may do what, the population and every blocked state arrive in `TableDeps`.
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import type { Tx } from '../../../db/client';
+import * as y from '../../../db/onehr-yearend-schema';
+import type { Band } from './core-bands';
+import { chairOn, liveSnapshots, type LivePerson } from './core-live-result';
+import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
+import { shownBand, type CalibAxis, type NewlyConfirmed, type ScopedBandFacts } from './yearend-released-band';
+import { lockScope, moveBand, resetScope, scopeRemarks, type CalibScope } from './yearend-calibration-writes';
+import {
+  ALREADY_LOCKED, chooseBand, curveRows, LOCK_DONE, LOCK_ON_TALENT_BOX, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
+  NOT_IN_SCOPE, OWN_BAND, remarkOver, RESET_DONE, SCOPE_LOCKED, SET_BY_GROUP_PEOPLE, SWITCHED_OFF, TABLE_BANDS,
+  waitingWords, type CurveRow, type TableRow,
+} from './yearend-calib-table-model';
+
+/** The part of the ACCESS.md shape this screen asks. */
+export interface TableAccess {
+  isSuper: boolean;
+  viewerId: number;
+  module(key: 'pm' | 'calibration'): boolean;
+  leaderRefusal(ability: 'bu.move' | 'cg.move', cycle: { name: string | null; unitOut: null }): string | null;
+}
+/** `loadCalibFacts` of yearend-calib-facts.ts has this shape. */
+export type LoadCalibFacts = (
+  calcTx: Tx, appTx: Tx, tenantId: string, cycleId: number, subjectIds: readonly number[],
+  live: ReadonlyMap<string, LivePerson>, deps: LiveLoaderDeps,
+) => Promise<{ newlyConfirmed: NewlyConfirmed; of(subjectId: number): ScopedBandFacts }>;
+
+export interface TablePerson { id: number; name: string; company: string }
+export interface TableDeps {
+  tenantId: string;
+  cycle: { id: number; name: string | null };
+  calcTx: Tx;
+  live: LiveLoaderDeps;
+  facts: LoadCalibFacts;
+  access: TableAccess;
+  /** A super admin, the BU CEO of a member unit, or the group's calibrator. */
+  seatHeld: boolean;
+  seat: 'bu' | 'cg';
+  /** The company's name (units calibrated together: the lead), or `grp:<id>`. */
+  scopeKey: string;
+  /** Every member unit's scope key; a lock covers them all. */
+  memberKeys: readonly string[];
+  /** Unit: its members' people less calibration-group members and its own BU CEO. Group: its members. */
+  people: readonly TablePerson[];
+  /** The unit's profit-after-tax achievement; null when none is entered. */
+  pat: number | null;
+  /** The BG CEO's close, for any member unit, or (with a person) for that person's own unit. */
+  closedByBg(axis: CalibAxis, person?: TablePerson): Promise<string | null>;
+  /** The window is closed and no late pass runs. */
+  windowClosed(axis: CalibAxis): Promise<string | null>;
+  /** `_join_read_only_msg`: another BU CEO of units calibrated together. */
+  joinReadOnly: string | null;
+  /** Results are released to leaders, so no reset. */
+  releasedRefusal(axis: CalibAxis): Promise<string | null>;
+  /** Names of those below whose submission is still awaited. */
+  waitingOn(axis: CalibAxis): Promise<readonly string[]>;
+  /** This seat locks on the Talent Box, not on this table. */
+  lockedOnTalentBox: boolean;
+  /** The curve rule with its tolerance, lifted by a running special pass. */
+  curveRefusal(axis: CalibAxis, curve: readonly CurveRow[]): Promise<string | null>;
+  textRefusal(text: string): string | null;
+}
+export interface CalibTable {
+  rows: TableRow[];
+  curve: CurveRow[];
+  pat: number | null;
+  locked: boolean;
+  /** Why nothing on the table can be changed; null when it can. */
+  closedReason: string | null;
+}
+export type TableResult = { ok: false; error: string } | { ok: true; message: string; table: CalibTable };
+
+const scopeOf = (deps: TableDeps, axis: CalibAxis, scopeKey = deps.scopeKey): CalibScope =>
+  ({ cycleId: deps.cycle.id, axis, tier: 'buceo', scopeKey });
+
+function gate(deps: TableDeps, axis: CalibAxis): string | null {
+  if (!deps.access.module(axis === 'pm' ? 'pm' : 'calibration')) return SWITCHED_OFF;
+  if (!deps.seatHeld) return NO_SEAT;
+  return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', { name: deps.cycle.name, unitOut: null });
+}
+
+async function isLocked(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boolean> {
+  const s = y.onehrYeCalibSession;
+  const rows = await tx.select({ lockedAt: s.lockedAt }).from(s).where(and(eq(s.tenantId, deps.tenantId),
+    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, 'buceo'), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt)));
+  return rows.length > 0;
+}
+
+export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<CalibTable> {
+  const off = gate(deps, axis);
+  const ids = deps.people.map((p) => p.id);
+  if (off || !ids.length) return { rows: [], curve: curveRows(axis, [], deps.pat), pat: deps.pat, locked: false, closedReason: off };
+  const scope = scopeOf(deps, axis);
+  const locked = await isLocked(tx, deps, axis);
+  const closedReason = locked ? SCOPE_LOCKED
+    : await deps.closedByBg(axis) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly;
+  const live = liveSnapshots(await loadLiveRows(deps.calcTx, deps.tenantId, scope.cycleId, ids, deps.live), chairOn(deps.live.env));
+  const facts = await deps.facts(deps.calcTx, tx, deps.tenantId, scope.cycleId, ids, live, deps.live);
+  const remarks = await scopeRemarks(tx, scope, ids);
+  const own = new Map(remarks.filter((r) => r.tier === 'buceo').map((r) => [r.subjectId, r]));
+  const below = new Map(remarks.filter((r) => r.tier === 'hod').map((r) => [r.subjectId, r]));
+
+  const rows: TableRow[] = [];
+  for (const p of deps.people) {
+    const person = live.get(String(p.id));
+    if (!person) continue;
+    const f = facts.of(p.id);
+    const band = shownBand(person, axis, 'buceo', scope.scopeKey, f);
+    const set = own.get(p.id);
+    const isSelf = p.id === deps.access.viewerId;
+    const setByGroupPeople = Boolean(set?.setByGroupPeople);
+    // A potential that came up before both halves are in is no band this seat was handed.
+    const cameIn = axis === 'pot' && !f.potReviewFinal ? null : band.cameIn;
+    const reason = isSelf ? OWN_BAND : closedReason ?? (axis === 'pm' && band.cameIn === null ? NOT_FINAL : null);
+    rows.push({
+      subjectId: p.id, name: p.name, company: p.company, cameIn, cameInNote: band.cameInNote, shown: band.shown,
+      isDefault: band.isDefault, newlyConfirmed: facts.newlyConfirmed.ids.has(p.id), hodNote: below.get(p.id)?.remark ?? '',
+      remark: set?.remark ?? '', setByGroupPeople, isSelf, canMove: reason === null, reason,
+    });
+  }
+  return { rows, curve: curveRows(axis, rows, deps.pat), pat: deps.pat, locked, closedReason };
+}
+
+/** The screen sends the person, the band and the remark; the server works out everything else again. */
+export async function moveCalibBand(tx: Tx, deps: TableDeps, axis: CalibAxis, subjectId: number, band: string, remarkIn: string): Promise<TableResult> {
+  const no = (error: string): TableResult => ({ ok: false, error });
+  const off = gate(deps, axis);
+  if (off) return no(off);
+  if (subjectId === deps.access.viewerId) return no(OWN_BAND);
+  const person = deps.people.find((p) => p.id === subjectId);
+  if (!person) return no(NOT_IN_SCOPE);
+  if (!TABLE_BANDS[axis].some(([b]) => b === band)) return no(chooseBand(axis));
+  const remark = remarkIn.trim();
+  const bad = deps.textRefusal(remark) ?? remarkOver(remark);
+  if (bad) return no(bad);
+  if (await isLocked(tx, deps, axis)) return no(SCOPE_LOCKED);
+  const higher = await deps.closedByBg(axis, person) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly;
+  if (higher) return no(higher);
+  const row = (await loadCalibTable(tx, deps, axis)).rows.find((r) => r.subjectId === subjectId);
+  if (!row) return no(NOT_IN_SCOPE);
+  if (axis === 'pm' && !row.canMove && row.reason === NOT_FINAL) return no(NOT_FINAL);
+  // Changing Group People's row takes a new remark of this seat's own.
+  if (row.setByGroupPeople && band !== row.shown && (!remark || remark === row.remark)) return no(SET_BY_GROUP_PEOPLE);
+  await moveBand(tx, scopeOf(deps, axis), subjectId, band as Band, row.cameIn, remark);
+  return { ok: true, message: movedWords(person.name, band), table: await loadCalibTable(tx, deps, axis) };
+}
+
+export async function resetCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<TableResult> {
+  const no = (error: string): TableResult => ({ ok: false, error });
+  const off = gate(deps, axis);
+  if (off) return no(off);
+  if (await isLocked(tx, deps, axis)) return no(SCOPE_LOCKED);
+  const blocked = await deps.closedByBg(axis) ?? await deps.releasedRefusal(axis) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly;
+  if (blocked) return no(blocked);
+  const table = await loadCalibTable(tx, deps, axis);
+  // Group People's rows stay unless a super admin resets.
+  const ids = table.rows.filter((r) => !r.isSelf && (deps.access.isSuper || !r.setByGroupPeople)).map((r) => r.subjectId);
+  await resetScope(tx, scopeOf(deps, axis), ids);
+  return { ok: true, message: RESET_DONE, table: await loadCalibTable(tx, deps, axis) };
+}
+
+export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<TableResult> {
+  const no = (error: string): TableResult => ({ ok: false, error });
+  const off = gate(deps, axis);
+  if (off) return no(off);
+  if (deps.lockedOnTalentBox) return no(LOCK_ON_TALENT_BOX);
+  if (await isLocked(tx, deps, axis)) return no(ALREADY_LOCKED);
+  const blocked = waitingWords(await deps.waitingOn(axis)) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly
+    ?? await deps.closedByBg(axis);
+  if (blocked) return no(blocked);
+  const table = await loadCalibTable(tx, deps, axis);
+  if (axis === 'pot' && !table.rows.some((r) => r.shown !== null && !r.isDefault)) return no(NOBODY_SCORED);
+  const curve = await deps.curveRefusal(axis, table.curve);
+  if (curve) return no(curve);
+  const ids = table.rows.map((r) => r.subjectId);
+  for (const key of deps.memberKeys) await lockScope(tx, scopeOf(deps, axis, key), ids);
+  return { ok: true, message: LOCK_DONE, table: await loadCalibTable(tx, deps, axis) };
+}
