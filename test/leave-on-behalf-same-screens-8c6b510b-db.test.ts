@@ -15,9 +15,12 @@ import { randomUUID } from 'node:crypto';
 import { createElement, type ReactNode } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { eq } from 'drizzle-orm';
-import { JSDOM } from 'jsdom';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+// jsdom ships no type declarations in this repo; the one constructor used is typed against the DOM lib's own Window.
+// @ts-expect-error -- jsdom has no bundled types and @types/jsdom is not installed
+import * as jsdomModule from 'jsdom';
+const { JSDOM } = jsdomModule as unknown as { JSDOM: new (html: string) => { window: Window & typeof globalThis } };
 
 const held = vi.hoisted(() => ({ session: undefined as unknown, locale: 'en' }));
 vi.mock('next/headers', () => ({

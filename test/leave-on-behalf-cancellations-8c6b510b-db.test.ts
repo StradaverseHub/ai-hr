@@ -40,7 +40,7 @@ import { parseApplicationStatusQuery } from '../lib/leave-application-status';
 import { approvalHistory } from '../lib/leave-history-view';
 import { parseInquiryQuery } from '../lib/leave-inquiry-query';
 import { parseKeysetPageQuery } from '../lib/pagination';
-import { closeAll, entitledCtx, migrateTestDb, owner, resetDb } from './harness';
+import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { addDays, MON, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
 let f: OutsideApproverFixture, hana: Person, siti: Person;
@@ -143,6 +143,7 @@ describe('the same result as the approver’s own decision', () => {
 
 describe('both names, wherever the decision is read', () => {
   it('Application Status, the approval history, Leave History and the approvers’ notices', async () => {
+    await setModule(f.b.tenantId, 'notifications', 'active');
     const { levels, turns } = CHAINS['two levels']();
     await f.levels(levels);
     const { id, leaveRequestId } = await approvedThenCancelled(0, turns, [0, 1, 2]);
@@ -188,7 +189,7 @@ describe('who may decide a cancellation for somebody else', () => {
     const { levels, turns } = CHAINS['two levels']();
     await f.levels(levels);
     const { id, leaveRequestId } = await approvedThenCancelled(0, turns, [0, 1, 2]), expectedStepIndex = (await turnOf(f.manager, id)) ?? null, before = await written(id);
-    const base = { cancellationRequestId: id, onBehalfOfEmploymentId: f.manager.employmentId, decision: 'approved' as const, note: NOTE, expectedStepIndex };
+    const base = { cancellationRequestId: id, onBehalfOfEmploymentId: f.manager.employmentId, decision: 'approved' as 'approved' | 'rejected', note: NOTE, expectedStepIndex };
     const code = (ctx: SessionContext, over: Partial<typeof base> = {}) => decideLeaveCancellationOnBehalf(ctx, { ...base, ...over })
       .then(() => 'decided', (e: unknown) => (e instanceof LeaveOnBehalfError ? e.code : (e as Error).name));
     const as = (who: Person) => ({ ...hana.ctx, personId: who.personId });
