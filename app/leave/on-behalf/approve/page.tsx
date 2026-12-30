@@ -73,9 +73,9 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
         action: bulkDecideLeaveOnBehalfAction, fields: { approver: approver.employmentId },
         texts: { excluded: t('bulkExcluded'), refusedTitle: t('bulkRefusedTitle'), refusedBody: t('bulkRefusedBody'), close: tApprovals('closeDialog') },
       }}>
-        <div className={`${pageWideCls} space-y-5${bulkRows.length > 0 ? ' pb-24' : ''}`}>
+        <div className={`${pageWideCls} space-y-5${bulkRows.length > 0 ? ' pb-44 sm:pb-24' : ''}`}>
           <PageHeader title={t('approveTitle')} description={t('approveWaiting')} actions={
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:[&_label>span]:whitespace-normal">
               <BulkSelectAllToggle />
               <ApprovalsSortControl value={sort} labels={{
                 sortBy: tApprovals('sortBy'), latest: tApprovals('sortLatest'), oldest: tApprovals('sortOldest'), name_asc: tApprovals('sortNameAsc'), name_desc: tApprovals('sortNameDesc'),

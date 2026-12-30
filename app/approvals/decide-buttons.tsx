@@ -1,6 +1,5 @@
-import { Button } from '@/components/ui';
 import type { ActionNavigation } from '@/lib/action-navigation';
-import { DecisionForm, type DecisionFields } from './decision-gate';
+import { DecisionButton, DecisionForm, type DecisionFields } from './decision-gate';
 
 /** Category-panel return params (2dec6406): every decide form carries the current category + sort so the
  *  action's redirect lands back on the SAME filtered view (success and error paths alike). */
@@ -51,9 +50,9 @@ export function DecideButtons({
         <input type="hidden" name="decision" value="approved" />
         <NavFields nav={nav} />
         {remarksLabel && <label className="block text-xs">{remarksLabel}<textarea name="remarks" maxLength={1000} className="block min-h-20 w-full rounded border border-border bg-background p-2" /></label>}
-        <Button type="submit" size="sm" data-action-approval>
+        <DecisionButton data-action-approval>
           {labels.approve}
-        </Button>
+        </DecisionButton>
       </DecisionForm>
       {rejectReasonLabel ? <details><summary className="cursor-pointer text-sm">{labels.reject}</summary>      <DecisionForm action={action} fields={fields}>
         <input type="hidden" name="id" value={id} />
@@ -62,18 +61,18 @@ export function DecideButtons({
         <input type="hidden" name="decision" value="rejected" />
         <NavFields nav={nav} />
         {rejectReasonLabel && <label className="block text-xs">{rejectReasonLabel}<textarea name="rejectReason" required maxLength={1000} className="block min-h-20 w-full rounded border border-border bg-background p-2" /></label>}
-        <Button type="submit" size="sm" variant="outline">
+        <DecisionButton variant="outline">
           {labels.reject}
-        </Button>
+        </DecisionButton>
       </DecisionForm></details> :       <DecisionForm action={action} fields={fields}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="workflowStage" value={workflowStage ?? ''} />
         <input type="hidden" name="workflowParticipant" value={workflowParticipant ?? ''} />
         <input type="hidden" name="decision" value="rejected" />
         <NavFields nav={nav} />
-        <Button type="submit" size="sm" variant="outline">
+        <DecisionButton variant="outline">
           {labels.reject}
-        </Button>
+        </DecisionButton>
       </DecisionForm>}
 
     </div>

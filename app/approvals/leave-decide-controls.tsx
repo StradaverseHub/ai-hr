@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, inputCls } from '@/components/ui';
 import { approveLeaveAction } from './actions';
 import type { ActionNavigation } from '@/lib/action-navigation';
-import { DecisionForm, type DecisionFields } from './decision-gate';
+import { DecisionButton, DecisionForm, type DecisionFields } from './decision-gate';
 
 /**
  * Whole-request Approve / Reject for an ORDINARY leave row (a per-date-approval request uses
@@ -58,9 +58,9 @@ export function LeaveDecideControls({
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="decision" value="approved" />
           {navFields}
-          <Button type="submit" size="sm" data-action-approval>
+          <DecisionButton data-action-approval>
             {labels.approve}
-          </Button>
+          </DecisionButton>
         </DecisionForm>
         {/* Closed state: the plain Reject button only OPENS the reason box — it never posts a decision.
             Once open it steps aside for the submit button below the textarea, so there is exactly one
@@ -84,9 +84,9 @@ export function LeaveDecideControls({
             placeholder={labels.rejectReason}
             className={`${inputCls} w-48 resize-none text-xs`}
           />
-          <Button type="submit" size="sm" variant="outline">
+          <DecisionButton variant="outline">
             {labels.reject}
-          </Button>
+          </DecisionButton>
         </DecisionForm>
       )}
     </div>
