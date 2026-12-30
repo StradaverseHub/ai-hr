@@ -69,7 +69,7 @@ async function pickTx(tx: Tx, kind: GapKind, cycleId: string, today: string, pro
   if (kind === 'no-kpi' || kind === 'no-competencies') return { ids: progressIds.filter((p) => !p.has).map((p) => p.employmentId), extra: [] };
   if (kind === 'no-panel' || kind === 'short-panel') {
     const members = panelMembers(tx, { cycleId });
-    const rows = await tx.select({ reviewId: members.reviewId, relationship: members.relationship, name: sql<string>`coalesce(${onehrLabel.fullName(members.peerEmploymentId)},'')` })
+    const rows = await tx.select({ reviewId: members.reviewId, relationship: members.relationship, name: sql<string>`coalesce(${onehrLabel.fullName(sql`${members.peerEmploymentId}`)},'')` })
       .from(members).where(isNull(members.archivedAt));
     const on = new Map<string, string[]>();
     for (const r of rows) on.set(r.reviewId, [...(on.get(r.reviewId) ?? []), `${r.name} (${r.relationship})`]);
