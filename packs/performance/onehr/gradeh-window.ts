@@ -1,7 +1,7 @@
 import { assertWindow, type Policy } from './model';
 
 /** The Grade H parts with a window of their own. */
-export type GradehWindow = 'gradeh_kpi' | 'gradeh_ack' | 'gradeh_hod_pot' | 'gradeh_hod_perf';
+export type GradehWindow = 'gradeh_kpi' | 'gradeh_ack' | 'gradeh_hod_pot' | 'gradeh_hod_perf' | 'gradeh_buceo';
 
 /**
  * Why a Grade H part is shut, in words, or null while it is open. Every Grade H page and submit asks here.

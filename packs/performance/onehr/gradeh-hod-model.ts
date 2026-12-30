@@ -22,7 +22,8 @@ export type HodStored = {
 };
 
 /** The band that counts now: the head of department's own, else the submitted line manager's, else none. */
-export const presentBand = (p: HodPerson, stage: HodStage) => p.bands[stage].hod ?? p.bands[stage].lm;
+type Banded = { bands: Record<HodStage, Pick<HodBand, 'lm' | 'hod'>> };
+export const presentBand = (p: Banded, stage: HodStage) => p.bands[stage].hod ?? p.bands[stage].lm;
 
 const utc = (v: string | Date) => new Date(v).toISOString().slice(0, 19).replace('T', ' ');
 
@@ -36,18 +37,22 @@ export function acknowledged(people: readonly HodPerson[], deemed: GradehDeemedS
   }).length;
 }
 
-/** Why the review has not opened early, or null. `fallbackAt` is UTC "YYYY-MM-DD HH:MM:SS"; blank means nothing to wait for. */
-export function earlyShut(fallbackAt: string, people: readonly HodPerson[], deemed: GradehDeemedSettings, now: Date): string | null {
-  if (!fallbackAt) return null;
+/** Why a review has not opened early, or null. `fallbackAt` is UTC "YYYY-MM-DD HH:MM:SS"; blank means nothing to wait for. */
+export function opensLater(fallbackAt: string, done: number, total: number, sooner: string, now: Date): string | null {
+  if (!fallbackAt || done === total) return null;
   const opens = new Date(`${fallbackAt.replace(' ', 'T')}Z`);
-  const done = acknowledged(people, deemed, now);
-  if (done === people.length) return null;
   if (Number.isNaN(opens.getTime())) return 'This step has not opened yet.';
   if (opens <= now) return null;
   const zone = { timeZone: 'Asia/Kuala_Lumpur' } as const;
   const day = opens.toLocaleDateString('en-GB', { ...zone, day: 'numeric', month: 'short' });
   const time = opens.toLocaleTimeString('en-GB', { ...zone, hour: '2-digit', minute: '2-digit' });
-  return `Opens on ${day}${time === '00:00' ? '' : `, ${time}`}, or sooner once all your Grade H people have acknowledged: ${done} of ${people.length} so far.`;
+  return `Opens on ${day}${time === '00:00' ? '' : `, ${time}`}, or sooner once ${sooner}`;
+}
+
+/** The head of department's early opening: everyone has acknowledged. */
+export function earlyShut(fallbackAt: string, people: readonly HodPerson[], deemed: GradehDeemedSettings, now: Date): string | null {
+  const done = acknowledged(people, deemed, now);
+  return opensLater(fallbackAt, done, people.length, `all your Grade H people have acknowledged: ${done} of ${people.length} so far.`, now);
 }
 
 /** The reference curve of a stage, in percent by band. A setting that is not a full list of figures falls back to the default. */
@@ -65,7 +70,7 @@ export function stageCurve(stage: HodStage, stored: ReadonlyMap<string, string>,
 }
 
 /** The spread of the bands that count now against the curve. */
-export function stageSpread(people: readonly HodPerson[], stage: HodStage, curve: Record<string, number>,
+export function stageSpread(people: readonly Banded[], stage: HodStage, curve: Record<string, number>,
   policy: Pick<Policy, 'curveToleranceMode' | 'curveTolerancePeople' | 'curveTolerancePct'>) {
   const bands = STAGE_BANDS[stage];
   const counts = Object.fromEntries(bands.map((band) => [band, people.filter((p) => presentBand(p, stage) === band).length]));
