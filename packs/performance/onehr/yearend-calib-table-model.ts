@@ -13,6 +13,8 @@ const POT_TARGET: Record<string, number> = { Low: 15, Mid: 70, High: 15 };
 
 export const REMARK_MAX_CHARS = 1000;
 export const OWN_BAND = "You can't calibrate your own band -- your BG CEO does that.";
+export const OWN_BAND_BG = "You can't calibrate your own band -- the tier above you does that.";
+export const BG_NO_LOCK = "Locking the business group isn't available here yet: its ratio rules aren't set up.";
 export const NOT_IN_SCOPE = "That person isn't in this scope.";
 export const SCOPE_LOCKED = "This scope's calibration is locked.";
 export const NOT_FINAL = "That person's rating isn't final yet — every KPI line has to be approved before it can be calibrated.";

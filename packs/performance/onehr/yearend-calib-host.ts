@@ -15,10 +15,11 @@ import { storedTextRefusal } from './source-screen';
 import { hodHasRole } from './core-seats';
 import { hodPopulation, hodReviewSkip, seatWorldFrom } from './yearend-calibration-hod-model';
 import {
-  buceoSeats, buGroupOf, calibJoin, groupPeople, pmPopulation, populationOf, unitWhere, type UnitEnv,
+  bgWhere, buceoSeats, buGroupOf, calibJoin, displayBg, displayMapOf, groupPeople, pmPopulation, populationOf, unitWhere, type UnitEnv,
 } from './yearend-calibration-unit-model';
 import { loadCalibTable } from './yearend-calib-table-service';
 import { lockGate } from './yearend-calib-lock-gate';
+import { bgView } from './yearend-calib-bg-view';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
 import type { DeptDeps } from './yearend-dept-review-service';
@@ -30,6 +31,7 @@ type Row = Record<string, any>;
 export const NO_DATES = "This part can't be changed yet: its dates aren't set up here.";
 export const NO_LOCK = "Locking isn't available here yet.";
 export const RELEASED = "Results are already released, so this can't be changed here.";
+export const UNIT_LOCKED = "This person's unit is already locked on the Talent Box, so their band can't be changed.";
 export const BAD_TEXT = "That remark can't be saved. Please reword it.";
 
 /** Readers not ported yet, passed in as they arrive. */
@@ -39,8 +41,11 @@ export interface CalibWiring {
   curveRefusal?: TableDeps['curveRefusal'];
 }
 
-/** A leader picks a unit (company) or a calibration group; the super admin may pick any. */
-export type SeatPick = { seat: 'bu'; company?: string } | { seat: 'cg'; groupId?: number };
+/**
+ * A leader picks a unit (company) or a calibration group; the super admin may pick any. The BG CEO has the one
+ * business group (only the super admin names another) and `company` filters what is shown.
+ */
+export type SeatPick = { seat: 'bu'; company?: string } | { seat: 'cg'; groupId?: number } | { seat: 'bg'; bg?: string; company?: string };
 
 export interface SeatOption { key: string; label: string; pick: SeatPick }
 
@@ -51,7 +56,7 @@ const TABLES = [
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
   'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_session',
   'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_pbt_achievement',
-  'onehr_ye_cycle_module',
+  'onehr_ye_cycle_module', 'onehr_ye_bu_lock',
 ] as const;
 
 async function readWorld(tx: Tx, tenantId: string) {
@@ -185,7 +190,16 @@ function unitEnv(h: Host): UnitEnv {
 }
 
 /** The seats this viewer may open: their own, or every one for the super admin. */
-function seats(h: Host, env: UnitEnv, seat: 'bu' | 'cg'): (SeatOption & { bg: string; company: string; gid: number })[] {
+function seats(h: Host, env: UnitEnv, seat: SeatPick['seat']): (SeatOption & { bg: string; company: string; gid: number })[] {
+  if (seat === 'bg') {
+    const own = leaderSeatsOf(h.users, h.w.onehr_ye_pm_group, h.viewerId, h.access.isSuper).bgCeoOf;
+    const groups = h.access.isSuper
+      ? [...new Set(h.users.map((u) => String(u.business_group ?? '')).filter(Boolean))].sort()
+      : own ? [own] : [];
+    return groups.map((bg) => ({
+      key: bg, label: String(displayBg(displayMapOf(env), bg)), pick: { seat: 'bg' as const, bg }, bg, company: '', gid: 0,
+    }));
+  }
   if (seat === 'cg') {
     return h.w.onehr_ye_calib_bu_group
       .filter((g) => Number(g.active) === 1 && (h.access.isSuper || Number(g.calibrator_id) === h.viewerId))
@@ -204,7 +218,7 @@ function seats(h: Host, env: UnitEnv, seat: 'bu' | 'cg'): (SeatOption & { bg: st
     }));
 }
 
-/** The BU CEO's or calibrator's table. Null without that seat for the unit or group asked. */
+/** The BU CEO's, calibrator's or BG CEO's table. Null without that seat for the unit or group asked. */
 export function withTableDeps<T>(
   pick: SeatPick, wiring: CalibWiring,
   fn: (tx: Tx, deps: TableDeps, options: SeatOption[]) => Promise<T>,
@@ -212,14 +226,20 @@ export function withTableDeps<T>(
   return withHost(async (tx, h) => {
     const env = unitEnv(h);
     const options = seats(h, env, pick.seat);
-    const wanted = pick.seat === 'cg' ? (pick.groupId == null ? null : String(pick.groupId)) : (pick.company ?? null);
+    const wanted = pick.seat === 'cg' ? (pick.groupId == null ? null : String(pick.groupId))
+      : pick.seat === 'bg' ? (pick.bg ?? null) : (pick.company ?? null);
     const chosen = wanted === null ? options[0] : options.find((o) => o.key === wanted);
     if (!chosen) return null;
     let scopeKey: string;
     let memberKeys: readonly string[];
     let pool: Row[];
     const inPopulation = pmPopulation(h.facts as never, h.targets as never) as unknown as (u: Row[]) => Row[];
-    if (pick.seat === 'cg') {
+    if (pick.seat === 'bg') {
+      scopeKey = chosen.bg;
+      memberKeys = [scopeKey];
+      // The whole business group but its BG CEO.
+      pool = populationOf(bgWhere(env, chosen.bg), inPopulation as never) as unknown as Row[];
+    } else if (pick.seat === 'cg') {
       if (!buGroupOf(env, chosen.gid)) return null;
       scopeKey = groupScopeKey(chosen.gid);
       memberKeys = [scopeKey];
@@ -233,12 +253,16 @@ export function withTableDeps<T>(
       pool = populationOf(unitWhere(env, chosen.bg, units), inPopulation as never) as unknown as Row[];
     }
     const people = pool.sort(byName).map(asPerson);
+    const patFor = (company: string) => {
+      const row = h.w.onehr_ye_pbt_achievement.find((r) =>
+        Number(r.cycle_id) === h.cycle.id && r.business_group === chosen.bg && r.company === company);
+      return row ? Number(row.achievement_pct) : null;
+    };
+    const followed = (company: string) => calibJoin(env, h.cycle.id, chosen.bg, company)?.curve_of ?? company;
     // The curve follows one unit: the calibration group's picked unit, the joined units' picked unit, or this one.
-    const follows = pick.seat === 'cg' ? String(buGroupOf(env, chosen.gid)?.company ?? '')
-      : calibJoin(env, h.cycle.id, chosen.bg, chosen.company)?.curve_of ?? chosen.company;
-    const patRow = h.w.onehr_ye_pbt_achievement.find((r) =>
-      Number(r.cycle_id) === h.cycle.id && r.business_group === chosen.bg && r.company === follows);
-    const pat = patRow ? Number(patRow.achievement_pct) : null;
+    // The BG CEO's curves are worked out per unit by `show`, so the whole table carries none.
+    const pat = pick.seat === 'bg' ? null
+      : patFor(pick.seat === 'cg' ? String(buGroupOf(env, chosen.gid)?.company ?? '') : followed(chosen.company));
     const settings: Parameters<typeof lockGate>[0]['store'] = {
       read: (keys, prefix) => Promise.resolve(h.w.onehr_ye_app_setting
         .map((r) => ({ key: String(r.key), value: (r.value ?? null) as string | null }))
@@ -255,16 +279,26 @@ export function withTableDeps<T>(
         businessGroup: chosen.bg, unitLabel: (company) => String(properName(company as never)),
       })(axis);
     };
+    // The BG CEO's unit filter: a unit with nobody on the table is not found.
+    const unit = pick.seat === 'bg' ? pick.company ?? null : null;
+    if (unit !== null && !people.some((p) => p.company === unit)) return null;
+    const lockedUnits = new Set(h.w.onehr_ye_bu_lock
+      .filter((l) => (Number(l.cycle_id) === h.cycle.id || Number(l.period_id) === h.cycle.id) && l.business_group === chosen.bg)
+      .map((l) => String(l.company)));
+    const show: TableDeps['show'] = pick.seat !== 'bg' ? undefined : (axis, table) => bgView(axis, table, {
+      unit, heading: `${chosen.label} overall`, patOf: (company) => patFor(followed(company)),
+    });
     const deps = {
-      tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
+      show, tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
       access: {
         isSuper: h.access.isSuper, viewerId: h.viewerId,
         module: (k: 'pm' | 'calibration') => partOn(h, k),
-        leaderRefusal: (a: 'bu.move' | 'cg.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
+        leaderRefusal: (a: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move', c: { name: string | null; unitOut: null }) => h.access.leaderRefusal(a, c),
       },
       seatHeld: true, seat: pick.seat, scopeKey, memberKeys, people, pat,
-      // The database refuses a move closed above, so the BG reader is not repeated here.
-      closedByBg: () => Promise.resolve(null),
+      // For a unit's table the database refuses a move closed above. The BG CEO's table shows which rows are.
+      closedByBg: (_axis: string, person?: { company: string }) => Promise.resolve(
+        pick.seat === 'bg' && person && lockedUnits.has(person.company) ? UNIT_LOCKED : null),
       windowClosed: (axis: string) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
       joinReadOnly: null,
       // Strict: any release for anyone on the table stops a reset.

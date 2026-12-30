@@ -10,8 +10,8 @@ import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
 import { shownBand, type CalibAxis, type NewlyConfirmed, type ScopedBandFacts } from './yearend-released-band';
 import { lockScope, moveBand, resetScope, scopeRemarks, type CalibScope } from './yearend-calibration-writes';
 import {
-  ALREADY_LOCKED, chooseBand, curveRows, LOCK_DONE, LOCK_ON_TALENT_BOX, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
-  NOT_IN_SCOPE, OWN_BAND, remarkOver, RESET_DONE, SCOPE_LOCKED, SET_BY_GROUP_PEOPLE, SWITCHED_OFF, TABLE_BANDS,
+  ALREADY_LOCKED, BG_NO_LOCK, chooseBand, curveRows, LOCK_DONE, LOCK_ON_TALENT_BOX, movedWords, NO_SEAT, NOBODY_SCORED, NOT_FINAL,
+  NOT_IN_SCOPE, OWN_BAND, OWN_BAND_BG, remarkOver, RESET_DONE, SCOPE_LOCKED, SET_BY_GROUP_PEOPLE, SWITCHED_OFF, TABLE_BANDS,
   waitingWords, type CurveRow, type TableRow,
 } from './yearend-calib-table-model';
 
@@ -20,7 +20,7 @@ export interface TableAccess {
   isSuper: boolean;
   viewerId: number;
   module(key: 'pm' | 'calibration'): boolean;
-  leaderRefusal(ability: 'bu.move' | 'cg.move', cycle: { name: string | null; unitOut: null }): string | null;
+  leaderRefusal(ability: 'bu.move' | 'cg.move' | 'bg.view' | 'bg.move', cycle: { name: string | null; unitOut: null }): string | null;
 }
 /** `loadCalibFacts` of yearend-calib-facts.ts has this shape. */
 export type LoadCalibFacts = (
@@ -38,8 +38,9 @@ export interface TableDeps {
   access: TableAccess;
   /** A super admin, the BU CEO of a member unit, or the group's calibrator. */
   seatHeld: boolean;
-  seat: 'bu' | 'cg';
-  /** The company's name (units calibrated together: the lead), or `grp:<id>`. */
+  /** 'bg' is the BG CEO, who acts at the `bgceo` tier over the whole business group. */
+  seat: 'bu' | 'cg' | 'bg';
+  /** The company's name (units calibrated together: the lead), `grp:<id>`, or the business group. */
   scopeKey: string;
   /** Every member unit's scope key; a lock covers them all. */
   memberKeys: readonly string[];
@@ -62,8 +63,12 @@ export interface TableDeps {
   /** The curve rule with its tolerance, lifted by a running special pass. */
   curveRefusal(axis: CalibAxis, curve: readonly CurveRow[]): Promise<string | null>;
   textRefusal(text: string): string | null;
+  /** What the page shows of the table (the BG CEO's unit filter and curve); writes always take the whole table. */
+  show?(axis: CalibAxis, table: CalibTable): CalibTable;
 }
 export interface CalibTable {
+  /** Shown in place of the PAT chip. */
+  heading?: string;
   rows: TableRow[];
   curve: CurveRow[];
   pat: number | null;
@@ -73,19 +78,22 @@ export interface CalibTable {
 }
 export type TableResult = { ok: false; error: string } | { ok: true; message: string; table: CalibTable };
 
+const tierOf = (deps: TableDeps) => (deps.seat === 'bg' ? 'bgceo' as const : 'buceo' as const);
 const scopeOf = (deps: TableDeps, axis: CalibAxis, scopeKey = deps.scopeKey): CalibScope =>
-  ({ cycleId: deps.cycle.id, axis, tier: 'buceo', scopeKey });
+  ({ cycleId: deps.cycle.id, axis, tier: tierOf(deps), scopeKey });
 
 function gate(deps: TableDeps, axis: CalibAxis): string | null {
   if (!deps.access.module(axis === 'pm' ? 'pm' : 'calibration')) return SWITCHED_OFF;
   if (!deps.seatHeld) return NO_SEAT;
-  return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', { name: deps.cycle.name, unitOut: null });
+  const cycle = { name: deps.cycle.name, unitOut: null };
+  if (deps.seat === 'bg') return deps.access.leaderRefusal('bg.view', cycle) ?? deps.access.leaderRefusal('bg.move', cycle);
+  return deps.access.leaderRefusal(deps.seat === 'cg' ? 'cg.move' : 'bu.move', cycle);
 }
 
 async function isLocked(tx: Tx, deps: TableDeps, axis: CalibAxis): Promise<boolean> {
   const s = y.onehrYeCalibSession;
   const rows = await tx.select({ lockedAt: s.lockedAt }).from(s).where(and(eq(s.tenantId, deps.tenantId),
-    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, 'buceo'), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt)));
+    eq(s.cycleId, deps.cycle.id), eq(s.axis, axis), eq(s.tier, tierOf(deps)), inArray(s.scopeKey, [deps.scopeKey]), isNotNull(s.lockedAt)));
   return rows.length > 0;
 }
 
@@ -100,7 +108,7 @@ export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   const live = liveSnapshots(await loadLiveRows(deps.calcTx, deps.tenantId, scope.cycleId, ids, deps.live), chairOn(deps.live.env));
   const facts = await deps.facts(deps.calcTx, tx, deps.tenantId, scope.cycleId, ids, live, deps.live);
   const remarks = await scopeRemarks(tx, scope, ids);
-  const own = new Map(remarks.filter((r) => r.tier === 'buceo').map((r) => [r.subjectId, r]));
+  const own = new Map(remarks.filter((r) => r.tier === tierOf(deps)).map((r) => [r.subjectId, r]));
   const below = new Map(remarks.filter((r) => r.tier === 'hod').map((r) => [r.subjectId, r]));
 
   const rows: TableRow[] = [];
@@ -108,13 +116,14 @@ export async function loadCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
     const person = live.get(String(p.id));
     if (!person) continue;
     const f = facts.of(p.id);
-    const band = shownBand(person, axis, 'buceo', scope.scopeKey, f);
+    const band = shownBand(person, axis, tierOf(deps), scope.scopeKey, f);
     const set = own.get(p.id);
     const isSelf = p.id === deps.access.viewerId;
     const setByGroupPeople = Boolean(set?.setByGroupPeople);
     // A potential that came up before both halves are in is no band this seat was handed.
     const cameIn = axis === 'pot' && !f.potReviewFinal ? null : band.cameIn;
-    const reason = isSelf ? OWN_BAND : closedReason ?? (axis === 'pm' && band.cameIn === null ? NOT_FINAL : null);
+    const reason = isSelf ? (deps.seat === 'bg' ? OWN_BAND_BG : OWN_BAND)
+      : closedReason ?? await deps.closedByBg(axis, p) ?? (axis === 'pm' && band.cameIn === null ? NOT_FINAL : null);
     rows.push({
       subjectId: p.id, name: p.name, company: p.company, cameIn, cameInNote: band.cameInNote, shown: band.shown,
       isDefault: band.isDefault, newlyConfirmed: facts.newlyConfirmed.ids.has(p.id), hodNote: below.get(p.id)?.remark ?? '',
@@ -129,7 +138,7 @@ export async function moveCalibBand(tx: Tx, deps: TableDeps, axis: CalibAxis, su
   const no = (error: string): TableResult => ({ ok: false, error });
   const off = gate(deps, axis);
   if (off) return no(off);
-  if (subjectId === deps.access.viewerId) return no(OWN_BAND);
+  if (subjectId === deps.access.viewerId) return no(deps.seat === 'bg' ? OWN_BAND_BG : OWN_BAND);
   const person = deps.people.find((p) => p.id === subjectId);
   if (!person) return no(NOT_IN_SCOPE);
   if (!TABLE_BANDS[axis].some(([b]) => b === band)) return no(chooseBand(axis));
@@ -157,7 +166,13 @@ export async function resetCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis):
   if (blocked) return no(blocked);
   const table = await loadCalibTable(tx, deps, axis);
   // Group People's rows stay unless a super admin resets.
-  const ids = table.rows.filter((r) => !r.isSelf && (deps.access.isSuper || !r.setByGroupPeople)).map((r) => r.subjectId);
+  // So do people closed above this seat (a unit already locked on the Talent Box).
+  const ids: number[] = [];
+  for (const r of table.rows) {
+    if (r.isSelf || (!deps.access.isSuper && r.setByGroupPeople)) continue;
+    const person = deps.people.find((p) => p.id === r.subjectId);
+    if (person && !await deps.closedByBg(axis, person)) ids.push(r.subjectId);
+  }
   await resetScope(tx, scopeOf(deps, axis), ids);
   return { ok: true, message: RESET_DONE, table: await loadCalibTable(tx, deps, axis) };
 }
@@ -166,6 +181,7 @@ export async function lockCalibTable(tx: Tx, deps: TableDeps, axis: CalibAxis): 
   const no = (error: string): TableResult => ({ ok: false, error });
   const off = gate(deps, axis);
   if (off) return no(off);
+  if (deps.seat === 'bg') return no(BG_NO_LOCK);
   if (deps.lockedOnTalentBox) return no(LOCK_ON_TALENT_BOX);
   if (await isLocked(tx, deps, axis)) return no(ALREADY_LOCKED);
   const blocked = waitingWords(await deps.waitingOn(axis)) ?? await deps.windowClosed(axis) ?? deps.joinReadOnly

@@ -1,5 +1,5 @@
 'use client';
-// The BU CEO's and calibrator's calibration table: the PAT chip, the curve, the roster, Reset all and Lock. Data,
+// The BU CEO's, calibrator's and BG CEO's calibration table: the PAT chip, the curve, the roster, Reset all and Lock. Data,
 // actions and the app's confirm box come in as props.
 import { useState } from 'react';
 import type { Band } from '../../../packs/performance/onehr/core-bands';
@@ -10,7 +10,7 @@ import type { CalibAxis } from '../../../packs/performance/onehr/yearend-release
 export interface CalibConfirm { title: string; message: string; ok: string; danger: boolean }
 export interface CalibTableProps {
   axis: CalibAxis;
-  seat: 'bu' | 'cg';
+  seat: 'bu' | 'cg' | 'bg';
   table: CalibTable;
   /** The names of those below still awaited. */
   waiting: readonly string[];
@@ -82,14 +82,14 @@ export function YearendCalibTable(props: CalibTableProps) {
   const lock = async (): Promise<void> => {
     const box = lockedOnTalentBox
       ? { title: 'Save this table?', message: 'Save this table, then go on to the Talent Box.', ok: 'Save', danger: false }
-      : { title: 'Lock this calibration?', message: `Lock this business unit's ${name} calibration?`, ok: 'Lock', danger: true };
+      : { title: 'Lock this calibration?', message: `Lock this ${seat === 'bg' ? 'business group' : "business unit"}'s ${name} calibration?`, ok: 'Lock', danger: true };
     if (lockedOnTalentBox) { if (await confirm(box)) props.onNext(); return; }
     await act(box, props.onLock);
   };
   return (
     <section>
-      <h2>{seat === 'cg' ? 'CG' : 'BU'}</h2>
-      <p>{patChip(table.pat)}</p>
+      <h2>{seat === 'cg' ? 'CG' : seat === 'bg' ? 'BG' : 'BU'}</h2>
+      <p>{table.heading ?? patChip(table.pat)}</p>
       {words ? <p role="status">{words}</p> : null}
       {table.closedReason ? <p role="status">{table.closedReason}</p> : null}
       <h3>Calibration curve: your team vs the expected spread</h3>
@@ -115,7 +115,9 @@ export function YearendCalibTable(props: CalibTableProps) {
           {waiting.length ? <p><strong>Waiting on the tier below to lock first:</strong> {waiting.join(', ')}.</p> : null}
           <button type="button" className="danger" disabled={busy || Boolean(table.closedReason)}
             onClick={() => void act({ title: 'Reset all', ok: 'Reset all', danger: true,
-              message: "Reset every adjustment in this scope back to the manager-approved ratings? This can't be undone." }, props.onReset)}>
+              message: seat === 'bg'
+                ? "Reset every adjustment across the whole business group, including units not shown here? This can't be undone."
+                : "Reset every adjustment in this scope back to the manager-approved ratings? This can't be undone." }, props.onReset)}>
             Reset all
           </button>
           <button type="button" className="primary" disabled={busy || Boolean(table.closedReason)} onClick={() => void lock()}>
