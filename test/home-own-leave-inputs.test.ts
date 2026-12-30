@@ -7,8 +7,8 @@
  * borrower that spends Annual's pool, approved and pending; a shared leave group; hidden, archived and
  * gender-restricted types with history; an anniversary-cycle type; approved, pending, rejected, half-day and part-unpaid
  * requests; a working-days request across a company holiday; entitlement tables with rules that match and rules that do
- * not (whose resolver the bundle answers, the rules' organisation matches in one statement) and a second tenant with
- * none; a terminated employment and an employee with nothing. */
+ * not (whose resolver the bundle answers, the rules' organisation matches in one statement), an employee HR took out of one of
+ * them, and a second tenant with none; a terminated employment and an employee with nothing. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -152,6 +152,13 @@ beforeAll(async()=>{
  const empty=await hire(b,'Empty bundle employee',addDays(TODAY,-3));
  subjects.push({name:'empty',employmentId:empty.employmentId,ctx:await employeeCtx(b,empty.personId),base:b,home:true});
 
+ // HR took this employee out of the company table on 1 June last year (board 1472380d).
+ const moved=await hire(b,'Moved bundle employee',`${YEAR-3}-05-02`);
+ await ledger(b,moved.employmentId,types.annual,'accrual','14.00',`${YEAR}-01-01`);
+ const [companyRule]=await owner.db.select({id:schema.entitlementEligibilityRule.id}).from(schema.entitlementEligibilityRule).where(eq(schema.entitlementEligibilityRule.name,'Fictional company rule'));
+ await owner.db.insert(schema.entitlementEligibilityExclusion).values({tenantId:b.tenantId,ruleId:companyRule.id,employmentId:moved.employmentId,validFrom:`${YEAR-1}-06-01`});
+ subjects.push({name:'moved',employmentId:moved.employmentId,ctx:await employeeCtx(b,moved.personId),base:b,home:true});
+
  // A tenant without any entitlement table: every breakdown resolver is the empty one, answered from the bundle.
  b2=await seedBase();
  await owner.db.update(schema.leaveType).set({role:'annual',essPlacement:'primary',durations:['full_day','half_day_am','half_day_pm']} as never).where(eq(schema.leaveType.id,b2.annualLeaveTypeId));
@@ -206,7 +213,7 @@ describe('every leave calculator answers identically from the bundled own leave 
   const carried=await withTenant(rich.ctx,tx=>readOwnLeaveInputsTx(tx,rich.employmentId,TODAY),{readOnlySnapshot:true});
   await withTenant(rich.ctx,async tx=>expect(carried.answers(tx,rich.employmentId)).toBe(false),{readOnlySnapshot:true});
  });
- for(const name of ['rich','rehired','terminated','empty','noTemplates']){
+ for(const name of ['rich','rehired','terminated','empty','moved','noTemplates']){
   it(`${name}: balances, breakdowns, Apply figures, cards, eligibility and next approved leave`,async()=>{
    const subject=subjects.find(s=>s.name===name)!,id=subject.employmentId,ctx=subject.ctx;
    await inSnapshot(subject,async(tx,inputs)=>{
@@ -242,7 +249,15 @@ describe('every leave calculator answers identically from the bundled own leave 
   console.info('[home-entitlement-resolver] '+JSON.stringify(winners));
   // Non-vacuity: the tenant with tables resolves Annual Leave through the matching rule; a terminated employment and the
   // tenant without tables resolve to nothing.
-  expect(winners).toMatchObject({rich:'Fictional company rule',rehired:'Fictional company rule',empty:'Fictional company rule',terminated:null,noTemplates:null});
+  expect(winners).toMatchObject({rich:'Fictional company rule',rehired:'Fictional company rule',empty:'Fictional company rule',terminated:null,moved:null,noTemplates:null});
+  // Before the day HR took them out, the moved employee had the same table as the others.
+  const moved=subjects.find(s=>s.name==='moved')!,before=`${YEAR-1}-05-31`;
+  await inSnapshot(moved,async(tx,inputs)=>{
+   const ask={employmentIds:[moved.employmentId],leaveTypeIds:[types.annual],asOf:before};
+   const live=(await buildTemplateEntitlementResolver(tx,ask)).winnerFor(moved.employmentId,types.annual);
+   expect(live?.ruleName).toBe('Fictional company rule');
+   same((await buildTemplateEntitlementResolver(tx,ask,inputs)).winnerFor(moved.employmentId,types.annual),live,'moved, the day before');
+  });
  },120_000);
  it('the rich fixture really carries what it claims',async()=>{
   const rich=subjects.find(s=>s.name==='rich')!;

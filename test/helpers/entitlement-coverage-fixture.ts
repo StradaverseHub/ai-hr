@@ -84,6 +84,8 @@ export type SelectionSpec = {
   criteria: OrgCriteria;
   /** Chosen by name: these employees, within `criteria`. */
   named?: readonly string[];
+  /** 1472380d: the employees HR took out of it, from a day on (its first day when none is given). */
+  takenOut?: readonly { employmentIds: readonly string[]; from?: string }[];
   validFrom?: string;
   validTo?: string;
   createdAt?: string;
@@ -142,6 +144,8 @@ export async function leaveTypeWith(
       });
       const members = (r.named ?? []).map((employmentId) => ({ tenantId: b.tenantId, ruleId: id, employmentId }));
       for (let i = 0; i < members.length; i += 1000) await owner.db.insert(schema.entitlementEligibilityMember).values(members.slice(i, i + 1000));
+      const out = (r.takenOut ?? []).flatMap((x) => x.employmentIds.map((employmentId) => ({ tenantId: b.tenantId, ruleId: id, employmentId, validFrom: x.from ?? r.validFrom ?? '2026-01-01' })));
+      for (let i = 0; i < out.length; i += 1000) await owner.db.insert(schema.entitlementEligibilityExclusion).values(out.slice(i, i + 1000));
     }
   }
   const fallback = tables.find((t) => t.isDefault);

@@ -119,8 +119,15 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   // are read.
   if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
   // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report. 1472380d — the list of every
-  // leave type's tables reads that report, for the tables that share employees.
-  const data: EntitlementTablesData = screenType ? await loadEntitlementTablesData(s, { selection: false }) : await loadEntitlementTablesData(s);
+  // leave type's tables reads that report (one statement), for the tables that share employees; if it cannot be read, the list
+  // stands without the label.
+  const plain = () => loadEntitlementTablesData(s, { selection: false });
+  const data: EntitlementTablesData = screenType
+    ? await plain()
+    : await loadEntitlementTablesData(s).catch((e: unknown) => {
+        console.error('entitlement tables: employees in more than one table', e);
+        return plain();
+      });
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');

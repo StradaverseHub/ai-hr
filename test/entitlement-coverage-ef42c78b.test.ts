@@ -9,6 +9,7 @@
  *  C. why: the missing details named are the ones the employee has not got, and only those a selection filters by;
  *  D. the list: every filter alone and together, the search, the pages, an unusable cursor;
  *  E. one company's administrator learns nothing of another company or group, and anybody else is refused.
+ * 1472380d: with employees HR took out of a group, out of a list of names, and out of a table from a later day on, too.
  * test/entitlement-coverage-scale-ef42c78b.test.ts holds the statements and the time at 5,000. Every name is invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -139,6 +140,26 @@ beforeAll(async () => {
     { name: 'Recent', rules: [{ name: 'Hired since 2024', criteria: { hiredFrom: '2024-01-01' } }] },
     { name: 'All of it', rules: [{ name: 'Executives in finance at head office', criteria: { gradeIds: [executive], departmentIds: finance, orgBranch: ['Head Office'] } }] },
   ]);
+  // 1472380d: every seventh employee follows another table, and three more groups leave on, before and after the day asked about.
+  const groups = [2, 3, 4].map((left) => fixture.employmentIds.filter((_, i) => i % 7 === left));
+  types.takenOut = await leaveTypeWith(b, 'Taken Out Leave', [
+    {
+      name: 'All staff',
+      rules: [
+        {
+          name: 'Everyone',
+          criteria: { companyIds: [...fixture.companyIds] },
+          takenOut: [{ employmentIds: everySeventh }, { employmentIds: groups[0], from: asOf }, { employmentIds: groups[1], from: '2026-12-02' }],
+        },
+      ],
+    },
+    { name: 'By grade', bands: [{ fromYears: 0, toYears: null, days: 10 }], rules: [{ name: 'Executives', criteria: { gradeIds: [executive] }, takenOut: [{ employmentIds: groups[2] }] }] },
+    { name: 'Chosen', rules: [{ name: 'By name', criteria: { companyIds: [...fixture.companyIds] }, named: [...everySeventh, ...groups[2]], takenOut: [{ employmentIds: groups[2] }] }] },
+  ]);
+  types.takenOutBesideDefault = await leaveTypeWith(b, 'Taken Out Beside Default Leave', [
+    { name: 'By grade', rules: [{ name: 'Executives', criteria: { gradeIds: [executive] }, takenOut: [{ employmentIds: everySeventh }] }] },
+    { name: 'Everyone else', isDefault: true, rules: [{ name: 'Finance', criteria: { departmentIds: finance }, takenOut: [{ employmentIds: groups[0] }] }] },
+  ]);
   everyone = [
     ...(await owner.db.execute<Person>(sql`select e.id, p.full_name as name, e.employee_code as code, e.company_id, e.hired_on::text as hired_on
       from employment e join person p on p.id = e.person_id
@@ -158,7 +179,7 @@ describe('ef42c78b: the coverage answer is the resolver’s, for every employee'
   });
 
   const cases = [
-    'criteria', 'named', 'ties', 'fallback', 'fallbackWithRule', 'stoppedDefault', 'sole', 'soleBesideStopped', 'scheduled', 'none', 'versions', 'axes',
+    'criteria', 'named', 'ties', 'fallback', 'fallbackWithRule', 'stoppedDefault', 'sole', 'soleBesideStopped', 'scheduled', 'none', 'versions', 'axes', 'takenOut', 'takenOutBesideDefault',
   ] as const;
   const seenVia = new Set<string>();
   const seenWinReasons = new Set<string>();
@@ -307,6 +328,19 @@ describe('ef42c78b: why', () => {
     }
     expect(kinds.missing_details).toBeGreaterThan(0);
     expect(kinds.no_matching_criteria).toBeGreaterThan(0);
+  });
+
+  it('1472380d: an employee HR took out of the only table that matches has no table, and is told why', async () => {
+    const type = await leaveTypeWith(b, 'Taken Out Of One Leave', [
+      { name: 'By grade', rules: [{ name: 'Executives', criteria: { gradeIds: [details.executive] }, takenOut: [{ employmentIds: fixture.employmentIds.filter((_, i) => i % 7 === 0) }] }] },
+      { name: 'Other' },
+    ]);
+    const rows = (await allRows(ctxOf('group'), type.id)).filter((r) => r.reason?.kind === 'taken_out');
+    expect(rows.length).toBeGreaterThan(50);
+    for (const r of rows) {
+      expect(r).toMatchObject({ status: 'uncovered', table: null });
+      expect(recorded.grade(numberOf(r.employeeCode)!), 'they match it').toBe('Fictional Executive');
+    }
   });
 
   it('a default table reached with details missing needs review; with everything recorded it is covered', async () => {
