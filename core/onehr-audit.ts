@@ -2,9 +2,11 @@ import { sql, type SQL } from 'drizzle-orm';
 import { domainEvent } from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 
-/** OneHR's events in the Audit Trail (live OneHR's /admin/audit-log): the super administrator's, on the page, in the
- *  export and in the query. The database's own rule is onehr_audit_event_read (18700). */
-export const onehrAuditScope = (): SQL => sql`(${domainEvent.aggregateType} <> 'onehr' or (select app.onehr_super_panel_all()))`;
+/** The events OneHR writes, in the Audit Trail (live OneHR's /admin/audit-log): the super administrator's, on the page,
+ *  in the export and in the query. Which events those are has one home, app.onehr_written_event (18701); the database's
+ *  own rule is onehr_audit_event_read. */
+export const onehrAuditScope = (): SQL =>
+  sql`(not app.onehr_written_event(${domainEvent.aggregateType}, ${domainEvent.eventType}) or (select app.onehr_super_panel_all()))`;
 
 /** Events about, or made by, a person whose name or employee ID holds these words, as live OneHR's search box. */
 export function onehrAuditPerson(words: string): SQL {

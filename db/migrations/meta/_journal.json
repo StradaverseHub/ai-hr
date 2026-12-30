@@ -10088,6 +10088,13 @@
       "when": 1795495018700,
       "tag": "18700_onehr_audit_event_read",
       "breakpoints": true
+    },
+    {
+      "idx": 21301,
+      "version": "7",
+      "when": 1795495018701,
+      "tag": "18701_onehr_written_event_read",
+      "breakpoints": true
     }
   ]
 }

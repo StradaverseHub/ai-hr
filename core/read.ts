@@ -7548,7 +7548,7 @@ export function auditAggregateTypes(ctx: SessionContext): Promise<{ aggregateTyp
   // every type absent event by event: the same types in the same order, under the same row security.
   return withTenant(ctx, async (tx) => Array.from(await tx.execute<{ aggregateType: string }>(sql`
     select types.t as "aggregateType" from app.audit_filter_types() with ordinality types(t, n)
-    where types.t <> 'onehr' or (select app.onehr_super_panel_all()) order by types.n`)));
+    where types.t not in ('onehr', 'assessment-reminder') or (select app.onehr_super_panel_all()) order by types.n`)));
 }
 
 /** The record types of an Audit Trail area as the user readers take them: null for every area, otherwise the types
