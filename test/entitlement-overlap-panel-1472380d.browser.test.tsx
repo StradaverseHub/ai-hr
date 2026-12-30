@@ -126,12 +126,14 @@ const press = (el: Element) => act(async () => { (el as HTMLElement).click(); })
 const radios = () => [...block('tables').querySelectorAll('input')];
 
 type Places = Map<string, readonly number[]>;
-/** Every block, and every control outside the cards of the tables and the rows of the list: left, top, width, height. */
+/** Every block, and every control outside the cards of the tables and the rows of the list: left, top, width, height. The list ends
+ *  higher when the line under it needs more height, so of these two only what has to stand still is measured. */
 function places(): Places {
   const out: Places = new Map();
+  const free: Record<string, (r: DOMRect) => number[]> = { list: (r) => [r.left, r.top, r.width], message: (r) => [r.left, r.width] };
   const add = (name: string, el: Element) => {
     const r = el.getBoundingClientRect();
-    out.set(name, [r.left, r.top, r.width, r.height]);
+    out.set(name, free[name]?.(r) ?? [r.left, r.top, r.width, r.height]);
   };
   dialog().querySelectorAll('[data-block]').forEach((b) => add(b.getAttribute('data-block')!, b));
   add('the panel', dialog());
@@ -149,6 +151,17 @@ function places(): Places {
 const moved = (before: Places) => {
   const after = places();
   return [...before].flatMap(([name, was]) => (after.get(name)?.every((n, i) => Math.abs(n - was[i]) <= 0.5) ? [] : [`${name}: ${was.join(' ')} -> ${after.get(name)?.join(' ') ?? 'gone'}`]));
+};
+/** The line under the list and the words beside the buttons are read whole, without a scroll, and a list is left above them. */
+const cutOff = () => {
+  const body = dialog().querySelector<HTMLElement>('[data-drawer-body]')!;
+  const words = byId('entitlement-overlap-off').parentElement!;
+  return [
+    ...(block('message').getBoundingClientRect().bottom > body.getBoundingClientRect().bottom + 0.5 ? ['the line under the list ends below the panel'] : []),
+    ...(body.scrollHeight > body.clientHeight ? [`the panel scrolls: ${body.scrollHeight} in ${body.clientHeight}`] : []),
+    ...(words.scrollHeight > words.clientHeight ? [`the words beside the buttons: ${words.scrollHeight} in ${words.clientHeight}`] : []),
+    ...(block('list').clientHeight < 60 ? [`the list has ${block('list').clientHeight} left`] : []),
+  ];
 };
 /** Nothing is wider than the panel, and the panel is not wider than the screen. */
 const tooWide = () => {
@@ -169,7 +182,7 @@ describe('the panel holds still', () => {
     const steps: Record<string, string[]> = { 'the first answer': moved(opening) };
     const start = places();
     expect([...start.keys()]).toEqual(expect.arrayContaining(['tables', 'message', 'list-heading', 'list', 'the question', 'Select all', 'the search']));
-    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide().map((e) => `too wide: ${e}`)]; };
+    const step = (name: string) => { steps[name] = [...moved(start), ...tooWide().map((e) => `too wide: ${e}`), ...cutOff()]; };
     step('the panel drawn');
     expect(radios()).toHaveLength(3);
 
@@ -198,7 +211,7 @@ describe('the panel holds still', () => {
       answer.value.overview!.move!.refusal = { code: 'out_of_scope', tables: TABLES.map((x) => x.name) };
       return answer;
     });
-    expect(byId('entitlement-overlap-off').textContent).toContain(LONG.name);
+    expect(byId('entitlement-overlap-message').textContent).toContain(LONG.name);
     step('tables of other companies');
     await press(radios()[1]);
     await come((ask) => {
@@ -245,18 +258,18 @@ describe('the panel holds still', () => {
     expect(brokenWords(list.querySelector('thead')!)).toEqual([]);
   }, 60_000);
 
-  it('the measurement itself says so when a place follows its words', async () => {
+  it('the measurement itself says so when a warning stands above the list and pushes it down', async () => {
     const style = document.createElement('style');
     style.dataset.testStyle = '';
-    style.textContent = '[data-block="message"] { height: auto !important; }';
+    style.textContent = '[data-block="message"] { order: -1; }';
     document.head.append(style);
-    const words = (await mount(1280, 'en', 'atelier')).admin.entitlementSelection.overlap;
+    const words = (await mount(390, 'en', 'atelier')).admin.entitlementSelection.overlap;
     await come();
     const before = places();
     await press(radios()[0]);
     await come(() => ({ ok: false, error: `${words.readFailed} ${words.readFailed} ${words.readFailed} ${words.readFailed} ${words.readFailed}` }));
-    expect(moved(before).join('\n')).toMatch(/^message: /m);
     expect(moved(before).join('\n')).toMatch(/^list: /m);
+    expect(moved(before).join('\n')).toMatch(/^Select all: /m);
   });
 
   it.each([[1280, 'en'], [1280, 'ta'], [390, 'en'], [390, 'ta']] as const)('%i wide, %s: two tables are read without a scroll of their own, and the list takes the height left', async (width, locale) => {
@@ -273,7 +286,37 @@ describe('the panel holds still', () => {
     if (width === 1280) {
       expect(list.scrollHeight, 'five employees fit').toBeLessThanOrEqual(list.clientHeight);
       expect(byId('entitlement-overlap-below').textContent).toBe('');
-    } else expect(list.clientHeight).toBeGreaterThan(180);
+    } else expect(list.clientHeight).toBeGreaterThan(160);
+
+    // The longest reasons: read whole, taken from the lower edge of the list, and nothing above moves.
+    const words = RAW[locale].admin.entitlementSelection;
+    const start = places();
+    const high = list.clientHeight;
+    const reasons: Record<string, string[]> = {};
+    const look = (name: string, says: string) => {
+      expect(byId('entitlement-overlap-message').textContent, name).toContain(says);
+      reasons[name] = [...moved(start), ...tooWide(), ...cutOff()];
+    };
+    await press(radios()[0]);
+    await press(byId('entitlement-overlap-all'));
+    await come((ask) => {
+      const answer = overlapServer({ tables: [JG1, ALL_STAFF], names: NAMES.slice(0, 5) })(ask);
+      answer.value.overview!.move!.refusal = { code: 'table_emptied', tables: [LONG.name] };
+      return answer;
+    });
+    look('nobody would be left', LONG.name);
+    if (width === 390) expect(list.clientHeight, 'the list gives the height').toBeLessThan(high);
+    await press(radios()[1]);
+    await come(overlapServer({ tables: [JG1, ALL_STAFF], names: NAMES.slice(0, 5) }));
+    await press(byId('entitlement-overlap-follow'));
+    await press(byId('entitlement-overlap-confirm'));
+    await come(() => ({ ok: false, error: '', busy: { work: 'recalculating', done: 1046, total: 12345 } }));
+    await come(overlapServer({ tables: [JG1, ALL_STAFF], names: NAMES.slice(0, 5) }));
+    look('busy', words.panel.refused.notYet);
+    fireEvent.change(block('list-heading').querySelector('input:not([type="checkbox"])')!, { target: { value: 'Fictional' } });
+    await come(() => ({ ok: false, error: words.overlap.readFailed }));
+    look('not read', words.panel.tryAgain);
+    expect(reasons).toEqual(Object.fromEntries(Object.keys(reasons).map((name) => [name, []])));
   });
 });
 

@@ -148,7 +148,7 @@ describe('1472380d: a move for a day still to come', () => {
     const [other] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Second Company' }).returning({ id: schema.company.id });
     await owner.db
       .update(schema.entitlementEligibilityRule)
-      .set({ criteria: { companyIds: [b.companyId, other.id] } })
+      .set({ criteria: { ...criteria['Seniors from May'], companyIds: [b.companyId, other.id] } })
       .where(eq(schema.entitlementEligibilityRule.templateLineageId, type.tables['Seniors from May']));
     const [scoped] = await owner.db.insert(schema.appUser).values({ tenantId: b.tenantId, workosUserId: `user_${randomUUID()}` }).returning({ id: schema.appUser.id });
     await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: scoped.id, role: 'hr_admin', companyId: b.companyId });

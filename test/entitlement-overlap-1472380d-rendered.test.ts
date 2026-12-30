@@ -138,7 +138,9 @@ it('labels the tables that share employees, moves them in one confirmed step, an
       [...root.querySelectorAll('[data-block], h2, h3, [data-testid="entitlement-overlap-all"], [data-block="list-heading"] > input, [data-testid="entitlement-overlap-follow"]')].map((e) => {
         const r = e.getBoundingClientRect();
         // A heading's box is as wide as the longest line under it; its words stand where they stood.
-        return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName, at: [r.left, r.top, /^H\d$/.test(e.tagName) ? 0 : r.width, r.height] };
+        const name = e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.tagName;
+        // The line under the list grows with what it says, and takes that from the lower edge of the list.
+        return { name, at: name === 'message' ? [r.left, r.width] : [r.left, r.top, /^H\d$/.test(e.tagName) ? 0 : r.width, ...(name === 'list' ? [] : [r.height])] };
       }),
     );
   const still = async (what: string, act: () => Promise<unknown>) => {
@@ -240,6 +242,26 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   await confirmMove();
   await shot('10-confirm-390-en');
   await save();
+
+  // ── A reason that takes several lines, in Tamil on the phone: a list of names would be left with nobody. Read whole, and still. ──
+  const byName = await leaveTypeWith(b, 'Named Leave', [
+    { name: STAFF, rules: [{ name: STAFF, criteria: { companyIds: [staffed.id] } }] },
+    { name: 'Standard Annual Leave, Chosen by Name', rules: [{ name: 'Chosen', criteria: { companyIds: [staffed.id] }, named: employments.slice(5, 8) }] },
+  ]);
+  await speak('ta');
+  await load(`${origin}/admin/leave-config/entitlement-tables?leaveType=${byName.id}`);
+  await openPanel();
+  await still('390 ta, a table', () => dialog.getByRole('radio', { name: new RegExp(`^${STAFF}`) }).click());
+  await still('390 ta, a table that would be left with nobody', () => page.getByTestId('entitlement-overlap-all').click());
+  expect(await page.getByTestId('entitlement-overlap-message').innerText()).toContain('Standard Annual Leave, Chosen by Name');
+  expect(await follow.isDisabled()).toBe(true);
+  checks['390 ta, the reason is read whole'] = await dialog.evaluate((root) => {
+    const body = root.querySelector('[data-drawer-body]')!;
+    const line = root.querySelector('[data-block="message"]')!;
+    return [...(line.scrollHeight > line.clientHeight ? ['it scrolls'] : []), ...(line.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom ? ['it ends below the panel'] : [])];
+  });
+  await shot('12-reason-390-ta');
+  await speak('en');
   await page.setViewportSize({ width: 1280, height: 900 });
   await load(typeUrl);
   await counted({ [JG1]: '28', [STAFF]: '257' });
