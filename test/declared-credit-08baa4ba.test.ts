@@ -52,7 +52,8 @@ import {
   type ToilPolicyInput,
 } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, setModule, type Base } from './harness';
+import { seedAttendanceSubmissionBase } from './helpers/attendance-submission-fixture';
 import { observeStatements } from './helpers/statement-observer';
 import { breakAttendance, restoreAttendance } from './helpers/unreadable-attendance';
 
@@ -145,7 +146,7 @@ afterAll(closeAll);
 beforeEach(async () => {
   daysFrom.now = 'hr';
   await resetDb();
-  b = await seedBase();
+  b = await seedAttendanceSubmissionBase();
   await setModule(b.tenantId, 'toil', 'active');
   ctx = await entitledCtx(b);
   session.get.mockReset();
@@ -157,17 +158,19 @@ afterEach(restoreAttendance);
 describe('the days are HR’s, whatever attendance holds', () => {
   it('no records, one clock time, a failed read and a full day: the same days typed, the same credit', async () => {
     const e = await hire();
-    await breakAttendance([UNREADABLE]);
-    const shown = await readReplacementCreditDatesAction([UNREADABLE, NO_RECORDS, NO_CLOCK_OUT, WORKED], e.employmentId);
-    // In the order asked. A failed read is told apart from no attendance.
+    const shown = await readReplacementCreditDatesAction([NO_RECORDS, NO_CLOCK_OUT, WORKED], e.employmentId);
+    // In the order asked.
     expect(shown).toEqual([
-      { workedDate: UNREADABLE, read: false },
       { workedDate: NO_RECORDS, read: true, clockIn: null, clockOut: null, overtime: 'none', overtimeClaimed: false },
       { workedDate: NO_CLOCK_OUT, read: true, clockIn: '08:00:00', clockOut: null, overtime: 'none', overtimeClaimed: false },
       { workedDate: WORKED, read: true, clockIn: '08:00:00', clockOut: '17:00:00', overtime: 'recorded', overtimeClaimed: false },
     ]);
 
-    const answer = await save(e.employmentId, RESTS.map((date): Entry => [date, '1.5']));
+    const answer = await save(e.employmentId, [WORKED, NO_CLOCK_OUT, NO_RECORDS].map((date): Entry => [date, '1.5']));
+    // The dates are one question, so one that cannot be read leaves them all unread; that is told apart from no attendance.
+    await breakAttendance([UNREADABLE]);
+    expect(await readReplacementCreditDatesAction([UNREADABLE, OFF_DAY], e.employmentId)).toEqual([{ workedDate: UNREADABLE, read: false }, { workedDate: OFF_DAY, read: false }]);
+    const unread = await save(e.employmentId, [[UNREADABLE, '1.5']]);
     const found = await credits(e.employmentId);
     expect(found.map((c) => [c.workedDate, Number(c.daysCredited), c.workedDayKind, c.dayType, c.source, c.note])).toEqual(
       RESTS.map((date) => [date, 1.5, 'rest_day', null, 'hr_manual_grant', 'Fictional stock take']),
@@ -190,9 +193,9 @@ describe('the days are HR’s, whatever attendance holds', () => {
       expect(event, date).toMatchObject({ actorType: 'user', actorId: b.adminUserId, payload: { source: 'hr_manual_grant', hrGrant, conversionRule: { days: 'declared' } } });
       expect((event.payload as { hrGrant: unknown }).hrGrant, date).toEqual(hrGrant);
     }
-    expect(answer).toEqual({
-      navigate: `/admin/leave-config/leave-credit?${new URLSearchParams({ granted: '6', otDate: WORKED, otMinutes: String(overtime), unchecked: UNREADABLE })}`,
-    });
+    const list = (query: Record<string, string>) => ({ navigate: `/admin/leave-config/leave-credit?${new URLSearchParams(query)}` });
+    expect(answer).toEqual(list({ granted: '4.5', otDate: WORKED, otMinutes: String(overtime) }));
+    expect(unread).toEqual(list({ granted: '1.5', unchecked: UNREADABLE }));
   });
 
   it('half a day, one, one and a half and 31 are taken as they are', async () => {
@@ -337,9 +340,10 @@ describe('⚠️ a day is never paid twice', () => {
     const recorded = await errorOf(save(e.employmentId, [[NO_RECORDS, '1'], [WORKED, '1']]));
     expect(recorded).toMatch(new RegExp(`^${WORKED} has overtime recorded, and payroll for that month has already been started`));
     await breakAttendance([UNREADABLE]);
-    const unknown = await errorOf(save(e.employmentId, [[NO_RECORDS, '1'], [UNREADABLE, '1']], [['attendanceChecked', 'true'], ['overtimeSuppressedMinutes', '0']]));
+    const unknown = await errorOf(save(e.employmentId, [[UNREADABLE, '1']], [['attendanceChecked', 'true'], ['overtimeSuppressedMinutes', '0']]));
     expect(unknown).toMatch(new RegExp(`^The overtime for ${UNREADABLE} is not known.*payroll for that month has already been started`));
     expect(await written(e.employmentId)).toEqual([0, 0, 0]);
+    await restoreAttendance();
     expect(await save(e.employmentId, [[NO_RECORDS, '1']])).toHaveProperty('navigate');
   });
 
@@ -391,12 +395,12 @@ describe('nobody is told these minutes were worked', () => {
     await save(e.employmentId, [[WORKED, '1.5']]);
     daysFrom.now = 'times';
     await save(e.employmentId, [[OFF_DAY, '', 'off_day']], [['claimStart', '09:00'], ['claimEnd', '13:00'], ['shownDays', '0.5']]);
-    const [entered, timed] = [WORKED, OFF_DAY].map((date) => ({ date }));
     const found = await credits(e.employmentId);
     const idOf = (date: string) => found.find((c) => c.workedDate === date)!.id;
 
-    expect(await readReplacementCreditDetailsAction(idOf(entered.date))).toMatchObject({ countedMinutes: null, daysCredited: 1.5, rule: { kind: 'entered', declared: true }, source: 'hr_manual_grant', attendanceChecked: true });
-    expect(await readReplacementCreditDetailsAction(idOf(timed.date))).toMatchObject({ countedMinutes: 240, daysCredited: 0.5, rule: { kind: 'steps' } });
+    const details = (date: string) => readReplacementCreditDetailsAction({ accrualId: idOf(date) });
+    expect(await details(WORKED)).toMatchObject({ ok: true, value: { countedMinutes: null, daysCredited: 1.5, rule: { kind: 'entered', declared: true }, source: 'hr_manual_grant', attendanceChecked: true } });
+    expect(await details(OFF_DAY)).toMatchObject({ ok: true, value: { countedMinutes: 240, daysCredited: 0.5, rule: { kind: 'steps' } } });
 
     const rows = (await replacementLeaveLedger(ctx, e.employmentId)).rows;
     expect(rows.find((r) => r.workedDate === WORKED)).toMatchObject({ daysCredited: 1.5, enteredByHr: true });

@@ -67,14 +67,14 @@ const actions: LeaveCreditGrantActions = {
   records: unused,
 };
 
-/** The page column as the shell gives it: its own scroller, and beside the menu from 1024 px on. */
+/** The page column as the shell gives it: its own scroller, and beside the 248 px menu from 1024 px on. */
 async function mount(width: Width, { locale = 'en', dark = false }: { locale?: Locale; dark?: boolean } = {}) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.documentElement.classList.toggle('dark', dark);
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale]}>
-      <div data-app-content style={{ height: 900, width: width >= 1024 ? width - 280 : width - 32, margin: '0 16px', display: 'flex', flexDirection: 'column' }}>
+      <div data-app-content style={{ height: 900, width: width >= 1024 ? width - 248 : width, display: 'flex', flexDirection: 'column' }}>
         <main className="relative min-w-0 flex-1 overflow-y-auto pb-1" data-testid="main">
           <LeaveCreditGrantForm
             employees={[{ id: 'e1', name: 'Fictional Worker', code: 'FX-0001', company: 'Fictional Trading Sdn Bhd' }]}

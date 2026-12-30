@@ -92,7 +92,9 @@ describe('the days are only what HR types', () => {
     expect(times(0)).toEqual(['21:55', en.page.nextDay.replace('{time}', '06:05')]);
     expect(times(1)).toEqual(['08:00', '-']);
     expect(times(2)).toEqual(['-', '-']);
+    // The date and the days are the only fields.
     expect(at('leave-credit-row').querySelectorAll('input:not([type="hidden"])')).toHaveLength(2);
+    await enterReason('Fictional stock take');
     await ready();
   });
 
@@ -136,7 +138,7 @@ describe('the days are only what HR types', () => {
       creditedDays: [' 1.50 ', '.5'],
       reason: ['Fictional stock take'],
     });
-    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin/leave-config/leave-credit?granted=1'));
   });
 });
 
@@ -314,7 +316,7 @@ describe('the rest of the page', () => {
     await enter(0, REST_DATE, '1.5');
     await press(at('leave-credit-view-records'));
     const panel = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(panel).getAllByTestId('attendance-records-line')).toHaveLength(2));
+    await waitFor(() => expect(within(panel).getAllByTestId('attendance-records-line')).toHaveLength(1));
     expect(panel).not.toHaveTextContent(en.page.records.entered);
     expect(panel).not.toHaveTextContent(en.page.records.barEntered);
   });
