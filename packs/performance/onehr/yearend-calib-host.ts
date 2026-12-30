@@ -15,7 +15,7 @@ import { storedTextRefusal } from './source-screen';
 import { hodHasRole } from './core-seats';
 import { hodPopulation, hodReviewSkip, seatWorldFrom } from './yearend-calibration-hod-model';
 import {
-  buceoSeats, buGroupOf, calibJoin, calibPool, groupPeople, pmPopulation, type UnitEnv,
+  buceoSeats, buGroupOf, calibJoin, groupPeople, pmPopulation, populationOf, unitWhere, type UnitEnv,
 } from './yearend-calibration-unit-model';
 import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
@@ -47,7 +47,7 @@ const TABLES = [
   'onehr_ye_cycle_exclusion', 'onehr_ye_cycle_participant', 'onehr_ye_offline_result',
   'onehr_ye_app_setting', 'onehr_ye_buceo_seat', 'onehr_ye_calib_unit_join', 'onehr_ye_kpi_target',
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
-  'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out',
+  'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_session',
   'onehr_ye_result_release', 'onehr_ye_talent_release',
 ] as const;
 
@@ -139,7 +139,9 @@ function unitEnv(h: Host): UnitEnv {
       users: h.users, cycles: h.w.onehr_ye_cycle, buceo_seats: h.w.onehr_ye_buceo_seat,
       calib_unit_joins: h.w.onehr_ye_calib_unit_join, calib_bu_groups: h.w.onehr_ye_calib_bu_group,
       calib_bu_group_units: h.w.onehr_ye_calib_bu_group_unit, calib_bu_group_people: h.w.onehr_ye_calib_bu_group_person,
-      calib_bu_group_left: h.w.onehr_ye_calib_bu_group_left, calib_bu_group_out: h.w.onehr_ye_calib_bu_group_out,
+      calib_bu_group_left: h.w.onehr_ye_calib_bu_group_left, calib_bu_group_out: h.w.onehr_ye_calib_bu_group_out, calib_bu_panels: h.w.onehr_ye_calib_bu_panel,
+      pm_calibration_sessions: h.w.onehr_ye_calib_session.filter((s) => s.axis === 'pm'),
+      calibration_sessions: h.w.onehr_ye_calib_session.filter((s) => s.axis === 'pot'),
     },
     calibu: h.env.ONEHR_CALIBU === '1', cache: new Map(),
   } as unknown as UnitEnv;
@@ -190,8 +192,8 @@ export function withTableDeps<T>(
       const units = join ? join.members : [chosen.company];
       scopeKey = join ? join.lead : chosen.company;
       memberKeys = units;
-      const inPool = calibPool(env, chosen.bg, units as never) as unknown as (u: Row) => boolean;
-      pool = inPopulation(h.users.filter(inPool));
+      // The unit's calibration-group people, its BU CEO and a BGCFO calibrator are decided elsewhere, so they are not here.
+      pool = populationOf(unitWhere(env, chosen.bg, units), inPopulation as never) as unknown as Row[];
     }
     const people = pool.sort(byName).map(asPerson);
     const deps = {
