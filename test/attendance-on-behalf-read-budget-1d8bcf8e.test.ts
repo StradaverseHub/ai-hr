@@ -30,7 +30,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 /** Budgets only go down; raising one needs an ADR note (ADR 0181). `review` also reads the one request under review. */
 const BUDGET={list:{transactions:2,statements:7},open:{transactions:2,statements:7},review:{transactions:3,statements:21}};
 /** What the statements of one opening read, in pages: the measure of the work, the same on any runner. */
-const DB_PAGES=130_000;
+const DB_PAGES=65_000;
 /** Their time, summed over the statements (EXPLAIN ANALYZE), each at the best of three: a slow moment on the runner drops out. */
 const DB_MS=1000;
 const INDEX='attendance_workflow_request_waiting_idx';

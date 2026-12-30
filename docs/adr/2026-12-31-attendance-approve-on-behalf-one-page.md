@@ -37,8 +37,11 @@ waiting, or for how long, without opening each person in turn.
    reads what, and the test of the time fails if it changes. Only this page sets it. Other attendance lists can, each with a measurement
    of its own.
 
-   **Against the targets of ADR 0181.** The measured times are in the pull request. The test holds the number of statements, the pages
-   read, and 1 s as the best of three measurements.
+   **Against the targets of ADR 0181.** With 2,000 requests waiting among 22,000, on a shared release runner, the statements of one opening
+   take about 0.08 s for the group administrator, 0.16 s for an administrator given 71 companies one by one, and 0.06 s for one company;
+   with a request under review up to 0.19 s. That is inside the 1 s of a page and the 300 ms of a search or filter. On the same runner the
+   list alone took 0.58 s without the rule and 0.12 s with it for the administrator of 71 companies. The test holds the number of
+   statements, the pages read, and 1 s as the best of three measurements.
 
 5. **The address is the view.** Filters, page, the opened approver and the reviewed request are in the address
    (`lib/attendance-on-behalf-query.ts`). A decision posts the address back, the server rebuilds it through the same parser,
