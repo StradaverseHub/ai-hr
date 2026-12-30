@@ -291,7 +291,7 @@ export async function saveOnehrKpiCheckInTx(tx:Tx,ctx:SessionContext,reviewId:st
  uuid.parse(kpiId);z.enum(checkInAnswers).parse(answer);note.parse(text);
   const r=await loadReview(tx,reviewId,true);await writable(tx,r,'pm_results',expected,'self');
   if(!r.cycle.policy.modules.pm||r.cycle.policy.kind!=='quarterly')throw Error('KPI status check-ins belong to quarterly cycles.');
-  if(!(await loadAccess(tx,ctx)).module('pm')||(await bgLeaderCyclesTx(tx,ctx,await workspaceSessionsTx(tx))).has(r.cycle.id))throw Error('You have no KPI check-in in this cycle.');
+  if(!(await loadAccess(tx,ctx)).module('pm')||(await bgLeaderCyclesTx(tx,ctx,await workspaceSessionsTx(tx))).has(r.cycle.native.id))throw Error('You have no KPI check-in in this cycle.');
   const k=r.kpis.find(k=>k.id===kpiId);if(!k||k.setting!=='approved')throw Error('Agree the KPI before checking in.');
   const checkIn={answer,note:text,at:new Date().toISOString(),userId:ctx.userId!};
   await touchReview(tx,reviewId,{kpis:r.kpis.map(k=>k.id===kpiId?{...k,checkIn}:k)});
