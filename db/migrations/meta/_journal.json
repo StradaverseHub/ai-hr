@@ -10529,6 +10529,13 @@
       "when": 1795495019500,
       "tag": "19500_onehr_gradeh_past",
       "breakpoints": true
+    },
+    {
+      "idx": 22801,
+      "version": "7",
+      "when": 1795495119500,
+      "tag": "19850_onehr_admin_role_scope",
+      "breakpoints": true
     }
   ]
 }
