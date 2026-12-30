@@ -10,16 +10,16 @@ import { writeIdp27Feedback } from '@/packs/performance/onehr/idp27-feedback-ser
 export type Idp27FeedbackReply = { revision: number; error?: string };
 
 const key = z.object({
-  employmentId: z.uuid(), q: z.number().int().min(1).max(4), revision: z.number().int().min(0), submit: z.boolean(),
+  employmentId: z.uuid(), q: z.number().int().min(1).max(4), revision: z.number().int().min(0),
 });
 
 export async function writeIdp27FeedbackAction(
-  employmentId: string, q: number, revision: number, text: string, submit: boolean,
+  employmentId: string, q: number, revision: number, text: string,
 ): Promise<Idp27FeedbackReply> {
   const session = await getSession();
   try {
-    const k = key.parse({ employmentId, q, revision, submit });
-    const done = await writeIdp27Feedback(session, k.employmentId, k.q, k.revision, text, k.submit);
+    const k = key.parse({ employmentId, q, revision });
+    const done = await writeIdp27Feedback(session, k.employmentId, k.q, k.revision, text);
     revalidatePath('/performance/team/checkin27');
     return { revision: done.revision };
   } catch (e) { return { revision, error: e instanceof CheckinRefused ? e.message : publicErrorMessage(e) }; }

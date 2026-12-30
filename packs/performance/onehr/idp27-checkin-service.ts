@@ -87,9 +87,15 @@ export async function readMyIdp27Checkin(session: SessionContext) {
     const all = await checkins(tx, plan);
     const quarters = await windows(tx, plan);
     const ids = all.filter((c) => c.status === 'submitted').map((c) => c.id);
-    const notes = new Map((ids.length ? await tx.select().from(onehrIdp27Feedback)
-      .where(and(eq(onehrIdp27Feedback.status, 'submitted'), inArray(onehrIdp27Feedback.checkinId, ids))) : [])
-      .map((n) => [n.checkinId, { body: n.body, on: dayFull(todayInKualaLumpur(n.submittedAt!)) }]));
+    const notes = ids.length ? (await tx.select().from(onehrIdp27Feedback)
+      .where(inArray(onehrIdp27Feedback.checkinId, ids))).filter((n) => n.body) : [];
+    // The writer's current name; "Your line manager" when it can't be read.
+    const names = new Map(notes.length ? [...await tx.execute<{ id: string; name: string }>(
+      sql`select id, full_name as name from app.actor_display_names(array[${sql.join(
+        notes.map((n) => sql`${n.authorUserId}`), sql`, `)}]::uuid[])`)].map((r) => [r.id, r.name]) : []);
+    const feedback = new Map(notes.map((n) => [n.checkinId, {
+      body: n.body, on: dayFull(todayInKualaLumpur(n.updatedAt)), from: names.get(n.authorUserId) || 'Your line manager',
+    }]));
     const open = quarters.find((w) => w.state === 'open');
     let now = null;
     if (open) {
@@ -108,7 +114,7 @@ export async function readMyIdp27Checkin(session: SessionContext) {
       setOn: dayFull(todayInKualaLumpur(plan.savedAt!)), windows: quarters, now,
       // Submitted quarters read from their own copy of the items, never from the plan as it is today.
       cards: all.filter((c) => c.status === 'submitted').map((c) => ({
-        q: c.quarter, submittedOn: dayFull(todayInKualaLumpur(c.submittedAt!)), feedback: notes.get(c.id) ?? null,
+        q: c.quarter, submittedOn: dayFull(todayInKualaLumpur(c.submittedAt!)), feedback: feedback.get(c.id) ?? null,
         items: (c.planSnapshot as CheckinItem[]).map((it) => ({ item: it, answer: c.answers.get(it.id) })),
       })),
     };

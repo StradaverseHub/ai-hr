@@ -48,16 +48,16 @@ export default async function TeamCheckin27Page({ searchParams }: { searchParams
                     </li>
                   ))}
                 </ul>
-                {c.feedback ? (
+                {c.inTime && !view.shut ? (
+                  <Idp27FeedbackForm key={`${picked.employmentId}-${c.q}`} employmentId={picked.employmentId} q={c.q}
+                    until={c.until} saved={{ body: c.feedback?.body ?? '', revision: c.revision }} />
+                ) : c.feedback ? (
                   <div className="flex flex-col gap-1 border-t border-border pt-2">
-                    <span className="text-muted-foreground">Feedback · {c.feedback.on}</span>
+                    <span className="text-muted-foreground">Your feedback · {c.feedback.on}</span>
                     <p className="whitespace-pre-wrap break-words">{c.feedback.body}</p>
                   </div>
-                ) : !c.inTime ? (
+                ) : !c.inTime && (
                   <p className="text-muted-foreground">No feedback added (it closed {c.until}).</p>
-                ) : !view.shut && (
-                  <Idp27FeedbackForm key={`${picked.employmentId}-${c.q}`} employmentId={picked.employmentId} q={c.q}
-                    until={c.until} draft={c.draft} />
                 )}
               </div>
             </Card>
