@@ -69,6 +69,13 @@
  * later ones included, and posts only a shortfall: an earlier month chosen later adds nothing and removes
  * nothing. Without a month (`plan.month` absent) the plan, the calls and the stored rows are what they were.
  *
+ * ── NOBODY STOPS A RUN FOR EVERYBODY ELSE (fed8129b) ──────────────────────────────────────────────────
+ * An employee whose record has a correction HR must review first is LEFT OUT of the run, and the run says so. It used to be refused
+ * whole, for everyone. The engines' own guard is untouched and still refuses anything that includes them: this file, the background
+ * job and the automatic scheduler take them out before the engine is asked, from the guard's own predicate. What a run did for each
+ * employee is one of four statuses (lib/leave-generation-status.ts), decided once in `completeLeaveGeneration` for the preview, the
+ * result, the record and the log. No calculation changed: whoever has the leave already is skipped by the engine, as before.
+ *
  * ── WHAT IS DELIBERATELY NOT IN THIS RELEASE ──────────────────────────────────────────────────────────
  * RECALCULATE PREVIOUS YEAR. The approved plan calls it "the most sensitive thing in this request" and
  * puts it in release two, behind an explicit per-employee delta preview, its own separate confirmation,
@@ -88,7 +95,7 @@
  * what the plan's build notes ask for in as many words.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -105,6 +112,7 @@ import {
   accrueEarnedLeave,
   asOfForLeaveYear,
   informationLeaveReviewEmploymentIdsTx,
+  LeaveInformationCorrectionReviewError,
   isEarnedAccrualType,
   leaveEarningColumns,
   pairsWithLedgerRowsAfter,
@@ -112,6 +120,7 @@ import {
   isAccrualUnconfigured,
   isEarnedMethod,
   openLeaveYear,
+  type OpenLeaveYearResult,
   type EarnedAccrualResult,
   type EarnedAccrualWorking,
   type LeaveYearGrantFigures,
@@ -122,18 +131,20 @@ import {
 export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
 import { actorDisplayNameSql } from './actor-display-names';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
-import { isAdmin, isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
+import { isAdmin } from '../lib/authz-model';
 import { creditRunCovers, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
 import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmyTime } from '../lib/date-display';
 import { csvSafeCell } from '../lib/csv';
 import { assertGenerationMonth, generationMonthKey, untilMonthAsOf } from '../lib/leave-generation-month';
-import { generationLinePasses, notGrantedCode, notIncludedReason } from '../lib/leave-generation-results';
+import { NOT_INCLUDED_REASONS, generationLinePasses, generationLineVerdict, notIncludedReason, notIncludedVerdict, type NotIncludedReason } from '../lib/leave-generation-results';
 import {
   GENERATION_NOT_GRANTED_REASONS,
   countGenerationPairs,
+  countPeople,
   employeesProcessed,
   generationFailureReason,
+  generationPersonStatus,
   generationRunStatus,
   notGrantedReason,
   readGenerationTotals,
@@ -142,9 +153,15 @@ import {
   type GenerationFailureReason,
   type GenerationNotGrantedReason,
   type GenerationPairResult,
+  type GenerationPeople,
+  type GenerationPersonStatus,
   type GenerationRunStatus,
 } from '../lib/leave-generation-status';
+import type { GenerationWhy } from '../lib/leave-generation-people';
 import { generationFailureReasonOf, generationRunReference, logGenerationFailure } from './leave-generation-failure';
+import { explainStoredLines, pairsHoldingDays, whyInLog } from './leave-generation-log';
+import { leftOut, peopleColumns, shownCounts, storedPeople, type PeopleRow } from './leave-generation-people';
+import { administersCompanyWhere, administersEveryCompany, callerAdministeredCompaniesSql } from './approvals';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
@@ -204,6 +221,8 @@ export type LeaveGenerationLine = {
   summary?: LeaveGenerationLineSummary;
   /** 790f6fbc — the joining date of an employee who joined after the chosen month, on a line that month left without days. */
   joinedAfterMonth?: string;
+  /** fed8129b — the part of the run that adds this line's days failed, and why. Absent otherwise. */
+  failure?: GenerationFailureReason;
 };
 
 /**
@@ -243,12 +262,13 @@ export type LeaveGenerationEmployee = {
   /** ae9af453 — the position they hold today, whatever year is generated. */
   position: string | null;
   status: 'granted' | 'already_granted' | 'not_granted' | 'not_included';
+  /** fed8129b — the one status the screens, the record and the log count this employee under (`generationPersonStatus`). */
+  person: GenerationPersonStatus;
   days: number;
   notIncluded: {
-    reason: 'joined_after_year' | 'left_before_year' | 'not_started_yet' | 'joined_and_left_in_year' | 'no_leave_type' | 'not_reached'
-      // The PREVIEW only: an information-only correction dated after 1 January needs a historical review first
-      // (`assertInformationLeavePeriodTx`). A real run over a selection that includes them is refused whole.
-      | 'information_correction_review';
+    /** 'information_correction_review': an information-only correction dated after 1 January needs a historical review first
+     *  (`assertInformationLeavePeriodTx`), so the run leaves them out, before the engine is asked. */
+    reason: NotIncludedReason;
     hiredOn: string;
     terminatedOn: string | null;
   } | null;
@@ -335,6 +355,8 @@ export type LeaveGenerationResult = {
   employees: LeaveGenerationEmployee[];
   /** Chosen employees the run never reached. `employees.length` = passed + failed + this. */
   employeesNotIncluded: number;
+  /** fed8129b — the same employees by their one status (`person`). */
+  people: GenerationPeople;
   /** 790f6fbc — the month this run applied. Absent when none was sent, or no leave type in the run uses Monthly Accrual. */
   untilMonth?: number;
   /** Set only by `runLeaveGeneration` — the processing-log row this run wrote. */
@@ -391,15 +413,65 @@ export type LeaveGenerationPlan = {
   /** `employmentId|leaveTypeId` keys whose following year has already started (see below). */
   nextYearStarted: string[];
   /**
-   * PREVIEW ONLY — selected employments with an information-only correction dated after 1 January, which the
-   * engine's own guard (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview leaves
-   * them out of the dry run and names them ('information_correction_review') instead of failing the whole
-   * selection. A real run never sets this: the engine still refuses a selection that includes them.
+   * fed8129b — selected employments with an information-only correction dated after 1 January, which the engine's own guard
+   * (`assertInformationLeavePeriodTx`) refuses to process for this year. The preview and the run leave them out before the engine is
+   * asked and name them ('information_correction_review'). Set by whoever asked the engine: `generate`, or the background job from
+   * what each of its batches left out.
    */
   needsReview?: string[];
   /** 790f6fbc — the month this run applies, when one was sent and a leave type in the run uses Monthly Accrual. */
   month?: LeaveGenerationMonth;
 };
+
+function generationYear(p: Pick<LeaveGenerationRequest, 'year'>): number {
+  const year = Number(p.year);
+  if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+    // The same window openLeaveYearAction has always enforced, said once here so both the preview and the
+    // run refuse it identically rather than the preview quietly returning an empty, encouraging result.
+    throw new Error('Choose an entitlement year between 2020 and 2100.');
+  }
+  return year;
+}
+
+/** The companies an administrator of some companies is HR for; null for an administrator of every company, whom nothing narrows. */
+async function ownCompaniesTx(tx: Tx, ctx: SessionContext): Promise<string[] | null> {
+  if (administersEveryCompany(ctx)) return null;
+  const own = callerAdministeredCompaniesSql(ctx);
+  if (!own) return [];
+  const [row] = await tx.execute<{ ids: string[] }>(sql`select to_json(${own}) as ids`);
+  return row?.ids ?? [];
+}
+
+/** The employments a run is for, in the order of their ids: matched, or picked and employed, on either of its two dates. fed8129b: an
+ *  administrator of some companies generates for those companies only, whoever else row security shows them. */
+async function selectedEmployments(ctx: SessionContext, p: Pick<LeaveGenerationPlan, 'targetMode' | 'criteria' | 'givenIds' | 'asOf' | 'asOfLate'>): Promise<string[]> {
+  return withTenant(ctx, async (tx) => {
+    const withinCompanies = (await ownCompaniesTx(tx, ctx)) ?? undefined;
+    const at = (on: string) =>
+      p.targetMode === 'individual'
+        ? // Even a typed list goes through the SHARED resolver, with an empty criteria object, so the
+          // individual path inherits the identical active-on-`asOf` rule (hired by then, not already gone)
+          // instead of a second hand-written one. `employmentIds` is a RESTRICTION on that predicate.
+          resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: on, employmentIds: p.givenIds, withinCompanies })
+        : resolveOrgCriteriaTargets(tx, { criteria: p.criteria, asOf: on, withinCompanies });
+    const early = await at(p.asOf);
+    return p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])];
+  });
+}
+
+/** fed8129b — everybody a run would be asked for, with nothing worked out: who is selected, and who was picked and is not. The
+ *  same people, by the same two dates, as the plan below and the results of the run. In the order of their ids. */
+export async function leaveGenerationSelection(ctx: SessionContext, p: LeaveGenerationRequest, today: string = todayInKualaLumpur()): Promise<string[]> {
+  const targetMode = p.targetMode === 'individual' ? 'individual' : 'criteria';
+  const givenIds = targetMode === 'individual' ? dedupe(p.employmentIds) : [];
+  if (targetMode === 'individual' && givenIds.length === 0) return [];
+  const year = generationYear(p);
+  const targets = await selectedEmployments(ctx, { targetMode, criteria: p.criteria ?? {}, givenIds, asOf: `${year}-01-01`, asOfLate: asOfForLeaveYear(year, today) });
+  const known = new Set(targets);
+  const others = givenIds.filter((id) => !known.has(id));
+  const picked = others.length ? await withTenant(ctx, (tx) => readChosenEmployments(tx, ctx, others)) : [];
+  return [...targets, ...picked.map((e) => e.employmentId)].sort();
+}
 
 /** `today` is the run's own date: now, or the date an automatic run stands for (core/leave-entitlement-scheduler.ts). */
 export async function planLeaveGeneration(
@@ -407,12 +479,7 @@ export async function planLeaveGeneration(
   p: LeaveGenerationRequest,
   today: string = todayInKualaLumpur(),
 ): Promise<{ plan: LeaveGenerationPlan; empty?: undefined } | { empty: LeaveGenerationResult; plan?: undefined }> {
-  const year = Number(p.year);
-  if (!Number.isInteger(year) || year < 2020 || year > 2100) {
-    // The same window openLeaveYearAction has always enforced, said once here so both the preview and the
-    // run refuse it identically rather than the preview quietly returning an empty, encouraging result.
-    throw new Error('Choose an entitlement year between 2020 and 2100.');
-  }
+  const year = generationYear(p);
   // r301: `today` is read ONCE and shared by the month check, the selection's late edge and the earned accrual below, so no two
   // of them can straddle a midnight.
   assertGenerationMonth({ year, untilMonth: p.untilMonth }, today);
@@ -451,19 +518,7 @@ export async function planLeaveGeneration(
   // about one gap rather than hiding it: someone who joined AND left inside the year, both before the late
   // edge, is in neither pass. Their entitlement was granted at hire and is theirs already.
   const asOfLate = asOfForLeaveYear(year, today);
-  const targets = await withTenant(ctx, async (tx) => {
-    const at = (on: string) =>
-      targetMode === 'individual'
-        ? // Even a typed list goes through the SHARED resolver, with an empty criteria object, so the
-          // individual path inherits the identical active-on-`asOf` rule (hired by then, not already gone)
-          // instead of a second hand-written one. `employmentIds` is a RESTRICTION on that predicate.
-          resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: on, employmentIds: givenIds })
-        : resolveOrgCriteriaTargets(tx, { criteria, asOf: on });
-    const early = await at(asOf);
-    if (asOfLate === asOf) return early;
-    const late = await at(asOfLate);
-    return [...new Set([...early, ...late])];
-  });
+  const targets = await selectedEmployments(ctx, { targetMode, criteria, givenIds, asOf, asOfLate });
 
   // ⚠️⚠️ AN EMPTY TARGET SET MUST NOT MEAN "EVERYONE" — AND THE GUARD MUST SIT *BEFORE* THE ENGINE CALL.
   //
@@ -480,9 +535,10 @@ export async function planLeaveGeneration(
   //
   // So: return before the engine is ever asked. Nothing to compute, nothing to write, and — stated as a
   // decision rather than left as an oversight — NO processing-log row either. A run that reached nobody
-  // changed nothing, so there is nothing for a log to explain; and the screen never offers Process in
-  // that state anyway (`canProcess` gates on `employeesReached`), so this path is a mis-aimed form rather
-  // than an operation somebody performed.
+  // changed nothing, so there is nothing for a log to explain; and the screen never offers Generate in
+  // that state anyway, so this path is a mis-aimed form rather than an operation somebody performed.
+  // (fed8129b: a selection whose employees ALL need review is another matter. It matched people, so it is recorded; the
+  // engine is not asked then either, for the reason above.)
   //
   // NOTE THE ASYMMETRY, WHICH IS DELIBERATE: an empty `leaveTypeIds` is the OPPOSITE — it legitimately
   // means "every type this sweep grants", because that is exactly what the plain Generate button this
@@ -490,8 +546,8 @@ export async function planLeaveGeneration(
   if (targets.length === 0) {
     // 9e2b2778 — nothing reaches the engine, but the people who were PICKED are still named, each with the
     // selection's reason for leaving them out. One bounded read of the picked ids; By criteria has none.
-    const chosen = givenIds.length ? await withTenant(ctx, (tx) => readChosenEmployments(tx, givenIds)) : [];
-    const employees = chosen.map((e) => notIncludedEmployee(e, { year, asOfLate, selected: false, engineVisitedAnyType: false }));
+    const chosen = givenIds.length ? await withTenant(ctx, (tx) => readChosenEmployments(tx, ctx, givenIds)) : [];
+    const employees = chosen.map((e) => notIncludedEmployee(e, notIncludedReason(e, { year, asOfLate, selected: false, engineVisitedAnyType: false })));
     return { empty: {
       year,
       employeesSelected: 0,
@@ -506,6 +562,7 @@ export async function planLeaveGeneration(
       accrual: null,
       employees,
       employeesNotIncluded: employees.length,
+      people: countPeople(employees.map((e) => e.person)),
     } };
   }
 
@@ -632,6 +689,25 @@ export function applyGenerationAccrual(
   return accrued;
 }
 
+/**
+ * ④/⑤ THE ENGINE, ASKED IN ONE PLACE. `dryRun` is the only difference between the preview and the run.
+ * ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so it is never sent one: with nobody left to
+ * ask for, the caller stops before this. fed8129b.
+ */
+async function askEngine(
+  ctx: SessionContext,
+  plan: LeaveGenerationPlan,
+  employmentIds: string[],
+  dryRun: boolean,
+  { generationRunId, prePass }: { generationRunId?: string; prePass?: boolean } = {},
+): Promise<OpenLeaveYearResult> {
+  if (employmentIds.length === 0) throw new Error('Leave generation was asked for nobody.');
+  return openLeaveYear(ctx, { year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds, generationRunId, dryRun, prePass });
+}
+
+/** Times the employees under review are read again when a correction is saved between reading them and asking the engine. */
+const REVIEW_READS = 5;
+
 async function generate(
   ctx: SessionContext,
   p: LeaveGenerationRequest,
@@ -640,30 +716,31 @@ async function generate(
   const planned = await planLeaveGeneration(ctx, p);
   if (planned.empty) return planned.empty;
   let plan = planned.plan;
-  const { year, leaveTypeIds, targets } = plan;
+  const { targets } = plan;
   // a90db304 — the run's id is known before its first row, so every ledger row can carry it; the record takes it at the end.
   const startedAt = new Date();
   const runId = randomUUID();
   const generationRunId = dryRun ? undefined : runId;
 
-  // ⚠️ THE PREVIEW ONLY. An employee with an information-only correction dated after 1 January makes the
-  // engine's guard refuse the WHOLE selection, and the preview used to fail with it — step ② then said "we
-  // could not work out who this covers" for every employee. The preview now asks the guard's own predicate
-  // which of the selected employees it would refuse (one statement), leaves those out of the dry run and names
-  // them. The guard is untouched and the real run is unchanged: it still refuses a selection that includes them.
-  const needsReview = dryRun
-    ? await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets))
-    : [];
-  const review = new Set(needsReview);
-  const engineTargets = review.size ? targets.filter((id) => !review.has(id)) : targets;
-  if (review.size) plan = { ...plan, needsReview };
-
-  // ── ④/⑤ THE ENGINE. One call. `dryRun` is the ONLY difference between preview and commit. ───────────
-  // ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so when every selected
-  // employee needs review the engine is not called at all.
-  const res = engineTargets.length
-    ? await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, generationRunId, dryRun })
-    : { rows: [] as LeaveYearGrantRow[], granted: 0, skipped: 0, forfeits: 0 };
+  // fed8129b — whoever needs a review first is left out of the engine's call, in the preview and in the run alike, and named
+  // afterwards. The guard is still the engine's, under its own locks: a correction saved since they were read makes it refuse, and
+  // they are read again. When every selected employee needs review the engine is not called at all.
+  let res: Pick<OpenLeaveYearResult, 'rows' | 'granted' | 'skipped' | 'forfeits'> | null = null;
+  for (let attempt = 1; res === null; attempt += 1) {
+    const needsReview = await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets));
+    const review = new Set(needsReview);
+    const engineTargets = review.size ? targets.filter((id) => !review.has(id)) : targets;
+    plan = review.size ? { ...planned.plan, needsReview } : planned.plan;
+    if (engineTargets.length === 0) {
+      res = { rows: [], granted: 0, skipped: 0, forfeits: 0 };
+      break;
+    }
+    try {
+      res = await askEngine(ctx, plan, engineTargets, dryRun, { generationRunId });
+    } catch (e) {
+      if (!(e instanceof LeaveInformationCorrectionReviewError) || attempt >= REVIEW_READS) throw e;
+    }
+  }
   const engineRows = res.rows;
   const counts = { granted: res.granted, skipped: res.skipped, forfeits: res.forfeits };
 
@@ -699,35 +776,43 @@ export type LeaveGenerationAccrualOutcome = { accrual: LeaveGenerationAccrual | 
 /**
  * a90db304 — ONE RUN, PAIR BY PAIR, as its record counts it. A pair handed to an accrual call that failed is a failure: its days
  * were not added, whatever the year opening said of it. Every other pair reads as the screen reads its line
- * (`generationLinePasses`), with the days the engines gave.
+ * (`generationLineVerdict`), with the days the engines gave.
  */
-function generationPairResults(
+function generationPairResults(lines: readonly LeaveGenerationLine[], accruedBy: ReadonlyMap<string, number>): GenerationPairResult[] {
+  return lines.map((l): GenerationPairResult => {
+    const pair = { employmentId: l.employmentId, leaveTypeId: l.leaveTypeId };
+    const verdict = generationLineVerdict(l);
+    if (l.failure) return { ...pair, result: 'failed' };
+    if (verdict === 'up_to_date') return { ...pair, result: verdict };
+    if (verdict !== 'added') return { ...pair, result: 'not_granted', reason: verdict };
+    return { ...pair, result: 'added', days: l.outcome === 'granted' ? l.days : (accruedBy.get(`${l.employmentId}|${l.leaveTypeId}`) ?? 0) };
+  });
+}
+
+/** The pairs handed to an accrual call that failed, with the reason. Somebody who joined after the chosen month had nothing to lose. */
+function failedPairs(
   plan: LeaveGenerationPlan,
   engineRows: readonly LeaveYearGrantRow[],
   lines: readonly LeaveGenerationLine[],
-  accruedBy: ReadonlyMap<string, number>,
   failed: readonly FailedAccrualCall[],
-): { pairs: GenerationPairResult[]; failureOf: ReadonlyMap<string, GenerationFailureReason> } {
+): ReadonlyMap<string, GenerationFailureReason> {
   const failureOf = new Map<string, GenerationFailureReason>();
-  if (failed.length) {
-    // Somebody who joined after the chosen month had nothing to lose.
-    const nothingDue = new Set(lines.filter((l) => l.joinedAfterMonth !== undefined).map((l) => `${l.employmentId}|${l.leaveTypeId}`));
-    for (const row of leaveGenerationHandover(plan, engineRows).handedLines) {
-      const call = failed.find((c) => c.leaveTypeIds.includes(row.leaveTypeId));
-      if (call && !nothingDue.has(`${row.employmentId}|${row.leaveTypeId}`)) failureOf.set(`${row.employmentId}|${row.leaveTypeId}`, call.reason ?? 'engine_error');
-    }
+  if (!failed.length) return failureOf;
+  const nothingDue = new Set(lines.filter((l) => l.joinedAfterMonth !== undefined).map((l) => `${l.employmentId}|${l.leaveTypeId}`));
+  for (const row of leaveGenerationHandover(plan, engineRows).handedLines) {
+    const call = failed.find((c) => c.leaveTypeIds.includes(row.leaveTypeId));
+    if (call && !nothingDue.has(`${row.employmentId}|${row.leaveTypeId}`)) failureOf.set(`${row.employmentId}|${row.leaveTypeId}`, call.reason ?? 'engine_error');
   }
-  const pairs = lines.map((l): GenerationPairResult => {
-    const key = `${l.employmentId}|${l.leaveTypeId}`;
-    const pair = { employmentId: l.employmentId, leaveTypeId: l.leaveTypeId };
-    if (failureOf.has(key)) return { ...pair, result: 'failed' };
-    if (!generationLinePasses(l)) {
-      return { ...pair, result: 'not_granted', reason: notGrantedCode(l) };
-    }
-    const days = l.outcome === 'granted' ? l.days : l.earnedAccrual === 'topped_up' ? (accruedBy.get(key) ?? 0) : 0;
-    return days > 0 ? { ...pair, result: 'added', days } : { ...pair, result: 'up_to_date' };
-  });
-  return { pairs, failureOf };
+  return failureOf;
+}
+
+/** fed8129b — the leave types of a run the engine was not asked for, because every employee was left out of it: what the engine
+ *  itself would visit, asked with a dry run over a few of them. */
+async function leaveTypesInScope(ctx: SessionContext, plan: LeaveGenerationPlan): Promise<string[]> {
+  const some = (plan.needsReview ?? []).slice(0, 25);
+  if (some.length === 0) return [];
+  const { rows } = await askEngine(ctx, plan, some, true, { prePass: true });
+  return [...new Set(rows.map((r) => r.leaveTypeId))];
 }
 
 /** ③–⑤'s ending: name the lines, count passed and failed, and — on a real run — write the processing log. The
@@ -761,12 +846,13 @@ export async function completeLeaveGeneration(
   // 9e2b2778 — ONE read of every chosen employment (the selected targets plus any picked id the selection left
   // out): names and Employee IDs for the lines and the per-employee list, and the two dates a left-out
   // employee's reason needs. Bounded by the selection; no per-employee query.
-  const chosen = await withTenant(ctx, (tx) => readChosenEmployments(tx, [...new Set([...targets, ...givenIds])]));
+  const chosen = await withTenant(ctx, (tx) => readChosenEmployments(tx, ctx, [...new Set([...targets, ...givenIds])]));
   const chosenById = new Map(chosen.map((e) => [e.employmentId, e]));
   // a4c7243d stage 3 — the earned accrual's own figures (preview only) onto the line it reached.
   const pairBy = new Map(accrued.map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a]));
-  const named = await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById));
-  const lines = named.lines.map(({ heldForYear, ...l }): LeaveGenerationLine => {
+  const typeIds = engineRows.length || dryRun ? [...new Set(engineRows.map((r) => r.leaveTypeId))] : await leaveTypesInScope(ctx, plan);
+  const named = await withTenant(ctx, (tx) => nameLines(tx, year, typeIds, engineRows, earnedAccrualOf, chosenById));
+  const drafted = named.lines.map(({ heldForYear, ...l }): LeaveGenerationLine => {
     const pair = pairBy.get(`${l.employmentId}|${l.leaveTypeId}`);
     const earnedToDate = pair?.earnedToDate;
     const byMonth = month !== undefined && month.leaveTypeIds.includes(l.leaveTypeId);
@@ -787,6 +873,11 @@ export async function completeLeaveGeneration(
         : {}),
       ...(byMonth && !pair && l.outcome === 'earned_method' && hiredOn !== undefined && hiredOn > month.asOf ? { joinedAfterMonth: hiredOn } : {}),
     };
+  });
+  const failureOf = failedPairs(plan, engineRows, drafted, failed);
+  const lines = failureOf.size === 0 ? drafted : drafted.map((l) => {
+    const failure = failureOf.get(`${l.employmentId}|${l.leaveTypeId}`);
+    return failure ? { ...l, failure } : l;
   });
   if (accrual?.month && failed.length > 0) {
     const names = new Map(lines.map((l) => [l.leaveTypeId, l.leaveTypeName]));
@@ -829,14 +920,27 @@ export async function completeLeaveGeneration(
     accrual,
     employees,
     employeesNotIncluded,
+    people: countPeople(employees.map((e) => e.person)),
     ...(month ? { untilMonth: month.untilMonth } : {}),
   };
   if (dryRun) return result;
 
   // a90db304 — how the run ended. The three counts are of employees and never overlap; with nothing gone wrong they are the
   // `employeesPassed` and `employeesFailed` above, and the run is Completed.
-  const { pairs, failureOf } = generationPairResults(plan, engineRows, lines, accruedBy, failed);
-  const ended = countGenerationPairs(pairs);
+  const ended = countGenerationPairs(generationPairResults(lines, accruedBy));
+  // fed8129b — the employees left out before processing have a line for each leave type too, with the reason as its outcome.
+  const absent = typeIds.length === 0 ? [] : employees.flatMap((e) => (e.notIncluded ? [{ employmentId: e.employmentId, reason: e.notIncluded.reason }] : []));
+  const absentLines = absent.flatMap((e) => typeIds.map((leaveTypeId) => ({ ...e, leaveTypeId })));
+  const failedFor = new Set([...failureOf.keys()].map((key) => key.split('|')[0]));
+  const people = storedPeople(
+    employees.map((e) => ({
+      employmentId: e.employmentId,
+      companyId: chosenById.get(e.employmentId)!.companyId,
+      status: e.person,
+      ended: e.notIncluded ? null : e.person === 'ready' || e.person === 'granted' ? 'successful' : failedFor.has(e.employmentId) ? 'failed' : 'notGranted',
+      logged: !e.notIncluded || typeIds.length > 0,
+    })),
+  );
 
   // ── THE PROCESSING LOG, after the grant has committed. See the header for why that way round. ───────
   const runId = await withTenant(ctx, async (tx) => {
@@ -863,15 +967,15 @@ export async function completeLeaveGeneration(
         failureReason: failed[0]?.reason ?? (failed.length ? 'engine_error' : null),
         startedAt: record.startedAt,
         finishedAt: record.finishedAt ?? new Date(),
-        summary: ended.totals,
+        summary: { ...ended.totals, people },
       })
       .returning({ id: leaveGenerationRun.id });
     // In statements of at most 1,000 lines, in the same transaction: one statement for every line exceeded the
     // database's 65,535 bind parameters at about 7,300 lines (3,000 employees with three leave types), which
     // failed the log after the grants had committed.
-    for (let at = 0; at < engineRows.length; at += 1000) {
+    for (let at = 0; at < lines.length; at += 1000) {
       await tx.insert(leaveGenerationRunItem).values(
-        engineRows.slice(at, at + 1000).map((r) => ({
+        lines.slice(at, at + 1000).map((r) => ({
           tenantId: ctx.tenantId,
           runId: run.id,
           employmentId: r.employmentId,
@@ -883,7 +987,20 @@ export async function completeLeaveGeneration(
           belowStatutoryFloor: r.belowStatutoryFloor,
           earningMethod: named.earningMethodOf.get(r.leaveTypeId) ?? null,
           earnedDays: accruedBy.get(`${r.employmentId}|${r.leaveTypeId}`)?.toFixed(2) ?? null,
-          failureReason: failureOf.get(`${r.employmentId}|${r.leaveTypeId}`) ?? null,
+          failureReason: r.failure ?? null,
+        })),
+      );
+    }
+    for (let at = 0; at < absentLines.length; at += 1000) {
+      await tx.insert(leaveGenerationRunItem).values(
+        absentLines.slice(at, at + 1000).map((r) => ({
+          tenantId: ctx.tenantId,
+          runId: run.id,
+          employmentId: r.employmentId,
+          leaveTypeId: r.leaveTypeId,
+          outcome: r.reason,
+          earningMethod: named.earningMethodOf.get(r.leaveTypeId) ?? null,
+          failureReason: r.reason === 'information_correction_review' ? ('information_correction' as const) : null,
         })),
       );
     }
@@ -901,7 +1018,7 @@ export async function completeLeaveGeneration(
       // r301 — the earned half rides the same event as COUNTS and a failed flag: the accrual engine appends
       // its own `leave.earned-accrual.run` with the scope, and an error message is free text that has no
       // business in an immutable log.
-      payload: { year, ...(month ? { untilMonth: month.untilMonth } : {}), leaveTypeIds, targetMode, criteriaAxes: Object.keys(criteria), employeesSelected: targets.length, granted: counts.granted, skipped: counts.skipped, forfeits: counts.forfeits, employeesPassed, employeesFailed, earnedAccrual: accrual ? { posted: accrual.posted, upToDate: accrual.upToDate, days: accrual.days, skippedFutureYear: accrual.skippedFutureYear, failed: accrual.error !== null } : null },
+      payload: { year, ...(month ? { untilMonth: month.untilMonth } : {}), leaveTypeIds, targetMode, criteriaAxes: Object.keys(criteria), employeesSelected: targets.length, granted: counts.granted, skipped: counts.skipped, forfeits: counts.forfeits, employeesPassed, employeesFailed, ...(plan.needsReview?.length ? { leftOutForReview: plan.needsReview.length } : {}), earnedAccrual: accrual ? { posted: accrual.posted, upToDate: accrual.upToDate, days: accrual.days, skippedFutureYear: accrual.skippedFutureYear, failed: accrual.error !== null } : null },
     });
     await logTx?.(tx, run.id, result);
     return run.id;
@@ -996,22 +1113,25 @@ function lineSummary(
  *  leave type's earning method as it is now, for the log and the preview's table. */
 async function nameLines(
   tx: Tx,
+  year: number,
+  typeIds: readonly string[],
   rows: LeaveYearGrantRow[],
   earnedAccrualOf: (r: LeaveYearGrantRow) => LeaveGenerationLine['earnedAccrual'],
   chosenById: ReadonlyMap<string, ChosenEmployment>,
 ): Promise<{ lines: (LeaveGenerationLine & Pick<LeaveYearGrantRow, 'heldForYear'>)[]; earningMethodOf: ReadonlyMap<string, string | null> }> {
-  if (rows.length === 0) return { lines: [], earningMethodOf: new Map() };
-  const typeIds = [...new Set(rows.map((r) => r.leaveTypeId))];
+  if (typeIds.length === 0) return { lines: [], earningMethodOf: new Map() };
   // 9e2b2778 — the employee names come from the one chosen-employment read (`readChosenEmployments`), which
   // covers every engine row: the engine only visits the selected targets.
   const types = await tx
     .select({ id: leaveType.id, name: leaveType.name, accrualMethod: leaveType.accrualMethod, accrualUnconfigured: leaveType.accrualUnconfigured })
     .from(leaveType)
-    .where(inArray(leaveType.id, typeIds));
+    .where(inArray(leaveType.id, [...typeIds]));
+  const onlyMarked = await rowsOnlyMarked(tx, year, rows, new Set(types.filter(isAccrualUnconfigured).map((t) => t.id)), earnedAccrualOf);
   const empName = new Map([...chosenById.values()].map((e) => [e.employmentId, e.name]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const lines = rows.map((r) => ({
     ...r,
+    outcome: onlyMarked.has(r) ? ('unconfigured_method' as const) : r.outcome,
     // An id rather than a blank when a name is unreadable: RLS can legitimately hide a row from an admin
     // scoped to one company, and a nameless line in an error table is a line nobody can act on.
     employeeName: empName.get(r.employmentId) ?? r.employmentId,
@@ -1023,9 +1143,28 @@ async function nameLines(
   return { lines, earningMethodOf };
 }
 
+/**
+ * fed8129b — "already open" on a leave type WITHOUT an earning method, for somebody who holds no day of it this year. The year
+ * opening marks such a pair with a row of 0 days (bc36c768), and reads the mark as open the next time; nothing was ever given, so
+ * the line says again what it said the first time. One read, and only when a run has such a pair.
+ */
+async function rowsOnlyMarked(
+  tx: Tx,
+  year: number,
+  rows: readonly LeaveYearGrantRow[],
+  unconfigured: ReadonlySet<string>,
+  earnedAccrualOf: (r: LeaveYearGrantRow) => LeaveGenerationLine['earnedAccrual'],
+): Promise<ReadonlySet<LeaveYearGrantRow>> {
+  const open = unconfigured.size === 0 ? [] : rows.filter((r) => r.outcome === 'already_open' && unconfigured.has(r.leaveTypeId) && earnedAccrualOf(r) === null);
+  if (open.length === 0) return new Set();
+  const holds = await pairsHoldingDays(tx, year, open);
+  return new Set(open.filter((r) => !holds.has(`${r.employmentId}|${r.leaveTypeId}`)));
+}
+
 /** 9e2b2778 — one chosen employment, as the results need it. */
 type ChosenEmployment = {
   employmentId: string;
+  companyId: string;
   name: string;
   employeeCode: string | null;
   position: string | null;
@@ -1040,7 +1179,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * reported on screen and passed through) is skipped here, because `IN (…)` against a uuid column would reject
  * the whole statement; it simply names nobody, which is what the screen already says about it.
  */
-async function readChosenEmployments(tx: Tx, ids: readonly string[]): Promise<ChosenEmployment[]> {
+async function readChosenEmployments(tx: Tx, ctx: SessionContext, ids: readonly string[]): Promise<ChosenEmployment[]> {
   const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
   if (valid.length === 0) return [];
   // ae9af453 — today's position, in the employee picker's words. One row for each employment at most, so an employee with two
@@ -1055,6 +1194,7 @@ async function readChosenEmployments(tx: Tx, ids: readonly string[]): Promise<Ch
   return tx
     .select({
       employmentId: employment.id,
+      companyId: employment.companyId,
       name: person.fullName,
       employeeCode: employment.employeeCode,
       position: sql<string | null>`held.title`,
@@ -1064,21 +1204,19 @@ async function readChosenEmployments(tx: Tx, ids: readonly string[]): Promise<Ch
     .from(employment)
     .innerJoin(person, eq(person.id, employment.personId))
     .leftJoin(held, sql`held.employment_id = ${employment.id}`)
-    .where(inArray(employment.id, valid));
+    .where(and(inArray(employment.id, valid), administersCompanyWhere(ctx, sql`${employment.companyId}`)));
 }
 
-function notIncludedEmployee(
-  e: ChosenEmployment,
-  p: Parameters<typeof notIncludedReason>[1],
-): LeaveGenerationEmployee {
+function notIncludedEmployee(e: ChosenEmployment, reason: NotIncludedReason): LeaveGenerationEmployee {
   return {
     employmentId: e.employmentId,
     name: e.name,
     employeeCode: e.employeeCode,
     position: e.position,
     status: 'not_included',
+    person: generationPersonStatus([notIncludedVerdict(reason)]),
     days: 0,
-    notIncluded: { reason: notIncludedReason(e, p), hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
+    notIncluded: { reason, hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
   };
 }
 
@@ -1098,7 +1236,9 @@ function generationEmployees(p: {
   const { plan, lines, reached, passed, accruedBy } = p;
   const chosenById = new Map(p.chosen.map((e) => [e.employmentId, e]));
   const granting = new Map<string, number>();
+  const verdicts = new Map<string, string[]>();
   for (const l of lines) {
+    verdicts.set(l.employmentId, [...(verdicts.get(l.employmentId) ?? []), generationLineVerdict(l)]);
     const add =
       l.outcome === 'granted' ? l.days : l.earnedAccrual === 'topped_up' ? (accruedBy.get(`${l.employmentId}|${l.leaveTypeId}`) ?? 0) : null;
     if (add === null) continue;
@@ -1113,19 +1253,10 @@ function generationEmployees(p: {
     const e = chosenById.get(id);
     if (!e) continue; // not an employment this session can read: the screen names unread references itself
     if (!reached.has(id)) {
-      if (needsReview.has(id)) {
-        out.push({
-          employmentId: id,
-          name: e.name,
-          employeeCode: e.employeeCode,
-          position: e.position,
-          status: 'not_included',
-          days: 0,
-          notIncluded: { reason: 'information_correction_review', hiredOn: e.hiredOn, terminatedOn: e.terminatedOn },
-        });
-        continue;
-      }
-      out.push(notIncludedEmployee(e, { year: plan.year, asOfLate: plan.asOfLate, selected: targetSet.has(id), engineVisitedAnyType }));
+      const reason = needsReview.has(id)
+        ? 'information_correction_review'
+        : notIncludedReason(e, { year: plan.year, asOfLate: plan.asOfLate, selected: targetSet.has(id), engineVisitedAnyType });
+      out.push(notIncludedEmployee(e, reason));
       continue;
     }
     const days = granting.get(id);
@@ -1135,6 +1266,7 @@ function generationEmployees(p: {
       employeeCode: e.employeeCode,
       position: e.position,
       status: !passed.has(id) ? 'not_granted' : days !== undefined ? 'granted' : 'already_granted',
+      person: generationPersonStatus(verdicts.get(id) ?? []),
       days: days ?? 0,
       notIncluded: null,
     });
@@ -1193,8 +1325,8 @@ export async function listLeaveGenerationRuns(
  * counted again. a90db304: a manual run and an automatic one alike.
  *
  * THE FOUR COUNTS OF EMPLOYEES. Processed is always Successful plus Not Granted plus Failed. They are null, and the screen
- * prints a dash, for a run that is still going, for one that stopped before any employee, and for an automatic run read by an
- * administrator of some companies only: it covers every company, and its totals would tell them about the others.
+ * prints a dash, for a run that is still going, for one that stopped before any employee, and where they would tell an
+ * administrator of some companies about the others (`shownCounts`, core/leave-generation-people.ts).
  */
 export type LeaveGenerationRunRecord = {
   id: string;
@@ -1217,15 +1349,24 @@ export type LeaveGenerationRunRecord = {
   /** An archived type keeps its name. Null when none was chosen, which covers every leave type. */
   leaveTypes: string[] | null;
   targetMode: 'criteria' | 'individual';
-  employeesSelected: number;
+  /** By criteria, with no filter chosen: it was made for all employees. */
+  everyone: boolean;
+  /** Everyone the run was asked for. Null where the counts below are not shown for the reader's companies. */
+  employeesSelected: number | null;
   employeesProcessed: number | null;
   employeesPassed: number | null;
   /** NOT GRANTED: reached, and no entitlement is due. */
   employeesFailed: number | null;
   /** FAILED: something went wrong for the employee. */
   employeesErrored: number | null;
-  /** Selected and never reached: the log has no row for them. */
+  /** Selected and left out before processing. */
   employeesNotIncluded: number;
+  /** fed8129b — the employees by their one status: together they are `employeesSelected`. Null with the counts above, and for a run
+   *  made before this was kept, which is said and never worked out afterwards. */
+  people: GenerationPeople | null;
+  /** Employees who got leave: `people.ready`, or for a manual run made before it, what its own log says. */
+  employeesGiven: number | null;
+  /** Null as well for a run that covered companies the reader does not have: they cannot be told apart by company. */
   granted: number | null;
   forfeits: number | null;
 };
@@ -1247,31 +1388,29 @@ function readRunsAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Pro
   return withTenant(ctx, read, { readOnlySnapshot: true });
 }
 
-/** An administrator of every company. The others see the lines of their own companies' employees: row security on `employment`
- *  and on the ledger, which every read of a line joins, keeps it so. */
-const seesEveryCompany = (ctx: SessionContext): boolean => isGroupAdmin(withEffectiveGrants(ctx));
-
 type RunRow = {
-  id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string;
+  id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string; everyone: boolean;
   selected: number; passed: number; failed: number; granted: number; forfeits: number;
   execution_type: string; employee_group: string | null; status: string; failure_reason: string | null; errored: number;
-};
+} & PeopleRow;
 const instant = (column: SQL) => sql`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 /** `page` picks rows of leave_generation_run; who ran each, and the names of its leave types, are read for those rows alone. */
-const runRows = (page: SQL, order: SQL, more: SQL = sql``) => sql`select r.id, r.leave_year, r.until_month, r.target_mode, r.granted, r.forfeits,
+const runRows = (ctx: SessionContext, page: SQL, order: SQL, more: SQL = sql``) => sql`select r.id, r.leave_year, r.until_month, r.target_mode, r.target_mode = 'criteria' and r.criteria = '{}'::jsonb as everyone, r.granted, r.forfeits,
     ${instant(sql`r.created_at`)} as made_at,
     r.employees_selected as selected, r.employees_passed as passed, r.employees_failed as failed, r.employees_errored as errored,
     r.execution_type, r.employee_group, r.status, r.failure_reason,
     ${actorDisplayNameSql(sql`r.actor_user_id`)} as run_by, jsonb_array_length(r.leave_type_ids) = 0 as every_type,
     (select coalesce(json_agg(lt.name order by lt.name), '[]'::json) from leave_type lt
-      where lt.id in (select chosen::uuid from jsonb_array_elements_text(r.leave_type_ids) chosen)) as types ${more}
+      where lt.id in (select chosen::uuid from jsonb_array_elements_text(r.leave_type_ids) chosen)) as types ${peopleColumns(ctx)} ${more}
   from (${page}) r order by ${order}`;
 const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunRecord => {
   const executionType: GenerationExecutionType = r.execution_type === 'scheduler' ? 'scheduler' : 'manual';
   const status = r.status as GenerationRunStatus;
-  const reached = employeesProcessed({ successful: r.passed, notGranted: r.failed, failed: r.errored });
-  const stopped = status === 'failed' && reached === 0;
-  const shown = status !== 'running' && !stopped && (executionType === 'manual' || seesEveryCompany(ctx));
+  const counts = { successful: r.passed, notGranted: r.failed, failed: r.errored };
+  const stopped = status === 'failed' && employeesProcessed(counts) === 0;
+  const run = { ...r, automatic: executionType === 'scheduler', counts };
+  const known = shownCounts(ctx, run);
+  const shown = status === 'running' || stopped ? null : known;
   return {
     id: r.id,
     createdAt: r.made_at,
@@ -1285,15 +1424,18 @@ const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunReco
     untilMonth: r.until_month,
     leaveTypes: r.every_type ? null : r.types,
     targetMode: r.target_mode === 'individual' ? 'individual' : 'criteria',
-    employeesSelected: r.selected,
-    employeesProcessed: shown ? reached : null,
-    employeesPassed: shown ? r.passed : null,
-    employeesFailed: shown ? r.failed : null,
-    employeesErrored: shown ? r.errored : null,
+    everyone: r.everyone,
+    employeesSelected: known && known.selected,
+    employeesProcessed: shown && employeesProcessed(shown.counts),
+    employeesPassed: shown && shown.counts.successful,
+    employeesFailed: shown && shown.counts.notGranted,
+    employeesErrored: shown && shown.counts.failed,
     // An automatic run takes everyone of its group; nobody chose them, so nobody was left out of a choice.
-    employeesNotIncluded: shown && executionType === 'manual' ? Math.max(r.selected - reached, 0) : 0,
-    granted: shown ? r.granted : null,
-    forfeits: shown ? r.forfeits : null,
+    employeesNotIncluded: shown && executionType === 'manual' ? leftOut(shown) : 0,
+    people: shown && shown.people,
+    employeesGiven: shown && shown.given,
+    granted: shown?.whole ? r.granted : null,
+    forfeits: shown?.whole ? r.forfeits : null,
   };
 };
 
@@ -1322,6 +1464,7 @@ export async function listLeaveGenerationRunsPage(
         : before ? sql`and (g.created_at, g.id) > ${anchor(before)}` : sql``;
       const order = (run: SQL) => (before && !after ? sql`${run}.created_at asc, ${run}.id asc` : sql`${run}.created_at desc, ${run}.id desc`);
       return [...(await tx.execute<RunRow>(runRows(
+        ctx,
         sql`select * from leave_generation_run g where ${own} ${from} order by ${order(sql`g`)} limit ${keysetReadLimit(place)}`,
         order(sql`r`),
       )))];
@@ -1350,6 +1493,7 @@ export async function readLeaveGenerationRuns(ctx: SessionContext, runIds: reado
   if (!ids.length) return [];
   return readRunsAsHr(ctx, async (tx) =>
     [...(await tx.execute<RunRow>(runRows(
+      ctx,
       sql`select * from leave_generation_run g where g.tenant_id = ${ctx.tenantId}::uuid and g.id = any(${uuidArrayParam(ids)})`,
       sql`r.created_at desc, r.id desc`,
     )))].map(runRecordOf(ctx)),
@@ -1364,8 +1508,9 @@ export async function readLeaveGenerationRuns(ctx: SessionContext, runIds: reado
  * WHO IS LISTED: every employee in the run with no item that was granted, already open or reached by the earned accrual — the
  * stored log's reading of "not granted". The stored item keeps the engine's outcome verbatim; the display-only details a preview shows
  * (which `no_entitlement`, whether an earned method is in use, whether the earned accrual reached the line)
- * were never stored, so these reasons are the ones logged at the time. "Not included" is a COUNT,
- * selected − passed − failed, because the log has no row for someone the engine never reached.
+ * were never stored, so these reasons are the ones logged at the time. "Not included" is a COUNT here. Since fed8129b a
+ * manual run has a line for somebody it left out as well, with that reason as its outcome: `leaveGenerationRunEmployees`
+ * (core/leave-generation-list.ts) lists everybody of such a run, a page at a time, and this read leaves them out.
  *
  * ONE STATEMENT for the items (a NOT IN over the same run's passing items), capped at `limit` lines, inside the
  * tenant's own transaction and filtered to the tenant explicitly as well. A run id from another tenant reads
@@ -1405,13 +1550,15 @@ export type LeaveGenerationRunResults = LeaveGenerationRunRecord & {
 
 export async function leaveGenerationRunResults(
   ctx: SessionContext,
-  p: { runId: string; limit?: number },
+  /** `listed`: whoever asks lists the employees of a run that keeps them from `leaveGenerationRunEmployees`, so they are not read here. */
+  p: { runId: string; limit?: number; listed?: boolean },
 ): Promise<LeaveGenerationRunResults | null> {
   if (!UUID_RE.test(p.runId)) return null;
   const limit = Math.min(Math.max(p.limit ?? 2000, 1), 5000);
   return readRunsAsHr(ctx, async (tx) => {
     const [run] = await tx.execute<RunRow & { started: string | null; finished: string | null; summary: unknown; type_names: Record<string, string> | null }>(
       runRows(
+        ctx,
         sql`select * from leave_generation_run g where g.id = ${p.runId}::uuid and g.tenant_id = ${ctx.tenantId}::uuid`,
         sql`r.id`,
         sql`, ${instant(sql`r.started_at`)} as started, ${instant(sql`r.finished_at`)} as finished, r.summary,
@@ -1421,7 +1568,11 @@ export async function leaveGenerationRunResults(
     );
     if (!run) return null;
     const record = runRecordOf(ctx)(run);
-    const ofRun = and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id));
+    const ofRun = and(
+      eq(leaveGenerationRunItem.tenantId, ctx.tenantId),
+      eq(leaveGenerationRunItem.runId, run.id),
+      notInArray(leaveGenerationRunItem.outcome, [...NOT_INCLUDED_REASONS]),
+    );
     const passing = tx
       .select({ employmentId: leaveGenerationRunItem.employmentId })
       .from(leaveGenerationRunItem)
@@ -1449,7 +1600,15 @@ export async function leaveGenerationRunResults(
       .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-      .where(and(ofRun, sql`(${leaveGenerationRunItem.failureReason} is not null or ${notInArray(leaveGenerationRunItem.employmentId, passing)})`))
+      .where(
+        and(
+          ofRun,
+          administersCompanyWhere(ctx, sql`${employment.companyId}`),
+          p.listed && record.people
+            ? isNotNull(leaveGenerationRunItem.failureReason)
+            : sql`(${leaveGenerationRunItem.failureReason} is not null or ${notInArray(leaveGenerationRunItem.employmentId, passing)})`,
+        ),
+      )
       .orderBy(sql`${leaveGenerationRunItem.failureReason} is null`, asc(person.fullName), asc(leaveGenerationRunItem.employmentId), asc(leaveType.name))
       .limit(limit + 1);
     const shown = found.slice(0, limit);
@@ -1470,8 +1629,8 @@ export async function leaveGenerationRunResults(
           i.outcome === 'earned_method' && !creditRunCovers(i.type),
       });
     }
-    // No totals where the counts are not shown either.
-    const stored = record.employeesProcessed === null ? null : readGenerationTotals(run.summary);
+    // No totals where the run's own counts are not shown: they are of every company it covered.
+    const stored = record.granted === null ? null : readGenerationTotals(run.summary);
     return {
       ...record,
       startedAt: run.started,
@@ -1552,6 +1711,7 @@ export async function leaveGenerationRunAdded(
         select employment.id, person.full_name as name, employment.employee_code as code
         from employment join person on person.id = employment.person_id
         where employment.id in (select lines.employment_id from lines)
+          and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
           ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
       page as materialized (
         select m.* from matching m
@@ -1609,10 +1769,57 @@ const FAILURE_IN_LOG: Readonly<Record<GenerationFailureReason, string>> = {
 type LogLine = {
   employmentId: string; employeeName: string; leaveTypeName: string; outcome: string; days: string; carry: string; forfeit: string;
   belowStatutoryFloor: boolean; earningMethod: string | null; earnedDays: string | null; namesMonth: boolean; failureReason: string | null;
+  /** fed8129b — the employee's one status, and why this line is what it is. Null where the run did not keep them. */
+  status: GenerationPersonStatus | null; why: GenerationWhy | null;
 };
 
+/** fed8129b — the four statuses as the log says them of a run that has ended. */
+const PERSON_IN_LOG: Readonly<Record<GenerationPersonStatus, string>> = { ready: 'New entitlement', granted: 'Already granted', not_eligible: 'Not eligible', needs_review: 'Needs review' };
+const NOT_RECORDED_IN_LOG = 'Not recorded';
+
+/** A manual run's lines, as they were stored: one for each employee and leave type, those it left out included. */
+async function manualLogLines(
+  tx: Tx,
+  ctx: SessionContext,
+  run: Pick<LeaveGenerationRunRecord, 'id' | 'leaveYear' | 'untilMonth' | 'createdAt' | 'people'>,
+): Promise<LogLine[]> {
+  const stored = await tx
+    .select({
+      employmentId: leaveGenerationRunItem.employmentId,
+      leaveTypeId: leaveGenerationRunItem.leaveTypeId,
+      outcome: leaveGenerationRunItem.outcome,
+      days: leaveGenerationRunItem.days,
+      carry: leaveGenerationRunItem.carry,
+      forfeit: leaveGenerationRunItem.forfeit,
+      belowStatutoryFloor: leaveGenerationRunItem.belowStatutoryFloor,
+      earningMethod: leaveGenerationRunItem.earningMethod,
+      earnedDays: leaveGenerationRunItem.earnedDays,
+      failureReason: leaveGenerationRunItem.failureReason,
+      employeeName: person.fullName,
+      hiredOn: employment.hiredOn,
+      terminatedOn: employment.terminatedOn,
+      leaveTypeName: leaveType.name,
+      type: { ...leaveEarningColumns, accrualMethod: leaveType.accrualMethod },
+    })
+    .from(leaveGenerationRunItem)
+    .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
+    .innerJoin(person, eq(person.id, employment.personId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
+    .where(and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id), administersCompanyWhere(ctx, sql`${employment.companyId}`)))
+    .orderBy(person.fullName, leaveType.name);
+  const explained = run.people === null ? null : await explainStoredLines(tx, { ...run, tenantId: ctx.tenantId }, stored);
+  return stored.map((i, at) => ({
+    ...i,
+    // The month applies to Monthly Accrual only, so only those lines name it: Annual Leave, and any other type the run
+    // reached (54667f1a: a method that was not in use was never reached, so its line has no earned days).
+    namesMonth: i.earnedDays !== null || isEarnedAccrualType(i.type),
+    status: explained?.statusOf(i.employmentId) ?? null,
+    why: explained?.why[at] ?? null,
+  }));
+}
+
 /** An automatic run's lines: the failures it stored, and the leave it added, which its ledger rows hold (`addedByRun`). */
-async function automaticLogLines(tx: Tx, run: { id: string; tenantId: string }): Promise<LogLine[]> {
+async function automaticLogLines(tx: Tx, ctx: SessionContext, run: { id: string; tenantId: string }): Promise<LogLine[]> {
   const rows = await tx.execute<{
     id: string; name: string; type: string; role: string | null; code: string | null; method: string | null; unconfigured: string | null;
     days: string | null; forfeit: string | null; reason: string | null;
@@ -1629,11 +1836,21 @@ async function automaticLogLines(tx: Tx, run: { id: string; tenantId: string }):
       lines.days::numeric(8,2)::text as days, lines.forfeit::numeric(8,2)::text as forfeit, lines.reason
     from lines join employment on employment.id = lines.employment_id join person on person.id = employment.person_id
       join leave_type t on t.id = lines.leave_type_id
-    where lines.reason is not null or lines.days > 0 or lines.forfeit > 0
+    where (lines.reason is not null or lines.days > 0 or lines.forfeit > 0) and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
     order by (lines.reason is null), person.full_name, employment.id, t.name`);
-  return [...rows].map((r) => {
+  // Every failure and every day given is a line here, so an employee's own lines say their status, by the one rule.
+  const verdicts = new Map<string, string[]>();
+  for (const r of rows) {
+    const verdict = r.reason ? (generationFailureReason(r.reason) ?? 'engine_error') : Number(r.days) > 0 ? 'added' : null;
+    if (verdict) verdicts.set(r.id, [...(verdicts.get(r.id) ?? []), verdict]);
+  }
+  return [...rows].map((r): LogLine => {
     const earns = isEarnedMethod(r.method);
+    const mine = verdicts.get(r.id);
+    const code = r.reason ? (generationFailureReason(r.reason) ?? 'engine_error') : Number(r.days) > 0 ? 'added' : null;
     return {
+      status: mine ? generationPersonStatus(mine) : null,
+      why: code && { leaveTypeId: null, leaveTypeName: r.type, code, ...(code === 'added' ? { days: Number(r.days) } : {}) },
       employmentId: r.id,
       employeeName: r.name,
       leaveTypeName: r.type,
@@ -1669,44 +1886,15 @@ export async function leaveGenerationRunCsv(
   p: { runId: string },
 ): Promise<{ filename: string; content: string }> {
   return withTenant(ctx, async (tx) => {
-    const [run] = await tx
-      .select()
-      .from(leaveGenerationRun)
-      .where(eq(leaveGenerationRun.id, p.runId))
-      .limit(1);
+    const [run] = !UUID_RE.test(p.runId) ? [] : await tx.execute<RunRow>(runRows(
+      ctx,
+      sql`select * from leave_generation_run g where g.id = ${p.runId}::uuid and g.tenant_id = ${ctx.tenantId}::uuid`,
+      sql`r.id`,
+    ));
     if (!run) throw new Error('That generation run could not be found.');
-    const automatic = run.executionType === 'scheduler';
-    const stored = automatic ? [] : await tx
-      .select({
-        employmentId: leaveGenerationRunItem.employmentId,
-        leaveTypeId: leaveGenerationRunItem.leaveTypeId,
-        outcome: leaveGenerationRunItem.outcome,
-        days: leaveGenerationRunItem.days,
-        carry: leaveGenerationRunItem.carry,
-        forfeit: leaveGenerationRunItem.forfeit,
-        belowStatutoryFloor: leaveGenerationRunItem.belowStatutoryFloor,
-        earningMethod: leaveGenerationRunItem.earningMethod,
-        earnedDays: leaveGenerationRunItem.earnedDays,
-        failureReason: leaveGenerationRunItem.failureReason,
-        employeeName: person.fullName,
-        leaveTypeName: leaveType.name,
-        leaveTypeRole: leaveType.role,
-        leaveTypeCode: leaveType.code,
-      })
-      .from(leaveGenerationRunItem)
-      .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
-      .innerJoin(person, eq(person.id, employment.personId))
-      .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-      .where(eq(leaveGenerationRunItem.runId, p.runId))
-      .orderBy(person.fullName, leaveType.name);
-    const items: LogLine[] = automatic
-      ? await automaticLogLines(tx, run)
-      : stored.map((i) => ({
-          ...i,
-          // The month applies to Monthly Accrual only, so only those lines name it: Annual Leave, and any other type the run
-          // reached (54667f1a: a method that was not in use was never reached, so its line has no earned days).
-          namesMonth: i.earnedDays !== null || isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }),
-        }));
+    const record = runRecordOf(ctx)(run);
+    const automatic = record.executionType === 'scheduler';
+    const items = automatic ? await automaticLogLines(tx, ctx, { id: run.id, tenantId: ctx.tenantId }) : await manualLogLines(tx, ctx, record);
     const header = [
       'Employee',
       'Employment ID',
@@ -1735,18 +1923,21 @@ export async function leaveGenerationRunCsv(
       'Not Included',
       'Records Granted',
       'Forfeits',
+      // fed8129b — the employee's one status and the reason, then the counts of employees by status, the same on every line.
+      'Employee Status',
+      'Reason',
+      'Employees Selected',
+      'New Entitlement',
+      'Already Granted',
+      'Not Eligible',
+      'Needs Review',
     ];
-    const until = run.untilMonth === null ? '' : formatPayPeriodMonth(generationMonthKey(run.leaveYear, run.untilMonth), 'en');
-    const record = runRecordOf(ctx)({
-      id: run.id, made_at: run.createdAt.toISOString(), run_by: null, leave_year: run.leaveYear, until_month: run.untilMonth, every_type: false, types: [],
-      target_mode: run.targetMode, selected: run.employeesSelected, passed: run.employeesPassed, failed: run.employeesFailed, errored: run.employeesErrored,
-      granted: run.granted, forfeits: run.forfeits, execution_type: run.executionType, employee_group: run.employeeGroup, status: run.status, failure_reason: run.failureReason,
-    });
+    const until = record.untilMonth === null ? '' : formatPayPeriodMonth(generationMonthKey(record.leaveYear, record.untilMonth), 'en');
     const counted = record.employeesProcessed !== null;
     const ofTheRun = [
       automatic ? 'Automatic Scheduler' : 'Manual',
-      formatDmyTime(run.createdAt),
-      run.leaveYear,
+      formatDmyTime(record.createdAt),
+      record.leaveYear,
       until,
       automatic ? (record.employeeGroup === 'new_joiner' ? 'New Joiner' : 'Existing Employee') : record.targetMode === 'individual' ? 'Picked individually' : 'By criteria',
       STATUS_IN_LOG[record.status] ?? record.status,
@@ -1758,6 +1949,15 @@ export async function leaveGenerationRunCsv(
       record.granted ?? '',
       record.forfeits ?? '',
     ];
+    // A run made before the counts were kept says so; one whose counts this reader is not shown has none to say it of.
+    const people = record.people;
+    const byStatus = !counted
+      ? ['', '', '', '', '']
+      : [
+          record.employeesSelected ?? '',
+          record.employeesGiven ?? NOT_RECORDED_IN_LOG,
+          ...(people ? [people.granted, people.notEligible, people.needsReview] : [NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG, NOT_RECORDED_IN_LOG]),
+        ];
     const failureOf = (code: string | null) => (code === null ? '' : FAILURE_IN_LOG[generationFailureReason(code) ?? 'engine_error']);
     const body = items.map((i) => [
       i.employeeName,
@@ -1773,13 +1973,16 @@ export async function leaveGenerationRunCsv(
       i.earnedDays ?? '',
       failureOf(i.failureReason),
       ...ofTheRun,
+      i.status === null ? '' : PERSON_IN_LOG[i.status],
+      i.why === null ? '' : whyInLog(i.why, record.leaveYear),
+      ...byStatus,
     ]);
     // A run with no line still says what it did: it stopped before any employee, or nothing was due that day.
-    if (!body.length) body.push([...Array.from({ length: 11 }, () => ''), failureOf(run.failureReason), ...ofTheRun]);
-    const stamp = run.createdAt.toISOString().slice(0, 10);
-    const group = automatic ? (run.employeeGroup === 'new_joiner' ? '-new-joiner' : '-existing-employee') : '';
+    if (!body.length) body.push([...Array.from({ length: 11 }, () => ''), failureOf(record.failureReason), ...ofTheRun, '', '', ...byStatus]);
+    const stamp = record.createdAt.slice(0, 10);
+    const group = automatic ? (record.employeeGroup === 'new_joiner' ? '-new-joiner' : '-existing-employee') : '';
     return {
-      filename: `leave-generation-${run.leaveYear}-${stamp}${group}.csv`,
+      filename: `leave-generation-${record.leaveYear}-${stamp}${group}.csv`,
       content: [header, ...body].map((line) => line.map(csvCell).join(',')).join('\n') + '\n',
     };
   });

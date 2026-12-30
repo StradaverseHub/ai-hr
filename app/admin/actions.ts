@@ -77,7 +77,7 @@ import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
 import type { LeaveGenerationRequest } from '@/packs/leave/service';
-import { createEarnedAccrualJob, createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING } from '@/core/leave-cohort-job';
+import { createEarnedAccrualJob, createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING, LEAVE_GENERATION_OTHER_RUNNING } from '@/core/leave-cohort-job';
 import type { LeaveCohortJobProgress } from '@/lib/leave-cohort-job';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
 import { setAttendancePolicy } from '@/packs/attendance/service';
@@ -1509,7 +1509,13 @@ export async function openLeaveYearAction(formData: FormData) {
     };
     job = await createLeaveGenerationJob(s, request);
   } catch (e) {
-    fail(GENERATE, e instanceof Error && e.message === LEAVE_COHORT_ALREADY_RUNNING ? new Error(t('processingJob.alreadyRunning')) : e);
+    const refused = (code: string) => e instanceof Error && e.message === code;
+    fail(
+      GENERATE,
+      refused(LEAVE_COHORT_ALREADY_RUNNING) ? new Error(t('processingJob.alreadyRunning'))
+      : refused(LEAVE_GENERATION_OTHER_RUNNING) ? new Error(t('processingJob.otherChoicesRunning'))
+      : e,
+    );
   }
   // r301 (e5018593) — the ONE message for both halves of the run is still composed from the result by
   // lib/leave-generation-message.ts, now by the page's progress panel when the job finishes (a failed earned

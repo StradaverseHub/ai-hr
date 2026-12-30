@@ -347,6 +347,9 @@ describe('r193 — the idempotency guard, on grants that are NOT dated 1 January
     expect(second.lines.every((l) => l.outcome === 'already_open')).toBe(true);
     // `already_open` counts as PASSED, or a re-run would report the whole company as failed.
     expect(second.employeesFailed).toBe(0);
+    // fed8129b — every employee once, with nothing new for anybody.
+    expect(first.people).toEqual({ total: 3, ready: 3, granted: 0, notEligible: 0, needsReview: 0 });
+    expect(second.people).toEqual({ total: 3, ready: 0, granted: 3, notEligible: 0, needsReview: 0 });
   });
 
   it('the preview still leaves no trace once the grant date can move', async () => {

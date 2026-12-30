@@ -127,8 +127,9 @@ describe('4b0e76ae · the Generate Entitlement page is REACHABLE', () => {
 
   it('the year is called one thing on this screen: on the step, in the choices and in the records', () => {
     // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: "Leave year", as its pictures say, in place of admin.leave.yearLabel
-    // ("Year"). One key, so the three places cannot come to differ.
-    for (const rel of [GENERATE_FORM, 'components/leave/generate-validation.tsx', 'components/leave/generate-records.tsx']) {
+    // ("Year"). One key, so the three places cannot come to differ. fed8129b: in the list of records the year shares a column with the
+    // leave types; the word stands in View Results.
+    for (const rel of [GENERATE_FORM, 'components/leave/generate-validation.tsx', 'components/leave/generate-run-results.tsx']) {
       expect(read(rel), rel).toContain("tGenerate('year')");
     }
     for (const loc of LOCALES) {
@@ -316,8 +317,9 @@ describe('4b0e76ae · i18n was edited BY KEY, not by line range', () => {
       for (const key of ['generateTitle', 'generateHelp', 'generateButton', 'generateToast']) {
         expect(typeof leave[key], `${loc} admin.leave.${key}`).toBe('string');
       }
-      // The toast interpolates the counts the reporter asked to see.
-      expect(String(leave.generateToast)).toContain('{granted}');
+      // fed8129b, UPDATED ON PURPOSE: it counted records (one per employee per leave type) as if they were employees.
+      expect(String(leave.generateToast)).toMatch(/\{count[,}]/);
+      expect(String(leave.generateToast)).not.toContain('{granted}');
     }
   });
 });
