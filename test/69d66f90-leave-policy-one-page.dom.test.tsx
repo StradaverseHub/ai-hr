@@ -177,17 +177,22 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
   await user.click(barSave());
 }
 /** The mock-ups' order: the boxes of Leave Policy (4a310717, 54667f1a), the three open cards of Application Rules, then its
- *  folds (54667f1a). */
+ *  folds (54667f1a). acf8325b: the document rules stand under the attachment, so Supporting Document is no fold of its own. */
 const POLICY_BOXES = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-negative-balance', 'policy-unpaid-leave'] as const;
 const APPLICATION_BOXES = ['step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation'] as const;
-const APPLICATION_FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-supporting-document', 'step1-cancellation'] as const;
+const APPLICATION_FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-cancellation'] as const;
 const APPLICATION_SECTIONS = [...APPLICATION_BOXES, ...APPLICATION_FOLDS] as const;
 /** The marker of every card on each tab, in screen order: what one Save may write. */
 const POLICY_CARDS = ['yearCycle', 'earningRendered', 'negativeBalance', 'allowUpl'] as const;
 const APPLICATION_CARDS = [
   'minDays', 'minAdvance', 'counting', 'halfShift', 'dayTypeInclusion',
-  'backdating', 'applicationFields', 'applyNotice', 'document', 'cancelApproved',
+  'backdating', 'applicationFields', 'document', 'applyNotice', 'cancelApproved',
 ] as const;
+/** acf8325b — every card form in screen order: the reason has one of its own, whose marker is the setting itself (df384f3d). */
+const cardOf = (form: HTMLFormElement) =>
+  [...POLICY_CARDS, ...APPLICATION_CARDS].find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`))
+  ?? (form.querySelector('input[type="radio"][name="leaveReasonSetting"]') ? 'reason' : undefined);
+const APPLICATION_FORMS = [...APPLICATION_CARDS.slice(0, 8), 'reason', ...APPLICATION_CARDS.slice(8)];
 /** 54667f1a — the two maximums share the form of the minimum, each with its marker. */
 const WITH_THE_MINIMUM = ['minDaysDurations', 'maxConsecutive', 'applicationLimits'] as const;
 /** 54667f1a — what no page posts any more: a save that still does is refused (test/leave-policy-removed-cards-54667f1a.test.ts). */
@@ -239,7 +244,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     expect(errors).toEqual([]);
   });
 
-  it.each(LOCALES)('%s — Application Rules: the three open cards, then the four folded rules, closed, each saying what is set', (loc) => {
+  it.each(LOCALES)('%s — Application Rules: the three open cards, then the three folded rules, closed, each saying what is set', (loc) => {
     const { container, errors } = mount('application', { loc });
     const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
     expect(sections).toEqual(['application']);
@@ -264,7 +269,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
       'Application Limits', 'Minimum Advance Notice', 'Leave Duration Calculation',
     ]);
     expect(APPLICATION_FOLDS.map((id) => container.querySelector(`[data-testid="${id}"] summary .font-medium`)!.textContent)).toEqual([
-      'Backdated leave', 'Application Fields', 'Supporting Document', 'Cancel Approved Leave',
+      'Backdated leave', 'Application Fields', 'Cancel Approved Leave',
     ]);
   });
 
@@ -290,12 +295,12 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     }
   });
 
-  it.each([['policy', POLICY_CARDS, 4], ['application', APPLICATION_CARDS, 10]] as const)(
+  it.each([['policy', [...POLICY_CARDS], 4], ['application', APPLICATION_FORMS, 11]] as const)(
     'draws the card forms of %s in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
     (view, cards, count) => {
       const { container } = mount(view);
       const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
-      expect(forms.map((form) => cards.find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`)))).toEqual([...cards]);
+      expect(forms.map(cardOf)).toEqual(cards);
       expect(forms).toHaveLength(count);
     },
   );

@@ -2,9 +2,13 @@
 
 import { requireAdmin } from '@/lib/authz';
 import {
+  leaveGenerationRunAdded,
   leaveGenerationRunResults,
   previewLeaveGeneration,
+  readLeaveGenerationRuns,
+  type LeaveGenerationAddedPage,
   type LeaveGenerationResult,
+  type LeaveGenerationRunRecord,
   type LeaveGenerationRunResults,
 } from '@/packs/leave/service';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
@@ -71,6 +75,39 @@ export async function readGenerationRunAction(input: {
   const s = await requireAdmin();
   try {
     return { ok: true, value: await leaveGenerationRunResults(s, { runId: String(input?.runId ?? '') }) };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
+}
+
+/** a90db304 — the employees who got leave in one run, a page at a time, for the list in its results. */
+export async function readGenerationRunAddedAction(input: {
+  runId: string;
+  search: string;
+  after: string | null;
+}): Promise<{ ok: true; value: LeaveGenerationAddedPage } | { ok: false; error: string }> {
+  const s = await requireAdmin();
+  try {
+    return {
+      ok: true,
+      value: await leaveGenerationRunAdded(s, {
+        runId: String(input?.runId ?? ''),
+        search: String(input?.search ?? ''),
+        after: input?.after ? String(input.after) : null,
+      }),
+    };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
+}
+
+/** a90db304 — the runs of one page of records again, while one of them is still running. */
+export async function readGenerationRunsAction(input: {
+  runIds: string[];
+}): Promise<{ ok: true; value: LeaveGenerationRunRecord[] } | { ok: false; error: string }> {
+  const s = await requireAdmin();
+  try {
+    return { ok: true, value: await readLeaveGenerationRuns(s, Array.isArray(input?.runIds) ? input.runIds.map(String) : []) };
   } catch (e) {
     return { ok: false, error: publicErrorMessage(e) };
   }
