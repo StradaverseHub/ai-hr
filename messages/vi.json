@@ -18397,7 +18397,7 @@
         "finishedAt": "Kết thúc",
         "stillRunning": "Lần chạy này vẫn đang diễn ra. Kết quả sẽ hiện khi kết thúc.",
         "countsAsAtRun": "Các con số là tại thời điểm chạy.",
-        "ownCompaniesOnly": "Lần chạy này bao gồm mọi công ty. Bạn chỉ thấy các nhân viên do mình phụ trách; tổng số chỉ hiện cho quản trị viên của mọi công ty.",
+        "ownCompaniesOnly": "Lần chạy này bao gồm mọi [[legalEntity.oneLower]]. Bạn chỉ thấy các nhân viên do mình phụ trách; tổng số chỉ hiện cho quản trị viên của mọi [[legalEntity.oneLower]].",
         "stoppedReason_information_correction": "Hồ sơ của một nhân viên có chỉnh sửa mà HR phải xem lại trước khi có thể thêm ngày nghỉ.",
         "stoppedReason_timeout": "Việc tính toán mất quá nhiều thời gian, hoặc có công việc khác cản trở.",
         "stoppedReason_access_lost": "Không thể xác nhận quyền của người đã bắt đầu.",

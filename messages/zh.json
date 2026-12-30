@@ -18397,7 +18397,7 @@
         "finishedAt": "结束",
         "stillRunning": "本次运行仍在进行，结束后将显示结果。",
         "countsAsAtRun": "数字为运行当时的数字。",
-        "ownCompaniesOnly": "本次运行涵盖所有公司。您只看到自己负责的员工；总数只向管理所有公司的管理员显示。",
+        "ownCompaniesOnly": "本次运行涵盖所有[[legalEntity.otherLower]]。您只看到自己负责的员工；总数只向管理所有[[legalEntity.otherLower]]的管理员显示。",
         "stoppedReason_information_correction": "有员工的记录存在更正，HR 必须先审核才能加入假期。",
         "stoppedReason_timeout": "计算时间过长，或被其他工作占用。",
         "stoppedReason_access_lost": "无法确认启动者的权限。",

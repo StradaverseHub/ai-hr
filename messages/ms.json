@@ -18397,7 +18397,7 @@
         "finishedAt": "Tamat",
         "stillRunning": "Larian ini masih berjalan. Keputusannya ditunjukkan apabila ia tamat.",
         "countsAsAtRun": "Kiraan ini adalah seperti semasa larian dibuat.",
-        "ownCompaniesOnly": "Larian ini merangkumi semua syarikat. Anda melihat pekerja di bawah jagaan anda; jumlah keseluruhan ditunjukkan kepada pentadbir semua syarikat.",
+        "ownCompaniesOnly": "Larian ini merangkumi semua [[legalEntity.otherLower]]. Anda melihat pekerja di bawah jagaan anda; jumlah keseluruhan ditunjukkan kepada pentadbir semua [[legalEntity.otherLower]].",
         "stoppedReason_information_correction": "Rekod seorang pekerja mempunyai pembetulan yang mesti disemak oleh HR sebelum cuti boleh ditambah.",
         "stoppedReason_timeout": "Pengiraan mengambil masa terlalu lama, atau kerja lain menghalangnya.",
         "stoppedReason_access_lost": "Akses orang yang memulakannya tidak dapat disahkan.",
