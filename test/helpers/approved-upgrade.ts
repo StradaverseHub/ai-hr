@@ -1108,7 +1108,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10950_leave_minimum_decides_durations':'e0f5e6dda500d38bd538bdf50d8ab70f923412008b3e4429ae6ffa419ca1ef04',
  '11050_work_email_generator':'2b49aa76d77d72652262974b5432ee485f7e0a4b84463f8942826913a71ce1d9',
  '11060_leave_workflow_order':'9a6be2d8cfde21578cd26b41b5ede6bf61203fa4b09a92d2d84ea28883ae9481',
- '11070_leave_generation_execution_records':'499ddc5eb8fcded4e50fae5afc7c9ca14249e699a0c3325bae4135b81285f5d9',
+ '11070_leave_generation_execution_records':'a0d8f9b6b80d64f2f12d8fff07784ffd12c6339bf695e73f1e4edaa13b4be4b2',
  '11080_leave_type_schedule':'5e41b4af15a0660a4aec616d580a9aa0167f6adf202b8d95f7c9791e7034d5e4',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

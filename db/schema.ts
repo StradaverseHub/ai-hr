@@ -2693,7 +2693,7 @@ export const leaveLedger = pgTable(
   },
   (t) => [
     index('leave_ledger_employment_idx').on(t.employmentId, t.leaveTypeId),
-    index('leave_ledger_generation_run_idx').on(t.tenantId, t.generationRunId).where(sql`generation_run_id is not null`),
+    index('leave_ledger_generation_run_idx').on(t.tenantId, t.generationRunId, t.employmentId).where(sql`generation_run_id is not null`),
   ],
 );
 

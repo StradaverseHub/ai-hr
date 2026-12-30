@@ -138,3 +138,16 @@ prove anything about a real collapse.
 - Per-date approval for half/hourly/calendar-counted types.
 - A distinct "partially approved" status enum value.
 - Partial Leave Cancellation (ADR-0065) internals and Emergency-Leave `parent_group_id` are untouched.
+
+## Amendment, 30 December 2026 (board 8c6b510b): never decided as a whole
+
+A request with date rows could still be decided whole, by any caller of `decideLeave` that did not choose the per-date
+path. That settled the request, took all its days from the balance and left every date row pending, so the calendar and
+attendance showed no leave, and payroll counted the whole request. Approve on Behalf reached it.
+
+1. `decideLeaveEffectTx`, where every whole decision passes, refuses such a request (`LeaveDecidedByDateError`), approved
+   or rejected. Whether it has date rows is asked in the statement that locks it (`lockLeaveForDecisionTx`).
+2. Approve on Behalf decides the dates that still wait (`decideLeaveDatesOnBehalf`). Who may do so is asked in one place,
+   `inLeaveOnBehalfTurn`, for the whole request and for its dates; the acting record is on the request, on its step and
+   on every event. The approver's own decision, date by date, is written as before.
+3. The assistant's card has one decision for the whole request, so it sends the approver to Approvals.
