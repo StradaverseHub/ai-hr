@@ -66,6 +66,8 @@ const LEAVE_TYPE_SCREEN = [
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
   'app/admin/leave-config/types/application-limits.tsx',
   'app/admin/leave-config/types/application-fields.tsx',
+  // d5444f97 — Unpaid Leave, Negative Balance and When an employee resigns.
+  'app/admin/leave-config/types/pay-item-cards.tsx',
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
 const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
