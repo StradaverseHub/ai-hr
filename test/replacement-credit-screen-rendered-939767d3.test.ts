@@ -167,6 +167,9 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     await page.locator(LIST).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
     await expect.poll(() => page.locator(LIST).count(), { timeout: 30_000, message: `${locale} ${size}: one list` }).toBe(1);
+    // Drawn by the server, a button or a box does nothing until React has taken it over: a press or a typed word would be lost.
+    await page.waitForFunction(() => [...document.querySelectorAll('main button, main input:not([type="hidden"]), main select')]
+      .every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))));
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark')), `${locale} ${size}`).toBe(theme === 'dark');
     expect(await page.locator('main').innerText(), `${locale} ${size}`).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCredit\.|leaveCreditRegister\.|\[\[/);
@@ -201,8 +204,6 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
   };
   const answered = (page: Page) => page.locator('[data-testid="audit-history"] [aria-busy="false"]').first().waitFor();
   const openPanel = async (page: Page) => {
-    // Drawn by the server, the button does nothing until React has taken it over.
-    await page.waitForFunction((button) => Object.keys(document.querySelector(button) ?? {}).some((key) => key.startsWith('__reactFiber')), BUTTON);
     await page.locator(BUTTON).click();
     await page.locator(`${PANEL} [data-testid="numbered-pager"]`).waitFor();
     await settled(page);
