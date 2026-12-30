@@ -365,8 +365,8 @@ describe('Leave Details panel: the employee and HR inquiry owners feed summary +
     // UPDATED BY r397 and c507f512: the page takes `upcoming` from loadOwnUpcomingLeave (via its loader,
     // app/leave/my-leave-data.ts); the application list has a loader of its own and does not carry it.
     expect(page).toContain('sharedGroupBalances, upcoming, offerFacts');
-    expect(read('/app/leave/my-leave-data.ts')).toContain(
-      ': loadOwnUpcomingLeave({ session, me, ...(onBehalf ? { employmentIds: [me.employmentId] } : {}) });');
+    // 8c6b510b: only Request on Behalf names the employment it is for; the employee's own page passes nothing but the two.
+    expect(read('/app/leave/my-leave-data.ts')).toMatch(/: onBehalf \? loadOwnUpcomingLeave\(\{ session, me, employmentIds: \[me\.employmentId\] \}\)\s+: loadOwnUpcomingLeave\(\{ session, me \}\);/);
     const history = read('/components/leave/own-leave-history.tsx');
     const idsStart = history.indexOf('async function ownHistoryEmploymentIds(');
     const idsEnd = history.indexOf('return historyEmploymentIds;', idsStart);

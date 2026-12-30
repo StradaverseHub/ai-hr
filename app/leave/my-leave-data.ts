@@ -172,7 +172,8 @@ export async function loadMyLeave(p: {
 
   // Chain 3 — Upcoming Leave (no input from the chains above).
   const upcomingP = !readable ? Promise.resolve(null)
-    : loadOwnUpcomingLeave({ session, me, ...(onBehalf ? { employmentIds: [me.employmentId] } : {}) });
+    : onBehalf ? loadOwnUpcomingLeave({ session, me, employmentIds: [me.employmentId] })
+      : loadOwnUpcomingLeave({ session, me });
 
   const [catalogue, canApplyOnBehalf, dashboard, cardRegister, sharedGroupBalances, upcoming, positions, replacementCredits] =
     await Promise.all([
