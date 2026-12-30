@@ -51,6 +51,7 @@ import {
   isUniqueViolation,
   listApprovalTemplatesTx,
   readApprovalTemplateTx,
+  refuseAddedOlderSources,
   type ApprovalTemplate,
   type ApprovalTemplateInput,
 } from './leave-approval-template-fields';
@@ -301,7 +302,8 @@ function cleanWorkflow(p: LeaveWorkflowInput) {
 /**
  * Adds a workflow (`id` null) at the bottom of the list, or changes one where it stands. Refused, with the reason, for a workflow or a
  * company that is not all the administrator's, and for a chosen value that no chosen company has (D5): it is never dropped in silence,
- * because an empty field means everyone. What the workflow already holds is not refused while all its companies stay.
+ * because an empty field means everyone. What the workflow already holds is not refused while all its companies stay. An approver source
+ * that is no longer offered is refused unless this workflow is stored with it (bf9cab9e).
  */
 export async function saveLeaveWorkflow(ctx: SessionContext, id: string | null, p: LeaveWorkflowInput): Promise<{ id: string; name: string; created: boolean }> {
   const next = cleanWorkflow(structuredClone(p));
@@ -313,6 +315,7 @@ export async function saveLeaveWorkflow(ctx: SessionContext, id: string | null, 
     if (next.allCompanies && !scope.everyCompany) throw new LeaveWorkflowError('everyCompanyOnly');
     const names = new Map(scope.companies.map((company) => [company.id, company.name]));
     if (next.companyIds.some((companyId) => !names.has(companyId))) throw new LeaveWorkflowError(scope.everyCompany ? 'companyUnknown' : 'scope');
+    refuseAddedOlderSources(next.levels, before && before.levels);
     const foreign = foreignValuesToRemove(await foreignLeaveWorkflowValuesTx(tx, next), before, next);
     if (foreign.length) throw new LeaveWorkflowError('valuesNotInCompanies', foreign);
     await assertCcEmployeesVisibleTx(tx, next.cc);

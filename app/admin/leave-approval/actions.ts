@@ -16,6 +16,7 @@ import { sanitizeApprovalLevels } from '@/lib/leave-approval-kinds';
 import { LeaveCcConfigError, parseLeaveCcSources } from '@/lib/leave-approval-cc';
 import {
   ApprovalTemplateRefusedError,
+  OlderApprovalSourceError,
   assignApprovalTemplate,
   createApprovalTemplate,
   deleteApprovalTemplate,
@@ -26,6 +27,7 @@ import {
 } from '@/core/leave-approval-template';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 import { LeaveWorkflowOrderInUseError } from '@/core/leave-approval-cutover';
+import { olderSourceRefusal } from '../leave-config/approval-chains/labels';
 import { choosingLeaveTypeWords } from '../leave-config/approval-chains/page-data';
 
 // 0d147b78: the approval editor now lives on the Approval Workflow tab of Leave Settings; post-action
@@ -107,6 +109,7 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
       : await createApprovalTemplate(s, input);
     return { ok: true, id: saved.id, name: saved.name, created: !templateId };
   } catch (e) {
+    if (e instanceof OlderApprovalSourceError) return { ok: false, error: await olderSourceRefusal(e.sources) };
     if (e instanceof ApprovalTemplateRefusedError || e instanceof LeaveWorkflowOrderInUseError) return { ok: false, error: e.message };
     console.error('saveApprovalTemplateAction — unexpected failure while saving an approval template:', e);
     const t = await getTranslations('leaveApproval');

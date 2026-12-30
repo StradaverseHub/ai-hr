@@ -12,7 +12,7 @@
  */
 import { getTranslations } from 'next-intl/server';
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
-import { ApprovalTemplateRefusedError } from '@/core/leave-approval-template-fields';
+import { ApprovalTemplateRefusedError, OlderApprovalSourceError } from '@/core/leave-approval-template-fields';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 import {
   archiveLeaveWorkflow, deleteLeaveWorkflow, leaveWorkflowArchiveCheck, restoreLeaveWorkflow, saveLeaveWorkflow, saveLeaveWorkflowOrder, searchLeaveWorkflowEmployees,
@@ -23,6 +23,7 @@ import { requireAdmin } from '@/lib/authz';
 import { pgErrorDetail } from '@/lib/db-error';
 import { LeaveWorkflowError, type LeaveWorkflowForeignValue } from '@/lib/leave-workflow-order';
 import { publicErrorMessage } from '@/lib/public-error';
+import { olderSourceRefusal } from './labels';
 import { choosingLeaveTypeWords } from './page-data';
 
 type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -31,6 +32,7 @@ export type OrderAnswer = { ok: true; version: number } | { ok: false; error: st
 
 async function refusal(e: unknown): Promise<string> {
   if (e instanceof LeaveWorkflowError) return (await getTranslations('leaveApprovalTemplates.workflows.refused'))(e.code);
+  if (e instanceof OlderApprovalSourceError) return olderSourceRefusal(e.sources);
   // The levels and the CC people are refused in the words the form has always shown.
   if (e instanceof ApprovalTemplateRefusedError) return e.message;
   if (e instanceof LeaveDependencyUnavailable) return (await getTranslations('admin.leaveTypeList.reason'))('busy');

@@ -5,9 +5,9 @@ import { useTranslations } from 'next-intl';
 import { GripVertical } from 'lucide-react';
 import { Badge, Button, inputCls } from '@/components/ui';
 import { SameSpace } from '@/components/ui/same-space';
-import { LEVEL_KINDS, SUPERIOR_LEVEL_KINDS, isFixedLevelKind, superiorDepthOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import { SUPERIOR_LEVEL_KINDS, isFixedLevelKind, isOlderSourceKind, superiorDepthOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import {
-  isSequential, levelIssue, moveItem, nextSourceKind, nextSuperiorKind, offersSequential, tooManySteps, usedSuperiorKinds,
+  isHrAlternative, isSequential, levelIssue, moveItem, nextLevelKind, nextSourceKind, nextSuperiorKind, offersHrAlternative, offersSequential, tooManySteps, usedSuperiorKinds, withSources,
   type LevelDraft, type LevelMode, type SourceDraft,
 } from './level-draft';
 import type { ApprovalLevelLabels } from './labels';
@@ -26,6 +26,10 @@ import { ChosenPeople, EmployeeTable, personLabel, type People, type SearchPeopl
  * bf9cab9e — Direct Superior is one source with a superior level, first to fifth. Employees are found by the server
  * (./people), so no list of employees reaches the browser.
  *
+ * Revision 3 — the sources are Attendance's two, and so is the HR box of a level with one Direct Superior. A source of an older kind is
+ * labelled and stays as it is until somebody changes or removes it; then it is gone from the list. A new workflow and a copy cannot be
+ * saved with one (`keepsOlder` false).
+ *
  * Moving by dragging is for the pointer; Move Up / Move Down are the keyboard path, and every move, add and remove is
  * said in one polite live region and leaves the focus on something that still exists.
  */
@@ -34,12 +38,15 @@ const MODES: LevelMode[] = ['any_one', 'all_required'];
 /** How many chosen people a closed Selected Employees card names before it counts the rest. */
 const NAMES_SHOWN = 3;
 /** What the Approver source list offers: Direct Superior stands for its five levels. */
-const SOURCE_TYPES = LEVEL_KINDS.filter((kind) => (superiorDepthOf(kind) ?? 1) === 1);
+const SOURCE_TYPES: readonly LeaveLevelKind[] = ['direct_manager', 'specific_employee'];
+const noteCls = 'rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200';
 
 export function ApprovalLevelCards({
-  drafts, onChange, people, search, labels,
+  drafts, keepsOlder, onChange, people, search, labels,
 }: {
   drafts: LevelDraft[];
+  /** The form changes a stored workflow: the older sources it opened with may stay. */
+  keepsOlder: boolean;
   onChange: (next: LevelDraft[]) => void;
   people: People;
   search: SearchPeople;
@@ -74,7 +81,7 @@ export function ApprovalLevelCards({
 
   const addLevel = () => {
     const id = newId('level');
-    const level: LevelDraft = { id, mode: 'any_one', sequential: false, sources: [{ id: `${id}-source-0`, kind: 'hr_admin', employmentIds: [] }] };
+    const level: LevelDraft = { id, mode: 'any_one', sequential: false, hrAlternative: false, sources: [{ id: `${id}-source-0`, kind: nextLevelKind(drafts), employmentIds: [] }] };
     change([...drafts, level], t('levelAdded', { level: drafts.length + 1 }), [id]);
   };
   const removeLevel = (index: number) => {
@@ -85,7 +92,7 @@ export function ApprovalLevelCards({
     change(moveItem(drafts, from, to), t('levelMoved', { from: from + 1, to: to + 1 }), focus);
   const setLevel = (index: number, level: LevelDraft) => onChange(drafts.map((l, i) => (i === index ? level : l)));
   const setSources = (index: number, sources: SourceDraft[], say: string, focus: string[]) =>
-    change(drafts.map((l, i) => (i === index ? { ...l, sources } : l)), say, focus);
+    change(drafts.map((l, i) => (i === index ? withSources(l, sources) : l)), say, focus);
 
   const steps = tooManySteps(drafts);
   return (
@@ -95,6 +102,7 @@ export function ApprovalLevelCards({
         <LevelCard
           key={level.id}
           level={level}
+          keepsOlder={keepsOlder}
           index={index}
           total={drafts.length}
           people={people}
@@ -139,7 +147,7 @@ export function ApprovalLevelCards({
           }}
         />
       ))}
-      {steps !== null && <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{t('tooManySteps', { count: steps })}</p>}
+      {steps !== null && <p role="note" className={noteCls}>{t('tooManySteps', { count: steps })}</p>}
       <Button type="button" id={dom('add-level')} className="min-h-11 w-full" onClick={addLevel}>
         <span aria-hidden="true">+</span>{t('addLevel')}
       </Button>
@@ -168,10 +176,10 @@ function DragHandle({ onStart, onEnd }: { onStart: () => void; onEnd: () => void
 }
 
 function LevelCard({
-  level, index, total, people, search, labels, dom, editing, onEditing, onChange, onRemove, onMove,
+  level, keepsOlder, index, total, people, search, labels, dom, editing, onEditing, onChange, onRemove, onMove,
   onAddSource, onRemoveSource, onMoveSource, drag,
 }: {
-  level: LevelDraft; index: number; total: number; people: People; search: SearchPeople;
+  level: LevelDraft; keepsOlder: boolean; index: number; total: number; people: People; search: SearchPeople;
   labels: ApprovalLevelLabels; dom: (id: string) => string;
   editing: string | null; onEditing: (id: string | null, focus: string) => void;
   onChange: (next: LevelDraft, focus?: string[]) => void; onRemove: () => void; onMove: (to: number) => void;
@@ -179,9 +187,9 @@ function LevelCard({
 }) {
   const t = useTranslations('leaveApprovalTemplates.level');
   const n = index + 1;
-  const issue = levelIssue(level);
-  const offered = offersSequential(level), inOrder = isSequential(level);
-  const ids = { title: dom(`${level.id}-title`), sequential: dom(`${level.id}-sequential`), why: dom(`${level.id}-sequential-why`), issue: dom(`${level.id}-issue`) };
+  const issue = levelIssue(level, keepsOlder);
+  const offered = offersSequential(level), inOrder = isSequential(level), hrOffered = offersHrAlternative(level);
+  const ids = { title: dom(`${level.id}-title`), hr: dom(`${level.id}-hr-help`), sequential: dom(`${level.id}-sequential`), why: dom(`${level.id}-sequential-why`), issue: dom(`${level.id}-issue`) };
   const sources = t('sourceCount', { count: level.sources.length });
   const summaries = [
     { key: 'any', text: `${t('modeAnyOne')} · ${sources}` },
@@ -189,7 +197,8 @@ function LevelCard({
     { key: 'all', text: `${t('modeAll')} · ${sources}` },
     { key: 'all_in_order', text: `${t('modeAll')} · ${t('inOrder')} · ${sources}` },
   ] as const;
-  const issueText = issue && (issue.code === 'no_source' ? t('issueNoSource') : t('issueIncomplete'));
+  // The card of an older source says itself what to do with it.
+  const issueText = issue && issue.code !== 'older_source' && (issue.code === 'no_source' ? t('issueNoSource') : t('issueIncomplete'));
   return (
     <section id={dom(level.id)} tabIndex={-1} aria-labelledby={ids.title} {...dropTarget(drag.overLevel, drag.dropLevel)}
       className="overflow-hidden rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -238,16 +247,17 @@ function LevelCard({
                   source={source}
                   position={position}
                   level={level}
+                  keepsOlder={keepsOlder}
                   people={people}
                   search={search}
                   labels={labels}
                   dom={dom}
                   open={editing === source.id}
                   onOpen={(open) => onEditing(open ? source.id : null, open ? `${source.id}-type` : `${source.id}-edit`)}
-                  onChange={(next, focus) => onChange({ ...level, sources: level.sources.map((s) => (s.id === source.id ? next : s)) }, focus)}
+                  onChange={(next, focus) => onChange(withSources(level, level.sources.map((s) => (s.id === source.id ? next : s))), focus)}
                   onRemove={() => onRemoveSource(position)}
                   onMove={(to) => onMoveSource(position, to)}
-                  issue={issue && issue.source === position ? <p id={dom(`${source.id}-issue`)} className="text-sm font-medium text-amber-800 dark:text-amber-300">{issueText}</p> : null}
+                  issue={issueText && issue?.source === position ? <p id={dom(`${source.id}-issue`)} className="text-sm font-medium text-amber-800 dark:text-amber-300">{issueText}</p> : null}
                   drag={drag}
                 />
               ))}
@@ -259,6 +269,17 @@ function LevelCard({
             <span aria-hidden="true">+</span>{t('addSource')}
           </Button>
         </div>
+        {/* Both boxes always have their place, and the words of a greyed one the space of the others: choosing a mode or a source moves neither. */}
+        <label className={`flex min-h-11 items-start gap-3 rounded-lg border border-border p-3 text-sm ${hrOffered ? 'cursor-pointer' : ''}`}>
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={isHrAlternative(level)} disabled={!hrOffered} aria-label={t('hrAlternative')} aria-describedby={ids.hr}
+            onChange={(e) => onChange({ ...level, hrAlternative: e.target.checked })} />
+          <span className={hrOffered ? '' : 'text-muted-foreground'}>
+            <span className="block font-medium">{t('hrAlternative')}</span>
+            <span id={ids.hr} className="block text-xs text-muted-foreground">
+              <SameSpace show={hrOffered ? 'what' : 'when'} options={[{ key: 'what', text: t('hrAlternativeHint') }, { key: 'when', text: t('hrAlternativeNeeds') }]} />
+            </span>
+          </span>
+        </label>
         <label className={`flex min-h-11 items-start gap-3 rounded-lg border border-border p-3 text-sm ${offered ? 'cursor-pointer' : ''}`}>
           <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={inOrder} disabled={!offered} aria-label={t('sequential')}
             aria-describedby={offered ? ids.sequential : `${ids.sequential} ${ids.why}`} onChange={(e) => onChange({ ...level, sequential: e.target.checked })} />
@@ -280,9 +301,9 @@ function LevelCard({
 }
 
 function SourceCard({
-  source, position, level, people, search, labels, dom, open, onOpen, onChange, onRemove, onMove, issue, drag,
+  source, position, level, keepsOlder, people, search, labels, dom, open, onOpen, onChange, onRemove, onMove, issue, drag,
 }: {
-  source: SourceDraft; position: number; level: LevelDraft; people: People; search: SearchPeople;
+  source: SourceDraft; position: number; level: LevelDraft; keepsOlder: boolean; people: People; search: SearchPeople;
   labels: ApprovalLevelLabels; dom: (id: string) => string; open: boolean; onOpen: (open: boolean) => void;
   onChange: (next: SourceDraft, focus?: string[]) => void; onRemove: () => void; onMove: (to: number) => void; issue: ReactNode; drag: DragHandlers;
 }) {
@@ -290,7 +311,7 @@ function SourceCard({
   const tPeople = useTranslations('leaveApprovalTemplates.people');
   const n = position + 1;
   const fixed = isFixedLevelKind(source.kind);
-  const superior = superiorDepthOf(source.kind) !== null;
+  const superior = superiorDepthOf(source.kind) !== null, older = isOlderSourceKind(source.kind);
   const title = superior ? labels.kindLabels.direct_manager : labels.kindLabels[source.kind];
   const levelName = (kind: LeaveLevelKind) => labels.superiorLevels[kind as keyof typeof labels.superiorLevels];
   // Said by a screen reader for the card and its buttons, so two Direct Superior cards can be told apart.
@@ -302,9 +323,9 @@ function SourceCard({
   const names = count > NAMES_SHOWN ? t('namesAndMore', { names: shown, count: count - NAMES_SHOWN }) : shown;
   const ended = source.employmentIds.filter(isLeft);
   const usedLevels = usedSuperiorKinds(level, source.id), freeLevel = nextSuperiorKind(level, source.id);
-  const usedKinds = new Set(level.sources.filter((s) => s.id !== source.id).map((s) => s.kind));
   const inSource = new Map(level.sources.flatMap((s, i) => (s.id === source.id ? [] : s.employmentIds.map((id) => [id, i + 1] as const))));
-  const issueId = issue ? dom(`${source.id}-issue`) : undefined;
+  const olderId = dom(`${source.id}-older`);
+  const issueId = [issue && dom(`${source.id}-issue`), older && olderId].filter(Boolean).join(' ') || undefined;
   const searchId = `${source.id}-search`;
   const personId = (id: string, part: 'up' | 'down' | 'remove') => `${source.id}-${id}-${part}`;
   const setPeople = (employmentIds: string[], focus?: string[]) => onChange({ ...source, employmentIds }, focus);
@@ -318,8 +339,10 @@ function SourceCard({
       <label className="block font-medium" htmlFor={dom(`${source.id}-type`)}>{t('sourceType')}</label>
       <select id={dom(`${source.id}-type`)} className={`${inputCls} min-h-11 max-sm:px-2`} value={superior ? 'direct_manager' : source.kind} onChange={(e) => setType(e.target.value as LeaveLevelKind)}>
         {SOURCE_TYPES.map((kind) => (
-          <option key={kind} value={kind} disabled={superiorDepthOf(kind) !== null ? freeLevel === null : !isFixedLevelKind(kind) && usedKinds.has(kind)}>{labels.kindLabels[kind]}</option>
+          <option key={kind} value={kind} disabled={superiorDepthOf(kind) !== null && freeLevel === null}>{labels.kindLabels[kind]}</option>
         ))}
+        {/* Only while the source still is one: another choice takes it off the list. */}
+        {older && <option value={source.kind}>{labels.kindLabels[source.kind]}</option>}
       </select>
     </div>
   );
@@ -332,7 +355,10 @@ function SourceCard({
         <DragHandle onStart={() => drag.source(source.id)} onEnd={drag.end} />
         <span aria-hidden="true" className="my-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</span>
         <div className="min-w-0 flex-1 basis-40 py-0.5">
-          <p className="text-sm font-semibold">{title}</p>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <p className="text-sm font-semibold">{title}</p>
+            {older && <Badge variant="warning">{t('olderSource')}</Badge>}
+          </div>
           {fixed && !open ? (
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
               <span className="min-w-0 break-words">{count === 0 ? t('noEmployees') : t('employeeCount', { count, names })}</span>
@@ -353,6 +379,11 @@ function SourceCard({
           <Button type="button" variant="outline" className={wordButton} aria-label={t('removeSource', named)} onClick={onRemove}>{t('remove')}</Button>
         </span>
       </div>
+      {older && (
+        <p id={olderId} className={noteCls}>
+          <strong className="font-semibold">{keepsOlder ? t('olderSourceWorks') : t('olderSourceReplace')}</strong> {keepsOlder ? t('olderSourceKeep') : t('olderSourceReplaceHow')}
+        </p>
+      )}
       {open && (
         // On a phone the fields take the card's whole width: a frame of their own would cut the words in the lists.
         <div className="space-y-3 border-t border-border pt-3 sm:rounded-lg sm:border sm:bg-muted/30 sm:p-3">

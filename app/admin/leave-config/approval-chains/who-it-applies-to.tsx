@@ -11,11 +11,15 @@
  * be removed before the workflow can be saved: dropped in silence, its field would be empty, and empty means everyone.
  *
  * Until a company is chosen the fields stand in their place, greyed.
+ *
+ * bf9cab9e — THE WORDS OF THE GROUPS ARE ATTENDANCE'S OWN (`attendanceWorkflow.groups`), and each group ends with the line that says whom it
+ * matches. The line has the space of the longest sentence it can say of an empty group, so a first choice moves nothing.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { SameSpace } from '@/components/ui/same-space';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch, type SearchAnswer } from '@/components/paged-search';
 import { visibleHorizontalBounds } from '@/components/ui/anchored-panel';
 import { useFitToView } from '@/components/ui/fit-to-view';
@@ -87,6 +91,7 @@ export function WhoItAppliesTo({ draft, onChange, reach, everyCompany, actions }
   draft: ReachDraft; onChange: (next: ReachDraft) => void; reach: Reach; everyCompany: boolean; actions: ReachActions;
 }) {
   const t = useTranslations('leaveApprovalTemplates.workflows.who');
+  const groupWords = useTranslations('attendanceWorkflow.groups');
   const root = useId();
   const added = useRef(0);
   const focus = useRef<string | null>(null);
@@ -114,10 +119,14 @@ export function WhoItAppliesTo({ draft, onChange, reach, everyCompany, actions }
         </label>
       </div>
       <div className="space-y-3">
-        <p className="text-sm"><StepNumber of={2} /><span className="font-medium">{t('eligibility')}</span> <span className="text-muted-foreground">{t('eligibilityHelp')}</span></p>
+        <p className="text-sm"><StepNumber of={2} /><span className="font-medium">{t('eligibility')}</span> <span className="text-muted-foreground">{groupWords('help')}</span></p>
         {draft.groups.map((group, index) => (
           <div key={group.key} className="space-y-3">
-            {index > 0 && <p className="text-center text-sm font-medium text-muted-foreground">{t('or')}</p>}
+            {index > 0 && (
+              <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-primary">
+                <span aria-hidden="true" className="h-px flex-1 bg-border" />{groupWords('or')}<span aria-hidden="true" className="h-px flex-1 bg-border" />
+              </p>
+            )}
             <EligibilityGroup id={`${root}${group.key}`} number={index + 1} values={group.values} off={off ? t('companyFirst') : null} reach={reach} searchValues={searchValues}
               alone={draft.groups.length === 1}
               onChange={(values) => onChange({ ...draft, groups: draft.groups.map((one) => (one.key === group.key ? { ...one, values } : one)) })}
@@ -129,7 +138,7 @@ export function WhoItAppliesTo({ draft, onChange, reach, everyCompany, actions }
             const key = `group-new-${++added.current}`;
             setGroups([...draft.groups, { key, values: {} }], t('groupAdded', { number: draft.groups.length + 1 }), key);
           }}>
-          <span aria-hidden="true">+</span>{t('addGroup')}
+          {groupWords('add')}
         </Button>
         <p className="sr-only" aria-live="polite">{said}</p>
       </div>
@@ -144,10 +153,17 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
 }) {
   const t = useTranslations('leaveApprovalTemplates.workflows.who');
   const words = useTranslations('attendanceWorkflow');
+  const groupWords = useTranslations('attendanceWorkflow.groups');
   const format = useFormatter();
+  const nameOf = useValueName(reach.names);
   const filled = WHO_MORE_FIELDS.filter(([field]) => values[field]?.length).length;
   // Open by itself when it holds something; after that HR opens and closes it.
   const [open, setOpen] = useState(filled > 0);
+  const conditions = [...WHO_MAIN_FIELDS, ...WHO_MORE_FIELDS].flatMap(([field, word]) => (values[field]?.length ? [groupWords('condition', {
+    field: word ? words(word) : t('employee'), values: format.list(values[field].map((one) => nameOf(field, one).label), { type: 'disjunction' }),
+  })] : []));
+  const matches = conditions.length ? groupWords('summary', { conditions: format.list(conditions, { type: 'conjunction' }) }) : groupWords('everyone');
+  const unfinished = !alone && conditions.length === 0;
   const picker = ([field, word]: (typeof WHO_MAIN_FIELDS)[number] | (typeof WHO_MORE_FIELDS)[number]) => (
     <FieldPicker key={field} field={field} label={word ? words(word) : t('employees')} value={values[field] ?? NONE} off={off} reach={reach} searchValues={searchValues}
       onChange={(next) => { const rest = { ...values }; if (next.length) rest[field] = next; else delete rest[field]; onChange(rest); }} />
@@ -155,21 +171,29 @@ function EligibilityGroup({ id, number, values, off, reach, searchValues, alone,
   return (
     <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="space-y-4 rounded-xl border border-border p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-sm font-semibold">{t('group', { number })}</h3>
-        {onRemove && <Button type="button" variant="outline" aria-label={t('removeGroupNumber', { number })} onClick={onRemove}>{t('removeGroup')}</Button>}
+        <h3 id={`${id}-title`} className="text-sm font-semibold">{groupWords('groupNumber', { number })}</h3>
+        {onRemove && <Button type="button" variant="outline" aria-label={groupWords('remove', { number })} onClick={onRemove}>{t('removeGroup')}</Button>}
       </div>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{WHO_MAIN_FIELDS.map(picker)}</div>
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
-          {t('more')} <span className="font-normal text-muted-foreground">({filled ? t('moreSet', { count: filled }) : format.list(WHO_MORE_FIELDS.map(([, word]) => words(word)), { type: 'unit' })})</span>
+          {groupWords('more')} <span className="font-normal text-muted-foreground">({filled ? groupWords('moreSet', { count: filled }) : format.list(WHO_MORE_FIELDS.map(([, word]) => words(word)), { type: 'unit' })})</span>
         </summary>
         <div className="mt-2 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">{WHO_MORE_FIELDS.map(picker)}</div>
       </details>
-      {!alone && leaveWorkflowGroupIsEmpty(values) && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t('groupEmpty')}</p>}
+      <p aria-live="polite" data-matches className={cn('rounded-md bg-muted px-3 py-2 text-sm', unfinished && 'font-medium text-amber-800 dark:text-amber-300')}>
+        <SameSpace show={unfinished ? 'unfinished' : 'matches'} options={[{ key: 'matches', text: matches }, { key: 'unfinished', text: t('groupEmpty') }]} />
+      </p>
     </section>
   );
 }
 const NONE: string[] = [];
+/** What a chosen value is called: an employment type by its translation, everything else by the name the form learnt. */
+function useValueName(names: ReadonlyMap<string, NamedValue>): (field: Field, value: string) => NamedValue {
+  const t = useTranslations('leaveApprovalTemplates.workflows.who');
+  const types = useTranslations('org.types');
+  return (field, value) => (field === 'employmentTypes' ? { label: types.has(value) ? types(value) : value, code: null } : names.get(valueKey(field, value)) ?? { label: t('unavailable'), code: null });
+}
 /** The two steps of this section, companies first. A screen reader has the order from the page itself. */
 const StepNumber = ({ of }: { of: number }) => <span aria-hidden="true">{of}. </span>;
 
@@ -215,6 +239,7 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
 }) {
   const t = useTranslations('leaveApprovalTemplates.workflows.who');
   const types = useTranslations('org.types');
+  const valueName = useValueName(names);
   const id = useId();
   const root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const [wanted, setOpen] = useState(false);
@@ -231,9 +256,7 @@ function ValuePicker({ field, number, label, required = false, value, names, lea
   }, [open, id]);
 
   const nameOf = (one: string): string => {
-    if (field === 'employmentTypes') return types.has(one) ? types(one) : one;
-    const named = names.get(valueKey(field, one));
-    if (!named) return t('unavailable');
+    const named = valueName(field, one);
     return field === 'employeeIds' && named.code ? `${named.label} (${named.code})` : named.label;
   };
   const chosen = new Set(value);
