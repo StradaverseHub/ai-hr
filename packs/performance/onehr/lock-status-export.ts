@@ -1,15 +1,19 @@
 // The Lock status file: every calibration scope of a cycle in four sheets, locks and inputs only, never a band
 // (live: _calib_progress_sheets). A scope is listed when the reader holds calibration.read over someone in it, and only
 // those people are counted. The Calibrator sheet has its headings only: unit calibration groups are not in this build.
-// HOD rows leave "Inputs in" and the two line-manager counts blank.
+// A HOD row counts the line manager's KPI moderation and competency review once that part has opened. A HOD's review
+// also counts as in where a higher tier's lock has closed it.
 import { and, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '@/db/client';
-import { company, employment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, reviewCycle } from '@/db/schema';
+import { company, employment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, reviewCycle } from '@/db/schema';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { loadAccess } from './access-store';
 import { businessGroupOf } from './business-group';
 import { calibrationWindowState } from './calibration-list-model';
-import { policySchema, ratedPerformance, type Tier } from './model';
+import { chairLeavesUnmoderated } from './chair-model';
+import { chairState } from './chair-state';
+import { partWindow } from './cycle-window-model';
+import { kpiSchema, policySchema, ratedPerformance, type Tier } from './model';
 
 export type Sheet = { name: string; head: string[]; rows: string[][] };
 
@@ -36,14 +40,31 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
     performance: e?.performanceLockedAt ?? e?.lockedAt ?? s.performanceLockedAt ?? s.lockedAt,
     potential: e?.potentialLockedAt ?? e?.lockedAt ?? s.potentialLockedAt ?? s.lockedAt,
   });
-  const both = (s: Session, e: Entry) => { const at = locked(s, e); return (!pm || !!at.performance) && (!pot || !!at.potential); };
-
-  // Whether each person's earlier tiers are locked, from the whole read: a scope outside the reader's still counts.
-  const hod = new Map<string, { done: boolean; session: string }>(), bu = new Map<string, boolean>();
+  // Locks by person from the whole read: a scope outside the reader's still counts.
+  const axes = ([['performance', pm], ['potential', pot]] as const).filter(([, on]) => on).map(([axis]) => axis);
+  const buLocked = new Map<string, Set<'performance' | 'potential'>>(), bgLocked = new Set<string>(), bu = new Map<string, boolean>();
   for (const { session: s, entry: e } of found) {
-    if (s.tier === 'hod') hod.set(e.reviewId, { done: both(s, e), session: s.id });
-    if (s.tier === 'bu') bu.set(e.reviewId, both(s, e));
+    const at = locked(s, e);
+    if (s.tier === 'bu') {
+      bu.set(e.reviewId, axes.every((axis) => !!at[axis]));
+      buLocked.set(e.reviewId, new Set(axes.filter((axis) => !!at[axis])));
+    }
+    if (s.tier === 'bg' && axes.some((axis) => !!at[axis])) bgLocked.add(e.reviewId);
   }
+  // A HOD's review is in when each axis is locked by them or closed by a higher lock over any of their people.
+  const hodOf = new Map<string, string>(), own = new Map<string, Set<string>>(), closed = new Map<string, Set<string>>();
+  for (const { session: s, entry: e } of found) {
+    if (s.tier !== 'hod' || !s.anchorEmploymentId) continue;
+    const id = s.anchorEmploymentId, at = locked(s, e);
+    hodOf.set(e.reviewId, id);
+    const mine = own.get(id) ?? new Set<string>(), above = closed.get(id) ?? new Set<string>();
+    for (const axis of axes) {
+      if (at[axis]) mine.add(axis);
+      if (bgLocked.has(e.reviewId) || buLocked.get(e.reviewId)?.has(axis)) above.add(axis);
+    }
+    own.set(id, mine); closed.set(id, above);
+  }
+  const hodIn = (id: string) => axes.every((axis) => own.get(id)!.has(axis) || closed.get(id)!.has(axis));
 
   const scopes = new Map<string, { session: Session; entries: Entry[] }>();
   for (const { session, entry } of found) {
@@ -59,6 +80,35 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
   const seats = await tx.select({ type: leaderSeat.seatType, companyId: leaderSeat.companyId, holder: leaderSeat.holderEmploymentId }).from(leaderSeat)
     .where(and(isNull(leaderSeat.endedAt), or(isNull(leaderSeat.validTo), gte(leaderSeat.validTo, today))));
 
+  // The line manager's two parts, for the people on the HOD rows.
+  const now = new Date();
+  const opened = (cell: 'pm_approve' | 'tc_approve', on: boolean) => on && partWindow(policy, cell, now).state !== 'not_open';
+  const kpiOpen = opened('pm_approve', !!policy.modules.pm), compOpen = opened('tc_approve', !!policy.modules.tm);
+  const hodReviews = [...scopes.values()].flatMap((s) => s.session.tier === 'hod' ? s.entries.map((e) => e.reviewId) : []);
+  const reviews = new Map(hodReviews.length ? (await tx.select({
+    id: onehrReview.reviewId, kpis: onehrReview.kpis, submitted: onehrReview.resultsSubmittedAt, moderated: onehrReview.managerPerformance,
+    competencies: onehrReview.competencies, competency: onehrReview.competencyStatus,
+  }).from(onehrReview).where(inArray(onehrReview.reviewId, hodReviews))).map((r) => [r.id, r]) : []);
+  const seat = await chairState(tx);
+  // Each part answers done, waiting (still to come from the line manager or the person) or not counted.
+  type Part = 'done' | 'waiting' | 'none';
+  const kpiPart = (e: Entry): Part => {
+    const r = reviews.get(e.reviewId);
+    if (!r) return 'none';
+    const lines = kpiSchema.array().parse(r.kpis), takes = lines.some((k) => !k.hrOwned);
+    if (!r.submitted) return takes ? 'waiting' : 'none';
+    if (chairLeavesUnmoderated(seat, e.employmentId, access.link.managerOf(e.employmentId)?.employmentId ?? null)) return 'none';
+    return r.moderated ? 'done' : 'waiting';
+  };
+  const compPart = (e: Entry): Part => {
+    const r = reviews.get(e.reviewId);
+    if (!r || !(r.competencies as unknown[]).length) return 'none';
+    if (r.competency === 'pending') return 'waiting';
+    const unreviewed = !seat.competency && !!seat.chair && e.employmentId !== seat.chair
+      && access.link.managerOf(e.employmentId)?.employmentId === seat.chair;
+    return unreviewed ? 'none' : r.competency === 'reviewed' ? 'done' : 'waiting';
+  };
+
   const rows: Record<'hod' | 'bu' | 'bg', string[][]> = { hod: [], bu: [], bg: [] };
   for (const { session: s, entries } of scopes.values()) {
     const tier = s.tier as 'hod' | 'bu' | 'bg';
@@ -71,20 +121,26 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
     const names = who.map((p) => p?.name ?? '').filter(Boolean).join(', ');
     const codes = who.map((p) => p?.employeeNo ?? '').filter(Boolean).join(', ');
     const window = calibrationWindowState(policy, s.tier as Tier, cycle!.status === 'closed');
-    const axis = (on: boolean, at: Date | null) => !on ? '' : at ? `Locked ${day(at)}` : window.window === 'closed' ? 'Closed' : window.window === 'upcoming' ? 'Not open yet' : 'Open';
-    const own = locked(s), n = entries.length, closes = window.closesOn ?? '';
+    const byBg = tier === 'bu' && entries.some((e) => bgLocked.has(e.reviewId));
+    const axis = (on: boolean, at: Date | null) => !on ? '' : at ? `Locked ${day(at)}` : byBg ? "Closed by the BG CEO's lock" : 'Open';
+    const at = locked(s), n = entries.length, closes = window.closesOn ?? '';
     if (tier === 'hod') {
       const departments = [...new Set(entries.map((e) => placed.get(e.employmentId)?.department).filter((d): d is string => !!d))].sort().join(', ');
-      rows.hod.push([group, unit, departments || 'Their people', names, codes, String(n), '', '', '', '', axis(pm, own.performance), axis(pot, own.potential), closes]);
+      const kpi = kpiOpen ? entries.map(kpiPart) : null, comp = compOpen ? entries.map(compPart) : null;
+      const count = (parts: Part[] | null) => parts
+        ? `${parts.filter((x) => x === 'done').length} of ${parts.filter((x) => x !== 'none').length}` : '';
+      const inputs = kpi || comp ? entries.filter((_, i) => kpi?.[i] !== 'waiting' && comp?.[i] !== 'waiting').length : null;
+      rows.hod.push([group, unit, departments || 'Their people', names, codes, String(n),
+        inputs === null ? '' : String(inputs), inputs === null ? '' : String(n - inputs), count(kpi), count(comp),
+        axis(pm, at.performance), axis(pot, at.potential), closes]);
     } else if (tier === 'bu') {
-      const above = new Map<string, boolean>();
-      for (const e of entries) { const below = hod.get(e.reviewId); if (below) above.set(below.session, (above.get(below.session) ?? true) && below.done); }
-      const inputs = entries.filter((e) => hod.get(e.reviewId)?.done ?? true).length;
-      rows.bu.push([group, unit, names, codes, String(n), above.size ? `${[...above.values()].filter(Boolean).length} of ${above.size}` : '',
-        String(inputs), String(n - inputs), axis(pm, own.performance), axis(pot, own.potential), closes]);
+      const hods = [...new Set(entries.flatMap((e) => hodOf.get(e.reviewId) ?? []))];
+      const inputs = entries.filter((e) => { const id = hodOf.get(e.reviewId); return !id || hodIn(id); }).length;
+      rows.bu.push([group, unit, names, codes, String(n), `${hods.filter(hodIn).length} of ${hods.length}`,
+        String(inputs), String(n - inputs), axis(pm, at.performance), axis(pot, at.potential), closes]);
     } else {
       const under = entries.flatMap((e) => bu.has(e.reviewId) ? [bu.get(e.reviewId)!] : []);
-      const box = [own.performance, own.potential].filter((_, i) => [pm, pot][i]);
+      const box = [at.performance, at.potential].filter((_, i) => [pm, pot][i]);
       rows.bg.push([group, unit, names, codes, String(n), under.length ? (under.every(Boolean) ? 'Yes' : 'No') : '',
         box.length && box.every(Boolean) ? `Locked ${day(box[0]!)}` : 'Can lock any time', closes]);
     }
