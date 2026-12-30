@@ -50,6 +50,19 @@ const places = (page: Page) => page.evaluate(() => {
   return { fixed: out, table: Math.round((main.querySelector('table')!.getBoundingClientRect().top + scrolled) * 10) / 10 };
 });
 
+/** Gives the page `wants`: how wide the words of an element are when nothing holds them in. */
+const measuring = (page: Page) => page.addInitScript(() => {
+  (window as unknown as { wants: (el: HTMLElement) => number }).wants = (el) => {
+    const twin = el.cloneNode(true) as HTMLElement;
+    twin.removeAttribute('id');
+    twin.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none;overflow:visible';
+    el.parentElement!.append(twin);
+    const needs = twin.getBoundingClientRect().width;
+    twin.remove();
+    return needs;
+  };
+});
+declare const wants: (el: HTMLElement) => number;
 /** The open line of filters: its height, how many lines its fields and buttons stand on, and every word that is cut or box that is
  *  out of the line or over its neighbour. */
 const line = (page: Page) => page.evaluate(() => {
@@ -63,12 +76,12 @@ const line = (page: Page) => page.evaluate(() => {
     if (r.right > bounds.right + 1 || r.left < bounds.left - 1) problems.push(`${name}: out of the line by ${Math.round(Math.max(r.right - bounds.right, bounds.left - r.left))}`);
     if (next && Math.abs(next.bottom - r.bottom) < 2 && next.left < r.right + 3) problems.push(`${name}: touches the next (${Math.round(next.left - r.right)})`);
   });
-  // Every caption stands on one line and whole; a chosen value and a button show all their letters.
-  for (const el of grid.querySelectorAll<HTMLElement>('span, a, button')) {
-    if (!shown(el) || el.closest('[data-testid="application-status-more-panel"]')) continue;
-    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') problems.push(`${el.textContent!.trim().slice(0, 40)}: ${el.scrollWidth} in ${el.clientWidth}`);
+  // Every caption, chosen value and date shows all its letters, on one line. The buttons are as wide as their words.
+  for (const el of grid.querySelectorAll<HTMLElement>('span:not(:has(*))')) {
+    if (!shown(el) || el.closest('[data-testid="application-status-more-panel"], [data-testid="application-status-more-filters"]')) continue;
+    const [needs, has] = [wants(el), el.getBoundingClientRect().width];
+    if (needs > has + 0.1) problems.push(`${el.textContent}: ${needs.toFixed(1)} in ${has.toFixed(1)}`);
   }
-  for (const el of fields) { const caption = el.querySelector<HTMLElement>('span')!; if (caption.getBoundingClientRect().height > 26) problems.push(`${caption.textContent}: on two lines`); }
   const search = grid.querySelector<HTMLInputElement>('input[type="search"]')!, style = getComputedStyle(search), pen = document.createElement('canvas').getContext('2d')!;
   pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const words = pen.measureText(search.placeholder).width, room = search.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -87,11 +100,14 @@ const over = (page: Page) => page.evaluate(() => {
   if (r.left < 0 || r.right > window.innerWidth || r.top < 0 || r.bottom > window.innerHeight) problems.push(`outside the window: ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}`);
   for (const [x, y] of [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]] as const)
     if (!panel.contains(document.elementFromPoint(x, y))) problems.push(`covered or cut at ${Math.round(x - r.left)},${Math.round(y - r.top)}`);
-  for (const el of panel.querySelectorAll<HTMLElement>('span, label, button')) if (el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') problems.push(`${el.textContent!.trim().slice(0, 40)}: ${el.scrollWidth} in ${el.clientWidth}`);
+  for (const el of panel.querySelectorAll<HTMLElement>('span:not(:has(*))')) {
+    const has = el.getBoundingClientRect().width;
+    if (has > 1 && wants(el) > has + 0.1) problems.push(`${el.textContent}: ${wants(el).toFixed(1)} in ${has.toFixed(1)}`);
+  }
   if (panel.scrollWidth > panel.clientWidth + 1) problems.push('the panel scrolls sideways');
   // A phone may have less room than the panel is tall: it then scrolls inside itself.
   const scrolls = panel.scrollHeight - panel.clientHeight;
-  if (scrolls > 1 && window.innerWidth >= 640) problems.push(`the panel scrolls by ${scrolls}`);
+  if (scrolls > 1 && (window.innerWidth >= 640 || r.height < 280)) problems.push(`the panel is ${Math.round(r.height)} tall and scrolls by ${scrolls}`);
   return { width: Math.round(r.width), height: Math.round(r.height), scrolls, problems };
 });
 
@@ -145,11 +161,17 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     await page.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch { /* blank page */ } });
+    await measuring(page);
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 400)));
     page.on('request', (r) => { if (r.method() !== 'GET' && r.method() !== 'HEAD' && r.url().startsWith(origin)) sent.push(`${r.method()} ${new URL(r.url()).pathname}${r.headers()['next-action'] ? ' action' : ''}`); });
     return page;
   };
-  const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `46df174c-${name}.png`) });
+  /** A picture of the page at rest, without the button of the development server. */
+  const shot = async (page: Page, name: string) => {
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('nextjs-portal').forEach((el) => { el.style.display = 'none'; }));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(evidence, `46df174c-${name}.png`) });
+  };
   /** The page is there and its controls listen: a press before that is lost. */
   const ready = async (page: Page) => {
     await page.waitForFunction(() => { const button = document.querySelector('[data-testid="application-status-filters"]'); return !!button && Object.keys(button).some((key) => key.startsWith('__reactFiber')); });
@@ -253,6 +275,8 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     expect(await said(page), 'open after Apply, and it counts them').toBe('true Filters (4)');
     expect(await form(page).getByRole('button', { name: 'Company', exact: true }).textContent()).toBe('2 chosen');
     await shot(page, `${size}-5-applied`);
+    // "2 chosen" and "Annual Leave" show whole.
+    wrong.push(...(await line(page)).problems.map((problem) => `${size} applied: ${problem}`));
     await button(page).click();
     expect([await said(page), await rows(page)]).toEqual(['false Filters (4)', 7]);
     await shot(page, `${size}-6-applied-closed`);

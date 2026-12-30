@@ -188,11 +188,13 @@ function FilterForm({ query, companies, departments, leaveTypes, roles, approver
         e.preventDefault();
         apply();
       }}
-      className="relative @container"
+      className="@container"
     >
       <div className={cn(
         'grid grid-cols-1 gap-3 @xl:grid-cols-2',
-        '@min-[54rem]:grid-cols-[minmax(11.75rem,1.3fr)_repeat(3,minmax(0,1fr))_minmax(0,1.1fr)_auto] @min-[54rem]:items-end @min-[54rem]:gap-2',
+        // The two dates always show whole; Leave Type has a little more room than Company and Department, for "Annual Leave".
+        '[--dates:13rem] @min-[68rem]:[--dates:14.25rem]',
+        '@min-[54rem]:grid-cols-[minmax(var(--dates),1.3fr)_repeat(2,minmax(0,.95fr))_repeat(2,minmax(0,1.1fr))_auto] @min-[54rem]:items-end @min-[54rem]:gap-2',
       )}>
         <div role="group" aria-labelledby={leaveDate} className={field}>
           <span id={leaveDate} className={caption}>{t('leave')}</span>
@@ -210,7 +212,7 @@ function FilterForm({ query, companies, departments, leaveTypes, roles, approver
           <span className={caption}>{t('employee')}</span>
           <input type="search" maxLength={100} value={draft.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('employeePlaceholder')} className={control} />
         </label>
-        <div className="flex flex-wrap items-center gap-2 @xl:col-span-2 @min-[54rem]:col-span-1 @min-[54rem]:flex-nowrap">
+        <div className="relative flex flex-wrap items-center gap-2 @xl:col-span-2 @min-[54rem]:static @min-[54rem]:col-span-1 @min-[54rem]:flex-nowrap">
           <MoreFilters root={moreRoot} trigger={moreButton} open={more} onOpenChange={setMore} onClose={closeMore} inUse={applicationFiltersInUse(query.filters).more}>
             <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
               {(['appliedFrom', 'appliedTo'] as const).map((key) => (
@@ -279,7 +281,8 @@ function MoreFilters({ root, trigger, open, onOpenChange, onClose, inUse, childr
     };
   }, [open, root]);
   return (
-    // On a narrow screen the panel is as wide as the form and stands under its last line; beside the fields, under its own button.
+    // On a narrow screen the panel is as wide as the line of buttons and stands under it, or above it where there is more room; beside the
+    // fields, under its own button.
     <div ref={root} className="@min-[54rem]:relative" onBlur={(e) => { if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget)) onOpenChange(false); }}>
       <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => onOpenChange(!open)} data-testid="application-status-more-filters" className={cn(btnGhost, 'relative gap-1', button)}>
         {t('moreFilters')}

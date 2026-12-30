@@ -41,8 +41,9 @@ import * as schema from '../db/schema';
 import LeaveApplicationStatusPage from '../app/leave/application-status/page';
 import {leaveApplicationApprovers} from '../core/leave-application-status';
 import {allowedCompanies} from '../core/read';
+import {setLabelGlobal} from '../core/system-labels';
 import {superiorDepthOf} from '../lib/leave-approval-kinds';
-import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
@@ -115,7 +116,8 @@ beforeAll(async()=>{
  const fifth=people.filter((_,i)=>superiorOf(i,5)===manager).length;
  expect(fifth,'most people stand five levels below the first').toBeGreaterThan(500);
  for(let i=0;i<lines.length;i+=500)await owner.db.insert(schema.reportingLine).values(lines.slice(i,i+500));
- [stores,office]=(await owner.db.insert(schema.department).values(['Fictional Stores','Fictional Office'].map(name=>({tenantId:b.tenantId,companyId:b.companyId,name,isGlobal:true}))).returning({id:schema.department.id})).map(d=>d.id) as [string,string];
+ [stores,office]=(await owner.db.insert(schema.department).values(['Fictional Stores','Fictional Office'].map(name=>({tenantId:b.tenantId,companyId:b.companyId,name}))).returning({id:schema.department.id})).map(d=>d.id) as [string,string];
+ for(const labelId of [stores,office])await setLabelGlobal(adminCtx(b),{kind:'department',labelId,isGlobal:true});
  await owner.client`insert into assignment(tenant_id,employment_id,department_id,employment_type,valid_from)
   select ${b.tenantId}::uuid,e.id,case when e.ord%40=1 then ${stores}::uuid else ${office}::uuid end,'full_time'::employment_type,date '2024-01-01' from unnest(${'{'+people.join(',')+'}'}::uuid[]) with ordinality e(id,ord)`;
  [unused,emergency]=(await owner.db.insert(schema.leaveType).values([{code:'FUNUSED',name:'Fictional Unused Leave'},{code:'EMERGENCY',name:'Emergency Leave'}].map(t=>({...t,tenantId:b.tenantId,paid:true}))).returning({id:schema.leaveType.id})).map(t=>t.id) as [string,string];

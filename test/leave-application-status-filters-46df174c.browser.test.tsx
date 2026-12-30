@@ -76,9 +76,20 @@ const items = () => {
   const grid = screen.getByTestId('application-status-filter').firstElementChild!;
   return [...[...grid.children].slice(0, 5), ...grid.lastElementChild!.querySelectorAll('[data-testid="application-status-more-filters"], button[type="submit"], a')];
 };
-/** Every word of the line that has less room than it needs. */
-const cut = () => [...screen.getByTestId('application-status-filter').querySelectorAll<HTMLElement>('span, a, button')]
-  .filter((el) => el.getBoundingClientRect().width > 1 && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1).map((el) => `${el.textContent}: ${el.scrollWidth} in ${el.clientWidth}`);
+/** How wide the words of an element are when nothing holds them in. */
+const wants = (el: HTMLElement) => {
+  const twin = el.cloneNode(true) as HTMLElement;
+  twin.removeAttribute('id');
+  twin.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none;overflow:visible';
+  el.parentElement!.append(twin);
+  const needs = twin.getBoundingClientRect().width;
+  twin.remove();
+  return needs;
+};
+/** Every caption, chosen value and date of the line that has less room than its words need. The buttons are as wide as theirs. */
+const cut = () => [...screen.getByTestId('application-status-filter').querySelectorAll<HTMLElement>('span:not(:has(*))')]
+  .filter((el) => !el.closest('[data-testid="application-status-more-filters"]') && el.getBoundingClientRect().width > 1)
+  .map((el) => [el.textContent, wants(el), el.getBoundingClientRect().width] as const).filter(([, needs, has]) => needs > has + 0.1).map(([words, needs, has]) => `${words}: ${needs.toFixed(1)} in ${has.toFixed(1)}`);
 
 afterEach(async () => {
   cleanup();
