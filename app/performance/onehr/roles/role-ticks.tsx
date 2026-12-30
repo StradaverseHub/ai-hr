@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Card, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { AREAS_OFF, ALL_ADMIN_ITEMS, itemModule, type AdminItem, type AdminScopeKind } from '@/packs/performance/onehr/access-admin-items';
-import { PRESET_WORDS, offeredItems, peopleWords, presetTicks } from '@/packs/performance/onehr/role-admin-model';
+import { PRESET_WORDS, addParents, offeredItems, peopleWords, presetTicks } from '@/packs/performance/onehr/role-admin-model';
 import { ROLE_ITEM_LABELS, ROLE_ITEM_TIPS, ROLE_MODULES, ROLE_SUPER_LINES } from '@/packs/performance/onehr/role-admin-words';
 import { saveRoleTicksAction } from './actions';
 
@@ -24,7 +24,7 @@ export function RoleTicks({ roleId, name, scope, stamp, holders, items }: {
   const flip = (item: AdminItem) => {
     const next = new Set(ticked);
     if (!next.delete(item)) next.add(item);
-    setTicked(next);
+    setTicked(addParents(next, new Set([itemModule(item)])));
   };
 
   return (

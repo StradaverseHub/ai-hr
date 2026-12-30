@@ -35,6 +35,16 @@ export function parentOf(item: AdminItem): AdminItem | null {
   return p === item || ALONE.has(item) ? null : p;
 }
 
+/** A module with a tick that needs its page gets the page tick too (`_role_save`), in the touched modules only. */
+export function addParents(ticked: Iterable<AdminItem>, touched: ReadonlySet<string>): Set<AdminItem> {
+  const out = new Set(ticked);
+  for (const i of [...out]) {
+    const parent = parentOf(i);
+    if (parent && touched.has(itemModule(i))) out.add(parent);
+  }
+  return out;
+}
+
 /** What a role of this scope can be given here. The super admin's own lines are not items, so they are never in it. */
 export function offeredItems(scope: AdminScopeKind, on: AreaSwitches = AREAS_OFF): AdminItem[] {
   return ALL_ADMIN_ITEMS.filter((i) => !itemHidden(i, on) && (scope !== 'learning' || itemModule(i) === 'learning'));
@@ -56,15 +66,12 @@ export function planTicks(scope: AdminScopeKind, stored: readonly string[], show
   const want = new Set(ticked);
   const have = new Set(stored);
   const before = offered.filter((i) => have.has(i));
-  const after = offered.filter((i) => want.has(i));
+  const asked = offered.filter((i) => want.has(i));
+  const changedModules = new Set([...asked.filter((i) => !have.has(i)), ...before.filter((i) => !want.has(i))].map(itemModule));
+  const full = addParents(asked, changedModules);
+  const after = offered.filter((i) => full.has(i));
   const add = after.filter((i) => !have.has(i));
-  const remove = before.filter((i) => !want.has(i));
-  const touched = new Set([...add, ...remove].map(itemModule));
-  const orphan = after.find((i) => touched.has(itemModule(i)) && parentOf(i) !== null && !want.has(parentOf(i)!));
-  if (orphan) {
-    const label = ROLE_MODULES.find(([k]) => k === itemModule(orphan))?.[1] ?? itemModule(orphan);
-    return { ok: false, message: `Nothing was saved: ${label} has a tick that needs its page tick (the first line). Tick that too, or untick the rest.` };
-  }
+  const remove = before.filter((i) => !full.has(i));
   return { ok: true, add, remove, before, after };
 }
 
