@@ -9061,3 +9061,13 @@ baseline contains 1,069 ordered entries, maximum `1794988006501`; this
 reservation is not installation or acceptance evidence. Recheck the actual target's
 ordered ledger, watermarks and ownership at final admission. No live seed, registry
 update, deployment or provider approval is authorised by this source reservation.
+
+`12700_onehr_yearend_calibration_writes` is reserved provisionally at journal
+timestamp `1795495012700` for the Year-End calibration stream, which holds
+12700-12790. It adds seven nullable columns to the calibration adjustment table
+and the functions that move, reset, lock, unlock and read remarks for one
+calibration scope; the application login keeps read access only to the tables.
+The number is renamed at the join if the shared list says so. It has not been run
+against any database: this reservation is not installation or acceptance evidence.
+No live seed, registry update, deployment or provider approval is authorised by
+this source reservation.

@@ -417,6 +417,14 @@ export const onehrYeCalibAdjustment = pgTable('onehr_ye_calib_adjustment', {
   adjustedBand: text('adjusted_band').notNull(),
   justification: text('justification'),
   gpSet: integer('gp_set'),
+  // Written only by the functions in 12700. The calculation login reads none of these, so name the columns in every select.
+  originalBand: text('original_band'),
+  seenBand: text('seen_band'),
+  adjustedBy: integer('adjusted_by'),
+  adjustedByUser: uuid('adjusted_by_user'),
+  adjustedAt: text('adjusted_at'),
+  pinned: text('pinned'),
+  gpPrev: text('gp_prev'),
 });
 
 export const onehrYeGroupLock = pgTable('onehr_ye_group_lock', {
