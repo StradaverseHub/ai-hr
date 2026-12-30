@@ -395,6 +395,8 @@ describe('an administrator of one company', () => {
     expect(new Set(log.map((l) => l.Employee))).not.toContain('Fictional Chitra');
     expect((await leaveGenerationRunEmployees(hr, { runId: whole, search: 'chitra' }))!.total.count).toBe(0);
     expect((await leaveGenerationRunAdded(hr, { runId: whole })).rows.map((r) => r.employmentId).sort()).toEqual([aina, emir].sort());
+    // The administrator of the other company is Aina and manages Emir, so row security shows both; the run's list leaves them out.
+    expect(await leaveGenerationRunAdded(manager, { runId: whole })).toEqual({ rows: [], next: null, total: { count: 0, capped: false } });
     expect((await read(whole, manager)).row.people).toEqual(people(0, 0, 1, 0));
     expect((await read(whole)).row.people!.total).toBe(all.length);
   }, 240_000);
