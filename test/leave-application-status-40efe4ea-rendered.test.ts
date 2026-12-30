@@ -131,6 +131,10 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   };
   const open = async (page: Page, query = '') => {
     expect((await page.goto(origin + PATH + query, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await page.waitForLoadState('load');
+    // A streamed part first lies in a hidden box at the end of the page and is then moved into its place: until then the
+    // page can hold the same element twice.
+    await soon(() => page.locator('div[hidden][id^="S:"]').count()).toBe(0);
     await page.getByTestId('application-status-totals').waitFor();
     await page.waitForLoadState('networkidle');
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|leaveApplicationStatus\.|\[\[/);

@@ -174,6 +174,10 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
   };
   /** The page is there and its controls listen: a press before that is lost. */
   const ready = async (page: Page) => {
+    await page.waitForLoadState('load');
+    // A streamed part first lies in a hidden box at the end of the page and is then moved into its place: until then the
+    // page can hold the same element twice.
+    await soon(() => page.locator('div[hidden][id^="S:"]').count()).toBe(0);
     await page.waitForFunction(() => { const button = document.querySelector('[data-testid="application-status-filters"]'); return !!button && Object.keys(button).some((key) => key.startsWith('__reactFiber')); });
     await page.waitForLoadState('networkidle');
   };
