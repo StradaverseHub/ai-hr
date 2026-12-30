@@ -11,18 +11,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import { tableAmountCls } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
+import { earningMethodKey } from '@/lib/leave-earning';
 import { generationMonthKey } from '@/lib/leave-generation-month';
 import type { GenerationSummaryLine } from '@/lib/leave-generation-results';
 import { cn } from '@/lib/utils';
-
-/** `admin.leave` keys, the words of the Earning Method step. Any other method gives its leave up front. */
-const METHOD_KEY: Record<string, string> = {
-  earned_monthly: 'subStep.earningByMonth',
-  earned_daily: 'subStep.earningDaily',
-  earned_quarterly: 'earnedMethodQuarterly',
-  earned_yearly: 'subStep.earningYearlyLegacy',
-  earned_yearly_end: 'subStep.earningYearlyEndName',
-};
 
 export function GenerateSummaryTable({ lines, year, employeeName }: { lines: readonly GenerationSummaryLine[]; year: number; employeeName: string }) {
   const t = useTranslations('admin.leave');
@@ -36,8 +28,7 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
   const amount = cn(cell, tableAmountCls);
   /** The leave type stays in view. */
   const frozen = 'sticky left-0 z-10 border-r border-border';
-  const method = (value: string | null) =>
-    value === null ? t('subStep.earningNotConfigured') : t((METHOD_KEY[value] ?? 'subStep.earningNone') as Parameters<typeof t>[0]);
+  const method = (value: string | null) => t(value === null ? 'subStep.earningNotConfigured' : earningMethodKey(value));
   return (
     <div className="space-y-2">
       {/* It scrolls sideways on a phone, so the keyboard must be able to reach it. */}

@@ -124,8 +124,11 @@ export type LeaveSummaryDerivation = {
       raw: number;
       /** Earned by the rule on `asOf`, rounded as the engine rounds it, before any Maximum Balance cap. */
       figure: number;
-      /** The next date the rule's figure grows this leave year; null ⇒ it does not grow again. */
+      /** The next date days are credited this leave year: when the rule's figure grows, or, for Daily Accrual on a schedule
+       *  (dea9ee30), when the schedule adds what was earned. null ⇒ no more. */
       nextChangeOn: string | null;
+      /** dea9ee30 — Daily Accrual on a schedule: the days earned by `asOf` and not added yet, and when they are added. */
+      waiting?: { days: number; addedOn: string };
       maxBalanceDays: number | null;
       /** 7ee0135e — the working when the year is on two tables; the one-table workings below then do not apply. */
       benefitDate?: ExplainBenefitDate;
