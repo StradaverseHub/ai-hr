@@ -61,8 +61,8 @@ async function readWorld(tx: Tx, tenantId: string) {
   return t;
 }
 
-const byName = (a: Row, b: Row) => String(a.full_name).localeCompare(String(b.full_name));
-const asPerson = (u: Row) => ({ id: Number(u.id), name: String(u.full_name), company: String(u.company ?? '') });
+export const byName = (a: Row, b: Row) => String(a.full_name).localeCompare(String(b.full_name));
+export const asPerson = (u: Row) => ({ id: Number(u.id), name: String(u.full_name), company: String(u.company ?? '') });
 
 async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSession>>['s']) {
   const tenantId = s.tenantId;
@@ -95,10 +95,10 @@ async function host(tx: Tx, calcTx: Tx, s: Awaited<ReturnType<typeof scopedSessi
   return { tenantId, access, viewerId, users, w, cycle: cycleRef, facts, targets, env, live, textRefusal, calcTx };
 }
 
-type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
+export type Host = NonNullable<Awaited<ReturnType<typeof host>>>;
 
 /** One transaction as the app, one as the calculation login; a missing calculation login fails closed. */
-async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<T | null> {
+export async function withHost<T>(fn: (tx: Tx, h: Host) => Promise<T | null>): Promise<T | null> {
   const { s } = await scopedSession();
   return withTenant(s, async (tx) =>
     yearendCalcDb().withTenant({ tenantId: s.tenantId }, async (calcTx) => {
