@@ -44,6 +44,7 @@ export const onehrGradehKpiLine = pgTable('onehr_gradeh_kpi_line', {
 export const onehrGradehRecord = pgTable('onehr_gradeh_record', {
   ...person(),
   staffSubmittedAt: at('staff_submitted_at'),
+  staffNote: text('staff_note'),
   bAchievements: text('b_achievements'),
   bStrengths: text('b_strengths'),
   bDevelopment: text('b_development'),
@@ -109,3 +110,10 @@ export const onehrFormText = pgTable('onehr_form_text', {
   updatedAt: at('updated_at').notNull().defaultNow(),
   updatedBy: uuid('updated_by').notNull(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.form, t.version, t.language, t.key] })]);
+
+/** The staff member's own acknowledgement, written by app.onehr_gradeh_self_ack only. */
+export const onehrGradehAckSelf = pgTable('onehr_gradeh_ack_self', {
+  ...person(),
+  acknowledgedAt: at('acknowledged_at').notNull().defaultNow(),
+  acknowledgedBy: uuid('acknowledged_by').notNull(),
+});

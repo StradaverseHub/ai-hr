@@ -32137,7 +32137,9 @@
       "pot_hod": "HOD potential calibration",
       "pm_buceo": "[[legalEntity.short]] performance calibration",
       "pot_buceo": "[[legalEntity.short]] potential calibration",
-      "tb_bgceo": "[[groupRoot.short]] talent calibration"
+      "tb_bgceo": "[[groupRoot.short]] talent calibration",
+      "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_ack": "Grade H acknowledgement"
     },
     "moderator": "KPI moderator",
     "assessmentAxis": "Assessment to update or lock",

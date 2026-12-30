@@ -8,6 +8,8 @@ export const GRADEH_FORM = 'gradeh-appraisal';
 export const GRADEH_FORM_VERSION = 1;
 /** The scales sit in the same table, one row a company, with no language. */
 export const GRADEH_SCALE = 'gradeh-scale';
+/** The staff page's fixed questions: question.<id>.text, .answer, .steps and .keywords (both comma-separated). */
+export const GRADEH_HELP = 'gradeh-help';
 export const NO_LANGUAGE = '-';
 export const FORM_TEXT_MISSING = 'The form text isn\'t loaded yet, so this can\'t be submitted.';
 
@@ -44,6 +46,20 @@ const fileSchema = z.object({
   scales: z.record(companySchema, scaleSchema).refine((v) => Object.keys(v).length > 0),
 }).strict();
 export type FormTextFile = z.infer<typeof fileSchema>;
+
+const helpSchema = z.object({
+  form: z.literal(GRADEH_HELP), version: z.literal(GRADEH_FORM_VERSION), language: z.string().regex(/^[a-z]{2}$/),
+  text: z.record(z.string().regex(/^question\.[a-z_]+\.(text|answer|steps|keywords)$/), z.string().trim().min(1).max(2000))
+    .refine((t) => Object.keys(t).every((k) => ['text', 'answer', 'steps'].every((part) => t[k.replace(/[a-z]+$/, part)]))),
+}).strict();
+export type HelpTextFile = z.infer<typeof helpSchema>;
+/** Null when the file is not the questions. */
+export function readHelpTextFile(raw: unknown): HelpTextFile | null {
+  if ((raw as { form?: unknown } | null)?.form !== GRADEH_HELP) return null;
+  const parsed = helpSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('The file does not fit the questions: each needs its text, answer and steps.');
+  return parsed.data;
+}
 
 /** A file is taken whole or refused. A refusal names keys and places, never words. */
 export function readFormTextFile(raw: unknown): FormTextFile {

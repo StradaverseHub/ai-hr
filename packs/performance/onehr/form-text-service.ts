@@ -5,7 +5,7 @@ import { actorOf, appendEvent } from '../../../db/events';
 import { onehrFormText as T } from '../../../db/onehr-gradeh-schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import {
-  GRADEH_FORM, GRADEH_FORM_VERSION, GRADEH_SCALE, isWholeForm, NO_LANGUAGE, readFormTextFile, scaleSchema, type FormText,
+  GRADEH_FORM, GRADEH_FORM_VERSION, GRADEH_HELP, GRADEH_SCALE, isWholeForm, NO_LANGUAGE, readFormTextFile, readHelpTextFile, scaleSchema, type FormText,
 } from './form-text-model';
 import type { GradehScale, GradehScales } from './gradeh-model';
 
@@ -21,6 +21,15 @@ export async function gradehFormText(tx: Tx, locale = 'en'): Promise<FormText | 
   return null;
 }
 
+/** The staff page's fixed questions in the reader's language, else English; empty when none are loaded. */
+export async function gradehHelpText(tx: Tx, locale = 'en'): Promise<FormText> {
+  const languages = [...new Set([locale.slice(0, 2).toLowerCase(), 'en'])];
+  const rows = await tx.select({ language: T.language, key: T.key, value: T.value }).from(T)
+    .where(and(eq(T.form, GRADEH_HELP), eq(T.version, GRADEH_FORM_VERSION), inArray(T.language, languages)));
+  const language = languages.find((x) => rows.some((r) => r.language === x));
+  return Object.fromEntries(rows.filter((r) => r.language === language).map((r) => [r.key, r.value]));
+}
+
 /** The loaded scales by company. A company with none is left out, and its rating is refused. */
 export async function gradehScales(tx: Tx): Promise<GradehScales> {
   const rows = await tx.select({ key: T.key, value: T.value }).from(T)
@@ -30,7 +39,8 @@ export async function gradehScales(tx: Tx): Promise<GradehScales> {
 
 /** Loads one file whole. Loading the same file again changes nothing. */
 export async function loadFormText(ctx: SessionContext, raw: unknown) {
-  const file = readFormTextFile(raw);
+  const help = readHelpTextFile(raw), whole = help ? null : readFormTextFile(raw);
+  const file = (help ?? whole)!;
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to load the form text.');
   return withPerformanceTenant(ctx, async (tx) => {
@@ -51,7 +61,7 @@ export async function loadFormText(ctx: SessionContext, raw: unknown) {
       }
     };
     await put(file.form, file.language, file.text);
-    await put(GRADEH_SCALE, NO_LANGUAGE, Object.fromEntries(Object.entries(file.scales)
+    if (whole) await put(GRADEH_SCALE, NO_LANGUAGE, Object.fromEntries(Object.entries(whole.scales)
       .map(([company, { kind, edges }]) => [company, JSON.stringify({ kind, edges })])));
     if (counts.added || counts.changed) {
       await appendEvent(tx, {
