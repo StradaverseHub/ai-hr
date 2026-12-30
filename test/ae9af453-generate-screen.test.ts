@@ -53,7 +53,7 @@ describe.each([...locales])('the words of the screen in %s', (locale) => {
     for (const key of Object.keys(words)) {
       for (const count of [0, 1, 2]) {
         const said = t.markup(key as never, { ...VALUES, count, days: String(count), link: (chunks: string) => chunks } as never) as string;
-        expect(said, key).not.toMatch(/[{}#]|\[\[|leaveGenerate|screen\./);
+        expect(said, key).not.toMatch(/[{}#<>]|\[\[|leaveGenerate|screen\./);
         if (places(words[key]).includes('count') && key !== COUNT_NOT_SAID && !(NONE_IN_WORDS.has(key) && count === 0)) expect(said, key).toContain(String(count));
       }
     }

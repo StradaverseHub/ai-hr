@@ -96,7 +96,8 @@ it('keeps every stored run as a manual, completed one, and lets one hour of a gr
       .toEqual([{ execution_type: 'manual', status: 'completed', employees_errored: 0, others: 0 }]);
     expect((await db.client`select count(*)::int as n from leave_generation_run_item where failure_reason is not null`)[0].n).toBe(0);
     expect((await db.client`select count(*)::int as n from leave_ledger where generation_run_id is not null`)[0].n).toBe(0);
-    expect((await db.client`select pg_get_expr(indpred, indrelid) as only from pg_index where indexrelid = 'public.leave_ledger_generation_run_idx'::regclass and indisvalid`)[0].only).toBe('(generation_run_id IS NOT NULL)');
+    expect((await db.client`select pg_get_indexdef(indexrelid) as made from pg_index where indexrelid = 'public.leave_ledger_generation_run_idx'::regclass and indisvalid`)[0].made)
+      .toBe('CREATE INDEX leave_ledger_generation_run_idx ON public.leave_ledger USING btree (tenant_id, generation_run_id, employment_id) WHERE (generation_run_id IS NOT NULL)');
 
     // 2. The web version before this one, in each group's own session; and each sees its own runs only.
     //    The application's own database role, which row security applies to; the connection of this test is the server's owner.

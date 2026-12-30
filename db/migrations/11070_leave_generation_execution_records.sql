@@ -73,6 +73,6 @@ ALTER TABLE public.leave_ledger ADD COLUMN generation_run_id uuid;
 COMMENT ON COLUMN public.leave_ledger.generation_run_id IS 'The leave_generation_run that wrote this row, manual or automatic. NULL for every other writer and for every row before migration 11070.';
 --> statement-breakpoint
 SELECT online_migration.index_or_defer('public.leave_ledger', 'leave_ledger_generation_run_idx',
- $d$ON public.leave_ledger (tenant_id, generation_run_id) WHERE generation_run_id IS NOT NULL$d$);
+ $d$ON public.leave_ledger (tenant_id, generation_run_id, employment_id) WHERE generation_run_id IS NOT NULL$d$);
 --> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

@@ -12,7 +12,9 @@ import { requestLeaveAction } from '@/app/leave/actions';
 import { readLeaveApprovalFlow } from '@/app/leave/approval-flow';
 import { localizeLeaveError } from '@/app/me/actions';
 import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
-import { decideLeaveOnBehalf, leaveOnBehalfPerson, LeaveOnBehalfError, LeaveStaleStepError, MissingRejectReasonError } from '@/packs/leave/service';
+import {
+  decideLeaveDatesOnBehalf, decideLeaveOnBehalf, LeaveDecidedByDateError, leaveOnBehalfPerson, LeaveOnBehalfError, LeaveStaleStepError, MissingRejectReasonError,
+} from '@/packs/leave/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,13 +53,19 @@ export async function decideLeaveOnBehalfAction(formData: FormData): Promise<voi
     target = back({ error: t('errors.invalid') });
   } else {
     try {
-      const outcome = await decideLeaveOnBehalf(s, {
+      const asked = {
         leaveRequestId,
         onBehalfOfEmploymentId: approver,
         decision,
         rejectReason: String(formData.get('rejectReason') ?? '') || undefined,
         note: String(formData.get('note') ?? ''),
         expectedStepIndex: stepRaw === '' ? null : Number(stepRaw),
+      } as const;
+      const outcome = await decideLeaveOnBehalf(s, asked).catch((e: unknown) => {
+        // 8c6b510b — this page has one Approve and one Reject for each leave. For a leave that is decided date by date they
+        // answer for every date that still waits; the service says which leave that is.
+        if (e instanceof LeaveDecidedByDateError) return decideLeaveDatesOnBehalf(s, asked);
+        throw e;
       });
       target = back({ toast: outcome.status === 'pending' ? t('stepRecorded') : decision === 'approved' ? t('approvedToast') : t('rejectedToast') });
     } catch (e) {

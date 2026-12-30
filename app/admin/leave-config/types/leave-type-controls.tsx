@@ -15,9 +15,10 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as Dialog from '@radix-ui/react-dialog';
 import { archiveLeaveTypeAction, deleteLeaveTypeAction, duplicateLeaveTypeAction } from '@/app/admin/actions';
-import { Button, ErrorBanner, Field, inputCls } from '@/components/ui';
+import { Button, ErrorBanner, Field, buttonVariants, inputCls } from '@/components/ui';
 import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-submit';
 import { DeleteConfirm } from '@/components/ui/delete-confirm';
+import { SteadySubmit } from '@/components/ui/steady-submit';
 import { Switch } from '@/components/monolith/field';
 import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
 import { useAskBeforeLeavingLeaveType } from '@/components/leave-type-unsaved';
@@ -303,7 +304,7 @@ export function LeaveTypeDuplicateButton({ type, openNow = false }: { type: Leav
                 <Dialog.Close asChild>
                   <Button type="button" variant="outline">{t('cancel')}</Button>
                 </Dialog.Close>
-                <Button type="submit" actionKind="saving" aria-busy={busy || undefined} data-testid="duplicate-confirm">{t('confirm')}</Button>
+                <SteadySubmit className={buttonVariants()} aria-busy={busy || undefined} data-testid="duplicate-confirm">{t('confirm')}</SteadySubmit>
               </div>
             </form>
           </Dialog.Content>

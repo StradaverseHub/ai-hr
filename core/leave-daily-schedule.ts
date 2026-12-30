@@ -30,15 +30,29 @@ export function dailyScheduleSince(schedule: DailyLeaveSchedule, hiredOn: string
 /**
  * The next day the schedule adds Daily Accrual days for this employee, seen on `day`: the first run after it was turned on, then every
  * last day of a month and the last day of service. `waiting`: some were earned up to `day` and are not added yet, so `day` itself may be
- * the one. Null: no more, they have left. Undefined: the schedule did not cover them on that day.
+ * the one. `yearEnd`: the last day of the leave year shown.
+ *
+ * The employee group is the one they are in ON THE DAY OF THE CREDIT: whoever joined this year is a New Joiner until 31 December and an
+ * Existing Employee from 1 January on. A group that is off gets nothing, so the next credit may come only then, or not at all.
+ *
+ * Null: none in this leave year. Undefined: the schedule was not on yet on `day`, so the earning method's own date holds.
  */
-export function nextDailyCreditOn(schedule: DailyLeaveSchedule, p: { hiredOn: string; lastDay: string | null; day: string; waiting: boolean }): string | null | undefined {
-  const since = dailyScheduleSince(schedule, p.hiredOn, p.day);
-  if (since === null || todayInKualaLumpur(since) > p.day) return undefined;
-  const from = p.waiting ? p.day : addCalendarDays(p.day, 1);
-  if (p.lastDay !== null && p.lastDay < from) return null;
-  const first = nextSlot(schedule.hour, since).day;
-  if (first >= from) return first;
-  const monthEnd = addCalendarDays(`${addCalendarDays(`${from.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
-  return p.lastDay !== null && p.lastDay < monthEnd ? p.lastDay : monthEnd;
+export function nextDailyCreditOn(
+  schedule: DailyLeaveSchedule,
+  p: { hiredOn: string; lastDay: string | null; day: string; waiting: boolean; yearEnd: string },
+): string | null | undefined {
+  const turnedOn = [schedule.existingSince, schedule.newJoinersSince].flatMap((since) => (since === null ? [] : [todayInKualaLumpur(new Date(since))])).sort()[0];
+  if (turnedOn === undefined || turnedOn > p.day) return undefined;
+  const next = p.waiting ? p.day : addCalendarDays(p.day, 1);
+  for (const from of [next, `${Number(next.slice(0, 4)) + 1}-01-01`]) {
+    if (from > p.yearEnd || (p.lastDay !== null && p.lastDay < from)) return null;
+    const since = dailyScheduleSince(schedule, p.hiredOn, from);
+    if (since === null) continue;
+    if (todayInKualaLumpur(since) > p.day) return undefined;
+    const first = nextSlot(schedule.hour, since).day;
+    if (first >= from) return first;
+    const monthEnd = addCalendarDays(`${addCalendarDays(`${from.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+    return p.lastDay !== null && p.lastDay < monthEnd ? p.lastDay : monthEnd;
+  }
+  return null;
 }
