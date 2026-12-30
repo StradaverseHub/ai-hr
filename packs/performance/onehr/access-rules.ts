@@ -61,15 +61,6 @@ export function maskF360<T extends Record<string, unknown>>(row: T, hidden: F360
   return out as T;
 }
 
-/** What each rater is called: the name for the super admin, "Rater n" for everyone else, numbered by when they submitted.
- * A rater who has not submitted has no number and no entry for a non-super reader. */
-export function raterLabels(raters: readonly { id: string; name: string; submittedAt: string | null }[], isSuper: boolean): Map<string, string> {
-  if (isSuper) return new Map(raters.map((x) => [x.id, x.name]));
-  const done = raters.filter((x) => x.submittedAt)
-    .sort((x, y) => new Date(x.submittedAt!).getTime() - new Date(y.submittedAt!).getTime() || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  return new Map(done.map((x, i) => [x.id, `Rater ${i + 1}`]));
-}
-
 export const REMARK_MIN_COLLEAGUES = 3;
 /** The overall 360 remarks, always without names: never the person themself; their line manager only with three or more
  * other colleagues' remarks, so none can be guessed. */

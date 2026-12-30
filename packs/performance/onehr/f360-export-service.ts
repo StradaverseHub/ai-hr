@@ -3,6 +3,7 @@ import type { SessionContext } from '../../../db/client';
 import { employment, onehrCycle, onehrReview, person, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { loadAccess } from './access-store';
+import { auditAssessmentAdminTx } from './admin-context';
 import { readF360, type F360Review } from './f360-read';
 import type { F360Sheet } from './f360-xlsx';
 import { potential, scoreAnswers, type Policy, type Statement } from './model';
@@ -72,13 +73,17 @@ export async function exportF360(ctx: SessionContext, cycleId: string, kind: F36
       return [w.code, r.subject, w.email];
     };
     const sheet = { kind, cycle: cycle.name, leftOut: all.length - listed.length, named };
+    const audited = async (out: F360Sheet) => {
+      await auditAssessmentAdminTx(tx, ctx, cycleId, `f360-${kind}-exported`, { rows: out.rows.length, people: listed.length });
+      return out;
+    };
 
     if (kind === 'results') {
       const most = open.reduce((n, r) => Math.max(n, r.raters.length), 0);
       const [cycleRow] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(eq(onehrCycle.cycleId, cycleId));
       const policy = cycleRow!.policy as Policy;
       const scores = await scoreCells(tx, policy, open.map((r) => r.reviewId));
-      return {
+      return audited({
         ...sheet,
         headers: ['Employee ID', 'Name', 'Email', 'Panel Size', 'Assessors Submitted',
           ...SCORE_HEADERS(policy.minValid),
@@ -89,7 +94,7 @@ export async function exportF360(ctx: SessionContext, cycleId: string, kind: F36
           : [...identity(r), r.panel.length, r.raters.length,
             ...(scores.get(r.reviewId) ?? ['', '', '', '', '', '', '', '', '']),
             ...Array.from({ length: most }, (_, i) => r.raters[i]?.remark ?? '')])),
-      };
+      });
     }
 
     const rows: (string | number)[][] = [];
@@ -113,13 +118,13 @@ export async function exportF360(ctx: SessionContext, cycleId: string, kind: F36
       for (const p of r.panel.filter((x) => !x.submitted))
         rows.push([...identity(r), '', '', p.name, '', p.relationship, 'Pending', '', '', '', '']);
     }
-    return {
+    return audited({
       ...sheet,
       headers: ['Employee ID', 'Name', 'Email', 'Rater',
         ...(named ? ['Assessor ID', 'Assessor', 'Assessor Email', 'Relationship'] : []),
         'Status', 'Principle', 'Level Type', 'Statement', 'Answer'],
       rows,
-    };
+    });
   });
 }
 

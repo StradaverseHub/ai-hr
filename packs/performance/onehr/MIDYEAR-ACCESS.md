@@ -185,7 +185,7 @@ Code: `midyear-panel-model.ts` (the rules and the five add paths), `midyear-perm
 | every other role | none | | |
 
 A rater's NAME beside what they wrote, answered or scored is the super admin's alone (`ratersNamedFor`). Every other
-admin reads "Rater N", N from `raterOrder` (`_rater_order` 159524: submitted, live, by submitted_at then id; drafts and
+admin reads "Rater N", N from `raterOrder` (`_rater_order` 170558: submitted, live, in a fixed shuffle kept as `rater_rank`; drafts and
 archived ratings take no number), the one numbering the record's 360 block (`rf360Remarks`), the per-principle comments
 (`numberedComments`), the Results download's "Rater n remark" (`resultsRaterRemarks`) and the Responses download
 (`numberResponses`, no relationship) share. The panel table keeps who and whether they submitted, never when, score or
