@@ -1,0 +1,61 @@
+'use server';
+/**
+ * Grade H people: list, filter, open and add. Every one goes through the service, which asks the shared access rule;
+ * what is switched off or outside the admin's scope reads as not found.
+ */
+import { revalidatePath } from 'next/cache';
+import { notFound } from 'next/navigation';
+import { z } from 'zod';
+import { publicErrorMessage } from '@/lib/public-error';
+import { getSession } from '@/lib/session';
+import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
+import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
+
+const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all', ...(SearchField | 'all')[]];
+/** A value the list doesn't offer is dropped, never passed on. */
+const filterSchema = z.object({
+  q: z.string().max(200).optional().catch(undefined),
+  in: z.enum(searchIn).optional().catch(undefined),
+  route: z.enum(['A', 'B']).optional().catch(undefined),
+  company: z.string().max(300).optional().catch(undefined),
+});
+
+const hidden = (error: unknown): boolean => error instanceof Error && (error.message === 'Not found.' || error.message === PERSON_NOT_FOUND);
+
+export async function listGradehAction(filter: unknown) {
+  const s = await getSession();
+  try {
+    return await gradehPeople(s, filterSchema.parse(filter));
+  } catch (error) {
+    if (hidden(error)) notFound();
+    throw error;
+  }
+}
+
+export async function openGradehAction(employmentId: string) {
+  const s = await getSession();
+  try {
+    return await gradehPerson(s, employmentId);
+  } catch (error) {
+    if (hidden(error)) notFound();
+    throw error;
+  }
+}
+
+export type AddGradehState = { error?: string; message?: string };
+
+export async function addGradehAction(_before: AddGradehState, form: FormData): Promise<AddGradehState> {
+  const s = await getSession();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  if (!text('employmentId')) return { error: 'Choose the person.' };
+  try {
+    const done = await addGradehPerson(s, {
+      cycleId: text('cycleId'), employmentId: text('employmentId'), route: text('route'),
+      bringIn: form.get('bringIn') === '1', reason: text('reason'),
+    });
+    revalidatePath('/performance/gradeh');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
