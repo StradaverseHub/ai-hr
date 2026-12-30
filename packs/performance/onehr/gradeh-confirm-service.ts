@@ -10,6 +10,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
 import { heldByCutoff, isGradeH, PERSON_NOT_FOUND } from './gradeh-people-model';
+import { offlineIds } from './gradeh-people-service';
 import { policySchema } from './model';
 
 const NOT_ALLOWED = 'Only a super admin can mark someone confirmed.';
@@ -38,10 +39,12 @@ export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: stri
     employmentId: P.employmentId, cutOverride: P.cutOverride, confirmedOn: employment.confirmationDate,
   }).from(P).innerJoin(employment, eq(employment.id, P.employmentId)).where(eq(P.cycleId, cycle.cycleId));
   const before = new Set((await tx.select({ id: H.employmentId }).from(H).where(eq(H.cycleId, cycle.cycleId))).map((r) => r.id));
+  // Someone whose result for the year was rated on paper stays off the list, whatever their date now says.
+  const offline = await offlineIds(tx, cycle.cycleId);
   for (const r of listed) {
     const hold = !r.cutOverride && heldByCutoff(r.confirmedOn, policy.confirmCutoff ?? null);
     if (hold && !before.has(r.employmentId)) out.held.push(r.employmentId);
-    if (!hold && before.has(r.employmentId) && isGradeH(a.link.person(r.employmentId)?.jobGrade)) out.broughtIn.push(r.employmentId);
+    if (!hold && before.has(r.employmentId) && !offline.has(r.employmentId) && isGradeH(a.link.person(r.employmentId)?.jobGrade)) out.broughtIn.push(r.employmentId);
   }
   if (out.held.length) {
     await tx.insert(H).values(out.held.map((employmentId) => ({ tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId, heldBy: userId })))

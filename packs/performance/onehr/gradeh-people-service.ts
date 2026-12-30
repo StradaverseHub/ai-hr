@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { onehrGradehPerson as T } from '../../../db/onehr-gradeh-schema';
+import { onehrGradehOfflineResult as O, onehrGradehPerson as T } from '../../../db/onehr-gradeh-schema';
 import { employment, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
@@ -59,10 +59,15 @@ async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> 
   return stored.map((r) => rowOf(a, r)).filter((r): r is GradehRow => r !== null);
 }
 
+/** Who has a result rated on paper for this cycle. Row security answers the super admin only; anyone else gets nobody. */
+export const offlineIds = async (tx: Tx, cycleId: string): Promise<Set<string>> =>
+  new Set((await tx.select({ id: O.employmentId }).from(O).where(and(eq(O.cycleId, cycleId), eq(O.status, 'current')))).map((r) => r.id));
+
 /** Grade H people in the admin's scope who are not on the list yet: what the Add picker offers. */
 async function candidatesTx(tx: Tx, a: Access, cycleId: string) {
   if (a.admin('gradeh.people') === false) return [];
   const listed = new Set((await tx.select({ id: T.employmentId }).from(T).where(eq(T.cycleId, cycleId))).map((r) => r.id));
+  for (const id of await offlineIds(tx, cycleId)) listed.add(id);
   const ids = await tx.select({ id: employment.id }).from(employment);
   return ids.flatMap(({ id }) => {
     const p = a.link.person(id);
@@ -135,6 +140,9 @@ export async function addGradehPerson(ctx: SessionContext, input: z.input<typeof
     const why = addRefusal({ name: person.name, cycleName: cycle.name, grade: person.jobGrade, leftOn: own?.leftOn ?? null,
       confirmedOn, cutoff, listed: listed.length > 0, bringIn: p.bringIn });
     if (why) throw new Error(why);
+    if ((await offlineIds(tx, cycle.cycleId)).has(p.employmentId)) {
+      throw new Error(`${person.name} already has an offline result for ${cycle.name}, so they stay off the Grade H list.`);
+    }
     if (p.route !== 'A' && p.route !== 'B') throw new Error(CHOOSE_ROUTE);
     const badReason = reasonRefusal(p.reason);
     if (badReason) throw new Error(badReason);
