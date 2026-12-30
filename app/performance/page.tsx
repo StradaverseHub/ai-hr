@@ -41,6 +41,7 @@ export default async function PerformancePage({
   const onehrOnly = isOnehrOnlyPerformanceAdmin(s);
   const performanceAdmin = admin || onehrOnly;
   const yearendSuper = performanceAdmin && await isYearendSuper();
+  const tp = await getTranslations('onehr.peoplePage');
   const manager = (s.roles ?? []).includes('manager');
   // D-P1-03 — a person named on performance work (a reviewer, moderator, plan reviewer or calibration reviewer)
   // gets tasks that land here, whatever their platform role. The bell's own projection decides who that is;
@@ -80,6 +81,7 @@ export default async function PerformancePage({
       {performanceAdmin&&<PerformanceOverview session={s}/>}
       {performanceAdmin&&<PerformanceGuideReportPanel companies={companies.map(c=>({id:c.id,name:c.name}))}/>}
       <Link href="/performance/workspace" className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-primary bg-primary/5 px-5 py-4 font-medium text-primary">{to('workspace.title')}<span className="text-sm font-normal">{to('workspace.description')} →</span></Link>
+      {performanceAdmin&&<Link href="/performance/people" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">{tp('title')}</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/admins" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">Admins</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">Roles &amp; access</Link>}
       {isSuperSession(s)&&<Link href="/performance/onehr/user-roles" className="flex min-h-11 items-center rounded-lg border border-border px-5 py-4 font-medium text-primary">User roles</Link>}
