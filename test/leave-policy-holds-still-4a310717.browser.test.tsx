@@ -26,6 +26,8 @@ vi.mock('next/navigation', () => ({
 
 import '../app/globals.css';
 import '../app/atelier.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
@@ -216,6 +218,7 @@ describe('Leave Policy and Application Rules hold still', () => {
     await act(async () => { save.click(); });
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(save.getAttribute('aria-busy')).toBe('true');
+    expect(save.querySelector('.action-spinner')!.getBoundingClientRect().width, 'measured with its spinner').toBeGreaterThan(5);
     check('saving');
     await act(async () => { finish(); await new Promise((done) => setTimeout(done, 20)); });
     await waitFor(() => expect(save.getAttribute('aria-busy')).toBe('false'));
