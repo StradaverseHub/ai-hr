@@ -49,7 +49,8 @@ export async function coverageReadiness(ctx:SessionContext,companyId:string,toda
   entitlementCoverage:coverage===null||refused(coverage)?coverage:Object.freeze({activeEmployees:coverage.activeTotal,withoutTable:coverage.total,withoutJobGrade:coverage.withoutJobGrade,page:PAGES.entitlementTables}),
   logins:refused(people)?people:Object.freeze({withoutLogin:people.length,withoutLoginWithEmployment:people.filter(row=>row.hasEmployment).length,page:PAGES.users}),
   letters:letters===null||refused(letters)?letters:Object.freeze({publicOrigin:letters.publicOrigin,notifications:letters.notifications,email:letters.email,page:PAGES.letterSettings}),
-  leaveGeneration:runs===null||refused(runs)?runs:Object.freeze({leaveYear:year,runThisYear:runs.some(run=>run.leaveYear===year),
-   latestRunYear:runs[0]?.leaveYear??null,latestRunHadFailures:(runs[0]?.employeesFailed??0)>0,page:PAGES.leaveGeneration}),
+  leaveGeneration:runs===null||refused(runs)?runs:Object.freeze({leaveYear:year,runThisYear:runs.some(run=>run.leaveYear===year&&run.status!=='failed'),
+   // a90db304: something went wrong for an employee, or the run stopped. An employee who is not granted is not a failure.
+   latestRunYear:runs[0]?.leaveYear??null,latestRunHadFailures:runs[0]?.status==='partial'||runs[0]?.status==='failed',page:PAGES.leaveGeneration}),
  });
 }

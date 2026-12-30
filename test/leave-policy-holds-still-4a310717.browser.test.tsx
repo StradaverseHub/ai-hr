@@ -26,13 +26,15 @@ vi.mock('next/navigation', () => ({
 
 import '../app/globals.css';
 import '../app/atelier.css';
+import '../app/action-feedback.css';
+import '../app/atelier-action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
+import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
@@ -44,6 +46,14 @@ const WIDTHS = [1280, 390] as const;
 const noop = () => {};
 
 type Tab = 'policy' | 'application';
+/** acf8325b — every choice that shows settings under it is made, so they are all there to be used. */
+const IN_USE = {
+  minDaysPerApplication: 3, maxConsecutiveDays: 14, maxConsecutiveUnit: 'calendar_days', maxDaysPerLeaveYear: 20, maxDaysPeriod: 'leave_year', requiresDocument: true,
+  customMessages: { minDaysPerApplication: 'Three days or more (fictional).', applyNotice: 'Hand over your work first (fictional).' }, employeeCancelApproved: true,
+} satisfies Partial<LeaveTypeTabsData>;
+/** Those choices, and the Reason setting: opening or closing moves what stands below the choice, which is measured in
+ *  test/application-rules-when-needed-acf8325b.browser.test.tsx and test/leave-type-reasons-df384f3d.browser.test.tsx. */
+const CHOICES = '[name="leaveReasonSetting"],[name="requiresDocumentValue"],[name$="-choice"],[name="enableApplyNotice"],[name="employeeCancelApproved"]';
 async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, saveTab: SaveLeaveTypeTab) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -55,7 +65,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-00004a310717', name: 'Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c',
-            counting: 'calendar_days', offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' },
+            counting: 'calendar_days', offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' }, ...IN_USE,
           })}
           sweep={{
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
@@ -112,7 +122,7 @@ const runsOver = (main: HTMLElement) =>
 
 /** Uses one control as HR would: another choice, the other state, a figure, some words. Returns false when it cannot be used. */
 async function use(el: Element): Promise<boolean> {
-  if (el.matches(':disabled,[name="leaveReasonSetting"]') || el.closest('[aria-hidden="true"]')) return false;
+  if (el.matches(`:disabled,${CHOICES}`) || el.closest('[aria-hidden="true"]')) return false;
   if (el instanceof HTMLSelectElement) {
     const next = [...el.options].find((o) => !o.disabled && o.value !== el.value && !(el.name === 'entitlementRoundingMethod' && o.value === 'custom'));
     if (!next) return false;
@@ -139,7 +149,7 @@ describe('Leave Policy and Application Rules hold still', () => {
 
     // Closed: opening a rule moves only what stands below it.
     const folds = [...main.querySelectorAll('details')];
-    expect(folds).toHaveLength(tab === 'application' ? 4 : 0);
+    expect(folds).toHaveLength(tab === 'application' ? 3 : 0);
     const headings = () => folds.map((fold) => {
       const r = fold.querySelector('summary')!.getBoundingClientRect();
       const top = main.getBoundingClientRect().top;
@@ -178,17 +188,18 @@ describe('Leave Policy and Application Rules hold still', () => {
         check(`${testId} → ${words?.slice(0, 30)}`);
       }
     }
-    // 54667f1a — every row of the table, and figures that are on none of them.
+    // 54667f1a — two rows of the table, and a figure that is on none of them. The third row is a blank minimum, which takes the
+    // message under it away (acf8325b): it is in test/leave-minimum-table-54667f1a.dom.test.tsx.
     if (tab === 'application') {
       const minimum = main.querySelector<HTMLInputElement>('input[name="minDaysPerApplication"]')!;
       const rows: (string | undefined)[] = [];
-      for (const typed of ['1', '0.5', '0.3', '', '1.5', '']) {
+      for (const typed of ['1', '0.5', '0.3', '1.5']) {
         act(() => { minimum.focus(); fireEvent.change(minimum, { target: { value: typed } }); minimum.blur(); });
         await act(async () => { await new Promise((done) => setTimeout(done, 5)); });
         rows.push(main.querySelector<HTMLElement>('[data-minimum-row][aria-current="true"]')?.dataset.minimumRow);
-        check(`minimum ${typed === '' ? 'blank' : typed}`);
+        check(`minimum ${typed}`);
       }
-      expect(rows).toEqual(['full', 'half', undefined, 'hours', 'full', 'hours']);
+      expect(rows).toEqual(['full', 'half', undefined, 'full']);
     }
     // Everything else, in screen order. The list is read once: nothing is added or taken away by using it.
     let used = 0;
@@ -207,6 +218,7 @@ describe('Leave Policy and Application Rules hold still', () => {
     await act(async () => { save.click(); });
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(save.getAttribute('aria-busy')).toBe('true');
+    expect(save.querySelector('.action-spinner')!.getBoundingClientRect().width, 'measured with its spinner').toBeGreaterThan(5);
     check('saving');
     await act(async () => { finish(); await new Promise((done) => setTimeout(done, 20)); });
     await waitFor(() => expect(save.getAttribute('aria-busy')).toBe('false'));
