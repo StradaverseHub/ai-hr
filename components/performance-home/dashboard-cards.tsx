@@ -71,6 +71,9 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
   } else if (primary) lines.push(rowLine(primary.row));
   for (const row of next?.rows ?? []) if (row.kind === 'lead' || (row.kind === 'team' ? row.total : row.count) > 0) lines.push(rowLine(row));
   const complete = !lines.length && !!rail && rail.total > 0 && rail.done === rail.total;
+  // Own review is only the 360 they give (no step of their own), or nothing at all is theirs this round.
+  const only360 = complete && rail.steps.every((s) => s.key === 'feedback360' || s.state === 'notRequired');
+  const notRequired = !lines.length && !!rail?.steps.length && rail.steps.every((s) => s.state === 'notRequired');
   const head = !rail ? null : !rail.steps.length ? t('noSteps') : rail.closesOn ? t('railTitle', { cycle: rail.cycleName, date: day(rail.closesOn) }) : rail.cycleName;
   const nextDate = next?.nextDate;
   // Nothing to act on: name the own part that has closed or not opened, never a button for it.
@@ -136,8 +139,13 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
         </div>
       ) : complete ? (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm font-semibold"><Check aria-hidden="true" className="size-4" />{t('completeTitle')}</p>
-          <p className="text-sm text-muted-foreground">{t('completeLine')}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold"><Check aria-hidden="true" className="size-4" />{t(only360 ? 'only360Title' : 'completeTitle')}</p>
+          <p className="text-sm text-muted-foreground">{t(only360 ? 'only360Line' : 'completeLine')}</p>
+        </div>
+      ) : notRequired ? (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{t('notRequiredTitle')}</p>
+          <p className="text-sm text-muted-foreground">{t('notRequiredLine')}</p>
         </div>
       ) : (
         <div className="space-y-2">
