@@ -6,6 +6,7 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { getOnehrReviewTx } from './service';
 import { personalFeedback, personalPlan, personalTrend } from './personal-record-model';
+import { ownReleasedBands } from './yearend-released-host';
 import { bandFor, scoreKPI, policySchema, type FrozenResult } from './model';
 
 type Card={performanceReleasedAt:string|null;potentialReleasedAt:string|null;talentReleasedAt:string|null;feedbackReleasedAt:string|null;result:Pick<FrozenResult,'performance'|'potential'|'talent'|'anonymousFeedback'>};
@@ -26,11 +27,16 @@ export async function getAssessmentPersonalRecordTx(tx:Tx,ctx:SessionContext,rev
   const activeYear=current?yearOf(current):null;
   const plans=(await tx.select().from(onehrPlan).where(eq(onehrPlan.employmentId,subject.employmentId)).orderBy(desc(onehrPlan.planYear)))
    .map(p=>personalPlan(p,activeYear));
-  const history=rows.filter(r=>r.status==='closed'||r.card?.performanceReleasedAt||r.card?.potentialReleasedAt||r.card?.talentReleasedAt).map(r=>({
+  // Where Year-End holds the cycle, its own release decides the bands; elsewhere the platform's stamps do.
+  const yearEnd=await ownReleasedBands(tx,ctx,rows.map(r=>({key:r.id,periodEnd:r.periodEnd,kind:policySchema.parse(r.policy).kind})));
+  const shown=(r:typeof rows[number])=>{
+   const performance=r.card?.performanceReleasedAt?r.card.result.performance:null,potential=r.card?.potentialReleasedAt?r.card.result.potential:null;
+   const talent=r.card?.talentReleasedAt?r.card.result.talent:null,ye=yearEnd.get(r.id);
+   return ye?{...ye,talent:ye.performance&&ye.potential?talent:null}:{performance,potential,talent};
+  };
+  const history=rows.filter(r=>r.status==='closed'||(yearEnd.has(r.id)?Object.values(shown(r)).some(Boolean):r.card?.performanceReleasedAt||r.card?.potentialReleasedAt||r.card?.talentReleasedAt)).map(r=>({
    id:r.id,name:r.name,current:r.status!=='closed',
-   performance:r.card?.performanceReleasedAt?r.card.result.performance:null,
-   potential:r.card?.potentialReleasedAt?r.card.result.potential:null,
-   talent:r.card?.talentReleasedAt?r.card.result.talent:null,
+   ...shown(r),
    report:personalFeedback(r.card?.feedbackReleasedAt?r.card.result.anonymousFeedback??null:null),
    plan:plans.find(p=>p.planYear===yearOf(r))??null,
   }));

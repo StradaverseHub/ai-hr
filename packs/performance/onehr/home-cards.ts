@@ -11,7 +11,8 @@
  *                       already contains `pendingCalibrationTasks`; adding that list again would double count.
  *   Results released and "Where you stand"
  *                       `getOnehrReview` — the employee's own-person projection, which returns a band ONLY once it
- *                       has been released to them. This file never reads a band from anywhere else.
+ *                       has been released to them. When Year-End holds the cycle, its own release decides instead
+ *                       (`ownReleasedBands`). This file never reads a band from anywhere else.
  *
  * A step whose state cannot be derived from those owners is omitted, never guessed.
  */
@@ -27,6 +28,7 @@ import { pmBands, type PMBand, type Policy, type WindowCell } from './model';
 import { assessmentWorkWindowOpen, reviewWorkspaceParts, type ReviewWorkPart } from './workspace-model';
 import { getOnehrReview, pendingOnehrFeedbackTaskMetadata } from './service';
 import { pendingPerformanceTasks, pendingPerformanceTasksFromStatement } from './tasks';
+import { ownReleasedBands, type YearendShown } from './yearend-released-host';
 import { partTimes, stepDates, type HomePartDates } from './cycle-window-model';
 
 export { stepDates };
@@ -157,11 +159,12 @@ export async function getPerformanceHomeBlock(ctx: SessionContext, scopeIds: str
     const inCycle = linkedReviewIds.length ? await tx.select({ id: onehrReview.reviewId }).from(onehrReview)
       .where(and(eq(onehrReview.cycleId, own.cycleId), inArray(onehrReview.reviewId, linkedReviewIds))) : [];
     const openings = await loadOpenings(tx, ctx, own.cycleId, [own.employmentId]);
-    return { openings, panels, team, sessions, inCycle: new Set(inCycle.map((r) => r.id)) };
+    const yearEnd = (await ownReleasedBands(tx, ctx, [{ key: own.cycleId, periodEnd: own.periodEnd, kind: review.policy.kind }])).get(own.cycleId);
+    return { yearEnd, openings, panels, team, sessions, inCycle: new Set(inCycle.map((r) => r.id)) };
   });
   const thisCycle = new Set(cycleFacts.panels.map((p) => p.id));
   return deriveHomeBlock({
-    own, review, tasks, now, inCycle: cycleFacts.inCycle, opening: (cell) => cycleFacts.openings.get(own.employmentId, cell), team: cycleFacts.team, sessions: cycleFacts.sessions,
+    own, review, tasks, now, yearEnd: cycleFacts.yearEnd, inCycle: cycleFacts.inCycle, opening: (cell) => cycleFacts.openings.get(own.employmentId, cell), team: cycleFacts.team, sessions: cycleFacts.sessions,
     feedbackOpen: feedbackTasks.filter((f) => thisCycle.has(requestIdOfTask(f.linkPath) ?? '')),
     feedbackSubmitted: cycleFacts.panels.filter((p) => p.submitted).length,
   });
@@ -171,6 +174,8 @@ type Review = NonNullable<Awaited<ReturnType<typeof getOnehrReview>>>;
 
 /** Pure composition over the owners' answers (exported for tests). */
 export function deriveHomeBlock(input: {
+  /** The bands Year-End has released, when it holds this cycle; absent = the platform's own release decides. */
+  yearEnd?: YearendShown;
   own: { reviewId: string; cycleId: string; cycleName: string; periodEnd: string };
   review: Pick<Review, 'policy' | 'kpis' | 'competencies' | 'competencyStatus' | 'resultsSubmitted' | 'managerPerformance' | 'plans' | 'planYear' | 'drafts' | 'result' | 'careerProfile'>;
   tasks: readonly PackTaskItem[];
@@ -219,7 +224,7 @@ export function deriveHomeBlock(input: {
       : { key: 'calibration', state: sessions.every((s) => s.lockedAt) ? 'done' : 'inProgress' });
   }
   // The own-person projection: these flags and `result.performance` are what the employee's own page shows.
-  const released = !!(review.result?.performanceReleased || review.result?.potentialReleased);
+  const released = input.yearEnd ? !!(input.yearEnd.performance || input.yearEnd.potential) : !!(review.result?.performanceReleased || review.result?.potentialReleased);
   steps.push({ key: 'results', state: released ? 'released' : 'locked' });
 
   const workspace = (module: 'pm' | 'tm' | 'idp') => `/performance/workspace?${new URLSearchParams({ cycle: own.cycleId, view: 'mine', module })}`;
@@ -258,7 +263,7 @@ export function deriveHomeBlock(input: {
     : null;
 
   // `result.performance` is null in the own-person projection until the band is released to this person.
-  const band = review.result?.performance ?? null;
+  const band = input.yearEnd ? input.yearEnd.performance : review.result?.performance ?? null;
   const profileId = review.careerProfile?.career.targetProfileId ?? null;
   const target = profileId ? policy.profiles.find((p) => p.id === profileId) : undefined;
   const standing: HomeStanding = {

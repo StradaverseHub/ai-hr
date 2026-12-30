@@ -4,7 +4,6 @@ import { and, asc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { withTenant, type Tx } from '@/db/client';
 import { scopedSession } from '@/lib/scope';
 import * as y from '../../../db/onehr-yearend-schema';
-import { yearendCalcDb } from '../../../db/yearend-calc';
 import { loadAccess } from './access-store';
 import { pmEffectiveBand, type BandSource, type EffectiveBand } from './core-bands';
 import { chairOn, liveSnapshots, potEffectiveBand } from './core-live-result';
@@ -14,8 +13,8 @@ import {
   clearFinalBand, FINAL_BANDS, finalBandGate, setFinalBand, type FinalBandOutcome, type FinalBandPorts,
 } from './yearend-final-band-service';
 import { loadLiveRows, type LiveLoaderDeps } from './yearend-live-loader';
-import { createPot360 } from './yearend-pot360-loader';
 import type { CalibAxis } from './yearend-released-band';
+import { calcRun, liveDeps } from './yearend-released-host';
 
 const WHO: Record<BandSource, string> = {
   super: 'Group People', chair: 'Chairman', group: 'Group Chief', bgceo: 'BG CEO', buceo: 'BU CEO', hod: 'HOD', top: 'BU CEO', raw: 'Line manager',
@@ -58,18 +57,6 @@ async function signedIn() {
 export async function isYearendSuper(): Promise<boolean> {
   return (await signedIn()) !== null;
 }
-
-function liveDeps(calcTx: Tx, tenantId: string, cycleId: number): LiveLoaderDeps {
-  const env = process.env;
-  const names = {
-    properName: (t: unknown) => String(properName(t as never)),
-    displayCompany: (_bg: unknown, company: unknown) => String(properName(company as never)),
-  };
-  return { names, env, reasons: false, pot360: createPot360(calcTx, tenantId, { env, configCycleId: cycleId }) } as unknown as LiveLoaderDeps;
-}
-
-const calcRun = <T>(tenantId: string, fn: (calcTx: Tx) => Promise<T>) =>
-  yearendCalcDb().withTenant({ tenantId }, (calcTx) => fn(calcTx as unknown as Tx));
 
 const personWords = (r: { id: number; name: string; employeeId: string | null; company: string | null; department: string | null }): FinalBandPerson => ({
   id: r.id,

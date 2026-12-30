@@ -139,6 +139,7 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
       return deriveHomeBlock({
         own: { reviewId: lastOwn.id, cycleId: lastOwn.cycleId, cycleName: lastOwn.cycleName, periodEnd: lastOwn.periodEnd },
         review, tasks: [], feedbackOpen: [], feedbackSubmitted, team: [], sessions: [], inCycle: new Set<string>(), now,
+        yearEnd: last ? { performance: last.performance, potential: last.potential } : undefined,
       }).steps;
     })().catch((error: unknown) => {
       console.error('[performance-home] past journey unavailable', error);
