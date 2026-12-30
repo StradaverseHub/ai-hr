@@ -72,7 +72,7 @@ import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TABLES_HREF, LEAVE_TYPE_PARAM, leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 // ee6b7c69 — "which tables and rules are this leave type's", pure and tested on its own.
 // 3a4efe9f — and "which leave type is in view", host-bound or operator-chosen, decided in the same pure
 // module so the two kinds of scope cannot come to mean two different slices.
@@ -97,6 +97,9 @@ import { EntitlementTableSelection } from './entitlement-selection-panel';
 // ef42c78b — one leave type's Entitlement Table step: the list of its tables and the default table row.
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
+// 1472380d — the label of a table that shares employees with another one.
+import { OverlapMark } from '@/app/admin/leave-config/entitlement-tables/overlap-mark';
+import { overlapHash, type OverlapLabel, type TakenOutCount } from '@/lib/entitlement-overlap';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
 import { formatDmy } from '@/lib/date-display';
 // a4c7243d stage 1 — the tier wording, warnings and "not used yet" notice, shared with the cards and the editor.
@@ -223,6 +226,8 @@ export type EntitlementTablesData = {
    * its own summary (core/entitlement-coverage.ts), so it does not measure every other leave type as well.
    */
   selection: EntitlementSelectionData | null;
+  /** 1472380d — the employees HR took out of a selection ("except 5 employees"), read only when a selection has any. */
+  takenOut: TakenOutCount[];
 };
 /** What the Leave Policy step reads: every leave type's selection measured too. */
 export type MeasuredEntitlementTablesData = EntitlementTablesData & { selection: EntitlementSelectionData };
@@ -232,6 +237,8 @@ export type EntitlementSelectionData = {
   conflictCount: number;
   conflictCountByType: Record<string, number>;
   conflictTables: string[];
+  /** 1472380d — how many employees each of those tables shares with another one of its leave type. */
+  conflictCountByTable: Record<string, number>;
   membersByTable: Record<string, number>;
   uncoveredByType: Record<string, number>;
   selectionByTable: Record<string, TableSelectionSummary>;
@@ -247,6 +254,7 @@ function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionDat
     conflictCount: overlap.conflictCount,
     conflictCountByType: Object.fromEntries(overlap.conflictCountByType),
     conflictTables: [...overlap.conflictTables],
+    conflictCountByTable: Object.fromEntries(overlap.conflictCountByTable),
     membersByTable: Object.fromEntries(overlap.membersByTable),
     uncoveredByType: Object.fromEntries(overlap.uncoveredByType),
     selectionByTable: Object.fromEntries(overlap.selectionByTable),
@@ -316,11 +324,12 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
   // 16282297 — read APART from the destructure above (see its warning): the work locations for the Location axis, and
   // every table's selection as at today (the cards, the conflict list and the health finding all read this one report),
   // when the page draws them.
-  const [locations, overlap] = await Promise.all([
+  const [locations, overlap, takenOut] = await Promise.all([
     listLocationChoices(s),
     opts?.selection === false
       ? null
       : checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
+    rules.some((r) => r.takenOut) ? takenOutOfSelections(s, { today }) : [],
   ]);
 
   // The OFFER is unchanged: the Job Grade criteria field lists the ACTIVE catalogue and nothing else, so
@@ -368,6 +377,7 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
     selection: overlap && selectionDataFrom(overlap),
+    takenOut,
   };
 }
 
@@ -712,6 +722,8 @@ export async function EntitlementTablesBlock({
     /** Days given per event: any stored table is kept but folded, and there is nothing to add or to default to. */
     eventCycle: boolean;
     afterList: ReactNode;
+    /** 1472380d — the "Overlapped Tables" label of each table that shares an employee with another, by table. */
+    overlaps: ReadonlyMap<string, OverlapLabel>;
   };
 }) {
   const t = await getTranslations('admin.entitlementTemplates');
@@ -1174,9 +1186,25 @@ export async function EntitlementTablesBlock({
   // 16282297 — a NAMED selection's criteria are only its employees' companies; printing them would claim the table
   // covers everyone in those companies, so the cell says what it is instead.
   const namedCell = <span className="block">{t('coversNamed')}</span>;
+  // 1472380d — a group keeps its conditions and says how many employees HR took out of it. Of a list of names whoever was taken out is
+  // simply not on it, so only a leaving still to come is said.
+  const exceptCell = (ruleId: string, named: boolean | undefined) => {
+    const starts = runningRules.find((r) => r.id === ruleId)?.validFrom ?? today;
+    const firstDay = starts > today ? starts : today;
+    return data.takenOut
+      .filter((x) => x.ruleId === ruleId && !(named && x.from <= firstDay))
+      .map((x) => (
+        <span key={x.from} className="block font-medium" data-testid="entitlement-table-except">
+          {x.from <= firstDay ? t('exceptEmployees', { count: x.employees }) : t('exceptEmployeesFrom', { count: x.employees, date: formatDmy(x.from) })}
+        </span>
+      ));
+  };
   const gridGradeCell = (reach: EntitlementGridReach) =>
     reach.kind === 'scheme' ? (
-      reach.named ? namedCell : coversOfScheme(reach.criteria)
+      <>
+        {reach.named ? namedCell : coversOfScheme(reach.criteria)}
+        {exceptCell(reach.ruleId, reach.named)}
+      </>
     ) : reach.kind === 'default' ? (
       // r271 — `coversDefaultTable` ("Anyone no benefit scheme covers — this leave type's default table"),
       // NOT the sketch's "Everyone else". A default table whose leave type has no schemes at all produces
@@ -1236,6 +1264,11 @@ export async function EntitlementTablesBlock({
       );
   };
   const employeesByTable = step?.figures ? new Map(step.figures.perTable.map((x) => [x.lineageId, x])) : null;
+  /** The label stands on the version in force on the day it is about. */
+  const overlapOf = (x: EntitlementTemplateRow): OverlapLabel | null => {
+    const label = step?.overlaps.get(x.lineageId);
+    return label && x.validFrom <= label.asOf && (x.validTo == null || x.validTo > label.asOf) ? label : null;
+  };
   /** One row per version, in the list's order: by table name, then by the day it starts. */
   const stepRows = (): { rows: EntitlementTableRow[]; earlier: EntitlementTableRow[] } => {
     const anchored = new Set<string>();
@@ -1250,6 +1283,7 @@ export async function EntitlementTablesBlock({
         lineageId: x.lineageId,
         name: x.name,
         isDefault: status !== 'historical' && defaultLineageByType.get(x.leaveTypeId) === x.lineageId,
+        overlap: overlapOf(x),
         status,
         validFrom: x.validFrom,
         // Stored as the first day it no longer applies; read as the last day it does.
@@ -1345,7 +1379,7 @@ export async function EntitlementTablesBlock({
               <details className="rounded-lg border border-border bg-card p-4" open={editingTemplate != null || highlightTable != null || undefined} data-testid="entitlement-stored-tables">
                 <summary className="cursor-pointer text-sm font-medium">{t('list.stored', { count: stepList.rows.length + stepList.earlier.length })}</summary>
                 <div className="mt-3">
-                  <EntitlementTableList leaveTypeId={scopedType.id} {...stepList} ownTierRules={scopedType.ownTierRules} highlight={highlightTable} addHref={null} />
+                  <EntitlementTableList leaveTypeId={scopedType.id} today={today} {...stepList} ownTierRules={scopedType.ownTierRules} highlight={highlightTable} addHref={null} />
                 </div>
               </details>
             ) : null
@@ -1368,10 +1402,12 @@ export async function EntitlementTablesBlock({
               />
               <EntitlementTableList
                 leaveTypeId={scopedType.id}
+                today={today}
                 {...stepList}
                 ownTierRules={scopedType.ownTierRules}
                 highlight={highlightTable}
                 addHref={editingTemplate ? href('?') + '#new-entitlement-table' : '#new-entitlement-table'}
+                overlapsOf={scopedType.name}
               />
             </>
           )}
@@ -1479,6 +1515,13 @@ export async function EntitlementTablesBlock({
                             <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
                               {t('defaultTableBadge')}
                             </span>
+                          ) : null}
+                          {x && r.reach.kind !== 'stopped' && data.selection?.conflictCountByTable[x.lineageId] ? (
+                            <OverlapMark
+                              employees={data.selection.conflictCountByTable[x.lineageId]}
+                              table={r.tableName}
+                              href={`${leaveConfigTabHref(LEAVE_TABLES_HREF, x.leaveTypeId)}${overlapHash(today)}`}
+                            />
                           ) : null}
                         </>
                       ) : null}

@@ -188,6 +188,7 @@ export {
   type EntitlementSelectionPage,
   type OverlapConflict,
   type OverlapTable,
+  type PutBack,
   type SavedSelection,
   type SelectionCandidate,
   type SelectionCheckRow,
@@ -208,6 +209,15 @@ export {
 // ef42c78b — the Entitlement Table step's coverage: the counts, one page of employees, one employee. Reads only; the types are
 // lib/entitlement-coverage.ts.
 export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverageSummary } from '../../core/entitlement-coverage';
+// 1472380d — the employees in more than one entitlement table of a leave type, and the one confirmed write that settles it. The
+// types are lib/entitlement-overlap.ts.
+export {
+  EntitlementOverlapError,
+  entitlementOverlapsAhead,
+  resolveEntitlementOverlap,
+  searchEntitlementOverlap,
+  takenOutOfSelections,
+} from '../../core/entitlement-overlap';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which

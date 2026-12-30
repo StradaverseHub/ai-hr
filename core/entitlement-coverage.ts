@@ -279,7 +279,7 @@ export function selectedByGrade(criteria: OrgCriteria): { today: SQL; kept: SQL 
 
 /** Which employees `emp` holds, on top of "active on the day, in a company this administrator may view", and whether rows are
  *  to be shown (then it also carries the name and what the leave type's own eligibility reads). */
-type EmpScope = { rows?: boolean; filter?: EntitlementCoverageFilter; employmentId?: string };
+type EmpScope = { rows?: boolean; filter?: EntitlementCoverageFilter; employmentId?: string; employmentIds?: readonly string[] };
 
 /**
  * `with emp …, coverage …`: one row of `coverage` for each employee of `emp`, with the table they receive (`lineage_id`), the
@@ -334,7 +334,8 @@ export function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL 
         ${byGrade ? keptGradeJoin(asOf) : sql``}
       where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
         and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
-        ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``}),
+        ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``}
+        ${scope.employmentIds ? sql`and employment.id = any(${uuidArrayParam(scope.employmentIds)})` : sql``}),
     won as (select employment.id as employment_id, ${answer(byGrade ? sql`filter (where h.today)` : sql``, '')},
         (count(distinct h.lineage_id) filter (where h.selecting${byGrade ? sql` and h.today` : sql``}))::int as tables
         ${byGrade ? sql`, ${answer(sql`filter (where h.kept)`, 'kept_')}, (count(distinct h.lineage_id) filter (where h.selecting and h.kept))::int as kept_tables` : sql``}

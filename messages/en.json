@@ -4944,6 +4944,7 @@
       "eligibilityStateTableStopped": "Its entitlement table is stopped",
       "eligibilityWhyAxis": "Does not match your {axis}.",
       "eligibilityWhyCombination": "Your details pass each condition separately, but not all of them on the same assignment record.",
+      "eligibilityWhyTakenOut": "Taken out of this table: HR chose another one.",
       "eligibilityUndatedNote": "Grade, gender, nationality, religion and race are not dated in this system, so they are read at today’s value however far back the date above reaches.",
       "explain": {
         "unavailable": "No working was loaded for this figure.",
@@ -17308,8 +17309,11 @@
       "uncoveredShow": "View full list ({total})",
       "uncoveredHide": "Hide list",
       "explainWhyNotNamed": "Not on this table's list of employees.",
+      "explainWhyTakenOut": "Taken out of this table: HR chose another table for this employee.",
       "healthEmployeesInSeveralTables": "{count} employees are in more than one entitlement table of this type. Open the type's Entitlement tab to choose one table for each.",
       "coversNamed": "Named employees only",
+      "exceptEmployees": "except {count, plural, one {# employee} other {# employees}}",
+      "exceptEmployeesFrom": "except {count, plural, one {# employee} other {# employees}} from {date}",
       "durationRange": "{from} to less than {to} years",
       "durationOpen": "{from} years and above",
       "durationHelpRange": "Employees with {from} years of service up to, but not including, {to} years.",
@@ -17650,7 +17654,67 @@
           "back": "Back to the selection"
         },
         "discard": "Close without saving? Your changes to this selection will be lost.",
-        "stopped": "This table is stopped, so its employees can no longer be changed."
+        "stopped": "This table is stopped, so its employees can no longer be changed.",
+        "takenOut": "Taken out",
+        "except": "Except {count, plural, one {# employee} other {# employees}} taken out by HR.",
+        "puttingBack": "{count, plural, one {# employee} other {# employees}} will be put back.",
+        "seeTakenOut": "See names",
+        "hideTakenOut": "Hide names",
+        "putAllBack": "Put all back",
+        "putBack": "Put back",
+        "keepOut": "Keep out",
+        "putBackName": "Put {name} back into this table",
+        "keepOutName": "Keep {name} out of this table",
+        "outFrom": "Out from {date}."
+      },
+      "overlap": {
+        "mark": "Overlapped Tables: {count, plural, one {# employee} other {# employees}}",
+        "markFrom": "Overlapped Tables from {date}: {count, plural, one {# employee} other {# employees}}",
+        "view": "View and resolve overlaps",
+        "viewOf": "View and resolve overlaps of {table}",
+        "title": "Overlapped Tables",
+        "intro": "{count, plural, one {# employee is} other {# employees are}} in more than one table.",
+        "introLater": "From {date}, {count, plural, one {# employee} other {# employees}} will be in more than one table.",
+        "which": "Which table should they follow?",
+        "fromDate": "From {date}",
+        "selectAll": "Select all {count, plural, one {# employee} other {# employees}}",
+        "colTick": "Tick",
+        "colTables": "In tables",
+        "tickRow": "Tick {name}",
+        "below": "and {count, number} more, scroll to see them",
+        "follow": "Follow This Table",
+        "stillTicked": "Your employees are still ticked here. Try again in about a minute.",
+        "readFailed": "The employees could not be read.",
+        "saveFailed": "The answer did not arrive, so it is not known whether this was saved. Check the list before you try again.",
+        "off": {
+          "failed": "Follow This Table is off: the employees could not be read.",
+          "none": "No employee is in more than one table.",
+          "noTable": "Choose the table they should follow.",
+          "nobody": "Tick the employees who should follow this table.",
+          "scope": "Follow This Table is off: {tables} has employees in [[legalEntity.otherLower]] you do not manage.",
+          "emptied": "Follow This Table is off: nobody would be left in {tables}. Stop using that table instead, or leave one employee in it."
+        },
+        "confirm": {
+          "title": "Move {count, plural, one {# employee} other {# employees}}?",
+          "follow": "<b>{count, plural, one {# employee} other {# employees}}</b> will follow <b>{table}</b>.",
+          "removed": "<b>{count, plural, one {# assignment} other {# assignments}}</b> will be removed from <b>{table}</b>.",
+          "colTable": "Entitlement table",
+          "colNow": "Chosen now",
+          "colAfter": "After",
+          "from": "This starts on {date}. Until then nothing changes.",
+          "nobodyElse": "Nobody else changes.",
+          "keepsGroup": "{table} keeps its group and shows “except {count, plural, one {# employee} other {# employees}}”.",
+          "balances": "Their balances are worked out again after saving.",
+          "back": "Back",
+          "confirm": "Confirm"
+        },
+        "done": {
+          "now": "Saved. {count, plural, one {# employee now follows} other {# employees now follow}} {table}.",
+          "later": "Saved. From {date}, {count, plural, one {# employee} other {# employees}} will follow {table}.",
+          "from": "Taken out of: {tables}.",
+          "balances": "Leave balances are being recalculated. You can leave this page."
+        },
+        "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again."
       }
     },
     "entitlementCoverage": {
@@ -17713,7 +17777,8 @@
       "reason": {
         "severalTables": "Fits {tables, plural, one {# table} other {# tables}}",
         "noMatch": "No matching eligibility criteria",
-        "missingDetails": "Missing employee profile information: {fields}"
+        "missingDetails": "Missing employee profile information: {fields}",
+        "takenOut": "Taken out of the table that matches"
       },
       "employeeDetails": "Employee details",
       "employeeIdIs": "Employee ID {id}",
@@ -17755,7 +17820,8 @@
         "defaultUsed": "This employee receives only the default table, and a detail is missing.",
         "notRecorded": "{count, plural, one {{fields} is not recorded, and at least one table selects by it.} other {{fields} are not recorded, and at least one table selects by them.}}",
         "none": "This employee has no entitlement table.",
-        "noMatch": "No table selects this employee."
+        "noMatch": "No table selects this employee.",
+        "takenOut": "HR took this employee out of the table that matches them, and no other table selects them."
       },
       "defaultStopped": "The default entitlement table is stopped.",
       "noDefault": "No default entitlement table is configured.",

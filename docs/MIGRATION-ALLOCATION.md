@@ -1,16 +1,16 @@
-# The employees taken out of an entitlement table chosen by group (board 1472380d, revision 1), 31 December 2026
+# The employees taken out of an entitlement table (board 1472380d, revision 1), 31 December 2026
 
 Reserve `11150_entitlement_selection_exclusions`, journal index `14550`, timestamp `1795495011150`, SQL SHA-256
-`3e0b9faea28e6f23129bc166c212cdce8000c8ae47302a9afddd2458db968675`. PROVISIONAL: allocated by the release
+`147180c923aa63de63d81cc9ee922134d753a10928409daa473d1adde3d58497`. PROVISIONAL: allocated by the release
 coordinator on 31 December 2026. Written on `11080_leave_type_schedule` (index `14480`). `11090`, `11130` and `11140` belong to other
 items and must reach an installation before this one, so a gap below it is expected here. A lower number arriving after a higher one
 is applied would be silently skipped, so nothing below 11150 may be installed after it. It needs only `10040`, whose member table it
 stands beside. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as
 the restricted owner.
 
-One table, `entitlement_eligibility_exclusion` (tenant_id, rule_id: the rule VERSION, employment_id): an entitlement table chosen by
-group holds the employees its conditions match, without the employees listed here for that version. Unique on (rule_id, employment_id),
-indexed on (tenant_id, employment_id). Both keys name the tenant and cascade. Row security on, not forced, as the member table: the
+One table, `entitlement_eligibility_exclusion` (tenant_id, rule_id: the rule VERSION, employment_id, valid_from): an entitlement table
+holds the employees its conditions match or its list names, without the employees listed here for that version from `valid_from` on.
+Unique on (rule_id, employment_id), indexed on (tenant_id, employment_id). Both keys name the tenant and cascade. Row security on, not forced, as the member table: the
 tenant reads, an administrator adds and removes, and there is no UPDATE grant or policy. The rule row, which the service writes in the
 same transaction, decides the administrator's companies (0409). No row is written, so every employee keeps the table they had. No
 existing row, policy, grant, function or trigger changes. The previous build does not read the table: under it an employee who was taken

@@ -50,6 +50,8 @@ export function useCoverageWords(sections: readonly CriteriaSection[]) {
         ? t('reason.severalTables', { tables: r.tables })
         : r.kind === 'no_matching_criteria'
           ? t('reason.noMatch')
+          : r.kind === 'taken_out'
+          ? t('reason.takenOut')
           : t('reason.missingDetails', { fields: fieldNames(r.fields) }),
     /** "Company: A · B; Job Grade: G5", or that it includes everyone, or that it names its employees. */
     selection: (m: { named: boolean; criteria: Record<string, unknown> | null }) =>

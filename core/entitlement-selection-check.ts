@@ -269,11 +269,14 @@ export const copiedTables = (ops: readonly SelectionOp[]): string[] => ops.flatM
  * A company of these, or of `chosen` (a query giving company ids), that this administrator does not manage: the rule table's own
  * write policy (0409) would refuse it. The companies of the administrator's role are read once (7760), whatever the number asked.
  */
-export function outsideCompanies(companyIds: readonly string[], chosen?: SQL): SQL<boolean> {
+export const outsideCompanies = (companyIds: readonly string[], chosen?: SQL): SQL<boolean> => sql<boolean>`exists (${companiesOutside(companyIds, chosen)})`;
+
+/** The same companies as a list, for a caller that has to say which selections they belong to. */
+export function companiesOutside(companyIds: readonly string[], chosen?: SQL): SQL {
   if (companyIds.some((id) => !SELECTION_UUID.test(id))) throw new EmployeeSelectionError('invalid', 'Choose valid companies.');
-  return sql<boolean>`exists (with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
-    select 1 from managed, (select unnest(${uuidArrayParam(companyIds)}) as id${chosen ? sql` union ${chosen}` : sql``}) c
-     where managed.companies -> 'all' is null and managed.companies -> 'ids' -> c.id::text is null)`;
+  return sql`with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
+    select c.id from managed, (select unnest(${uuidArrayParam(companyIds)}) as id${chosen ? sql` union ${chosen}` : sql``}) c
+     where managed.companies -> 'all' is null and managed.companies -> 'ids' -> c.id::text is null`;
 }
 
 /**

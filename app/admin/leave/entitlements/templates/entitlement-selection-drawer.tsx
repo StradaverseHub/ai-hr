@@ -41,6 +41,7 @@ import { withSelectionOp } from '@/lib/selection-ops';
 import { cn } from '@/lib/utils';
 import type {
   EntitlementSelectionCheck,
+  PutBack,
   SelectionCheckRow,
   SelectionCursor,
   SelectionOp,
@@ -55,7 +56,8 @@ import { saveEntitlementSelectionAction, searchEntitlementSelectionAction, type 
 
 type Mode = 'criteria' | 'named';
 type SaveRefusal = Extract<Awaited<ReturnType<typeof saveEntitlementSelectionAction>>, { ok: false }>;
-type Choice = { mode: 'criteria'; criteria: GroupLimits; everyone: boolean } | { mode: 'named'; ops: SelectionOp[] };
+/** `putBack` (1472380d): who of the employees HR took out of this table's group comes back into it. */
+type Choice = { mode: 'criteria'; criteria: GroupLimits; everyone: boolean; putBack?: PutBack } | { mode: 'named'; ops: SelectionOp[] };
 
 /** Always on screen; the others are under More filters. */
 const FIRST_FILTERS = ['companyIds', 'gradeIds', 'employmentTypes'];
@@ -69,7 +71,8 @@ function keyOf(choice: Choice): string {
   const criteria = Object.entries(choice.criteria)
     .map(([name, value]) => [name, Array.isArray(value) ? [...value].map(String).sort() : value] as const)
     .sort(([a], [b]) => (a < b ? -1 : 1));
-  return JSON.stringify({ mode: choice.mode, criteria, everyone: choice.everyone });
+  const putBack = Array.isArray(choice.putBack) ? [...choice.putBack].sort() : choice.putBack;
+  return JSON.stringify({ mode: choice.mode, criteria, everyone: choice.everyone, putBack });
 }
 
 export type EntitlementSelectionDrawerProps = {
@@ -112,6 +115,7 @@ export function EntitlementSelectionDrawer({
   /** Limits of a saved or copied group that are no filter here. They stay until HR removes them. */
   const [kept, setKept] = useState<GroupLimits>(saved.kept);
   const [everyone, setEveryone] = useState(() => savedMode === 'criteria' && !narrows(saved.filters) && !narrows(saved.kept));
+  const [putBack, setPutBack] = useState<PutBack>([]);
   const [ops, setOps] = useState<SelectionOp[]>([]);
   /** By name the same boxes narrow the list and choose nobody, so they are not the group's: going back finds the group as it was. */
   const [listFilters, setListFilters] = useState<SelectionCriteria>({});
@@ -122,8 +126,8 @@ export function EntitlementSelectionDrawer({
 
   const group = useMemo<GroupLimits>(() => ({ ...kept, ...filters }), [kept, filters]);
   const choice = useMemo<Choice>(
-    () => (mode === 'criteria' ? { mode, criteria: group, everyone: everyone && !narrows(group) } : { mode, ops }),
-    [mode, group, everyone, ops],
+    () => (mode === 'criteria' ? { mode, criteria: group, everyone: everyone && !narrows(group), ...(putBack.length ? { putBack } : {}) } : { mode, ops }),
+    [mode, group, everyone, putBack, ops],
   );
   const choiceKey = useMemo(() => keyOf(choice), [choice]);
   const [startKey] = useState(choiceKey);
@@ -358,6 +362,7 @@ export function EntitlementSelectionDrawer({
     leaving: t('panel.figure.leaving'),
     noTable: t('panel.figure.noTable'),
     losing: t('panel.losing'),
+    takenOut: t('panel.takenOut'),
   };
   const sentence = (
     <SelectionSentence
@@ -368,6 +373,15 @@ export function EntitlementSelectionDrawer({
     />
   );
   const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
+  /** 1472380d — "Except 5 employees HR took out.": a limit of the group by name, kept by every save until HR puts them back. */
+  const out = mode === 'criteria' ? check?.takenOut : undefined;
+  const except = out ? (
+    <>
+      {out.staying > 0 ? t('panel.except', { count: out.staying }) : null}
+      {out.staying > 0 && out.puttingBack > 0 ? ' ' : null}
+      {out.puttingBack > 0 ? t('panel.puttingBack', { count: out.puttingBack }) : null}
+    </>
+  ) : null;
 
   /** One line for whatever HR has to know: a refusal or a failed read, then a conflict, then a table that starts later. */
   const message = ((): ReactNode => {
@@ -432,7 +446,15 @@ export function EntitlementSelectionDrawer({
       onOpenChange={(open) => (open ? null : close())}
       title={confirmStep ? t('panel.confirm.title', { table: tableName }) : t('panel.title', { table: tableName })}
       description={
-        !confirmStep ? leaveTypeName : mode === 'criteria' && narrows(kept) ? <>{sentence} <KeptLimits kept={kept} fields={limitFields} /></> : sentence
+        !confirmStep ? (
+          leaveTypeName
+        ) : (
+          <>
+            {sentence}
+            {mode === 'criteria' && narrows(kept) ? <> <KeptLimits kept={kept} fields={limitFields} /></> : null}
+            {except ? <> {except}</> : null}
+          </>
+        )
       }
       className="lg:w-[56rem]"
       footer={
@@ -550,9 +572,20 @@ export function EntitlementSelectionDrawer({
             </div>
           </div>
 
-          <div className="flex h-[7.25rem] flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm sm:h-[5.25rem]" data-block="sentence" data-testid="entitlement-selection-sentence">
+          <div className="flex h-[8.25rem] flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm sm:h-[6.25rem]" data-block="sentence" data-testid="entitlement-selection-sentence">
             <p className="min-h-0 flex-1 overflow-y-auto leading-5 [overflow-wrap:anywhere]">{sentence}</p>
-            <div className="h-8 shrink-0 overflow-y-auto text-xs leading-4 text-muted-foreground sm:h-4">
+            <div className="h-12 shrink-0 overflow-y-auto text-xs leading-4 text-muted-foreground sm:h-8">
+              {except ? (
+                <p data-testid="entitlement-selection-except">
+                  <span className="font-medium text-foreground">{except}</span>{' '}
+                  <button type="button" className={limitBtn} aria-pressed={view === 'takenOut'} onClick={() => setView(view === 'takenOut' ? everyView : 'takenOut')}>
+                    {t(view === 'takenOut' ? 'panel.hideTakenOut' : 'panel.seeTakenOut')}
+                  </button>{' '}
+                  <button type="button" className={limitBtn} onClick={() => setPutBack(putBack.length ? [] : 'all')}>
+                    {t(putBack.length ? 'panel.keepOut' : 'panel.putAllBack')}
+                  </button>
+                </p>
+              ) : null}
               {mode === 'criteria' && narrows(kept) ? (
                 <KeptLimits kept={kept} fields={limitFields} onRemove={removeLimit} />
               ) : mode === 'criteria' ? (
@@ -665,6 +698,21 @@ export function EntitlementSelectionDrawer({
                         </td>
                         <td className="px-1.5 py-2 text-xs sm:p-2 sm:text-sm">
                           <After row={r} self={templateLineageId} />
+                          {r.takenOut ? (
+                            <span className="block text-xs">
+                              {check && r.takenOut.from > check.asOf ? <>{t('panel.outFrom', { date: formatDmy(r.takenOut.from) })} </> : null}
+                              {putBack === 'all' ? null : (
+                                <button
+                                  type="button"
+                                  className={limitBtn}
+                                  aria-label={t(putBack.includes(r.employmentId) ? 'panel.keepOutName' : 'panel.putBackName', { name: r.name })}
+                                  onClick={() => setPutBack(putBack.includes(r.employmentId) ? putBack.filter((id) => id !== r.employmentId) : [...putBack, r.employmentId])}
+                                >
+                                  {t(putBack.includes(r.employmentId) ? 'panel.keepOut' : 'panel.putBack')}
+                                </button>
+                              )}
+                            </span>
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -691,6 +739,7 @@ export function EntitlementSelectionDrawer({
   );
 }
 
+const limitBtn = 'text-primary underline underline-offset-2';
 const narrows = (limits: GroupLimits): boolean => Object.keys(limits).length > 0;
 const without = <T,>(limits: Record<string, T>, name: string): Record<string, T> => Object.fromEntries(Object.entries(limits).filter(([k]) => k !== name));
 
