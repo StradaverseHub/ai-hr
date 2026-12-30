@@ -29,7 +29,7 @@ CREATE FUNCTION app.onehr_gradeh_self_route(wanted_cycle uuid, wanted_employment
   SELECT p.route FROM onehr_gradeh_person p
   WHERE p.tenant_id = app.current_tenant_id() AND p.cycle_id = wanted_cycle AND p.employment_id = wanted_employment
     AND app.onehr_own_employment(p.employment_id)
-    AND EXISTS (SELECT 1 FROM review_cycle c WHERE c.tenant_id = p.tenant_id AND c.id = p.cycle_id AND c.status = 'active')
+    AND EXISTS (SELECT 1 FROM review_cycle c WHERE c.tenant_id = p.tenant_id AND c.id = p.cycle_id AND c.status IN ('open', 'calibration'))
     AND NOT EXISTS (SELECT 1 FROM onehr_gradeh_held h WHERE h.tenant_id = p.tenant_id AND h.cycle_id = p.cycle_id AND h.employment_id = p.employment_id)
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_gradeh_self_route(uuid, uuid) FROM PUBLIC;--> statement-breakpoint

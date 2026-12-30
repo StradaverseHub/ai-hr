@@ -28,7 +28,7 @@ const open = async (tx: Tx, ctx: SessionContext): Promise<Access> => {
 async function yearEnd(tx: Tx) {
   const [row] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(and(eq(reviewCycle.status, 'active'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
   return row ?? null;
 }
@@ -113,7 +113,7 @@ export async function addGradehPerson(ctx: SessionContext, input: z.input<typeof
     if (p.bringIn && !a.isSuper) throw new Error(OVERRIDE_SUPER_ONLY);
     const cycle = await yearEnd(tx);
     if (!cycle) {
-      const [other] = await tx.select({ name: reviewCycle.name }).from(reviewCycle).where(eq(reviewCycle.status, 'active')).limit(1);
+      const [other] = await tx.select({ name: reviewCycle.name }).from(reviewCycle).where(inArray(reviewCycle.status, ['open', 'calibration'])).limit(1);
       throw new Error(other ? `Grade H Appraisal runs on a Year-End cycle only: ${other.name} isn't one.` : NO_CYCLE);
     }
     const policy = policySchema.parse(cycle.policy);

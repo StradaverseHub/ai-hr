@@ -31,7 +31,7 @@ async function open(tx: Tx, ctx: SessionContext) {
   const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(and(eq(reviewCycle.status, 'active'), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
   const me = a.link.me?.employmentId;
   if (!cycle || !me || !policySchema.parse(cycle.policy).modules.gradeh) throw new Error(NOT_FOUND);

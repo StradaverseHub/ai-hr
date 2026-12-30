@@ -27,7 +27,7 @@ export function gradehReadyEmailOnConfirm(source: 'mark_confirmed' | 'import', a
 export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: string) {
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(and(eq(reviewCycle.status, 'active'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
   const out = { broughtIn: [] as string[], held: [] as string[] };
   const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });

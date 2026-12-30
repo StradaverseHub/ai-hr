@@ -1,6 +1,6 @@
 // A Grade H staff member's own page. The person is always the one signed in. The tables are closed to them: they read
 // through app.onehr_gradeh_self, which gives nothing the line manager wrote until it is submitted.
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
@@ -27,7 +27,7 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   const me = a.link.me?.employmentId;
   const [cycle] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
-    .where(and(eq(reviewCycle.status, 'active'), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
+    .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
   if (!cycle || !me || a.isSuper || a.adminItems.size) throw new Error(NOT_FOUND);
   const policy = policySchema.parse(cycle.policy);
