@@ -358,5 +358,7 @@ This replaces what is said above about a Payroll Impact tab and about a No Balan
   opens the resignation section. A page opened before the release still saves its Payroll Impact cards, with the same checks. Its
   separate Allow Unpaid Leave card is refused when it says yes, with "reload the page": it has no field for the pay item.
 - **Read budget** (ADR 0181). Leave Policy reads the pay items, the one statement Payroll Impact made for them, so its ceiling goes from
-  5 transactions and 10 statements to the 6 and 12 that tab had, and that tab's ceiling is gone. The number of statements does not
-  depend on how many pay items, employees or companies there are (`test/a32e894e-leave-type-screens-read-budget.test.ts`).
+  5 transactions and 10 statements to the 6 and 12 that tab had, and that tab's ceiling is gone. For Replacement Leave that follows
+  Replacement Credit it goes from 6 and 16 to 7 and 18, by the same read. The number of statements does not depend on how many pay
+  items, employees or companies there are (`test/a32e894e-leave-type-screens-read-budget.test.ts`,
+  `test/follow-rl-credit-read-budget-b3a88b4c.test.ts`).
