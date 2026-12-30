@@ -1,5 +1,5 @@
 /**
- * Calibration groups inside one business unit (14103): people a named calibrator calibrates at the BU tier in place of
+ * Calibration groups inside one business unit (17904): people a named calibrator calibrates at the BU tier in place of
  * the unit's BU CEO, who reads them and moves none. Super admin only. One writer saves the whole group; a second ends it.
  * People who join or leave during a running cycle take their untouched BU-tier entry with them.
  */

@@ -1,4 +1,4 @@
--- Restates app.onehr_validate_links (latest: 0540): the shared scope of units calibrated together (14101) sits under the
+-- Restates app.onehr_validate_links (latest: 0540): the shared scope of units calibrated together (17902) sits under the
 -- lead unit, so a review of any joined unit belongs in it. Every other check stands.
 CREATE OR REPLACE FUNCTION app.onehr_validate_links()
  RETURNS trigger
@@ -118,9 +118,9 @@ BEGIN
  RETURN NEW;
 END $function$;
 --> statement-breakpoint
--- Restates app.onehr_leader_status (latest: 14102): units calibrated together show as one card or row while the cycle
+-- Restates app.onehr_leader_status (latest: 17903): units calibrated together show as one card or row while the cycle
 -- runs, under the lead unit, with the people and departments of them all. A BU CEO's card leaves out the people a
--- calibration group holds (14103). The between-cycles record stays on each CEO's own units.
+-- calibration group holds (17904). The between-cycles record stays on each CEO's own units.
 CREATE OR REPLACE FUNCTION app.onehr_leader_status(wanted_cycle uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date; viewer app_user; cyc review_cycle; mid boolean; running boolean;
  mine uuid[]; bg_nodes uuid[]; group_ids uuid[]; unit_ids uuid[]; lead_ids uuid[]; heads boolean; seat text; scope uuid[]; status_json jsonb;

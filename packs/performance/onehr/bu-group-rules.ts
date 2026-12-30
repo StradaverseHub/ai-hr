@@ -1,4 +1,4 @@
-/** Refusals for a calibration group inside one business unit (14103). Pure, so the page and the writer say the same. */
+/** Refusals for a calibration group inside one business unit (17904). Pure, so the page and the writer say the same. */
 export type BuGroupPick = { name: string; calibratorId: string; employmentIds: readonly string[] };
 export type BuGroupPerson = { id: string; personId: string; name: string; companyId: string; left: boolean };
 export type BuGroupFacts = {

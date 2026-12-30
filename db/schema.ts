@@ -12505,7 +12505,7 @@ export const onehrCalibrationEntryRetired = pgTable('performance_onehr_calibrati
   performanceLockedAt:timestamp('performance_locked_at',{withTimezone:true}),potentialLockedAt:timestamp('potential_locked_at',{withTimezone:true}),lockedAt:timestamp('locked_at',{withTimezone:true}),
   retiredAt:timestamp('retired_at',{withTimezone:true}).notNull(),retiredBy:uuid('retired_by').notNull().references(()=>appUser.id),retiredReason:text('retired_reason').notNull(),
 });
-/** Units calibrated together for one cycle (14101). */
+/** Units calibrated together for one cycle (17902). */
 export const onehrUnitJoin = pgTable('performance_onehr_unit_join', {
   id:id(),tenantId:tenantId(),cycleId:uuid('cycle_id').notNull().references(()=>reviewCycle.id),
   businessGroupCompanyId:uuid('business_group_company_id').notNull().references(()=>company.id),
@@ -12514,14 +12514,14 @@ export const onehrUnitJoin = pgTable('performance_onehr_unit_join', {
   curveCompanyId:uuid('curve_company_id').notNull().references(()=>company.id),
   createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
 });
-/** 14103: people of one unit calibrated by a named calibrator in place of its BU CEO. Retired, never deleted. */
+/** 17904: people of one unit calibrated by a named calibrator in place of its BU CEO. Retired, never deleted. */
 export const onehrBuGroup = pgTable('performance_onehr_bu_group', {
   id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),name:text('name').notNull(),
   calibratorEmploymentId:uuid('calibrator_employment_id').notNull().references(()=>employment.id),
   createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
   retiredBy:uuid('retired_by').references(()=>appUser.id),retiredAt:timestamp('retired_at',{withTimezone:true}),
 });
-/** 14103: who a unit's group holds; one live row a person, ended and never deleted. */
+/** 17904: who a unit's group holds; one live row a person, ended and never deleted. */
 export const onehrBuGroupMember = pgTable('performance_onehr_bu_group_member', {
   id:id(),tenantId:tenantId(),groupId:uuid('group_id').notNull().references(()=>onehrBuGroup.id),
   employmentId:uuid('employment_id').notNull().references(()=>employment.id),

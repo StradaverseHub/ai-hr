@@ -1,5 +1,5 @@
 /**
- * Units calibrated together (14101, 14102): the PAT curve of their shared scope, and what the other joined units'
+ * Units calibrated together (17902, 17903): the PAT curve of their shared scope, and what the other joined units'
  * BU CEOs read of it. The lead unit's BU CEO holds the scope itself through its seat; the others only read here.
  */
 import { and, eq, sql } from 'drizzle-orm';
