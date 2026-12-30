@@ -69,7 +69,7 @@ export default async function LeaveApproveOnBehalfPage({ searchParams }: { searc
 
   return (
     <ActingNoteProvider key={approver.employmentId}>
-      <BulkSelectionProvider rows={bulkRows} sort={nav.sort} onBehalf={{
+      <BulkSelectionProvider rows={bulkRows} sort={nav.sort} behalf={{
         action: bulkDecideLeaveOnBehalfAction, fields: { approver: approver.employmentId },
         texts: { excluded: t('bulkExcluded'), refusedTitle: t('bulkRefusedTitle'), refusedBody: t('bulkRefusedBody'), close: tApprovals('closeDialog') },
       }}>
