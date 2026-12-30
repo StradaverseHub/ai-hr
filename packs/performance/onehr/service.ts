@@ -50,6 +50,7 @@ import { settingModerator, assertCurveLock, assessmentDraftSchema, type Assessme
 import { assertWindow, checkInAnswers, ratedPerformance, kpiApprovers, pendingKpiApprover, pendingSettingApprover, bandFor, evidenceResponseSchema, careerSchema, competencySchema, defaultPolicy, frameworkFor, goalSchema, kpiSchema,kpiSettingInputSchema, pmBands, policySchema, potentialReferenceCurve, potential, potentialBands, resolveBand, scoreAnswers, scorecard, talentCategory, tiers, validateScorecard, type Competency, type FrozenResult, type KPI, type PMBand, type Policy, type PotentialBand, type Statement, statementSchema, type Tier, type WindowCell } from './model';
 import { calibrationPartCells, calibrationPartShut, partDays, type PartDays } from './calibration-list-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
+import { loadAccess } from './access-store';
 import { audit, isEffectiveReviewer, isManager, isModerator, isSelf, loadCycle, loadReview, revision, touchReview, writable } from './review-access';
 
 const uuid = z.uuid();
@@ -204,7 +205,7 @@ export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,
 export async function updateOnehrWindows(ctx:SessionContext,cycleId:string,expected:number,raw:unknown,reason:string) {
   const windows=policySchema.shape.windows.parse(raw);z.string().trim().min(1).max(4000).parse(reason);
   return withPerformanceTenant(ctx,async tx=>{
-    uuid.parse(cycleId);await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
+    uuid.parse(cycleId);await requireAdmin(tx,cycleId);if(!(await loadAccess(tx,ctx)).isSuper)throw Error('Only the super admin sets part dates.');const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
     if(!['open','calibration'].includes(cycle.native.status))throw Error('Change active-cycle deadlines only; closed periods are read-only.');
     await tx.update(onehrCycle).set({policy:{...cycle.policy,windows},revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
     await audit(tx,ctx,cycleId,'windows-updated',{reason,previous:cycle.policy.windows,next:windows});

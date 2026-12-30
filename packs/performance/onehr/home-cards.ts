@@ -15,7 +15,6 @@
  *
  * A step whose state cannot be derived from those owners is omitted, never guessed.
  */
-import { partState } from './access-rules';
 import { loadOpenings, type Opening } from './late-pass-store';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';

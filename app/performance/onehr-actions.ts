@@ -12,7 +12,7 @@ import { publicErrorMessage } from '@/lib/public-error';
 import { getTranslations } from 'next-intl/server';
 import { performanceAiErrorMessage } from '@/packs/performance/onehr/ai-refusal';
 import * as perf from '@/packs/performance/service';
-import { goalSchema, windowCells, assessmentModuleKeys, type PMBand, type PotentialBand } from '@/packs/performance/onehr/model';
+import { goalSchema, assessmentModuleKeys, type PMBand, type PotentialBand } from '@/packs/performance/onehr/model';
 
 /** Returned errors: a typed AI control refusal (paused, allowance or USD spend control) becomes the translated
  * assistant.err_ai_control sentence; everything else keeps publicErrorMessage's redaction. */
@@ -22,7 +22,6 @@ const num=(f:FormData,k:string)=>{const s=str(f,k);if(!s||!Number.isFinite(Numbe
 const nullableNumber=(f:FormData,k:string)=>str(f,k)?num(f,k):null;
 const evidenceFields=(f:FormData)=>({...Object.fromEntries(['kind','body','occurredOn','title','impact','who','precision','metricUnit'].filter(k=>f.has(k)).map(k=>[k,str(f,k)])),...(f.has('metricValue')?{metricValue:nullableNumber(f,'metricValue')}:{}),...(f.has('raisedWithSubject')?{raisedWithSubject:str(f,'raisedWithSubject')||null}:{})});
 const ids=(f:FormData,k:string)=>f.getAll(k).map(v=>z.uuid().parse(String(v)));
-const readWindows=(f:FormData)=>Object.fromEntries(windowCells.map(cell=>[cell,{opensAt:str(f,`${cell}.opens`)?`${str(f,`${cell}.opens`)}:00+08:00`:null,closesAt:str(f,`${cell}.closes`)?`${str(f,`${cell}.closes`)}:00+08:00`:null}]));
 function planInput(f:FormData){
  const career={aspiration:str(f,'aspiration'),mobility:str(f,'mobility')||null,aspirationNow:str(f,'aspirationNow'),aspirationLong:str(f,'aspirationLong'),strengths:str(f,'strengths'),preferences:str(f,'preferences'),mentor:str(f,'mentor'),selfProfileId:str(f,'selfProfileId')||null,mobilityNote:str(f,'mobilityNote'),targetProfileId:str(f,'targetProfileId')||null};
  const careerRevision=str(f,'careerRevision')?num(f,'careerRevision'):null;
@@ -101,8 +100,7 @@ export async function onehrCycleAction(f:FormData){
       let catalogue={framework:view.policy.framework,leadershipPrinciples:view.policy.leadershipPrinciples,profiles:view.policy.profiles,skills:view.policy.skills??[],careerRoutes:view.policy.careerRoutes??[]};
       const file=f.get('catalogue');if(file instanceof File&&file.size){if(file.size>750_000)throw Error('Choose an assessment catalogue smaller than 750 KB.');catalogue=JSON.parse(await file.text());}
       const bBands=view.companies.filter(c=>str(f,`b.${c.id}.0`)).map(c=>({companyId:c.id,variant:str(f,`b.${c.id}.variant`)||'base',minima:[0,1,2,3,4].map(i=>num(f,`b.${c.id}.${i}`))}));
-      const windows=readWindows(f);
-      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),windows,bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),panelTarget:num(f,'panelTarget'),idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
+      await perf.configureOnehrCycle(s,id,num(f,'revision'),{...view.policy,...catalogue,kind:str(f,'kind'),extremes:{enabled:f.has('extremes'),bonus:num(f,'bonus'),penalty:num(f,'penalty')},weights:Object.fromEntries(Object.keys(view.policy.weights).map(g=>[g,Math.round(num(f,`weight.${g}`)*100)])),modules:Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])),bBands,aBands:[0,1,2,3,4].map(i=>num(f,`a.${i}`)),lowMaxPct:num(f,'lowMaxPct'),midMaxPct:num(f,'midMaxPct'),minValid:num(f,'minValid'),panelTarget:num(f,'panelTarget'),idpMinGoals:num(f,'idpMinGoals'),idpMaxGoals:num(f,'idpMaxGoals'),idpRequireAllActions:f.has('idpRequireAllActions'),curveStrict:f.has('curveStrict'),curveToleranceMode:str(f,'curveToleranceMode')||view.policy.curveToleranceMode,curveTolerancePct:num(f,'curveTolerancePct'),curveTolerancePeople:num(f,'curveTolerancePeople')});
     }else if(str(f,'action')==='framework'){
       const edit={action:str(f,'edit'),principleId:str(f,'principleId'),statementId:str(f,'statementId'),name:str(f,'name'),description:str(f,'description'),text:str(f,'text'),tier:Number(str(f,'tier')),future:f.has('future')};
       await perf.updateAssessmentFramework(s,id,num(f,'revision'),edit);
@@ -114,8 +112,6 @@ export async function onehrCycleAction(f:FormData){
       await perf.setAssessmentCareerRoute(s,id,num(f,'revision'),str(f,'fromProfileId'),str(f,'toProfileId'),z.enum(['pinned','hidden','automatic']).parse(str(f,'kind')));
     }else if(str(f,'action')==='modules'){
       await perf.updateAssessmentModules(s,id,num(f,'revision'),Object.fromEntries(assessmentModuleKeys.map(k=>[k,f.has(k)])));
-    }else if(str(f,'action')==='windows'){
-      await perf.updateOnehrWindows(s,id,num(f,'revision'),readWindows(f),str(f,'reason'));
     }else if(str(f,'action')==='participation'){
       await perf.setAssessmentParticipation(s,id,num(f,'revision'),str(f,'employmentId'),str(f,'participantRevision')?num(f,'participantRevision'):null,z.enum(['add','remove','clear']).parse(str(f,'mode')));
     }else if(str(f,'action')==='profit-achievement'){
