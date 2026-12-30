@@ -1,7 +1,7 @@
 import type { AdminItem } from './access-admin-items';
 
 /** The one table of settings Setup gathers. Each is edited only on its own page: this list holds no writer. */
-export const SETUP_AREAS = ['cycle', 'performance', 'feedback', 'potential', 'calibration', 'career', 'messages'] as const;
+export const SETUP_AREAS = ['cycle', 'performance', 'feedback', 'potential', 'calibration', 'career', 'gradeh', 'ai', 'messages'] as const;
 export const SETUP_APPLIES = ['thisCycle', 'byGroup', 'everyCycle', 'everyone'] as const;
 export type SetupArea = (typeof SETUP_AREAS)[number];
 export type SetupApplies = (typeof SETUP_APPLIES)[number];
@@ -18,6 +18,8 @@ export const SETUP_ROWS = [
   { key: 'curve', area: 'calibration', applies: 'thisCycle', read: 'calibration.read' },
   { key: 'keyPeople', area: 'calibration', applies: 'everyCycle', read: null },
   { key: 'planRules', area: 'career', applies: 'thisCycle', read: 'idp.read' },
+  { key: 'gradeh', area: 'gradeh', applies: 'thisCycle', read: null },
+  { key: 'feedbackWhere', area: 'ai', applies: 'everyone', read: null },
   { key: 'waves', area: 'messages', applies: 'everyone', read: null },
   { key: 'holidays', area: 'messages', applies: 'everyone', read: null },
 ] as const satisfies readonly { key: string; area: SetupArea; applies: SetupApplies; read: AdminItem | null }[];

@@ -42889,7 +42889,8 @@
       "settings": "Settings",
       "schedule": "Schedule",
       "reports": "Reports",
-      "latePasses": "Late passes"
+      "latePasses": "Late passes",
+      "gradeh": "Grade H"
     },
     "pages": {
       "calendar": "Calendar",
@@ -61112,7 +61113,8 @@
     "pages": {
       "imports": "Import",
       "importCheck": "What OneHR still needs",
-      "emails": "Email"
+      "emails": "Email",
+      "gradehPeople": "Grade H people"
     },
     "rows": {
       "modules": {
@@ -61166,6 +61168,14 @@
       "holidays": {
         "name": "Holidays",
         "tip": "Learning and email share it."
+      },
+      "gradeh": {
+        "name": "Grade H Appraisal",
+        "tip": "Whether Grade H Appraisal runs in this cycle, and its own settings."
+      },
+      "feedbackWhere": {
+        "name": "Where AI+ feedback is asked",
+        "tip": "The finishes after which AI+ OneHR asks the person how it went."
       }
     },
     "areas": {
@@ -61175,7 +61185,9 @@
       "potential": "Potential",
       "calibration": "Calibration",
       "career": "Career Plan",
-      "messages": "Messages"
+      "messages": "Messages",
+      "gradeh": "Grade H",
+      "ai": "AI+"
     },
     "appliesTo": {
       "thisCycle": "This cycle",
@@ -61210,8 +61222,11 @@
         "idp": "Development planning",
         "evidence": "Evidence ledger",
         "calibration": "Calibration",
-        "review": "Guided review"
-      }
+        "review": "Guided review",
+        "gradeh": "Grade H Appraisal"
+      },
+      "on": "On",
+      "finishes": "After {on} of {total} finishes"
     }
   },
   "gradehSelf": {

@@ -8,6 +8,8 @@ import { assessmentAdminReadCycleTx } from './admin-report-service';
 import { readChairBox } from './chair-service';
 import { emailWaves } from './email-schedule';
 import { panelRulesTx } from './panel-rules';
+import { gradehSwitchedOn } from './gradeh-people-service';
+import { feedbackWhereSetting } from './journey-feedback-report';
 import { SETUP_ROWS, setupSight, type SetupKey } from './setup-model';
 
 /** What one row shows now: a message key and its values, worded by the page. */
@@ -26,6 +28,7 @@ export async function readSetup(ctx: SessionContext) {
     const cycle = picked && listed.length ? await assessmentAdminReadCycleTx(tx, picked.id) : null;
     return {
       isSuper: access.isSuper,
+      running: !!home.active && picked?.id === home.active.id,
       listed,
       picked: cycle ? picked : null,
       policy: cycle?.policy ?? null,
@@ -33,6 +36,7 @@ export async function readSetup(ctx: SessionContext) {
       waves: access.isSuper ? await emailWaves(tx, ctx.tenantId) : null,
     };
   });
+  const asked = read.isSuper ? await feedbackWhereSetting(ctx) : null;
   const years = read.isSuper ? await listHolidayYears(ctx) : [];
   const { policy, picked, panel, waves } = read;
   const calendar = picked ? adminPageHref(picked.id, 'cycle', 'calendar') : '';
@@ -51,6 +55,11 @@ export async function readSetup(ctx: SessionContext) {
       return { href: '/performance/emails', now: [waves.on ? { say: 'waves', values: { size: waves.size, gap: waves.gap } } : { say: 'off' }] };
     }
     if (key === 'holidays') return { href: '/admin/holidays', now: [{ say: 'years', values: { count: years.length } }] };
+    if (key === 'feedbackWhere') {
+      if (!asked) return null;
+      const ticks = Object.values(asked.where);
+      return { href: '/admin/audit/feedback/where', now: [{ say: 'finishes', values: { on: ticks.filter(Boolean).length, total: ticks.length } }] };
+    }
     if (!policy) return null;
     switch (key) {
       case 'modules':
@@ -77,6 +86,10 @@ export async function readSetup(ctx: SessionContext) {
           policy.curveToleranceMode === 'people' ? { say: 'curvePeople', values: { count: policy.curveTolerancePeople } } : { say: 'curvePercent', values: { percent: policy.curveTolerancePct } },
           ...(policy.curveStrict ? [{ say: 'curveStrict' }] : []),
         ] };
+      case 'gradeh':
+        // Its page is the running year-end cycle's.
+        if (!gradehSwitchedOn() || !picked || policy.kind !== 'year_end' || !read.running) return null;
+        return { href: adminPageHref(picked.id, 'cycle', 'gradeh'), now: [{ say: policy.modules.gradeh ? 'on' : 'off' }] };
       case 'planRules':
         return { href: `${calendar}#policy`, now: [
           { say: 'goals', values: { min: policy.idpMinGoals, max: policy.idpMaxGoals } },
