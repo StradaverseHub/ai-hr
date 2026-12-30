@@ -5,7 +5,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client';
-import { acquireBoundedAdvisoryLockTx } from './access-configuration-lock';
+import { ACCESS_CONFIGURATION_LOCK_WAIT_MS, accessLockModeHeldTx, acquireBoundedAdvisoryLockTx } from './access-configuration-lock';
 import { pgSqlState } from '../lib/db-error';
 
 /** `busy`: another writer holds a dependency lock right now, so retrying shortly can succeed.
@@ -48,6 +48,39 @@ export async function lockLeaveDependencyConfigurationTx(tx: Tx, tenantId: strin
   if (!uuid.safeParse(tenantId).success) throw new LeaveDependencyUnavailable();
   tenantId=tenantId.toLowerCase();
   await acquire(tx, tenantId, tryDependencyLock(`leave-dependency-configuration:${tenantId}`, false));
+}
+
+/** The longest a save waits for its turn while it holds the exclusive Access lock, which every other request of the tenant
+ * queues behind (docs/SCALE-AND-RELEASE-RULES.md rule 1). Under PostgreSQL's deadlock check of one second, too. */
+export const LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS = 500;
+
+/** 0daeb440: the same exclusive lock for a save a PERSON is waiting for. It takes its turn instead of refusing at the first
+ * moment another transaction (one step of a recalculation, an application being sent) has the lock. While it queues, a new
+ * shared request waits behind it or is refused as busy and tried again by its worker, so a long background run lets it in after
+ * the step it is on. Background work and assistant actions keep the no-wait form above.
+ *
+ * THE BOUND follows what this transaction already holds: up to `ACCESS_CONFIGURATION_LOCK_WAIT_MS` (5 s) with no Access lock or
+ * the shared one; `LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS` with the exclusive one. That caller already waited out every worker
+ * step and application that holds Access, so what is left in front of it is another settings save. Reached, it is the busy
+ * refusal callers already handle, with nothing written. Uncontended, it is one statement, as the no-wait form is. */
+export async function lockLeaveDependencyConfigurationWaitTx(tx: Tx, tenantId: string): Promise<void> {
+  if (!uuid.safeParse(tenantId).success) throw new LeaveDependencyUnavailable();
+  tenantId = tenantId.toLowerCase();
+  const key = `leave-dependency-configuration:${tenantId}`;
+  const [row] = await tx.execute<{ carrier: boolean; acquired: boolean }>(sql`select c.ok as carrier,
+      case when c.ok then ${tryDependencyLock(key, false)} else false end as acquired
+    from (select app.current_tenant_id()=${tenantId}::uuid
+      and current_setting('transaction_isolation')='read committed'
+      and current_setting('transaction_read_only')='off' as ok offset 0) c`);
+  if (row?.acquired === true) return;
+  if (row?.carrier !== true) throw new LeaveDependencyUnavailable('busy');
+  const underAccess = (await accessLockModeHeldTx(tx, tenantId)) === 'X';
+  try {
+    await acquireBoundedAdvisoryLockTx(tx, key, false, underAccess ? LEAVE_CONFIGURATION_WAIT_UNDER_ACCESS_MS : ACCESS_CONFIGURATION_LOCK_WAIT_MS);
+  } catch (error) {
+    if (pgSqlState(error) === '55P03') throw new LeaveDependencyUnavailable('busy');
+    throw error;
+  }
 }
 
 /** Ordinary commands share stable configuration, then serialize each affected employment, covering
