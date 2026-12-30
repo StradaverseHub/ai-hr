@@ -12344,6 +12344,7 @@ export const rewardCycleSetting = pgTable('reward_cycle_setting', {
 export const onehrCycle = pgTable('performance_onehr_cycle', {
   cycleId: uuid('cycle_id').primaryKey().references(() => reviewCycle.id), tenantId: tenantId(),
   policy: jsonb('policy').notNull(), participationOpenedOn:date('participation_opened_on'), revision: integer('revision').notNull().default(1), createdAt: createdAt(),
+  minJobGrade: integer('min_job_grade'),
 });
 export const assessmentCatalogue = pgTable('performance_assessment_catalogue', {
  id:id(),tenantId:tenantId(),scopeKey:text('scope_key').notNull(),companyId:uuid('company_id').references(()=>company.id),

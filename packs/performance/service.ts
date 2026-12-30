@@ -18,7 +18,7 @@ export { draftOnehrNarrative } from './onehr/ai';
 export { getReviewConversation, sendReviewMessage, keepCompetencyReflection, type ConversationStage, type ReviewMessage } from './onehr/conversation';
 export { getCalibrationConversation,sendCalibrationMessage } from './onehr/calibration-conversation';
 
-export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation } from './onehr/participation-service';
+export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation, setAssessmentMinJobGrade } from './onehr/participation-service';
 // D-P1-22 (ADR-0150): the cycle exclusion rule.
 export { listUnitExclusionRules, previewUnitExclusion, saveUnitExclusion, endUnitExclusion, unitExclusionPlanTx, type UnitExclusionScope } from './onehr/unit-exclusion-service';
 export { planUnitExclusion, planKpiLine, dedupeChain, fullPanelTarget, type UnitExclusionPlan, type UnitExclusionFacts } from './onehr/unit-exclusion-model';
