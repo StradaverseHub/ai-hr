@@ -101,7 +101,7 @@ function LinesPanel({ data }: { data: LeadersData }) {
 type Change = { subjectEmploymentIds: string[]; hodEmploymentId: string | null };
 
 function GroupsPanel({ data }: { data: LeadersData }) {
-  const options = data.people.map((p) => ({ value: p.employmentId, label: [p.name, p.employeeCode].filter(Boolean).join(' · ') }));
+  const { options } = usePeople(data);
   return <div className="space-y-4"><UnitJoins cycles={data.unitJoins} /><GroupsTab board={data.board} chiefs={Object.fromEntries(data.groups.map((g) => [g.id, g.chief]))} options={options} /></div>;
 }
 

@@ -49,7 +49,7 @@ export async function appointLeaderSeatAction(input: { seatType: LeaderSeatKind;
   const s = await getSession();
   return run(true, async () => {
     const r = await perf.appointLeaderSeat(s, { seatType: input.seatType, companyId: input.companyId, calibrationGroupId: input.calibrationGroupId, holderEmploymentId: input.holderEmploymentId, expectedHolderEmploymentId: input.expectedHolderEmploymentId });
-    return { unchanged: r.unchanged, note: 'note' in r ? r.note : null };
+    return { unchanged: r.unchanged, note: ('note' in r ? r.note : null) ?? null };
   });
 }
 

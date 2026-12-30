@@ -94,7 +94,7 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
               <p className="text-sm">{t('groups.calibrator')} <span className="font-medium">{holder?.name ?? t('line.nobody')}</span></p>
               <EmployeeSearchField key={`${g.id}-${holder?.employmentId ?? ''}`} employees={options.filter((o) => o.value !== holder?.employmentId)} onValueChange={(v) => setChief({ ...chief, [g.id]: v })} labels={search} />
               <div className="flex justify-end">
-                <Button type="button" disabled={busy || !next} onClick={() => setAsk({ text: t('groups.confirmCalibrator', { person: options.find((o) => o.value === next)?.label ?? '', group: g.name }), label: t('save'), run: () => appointLeaderSeatAction({ seatType: 'group_chief', companyId: null, calibrationGroupId: g.id, holderEmploymentId: next, expectedHolderEmploymentId: holder?.employmentId ?? null }) })}>{t('save')}</Button>
+                <Button type="button" disabled={busy || !next} onClick={() => setAsk({ text: t('groups.confirmCalibrator', { person: optionLabel(options, next), group: g.name }), label: t('save'), run: () => appointLeaderSeatAction({ seatType: 'group_chief', companyId: null, calibrationGroupId: g.id, holderEmploymentId: next, expectedHolderEmploymentId: holder?.employmentId ?? null }) })}>{t('save')}</Button>
               </div>
             </div>
             <Field label={t('groups.share')}><input type="number" min={1} max={100} value={value} onChange={(e) => setShare({ ...share, [g.id]: Number(e.target.value) })} className={inputCls} /></Field>
@@ -110,6 +110,11 @@ export function GroupsTab({ board, chiefs, options }: { board: CalibrationBoardV
 }
 
 /** The people in one group: add one, or take one out. Loaded when asked for. */
+const optionLabel = (options: readonly EmployeeSearchOption[], id: string) => {
+  const o = options.find((x) => x.value === id);
+  return o ? [o.name, o.employeeCode].filter(Boolean).join(' · ') : '';
+};
+
 function People({ group, options, search, busy, ask }: { group: CalibrationBoardView['groups'][number]; options: EmployeeSearchOption[]; search: React.ComponentProps<typeof EmployeeSearchField>['labels']; busy: boolean; ask: (a: Ask) => void }) {
   const t = useTranslations('onehr.leaders');
   const [open, setOpen] = useState(false);
@@ -138,7 +143,7 @@ function People({ group, options, search, busy, ask }: { group: CalibrationBoard
       </ul>
       <EmployeeSearchField employees={options.filter((o) => !members.some((m) => m.employmentId === o.value))} onValueChange={setNext} labels={search} />
       <div className="flex justify-end">
-        <Button type="button" disabled={frozen || !next} onClick={() => ask({ text: t('groups.confirmAdd', { person: options.find((o) => o.value === next)?.label ?? '', group: group.name }), label: t('add'), run: () => addCalibrationGroupMembersAction(group.id, [next]) })}>{t('add')}</Button>
+        <Button type="button" disabled={frozen || !next} onClick={() => ask({ text: t('groups.confirmAdd', { person: optionLabel(options, next), group: group.name }), label: t('add'), run: () => addCalibrationGroupMembersAction(group.id, [next]) })}>{t('add')}</Button>
       </div>
     </div>
   );
