@@ -1,4 +1,5 @@
 /** OneHR's mid-cycle KPI check-in (Python `review_checkin`): which lines are asked, and in what words. */
+import type { Access } from './access';
 import type { checkInAnswers, KPI } from './model';
 
 export const checkInWords = {
@@ -19,11 +20,16 @@ export const checkInAnswerWords: Record<(typeof checkInAnswers)[number], string>
   nothing_yet: 'Nothing yet',
 };
 
-type Line = Pick<KPI, 'id' | 'hrOwned' | 'setting' | 'checkIn'>;
+type Line = Pick<KPI, 'id' | 'hrOwned' | 'checkIn'>;
 
-/** A person's own agreed lines. Company lines are HR's, never asked. */
+/** May this person check in at all: the user role has KPIs, and no BG CEO or Group Chief seat (no KPI of their own). */
+export function mayCheckInAs(access: Pick<Access, 'module' | 'link'>): boolean {
+  return access.module('pm') && !access.link.roles.some((r) => r === 'bg_ceo' || r === 'group_chief');
+}
+
+/** Every line of a person's own, agreed or not. BU lines are HR's, never asked. */
 export function askedLines<T extends Line>(kpis: T[]): T[] {
-  return kpis.filter((k) => !k.hrOwned && k.setting === 'approved');
+  return kpis.filter((k) => !k.hrOwned);
 }
 
 /** `later`: nothing to ask. `open`: a line is unanswered. "Nothing yet" is an answer. */
