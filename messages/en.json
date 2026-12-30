@@ -32193,6 +32193,24 @@
     "view": "View"
   },
   "onehr": {
+    "chairReview": {
+      "title": "Group Talent Box",
+      "navLink": "Group Talent Box",
+      "readOnly": "Read only: final bands as the BG CEOs locked them",
+      "allGroups": "All business groups",
+      "groupsLabel": "Business group",
+      "unitsLabel": "Unit",
+      "allUnits": "All units",
+      "groupCount": "{label} · {n}",
+      "groupNotReleased": "{label} · Not released yet",
+      "unitLocked": "{label} · {n} · Locked",
+      "unitsLocked": "{locked} of {all} units locked",
+      "releasedOn": "Released to leaders {date}",
+      "totals": "Super Star {superStar} · Star {star} · PIP {pip} · All others {others}",
+      "notReleased": "Not released yet",
+      "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
+      "notReleasedScope": "Nothing in {scope} is released to leaders yet."
+    },
     "buLine": {
       "head": "Set by the unit",
       "note": "It changes only on the BU KPI page."
