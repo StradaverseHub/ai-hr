@@ -1,6 +1,7 @@
 /** The talent pool (OneHR onehr_talent.py): the released Stars and Super Stars of a CEO seat's own people. The database decides
  * who may open it and whose people it holds (`app.onehr_talent_pool_scope`, which every talent pool page asks); this file picks
- * the Year-End and adds the released bands through the one released-band reader. Nothing here reads an earlier year's status. */
+ * the Year-End and adds the released bands through the one released-band reader. An earlier year's status is read by the year box
+ * only (`loadTalentPoolYearBox`), and goes nowhere else. */
 import { sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
@@ -13,8 +14,8 @@ import { calcRun, liveDeps } from './yearend-released-host';
 import { releasedBands } from './yearend-released-band';
 import { createYearendReleaseStore } from './yearend-release-store';
 import {
-  talentPoolOrder, talentPoolYear, type TalentPoolFacts, type TalentPoolList, type TalentPoolPerson, type TalentPoolPlanItem,
-  type TalentPoolRecord, type TalentPoolStatus, type TalentPoolView, type TalentPoolYear,
+  talentPoolOrder, talentPoolYear, yearBoxes, YEAR_BOX_KEYS, type TalentPoolFacts, type TalentPoolList, type TalentPoolPerson, type TalentPoolPlanItem,
+  type TalentPoolRecord, type TalentPoolStatus, type TalentPoolView, type TalentPoolYear, type YearBox, type YearBoxAsk,
 } from './talent-pool-model';
 
 type PerformanceTx = Parameters<Parameters<typeof withPerformanceTenant>[1]>[0];
@@ -60,6 +61,8 @@ async function poolYear(tx: PerformanceTx, tenantId: string): Promise<TalentPool
   return talentPoolYear(years, (y) => complete(tenantId, y));
 }
 
+const releasedOn = (at: string | null) => (at ? todayInKualaLumpur(new Date(`${at.slice(0, 19).replace(' ', 'T')}Z`)) : null);
+
 type Bands = Awaited<ReturnType<typeof bandsOf>>;
 /** Read as a BU CEO reads them, a BG CEO's too: a band shows only once it is released to leaders. */
 async function leaderBands(tenantId: string, cycleId: number, ids: readonly number[]): Promise<Bands | null> {
@@ -82,15 +85,16 @@ export async function loadTalentPool(ctx: SessionContext): Promise<TalentPoolLis
     const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_open() as ok`);
     if (!open?.ok) return null;
     const year = await poolYear(tx, ctx.tenantId);
-    if (!year) return { year: null, releasedOn: null, byUnit: false, people: [] };
-    const [row] = await tx.execute<{ pool: { byUnit: boolean; people: Row[] } | null }>(sql`select app.onehr_talent_pool(${year.cycleId}::int) as pool`);
+    if (!year) return { year: null, releasedOn: null, byUnit: false, people: [], hasBox: false };
+    const [row] = await tx.execute<{ pool: { byUnit: boolean; people: Row[] } | null; box: boolean }>(sql`select app.onehr_talent_pool(${year.cycleId}::int) as pool, app.onehr_talent_pool_box_open() as box`);
     if (!row?.pool) return null;
     const { byUnit, people } = row.pool;
     const bands = await leaderBands(ctx.tenantId, year.cycleId, people.map((p) => p.id));
     return {
       year: year.year,
-      releasedOn: year.releasedAt ? todayInKualaLumpur(new Date(`${year.releasedAt.slice(0, 19).replace(' ', 'T')}Z`)) : null,
+      releasedOn: releasedOn(year.releasedAt),
       byUnit,
+      hasBox: row.box,
       people: talentPoolOrder(people.map((p) => shown(p, bands))),
     };
   });
@@ -122,5 +126,47 @@ export async function loadTalentPoolPerson(ctx: SessionContext, id: number, view
     const [log] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_log(${year.cycleId}::int, ${id}::int, ${view}::text) as ok`);
     if (!log?.ok) return null;
     return record;
+  });
+}
+
+type BoxRow = Omit<Row, 'grade' | 'status'> & { status: string; performance: string | null; potential: string | null; inPool: boolean };
+type BoxFacts = {
+  year: number; poolYear: number; years: number[]; releasedAt: string | null; kept: boolean;
+  units: { businessGroup: string | null; company: string | null; people: number }[]; people: BoxRow[];
+};
+
+/** One released year's Talent Box of this reader's people today, or null (not found) with no pool, before the first release, or
+ * for a year, unit or box not offered. The look is logged once the answer is ready. */
+export async function loadTalentPoolYearBox(ctx: SessionContext, ask: YearBoxAsk): Promise<YearBox | null> {
+  if (!ctx.userId || !isModuleEnabled(ctx, 'performance') || (ask.box !== null && !YEAR_BOX_KEYS.includes(ask.box))) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_open() as ok`);
+    if (!open?.ok) return null;
+    const pool = await poolYear(tx, ctx.tenantId);
+    if (!pool) return null;
+    const [row] = await tx.execute<{ facts: BoxFacts | null }>(sql`select app.onehr_talent_pool_year_box(${pool.cycleId}::int, ${ask.year}::int) as facts`);
+    const f = row?.facts;
+    if (!f) return null;
+    const units = [...new Set(f.units.map((u) => proper(u.company)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en'));
+    if (ask.unit !== null && !units.includes(ask.unit)) return null;
+    const inUnit = (company: string | null) => ask.unit === null || proper(company) === ask.unit;
+    const rows = f.people.filter((p) => inUnit(p.company));
+    // This year's bands come from the one released-band reader; an earlier year's are the ones kept with it.
+    const bands = f.year === f.poolYear ? await leaderBands(ctx.tenantId, pool.cycleId, rows.map((p) => p.id)) : null;
+    const { boxes, placed, bare } = yearBoxes(rows.map((p) => {
+      const performance = p.performance ?? bands?.pm.get(p.id), potential = p.potential ?? bands?.pot.get(p.id);
+      return {
+        id: p.id, name: p.name, title: proper(p.title), department: proper(p.department), unit: proper(p.company), status: p.status, inPool: p.inPool,
+        performance: pmBands.find((b) => b === performance) ?? null, potential: potentialBands.find((b) => b === potential) ?? null,
+      };
+    }));
+    const seen = ask.box === null ? placed : boxes.find((b) => b.key === ask.box)!.people.length;
+    const unit = ask.unit === null ? null : f.units.find((u) => proper(u.company) === ask.unit)!.company;
+    const [log] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_box_log(${pool.cycleId}::int, ${f.year}::int, ${unit}::text, ${ask.box}::text, ${seen}::int) as ok`);
+    if (!log?.ok) return null;
+    return {
+      year: f.year, poolYear: f.poolYear, years: f.years, units, unit: ask.unit, box: ask.box, releasedOn: releasedOn(f.releasedAt), kept: f.kept,
+      placed, bare, total: f.units.filter((u) => inUnit(u.company)).reduce((n, u) => n + u.people, 0), boxes,
+    };
   });
 }

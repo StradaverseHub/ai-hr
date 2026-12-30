@@ -13,7 +13,7 @@ export type TalentPoolPerson = {
   id: number; name: string; title: string; grade: string; department: string; unit: string; businessGroup: string;
   status: TalentPoolStatus; performance: PMBand | null; potential: PotentialBand | null;
 };
-export type TalentPoolList = { year: number | null; releasedOn: string | null; byUnit: boolean; people: TalentPoolPerson[] };
+export type TalentPoolList = { year: number | null; releasedOn: string | null; byUnit: boolean; people: TalentPoolPerson[]; hasBox: boolean };
 
 export const TALENT_POOL_VIEWS = ['year', 'plan', 'kpis'] as const;
 export type TalentPoolView = (typeof TALENT_POOL_VIEWS)[number];
@@ -71,4 +71,44 @@ export async function talentPoolYear(years: readonly TalentPoolYear[], complete:
   if (newest.length < 2) return newest[0] ?? null;
   for (const y of newest) if (!y.waiting.length || await complete(y)) return y;
   return newest[newest.length - 1];
+}
+
+// ---- the year box (OneHR `year_box`): one released year's nine boxes, read only ----
+const PERFORMANCE_LEVEL = { UA: 1, BE: 1, ME: 2, AE: 3, OU: 3 } as const satisfies Record<PMBand, number>;
+const POTENTIAL_LEVEL = { Low: 1, Mid: 2, High: 3 } as const satisfies Record<PotentialBand, number>;
+export const YEAR_BOX_LEVELS = [1, 2, 3] as const;
+/** A box is "potential,performance", 1 to 3 each. */
+export const YEAR_BOX_KEYS: readonly string[] = YEAR_BOX_LEVELS.flatMap((pot) => YEAR_BOX_LEVELS.map((perf) => `${pot},${perf}`));
+/** How many names a box shows before "and N more". */
+export const YEAR_BOX_NAMES = 21;
+
+export type YearBoxPerson = {
+  id: number; name: string; title: string; department: string; unit: string; status: string;
+  performance: PMBand | null; potential: PotentialBand | null;
+  /** In the talent pool now, so the name opens their page. */
+  inPool: boolean;
+};
+export type YearBoxAsk = { year: number | null; unit: string | null; box: string | null };
+export type YearBox = {
+  year: number; poolYear: number; years: number[]; units: string[]; unit: string | null; box: string | null; releasedOn: string | null;
+  /** From Group People's records of an earlier year. */
+  kept: boolean;
+  placed: number; total: number;
+  /** Has a status but not both bands, so no box holds them. */
+  bare: number;
+  boxes: { key: string; people: YearBoxPerson[] }[];
+};
+
+export const yearBoxKey = (p: Pick<YearBoxPerson, 'performance' | 'potential'>): string | null =>
+  p.performance && p.potential ? `${POTENTIAL_LEVEL[p.potential]},${PERFORMANCE_LEVEL[p.performance]}` : null;
+
+/** The nine boxes of these people, each by name. */
+export function yearBoxes(people: readonly YearBoxPerson[]): Pick<YearBox, 'boxes' | 'placed' | 'bare'> {
+  const sorted = [...people].sort((a, b) => {
+    const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
+    return (x < y ? -1 : x > y ? 1 : 0) || a.id - b.id;
+  });
+  const boxes = YEAR_BOX_KEYS.map((key) => ({ key, people: sorted.filter((p) => yearBoxKey(p) === key) }));
+  const placed = boxes.reduce((n, b) => n + b.people.length, 0);
+  return { boxes, placed, bare: people.length - placed };
 }

@@ -1,6 +1,7 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { PageHeader } from '@/components/ui';
+import { PageHeader, btnGhost } from '@/components/ui';
 import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { loadTalentPool } from '@/packs/performance/onehr/talent-pool-service';
@@ -15,7 +16,8 @@ export default async function TalentPoolPage() {
   const t = await getTranslations('onehr.talentPool');
   const when = pool.year === null ? undefined : pool.releasedOn ? t('released', { year: String(pool.year), date: pool.releasedOn }) : t('year', { year: String(pool.year) });
   return <div className="mx-auto max-w-6xl space-y-6">
-    <PageHeader back={{ href: '/performance', label: t('back') }} title={t('title')} description={when} />
+    <PageHeader back={{ href: '/performance', label: t('back') }} title={t('title')} description={when}
+      actions={pool.hasBox && <Link href="/performance/yearend/talent-pool/box" className={btnGhost}>{t('openBox')}</Link>} />
     <TalentPoolTable pool={pool} />
   </div>;
 }
