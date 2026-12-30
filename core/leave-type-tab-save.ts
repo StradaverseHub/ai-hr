@@ -5,7 +5,7 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
  *     validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
@@ -34,6 +34,7 @@ import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
 import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
 } from './leave-unpaid-pay-item';
@@ -63,7 +64,9 @@ export type LeaveTypeTabCommand =
   /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
   /** d5444f97 — Payroll Impact's "Negative balance", on a leave type that allows one. Null clears it. */
-  | { kind: 'negativePayItem'; payItemId: string | null };
+  | { kind: 'negativePayItem'; payItemId: string | null }
+  /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
+  | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -161,6 +164,10 @@ export async function saveLeaveTypeTab(
                 return;
               case 'negativePayItem':
                 await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                return;
+              // After the details card, so it is judged against the Entitlement Type this same Save leaves.
+              case 'schedule':
+                await saveLeaveTypeSchedule(ctx, { leaveTypeId, ...command.settings }, savepoint);
                 return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');

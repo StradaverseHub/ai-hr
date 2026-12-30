@@ -1,0 +1,44 @@
+/**
+ * dea9ee30, D5 — IS THIS LEAVE GIVEN BY THE DAY, ON A SCHEDULE? Daily Accrual days are earned every day and added together: on the
+ * last day of the month, on an employee's last day of service, and when someone needs them for an application. This is the one question
+ * an application, its preview and its approval ask to know whether days may be waiting (`daysNotAddedTx`, core/leave.ts), and an
+ * employee's balance to say when they are added. It is a column of the statement that reads the leave type anyway: a leave type whose
+ * schedule is off or was never saved costs no statement and changes nothing.
+ *
+ * The rules of the run are core/leave-entitlement-scheduler.ts's; nothing here works out leave.
+ */
+import { sql } from 'drizzle-orm';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
+import { employeeGroupOf, nextSlot } from '../lib/leave-schedule';
+
+/** The leave type whose balance is used, the hour of its run, and since when each employee group is on (null: it is off). */
+export type DailyLeaveSchedule = { leaveTypeId: string; hour: number; existingSince: string | null; newJoinersSince: string | null };
+
+/** For a statement over `leave_type` under its own name. For a type that uses another type's balance, that type answers. Null: no days wait. */
+export const dailyLeaveScheduleSql = sql<DailyLeaveSchedule | null>`(select json_build_object('leaveTypeId', daily.id, 'hour', own.run_hour, 'existingSince', own.existing_since, 'newJoinersSince', own.new_joiners_since)
+  from leave_type_schedule own join leave_type daily on daily.id = own.leave_type_id and daily.tenant_id = own.tenant_id
+  where own.leave_type_id = coalesce(leave_type.balance_source_type_id, leave_type.id) and own.enabled
+    and daily.accrual_method = 'earned_daily' and daily.accrual_unconfigured is null and daily.archived_at is null)`;
+
+/** Since when the schedule covers somebody who joined on `hiredOn`, by the employee group they are in on `day`; null: it does not. */
+export function dailyScheduleSince(schedule: DailyLeaveSchedule, hiredOn: string, day: string): Date | null {
+  const since = employeeGroupOf(hiredOn, day) === 'existing' ? schedule.existingSince : schedule.newJoinersSince;
+  return since === null ? null : new Date(since);
+}
+
+/**
+ * The next day the schedule adds Daily Accrual days for this employee, seen on `day`: the first run after it was turned on, then every
+ * last day of a month and the last day of service. `waiting`: some were earned up to `day` and are not added yet, so `day` itself may be
+ * the one. Null: no more, they have left. Undefined: the schedule did not cover them on that day.
+ */
+export function nextDailyCreditOn(schedule: DailyLeaveSchedule, p: { hiredOn: string; lastDay: string | null; day: string; waiting: boolean }): string | null | undefined {
+  const since = dailyScheduleSince(schedule, p.hiredOn, p.day);
+  if (since === null || todayInKualaLumpur(since) > p.day) return undefined;
+  const from = p.waiting ? p.day : addCalendarDays(p.day, 1);
+  if (p.lastDay !== null && p.lastDay < from) return null;
+  const first = nextSlot(schedule.hour, since).day;
+  if (first >= from) return first;
+  const monthEnd = addCalendarDays(`${addCalendarDays(`${from.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
+  return p.lastDay !== null && p.lastDay < monthEnd ? p.lastDay : monthEnd;
+}

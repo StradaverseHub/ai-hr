@@ -362,7 +362,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'allowanceLeaveTypesTx','annualLeaveTypeIdTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
   'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
   'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','informationLeaveReviewEmploymentIdsTx','assertNoDependentAttendanceCreditTx',
-  'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
+  'assertLeaveDependenciesOwnedTx','assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
   'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx','copyEntitlementTablesTx',
   'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
@@ -510,6 +510,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'(listLeaveGenerationRuns, leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s '
   +'decision, not the build\'s. Classified by the 9e2b2778 build (18 December 2026) and the ae9af453 build (23 December 2026).',
   names:['leaveGenerationRunResults','listLeaveGenerationRunsPage']},
+ {reason:'Two more reads of the same records (board a90db304): the employees one run added leave for, a page at a time, and the runs of '
+  +'one page asked for again while one is running. For the HR administrator on that screen, like the two above. Classified by the '
+  +'a90db304 build (29 December 2026).',
+  names:['leaveGenerationRunAdded','readLeaveGenerationRuns']},
  {reason:'The one leave request or cancellation that waits for an approver outside the reporting line (migration 10420). The owner '
   +'decided on 22 December 2026 who sees it (that approver, in their turn, on the web and the phone) and which fields; an AI helper '
   +'is not that approver, and the database refuses the read while one is acting. A contract is the owner\'s decision, not the '
@@ -590,6 +594,8 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'later leave cycle, read for a run that is being planned, and what the accrual calls of that run start from. The generation, its '
   +'preview and the worker compose them; neither answers a question by itself. Classified by the 790f6fbc build (28 December 2026).',
   names:['pairsWithNextCycleStarted','startGenerationAccrual']},
+ {reason:'Which earned leave types the monthly run still covers (board dea9ee30): scripts/accrue-earned.ts asks it, as the system, so a '
+  +'leave type with its own schedule is left to that schedule. No screen or conversation asks it.',names:['monthlyRunScope']},
  {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
   +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
  {reason:'Pure rules of the "Offer Emergency Leave" box of Application Rules (board 54667f1a) over the leave types and the stored '

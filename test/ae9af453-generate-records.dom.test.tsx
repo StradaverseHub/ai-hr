@@ -25,7 +25,7 @@ vi.mock('next/navigation', async () => {
   window.addEventListener('popstate', tell);
   const query = () =>
     useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => window.location.search, () => '');
-  return { usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(query()) };
+  return { usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(query()), useRouter: () => ({ push: () => undefined }) };
 });
 
 import messages from '../messages/en.json';
@@ -33,6 +33,7 @@ import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationRunRecord, LeaveGenerationRunResults } from '../packs/leave/service';
 import { TODAY, choose, criteriaSections, figures, hidden, leaveTypes, stubServer } from './helpers/generate-form';
+import { generationResults, generationRun, noReads } from './helpers/generation-run';
 
 const L = messages.admin.leave as unknown as Record<string, string>;
 const G = messages.admin.leaveGenerate;
@@ -41,20 +42,19 @@ const PATH = '/admin/leave-config/generate';
 const DECEMBER = '7f4a1c2e-0000-4000-8000-000000000001';
 const JANUARY = '3b9d22e1-0000-4000-8000-000000000002';
 
-const december: LeaveGenerationRunRecord = {
-  id: DECEMBER, createdAt: '2026-12-22T06:05:00.000Z', runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null, leaveTypes: ['Annual Leave', 'Sick Leave'],
-  targetMode: 'criteria', employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
-};
-const january: LeaveGenerationRunRecord = {
-  id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveYear: 2026, untilMonth: null, leaveTypes: null,
-  targetMode: 'individual', employeesSelected: 1, employeesPassed: 1, employeesFailed: 0, employeesNotIncluded: 0, granted: 4, forfeits: 0,
-};
+const december = generationRun({
+  id: DECEMBER, leaveYear: 2027, leaveTypes: ['Annual Leave', 'Sick Leave'],
+  employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
+});
+const january = generationRun({
+  id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveTypes: null, targetMode: 'individual', employeesSelected: 1, employeesPassed: 1, granted: 4,
+});
 const notGranted = (count: number): LeaveGenerationRunResults['employees'] =>
   Array.from({ length: count }, (_, i) => ({
     employmentId: `n-${i}`, name: `Fictional Person ${String(i).padStart(2, '0')}`, employeeCode: `FP-${i}`,
     lines: [{ leaveTypeId: 'lt-sick', leaveTypeName: 'Sick Leave', outcome: 'not_eligible' as const, earnedMethodNotAnnualLeave: false }],
   }));
-const resultsOf = (run: LeaveGenerationRunRecord, employees = notGranted(run.employeesFailed)): LeaveGenerationRunResults => ({ ...run, employees, truncated: false });
+const resultsOf = (run: LeaveGenerationRunRecord, employees = notGranted(run.employeesFailed ?? 0)) => generationResults(run, { employees });
 
 type Read = Parameters<typeof GenerateRecords>[0]['readRun'];
 const readRun = vi.fn<Read>();
@@ -71,7 +71,8 @@ const inApp = (node: React.ReactNode) => (
 const records = (over: Partial<Parameters<typeof GenerateRecords>[0]> = {}) => (
   <GenerateRecords
     rows={[december, january]} size={10} from={11} total={{ count: 12, capped: false }}
-    previousHref={`${PATH}?runsBefore=${DECEMBER}`} nextHref={null} readRun={readRun} {...over}
+    previousHref={`${PATH}?runsBefore=${DECEMBER}`} nextHref={null}
+    narrowed={{}} leaveType={null} {...noReads} readRun={readRun} {...over}
   />
 );
 const mount = (over?: Partial<Parameters<typeof GenerateRecords>[0]>) => {
@@ -84,20 +85,21 @@ const panel = () => screen.findByRole('dialog');
 const runParam = () => new URLSearchParams(window.location.search).get('results');
 
 describe('a run’s row', () => {
-  it('says when, by whom, for which year and leave types, how people were chosen, and the six figures stored with it', () => {
+  // a90db304 — UPDATED ON PURPOSE: how the run was started, its month, and the four counts of employees, which add up.
+  it('says when, how and by whom, for which year and leave types, how people were chosen, the four counts and how it ended', () => {
     mount();
-    expect(cellsOf(DECEMBER).slice(1, 11)).toEqual(['Fictional Officer', '2027', 'Annual Leave, Sick Leave', L.adjustmentsByCriteria, '128', '120', '5', '3', '240', '7']);
+    expect(cellsOf(DECEMBER).slice(1, 11)).toEqual(['ManualFictional Officer', '2027', '–', 'Annual Leave, Sick Leave', L.adjustmentsByCriteria, '125', '120', '5', '0', 'Completed']);
     expect(cellsOf(DECEMBER)[0]).toMatch(/^22-Dec-2026/);
     // Nobody can be named for a deleted login, and choosing no leave type meant every one of them.
-    expect(cellsOf(JANUARY).slice(1, 5)).toEqual(['—', '2026', L.generateReviewAllTypes, L.adjustmentsByIndividual]);
+    expect(cellsOf(JANUARY).slice(1, 6)).toEqual(['Manual—', '2026', '–', L.generateReviewAllTypes, L.adjustmentsByIndividual]);
   });
 
-  it('each number has its column: a past run says Granted, not Passed', () => {
+  it('each number has its column', () => {
     mount();
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(heads).toEqual([
-      G.records.madeAt, G.records.runBy, G.year, G.types.label, L.adjustmentsSelectionMethod, G.records.selected,
-      L.generateResultStatus_granted_plain, L.generateValidationNotGranted, L.generateValidationNotIncluded, G.records.records, G.records.forfeits, G.records.actions,
+      G.records.executedAt, G.records.executionType, G.year, G.records.month, G.types.label, G.records.employeeGroup,
+      G.records.processed, G.records.successful, G.records.notGranted, G.records.failed, G.records.status, G.records.actions,
     ]);
   });
 
@@ -130,10 +132,12 @@ describe('View Results', () => {
     const { user } = mount();
     await user.click(viewOf(DECEMBER));
     const dialog = await panel();
-    expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toMatch(/^Leave year 2027 · 22-Dec-2026/);
-    expect(dialog.textContent).toContain('Run by Fictional Officer · Annual Leave, Sick Leave · By criteria');
+    expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toBe('Results');
+    expect(dialog.textContent).toMatch(/Manual, 22-Dec-2026/);
+    const facts = within(dialog).getByTestId('generate-run-facts').textContent;
+    for (const fact of ['Run by Fictional Officer', 'Annual Leave, Sick Leave', 'By criteria', 'Leave year2027', 'Records granted240', 'Forfeits7', 'Not included3']) expect(facts).toContain(fact);
     await waitFor(() => expect(within(dialog).getByTestId('generate-results')).toBeTruthy());
-    expect(figures(within(dialog).getByTestId('generate-run-results'))).toEqual({ selected: '128', granted: '120', not_granted: '5', not_included: '3' });
+    expect(figures(within(dialog).getByTestId('generate-run-results'))).toEqual({ processed: '125', successful: '120', not_granted: '5', failed: '0' });
     expect(dialog.querySelectorAll('tr[data-employee]')).toHaveLength(5);
     expect(dialog.textContent).toContain('3 employees were selected but not included in this run.');
     expect(within(dialog).getByRole('link', { name: L.generateRunsDownload }).getAttribute('href')).toBe(`/admin/leave/generate/export?run=${DECEMBER}`);
@@ -168,7 +172,7 @@ describe('View Results', () => {
     const { user } = mount({ rows: [december] });
     const dialog = await panel();
     await waitFor(() => expect(within(dialog).getByText(L.generateRunsResultsNone)).toBeTruthy());
-    expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toMatch(/^Leave year 2026 · 02-Jan-2026/);
+    expect(dialog.textContent).toMatch(/Manual, 02-Jan-2026/);
     // It was not opened here, so closing it must not leave the page: the address loses the run and nothing else.
     const length = window.history.length;
     await user.keyboard('{Escape}');
@@ -191,7 +195,7 @@ describe('View Results', () => {
     const dialog = await panel();
     expect((await within(dialog).findByRole('alert')).textContent).toContain('The list could not be read.');
     // The facts on the row are still shown.
-    expect(figures(within(dialog).getByTestId('generate-run-results')).selected).toBe('128');
+    expect(figures(within(dialog).getByTestId('generate-run-results')).processed).toBe('125');
     await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
     await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toContain(messages.components.pagedSearch.failed));
     await user.click(within(dialog).getByRole('button', { name: messages.components.pagedSearch.retry }));
@@ -203,7 +207,8 @@ describe('View Results', () => {
     readRun.mockResolvedValue({ ok: true, value: resultsOf(december, notGranted(45)) });
     const { user } = mount();
     await user.click(viewOf(DECEMBER));
-    const list = within(await panel());
+    await panel();
+    const list = within(await screen.findByTestId('generate-results'));
     await waitFor(() => expect(list.getByText('1 to 20 of 45')).toBeTruthy());
     await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
     await user.click(list.getByRole('button', { name: messages.components.pagedSearch.next }));
@@ -227,7 +232,7 @@ describe('View Results', () => {
     await waitFor(() => expect(within(dialog).getByText(L.generateRunsResultsNone)).toBeTruthy());
     answerDecember({ ok: true, value: resultsOf(december) });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(figures(within(dialog).getByTestId('generate-run-results')).selected).toBe('1');
+    expect(figures(within(dialog).getByTestId('generate-run-results')).processed).toBe('1');
     expect(within(dialog).queryByTestId('generate-results')).toBeNull();
   });
 });

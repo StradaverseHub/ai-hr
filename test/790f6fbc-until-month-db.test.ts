@@ -429,14 +429,15 @@ describe('what is kept of a run', () => {
 
     const log = async (id: string) => (await leaveGenerationRunCsv(w.ctx, { runId: id })).content.replace(/^\uFEFF/, '').trim().split(/\r?\n/).map((l) => l.slice(1, -1).split('","'));
     const [head, ...lines] = await log(runId!);
-    expect(head).toEqual(['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor', 'Earning Method', 'Generated Until', 'Earned Days Added']);
-    expect(lines.map((l) => [l[0], l[2], ...l.slice(8)])).toEqual([
+    // a90db304 adds columns after these eleven, which stay as they were (test/9e2b2778-generate-results.test.ts holds them all).
+    expect(head.slice(0, 11)).toEqual(['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor', 'Earning Method', 'Generated Until', 'Earned Days Added']);
+    expect(lines.map((l) => [l[0], l[2], ...l.slice(8, 11)])).toEqual([
       ['Fictional Aina', 'Annual Leave', 'Monthly Accrual', 'September 2026', '9.00'],
       ['Fictional Aina', 'Sick Leave', 'Full Entitlement (Upfront)', '', ''],
       ['Fictional Late', 'Annual Leave', 'Monthly Accrual', 'September 2026', ''],
       ['Fictional Late', 'Sick Leave', 'Full Entitlement (Upfront)', '', ''],
     ]);
-    expect((await log(old.id))[1].slice(8)).toEqual(['', '', '']);
+    expect((await log(old.id))[1].slice(8, 11)).toEqual(['', '', '']);
     const [event] = await owner.db.select({ payload: schema.domainEvent.payload }).from(schema.domainEvent)
       .where(and(eq(schema.domainEvent.eventType, 'leave-generation.run'), eq(schema.domainEvent.tenantId, b.tenantId)));
     expect(event.payload).toMatchObject({ year: 2026, untilMonth: 9 });
