@@ -94,7 +94,7 @@ async function reportTx(tx: Tx, ctx: SessionContext, picks: FeedbackPicks) {
   const cycles = Array.from(await tx.execute<{ id: string; name: string; status: string }>(sql`
     select c.id, c.name, c.status::text as status from public.review_cycle c
     where c.tenant_id = ${ctx.tenantId}::uuid and (c.id in (select cycle_id from public.onehr_journey_feedback)
-      or c.id in (select cycle_id from public.onehr_cycle))
+      or c.id in (select cycle_id from public.performance_onehr_cycle))
     order by c.period_end desc, c.name`));
   const cycle = cycles.find((c) => c.id === picks.cycle) ?? cycles.find((c) => c.status !== 'closed') ?? cycles[0] ?? null;
   const every = cycle ? await rowsTx(tx, ctx, reader.isSuper, cycle.id) : [];
