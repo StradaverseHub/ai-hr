@@ -106,6 +106,15 @@ export async function readRoles(tx: Tx): Promise<UserRoleRow[]> {
   });
 }
 
+/** The people behind one role's count. Null: not the super admin. */
+export async function listRoleHolders(session: SessionContext, roleId: number): Promise<RoleHolder[] | null> {
+  if (!isSuperSession(session)) return null;
+  return withTenant(session, async (tx) => {
+    const roles = await readRoles(tx);
+    return (await holdersByRole(tx, roles)).get(roleId) ?? [];
+  });
+}
+
 /** Retired roles are left out. Null: not the super admin. */
 export async function listUserRoles(session: SessionContext): Promise<UserRoleRow[] | null> {
   if (!isSuperSession(session)) return null;

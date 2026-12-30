@@ -6,15 +6,16 @@ import { getSession } from '@/lib/session';
 import { requireModule } from '@/lib/authz';
 import { Button, Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
-import { listUserRoles } from '@/packs/performance/onehr/user-role-admin-service';
+import { listRoleHolders, listUserRoles } from '@/packs/performance/onehr/user-role-admin-service';
 import { holderWords } from '@/packs/performance/onehr/user-role-admin-model';
 import { addUserRoleAction, renameUserRoleAction, retireUserRoleAction } from './actions';
+import { RolePeople } from './role-people';
 import { UserRoleTicks } from './user-role-ticks';
 
 const PATH = '/performance/onehr/user-roles';
 
 export default async function UserRolesPage({ searchParams }: {
-  searchParams: Promise<{ role?: string; done?: string; error?: string }>;
+  searchParams: Promise<{ role?: string; people?: string; done?: string; error?: string }>;
 }) {
   await requireModule('performance');
   const session = await getSession();
@@ -23,6 +24,7 @@ export default async function UserRolesPage({ searchParams }: {
   if (!roles) notFound();
   const sp = await searchParams;
   const open = roles.find((r) => String(r.id) === sp.role) ?? roles[0] ?? null;
+  const holders = open && sp.people ? await listRoleHolders(session, open.id) : null;
   const noRetire = !open ? null : open.builtin ? 'A built-in role stays.' : open.people ? `${holderWords(open.people)} on it.` : null;
 
   return (
@@ -58,10 +60,12 @@ export default async function UserRolesPage({ searchParams }: {
         </div>
 
         {open && (
+          <div className="space-y-4">
+          {holders && <RolePeople key={open.id} name={open.name} people={holders} closeHref={`${PATH}?role=${open.id}`} />}
           <Card className="space-y-4 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-lg font-semibold">{open.name}</h2>
-              <span className="text-sm text-muted-foreground">{holderWords(open.people)}</span>
+              <Link className="text-sm text-primary" href={`${PATH}?role=${open.id}&people=1`}>{holderWords(open.people)}</Link>
             </div>
             {/* The key starts the ticks afresh after a save and when another role is opened. */}
             <UserRoleTicks key={`${open.id}${open.stamp}`} roleId={open.id} name={open.name} stamp={open.stamp}
@@ -86,6 +90,7 @@ export default async function UserRolesPage({ searchParams }: {
               </form>
             )}
           </Card>
+          </div>
         )}
       </div>
     </div>
