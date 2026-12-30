@@ -10536,6 +10536,13 @@
       "when": 1795495119500,
       "tag": "19850_onehr_admin_role_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 22802,
+      "version": "7",
+      "when": 1795495120000,
+      "tag": "19851_onehr_kpi_targets",
+      "breakpoints": true
     }
   ]
 }
