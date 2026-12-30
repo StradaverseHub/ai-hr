@@ -32178,6 +32178,7 @@
     "workspace": {
       "title": "Performance",
       "description": "Your reviews, feedback and development in one workspace.",
+      "managerOpen": "Group People gave you until {until} to finish this. It closed for others on {closed}.",
       "cycle": "Review cycle",
       "openCycle": "Open cycle",
       "empty": "No review is assigned yet",
