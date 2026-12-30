@@ -26,21 +26,23 @@ const primary = `${button} bg-primary text-primary-foreground`;
 const overlay = 'fixed inset-0 z-40 bg-black/40';
 const panel = 'fixed left-1/2 top-1/2 z-40 max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-card p-5 text-foreground shadow-xl';
 
-export function KpiNotRelevantControl({ line, lines, who, why, event, calls, onDone }: {
+export function KpiNotRelevantControl({ line, lines, who, ok, why, event, calls, onDone }: {
   line: { id: number; name: string; weight: number };
   lines: readonly { id: number; name: string }[];
   who: string;
-  /** Why it is refused for this line; empty when it can be done. */
+  /** Whether this line can be marked, and why not. Refused with no words (a unit's line, the gate) shows no control. */
+  ok: boolean;
   why: string;
   event: { id: number; reason: string; was: number; locked: boolean; seen: string } | null;
   calls: NrCalls;
   onDone: () => void;
 }) {
   if (event) return <PutBack line={line} event={event} calls={calls} onDone={onDone} />;
-  return <Mark line={line} lines={lines} who={who} why={why} calls={calls} onDone={onDone} />;
+  if (!ok && !why) return null;
+  return <Mark line={line} lines={lines} who={who} ok={ok} why={why} calls={calls} onDone={onDone} />;
 }
 
-function Mark({ line, lines, who, why, calls, onDone }: Omit<Parameters<typeof KpiNotRelevantControl>[0], 'event'>) {
+function Mark({ line, lines, who, ok, why, calls, onDone }: Omit<Parameters<typeof KpiNotRelevantControl>[0], 'event'>) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [mode, setMode] = useState<NrMode>('equal');
@@ -64,14 +66,15 @@ function Mark({ line, lines, who, why, calls, onDone }: Omit<Parameters<typeof K
       if (n === latest.n) setError(W.checkFailed);
     }
   }
-  const [receivers, setReceivers] = useState<readonly number[]>([]);
+  // The equal-spread plan of the open dialog: who takes weight and what each line holds now.
+  const [base, setBase] = useState<Preview['plan'] | null>(null);
   async function start() {
-    setOpen(true); setReason(''); setMode('equal'); setWeights({}); setError(''); setPreview(null);
+    setOpen(true); setReason(''); setMode('equal'); setWeights({}); setError(''); setPreview(null); setBase(null);
     const n = ++latest.n;
     try {
       const r = await calls.preview(ask('equal', {}));
       if (n !== latest.n) return;
-      if (r.ok) { setPreview(r); setReceivers(r.plan.receivers); } else setError(r.error);
+      if (r.ok) { setPreview(r); setBase(r.plan); } else setError(r.error);
     } catch {
       if (n === latest.n) setError(W.checkFailed);
     }
@@ -99,7 +102,7 @@ function Mark({ line, lines, who, why, calls, onDone }: Omit<Parameters<typeof K
   }
 
   return <Dialog.Root open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-    <button type="button" className={plain} disabled={Boolean(why)} title={why || W.openTitle} onClick={() => void start()}>{W.open}</button>
+    <button type="button" className={plain} disabled={!ok} title={why || W.openTitle} onClick={() => void start()}>{W.open}</button>
     <Dialog.Portal><Dialog.Overlay className={overlay} /><Dialog.Content className={panel}>
       <Dialog.Title className="text-base font-semibold">{W.heading}</Dialog.Title>
       <Dialog.Description className="mt-2 text-sm text-muted-foreground">{W.intro(line.name, pct(line.weight), who)}</Dialog.Description>
@@ -114,10 +117,10 @@ function Mark({ line, lines, who, why, calls, onDone }: Omit<Parameters<typeof K
           <span>{m === 'equal' ? W.equal : W.own}<span className="block text-xs text-muted-foreground">{m === 'equal' ? W.equalSub : W.ownSub}</span></span>
         </label>)}
       </fieldset>
-      {receivers.length > 0 && <table className="mt-3 w-full text-right text-sm tabular-nums">
+      {base && <table className="mt-3 w-full text-right text-sm tabular-nums">
         <thead><tr><th scope="col" className="py-2 text-left">{W.kpi}</th><th scope="col" className="px-2">{W.now}</th><th scope="col" className="px-2">{W.next}</th></tr></thead>
         <tbody>{lines.map((l) => {
-          const takes = receivers.includes(l.id), now = preview?.plan.now.get(l.id), next = preview?.plan.next.get(l.id);
+          const takes = base.receivers.includes(l.id), now = base.now.get(l.id), next = preview?.plan.next.get(l.id);
           return <tr key={l.id} className="border-t border-border">
             <th scope="row" className="py-2 text-left font-normal">{l.name}{!takes && l.id !== line.id && <span className="block text-xs text-muted-foreground">{W.keeps}</span>}</th>
             <td className="px-2">{now === undefined ? '' : pct(now)}</td>
@@ -126,7 +129,7 @@ function Mark({ line, lines, who, why, calls, onDone }: Omit<Parameters<typeof K
               : next === undefined ? '' : pct(next)}</td>
           </tr>;
         })}</tbody>
-        {preview && <tfoot><tr className="border-t border-border font-semibold"><th scope="row" className="py-2 text-left">{W.total}</th><td className="px-2">{pct(preview.plan.totalNow)}</td><td className="px-2">{pct(preview.plan.totalAfter)}</td></tr></tfoot>}
+        <tfoot><tr className="border-t border-border font-semibold"><th scope="row" className="py-2 text-left">{W.total}</th><td className="px-2">{pct(base.totalNow)}</td><td className="px-2">{preview ? pct(preview.plan.totalAfter) : ''}</td></tr></tfoot>
       </table>}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
