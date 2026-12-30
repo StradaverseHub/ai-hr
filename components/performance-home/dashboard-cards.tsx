@@ -7,6 +7,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PerformanceGuide } from '@/app/performance/workspace/performance-guide';
 import type { HomeRow, PerformanceHomeView } from '@/packs/performance/onehr/performance-home-model';
 import { cn } from '@/lib/utils';
 import { ownStepNote } from '@/packs/performance/onehr/performance-home-lead';
@@ -40,6 +41,7 @@ export async function DashboardAgent({ view }: { view: PerformanceHomeView }) {
       </div>
       <p data-agent-lead className="rounded-xl bg-muted px-3 py-2 text-sm">{note ? `${hi} ${note}` : hi}</p>
       <p className={cn(SIDE, 'mt-auto')}>{t('foot')}</p>
+      <div className="flex justify-end"><PerformanceGuide /></div>
     </aside>
   );
 }

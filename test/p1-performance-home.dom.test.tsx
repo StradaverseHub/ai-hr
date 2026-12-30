@@ -19,6 +19,7 @@ vi.mock('next-intl/server', () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages: en, namespace: namespace as never }),
   getFormatter: async () => createFormatter({ locale: 'en', timeZone: 'UTC' }),
 }));
+vi.mock('@/app/performance/workspace/performance-guide', () => ({ PerformanceGuide: () => null }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/performance/home', useSearchParams: () => new URLSearchParams() }));
 // The record AI read is the existing client component (cache read on open, generation only on request); stubbed here.
 vi.mock('@/app/performance/onehr/record-insight', () => ({ RecordInsight: ({ reviewId, kind }: { reviewId: string; kind: string }) => <p data-record-insight={`${reviewId}:${kind}`} /> }));
