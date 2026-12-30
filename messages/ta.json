@@ -33712,7 +33712,36 @@
       "closed": "Closed",
       "closedChip": "Closed {date}",
       "closedLine": "{name} is closed.",
-      "reports": "Reports"
+      "reports": "Reports",
+      "home": "Home",
+      "openNow": "Open now",
+      "cycleDates": "Cycle dates",
+      "openWord": "Open",
+      "openCloses": "Open, closes {date}",
+      "noDates": "No dates",
+      "nothingOnYou": "Nothing is waiting on you.",
+      "seeGroups": "See progress by group",
+      "nothingRunning": "Nothing is running yet.",
+      "startCycle": "Start a cycle",
+      "doneSoFar": "Done so far",
+      "byGroup": "By group",
+      "nothingHandedIn": "Nothing handed in yet.",
+      "statusToday": "{stage} {verb, select, close {closes} other {opens}} today",
+      "statusDays": "{days, plural, one {# day} other {# days}} until {stage} {verb, select, close {close} other {open}}",
+      "stages": {
+        "emp": "Employees",
+        "lm": "Line managers",
+        "hod": "HODs",
+        "bu": "BU CEOs",
+        "bg": "BG CEOs"
+      },
+      "stagesWithin": {
+        "emp": "employees",
+        "lm": "line managers",
+        "hod": "HODs",
+        "bu": "BU CEOs",
+        "bg": "BG CEOs"
+      }
     },
     "adminAssistant": {
       "title": "செயல்திறன் நிர்வாக உதவியாளர்",

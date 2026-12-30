@@ -1,3 +1,4 @@
+import {todayInKualaLumpur} from '../../../lib/hr-date';
 import {partTimes} from './cycle-window-model';
 import type {AdminItem} from './access-admin-items';
 import type {Policy,WindowCell} from './model';
@@ -41,4 +42,40 @@ export function buildAssessmentOverview(policy:Policy,cycleId:string,groups:Over
  const slow=modules.filter(k=>totals.cells[k].state==='open'&&totals.cells[k].pct!==null).sort((a,b)=>totals.cells[a].pct!-totals.cells[b].pct!)[0];
  const behind=scored.length>1?[...scored].sort((a,b)=>a.open.reduce((n,k)=>n+a.row.cells[k].pct!,0)/a.open.length-b.open.reduce((n,k)=>n+b.row.cells[k].pct!,0)/b.open.length)[0]?.row.name:null;
  return {modules,rows,totals,notes:{slowest:slow&&totals.cells[slow].pct!<100?{module:slow,pct:totals.cells[slow].pct!,daysLeft:policy.windows[windowOf(policy,slow)]?.closesAt?Math.floor((Date.parse(policy.windows[windowOf(policy,slow)]!.closesAt!)-now.getTime())/86400000):null}:null,behind,complete:rows.length>1?scored.filter(r=>r.open.every(k=>r.row.cells[k].pct===100)).map(r=>r.row.name):[]}};
+}
+
+export type HomeStageKey='emp'|'lm'|'hod'|'bu'|'bg';
+/** The stages of a Year-End or Mid-Year, in order, and the windows each one spans. */
+const homeStages:readonly [HomeStageKey,readonly WindowCell[]][]=[['emp',['pm_results','tc_self','idp_self','f360']],['lm',['pm_approve','tc_approve','idp_review']],['hod',['pm_hod','pot_hod']],['bu',['pm_buceo','pot_buceo']],['bg',['tb_bgceo']]];
+/** A Mid-Year has no plans written and no calibration. */
+const midYearUnused:ReadonlySet<WindowCell>=new Set(['pm_setting','pm_setting_approve','idp_self','idp_review','pm_buceo','pot_buceo','tb_bgceo']);
+const moduleOfCell=(c:WindowCell):OverviewModule=>c.startsWith('pm_')?'pm':c.startsWith('tc_')?'competency':c==='f360'?'f360':c.startsWith('idp_')?'idp':'calibration';
+export type HomeRow={key:HomeStageKey|OverviewModule;state:'on'|'red'|'done'|'';kind:'open'|'closed'|'opens'|'noDates'|'notOpen';at:string|null};
+export type HomeOpenNow={stages:boolean;rows:HomeRow[];next:{key:HomeStageKey;verb:'open'|'close';days:number}|null};
+/**
+ * Home's Open now card: the cycle's stages where it has two or more, else its modules. A stage runs from the earliest
+ * opening to the latest close of its windows, and a gap between its own windows still reads open.
+ */
+export function homeOpenNow(policy:Policy,modules:readonly OverviewModule[],now=new Date()):HomeOpenNow{
+ const staged=policy.kind==='year_end'||policy.kind==='mid_year'?homeStages.flatMap(([key,cells])=>{
+  const used=cells.filter(c=>policy.kind==='year_end'||!midYearUnused.has(c));
+  // The Employees stage carries no calibration column; the others need a column whose module is on.
+  if(!used.length||!(key==='emp'?modules.some(k=>k!=='calibration'):used.some(c=>modules.includes(moduleOfCell(c)))))return [];
+  const times=used.map(c=>partTimes(policy,c,now));
+  const opens=times.flatMap(w=>w.opensAt?[Date.parse(w.opensAt)]:[]),closes=times.flatMap(w=>w.closesAt?[Date.parse(w.closesAt)]:[]);
+  const o=opens.length?Math.min(...opens):null,c=closes.length?Math.max(...closes):null,at=now.getTime();
+  const state=times.some(w=>w.state==='open')?'open':o!==null&&at<o?'not_open':c!==null&&at>c?'closed':o!==null&&c!==null?'open':'not_open';
+  return [{key,state,o,c}];
+ }):[];
+ const iso=(n:number|null)=>n===null?null:new Date(n).toISOString();
+ if(staged.length<2)return {stages:false,next:null,rows:modules.map(key=>{
+  const w=partTimes(policy,windowOf(policy,key),now);
+  // Only KPI setting says when it closes on a module row.
+  if(w.state==='open')return {key,state:'on' as const,kind:'open' as const,at:policy.kind==='early_year'&&key==='pm'?w.closesAt:null};
+  return {key,state:'' as const,kind:w.state==='before'&&w.opensAt?'opens' as const:'notOpen' as const,at:w.state==='before'?w.opensAt:null};
+ })};
+ const rows=staged.map((s):HomeRow=>s.state==='open'?{key:s.key,state:'on',kind:'open',at:iso(s.c)}:s.state==='closed'?{key:s.key,state:'done',kind:'closed',at:iso(s.c)}:{key:s.key,state:s.o===null?'red':'',kind:s.o===null?'noDates':'opens',at:iso(s.o)});
+ const day=(n:number)=>Date.parse(todayInKualaLumpur(new Date(n))),today=day(now.getTime());
+ const next=staged.flatMap(s=>{const verb=s.state==='open'?'close' as const:'open' as const,d=s.state==='open'?s.c:s.state==='not_open'?s.o:null;return d!==null&&day(d)>=today?[{key:s.key,verb,days:Math.round((day(d)-today)/86400000)}]:[];}).sort((a,b)=>a.days-b.days)[0]??null;
+ return {stages:true,rows,next};
 }
