@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
-import { leaveTypeAllowsNegativeBalance, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import type { LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { leaveReasonSettingOf } from '@/lib/leave-reason-choice';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
-import { LEAVE_WORKSPACE_STEPS, leaveTypeSectionHref, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
+import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } from '@/lib/leave-configuration-tabs';
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -22,7 +22,6 @@ import {
   EarningMethodForm,
   LeaveColourPicker,
   LeaveIconPicker,
-  NegativeBalanceForm,
   type Action,
   type EarnedSweepFacts,
   type LeaveTypeRules,
@@ -34,7 +33,7 @@ import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type Re
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import type { LeaveReasonSettingData } from './leave-reason-setting';
 import { HintWithNote, OneOf, PolicyBox, TitleWithNote } from './policy-box';
-import { NegativeBalancePayItemCard, ResignationPayItemsCard, UnpaidLeaveCard, type NegativeBalanceNotNeeded } from './payroll-impact-items';
+import { NEGATIVE_TITLE_ID, NegativeBalanceCard, ResignationPayItemsCard, UNPAID_TITLE_ID, UnpaidLeaveCard } from './pay-item-cards';
 import { WORKSPACE_BODY_CLS, WORKSPACE_PASS_CLS } from './leave-type-workspace';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
@@ -106,6 +105,11 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * acf8325b (owner-approved plan) — ON APPLICATION RULES A SETTING IS SHOWN WHEN A CHOICE NEEDS IT (dependent-settings.tsx), in
  * Application Limits, Application Fields and Cancel Approved Leave (application-limits.tsx, application-fields.tsx). Supporting
  * Document is no longer a section: its settings stand under Attachment, the choice they belong to. Nothing is stored differently.
+ *
+ * d5444f97 (owner-approved plan, revision 3) — THE PAY ITEMS ARE ON LEAVE POLICY, each with the setting it belongs to
+ * (pay-item-cards.tsx): the Paid setting, Allow Unpaid Leave and their pay item on one card, the negative balance with its own,
+ * and on Annual Leave the two for a resignation. The Payroll Impact step is gone. A No Balance leave type has Leave Policy
+ * again, with Unpaid Leave alone. Nothing is stored differently.
  */
 
 /** The sections with a key of their own, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule); ea12f4c1
@@ -113,8 +117,7 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] as const;
 /** 2e1666ba rev 4 — the Leave Cycle values the dropdown offers (the service's closed set; no "Company default"). */
 const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
-/** a32e894e — plus `payroll`, the Payroll Impact tab, which is not one of the storage-keyed TAB_KEYS. */
-export type TabKey = (typeof TAB_KEYS)[number] | 'payroll';
+export type TabKey = (typeof TAB_KEYS)[number];
 
 /** The five day types, in the order the reporter listed them; mirrors core/leave.ts. */
 const DAY_TYPE_INCLUSION_OPTIONS = ['offDay', 'restDay', 'publicHoliday', 'companyHoliday', 'shutdownDay'] as const;
@@ -310,7 +313,7 @@ export function LeaveTypeTabs({
    *  manages and whether it is on there (the `application` view reads them), and the action that saves the whole choice. */
   halfDayCompanies?: HalfDayCompany[];
   saveHalfDayCompaniesAction?: SaveHalfDayCompanies;
-  /** d5444f97 — the Payroll Impact tab's pay items: what is saved on this leave type and what may be chosen
+  /** d5444f97 — Leave Policy's pay items: what is saved on this leave type and what may be chosen
    *  (core/leave-unpaid-pay-item.ts). Read only where that tab is drawn. */
   payItems?: LeaveTypePayItems;
   /** d5444f97 — whether this is the leave type that counts as Annual Leave (`annualLeaveTypeOf`), the only one with "When
@@ -360,6 +363,7 @@ export function LeaveTypeTabs({
   const tMapItem = useTranslations('admin.leaveConfigMap.item');
   const tFollow = useTranslations('admin.followReplacementCredit');
   const tReason = useTranslations('admin.leaveTypeReason');
+  const tPayItems = useTranslations('admin.leaveConfigTypes.payrollItems');
 
   const {
     id,
@@ -468,21 +472,12 @@ export function LeaveTypeTabs({
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
   /** 54667f1a — Emergency Leave never offers itself, whatever the page is given. */
   const offersBox = offersEmergencyLeave != null && !isEmergencyType;
-  // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave).
-  const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true };
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
-  // ea12f4c1 — every day of a No Balance leave type is unpaid leave.
-  const alwaysUnpaid = entitlementType === 'none';
-  // d5444f97 — Negative Leave is for a leave type that allows a negative balance. The link goes to that setting, where this
-  // leave type's Leave Policy has it.
-  const negativeNotNeeded: NegativeBalanceNotNeeded | null = leaveTypeAllowsNegativeBalance({ allowNegativeBalance, entitlementType })
-    ? null
-    : {
-        because: alwaysUnpaid ? 'noBalance' : 'notAllowed',
-        policyHref: alwaysUnpaid || !shows.negativeBalance ? null : leaveTypeSectionHref(id, 'balance'),
-      };
-  // d5444f97 — the pay item cards are drawn afresh from what is stored once a save has changed it.
-  const savedPayItems = [paid, entitlementType, ...Object.values(payItems.saved).map((item) => item?.id)].join();
+  // ea12f4c1 — a No Balance leave type is given no days, and every day of it is unpaid leave.
+  const noBalance = entitlementType === 'none';
+  // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave). d5444f97 —
+  // a No Balance leave type has Unpaid Leave alone there: no cycle, no earning and no balance.
+  const shows = noBalance ? { tables: false, earning: false, negativeBalance: false } : (replacement?.shows ?? { tables: true, earning: true, negativeBalance: true });
   /*
    * r258 restored a Rename toggle here so that a stray keystroke could not rename a leave type. 73cbffa1
    * (owner-approved plan) retires it: the identity fields are always shown, and the toggle's safety is
@@ -548,7 +543,6 @@ export function LeaveTypeTabs({
     ...(typeTabDrawn ? [{ key: 'identity', label: tMapItem('leaveTypes') }] : []),
     ...(drawn('entitlement') ? [{ key: 'policy', label: tMapItem('leavePolicy') }] : []),
     ...(drawn('application') ? [{ key: 'application', label: tMapItem('leaveApplicationRules') }] : []),
-    ...(drawn('payroll') ? [{ key: 'payroll', label: tMapItem('leavePayrollImpact') }] : []),
   ];
   // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
   const saveScope: TabSaveScopeValue = {
@@ -712,6 +706,8 @@ export function LeaveTypeTabs({
         {drawn('entitlement') && (
         <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy" className={WORKSPACE_PASS_CLS}>
         <TabWorkspace {...workspace}>
+        {/* A choice stays where it is when the settings under it close at the end of the page. */}
+        <HoldStill>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -722,7 +718,7 @@ export function LeaveTypeTabs({
           <CardContent>
           <section data-step-section="entitlement" id={sectionId('entitlement')} className="scroll-mt-2">
             <div id={`tab-entitlement-${id}`} className="space-y-4">
-              <p className="text-sm text-muted-foreground">{shows.tables ? tTabs('policyTabHint.entitlement') : tFollow('policyHint')}</p>
+              {noBalance ? null : <p className="text-sm text-muted-foreground">{shows.tables ? tTabs('policyTabHint.entitlement') : tFollow('policyHint')}</p>}
               {replacement && checkFollowAction ? (
                 // Keyed on the stored box, so a save draws the card again from what is stored.
                 <FollowReplacementCreditCard
@@ -735,8 +731,9 @@ export function LeaveTypeTabs({
                 />
               ) : null}
               {/* Two columns on a wide screen: the cycle beside the earning method with its rounding (one form, one save), then
-                  the negative balance beside unpaid leave. In one column they stand in the order they are decided: cycle,
-                  earning, rounding, negative balance, unpaid leave. */}
+                  the negative balance beside unpaid leave, then the pay items for a resignation across both. In one column they
+                  stand in the order they are decided: cycle, earning, rounding, negative balance, unpaid leave, resignation. */}
+              {noBalance ? null : (
               <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
               {/* F8 — the leave year cycle. Its own form and its own `yearCycle=1` marker: the cycle is
                   decided BEFORE the rules that operate inside it. 69d66f90 Stage 1: edited here, first on Leave Policy
@@ -835,37 +832,51 @@ export function LeaveTypeTabs({
               )}
 
               </div>
+              )}
               {/* F20 F22 — the BALANCE rules. They were on the old Condition step's application-rule grid; they are not application
                   rules, they are what an application is measured against. F21, Balance Deduction Source, left with 54667f1a: a
                   leave type that takes another type's balance goes on doing so. */}
               <div id={sectionId('balance')} data-testid="policy-balance" className="grid scroll-mt-2 items-start gap-4 lg:grid-cols-2">
                 {shows.negativeBalance && (
-                <PolicyBox testId="policy-negative-balance" title={t('negativeBalanceSectionTitle')} more={[t('negativeBalanceMore'), t('maxNegativeBalanceMore')]}>
-                  <NegativeBalanceForm
-                    t={t}
-                    id={id}
-                    name={name}
-                    allowNegativeBalance={allowNegativeBalance}
-                    maxNegativeBalance={maxNegativeBalance}
+                <PolicyBox testId="policy-negative-balance" titleId={NEGATIVE_TITLE_ID} title={t('negativeBalanceSectionTitle')} more={[t('negativeBalanceMore'), t('maxNegativeBalanceMore')]}>
+                  <NegativeBalanceCard
+                    // Each of these cards is keyed on what is stored for it, so a saved one starts clean.
+                    key={[allowNegativeBalance, maxNegativeBalance, payItems.saved.negative?.id].join()}
+                    leaveType={{ id, name }}
+                    payItems={payItems}
+                    allowed={allowNegativeBalance}
+                    maximum={maxNegativeBalance}
                     action={updateTypeAction}
                   />
                 </PolicyBox>
                 )}
-                <PolicyBox testId="policy-unpaid-leave" title={t('allowUplSectionTitle')} hint={t('allowUplHelp')} more={[t('allowUplMore')]}>
-                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
-                    <input type="hidden" name="id" value={id} />
-                    {/* preserve the name — this form does not edit it */}
-                    <input type="hidden" name="name" value={name} />
-                    {/* marker: tells the action to touch the allow_unpaid_leave column (tri-state guard) */}
-                    <input type="hidden" name="allowUpl" value="1" />
-                    <Field label={t('allowUplLabel')}>
-                      <select name="allowUnpaidLeaveValue" defaultValue={allowUnpaidLeave ? 'yes' : 'no'} className={cn(inputCls, 'max-w-md lg:max-w-none')}>
-                        <option value="no">{tTabs('review.no')}</option>
-                        <option value="yes">{tTabs('review.yes')}</option>
-                      </select>
-                    </Field>
-                  </TabCardForm>
+                {/* a32e894e, d5444f97 — the leave type's Paid setting, Allow Unpaid Leave and the pay item of the days they make unpaid. */}
+                <PolicyBox
+                  id={sectionId('unpaid')}
+                  testId="policy-unpaid-leave"
+                  titleId={UNPAID_TITLE_ID}
+                  title={tPayItems('use.unpaid')}
+                  more={[tPayItems('unpaidTypeMore'), !noBalance && tPayItems('unpaidAllowMore')]}
+                >
+                  <UnpaidLeaveCard
+                    key={[paid, entitlementType, allowUnpaidLeave, payItems.saved.unpaid?.id].join()}
+                    leaveType={{ id, name }}
+                    payItems={payItems}
+                    unpaid={!paid}
+                    allowed={allowUnpaidLeave}
+                    noBalance={noBalance}
+                    action={updateTypeAction}
+                  />
                 </PolicyBox>
+                {isAnnualLeave ? (
+                  <PolicyBox id={sectionId('resignation')} testId="policy-resignation" title={tPayItems('resignTitle')} hint={tPayItems('resignHelp')} className="lg:col-span-2">
+                    <ResignationPayItemsCard
+                      key={[payItems.saved.encashment?.id, payItems.saved.overtaken?.id].join()}
+                      payItems={payItems}
+                      action={updateTypeAction}
+                    />
+                  </PolicyBox>
+                ) : null}
               </div>
               {/* F12 — Run Earned Accrual USED TO MOUNT HERE (R64). 10b59703 moved it off the leave
                     type, because it processes entitlement rather than defining it, and r281 gave it a menu
@@ -875,6 +886,7 @@ export function LeaveTypeTabs({
           </section>
           </CardContent>
         </Card>
+        </HoldStill>
         </TabWorkspace>
         </TabSavePanel>
         )}
@@ -1156,74 +1168,6 @@ export function LeaveTypeTabs({
         </TabWorkspace>
         </TabSavePanel>
         )}
-
-        {/* ── a32e894e Stage 1 · Payroll Impact (tab 5) ──────────────────────────────────────────────────────────
-            One Save for all its cards. "Unpaid leave" is the leave type's Paid setting, shown the way round the reporter
-            asked for, on its own card (`paidSetting=1`): ticked ⇒ paid = false ⇒ payroll counts the days taken as unpaid
-            exactly as before (core/payroll.ts unpaidDaysByEmployment). A change still asks "Save changes?" first, as the
-            Paid switch did, and the service's payroll lock checks still run. d5444f97: the pay items are the other cards. */}
-        {drawn('payroll') && (
-          <TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll" className={WORKSPACE_PASS_CLS}>
-          <TabWorkspace {...workspace}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{tMapItem('leavePayrollImpact')}</CardTitle>
-            </CardHeader>
-            <CardContent id={`tab-payroll-${id}`} className="space-y-4">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.payroll')}</p>
-              <div data-testid="payroll-unpaid-section" className="space-y-1.5">
-                <span className="text-sm font-medium text-foreground">{t('unpaidLeaveTitle')}</span>
-                {/* d5444f97 — the pay item the deduction is shown under is on the same card, and is needed while it is ticked. */}
-                <UnpaidLeaveCard
-                  key={`unpaid-${savedPayItems}`}
-                  payItems={payItems}
-                  unpaid={!paid || alwaysUnpaid}
-                  confirmFields={UNPAID_CONFIRM_FIELDS}
-                  action={updateTypeAction}
-                >
-                  {(onUnpaid) => (
-                    <>
-                      <input type="hidden" name="id" value={id} />
-                      {/* preserve the name — this form does not edit it */}
-                      <input type="hidden" name="name" value={name} />
-                      {/* marker: tells the action to touch the paid column (tri-state guard) */}
-                      <input type="hidden" name="paidSetting" value="1" />
-                      <label className="flex items-center gap-2 text-sm text-foreground">
-                        <input
-                          type="checkbox"
-                          name="unpaid" defaultChecked={!paid || alwaysUnpaid}
-                          disabled={alwaysUnpaid}
-                          aria-describedby={alwaysUnpaid ? `unpaid-always-${id}` : undefined}
-                          onChange={(event) => onUnpaid(event.target.checked)}
-                          className="size-4 rounded border-border"
-                        />
-                        {t('unpaidLeaveLabel')}
-                      </label>
-                      {/* ea12f4c1 — a No Balance leave type is always unpaid: ticked, locked, and said why. A disabled box posts
-                          nothing, so the value goes in a field of its own. */}
-                      {alwaysUnpaid ? (
-                        <>
-                          <input type="hidden" name="unpaid" value="on" />
-                          <p id={`unpaid-always-${id}`} data-testid="unpaid-always" className="flex items-start gap-1.5 text-xs text-foreground">
-                            <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                            {tTabs('entitlementType.alwaysUnpaid')}
-                          </p>
-                        </>
-                      ) : null}
-                    </>
-                  )}
-                </UnpaidLeaveCard>
-                <p className="text-xs text-muted-foreground">{t('unpaidLeaveHelp')}</p>
-              </div>
-              {isAnnualLeave ? (
-                <ResignationPayItemsCard key={`resignation-${savedPayItems}`} payItems={payItems} action={updateTypeAction} />
-              ) : null}
-              <NegativeBalancePayItemCard key={`negative-${savedPayItems}`} payItems={payItems} notNeeded={negativeNotNeeded} action={updateTypeAction} />
-            </CardContent>
-          </Card>
-          </TabWorkspace>
-          </TabSavePanel>
-        )}
       </TabSaveScope>
     </div>
   );
@@ -1268,12 +1212,9 @@ function TabWorkspace({
 }
 
 /** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, and ea12f4c1's Entitlement
- *  Type). a32e894e: Paid moved to
- *  the Payroll Impact tab's "Unpaid leave" card, which keeps its own confirmation (UNPAID_CONFIRM_FIELDS). */
+ *  Type). The Paid setting is Leave Policy's Unpaid Leave card, which keeps its own confirmation (pay-item-cards.tsx). */
 const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];
-/** a32e894e — "Unpaid leave" still asks "Save changes?" before the tab saves, as the Paid switch did. */
-const UNPAID_CONFIRM_FIELDS = ['unpaid'];
-/** d5444f97 — what the Payroll Impact tab draws when its page read no pay items (the other tabs never draw it). */
+/** d5444f97 — what Leave Policy draws when its page read no pay items (the other tabs never draw them). */
 const NO_PAY_ITEMS: LeaveTypePayItems = { deductions: [], earnings: [], saved: { unpaid: null, encashment: null, overtaken: null, negative: null } };
 
 /** A stored token, or '' when nothing valid is stored (⇒ "Default"). */
@@ -1336,12 +1277,12 @@ function LeaveTypeIdentityForm({
   const PreviewIcon = preview.Icon;
 
   // 3ac01b97 — a change to the Name or Code still asks "Save changes?" before the tab saves; the other fields here do
-  // not (a32e894e: Paid's confirmation went with it to the Payroll Impact tab).
+  // not (the Paid setting's confirmation is on Leave Policy, with it).
   return (
     <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       {/* marker: tells the action to touch name / code (tri-state guard); description only if posted, and paid never
-          (a32e894e — it has its own `paidSetting=1` card on Payroll Impact) */}
+          (it has its own `paidSetting=1` card on Leave Policy) */}
       <input type="hidden" name="identity" value="1" />
       {/* marker: tells the action to touch the color + icon columns (tri-state guard). The pickers below
           always render their hidden `icon` / `color` inputs, open or closed. */}
@@ -1388,7 +1329,7 @@ function LeaveTypeIdentityForm({
           </Field>
           {/* a32e894e Stage 1 (owner-approved plan) — Description and Paid are no longer here. Description is not
               shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is the
-              Payroll Impact tab's "Unpaid leave", the same setting on its own card (`paidSetting=1`). */}
+              "This leave type is unpaid" on Leave Policy, the same setting on its own card (`paidSetting=1`). */}
         </div>
         <EntitlementTypeChoice id={id} name={name} stored={entitlementType} refused={noBalanceRefused} check={checkNoBalanceAction} />
       </fieldset>

@@ -189,7 +189,7 @@ const BOUNDARIES = [
   // (table-carry: comparison, confirmation). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-table-carry',
   'core/table-carry',
-  // a32e894e Stage 3 — the Payroll Impact tab's unpaid-leave pay item write. Same discipline.
+  // a32e894e Stage 3 — the unpaid-leave pay item write (on Leave Policy since d5444f97). Same discipline.
   'core/leave-unpaid-pay-item',
   // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
   // lists, no allowlist entry, for the reason the notes above give.

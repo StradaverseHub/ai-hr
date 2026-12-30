@@ -277,9 +277,9 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     // against, so it stands with the settings that decide the balance.
     const rules = subStepSlice(essSegment(), 'rules');
     expect(entitlementSegment(), 'the balance card must be with the earning and balance settings').toContain(
-      '<NegativeBalanceForm',
+      '<NegativeBalanceCard',
     );
-    expect(rules.includes('<NegativeBalanceForm'), 'and NOT also among the application rules — one home per card').toBe(false);
+    expect(rules.includes('<NegativeBalanceCard'), 'and NOT also among the application rules — one home per card').toBe(false);
     let cursor = -1;
     for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"')) {
       const needle = `<input type="hidden" ${marker} value="1" />`;

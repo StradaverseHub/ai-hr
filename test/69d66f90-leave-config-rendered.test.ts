@@ -237,7 +237,6 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   const TABS_OF_STUDY = [
     ['type', `/admin/leave-config/types?leaveType=${study}`], ['policy', `/admin/leave-config/policy?leaveType=${study}`],
     ['application', `/admin/leave-config/types?view=application&leaveType=${study}`], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${study}`],
-    ['payroll', `/admin/leave-config/types?view=payroll&leaveType=${study}`],
   ] as const;
   const barBoxes = () => page.evaluate(() => {
     const nav = document.querySelector('[data-testid="step-progress"]')!;
@@ -253,7 +252,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
         await page.getByTestId('step-progress').waitFor();
         await page.evaluate(() => document.fonts.ready);
         const boxes = await barBoxes();
-        expect(boxes, `${locale} ${width}`).toHaveLength(6);
+        expect(boxes, `${locale} ${width}`).toHaveLength(5);
         first ??= boxes;
         expect(boxes, `${locale} ${width}: the step bar on ${name}`).toEqual(first);
         expect(await sideways(), `${locale} ${width}: ${name}`).toBeLessThanOrEqual(0);

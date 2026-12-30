@@ -1554,7 +1554,7 @@ export const leaveType = pgTable('leave_type', {
   // note on the leave-request.approved event, which nothing read. What payroll deducts has always followed paid=false
   // (core/payroll.ts unpaidDaysByEmployment).
   sendToPayroll: boolean('send_to_payroll').notNull().default(false),
-  // a32e894e Stage 3 (migration 10370) — the deduction pay item the Payroll Impact tab names for UNPAID LEAVE of this
+  // a32e894e Stage 3 (migration 10370) — the deduction pay item Leave Policy names for UNPAID LEAVE of this
   // type. A LABEL, never a rule: the payslip shows the unpaid-leave deduction of this type's days under the item's code
   // and name, and the history export reports it under that item. The amount and its EPF, SOCSO, EIS and PCB treatment
   // are worked out exactly as before (core/payroll.ts `unpaidDeduction`, which stays pre-statutory). NULL (every row

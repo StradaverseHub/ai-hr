@@ -14534,12 +14534,8 @@
       "employeeRemarkRequiredLabel": "Employee remark required",
       "hrRemarkRequiredLabel": "HR remark required (enforced in a later release)",
       "saveDocumentRule": "Save document settings",
-      "payrollImpactSectionTitle": "Payroll impact",
       "affectsPayrollDeductionLabel": "Affects payroll deduction",
       "affectsPayrollDeductionHelp": "Set automatically: unpaid leave types reduce pay, paid types do not. This reflects whether the type is paid and cannot be edited here.",
-      "unpaidLeaveTitle": "Unpaid leave",
-      "unpaidLeaveLabel": "Unpaid leave: payroll deducts the days taken from pay",
-      "unpaidLeaveHelp": "Ticked: payroll counts the days taken as unpaid and deducts them from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. This is the leave type's Paid setting, which used to be on Basic Information; it applies to leave from now on.",
       "payrollImpactHelp": "The leave module only flags the impact on approval; the payroll module computes the actual deduction.",
       "backdatingSectionTitle": "Backdated leave",
       "backdatingLimitDaysLabel": "Backdating limit (days)",
@@ -14747,12 +14743,8 @@
       "negativeBalanceNo": "No — block applications that exceed the available balance",
       "negativeBalanceHelp": "Allow employees to apply beyond their available balance.",
       "negativeBalanceMore": "Not ticked: an application beyond the available balance is refused when it is submitted or edited. Leave already waiting for approval counts. Ticked: the balance may go below zero, up to the maximum.",
-      "allowUplSectionTitle": "UPL Rules",
-      "allowUplLabel": "Allow Unpaid Leave (UPL)",
       "allowUplYes": "Yes — allow the application and treat the uncovered days as unpaid leave",
       "allowUplNo": "No — validate the available balance as usual",
-      "allowUplHelp": "Set what happens to days the balance does not cover.",
-      "allowUplMore": "No: the balance and the Negative Balance setting decide. Yes: the application goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll.",
       "eligibilityChipAddPlaceholder": "Add…",
       "eligibilityInactiveChoice": "{label} (inactive)",
       "categoryGeneral": "General",
@@ -17821,16 +17813,14 @@
         "leaveBfImport": "Import Carry Forward",
         "leaveDataImport": "Import Leave History",
         "leavePolicy": "Leave Policy",
-        "leaveApplicationRules": "Application Rules",
-        "leavePayrollImpact": "Payroll Impact"
+        "leaveApplicationRules": "Application Rules"
       },
       "stepsLabel": "Steps of this leave type",
       "stepDescription": {
         "leaveTypes": "Define the leave type and basic settings.",
         "leavePolicy": "Configure entitlement and policy rules.",
         "leaveApplicationRules": "Define leave application requirements and restrictions.",
-        "entitlementTables": "Configure employee eligibility and leave entitlements.",
-        "leavePayrollImpact": "Configure how this leave type affects payroll."
+        "entitlementTables": "Configure employee eligibility and leave entitlements."
       },
       "stepLinksLabel": "Previous and next step",
       "previousStep": "Previous Step",
@@ -17850,14 +17840,12 @@
         "identity": "The leave type",
         "entitlement": "What they are entitled to",
         "application": "How it is applied for",
-        "approvers": "Approval",
-        "payroll": "Payroll Impact"
+        "approvers": "Approval"
       },
       "tabHint": {
         "identity": "What this leave type is called, and how it behaves.",
         "entitlement": "How many days, and who receives which table.",
-        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
-        "payroll": "What payroll does with this leave type. Save saves every changed card on this tab."
+        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab."
       },
       "entitlementType": {
         "title": "Entitlement Type",
@@ -18026,7 +18014,11 @@
         }
       },
       "payrollItems": {
-        "unpaidLabel": "Pay item",
+        "unpaidTypeLabel": "This leave type is unpaid",
+        "unpaidTypeMore": "This leave type is unpaid. Ticked: payroll counts every day taken as unpaid and deducts it from pay before EPF, SOCSO, EIS and PCB are worked out. Not ticked: salary continues as normal. A change applies to leave from now on.",
+        "unpaidAllowLabel": "Allow Unpaid Leave when the balance is not enough",
+        "unpaidAllowMore": "Allow Unpaid Leave. Ticked: an application above the balance goes through as one request. The days the balance covers are deducted from this leave type, or from its deduction source. Only the excess is unpaid leave and passed to payroll. Not ticked: the balance and the Negative Balance setting decide.",
+        "payItemLabel": "Pay item",
         "unpaidHint": "Shown on the payslip under this name. The amount does not change.",
         "resignTitle": "When an employee resigns",
         "resignHelp": "Payroll shows these pay items beside each leaver. It does not add the amount by itself.",
@@ -18048,11 +18040,7 @@
         "inactive": "{item} is inactive in Payroll. Choose another pay item for {use}.",
         "notUsable": "That pay item cannot be used for {use}. Choose one from the list.",
         "annualOnly": "These pay items are set on Annual Leave only.",
-        "negativeTitle": "Negative balance",
         "negativeNotAllowed": "This leave type does not allow a negative balance.",
-        "negativeNoBalance": "This leave type has no balance that could drop below zero.",
-        "notNeeded": "Not needed",
-        "openLeavePolicy": "Open Leave Policy",
         "noEarnings": "There are no earning pay items yet. Add one in Payroll first.",
         "noDeductions": "There are no deduction pay items yet. Add one in Payroll first."
       }

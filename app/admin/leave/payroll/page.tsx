@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
  * ══ WHERE THE TWO HALVES WENT ════════════════════════════════════════════════════════════════════════
  *
  *   · F39 — the per-leave-type "Send to payroll module" switch — moved to the leave type, and is gone since d5444f97:
- *     nothing read the notice it sent. What payroll does with a leave type is on its Payroll Impact step.
+ *     nothing read the notice it sent. What payroll does with a leave type is on its Leave Policy step.
  *   · F40 — the per-COMPANY leave encashment policy (ADR-0069) — went to Company Rules, and is gone since a708233b.
  *
  * THE STUB POINTS AT LEAVE SETTINGS, where Company Rules itself redirects now: one hop, not two. Landing a bookmark on the

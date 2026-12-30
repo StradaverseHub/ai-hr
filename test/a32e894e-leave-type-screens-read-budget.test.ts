@@ -1,7 +1,7 @@
 /** ADR 0181 read budgets for board a32e894e revision 4 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
  * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/leave-config/types/page.tsx, as the list of leave types (no leave type in the address) and as one leave
- *    type's screen on its Basic Information, Leave Policy, Application Rules (565e61c4) and Payroll Impact tabs;
+ *    type's screen on its Basic Information, Leave Policy and Application Rules (565e61c4) tabs;
  *  - checkLeaveTypeInactiveAction and checkLeaveTypeDeleteAction (app/admin/leave-config/types/leave-type-check-actions.ts),
  *    what the two prompts ask for one leave type when they open;
  *  - archiveLeaveTypeAction and deleteLeaveTypeAction (app/admin/actions.ts), the switch and Delete.
@@ -55,7 +55,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
+type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
@@ -64,13 +64,14 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
  * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380.
  * ea12f4c1: "Who is eligible" left Basic Information, so no tab reads the organisation choices any more, and only Application
- * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178. */
+ * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178.
+ * d5444f97: Payroll Impact and its budget (6 / 12) are gone. Leave Policy shows the pay items and reads what that tab read for them, one
+ * tenant transaction of two statements, so it costs what Payroll Impact cost (docs/adr/2026-12-18-leave-configuration-tabs.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
  typeScreen:{transactions:6,statements:12},
- policyScreen:{transactions:5,statements:10},
+ policyScreen:{transactions:6,statements:12},
  applicationScreen:{transactions:6,statements:12},
- payrollScreen:{transactions:6,statements:12},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -164,15 +165,13 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, and Leave Policy costs
- // less, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
- it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
+ // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
+ it('one leave type\'s screen, on the three tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
    ['policyScreen',{leaveType:b.annualLeaveTypeId,[LEAVE_POLICY_VIEW]:true}],
    ['applicationScreen',{leaveType:b.annualLeaveTypeId,view:'application'}],
-   ['payrollScreen',{leaveType:b.annualLeaveTypeId,view:'payroll'}],
   ];
   for(const [key,search] of views){
    const cost:Record<Persona,number>={} as never;

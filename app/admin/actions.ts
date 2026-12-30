@@ -1949,7 +1949,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // a32e894e Stage 1 (owner-approved plan) — Basic Information no longer shows Description or Paid:
   //   · description is forwarded only when the form CARRIES the field, so the details card (which no longer has it)
   //     leaves every saved description exactly as it is; a form that still posts it (blank ⇒ cleared) works as before;
-  //   · paid LEFT this marker. It is the Payroll Impact tab's "Unpaid leave" box now, on its own card with its own
+  //   · paid LEFT this marker. It is "This leave type is unpaid" on Leave Policy, on its own card with its own
   //     `paidSetting=1` marker (below), so an identity save can never read a missing checkbox as "unpaid".
   const rawCode = fd.get('code');
   const identityFields = touchIdentity
@@ -1960,7 +1960,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
         ...(rawCode !== null ? { newCode: String(rawCode) } : {}),
       }
     : {};
-  // a32e894e Stage 1 — "Unpaid leave" (Payroll Impact tab, and the set-up's Basic Leave Info): the SAME paid column,
+  // a32e894e Stage 1 — "This leave type is unpaid" (Leave Policy): the SAME paid column,
   // shown the way round the reporter asked for. Its card posts `paidSetting=1`, so an unticked box is a real "paid"
   // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
   // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
@@ -2387,7 +2387,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
 export type LeaveTypeTabCard = {
-  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
+  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'negativeBalance' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
   entries: [string, string][];
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
@@ -2397,12 +2397,14 @@ export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; 
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
 
 /** ea12f4c1, 54667f1a — the same question about one card of a tab's save. d5444f97: Negative Leave left "When an employee
- *  resigns" for a card of its own, so a resignation card that still posts it comes from a page opened before that. */
+ *  resigns", so a resignation card that still posts it comes from a page opened before that. So does an Allow Unpaid Leave card
+ *  of its own: it says yes on a page that has no field for the pay item that now needs. */
 const cardPostsRemovedCard = (card: LeaveTypeTabCard) => {
   if (!Array.isArray(card?.entries)) return null;
   const posted = (name: string) => card.entries.find((entry) => Array.isArray(entry) && entry[0] === name)?.[1];
   if (card.kind === 'resignationPayItems') return posted('negativePayItemId') === undefined ? null : 'pageChanged';
-  return card.kind === 'type' ? postsRemovedCard(posted) : null;
+  if (card.kind !== 'type') return null;
+  return posted('allowUpl') === '1' && posted('allowUnpaidLeaveValue') === 'yes' ? 'pageChanged' : postsRemovedCard(posted);
 };
 
 /** One card as the service command it asks for; null when the request is not something a card can post. */
@@ -2429,17 +2431,29 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     // an empty choice is the real instruction "no default".
     return { kind: 'defaultTable', templateLineageId: String(form.get('defaultTemplateLineageId') ?? '').trim() || null };
   }
-  // d5444f97 — Payroll Impact's pay items. The service checks every one of them; an empty choice is "nothing chosen".
+  // d5444f97 — the pay items. The service checks every one of them; an empty choice is "nothing chosen". `onPage` tells it from a
+  // field that was not on the page, which leaves what is stored.
   const payItem = (name: string) => String(form.get(name) ?? '').trim() || null;
+  const onPage = (name: string) => (form.has(name) ? { payItemId: payItem(name) } : {});
   if (card.kind === 'unpaidLeave') {
     form.set('id', leaveTypeId);
     const { params } = leaveTypeUpdateFromForm(form);
-    // Only the Paid setting and the pay item are this card's: anything else it might have posted is not read.
+    // Only the Paid setting, Allow Unpaid Leave and the pay item are this card's: anything else it might have posted is not read.
     if (params.paid === undefined) return null;
     return {
       kind: 'unpaidLeave',
-      params: { id: leaveTypeId, name: params.name, paid: params.paid, a2cInBackground: true },
-      payItemId: payItem('unpaidPayItemId'),
+      params: { id: leaveTypeId, name: params.name, paid: params.paid, allowUnpaidLeave: params.allowUnpaidLeave, a2cInBackground: true },
+      ...onPage('unpaidPayItemId'),
+    };
+  }
+  if (card.kind === 'negativeBalance') {
+    form.set('id', leaveTypeId);
+    const { params } = leaveTypeUpdateFromForm(form);
+    if (params.allowNegativeBalance === undefined) return null;
+    return {
+      kind: 'negativeBalance',
+      params: { id: leaveTypeId, name: params.name, allowNegativeBalance: params.allowNegativeBalance, maxNegativeBalance: params.maxNegativeBalance ?? null, a2cInBackground: true },
+      ...onPage('negativePayItemId'),
     };
   }
   if (card.kind === 'resignationPayItems') {

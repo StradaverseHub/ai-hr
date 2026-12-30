@@ -64,7 +64,7 @@ async function mount(width: Width, { locale = 'en', theme = 'atelier', over = {}
   edge.locale = locale;
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
-  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } };
+  const type = { id: ID, name: 'Fictional Family Leave', code: 'FAMILY_FIC', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false } };
   const at = { type, current: 'leaveApplicationRules' } as unknown as Parameters<typeof LeaveTypeStepBar>[0];
   const [stepBar, stepButtons] = [await LeaveTypeStepBar(at), await LeaveTypeStepLinks(at)];
   render(

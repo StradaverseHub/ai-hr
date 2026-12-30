@@ -14534,12 +14534,8 @@
       "employeeRemarkRequiredLabel": "要求员工备注",
       "hrRemarkRequiredLabel": "要求人力资源备注（将在后续版本中执行）",
       "saveDocumentRule": "保存文件设置",
-      "payrollImpactSectionTitle": "薪资影响",
       "affectsPayrollDeductionLabel": "影响薪资扣减",
       "affectsPayrollDeductionHelp": "自动设定：无薪假会扣减薪资，带薪假则不会。此项反映该假期类型是否带薪，无法在此编辑。",
-      "unpaidLeaveTitle": "无薪假",
-      "unpaidLeaveLabel": "无薪假：薪资从工资中扣除所休天数",
-      "unpaidLeaveHelp": "勾选：薪资将所休天数计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。这是此假期类型的“带薪”设置，原先位于基本信息；从现在起的假期适用。",
       "payrollImpactHelp": "假期模块仅在批准时标记影响；实际扣减由薪资模块计算。",
       "backdatingSectionTitle": "回溯休假",
       "backdatingLimitDaysLabel": "回溯天数上限（天）",
@@ -14747,12 +14743,8 @@
       "negativeBalanceNo": "否 — 阻止超过可用余额的申请",
       "negativeBalanceHelp": "允许员工申请超出其可用余额的假期。",
       "negativeBalanceMore": "未勾选：超出可用余额的申请在提交或编辑时会被拒绝，尚待批准的假期也计算在内。勾选：余额可以低于零，但不超过最大值。",
-      "allowUplSectionTitle": "UPL 规则",
-      "allowUplLabel": "允许无薪假（UPL）",
       "allowUplYes": "是 — 允许提交申请，余额未覆盖的天数按无薪假处理",
       "allowUplNo": "否 — 照常校验可用余额",
-      "allowUplHelp": "设置余额不足以覆盖的天数如何处理。",
-      "allowUplMore": "否：由余额和“负余额”设置决定。是：申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。",
       "eligibilityChipAddPlaceholder": "添加…",
       "eligibilityInactiveChoice": "{label}（已停用）",
       "categoryGeneral": "常规",
@@ -17821,16 +17813,14 @@
         "leaveBfImport": "导入休假结转",
         "leaveDataImport": "导入休假历史",
         "leavePolicy": "假期政策",
-        "leaveApplicationRules": "申请规则",
-        "leavePayrollImpact": "薪资影响"
+        "leaveApplicationRules": "申请规则"
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
         "leaveTypes": "定义假期类型和基本设置。",
         "leavePolicy": "配置额度和政策规则。",
         "leaveApplicationRules": "定义请假申请的要求与限制。",
-        "entitlementTables": "配置员工资格与假期额度。",
-        "leavePayrollImpact": "配置此假期类型对薪资的影响。"
+        "entitlementTables": "配置员工资格与假期额度。"
       },
       "stepLinksLabel": "上一步和下一步",
       "previousStep": "上一步",
@@ -17850,14 +17840,12 @@
         "identity": "休假类型",
         "entitlement": "可享有多少",
         "application": "如何申请",
-        "approvers": "审批",
-        "payroll": "薪资影响"
+        "approvers": "审批"
       },
       "tabHint": {
         "identity": "此休假类型的名称及其行为方式。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
-        "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。",
-        "payroll": "薪资如何处理此假期类型。保存会保存此标签页上所有更改的卡片。"
+        "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。"
       },
       "entitlementType": {
         "title": "额度类型",
@@ -18026,7 +18014,11 @@
         }
       },
       "payrollItems": {
-        "unpaidLabel": "薪资项目",
+        "unpaidTypeLabel": "此假期类型为无薪假",
+        "unpaidTypeMore": "此假期类型为无薪假。勾选：薪资将所休的每一天计为无薪，并在计算 EPF、SOCSO、EIS 和 PCB 之前从工资中扣除。不勾选：工资照常发放。更改适用于从现在起的假期。",
+        "unpaidAllowLabel": "余额不足时允许无薪假",
+        "unpaidAllowMore": "允许无薪假。勾选：超出余额的申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。不勾选：由余额和“负余额”设置决定。",
+        "payItemLabel": "薪资项目",
         "unpaidHint": "以此名称显示在工资单上。金额不变。",
         "resignTitle": "员工离职时",
         "resignHelp": "薪资会在每位离职员工旁显示这些薪资项目，但不会自动添加金额。",
@@ -18048,11 +18040,7 @@
         "inactive": "{item} 已在薪资中停用。请为{use}选择其他薪资项目。",
         "notUsable": "该薪资项目不能用于{use}。请从列表中选择。",
         "annualOnly": "这些薪资项目只能在年假上设置。",
-        "negativeTitle": "负余额",
         "negativeNotAllowed": "此假期类型不允许负余额。",
-        "negativeNoBalance": "此假期类型没有可能低于零的余额。",
-        "notNeeded": "不需要",
-        "openLeavePolicy": "打开假期政策",
         "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
         "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }

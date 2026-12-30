@@ -1,8 +1,9 @@
 /**
- * THE PAYROLL IMPACT TAB'S PAY ITEMS — which pay item HR names for a leave type's leave in payroll, and the one writer of
+ * THE PAY ITEMS ON LEAVE POLICY — which pay item HR names for a leave type's leave in payroll, and the one writer of
  * that choice (a32e894e Stage 3; d5444f97 added those for a resignation and for a negative balance).
  *
- *   · Unpaid Leave: a deduction item. Payslips and reports show the unpaid-leave deduction under its code and name.
+ *   · Unpaid Leave: a deduction item. Payslips and reports show the unpaid-leave deduction under its code and name, whatever makes
+ *     the days unpaid: the leave type itself, or Allow Unpaid Leave where the balance does not cover them.
  *   · When an employee resigns, on Annual Leave only: Leave Encashment (an earning item, for days earned but not taken) and
  *     Overtaken Leave (a deduction item, for days taken beyond what was earned). "Leavers this period" on a draft payroll
  *     shows the one that fits beside each leaver.
@@ -15,8 +16,8 @@
  * suggested amount do not depend on the others either, and payroll adds no line by itself. A pay item's own statutory flags are
  * not applied to any of these amounts.
  *
- * WHAT IS REQUIRED. A leave type marked as unpaid needs its pay item, and the two for a resignation are chosen together.
- * Negative Leave is optional. The same item may be chosen for two uses; the system never does that by itself.
+ * WHAT IS REQUIRED. A leave type that is unpaid, or allows unpaid leave, needs its pay item: asked for when that setting is
+ * saved, never by a save of something else. The two for a resignation are chosen together. Negative Leave is optional. The same item may be chosen for two uses; the system never does that by itself.
  *
  * WHO. The Leave Configuration actions' `requireAdmin()`, the same gate as every other leave type setting, plus the tables'
  * own row security: leave_type and pay_component are tenant-scoped, so an id from another tenant is simply not found.
@@ -28,7 +29,7 @@ import { leaveType, payComponent } from '../db/schema';
 import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { annualLeaveTypeIdTx } from './leave-encashment';
-import { leaveTypeAllowsNegativeBalance } from '../lib/leave-entitlement-type';
+import { leaveTypeAllowsNegativeBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 import { BASIC_PAY_CODE, isStatutoryComponent } from '../packs/payroll/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -169,8 +170,8 @@ async function checkedPayItems<U extends LeavePayItemUse>(
 }
 
 /**
- * Name the deduction pay item of one leave type's unpaid leave. An empty choice is refused: only a type marked as unpaid has
- * this to save, and it needs one. Audited with the before and after item. Moves nothing on any payslip already computed:
+ * Name the deduction pay item of one leave type's unpaid leave. An empty choice is refused: only a leave type that is unpaid or
+ * allows unpaid leave has this to save, and it needs one. Audited with the before and after item. Moves nothing on any payslip already computed:
  * a payslip records the item it was computed with (`statutory.unpaidLeave.parts`).
  */
 export async function setLeaveTypeUnpaidPayItem(
@@ -286,12 +287,13 @@ export async function setLeaveTypeNegativePayItem(
   });
 }
 
-/** Asked after a Payroll Impact save: a leave type marked as unpaid has a pay item. Reads what would be committed. */
+/** Asked after a save that changed Unpaid Leave: a leave type whose days may be unpaid has a pay item. Reads what would be
+ *  committed. */
 export async function assertUnpaidPayItemTx(tx: Tx, ctx: SessionContext, leaveTypeId: string): Promise<void> {
   const [type] = await tx
-    .select({ paid: leaveType.paid, unpaidPayItemId: leaveType.unpaidPayItemId })
+    .select({ paid: leaveType.paid, allowUnpaidLeave: leaveType.allowUnpaidLeave, entitlementType: leaveType.entitlementType, unpaidPayItemId: leaveType.unpaidPayItemId })
     .from(leaveType)
     .where(and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, leaveTypeId)))
     .limit(1);
-  if (type && !type.paid && type.unpaidPayItemId == null) throw new LeavePayItemError([{ use: 'unpaid', reason: 'required' }]);
+  if (type && leaveTypeMayBeUnpaid(type) && type.unpaidPayItemId == null) throw new LeavePayItemError([{ use: 'unpaid', reason: 'required' }]);
 }

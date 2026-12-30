@@ -243,9 +243,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   it('neither the Entitlements tabs nor Leave Adjustments, which has one screen, names a record', () => {
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
-    // a32e894e Stage 1 — five, with Payroll Impact.
-    // 565e61c4 — and Application Rules.
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']);
+    // 565e61c4 — and Application Rules. d5444f97 — Payroll Impact, a32e894e's, is gone.
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']);
     // 864b2f2d — Leave Balance Import is a button at the top of Leave Adjustments, not its second tab.
     expect(byGroup.adjustments).toEqual(['adjustments']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));

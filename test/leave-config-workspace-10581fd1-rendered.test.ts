@@ -46,14 +46,14 @@ afterAll(async () => {
 
 const TYPES = '/admin/leave-config/types';
 const ELSEWHERE = '/admin/leave-config/adjustments';
-const FIVE = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
-type Step = (typeof FIVE)[number];
+/** Every step (d5444f97: Payroll Impact is none any more). */
+const STEPS = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables'] as const;
+type Step = (typeof STEPS)[number];
 const addressOf = (step: Step, id: string) => ({
   leaveTypes: `${TYPES}?leaveType=${id}`,
   leavePolicy: `/admin/leave-config/policy?leaveType=${id}`,
   leaveApplicationRules: `${TYPES}?view=application&leaveType=${id}`,
   entitlementTables: `/admin/leave-config/entitlement-tables?leaveType=${id}`,
-  leavePayrollImpact: `${TYPES}?view=payroll&leaveType=${id}`,
 })[step];
 const SIZES = [[1920, 1080], [1440, 900], [1280, 900], [1024, 768], [768, 1024], [375, 812]] as const;
 const soon = { timeout: 60_000 };
@@ -193,7 +193,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     await cookie(LOCALE_COOKIE, locale);
     const judged = locale === 'en' || canDraw(locale);
     const first: Partial<Record<number, unknown>> = {};
-    for (const step of FIVE) {
+    for (const step of STEPS) {
       await page.setViewportSize({ width: 1280, height: 900 });
       await openStep(step);
       const words = (locale === 'en' ? en : ta).admin;
@@ -204,7 +204,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
         await page.waitForTimeout(200);
         await settled();
         const { sideways, ...places } = await frame(page);
-        expect([places.buttons.length, places.steps.length], where).toEqual([4, 5]);
+        expect([places.buttons.length, places.steps.length], where).toEqual([4, STEPS.length]);
         checks[where] = { ...places, sideways, judged };
         expect.soft(await belowTheWindow(), `${where}: nothing below the window's edge`).toEqual({ by: 0, out: [] });
         first[width] ??= places;
@@ -246,7 +246,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
   await cookie(LOCALE_COOKIE, 'ta');
   await page.setViewportSize({ width: 768, height: 1024 });
   let monolith: unknown = null;
-  for (const step of FIVE) {
+  for (const step of STEPS) {
     await openStep(step);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe('monolith');
     const { sideways, ...places } = await frame(page);
@@ -268,9 +268,9 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     expect(await link.evaluate((el: HTMLElement) => { el.focus(); return document.activeElement === el; }), 'it takes no focus').toBe(false);
   };
   for (const [id, steps, ways] of [
-    [study, FIVE, ['mouse', 'keyboard']],
-    [replacement, FIVE.filter((x) => x !== 'entitlementTables'), ['mouse']],
-    [unpaid, FIVE.filter((x) => x !== 'entitlementTables' && x !== 'leavePolicy'), ['keyboard']],
+    [study, STEPS, ['mouse', 'keyboard']],
+    [replacement, STEPS.filter((x) => x !== 'entitlementTables'), ['mouse']],
+    [unpaid, STEPS.filter((x) => x !== 'entitlementTables'), ['keyboard']],
   ] as const) {
     for (const way of ways) {
       await openStep(steps[0]!, id);
@@ -318,7 +318,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     ['Previous Step', () => previous.click()],
     ['Next Step', () => next.click()],
     ['Next Step by keyboard', () => BY.keyboard(next)],
-    ['a step', () => stepBar.locator('li[data-step="leavePayrollImpact"] a').click()],
+    ['a step', () => stepBar.locator('li[data-step="entitlementTables"] a').click()],
     ['the way back', () => page.getByTestId('leave-type-back').click()],
     ['the left menu', () => page.locator('[data-app-sidebar] a[href="/"]').first().click()],
     ['Back', () => page.evaluate(() => window.history.back())],
@@ -419,7 +419,7 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
     const was = await menuWidth();
     await expect.poll(async () => { if (await menuWidth() === was) await page.locator('[data-atelier-collapse]').click(); await page.waitForTimeout(400); return await menuWidth() !== was; }, soon).toBe(true);
   };
-  const LEAVE_CONFIGURATION = [TYPES, ...FIVE.map((step) => addressOf(step, study))];
+  const LEAVE_CONFIGURATION = [TYPES, ...STEPS.map((step) => addressOf(step, study))];
   const icons = await menuOn(TYPES), wide = await menuOn(ELSEWHERE);
   expect(wide - icons, 'icons only here, open elsewhere').toBeGreaterThan(150);
   for (const path of LEAVE_CONFIGURATION) expect(await menuOn(path), path).toBe(icons);

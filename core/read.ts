@@ -158,7 +158,7 @@ import { stagedHomeReads } from './calendar-window-inputs';
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { openLeaveSteps, openLevelProgress, type LeaveStepState } from '../lib/leave-open-steps';
-import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { leaveTypeHasNoBalance, leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
@@ -1993,7 +1993,7 @@ export function listLeaveTypes(
         // df384f3d: with the line above, the Reason setting and the reasons ticked for it; handed on as `reasonRule`.
         ...leaveReasonRuleColumns,
         hrRemarkRequired: leaveType.hrRemarkRequired,
-        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (Payroll Impact tab).
+        // a32e894e Stage 3 — the deduction pay item unpaid leave of this type prints under (set on Leave Policy).
         unpaidPayItemId: leaveType.unpaidPayItemId,
         // Configurable backdated-leave restriction (0133): feeds the admin panel's "Backdating limit (days)"
         // input (MUST be projected here or the input renders empty on every reload — "my setting didn't save").
@@ -2152,15 +2152,15 @@ export type LeaveTypeScreenIdentity = {
   followsReplacementCredit: boolean;
   /** ef42c78b — the leave cycle is Event / Lifetime Quota: days are given per event, not from a table. */
   eventCycle: boolean;
-  /** ea12f4c1 — Entitlement Type is No Balance: no Leave Policy step and no Entitlement Table step. */
+  /** ea12f4c1 — Entitlement Type is No Balance: no Entitlement Table step, and Leave Policy has Unpaid Leave alone (d5444f97). */
   noBalance: boolean;
   /**
-   * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the leave
+   * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information once the leave
    * type exists; Leave Policy by `leavePolicyStepCompleted`; Application Rules (565e61c4) by
    * `leaveApplicationStepCompleted`; Entitlement Table once a table is in force, or where none is needed (the event cycle,
    * days from credits).
    */
-  completedSteps: { basic: true; policy: boolean; application: boolean; tables: boolean; payroll: true };
+  completedSteps: { basic: true; policy: boolean; application: boolean; tables: boolean };
 };
 
 /**
@@ -2199,6 +2199,9 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         entitlementRoundingBands: leaveType.entitlementRoundingBands,
         minDaysPerApplication: leaveType.minDaysPerApplication,
         maxConsecutiveDays: leaveType.maxConsecutiveDays,
+        paid: leaveType.paid,
+        allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        unpaidPayItemId: leaveType.unpaidPayItemId,
         tableInForce: sql<boolean>`exists (select 1 from entitlement_template et where et.leave_type_id = ${leaveType.id}
           and et.valid_from <= ${today}::date and (et.valid_to is null or et.valid_to > ${today}::date))`,
       })
@@ -2232,6 +2235,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       durations: null,
       followsReplacementCredit: follows,
       entitlementType: row.entitlementType,
+      unpaidPayItemMissing: leaveTypeMayBeUnpaid(row) && row.unpaidPayItemId == null,
     };
     return {
       id: row.id,
@@ -2252,7 +2256,6 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         policy: leavePolicyStepCompleted(ruleFacts),
         application: leaveApplicationStepCompleted(ruleFacts),
         tables: row.tableInForce || eventCycle || follows || noBalance,
-        payroll: true,
       },
     };
   });

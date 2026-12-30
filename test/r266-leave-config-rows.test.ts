@@ -269,8 +269,6 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // 565e61c4 — Application Rules, a view of the Leave Type page (no route of its own).
       '/admin/leave-config/types?view=application',
       '/admin/leave-config/entitlement-tables',
-      // a32e894e Stage 1 — Payroll Impact, a view of the Leave Type page (no route of its own).
-      '/admin/leave-config/types?view=payroll',
       // 50d9b809 — its row is directly after Entitlements, so its screen follows Entitlements' two tabs.
       '/admin/leave-config/shared-groups',
       // r279 — its row follows, so its screen follows on the flattened map.
@@ -402,11 +400,11 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     expect(stripComments(read('app/admin/leave-config/types/leave-type-steps.tsx'))).toContain("LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items");
     expect(header.match(/<nav /g) ?? [], 'the way back is its one navigation').toHaveLength(1);
     const types = stripComments(read(OF_ONE_LEAVE_TYPE[0]));
-    expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the four tabs the page draws').toHaveLength(1);
+    expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the tabs the page draws').toHaveLength(1);
     // 565e61c4 — each view's tab, written once.
     expect(types).toContain('const at = { type, current: STEP_OF_VIEW[view] };');
     expect(types.match(/LeaveTypeStepBar\(at\)/g) ?? []).toHaveLength(1);
-    expect(types).toMatch(/STEP_OF_VIEW[^=]*= \{\s*type: 'leaveTypes',\s*policy: 'leavePolicy',\s*application: 'leaveApplicationRules',\s*payroll: 'leavePayrollImpact',?\s*\}/);
+    expect(types).toMatch(/STEP_OF_VIEW[^=]*= \{\s*type: 'leaveTypes',\s*policy: 'leavePolicy',\s*application: 'leaveApplicationRules',?\s*\}/);
     expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy is that page, on its own tab').toContain('return LeaveTypesPage({');
     for (const rel of [...OF_ONE_LEAVE_TYPE, LEAVE_TYPE_LIST]) {
       expect(stripComments(read(rel)), `${rel} draws no row of its own`).not.toMatch(/<LeaveConfigMap|<nav /);
@@ -440,8 +438,8 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     // and Employee Assignment.
     expect(withTabs).toEqual([
       // a32e894e Stage 1 — five, with Payroll Impact. ef42c78b — four, without Employee Assignment. 565e61c4 — five, with
-      // Application Rules.
-      ['entitlements', 5],
+      // Application Rules. d5444f97 — four: Payroll Impact's pay items are on Leave Policy.
+      ['entitlements', 4],
       // 864b2f2d — `['adjustments', 2]` stood here: Leave Balance Import is a button on Leave Adjustments, not a tab.
       // 75bdb706 — `['leaveCredit', 2]` stood here: Rules left the row for Leave > Settings, so Leave > HR >
       // Replacement Credit draws no tab strip.
@@ -475,7 +473,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // ef42c78b — EIGHTEEN: `employeeAssignment` left the map, folded into `entitlementTables`.
       // 565e61c4 — NINETEEN, with Leave Configuration's `leaveApplicationRules` tab.
       // a708233b — SEVENTEEN: `companyRules` and `specialSetting` left the map with their pages.
-      expect(ids).toHaveLength(17);
+      // d5444f97 — SIXTEEN: `leavePayrollImpact` left the map.
+      expect(ids).toHaveLength(16);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -487,7 +486,7 @@ describe('§C · every page\'s heading is its submenu row, and its description i
     }
     // The tabs of a row share one heading and one description.
     const ent = await Promise.all(
-      (['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const).map(leaveConfigPageHeader),
+      (['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables'] as const).map(leaveConfigPageHeader),
     );
     expect(new Set(ent.map((h) => `${h.title}|${h.description}`)).size).toBe(1);
     // 9fc1a7ab — the row is renamed Leave Configuration.
@@ -709,7 +708,7 @@ describe('§D · the moves, and what deliberately did not move', () => {
     };
     for (const g of LEAVE_CONFIG_MAP) {
       const row = ROWS.find((r) => r.labelKey === g.navKey)!;
-      // a32e894e Stage 1 — a view of another tab's page (`?view=payroll`) adds no path to own.
+      // a32e894e Stage 1 — a view of another tab's page (`?view=application`) adds no path to own.
       const tabs = g.items.slice(1).map((i) => i.href).filter((h) => !h.includes('?'));
       expect(row.ownedSubpaths ?? []).toEqual([...tabs, ...(SUB_SCREENS[g.navKey] ?? [])]);
     }
@@ -779,7 +778,8 @@ describe('§E · the strings, six locales', () => {
     // 'Leave types' and 'Entitlement tables'.
     // a32e894e Stage 1 — UPDATED, NOT LOOSENED: tab 1 is "Basic Information" (it was 'Leave Type'), and a fifth tab.
     expect(en.admin.leaveConfigMap.item.leaveTypes).toBe('Basic Information');
-    expect(en.admin.leaveConfigMap.item.leavePayrollImpact).toBe('Payroll Impact');
+    // d5444f97 — that fifth tab is gone, its name with it.
+    expect(en.admin.leaveConfigMap.item).not.toHaveProperty('leavePayrollImpact');
     expect(en.admin.leaveConfigMap.item.leavePolicy).toBe('Leave Policy');
     // 565e61c4 — a tab of its own.
     expect(en.admin.leaveConfigMap.item.leaveApplicationRules).toBe('Application Rules');

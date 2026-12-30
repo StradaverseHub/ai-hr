@@ -25,13 +25,13 @@ import { leaveConfigScreenHref, type MappedLeaveConfigScreenId } from '@/compone
 // below follows `view`.
 import { LEAVE_POLICY_VIEW } from './leave-configuration-view';
 import {
-  LEAVE_PAYROLL_VIEW_PARAM,
+  LEAVE_VIEW_PARAM,
   entitlementSelectionHref,
   leaveConfigTabHref,
+  leavePayrollMovedHref,
   leaveReviewMovedHref,
   leaveTypeDuplicateHref,
   leaveTypeIdFrom,
-  leaveTypeScreenHref,
   leaveTypeSetupMovedHref,
   leaveTypeViewFrom,
   leaveWorkspaceMovedHref,
@@ -87,7 +87,7 @@ import {
  * that listed every leave type beside the tabs, and loaded all their panels, is gone.
  *
  * ⚠️ A SAVE MADE HERE LANDS HERE. The actions return to this leave type by its id in the address
- * (`leaveTypeScreenHref`; `okEntitlements` / `failEntitlements` in app/admin/_redirects.ts), so the screen that was being
+ * (lib/leave-configuration-tabs.ts `leaveTypeScreenHref`; `okEntitlements` / `failEntitlements` in app/admin/_redirects.ts), so the screen that was being
  * configured is drawn again, with its message.
  *
  * ⚠️ TWO PAGE-LEVEL SURFACES IA §3.1's TABLE NEVER LISTED, AND THIS SCREEN NEARLY LOST (r258 fix pass).
@@ -116,7 +116,6 @@ const STEP_OF_VIEW: Record<LeaveWorkspaceView, MappedLeaveConfigScreenId> = {
   type: 'leaveTypes',
   policy: 'leavePolicy',
   application: 'leaveApplicationRules',
-  payroll: 'leavePayrollImpact',
 };
 
 export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
@@ -140,17 +139,17 @@ export default async function LeaveConfigTypesPage({
     /** 9fc1a7ab — open this section of this leave type: older saved addresses. */
     openStep?: string;
     openType?: string;
-    /** a32e894e Stage 1 — `?view=payroll` draws Payroll Impact from the same page; 565e61c4 — `?view=application` draws
-     *  Application Rules. */
+    /** 565e61c4 — `?view=application` draws Application Rules from the same page. d5444f97 — `?view=payroll` is a saved address
+     *  of the removed Payroll Impact step. */
     view?: string;
     [LEAVE_POLICY_VIEW]?: true;
   }>;
 }) {
   const s = await requireAdmin();
   const sp = await searchParams;
-  // a32e894e Stage 1 / 565e61c4 — Payroll Impact and Application Rules are views of this page, picked by `?view=` (no new
-  // route: the same requireAdmin above, the same leaveConfig permission). It only chooses what is drawn; it grants nothing.
-  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW] ? 'policy' : leaveTypeViewFrom(sp[LEAVE_PAYROLL_VIEW_PARAM]);
+  // 565e61c4 — Application Rules is a view of this page, picked by `?view=` (no new route: the same requireAdmin above, the
+  // same leaveConfig permission). It only chooses what is drawn; it grants nothing.
+  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW] ? 'policy' : leaveTypeViewFrom(sp[LEAVE_VIEW_PARAM]);
   /*
    * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened a table, and a benefit scheme, where
    * the tables were drawn on the leave type (its "What they are entitled to" step, then Leave Policy). 4a310717: the tables
@@ -177,8 +176,11 @@ export default async function LeaveConfigTypesPage({
   const moved = leaveWorkspaceMovedHref(view, placeType, sp.openStep);
   if (moved) redirect(moved);
   // 565e61c4 — Review & Activate is gone: its saved addresses open Basic Information.
-  const reviewMoved = leaveReviewMovedHref({ view: sp[LEAVE_PAYROLL_VIEW_PARAM], leaveType: placeType, error: sp.error });
+  const reviewMoved = leaveReviewMovedHref({ view: sp[LEAVE_VIEW_PARAM], leaveType: placeType, error: sp.error });
   if (reviewMoved) redirect(reviewMoved);
+  // d5444f97 — so is Payroll Impact: its saved addresses open Unpaid Leave on Leave Policy.
+  const payrollMoved = leavePayrollMovedHref({ view: sp[LEAVE_VIEW_PARAM], leaveType: placeType, error: sp.error });
+  if (payrollMoved) redirect(payrollMoved);
   // ef42c78b — the three-step set-up of a new leave type (16282297 phase B) is retired: a new leave type opens on these
   // same screens. An address of the old set-up opens the screen that holds its step now.
   const setupMoved = view === 'type' ? leaveTypeSetupMovedHref(sp) : null;
@@ -192,8 +194,6 @@ export default async function LeaveConfigTypesPage({
   if (duplicate) return <LeaveTypeListScreen s={s} error={sp.error} duplicateNow={duplicate} />;
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
-  // ea12f4c1 — a No Balance leave type has no Leave Policy: the address opens Basic Information.
-  if (view === 'policy' && type.noBalance) redirect(leaveTypeScreenHref(type.id, 'type', { error: sp.error }));
 
   const { error } = sp;
   const t = await getTranslations('admin.leave');
@@ -217,8 +217,8 @@ export default async function LeaveConfigTypesPage({
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
-  // d5444f97 — the Payroll Impact tab's pay items: what this leave type names and what may be chosen. Payroll view only.
-  const payItems = view === 'payroll' ? await leaveTypePayItems(s, lt.id) : undefined;
+  // d5444f97 — the pay items on Leave Policy: what this leave type names and what may be chosen. That tab only.
+  const payItems = view === 'policy' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**

@@ -14534,12 +14534,8 @@
       "employeeRemarkRequiredLabel": "Catatan pekerja diperlukan",
       "hrRemarkRequiredLabel": "Catatan HR diperlukan (dikuatkuasakan dalam keluaran kemudian)",
       "saveDocumentRule": "Simpan tetapan dokumen",
-      "payrollImpactSectionTitle": "Kesan gaji",
       "affectsPayrollDeductionLabel": "Menjejaskan potongan gaji",
       "affectsPayrollDeductionHelp": "Ditetapkan secara automatik: cuti tanpa gaji mengurangkan gaji, jenis cuti bergaji tidak. Ini mencerminkan sama ada jenis cuti itu bergaji dan tidak boleh disunting di sini.",
-      "unpaidLeaveTitle": "Cuti tanpa gaji",
-      "unpaidLeaveLabel": "Cuti tanpa gaji: modul gaji menolak hari yang diambil daripada gaji",
-      "unpaidLeaveHelp": "Ditanda: modul gaji mengira hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Ini ialah tetapan Bergaji jenis cuti ini, yang dahulunya dalam Maklumat Asas; ia terpakai kepada cuti mulai sekarang.",
       "payrollImpactHelp": "Modul cuti hanya menanda kesan semasa kelulusan; modul gaji mengira potongan sebenar.",
       "backdatingSectionTitle": "Cuti diundurkan tarikh",
       "backdatingLimitDaysLabel": "Had pengunduran tarikh (hari)",
@@ -14747,12 +14743,8 @@
       "negativeBalanceNo": "Tidak — halang permohonan yang melebihi baki tersedia",
       "negativeBalanceHelp": "Benarkan pekerja memohon melebihi baki tersedia mereka.",
       "negativeBalanceMore": "Tidak ditandakan: permohonan yang melebihi baki tersedia ditolak semasa dihantar atau disunting. Cuti yang masih menunggu kelulusan turut dikira. Ditandakan: baki boleh jatuh di bawah sifar, sehingga had maksimum.",
-      "allowUplSectionTitle": "Peraturan UPL",
-      "allowUplLabel": "Benarkan Cuti Tanpa Gaji (UPL)",
       "allowUplYes": "Ya — benarkan permohonan dan anggap hari yang tidak dilindungi sebagai cuti tanpa gaji",
       "allowUplNo": "Tidak — sahkan baki tersedia seperti biasa",
-      "allowUplHelp": "Tetapkan apa yang berlaku kepada hari yang tidak dilindungi oleh baki.",
-      "allowUplMore": "Tidak: baki dan tetapan Baki Negatif menentukan. Ya: permohonan diteruskan sebagai satu permohonan. Hari yang dilindungi baki dipotong daripada jenis cuti ini, atau daripada sumber potongannya. Hanya lebihan menjadi cuti tanpa gaji dan dihantar ke penggajian.",
       "eligibilityChipAddPlaceholder": "Tambah…",
       "eligibilityInactiveChoice": "{label} (tidak aktif)",
       "categoryGeneral": "Umum",
@@ -17821,16 +17813,14 @@
         "leaveBfImport": "Import Bawa Ke Hadapan",
         "leaveDataImport": "Import Sejarah Cuti",
         "leavePolicy": "Polisi Cuti",
-        "leaveApplicationRules": "Peraturan Permohonan",
-        "leavePayrollImpact": "Kesan Gaji"
+        "leaveApplicationRules": "Peraturan Permohonan"
       },
       "stepsLabel": "Langkah bagi jenis cuti ini",
       "stepDescription": {
         "leaveTypes": "Tentukan jenis cuti dan tetapan asas.",
         "leavePolicy": "Konfigurasikan kelayakan dan peraturan polisi.",
         "leaveApplicationRules": "Tentukan keperluan dan sekatan permohonan cuti.",
-        "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti.",
-        "leavePayrollImpact": "Konfigurasikan kesan jenis cuti ini pada gaji."
+        "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti."
       },
       "stepLinksLabel": "Langkah sebelumnya dan seterusnya",
       "previousStep": "Langkah Sebelumnya",
@@ -17850,14 +17840,12 @@
         "identity": "Jenis cuti",
         "entitlement": "Apa kelayakan mereka",
         "application": "Cara ia dipohon",
-        "approvers": "Kelulusan",
-        "payroll": "Kesan Gaji"
+        "approvers": "Kelulusan"
       },
       "tabHint": {
         "identity": "Nama jenis cuti ini dan cara ia berfungsi.",
         "entitlement": "Berapa hari, dan siapa menerima jadual yang mana.",
-        "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Simpan menyimpan setiap kad yang diubah pada tab ini.",
-        "payroll": "Apa yang modul gaji lakukan dengan jenis cuti ini. Simpan menyimpan setiap kad yang diubah dalam tab ini."
+        "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Simpan menyimpan setiap kad yang diubah pada tab ini."
       },
       "entitlementType": {
         "title": "Jenis Kelayakan",
@@ -18026,7 +18014,11 @@
         }
       },
       "payrollItems": {
-        "unpaidLabel": "Item gaji",
+        "unpaidTypeLabel": "Jenis cuti ini tanpa gaji",
+        "unpaidTypeMore": "Jenis cuti ini tanpa gaji. Ditanda: modul gaji mengira setiap hari yang diambil sebagai tanpa gaji dan menolaknya daripada gaji sebelum KWSP, PERKESO, SIP dan PCB dikira. Tidak ditanda: gaji diteruskan seperti biasa. Perubahan terpakai kepada cuti mulai sekarang.",
+        "unpaidAllowLabel": "Benarkan Cuti Tanpa Gaji apabila baki tidak mencukupi",
+        "unpaidAllowMore": "Benarkan Cuti Tanpa Gaji. Ditanda: permohonan yang melebihi baki diteruskan sebagai satu permohonan. Hari yang dilindungi baki dipotong daripada jenis cuti ini, atau daripada sumber potongannya. Hanya lebihan menjadi cuti tanpa gaji dan dihantar ke penggajian. Tidak ditanda: baki dan tetapan Baki Negatif menentukan.",
+        "payItemLabel": "Item gaji",
         "unpaidHint": "Dipaparkan pada slip gaji di bawah nama ini. Jumlahnya tidak berubah.",
         "resignTitle": "Apabila pekerja meletak jawatan",
         "resignHelp": "Gaji memaparkan item gaji ini di sebelah setiap pekerja yang berhenti. Jumlahnya tidak ditambah secara automatik.",
@@ -18048,11 +18040,7 @@
         "inactive": "{item} tidak aktif dalam Gaji. Pilih item gaji lain untuk {use}.",
         "notUsable": "Item gaji itu tidak boleh digunakan untuk {use}. Pilih satu daripada senarai.",
         "annualOnly": "Item gaji ini ditetapkan pada Cuti Tahunan sahaja.",
-        "negativeTitle": "Baki negatif",
         "negativeNotAllowed": "Jenis cuti ini tidak membenarkan baki negatif.",
-        "negativeNoBalance": "Jenis cuti ini tidak mempunyai baki yang boleh jatuh di bawah sifar.",
-        "notNeeded": "Tidak diperlukan",
-        "openLeavePolicy": "Buka Polisi Cuti",
         "noEarnings": "Belum ada item gaji pendapatan. Tambah satu dalam Gaji terlebih dahulu.",
         "noDeductions": "Belum ada item gaji potongan. Tambah satu dalam Gaji terlebih dahulu."
       }

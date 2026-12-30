@@ -84,7 +84,7 @@ export async function LeaveTypeListScreen({
             form={
               /* The create form of 8cc268c4, unchanged: `createLeaveTypeAction` goes on to the new type's set-up steps. */
               <form action={createLeaveTypeAction} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-                {/* a32e894e Stage 1 — Paid is not asked here (it is "Unpaid leave" on Payroll Impact); a new type starts
+                {/* a32e894e Stage 1 — Paid is not asked here (it is "This leave type is unpaid" on Leave Policy); a new type starts
                     paid. No category, description or leave unit either: the database and the action fill them. */}
                 <input type="hidden" name="paid" value="on" />
                 {/* A refused save comes back with ?error= while the dialog is still open, so the message is shown here as

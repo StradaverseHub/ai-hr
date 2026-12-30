@@ -74,10 +74,10 @@ import { observeStatements } from './helpers/statement-observer';
 const BUDGETS = {
   '2 cards': { transactions: 1, statements: 13 },
   '5 cards': { transactions: 1, statements: 28 },
-  /** d5444f97 — Payroll Impact on Annual Leave: "Unpaid leave" with its pay item, and the two for a resignation. */
+  /** d5444f97 — Leave Policy of Annual Leave: Unpaid Leave with its pay item, and the two for a resignation. */
   'pay items': { transactions: 1, statements: 22 },
-  /** d5444f97 revision 2 — the pay item for a negative balance, one card: no more than two ordinary cards. */
-  'negative balance': { transactions: 1, statements: 13 },
+  /** d5444f97 — Negative Balance, its maximum and its pay item: one card that writes both. */
+  'negative balance': { transactions: 1, statements: 18 },
 } as const;
 
 let b: Base;
@@ -89,9 +89,10 @@ const rulesCard = (entries: [string, string][]): LeaveTypeTabCard => ({ kind: 'r
 /** What tab 4's cards post (app/admin/leave-config/types/leave-type-tabs.tsx), with the name they were drawn with. */
 const backdating = (id: string, name: string, days: string): LeaveTypeTabCard =>
   typeCard([['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', days]]);
-/** 54667f1a: this card stands where Duplicate Leave Application stood; a page that still sends that one is refused. */
-const allowUpl = (id: string, name: string, value: 'yes' | 'no'): LeaveTypeTabCard =>
-  typeCard([['id', id], ['name', name], ['allowUpl', '1'], ['allowUnpaidLeaveValue', value]]);
+/** 54667f1a, d5444f97: this card stands where Duplicate Leave Application, then Allow Unpaid Leave, stood; a page that still sends
+ *  one of those is refused (test/leave-pay-items-d5444f97.test.ts). */
+const perDate = (id: string, name: string, on: boolean): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['partialApproval', '1'], ...(on ? ([['perDateApproval', 'on']] as [string, string][]) : [])]);
 const minAdvance = (id: string, name: string, days: string): LeaveTypeTabCard =>
   typeCard([['id', id], ['name', name], ['minAdvance', '1'], ['minAdvanceDays', days], ['minAdvanceDayType', 'calendar_days']]);
 const applyNotice = (id: string, name: string, text: string): LeaveTypeTabCard =>
@@ -167,20 +168,20 @@ describe('3ac01b97 · saving every changed card on a tab together', () => {
 
     const result = await saveLeaveTypeTabAction({
       leaveTypeId: id,
-      cards: [backdating(id, name, '7'), allowUpl(id, name, 'yes')],
+      cards: [backdating(id, name, '7'), perDate(id, name, true)],
     });
     expect(result).toEqual({ ok: true, saved: 2 });
 
     const r = await row(id);
     expect(r.backdatingLimitDays).toBe(7);
-    expect(r.allowUnpaidLeave).toBe(true);
+    expect(r.perDateApproval).toBe(true);
     expect(await eventsOn(id, 'leave-type.updated'), 'one audit event per card, as each card saved alone').toBe(events + 2);
-    // The two cards' own columns changed; everything else — the minimum notice, durations, per-date approval and
+    // The two cards' own columns changed; everything else — the minimum notice, durations, unpaid leave and
     // every other card's settings, the name included — is exactly what it was. `rule_version` is the row's version,
     // which the leave_type_rule_version trigger (migrations 0925/9500) moves on every update: one per card, exactly
     // as two separate card saves move it.
     const after = await columnsOf(id);
-    const touched = ['backdating_limit_days', 'custom_messages', 'allow_unpaid_leave', 'rule_version'];
+    const touched = ['backdating_limit_days', 'custom_messages', 'per_date_approval', 'rule_version'];
     expect(without(after, touched)).toEqual(without(before, touched));
     expect(Number(JSON.parse(after.rule_version)) - Number(JSON.parse(before.rule_version))).toBe(2);
     expect(Object.keys(before).length, 'non-vacuous: the row has its columns').toBeGreaterThan(20);
@@ -194,7 +195,7 @@ describe('3ac01b97 · saving every changed card on a tab together', () => {
 
     const result = await saveLeaveTypeTabAction({
       leaveTypeId: id,
-      cards: [allowUpl(id, name, 'yes'), backdating(id, name, '-1')],
+      cards: [perDate(id, name, true), backdating(id, name, '-1')],
     });
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
@@ -256,7 +257,7 @@ describe('a32e894e · Basic Information: three sections, one save, no section wi
     const r = await row(id);
     expect(r.name).toBe('Community Leave (fictional)');
     expect(r.perDateApproval).toBe(true);
-    expect(r.paid, 'Paid is the Payroll Impact card’s alone').toBe(false);
+    expect(r.paid, 'Paid is the Unpaid Leave card’s alone').toBe(false);
     expect(r.description).toBe('Kept (fictional).');
     expect(r.backdatingLimitDays, 'a Leave Policy setting is untouched').toBe(5);
 
@@ -364,11 +365,11 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
       expect(measured.statements, `${label} statements`).toBeLessThanOrEqual(BUDGETS[label].statements);
       return measured;
     };
-    const two = await measure('2 cards', [backdating(id, name, '2'), allowUpl(id, name, 'yes')]);
+    const two = await measure('2 cards', [backdating(id, name, '2'), perDate(id, name, true)]);
     const five = await measure('5 cards', [
       backdating(id, name, '3'),
       minAdvance(id, name, '1'),
-      allowUpl(id, name, 'no'),
+      perDate(id, name, false),
       dayTypeInclusion(id, name),
       applyNotice(id, name, 'Fictional notice.'),
     ]);
@@ -382,9 +383,12 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
     const [earning, deduction] = [await payItem('FENC', 'allowance'), await payItem('FDED', 'deduction')];
     const annual = b.annualLeaveTypeId;
     await measure('pay items', [
-      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['unpaidPayItemId', deduction]] },
+      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes'], ['unpaidPayItemId', deduction]] },
       { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction]] },
-    ], annual, 'payroll');
-    await measure('negative balance', [{ kind: 'negativePayItem', entries: [['negativePayItemId', deduction]] }], annual, 'payroll');
+    ], annual, 'policy');
+    await measure('negative balance', [{
+      kind: 'negativeBalance',
+      entries: [['id', annual], ['name', 'Annual Leave'], ['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '4'], ['negativePayItemId', deduction]],
+    }], annual, 'policy');
   });
 });
