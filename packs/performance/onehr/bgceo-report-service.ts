@@ -10,7 +10,7 @@ import { assessmentRelease, company, domainEvent, leaderSeat, onehrCalibration, 
 import { withPerformanceTenant } from '@/core/module-gate';
 import { bgrDay, bgrReport, bgrStep, type BgrMove, type BgrOwed, type BgrPerson, type BgrTier } from './bgceo-report-model';
 import { businessGroupOf } from './business-group';
-import { policySchema, type WindowCell } from './model';
+import { policySchema, type WindowCell, kpiSchema } from './model';
 import { panelMembers } from './panel-membership';
 import { ratingRecordsTx } from './rating-record-service';
 import { reportReaderTx } from './report-access-service';
@@ -94,7 +94,7 @@ export async function readBgceoReport(ctx: SessionContext, cycleId: string, want
     const when = (type: string, id: string) => happened.get(`onehr.${type}|${id}`) ?? null;
     const panel = (await tx.select().from(panelMembers(tx, { cycleId }))).filter((a) => inGroup.has(a.reviewId) && !a.archivedAt);
 
-    const own = members.map((r) => ({ ...r, lines: r.kpis.filter((k) => !k.hrOwned) }));
+    const own = members.map((r) => { const kpis = kpiSchema.array().parse(r.kpis); return { ...r, kpis, lines: kpis.filter((k) => !k.hrOwned) }; });
     const withLines = own.filter((r) => r.lines.length);
     const reviewed = withLines.filter((r) => r.reviewer || r.lines.some((k) => k.approvalChain?.length || k.moderatorEmploymentId));
     const locks = (tier: string): BgrOwed[] => sessions.filter((s) => s.tier === tier).map((s) => ({ done: !!s.performanceLockedAt, at: s.performanceLockedAt }));

@@ -22,6 +22,7 @@ export type BgrPerson = {
 export type BgrMove = { reviewId: string; axis: 'pm' | 'pot'; tier: BgrTier; sessionId: string; before: string; after: string; reason: boolean };
 export const BGR_STEPS = ['kpiSelf', 'f360', 'competencySelf', 'kpiReview', 'competencyReview', 'hodLocks', 'buLocks'] as const;
 export type BgrStepKey = (typeof BGR_STEPS)[number];
+export type BgrDrastic = { reviewId: string; name: string; unit: string; unitId: string; kind: 'pm' | 'pot' | 'status'; from: string; to: string; up: boolean; reason: boolean };
 /** One thing owed at a step: whether it is done, and when where a time is kept. */
 export type BgrOwed = { done: boolean; at: Date | null };
 
@@ -70,7 +71,7 @@ export function bgrReport({ people, moves: every, top, pat }: BgrInput) {
   const status = BGR_STATUS.map((_, i) => people.filter((p) => rank(p.final) === i).length);
   const selfSuperLow = people.filter((p) => rank(p.self) === 3 && (rank(p.final) === 0 || rank(p.final) === 1)).length;
 
-  const drastic = people.flatMap((p) => {
+  const drastic = people.flatMap((p): BgrDrastic[] => {
     const gap = (scale: readonly string[], from: string | null, to: string | null) => (from && to ? at(scale, to) - at(scale, from) : 0);
     const perf = gap(BGR_PM, p.self.pm, p.final.pm), potential = gap(BGR_POT, p.self.pot, p.final.pot);
     const a = rank(p.self), b = rank(p.final), cat = a < 0 || b < 0 ? 0 : b - a;
@@ -105,7 +106,7 @@ export function bgrReport({ people, moves: every, top, pat }: BgrInput) {
     const shift = down > 1.5 * up ? 'down' as const : up > 1.5 * down ? 'up' as const : 'both' as const;
     const value = pat.get(unitId) ?? null, curve = curveOf(unitId), met = curve === 'positive' ? 'beat' : 'met';
     const reasons = why ? 'some' : 'none';
-    const line = value === null ? { key: 'noPat', values: { reasons } }
+    const line: { key: string; values: Record<string, string | number> } = value === null ? { key: 'noPat', values: { reasons } }
       : curve === 'negative' && shift === 'down' ? { key: 'missedDown', values: { down: perfDown } }
       : curve === 'negative' ? { key: 'missedUp', values: { compare: perfUp > perfDown ? 'more' : 'same', up: perfUp, down: perfDown } }
       : shift === 'down' ? { key: 'curveHeld', values: { met, reasons, why, moves: calls.length } }
