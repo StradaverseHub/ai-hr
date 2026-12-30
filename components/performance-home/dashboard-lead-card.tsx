@@ -1,7 +1,8 @@
 /** The leader's card: each sign-off step with its count and button, then the team by part with who waits for them. */
 import { Card } from '@/components/ui/card';
+import type { PartDays } from '@/packs/performance/onehr/calibration-list-model';
 import type { LeadRow, TeamPart, TeamPerson } from '@/packs/performance/onehr/dashboard-leader-model';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
 const TITLE = 'text-[0.98rem] font-semibold text-foreground';
@@ -12,6 +13,13 @@ const SHOWN = 3;
 export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; parts: TeamPart[]; teamHref: string }) {
   const t = await getTranslations('performanceDashboard.lead');
   const stages = await getTranslations('onehr.workspace.stages');
+  const next = await getTranslations('performanceDashboard.next');
+  const format = await getFormatter();
+  // A part's own date: when it opens, when it closed, or when it closes.
+  const dated = (days: PartDays | undefined, shut: boolean) => {
+    const [word, on] = shut && days?.upcoming ? ['opens', days.opensOn] as const : shut ? ['closed', days?.closesOn] as const : ['closes', days?.closesOn] as const;
+    return on ? next(`dates.${word}`, { date: format.dateTime(new Date(`${on}T00:00:00Z`), { day: 'numeric', month: 'short', timeZone: 'UTC' }) }) : null;
+  };
   const stage = (s: string) => (stages.has(s) ? stages(s) : s);
   const person = (p: TeamPerson) => (
     <li key={p.id} className="flex items-center justify-between gap-3.5">
@@ -29,9 +37,11 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{stage(row.stage)}</span>
                 <span className={SIDE}>
-                  {row.state !== 'turn' ? t(`state.${row.state}`)
+                  {row.state === 'shut' ? dated(row.days, true) ?? t('state.shut')
+                    : row.state !== 'turn' ? t(`state.${row.state}`)
                     : row.stage === 'talent_box' ? t('toLock', { count: row.count })
                     : row.view === 'dept' ? t('toDo', { count: row.count }) : t('toCalibrate', { count: row.count })}
+                  {row.state === 'turn' && dated(row.days, false) && ` · ${dated(row.days, false)}`}
                 </span>
               </span>
               {row.state === 'turn' && (
@@ -50,6 +60,12 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
             <span className="text-sm font-medium">{stage(part.stage)}</span>
             <span className={SIDE}>{t('progress', { done: part.done, total: part.total })}</span>
           </div>
+          {dated(part.days, part.shut) && (
+            <p data-part-date className={SIDE}>
+              {dated(part.days, part.shut)}
+              {part.shut && !part.days?.upcoming && part.wait.length > 0 && ` · ${t('notDone', { count: part.wait.length })}`}
+            </p>
+          )}
           {part.turn.length > 0 && <ul className="space-y-1">{part.turn.slice(0, SHOWN).map(person)}</ul>}
           {part.turn.length > SHOWN && (
             <details className="fold">
@@ -57,7 +73,7 @@ export async function LeadCard({ rows, parts, teamHref }: { rows: LeadRow[]; par
               <ul className="space-y-1">{part.turn.slice(SHOWN).map(person)}</ul>
             </details>
           )}
-          {part.wait.length > 0 && (
+          {part.wait.length > 0 && !(part.shut && !part.days?.upcoming) && (
             <details className="fold">
               <summary className={SIDE}>{t('waiting', { count: part.wait.length })}</summary>
               <ul className={SIDE}>{part.wait.map((p) => <li key={p.id}><Link href={p.href}>{p.name}</Link></li>)}</ul>

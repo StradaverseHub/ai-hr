@@ -59119,6 +59119,7 @@
       "more": "{count} more",
       "waiting": "{count, plural, one {# person waiting} other {# people waiting}}",
       "openTeam": "Open team review",
+      "notDone": "{count} not done",
       "toDo": "{count} to do",
       "toCalibrate": "{count} to calibrate",
       "toLock": "{count, plural, one {# Talent Box to lock} other {# Talent Boxes to lock}}",
