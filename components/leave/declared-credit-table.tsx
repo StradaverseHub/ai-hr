@@ -466,7 +466,7 @@ function DateBlock({
       <tr className="mt-3 block @4xl:mt-0 @4xl:table-row">
         <td colSpan={6} className="block h-auto! @4xl:table-cell @4xl:px-3 @4xl:pb-3">
           {/* Its room is there from the start, for a blue and a yellow note, so an answer that arrives moves nothing. */}
-          <div id={notes} aria-live="polite" className="min-h-36 space-y-1 @md:min-h-28 @2xl:min-h-21 @4xl:min-h-16" data-testid="leave-credit-row-notes" data-attendance={row.attendance ?? 'none'}>
+          <div id={notes} aria-live="polite" className="min-h-36 space-y-1 @md:min-h-28 @2xl:min-h-21 @4xl:min-h-18" data-testid="leave-credit-row-notes" data-attendance={row.attendance ?? 'none'}>
             <DateNotes row={row} named={named} onRetry={onRetryAttendance} viewRecords={viewRecords} />
           </div>
         </td>
