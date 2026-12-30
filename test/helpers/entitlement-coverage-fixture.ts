@@ -144,8 +144,8 @@ export async function leaveTypeWith(
       });
       const members = (r.named ?? []).map((employmentId) => ({ tenantId: b.tenantId, ruleId: id, employmentId }));
       for (let i = 0; i < members.length; i += 1000) await owner.db.insert(schema.entitlementEligibilityMember).values(members.slice(i, i + 1000));
-      const out = (r.takenOut ?? []).flatMap((x) => x.employmentIds.map((employmentId) => ({ tenantId: b.tenantId, ruleId: id, employmentId, validFrom: x.from ?? r.validFrom ?? '2026-01-01' })));
-      for (let i = 0; i < out.length; i += 1000) await owner.db.insert(schema.entitlementEligibilityExclusion).values(out.slice(i, i + 1000));
+      const gone = (r.takenOut ?? []).flatMap((x) => x.employmentIds.map((employmentId) => ({ tenantId: b.tenantId, ruleId: id, employmentId, validFrom: x.from ?? r.validFrom ?? '2026-01-01' })));
+      for (let i = 0; i < gone.length; i += 1000) await owner.db.insert(schema.entitlementEligibilityExclusion).values(gone.slice(i, i + 1000));
     }
   }
   const fallback = tables.find((t) => t.isDefault);
