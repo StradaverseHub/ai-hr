@@ -10095,6 +10095,13 @@
       "when": 1795495018701,
       "tag": "18701_onehr_written_event_read",
       "breakpoints": true
+    },
+    {
+      "idx": 21302,
+      "version": "7",
+      "when": 1795495018702,
+      "tag": "18702_onehr_notice_bar_event_read",
+      "breakpoints": true
     }
   ]
 }
