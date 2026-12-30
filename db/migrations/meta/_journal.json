@@ -9444,6 +9444,20 @@
       "when": 1795495012760,
       "tag": "12760_onehr_yearend_pbt_achievement",
       "breakpoints": true
+    },
+    {
+      "idx": 16170,
+      "version": "7",
+      "when": 1795495012770,
+      "tag": "12770_onehr_yearend_cycle_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 16173,
+      "version": "7",
+      "when": 1795495012773,
+      "tag": "12773_onehr_yearend_group_lock_people",
+      "breakpoints": true
     }
   ]
 }

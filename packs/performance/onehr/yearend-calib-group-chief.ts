@@ -173,7 +173,7 @@ export async function moveGroupChiefBand(tx: Tx, deps: GroupChiefDeps, axis: Cal
   if (row.lockedOn !== null) return no(personLocked(row.name));
   if (axis === 'pm' && row.reason === NOT_FINAL) return no(NOT_FINAL);
   if (row.setByGroupPeople && band !== row.shown && (!remark || remark === row.remark)) return no(SET_BY_GROUP_PEOPLE);
-  if (deps.access.isSuper && band !== row.shown && !remark) return no(GC_SUPER_REMARK);
+  if (deps.access.isSuper && !remark) return no(GC_SUPER_REMARK);
   await moveBand(tx, scopeOf(deps, axis), subjectId, band as Band, row.cameIn, remark);
   return { ok: true, message: movedWords(row.name, band), table: await loadGroupChiefTable(tx, deps, axis) };
 }
@@ -204,9 +204,8 @@ export async function lockGroupChiefPeople(tx: Tx, deps: GroupChiefDeps, axis: C
   if (off) return no(off);
   const ticked = [...new Set(subjectIds)];
   if (!ticked.length) return no(GC_TICK);
-  const potOn = deps.access.module('calibration');
   if (await groupLocked(tx, deps, 'pm')) return no(GC_GROUP_LOCKED);
-  const blocked = await deps.releasedRefusal() ?? await deps.windowClosed('pm') ?? (potOn ? await deps.windowClosed('pot') : null);
+  const blocked = await deps.releasedRefusal() ?? await deps.windowClosed('pm');
   if (blocked) return no(blocked);
   const names = new Map(deps.people.map((p) => [p.id, p.name]));
   const inGroup = ticked.filter((i) => names.has(i));
@@ -219,10 +218,10 @@ export async function lockGroupChiefPeople(tx: Tx, deps: GroupChiefDeps, axis: C
     const person = live.get(String(id));
     if (id === deps.access.viewerId) { skipped.push("your own band is the super admin's"); continue; }
     if (!person || person.pm.lmOverall === null) { skipped.push(`${names.get(id)}'s rating isn't final yet`); continue; }
-    payload.push({ id, pm: person.pm.lmOverall, pot: potOn ? bandWithoutGroup(person, 'pot') : null });
+    payload.push({ id, pm: person.pm.lmOverall, pot: bandWithoutGroup(person, 'pot') });
   }
   if (payload.length) {
-    await tx.execute(sql`SELECT app.onehr_ye_calib_group_lock_people(${deps.cycle.id}, ${String(deps.groupId)}, ${JSON.stringify(payload)}::jsonb, ${deps.name})`);
+    await tx.execute(sql`SELECT app.onehr_ye_calib_group_lock_people(${deps.cycle.id}, ${String(deps.groupId)}, ${JSON.stringify(payload)}::jsonb)`);
   }
   const n = payload.length;
   const done = n ? `${n} locked: their calls go to the super admin for the final band.` : 'Nobody was locked.';
