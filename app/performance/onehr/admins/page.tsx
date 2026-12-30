@@ -6,8 +6,10 @@ import { requireModule } from '@/lib/authz';
 import { Button, Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { listAdminHolders } from '@/packs/performance/onehr/admin-holder-service';
-import { takeAdminRoleAction } from './actions';
+import { listNotifyAccounts, NOTIFY_MAX } from '@/packs/performance/onehr/admin-notify-service';
+import { removeNotifyEmailAction, takeAdminRoleAction } from './actions';
 import { GiveForm } from './give-form';
+import { NotifyForm } from './notify-form';
 
 const PATH = '/performance/onehr/admins';
 
@@ -20,7 +22,8 @@ export default async function AdminsPage({ searchParams }: {
   const sp = await searchParams;
   const q = sp.q ?? '';
   const data = await listAdminHolders(session, q);
-  if (!data) notFound();
+  const accounts = await listNotifyAccounts(session);
+  if (!data || !accounts) notFound();
   const { admins, people, more, roles, groups } = data;
   const open = admins.find((a) => a.userId === sp.person) ?? null;
 
@@ -68,6 +71,36 @@ export default async function AdminsPage({ searchParams }: {
           : !people.length ? <p className="text-sm text-muted-foreground">No one without a role matches.</p>
           : <GiveForm key={q} change={false} people={people} roles={roles} groups={groups} />}
         {!open && more && <p className="text-sm text-muted-foreground">More people match. Search for fewer.</p>}
+      </Card>
+      <Card className="space-y-3 p-4">
+        <h2 className="text-lg font-semibold">Notification emails</h2>
+        <p className="text-sm text-muted-foreground">Their pending tasks go to every address here; with none, they get no email. Up to {NOTIFY_MAX}.</p>
+        {accounts.some((a) => a.emails.length) && (
+          <table className="w-full text-left text-sm">
+            <thead><tr><th className="py-1 pr-4">Admin</th><th className="py-1">Addresses</th></tr></thead>
+            <tbody>
+              {accounts.filter((a) => a.emails.length).map((a) => (
+                <tr key={a.userId} className="border-t border-border">
+                  <td className="py-2 pr-4 align-top">{a.name}<span className="block text-xs text-muted-foreground">{a.code}</span></td>
+                  <td className="py-2">
+                    {a.emails.map((email) => (
+                      <form key={email} action={removeNotifyEmailAction} className="flex items-center justify-end gap-3 py-1">
+                        <input type="hidden" name="userId" value={a.userId} />
+                        <input type="hidden" name="email" value={email} />
+                        <input type="hidden" name="stamp" value={a.stamp} />
+                        <span className="mr-auto break-all">{email}</span>
+                        <ConfirmSubmit disableWhilePending title="Remove this notification email?"
+                          description={`Stop sending ${a.name}'s pending tasks to ${email}? It goes in the trail.`}
+                          confirmLabel="Remove">Remove</ConfirmSubmit>
+                      </form>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <NotifyForm key={accounts.map((a) => a.stamp).join('|')} accounts={accounts} />
       </Card>
     </div>
   );
