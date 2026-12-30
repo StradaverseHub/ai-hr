@@ -78,6 +78,20 @@ const shown = (p: Row, bands: Bands | null): TalentPoolPerson => ({
   potential: potentialBands.find((b) => b === bands?.pot.get(p.id)) ?? null,
 });
 
+/** The dashboard row (OneHR `row_line`): how many are in the pool, `count` null while no result is out. Null means no row: no
+ * talent pool, or the Executive Chairman, whose own dashboard has none. */
+export async function loadTalentPoolRow(ctx: SessionContext): Promise<{ count: number | null } | null> {
+  if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const [open] = await tx.execute<{ ok: boolean }>(sql`select app.onehr_talent_pool_box_open() as ok`);
+    if (!open?.ok) return null;
+    const year = await poolYear(tx, ctx.tenantId);
+    if (!year) return { count: null };
+    const [row] = await tx.execute<{ n: number }>(sql`select jsonb_array_length(app.onehr_talent_pool(${year.cycleId}::int)->'people') as n`);
+    return { count: row?.n ?? null };
+  });
+}
+
 /** The list, or null for a login with no talent pool (the page answers "not found"). */
 export async function loadTalentPool(ctx: SessionContext): Promise<TalentPoolList | null> {
   if (!ctx.userId || !isModuleEnabled(ctx, 'performance')) return null;

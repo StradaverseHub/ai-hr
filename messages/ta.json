@@ -33416,6 +33416,8 @@
       "department": "Department",
       "grade": "Grade",
       "noPlan": "No plan",
+      "rowNoResults": "No results",
+      "rowCount": "{count, plural, =0 {No Stars yet} one {# person} other {# people}}",
       "noPlanHint": "Nothing in next year's development plan yet",
       "anyUnit": "All units",
       "anyDepartment": "All departments",
