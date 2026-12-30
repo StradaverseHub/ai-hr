@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
 import {
-  onehrGradehHeld as H, onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
+  onehrGradehAckInPerson as AK, onehrGradehHeld as H, onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehLpAnswer as LP, onehrGradehPerson as P,
   onehrGradehRating as RT, onehrGradehRecord as R, onehrGradehSetting as S,
 } from '../../../db/onehr-gradeh-schema';
 import { onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
-import { gradehSetting } from './gradeh-model';
+import { gradehDeemedDeadline, gradehSetting, type GradehDeemedSettings } from './gradeh-model';
 import {
   ADDED_UP, answersIn, draftBlockers, draftScores, draftStatus, lineIn, ratingsIn, remark, type Draft,
 } from './gradeh-appraisal-model';
@@ -42,6 +42,12 @@ async function open(tx: Tx, ctx: SessionContext) {
     potCuts: gradehSetting('gradeh_pot_cuts', stored, cycle.cycleId),
     points: gradehSetting('gradeh_points', stored, cycle.cycleId),
     scales: await gradehScales(tx),
+    deemed: {
+      gradeh_deemed_on: gradehSetting('gradeh_deemed_on', stored, cycle.cycleId),
+      gradeh_deemed_mode: gradehSetting('gradeh_deemed_mode', stored, cycle.cycleId),
+      gradeh_deemed_at: gradehSetting('gradeh_deemed_at', stored, cycle.cycleId),
+      gradeh_deemed_days: gradehSetting('gradeh_deemed_days', stored, cycle.cycleId),
+    },
   };
   return { a, me, cycle, settings };
 }
@@ -53,6 +59,18 @@ function mine(tx: Tx, cycleId: string, me: string, employmentId?: string) {
     sql`app.onehr_gradeh_appraises(${P.employmentId}, ${P.appraiserEmploymentId})`,
     sql`${P.employmentId} <> ${me}::uuid`,
     sql`NOT EXISTS (SELECT 1 FROM ${H} WHERE ${H.cycleId} = ${P.cycleId} AND ${H.employmentId} = ${P.employmentId})`));
+}
+
+async function ackOf(tx: Tx, cycleId: string, employmentId: string) {
+  const [row] = await tx.select({ talkedOn: AK.talkedOn, recordedAt: AK.recordedAt }).from(AK)
+    .where(and(eq(AK.cycleId, cycleId), eq(AK.employmentId, employmentId)));
+  return row ?? null;
+}
+
+// Past the deadline the appraisal counts as acknowledged. Stamps are UTC.
+function isDeemed(d: Draft, s: GradehDeemedSettings): boolean {
+  const deadline = gradehDeemedDeadline(d.record.lmSubmittedAt?.replace('T', ' '), s);
+  return deadline !== null && new Date().toISOString().slice(0, 19).replace('T', ' ') >= deadline;
 }
 
 async function drafts(tx: Tx, cycleId: string, rows: ReadonlyArray<{ employmentId: string; route: 'A' | 'B' }>): Promise<Map<string, Draft>> {
@@ -120,6 +138,7 @@ export async function gradehDraft(ctx: SessionContext, employmentId: string, loc
     return {
       cycleId: cycle.cycleId, person, draft: d, ready: ready(d), status: draftStatus(d, ready(d)),
       scores: draftScores(d, settings), blockers: draftBlockers(d, settings),
+      ack: await ackOf(tx, cycle.cycleId, id), deemed: isDeemed(d, settings.deemed),
       text: await gradehFormText(tx, locale),
     };
   });
@@ -244,5 +263,39 @@ export async function submitGradehAppraisal(ctx: SessionContext, input: z.input<
       actor: actorOf(ctx), payload: { cycleId: cycle.cycleId, version: p.version + 1 },
     });
     return { submitted: true };
+  });
+}
+
+const ACK_DATE = 'Enter the date of your talk, not in the future.';
+const ACK_DONE = 'This has already been acknowledged.';
+
+export const gradehAckSchema = z.object({
+  employmentId: z.string().uuid(), cycleId: z.string().uuid(), talkedOn: z.string().date(ACK_DATE),
+});
+
+// For someone who cannot sign in: their line manager records the talk. Only the person who appraises them may.
+export async function ackGradehInPerson(ctx: SessionContext, input: z.input<typeof gradehAckSchema>) {
+  const p = gradehAckSchema.parse(input);
+  const userId = ctx.userId;
+  if (!userId) throw new Error('Sign in to record it.');
+  return withPerformanceTenant(ctx, async (tx) => {
+    const { me, cycle, settings } = await open(tx, ctx);
+    if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
+    const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
+    if (!d) throw new Error(NOT_FOUND);
+    if (!d.record.lmSubmittedAt) throw new Error('Submit the appraisal first.');
+    if (await ackOf(tx, cycle.cycleId, p.employmentId)) throw new Error(ACK_DONE);
+    if (isDeemed(d, settings.deemed)) throw new Error('The deadline passed, so this is deemed acknowledged.');
+    const myt = (back: number) => new Date(Date.now() + 8 * 3600_000 - back * 86400_000).toISOString().slice(0, 10);
+    if (p.talkedOn > myt(0) || p.talkedOn < myt(366)) throw new Error(ACK_DATE);
+    const done = await tx.insert(AK)
+      .values({ tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId: p.employmentId, talkedOn: p.talkedOn, recordedBy: userId })
+      .onConflictDoNothing().returning({ on: AK.talkedOn });
+    if (!done.length) throw new Error(ACK_DONE);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.employmentId, eventType: 'onehr.gradeh_acknowledged_in_person',
+      actor: actorOf(ctx), payload: { cycleId: cycle.cycleId, talkedOn: p.talkedOn },
+    });
+    return { talkedOn: p.talkedOn };
   });
 }

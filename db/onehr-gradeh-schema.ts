@@ -1,6 +1,6 @@
 /** Grade H: Drizzle declarations for the onehr_gradeh_* tables (migrations 15600-15699). Kept out of db/schema.ts, as
  * db/onehr-core-schema.ts is. The migrations own the keys, checks, defaults, row security and grants. */
-import { boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { date, boolean, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const onehrGradehPerson = pgTable('onehr_gradeh_person', {
   tenantId: uuid('tenant_id').notNull(),
@@ -90,6 +90,13 @@ export const onehrGradehHeld = pgTable('onehr_gradeh_held', {
   ...person(),
   heldAt: at('held_at').notNull().defaultNow(),
   heldBy: uuid('held_by').notNull(),
+});
+
+export const onehrGradehAckInPerson = pgTable('onehr_gradeh_ack_in_person', {
+  ...person(),
+  talkedOn: date('talked_on').notNull(),
+  recordedBy: uuid('recorded_by').notNull(),
+  recordedAt: at('recorded_at').notNull().defaultNow(),
 });
 
 export const onehrFormText = pgTable('onehr_form_text', {
