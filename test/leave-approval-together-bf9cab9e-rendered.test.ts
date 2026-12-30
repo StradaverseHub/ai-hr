@@ -215,7 +215,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
   await preview.start();
   for (const [locale, size] of LOOKS) {
     const page = await as(hr, size, locale);
-    await open(page, '/leave/application-status', '[data-testid="application-status-filter"]');
+    await open(page, '/leave/application-status', '[data-testid="application-status-totals"]');
     const both = new Intl.ListFormat(locale, { type: 'conjunction' }).format(['Marcus Manager', 'Grace Contoh']);
     checks[`application status ${locale} ${size}`] = await mainText(page);
     save();
