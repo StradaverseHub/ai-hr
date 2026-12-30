@@ -21,7 +21,7 @@ export async function openAgainAction(form: FormData) {
   const days = text(form, 'days'), managerUntil = text(form, 'managerUntil');
   back(form, await openAgain(session, {
     cycleId: text(form, 'cycleId'), personId: text(form, 'personId'), parts: form.getAll('part').map(String) as LatePart[],
-    days: days ? Number(days) : null, managerUntil: managerUntil ? myt(managerUntil) : undefined, reason: text(form, 'reason'),
+    days: days ? Number(days) : null, managerUntil: managerUntil ? myt(managerUntil) : undefined, reason: text(form, 'reason'), requestId: text(form, 'requestId') || null,
   }));
 }
 

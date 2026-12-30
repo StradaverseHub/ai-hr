@@ -19,7 +19,7 @@ export default async function LatePassesPage({ params, searchParams }: { params:
   if (isOnehrOnlyPerformanceAdmin(s) && !await isOnehrAdminCycle(s, cycleId)) notFound();
   const v = await getOnehrCycle(s, cycleId);
   if (!v) notFound();
-  const [screen, t] = await Promise.all([lateScreen(s, cycleId), getTranslations('onehr.latePass')]);
+  const [screen, t] = await Promise.all([lateScreen(s, cycleId, q.person), getTranslations('onehr.latePass')]);
   if (!screen) notFound();
   const person = screen.people.find((p) => p.id === q.person);
   const team = person ? await teamPlan(s, cycleId, person.id) : null;
@@ -47,7 +47,7 @@ export default async function LatePassesPage({ params, searchParams }: { params:
           </div>
         )}
         {team && q.team && <LatePassTeam key={team.manager.id} cycleId={cycleId} plan={team} parts={TEAM_PARTS.map((key) => ({ key, name: PART_NAME[key] }))} />}
-        {person && !!(screen.lateParts.length || screen.reopenParts.length) && <LatePassBoxes key={person.id} cycleId={cycleId} person={person} lateParts={screen.lateParts} reopenParts={screen.reopenParts} />}
+        {person && !!(screen.lateParts.length || screen.reopenParts.length) && <LatePassBoxes key={person.id} cycleId={cycleId} person={person} lateParts={screen.lateParts} reopenParts={screen.reopenParts} forms={screen.forms} />}
         {!!screen.lateParts.length && (
           <Card className="overflow-x-auto p-5">
             <h2 className="mb-3 font-semibold">{t('openList')}</h2>

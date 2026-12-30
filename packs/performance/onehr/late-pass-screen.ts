@@ -3,12 +3,14 @@ import { sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { loadAccess } from './access-store';
-import { PART_NAME, REOPEN_TICK, type LatePart, type ReopenPart } from './late-pass-service';
+import { PART_NAME, REOPEN_TICK, sentForms, type LatePart, type ReopenPart } from './late-pass-service';
 
 export interface LateScreen {
   people: { id: string; name: string; employeeNo: string }[];
   lateParts: { key: LatePart; name: string }[];
   reopenParts: { key: ReopenPart; name: string }[];
+  /** The picked person's submitted 360 forms, by who each is about. */
+  forms: { requestId: string; name: string }[];
   open: { id: string; name: string; part: string; until: Date; reason: string }[];
 }
 
@@ -21,7 +23,7 @@ export function canOpenLatePasses(ctx: SessionContext): Promise<boolean> {
 }
 
 /** null when the caller's role has none of these ticks. */
-export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date()): Promise<LateScreen | null> {
+export function lateScreen(ctx: SessionContext, cycleId: string, personId?: string, now = new Date()): Promise<LateScreen | null> {
   return withPerformanceTenant(ctx, async (tx) => {
     const access = await loadAccess(tx, ctx);
     const reopenKeys = (Object.keys(REOPEN_TICK) as ReopenPart[]).filter((k) => access.admin(REOPEN_TICK[k]));
@@ -40,8 +42,10 @@ export function lateScreen(ctx: SessionContext, cycleId: string, now = new Date(
       order by until_at`) : [];
     // For 360 the person picked is the one who gave the feedback, so the box says so.
     const label = (key: LatePart) => key === 'f360' ? '360 feedback they gave' : PART_NAME[key];
+    const forms = reopenKeys.includes('f360') && people.some((p) => p.id === personId) ? await sentForms(tx, access, cycleId, personId!) : [];
     return {
       people,
+      forms: forms.map((f) => ({ requestId: f.requestId, name: access.link.person(f.subjectId)?.name ?? '' })).sort((a, b) => a.name.localeCompare(b.name)),
       lateParts: late ? (Object.keys(PART_NAME) as LatePart[]).map((key) => ({ key, name: label(key) })) : [],
       reopenParts: reopenKeys.map((key) => ({ key, name: label(key) })),
       open: [...passes].filter((x) => access.isSuper || access.adminFor(x.person, 'cycle.late_pass')).map((x) => ({

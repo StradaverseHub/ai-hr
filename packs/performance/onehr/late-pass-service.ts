@@ -248,7 +248,17 @@ export interface OpenAgainInput {
   /** 1 to 14: how long a closed step stays open. */
   days?: number | null;
   managerUntil?: Date | null;
+  /** The one submitted 360 form of theirs to reopen. */
+  requestId?: string | null;
   reason: string;
+}
+
+/** The submitted 360 forms of one rater that the caller may reopen. */
+export async function sentForms(tx: Tx, access: Awaited<ReturnType<typeof loadAccess>>, cycleId: string, raterId: string) {
+  const rows = await tx.execute<{ request_id: string; subject: string; submitted: boolean }>(sql`
+    select request_id, subject_employment_id as subject, submitted from app.onehr_rater_forms(${cycleId}::uuid, ${raterId}::uuid)`);
+  return [...rows].filter((f) => f.submitted && !openingDenied(access, 'f360.reopen', f.subject))
+    .map((f) => ({ requestId: f.request_id, subjectId: f.subject }));
 }
 
 /** The one box: a submitted part is reopened, any other gets more time. All or nothing. */
@@ -269,19 +279,14 @@ export function openAgain(ctx: SessionContext, input: OpenAgainInput, now = new 
         && await submitted(tx, ctx, input.cycleId, part, input.personId, holder);
       if (done) back.push(part as ReopenPart); else more.push(part);
     }
-    // For 360 the person picked is the rater. Every submitted form of theirs within reach reopens, through the one writer,
-    // and no rated person is listed or named back.
+    // For 360 the person picked is the rater. One submitted form reopens at a time, the one named; with none named, it is more time.
     if (parts.includes('f360')) {
-      const forms = [...await tx.execute<{ request_id: string; subject: string; submitted: boolean }>(sql`
-        select request_id, subject_employment_id as subject, submitted from app.onehr_rater_forms(${input.cycleId}::uuid, ${input.personId}::uuid)`)]
-        .filter((f) => !openingDenied(access, 'f360.reopen', f.subject));
-      const sent = forms.filter((f) => f.submitted);
-      for (const f of sent) ids.push(...await reopen(tx, access, ctx, { ...input, part: 'f360', personId: f.subject, requestId: f.request_id, days }, now));
-      const mayPass = !openingDenied(access, 'cycle.late_pass', input.personId);
-      if (!sent.length) more.push('f360');
-      // Forms still unsent need the late pass too once 360 has closed.
-      else if (mayPass && sent.length < forms.length
-        && (await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be opened.', now)).closed('f360')) more.push('f360');
+      if (!input.requestId) more.push('f360');
+      else {
+        const form = (await sentForms(tx, access, input.cycleId, input.personId)).find((f) => f.requestId === input.requestId)
+          ?? refuse('That form is not on record.');
+        ids.push(...await reopen(tx, access, ctx, { ...input, part: 'f360', personId: form.subjectId, days }, now));
+      }
     }
     for (const part of back) ids.push(...await reopen(tx, access, ctx, { ...input, part, days }, now));
     if (more.length) ids.push(...await give(tx, access, ctx, { ...input, parts: more, until: daysUntil(days, now) }, now));
