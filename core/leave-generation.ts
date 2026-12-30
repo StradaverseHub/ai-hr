@@ -95,7 +95,7 @@
  * what the plan's build notes ask for in as many words.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, between, desc, eq, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -104,7 +104,6 @@ import {
   employment,
   leaveGenerationRun,
   leaveGenerationRunItem,
-  leaveLedger,
   leaveType,
   person
 } from '../db/schema';
@@ -112,7 +111,6 @@ import { buildTemplateEntitlementResolver, countTemplatesForLeaveType } from './
 import {
   accrueEarnedLeave,
   asOfForLeaveYear,
-  entitlementGrantedRowCond,
   informationLeaveReviewEmploymentIdsTx,
   LeaveInformationCorrectionReviewError,
   isEarnedAccrualType,
@@ -161,9 +159,9 @@ import {
 } from '../lib/leave-generation-status';
 import type { GenerationWhy } from '../lib/leave-generation-people';
 import { generationFailureReasonOf, generationRunReference, logGenerationFailure } from './leave-generation-failure';
-import { explainStoredLines, whyInLog } from './leave-generation-log';
+import { explainStoredLines, pairsHoldingDays, whyInLog } from './leave-generation-log';
 import { leftOut, peopleColumns, shownCounts, storedPeople, type PeopleRow } from './leave-generation-people';
-import { inOwnCompanies } from './leave-generation-scope';
+import { inOwnCompanies, ownEmploymentsOf } from './leave-generation-scope';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
@@ -448,10 +446,7 @@ async function selectedEmployments(ctx: SessionContext, p: Pick<LeaveGenerationP
     const early = await at(p.asOf);
     const selected = p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])];
     // fed8129b — an administrator of some companies generates for those companies only, whoever else row security shows them.
-    const own = inOwnCompanies(ctx, employment.companyId);
-    if (!own || selected.length === 0) return selected;
-    const theirs = new Set((await tx.select({ id: employment.id }).from(employment).where(and(anyUuid(employment.id, selected), own))).map((e) => e.id));
-    return selected.filter((id) => theirs.has(id));
+    return ownEmploymentsOf(tx, ctx, selected);
   });
 }
 
@@ -1140,20 +1135,7 @@ async function rowsOnlyMarked(
 ): Promise<ReadonlySet<LeaveYearGrantRow>> {
   const open = unconfigured.size === 0 ? [] : rows.filter((r) => r.outcome === 'already_open' && unconfigured.has(r.leaveTypeId) && earnedAccrualOf(r) === null);
   if (open.length === 0) return new Set();
-  const held = await tx
-    .select({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId })
-    .from(leaveLedger)
-    .where(
-      and(
-        anyUuid(leaveLedger.employmentId, [...new Set(open.map((r) => r.employmentId))]),
-        anyUuid(leaveLedger.leaveTypeId, [...new Set(open.map((r) => r.leaveTypeId))]),
-        entitlementGrantedRowCond(),
-        between(leaveLedger.effectiveOn, `${year}-01-01`, `${year}-12-31`),
-      ),
-    )
-    .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId)
-    .having(sql`sum(${leaveLedger.days}) <> 0`);
-  const holds = new Set(held.map((h) => `${h.employmentId}|${h.leaveTypeId}`));
+  const holds = await pairsHoldingDays(tx, year, open);
   return new Set(open.filter((r) => !holds.has(`${r.employmentId}|${r.leaveTypeId}`)));
 }
 
@@ -1345,6 +1327,8 @@ export type LeaveGenerationRunRecord = {
   /** An archived type keeps its name. Null when none was chosen, which covers every leave type. */
   leaveTypes: string[] | null;
   targetMode: 'criteria' | 'individual';
+  /** By criteria, with no filter chosen: it was made for all employees. */
+  everyone: boolean;
   /** Everyone the run was asked for. Null where the counts below are not shown for the reader's companies. */
   employeesSelected: number | null;
   employeesProcessed: number | null;
@@ -1383,13 +1367,13 @@ function readRunsAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Pro
 }
 
 type RunRow = {
-  id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string;
+  id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string; everyone: boolean;
   selected: number; passed: number; failed: number; granted: number; forfeits: number;
   execution_type: string; employee_group: string | null; status: string; failure_reason: string | null; errored: number;
 } & PeopleRow;
 const instant = (column: SQL) => sql`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 /** `page` picks rows of leave_generation_run; who ran each, and the names of its leave types, are read for those rows alone. */
-const runRows = (ctx: SessionContext, page: SQL, order: SQL, more: SQL = sql``) => sql`select r.id, r.leave_year, r.until_month, r.target_mode, r.granted, r.forfeits,
+const runRows = (ctx: SessionContext, page: SQL, order: SQL, more: SQL = sql``) => sql`select r.id, r.leave_year, r.until_month, r.target_mode, r.target_mode = 'criteria' and r.criteria = '{}'::jsonb as everyone, r.granted, r.forfeits,
     ${instant(sql`r.created_at`)} as made_at,
     r.employees_selected as selected, r.employees_passed as passed, r.employees_failed as failed, r.employees_errored as errored,
     r.execution_type, r.employee_group, r.status, r.failure_reason,
@@ -1418,6 +1402,7 @@ const runRecordOf = (ctx: SessionContext) => (r: RunRow): LeaveGenerationRunReco
     untilMonth: r.until_month,
     leaveTypes: r.every_type ? null : r.types,
     targetMode: r.target_mode === 'individual' ? 'individual' : 'criteria',
+    everyone: r.everyone,
     employeesSelected: known && known.selected,
     employeesProcessed: shown && employeesProcessed(shown.counts),
     employeesPassed: shown && shown.counts.successful,
@@ -1771,7 +1756,7 @@ const NOT_RECORDED_IN_LOG = 'Not recorded';
 async function manualLogLines(
   tx: Tx,
   ctx: SessionContext,
-  run: Pick<LeaveGenerationRunRecord, 'id' | 'leaveYear' | 'untilMonth' | 'createdAt' | 'people'> & { startedAt: string | null; finishedAt: string | null },
+  run: Pick<LeaveGenerationRunRecord, 'id' | 'leaveYear' | 'untilMonth' | 'createdAt' | 'people'>,
 ): Promise<LogLine[]> {
   const stored = await tx
     .select({
@@ -1876,16 +1861,15 @@ export async function leaveGenerationRunCsv(
   p: { runId: string },
 ): Promise<{ filename: string; content: string }> {
   return withTenant(ctx, async (tx) => {
-    const [run] = !UUID_RE.test(p.runId) ? [] : await tx.execute<RunRow & { started: string | null; finished: string | null }>(runRows(
+    const [run] = !UUID_RE.test(p.runId) ? [] : await tx.execute<RunRow>(runRows(
       ctx,
       sql`select * from leave_generation_run g where g.id = ${p.runId}::uuid and g.tenant_id = ${ctx.tenantId}::uuid`,
       sql`r.id`,
-      sql`, ${instant(sql`r.started_at`)} as started, ${instant(sql`r.finished_at`)} as finished`,
     ));
     if (!run) throw new Error('That generation run could not be found.');
     const record = runRecordOf(ctx)(run);
     const automatic = record.executionType === 'scheduler';
-    const items = automatic ? await automaticLogLines(tx, ctx, { id: run.id, tenantId: ctx.tenantId }) : await manualLogLines(tx, ctx, { ...record, startedAt: run.started, finishedAt: run.finished });
+    const items = automatic ? await automaticLogLines(tx, ctx, { id: run.id, tenantId: ctx.tenantId }) : await manualLogLines(tx, ctx, record);
     const header = [
       'Employee',
       'Employment ID',

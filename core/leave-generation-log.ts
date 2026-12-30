@@ -36,10 +36,29 @@ export const runLettersSql = (run: { id: string; tenantId: string }): SQL => sql
       on logged.place = letter.place
   where g.tenant_id = ${run.tenantId}::uuid and g.id = ${run.id}::uuid and length(g.summary #>> '{people,statuses}') = logged.people`;
 
-/** What the ledger and the audit log say about these employees, for the sentences of their reasons. `before` answers as of a past run. */
+/** Those of these pairs of an employee and a leave type that hold days of the year's entitlement, as `employment|leave type`. */
+export async function pairsHoldingDays(tx: Tx, year: number, pairs: readonly { employmentId: string; leaveTypeId: string }[]): Promise<ReadonlySet<string>> {
+  const held = await tx
+    .select({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId })
+    .from(leaveLedger)
+    .where(
+      and(
+        anyUuid(leaveLedger.employmentId, [...new Set(pairs.map((r) => r.employmentId))]),
+        anyUuid(leaveLedger.leaveTypeId, [...new Set(pairs.map((r) => r.leaveTypeId))]),
+        entitlementGrantedRowCond(),
+        between(leaveLedger.effectiveOn, `${year}-01-01`, `${year}-12-31`),
+      ),
+    )
+    .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId)
+    .having(sql`sum(${leaveLedger.days}) <> 0`);
+  return new Set(held.map((h) => `${h.employmentId}|${h.leaveTypeId}`));
+}
+
+/** What the ledger and the audit log say about these employees, for the sentences of their reasons. `before`: the moment a past run
+ *  was recorded, which is after its last grant, and by the same clock as the rows. */
 export async function whyFacts(
   tx: Tx,
-  p: { year: number; held: readonly { employmentId: string; leaveTypeId: string }[]; leftOut: readonly string[]; before?: { startedAt: string; finishedAt: string } },
+  p: { year: number; held: readonly { employmentId: string; leaveTypeId: string }[]; leftOut: readonly string[]; before?: string },
 ): Promise<GenerationWhyFacts> {
   const held = p.held.length === 0 ? [] : await tx
     .select({
@@ -57,11 +76,11 @@ export async function whyFacts(
         entitlementGrantedRowCond(),
         between(leaveLedger.effectiveOn, `${p.year}-01-01`, `${p.year}-12-31`),
         sql`${leaveLedger.days} <> 0`,
-        p.before ? sql`${leaveLedger.createdAt} <= ${p.before.startedAt}::timestamptz` : undefined,
+        p.before ? sql`${leaveLedger.createdAt} <= ${p.before}::timestamptz` : undefined,
       ),
     )
     .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId);
-  const corrected = await informationLeaveCorrectionsTx(tx, `${p.year}-01-01`, p.leftOut, p.before?.finishedAt);
+  const corrected = await informationLeaveCorrectionsTx(tx, `${p.year}-01-01`, p.leftOut, p.before);
   return {
     held: new Map(held.map((h) => [`${h.employmentId}|${h.leaveTypeId}`, { days: Number(h.days), on: todayInKualaLumpur(new Date(h.last)), parts: h.parts > 1 }])),
     corrected: new Map(corrected.map((c) => [c.employmentId, { on: c.on, fields: c.fields }])),
@@ -85,7 +104,7 @@ export type StoredRunLine = {
 /** The stored lines of a manual run, each with its reason in the same place, and the status the run stored for an employee. */
 export async function explainStoredLines(
   tx: Tx,
-  run: { id: string; tenantId: string; leaveYear: number; untilMonth: number | null; createdAt: string; startedAt: string | null; finishedAt: string | null },
+  run: { id: string; tenantId: string; leaveYear: number; untilMonth: number | null; createdAt: string },
   lines: readonly StoredRunLine[],
 ): Promise<{ why: GenerationWhy[]; statusOf: (employmentId: string) => GenerationPersonStatus | null }> {
   const letters = new Map([...(await tx.execute<{ employment_id: string; status: string }>(runLettersSql(run)))].map((l) => [l.employment_id, l.status]));
@@ -94,7 +113,7 @@ export async function explainStoredLines(
     year: run.leaveYear,
     held: lines.filter((_, at) => codes[at] === 'up_to_date'),
     leftOut: [...new Set(lines.filter((i) => i.outcome === 'information_correction_review').map((i) => i.employmentId))],
-    before: { startedAt: run.startedAt ?? run.createdAt, finishedAt: run.finishedAt ?? run.createdAt },
+    before: run.createdAt,
   });
   // An earned line without days, of somebody who joined after the month the run was made until.
   const monthEnd = run.untilMonth === null ? null : untilMonthAsOf(run.leaveYear, run.untilMonth, todayInKualaLumpur(new Date(run.createdAt)));

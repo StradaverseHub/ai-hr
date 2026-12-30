@@ -7,7 +7,7 @@
  *
  * SAFE IN THE BROWSER, like lib/leave-generation-results.ts, for the same readers.
  */
-import type { LeaveGenerationResult } from '../core/leave-generation';
+import type { LeaveGenerationResult, LeaveGenerationRunResults } from '../core/leave-generation';
 import { formatDmy } from './date-display';
 import { formatDays } from './day-format';
 import { GENERATION_NOT_GRANTED_REASONS, generationFailureReason, generationPersonStatus, type GenerationPersonStatus } from './leave-generation-status';
@@ -20,6 +20,9 @@ import {
   type GenerationSummaryLine,
   type NotIncludedReason,
 } from './leave-generation-results';
+
+/** Employees on a page, in every list of them. */
+export const GENERATION_PEOPLE_PAGE = 25;
 
 /** Why one leave type came to what it did, or, without a leave type, why the employee was left out. */
 export type GenerationWhy = {
@@ -204,3 +207,17 @@ export function storedVerdict(i: StoredLine & { failure: string | null; /** Whet
 }
 
 export const isNotIncluded = (code: string): code is NotIncludedReason => (NOT_INCLUDED_REASONS as readonly string[]).includes(code);
+
+/**
+ * Who a run did not grant, for one that kept only its lines (made before fed8129b): the same rows, from the outcomes as they were
+ * stored. An outcome of the engine says why nothing was due; the rule for the status is the one of today.
+ */
+export function olderRunRows(employees: LeaveGenerationRunResults['employees']): GenerationPersonRow[] {
+  return employees.map((e) => {
+    const why = e.lines.map((l): GenerationWhy => ({
+      leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, code: l.earnedMethodNotAnnualLeave ? 'unconfigured_method' : l.outcome,
+    }));
+    const status = generationPersonStatus(why.map((w) => w.code));
+    return { employmentId: e.employmentId, name: e.name, employeeCode: e.employeeCode, position: null, status, days: null, why: orderWhy(status, why) };
+  });
+}

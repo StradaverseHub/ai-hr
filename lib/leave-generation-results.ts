@@ -2,17 +2,17 @@
  * 9e2b2778 (revision 2) — GENERATE ENTITLEMENT, RESULTS BY EMPLOYEE: the rules every screen reads them by.
  *
  * ── WHY THIS FILE EXISTS ──────────────────────────────────────────────────────────────────────────────
- * Step ③ (before the run) and the run history's "View results" (after it) both say, per employee, whether
- * they are granted and, when not, WHY, per leave type. The reasons are the generation service's own verdicts
+ * Step ③ (before the run) and the run history's "View results" (after it) both say, per employee, what the
+ * run does for them and WHY, per leave type. The reasons are the generation service's own verdicts
  * (`LeaveYearGrantOutcome`, core/leave.ts, plus the display-only details the engine attaches to a line). This
  * module decides nothing about entitlement: it holds
  *   · `generationLinePasses` — THE one predicate for "this line counts as passed". core/leave-generation.ts
- *     counts `employeesPassed` with it, and the screen uses it to pick which lines to explain, so the per-
- *     employee list and the tiles cannot disagree;
+ *     counts `employeesPassed` with it;
  *   · `generationLineVerdict` and `notIncludedVerdict` (fed8129b) — what a line, or being left out, came to, for
  *     `generationPersonStatus` (lib/leave-generation-status.ts): THE one rule for the four statuses that step 3, the result, the
  *     records, View Results and the log count employees by;
- *   · `generationLineReason` — the engine verdict → i18n key + where to fix it. Display only;
+ *   · `generationLineReason` — the engine verdict → i18n key + where to fix it, beside the figures of the calculation. Display only
+ *     (the sentence of an employee's own row is lib/leave-generation-people.ts);
  *   · `notIncludedReason` — why a selected employment was never handed to the engine, from the SAME two
  *     dated selections `planLeaveGeneration` makes (1 January and the year's late edge) and the engine's own
  *     year window.
@@ -20,14 +20,7 @@
  * DEPENDENCY-FREE (types only), so the client form, the server page and a plain unit test all import it.
  * Importing core/leave-generation.ts from a client island would drag the database into the bundle.
  */
-import type {
-  LeaveGenerationEmployee,
-  LeaveGenerationLine,
-  LeaveGenerationLineSummary,
-  LeaveGenerationResult,
-  LeaveGenerationRunResults,
-  LeaveYearGrantFigures,
-} from '../core/leave-generation';
+import type { LeaveGenerationLine, LeaveGenerationLineSummary, LeaveYearGrantFigures } from '../core/leave-generation';
 import { GENERATION_RUN_STATUSES, type GenerationExecutionType, type GenerationRunStatus } from './leave-generation-status';
 
 /**
@@ -177,66 +170,6 @@ export function generationRunsHref(to: GenerationRunsNarrowing, cursor: Record<s
   return text ? `${GENERATE_HREF}?${text}` : GENERATE_HREF;
 }
 
-/** The cards above the per-employee results, in the order they are shown. */
-export const GENERATION_RESULT_FILTERS = ['all', 'granted', 'not_granted', 'not_included'] as const;
-/** What the list shows: one card, or ('to_review', ae9af453) the two that need reading together. */
-export type GenerationResultFilter = (typeof GENERATION_RESULT_FILTERS)[number] | 'to_review';
-
-/** Which statuses a filter shows. 'granted' covers "will be granted" and "already granted" alike. */
-export function generationStatusInFilter(status: LeaveGenerationEmployee['status'], f: GenerationResultFilter): boolean {
-  if (f === 'all') return true;
-  if (f === 'granted') return status === 'granted' || status === 'already_granted';
-  if (f === 'to_review') return status === 'not_granted' || status === 'not_included';
-  return status === f;
-}
-
-/**
- * ae9af453 — THE FIGURES OF ONE REHEARSAL, counted from its employees in one pass, so they always add up: matched = will get
- * new entitlement + already granted + to review, and to review = not granted + not included.
- */
-export type GenerationFigures = { matched: number; granted: number; alreadyGranted: number; notGranted: number; notIncluded: number; toReview: number };
-export function generationFigures(employees: readonly Pick<LeaveGenerationEmployee, 'status'>[]): GenerationFigures {
-  const n = { granted: 0, already_granted: 0, not_granted: 0, not_included: 0 };
-  for (const e of employees) n[e.status] += 1;
-  return {
-    matched: employees.length,
-    granted: n.granted,
-    alreadyGranted: n.already_granted,
-    notGranted: n.not_granted,
-    notIncluded: n.not_included,
-    toReview: n.not_granted + n.not_included,
-  };
-}
-
-/** Not granted and not included first (they are what needs reading), then the rest; by name within each. */
-export function sortGenerationEmployees<T extends { status: LeaveGenerationEmployee['status']; name: string }>(rows: readonly T[]): T[] {
-  const rank = (s: LeaveGenerationEmployee['status']) => (s === 'not_granted' ? 0 : s === 'not_included' ? 1 : 2);
-  return [...rows].sort((a, b) => rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
-}
-
-/** One employee as the results list prints it (components/leave/generate-results-list.tsx). */
-export type GenerationResultRow = {
-  employmentId: string;
-  name: string;
-  employeeCode: string | null;
-  /** Today's position; null in the run history, whose log does not hold it. */
-  position: string | null;
-  status: LeaveGenerationEmployee['status'];
-  /** Days the run grants this employee (status 'granted'); null where there is no figure (the run history). */
-  days: number | null;
-  notIncluded: LeaveGenerationEmployee['notIncluded'];
-  /** One per leave type that did not pass, in leave-type order. */
-  reasons: { leaveTypeId: string; leaveTypeName: string; reason: GenerationReason }[];
-  /**
-   * a4c7243d stage 3 — one per leave type the engine worked figures out for (the preview only; the run history
-   * has none), passed or not, in leave-type order, each with the engine's own figures and, where it did not
-   * pass, the same reason as `reasons`. Absent or empty ⇒ the list shows the reasons alone.
-   */
-  lines?: GenerationFigureLine[];
-  /** 790f6fbc — what the run gives for each leave type it works days out for, in leave-type order (the preview only). */
-  summary?: GenerationSummaryLine[];
-};
-
 /** 790f6fbc — one leave type's row of the table at the top of an employee's details. */
 export type GenerationSummaryLine = { leaveTypeId: string; leaveTypeName: string; summary: LeaveGenerationLineSummary };
 
@@ -248,47 +181,6 @@ export type GenerationFigureLine = {
   figures: LeaveYearGrantFigures;
 };
 
-const byTypeName = (a: { leaveTypeName: string }, b: { leaveTypeName: string }) => a.leaveTypeName.localeCompare(b.leaveTypeName);
-
-/**
- * Step ③: the service's per-employee result, with each employee's non-passing lines explained. One pass over the
- * lines (grouped by employee), so a preview of thousands stays linear.
- */
-export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' | 'lines'>): GenerationResultRow[] {
-  const reasonsBy = new Map<string, GenerationResultRow['reasons']>();
-  const figuresBy = new Map<string, GenerationFigureLine[]>();
-  const summaryBy = new Map<string, GenerationSummaryLine[]>();
-  for (const l of res.lines) {
-    const reason = generationLineReason(l);
-    if (l.figures) {
-      const list = figuresBy.get(l.employmentId) ?? [];
-      list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason, figures: l.figures });
-      figuresBy.set(l.employmentId, list);
-    }
-    if (l.summary) {
-      const list = summaryBy.get(l.employmentId) ?? [];
-      list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, summary: l.summary });
-      summaryBy.set(l.employmentId, list);
-    }
-    if (!reason) continue;
-    const list = reasonsBy.get(l.employmentId) ?? [];
-    list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason });
-    reasonsBy.set(l.employmentId, list);
-  }
-  return res.employees.map((e) => ({
-    employmentId: e.employmentId,
-    name: e.name,
-    employeeCode: e.employeeCode,
-    position: e.position,
-    status: e.status,
-    days: e.status === 'granted' ? e.days : null,
-    notIncluded: e.notIncluded,
-    reasons: (reasonsBy.get(e.employmentId) ?? []).sort(byTypeName),
-    lines: (figuresBy.get(e.employmentId) ?? []).sort(byTypeName),
-    summary: (summaryBy.get(e.employmentId) ?? []).sort(byTypeName),
-  }));
-}
-
 /**
  * a4c7243d stage 3 — a tier as HR reads it: "2 to less than 5 years", "10 years onwards". The bounds are the
  * band's own (from included, to excluded — `bandFor`'s half-open match); this only picks the sentence.
@@ -299,34 +191,4 @@ export function tierLabelParts(tier: { fromYears: number; toYears: number | null
   return tier.toYears == null
     ? { key: 'generateFigureTierOpen', values: { from: tier.fromYears } }
     : { key: 'generateFigureTierRange', values: { from: tier.fromYears, to: tier.toYears } };
-}
-
-/** The run history's "View results": the stored log's not-granted employees, reasons as logged at the time. */
-export function runResultRows(res: Pick<LeaveGenerationRunResults, 'employees'>): GenerationResultRow[] {
-  return res.employees.map((e) => ({
-    employmentId: e.employmentId,
-    name: e.name,
-    employeeCode: e.employeeCode,
-    position: null,
-    status: 'not_granted',
-    days: null,
-    notIncluded: null,
-    reasons: e.lines
-      .map((l) => ({
-        leaveTypeId: l.leaveTypeId,
-        leaveTypeName: l.leaveTypeName,
-        // Stored items carry the outcome only: no accrual reach, no display details. The r299 flag is the
-        // server's (leaveGenerationRunResults decides it), passed through. A stored line that is not
-        // granted/already_open has no reason to be null, but the fallback keeps the type visible if it were.
-        reason: generationLineReason({
-          outcome: l.outcome,
-          earnedAccrual: null,
-          earnedMethodNotAnnualLeave: l.earnedMethodNotAnnualLeave,
-        }) ?? {
-          key: `generateOutcome_${l.outcome}`,
-          fix: null,
-        },
-      }))
-      .sort(byTypeName),
-  }));
 }

@@ -22,10 +22,12 @@ export function useRunWords() {
     title: (run: LeaveGenerationRunRecord) => `${executionType(run)}, ${formatDmyTime(run.createdAt)}`,
     /** The month of a run that has one. */
     month: (run: LeaveGenerationRunRecord) => (run.untilMonth === null ? null : generationMonthName(run.untilMonth, locale)),
+    /** "2026 · September": the leave year, and the month of a run that has one. */
+    period: (run: LeaveGenerationRunRecord) => [run.leaveYear, run.untilMonth === null ? null : generationMonthName(run.untilMonth, locale)].filter((x) => x !== null).join(' · '),
     types: (run: LeaveGenerationRunRecord) => (run.leaveTypes === null ? t('generateReviewAllTypes') : run.leaveTypes.join(', ') || '—'),
     /** Who the run was for: the group of an automatic run, or how the employees of a manual one were chosen. */
     group: (run: LeaveGenerationRunRecord) =>
-      run.employeeGroup ? tRecords(`group_${run.employeeGroup}`) : run.targetMode === 'individual' ? t('adjustmentsByIndividual') : t('adjustmentsByCriteria'),
+      run.employeeGroup ? tRecords(`group_${run.employeeGroup}`) : run.targetMode === 'individual' ? t('adjustmentsByIndividual') : run.everyone ? tRecords('everyone') : t('adjustmentsByCriteria'),
     status: (status: GenerationRunStatus) => tRecords(`status_${status}`),
     /** What a run that reached nobody says. */
     stopped: tRecords('stopped'),

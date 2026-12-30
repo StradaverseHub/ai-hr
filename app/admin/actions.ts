@@ -1545,11 +1545,11 @@ export async function openLeaveYearAction(formData: FormData) {
     };
     job = await createLeaveGenerationJob(s, request);
   } catch (e) {
-    const code = e instanceof Error ? e.message : '';
+    const refused = (code: string) => e instanceof Error && e.message === code;
     fail(
       GENERATE,
-      code === LEAVE_COHORT_ALREADY_RUNNING ? new Error(t('processingJob.alreadyRunning'))
-      : code === LEAVE_GENERATION_OTHER_RUNNING ? new Error(t('processingJob.otherChoicesRunning'))
+      refused(LEAVE_COHORT_ALREADY_RUNNING) ? new Error(t('processingJob.alreadyRunning'))
+      : refused(LEAVE_GENERATION_OTHER_RUNNING) ? new Error(t('processingJob.otherChoicesRunning'))
       : e,
     );
   }

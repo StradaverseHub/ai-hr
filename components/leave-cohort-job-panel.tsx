@@ -15,7 +15,7 @@ const POLL_MS = 2000;
  * A running background leave processing job (Generate Entitlement, Run Earned Accrual), in the pattern of the leave
  * import's progress panel. When it finishes it says what the synchronous run's toast said, and anything left
  * undone, then refreshes the page and hands over to the caller. `finishedAt`: the address that shows what the run did, when the
- * page has one (fed8129b).
+ * page has one and is not on it already (fed8129b).
  */
 export function LeaveCohortJobPanel({job: initial, onDone, finishedAt}: {job: LeaveCohortScreenJob; onDone?: (job: LeaveCohortScreenJob) => void; finishedAt?: string}) {
   const t = useTranslations('admin.leave');

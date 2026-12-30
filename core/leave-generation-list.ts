@@ -17,7 +17,7 @@ import { anyUuid } from '../db/sql-arrays';
 import { employment, leaveGenerationRun, leaveGenerationRunItem, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { orderWhy, rehearsalRows, storedDays, type GenerationPersonRow } from '../lib/leave-generation-people';
+import { GENERATION_PEOPLE_PAGE, orderWhy, rehearsalRows, storedDays, type GenerationPersonRow } from '../lib/leave-generation-people';
 import {
   GENERATION_PERSON_STATUSES,
   statusLetter,
@@ -37,8 +37,6 @@ import {
 import { explainStoredLines, runLettersSql, whyFacts } from './leave-generation-log';
 import { inOwnCompanies } from './leave-generation-scope';
 
-/** Employees on a page, in every one of these lists. */
-export const GENERATION_PEOPLE_PAGE = 25;
 export type LeaveGenerationPeoplePage = {
   rows: GenerationPersonRow[];
   /** The next page starts after this employee. Null on the last page. */
@@ -208,8 +206,6 @@ export async function leaveGenerationRunEmployees(
           leaveYear: leaveGenerationRun.leaveYear,
           untilMonth: leaveGenerationRun.untilMonth,
           createdAt: sql<string>`${leaveGenerationRun.createdAt}::text`,
-          startedAt: sql<string | null>`${leaveGenerationRun.startedAt}::text`,
-          finishedAt: sql<string | null>`${leaveGenerationRun.finishedAt}::text`,
           listed: sql<boolean>`${leaveGenerationRun.summary} #> '{people,statuses}' is not null`,
         })
         .from(leaveGenerationRun)
