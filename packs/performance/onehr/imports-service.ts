@@ -30,6 +30,10 @@ export type StoredResult = ImportResult & { at: string; decided: number };
 async function superOnly(tx: Tx, session: SessionContext): Promise<void> {
   if (!(await loadAccess(tx, session)).isSuper) throw new ImportRefusal(ADMIN_REFUSAL);
 }
+/** For the page's first step: refuses anyone but the super admin before anything is shown. */
+export async function requireImportSuper(session: SessionContext): Promise<void> {
+  await withTenant(session, (tx) => superOnly(tx, session));
+}
 function specOf(kind: string): ImportSpec {
   const spec = importSpec(kind);
   if (!spec) throw new ImportRefusal('There is no such import.');
