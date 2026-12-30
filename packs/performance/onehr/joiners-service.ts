@@ -1,11 +1,3 @@
-/** Whether the joiners page opens for this admin: its links ask the page's own rule. */
-export async function opensJoiners(ctx: SessionContext): Promise<boolean> {
-  return withPerformanceTenant(ctx, async (tx) => {
-    const authority = await loadSeatAuthority(tx, ctx);
-    return authority.isSuper || authority.items.has('people.joiners');
-  });
-}
-
 /** The new joiners list: read only, inside the reader's own admin scope, one query per fact and never one per person. */
 import { eq, sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
@@ -34,6 +26,14 @@ export type Joiners = Readonly<{
   today: string; cycle: { id: string; name: string } | null; tab: JoinerTab; counts: Record<JoinerTab, number>;
   rows: JoinerRow[]; page: number; pages: number;
 }>;
+
+/** Whether the joiners page opens for this admin: its links ask the page's own rule. */
+export async function opensJoiners(ctx: SessionContext): Promise<boolean> {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const authority = await loadSeatAuthority(tx, ctx);
+    return authority.isSuper || authority.items.has('people.joiners');
+  });
+}
 
 export async function readJoiners(
   ctx: SessionContext, query: { tab?: string; q?: string; field?: string; page?: number } = {},
