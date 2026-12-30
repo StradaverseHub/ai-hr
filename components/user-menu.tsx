@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui';
 import { LogoutButton } from '@/components/logout-button';
 import { TourLauncher } from '@/components/tour-launcher';
 import { UiThemeSwitcher } from '@/components/ui-theme-switcher';
+import { TextSizeSwitcher } from '@/components/text-size-switcher';
 import { cn } from '@/lib/utils';
 
 /**
@@ -222,6 +223,7 @@ export function UserMenu({
             {/* r396 — the UI theme (Monolith | Classic). Here, not in the header: the right cluster is a
                 full, measured budget, and light/dark keeps its own header button. */}
             <div className="my-1 h-px bg-border" />
+            <TextSizeSwitcher />
             <UiThemeSwitcher />
             <div className="my-1 h-px bg-border" />
             <LogoutButton variant="menu" />

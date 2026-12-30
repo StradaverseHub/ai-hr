@@ -78,6 +78,7 @@ import { CommandBar } from '@/components/command-bar';
 import { toursForRoles, WELCOME_TOUR_ID } from '@/lib/onboarding-tour';
 import { isModuleEnabledOrFalse, settingEnabledOrDefault } from '@/core/entitlements';
 import { currentUiTheme } from '@/lib/ui-theme-server';
+import { TEXT_SIZE_COOKIE, resolveTextSize } from '@/lib/text-size';
 import { UiThemeProvider } from '@/components/ui-theme-context';
 import { NavIndexProvider } from '@/components/nav-index-context';
 import {ShellApprovalFactsProvider,type ShellApprovalResult} from '@/components/shell-approval-facts';
@@ -132,6 +133,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // r401 — read through lib/ui-theme-server.ts, the ONE reader, so a page that branches on the theme (the
   // Dashboard, My Profile) gets the very value written here.
   const uiTheme = await currentUiTheme();
+  const textSize = resolveTextSize((await cookies()).get(TEXT_SIZE_COOKIE)?.value);
 
   if (isAuthRoute) {
     // Bare shell for the login flow: fonts + theme + intl, no sidebar / topbar / session.
@@ -139,6 +141,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <html
         lang={locale}
         data-ui-theme={uiTheme}
+        data-text={textSize}
         className={`${fontVariables} h-full antialiased`}
         suppressHydrationWarning
       >
@@ -177,7 +180,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   if (usesOperatorShell) {
     if (pathname !== '/operator' && !pathname.startsWith('/operator/') && pathname !== '/admin/scheduled-actions') redirect('/operator');
     const viewer = await viewerIdentity(session);
-    return <html lang={locale} data-ui-theme={uiTheme} className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
+    return <html lang={locale} data-ui-theme={uiTheme} data-text={textSize} className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
       <body className="h-dvh overflow-hidden font-sans">
         <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale} organisationNames={organisationNames}><Providers><UiThemeProvider theme={uiTheme}>
           <OperatorShell name={viewer.name}>{children}</OperatorShell>
@@ -319,6 +322,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={locale}
       data-ui-theme={uiTheme}
+      data-text={textSize}
       className={`${fontVariables} h-full antialiased`}
       suppressHydrationWarning
     >

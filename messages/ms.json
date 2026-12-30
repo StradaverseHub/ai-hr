@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "Tukar tema"
     },
+    "textSize": {
+      "label": "Saiz teks",
+      "s": "Kecil",
+      "m": "Standard",
+      "l": "Lebih besar",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "Tema",
       "monolith": "Monolith",
@@ -32178,6 +32185,10 @@
         "withdrawn": "Ditarik balik"
       }
     }
+  },
+  "pastReviews": {
+    "title": "Semakan lepas saya",
+    "view": "Lihat"
   },
   "onehr": {
     "buLine": {

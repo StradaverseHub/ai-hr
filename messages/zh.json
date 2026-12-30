@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "切换主题"
     },
+    "textSize": {
+      "label": "字体大小",
+      "s": "小",
+      "m": "标准",
+      "l": "较大",
+      "xl": "特大"
+    },
     "uiTheme": {
       "label": "主题",
       "monolith": "Monolith",
@@ -32178,6 +32185,10 @@
         "withdrawn": "已撤回"
       }
     }
+  },
+  "pastReviews": {
+    "title": "我的过往评估",
+    "view": "查看"
   },
   "onehr": {
     "buLine": {

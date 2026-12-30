@@ -20099,6 +20099,13 @@
     "themeToggle": {
       "toggle": "Chuyển giao diện"
     },
+    "textSize": {
+      "label": "Cỡ chữ",
+      "s": "Nhỏ",
+      "m": "Chuẩn",
+      "l": "Lớn hơn",
+      "xl": "XL"
+    },
     "uiTheme": {
       "label": "Giao diện",
       "monolith": "Monolith",
@@ -32178,6 +32185,10 @@
         "withdrawn": "Đã rút lại"
       }
     }
+  },
+  "pastReviews": {
+    "title": "Đánh giá trước đây của tôi",
+    "view": "Xem"
   },
   "onehr": {
     "buLine": {
