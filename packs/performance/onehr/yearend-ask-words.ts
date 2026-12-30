@@ -11,7 +11,7 @@ const DICTIONARIES = { en, ms, zh, vi, ta, th };
 export type AskWords = (key: string, values?: Record<string, string | number>) => string;
 
 // Typed loosely: inferring every key of the whole dictionary is too deep for the compiler.
-const translator = createTranslator as unknown as (options: { locale: string; messages: unknown; namespace: string }) => AskWords;
+export const translator = createTranslator as unknown as (options: { locale: string; messages: unknown; namespace: string }) => AskWords;
 
 export function askWords(locale?: string): AskWords {
   const known = locale && locale in DICTIONARIES ? (locale as keyof typeof DICTIONARIES) : 'en';

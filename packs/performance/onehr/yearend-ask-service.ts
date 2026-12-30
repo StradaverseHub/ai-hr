@@ -1,4 +1,4 @@
-import { createFormatter, createTranslator } from 'next-intl';
+import { createFormatter } from 'next-intl';
 import en from '../../../i18n/filled/en';
 import ms from '../../../i18n/filled/ms';
 import zh from '../../../i18n/filled/zh';
@@ -6,7 +6,7 @@ import vi from '../../../i18n/filled/vi';
 import ta from '../../../i18n/filled/ta';
 import th from '../../../i18n/filled/th';
 import { ownStepNote } from './performance-home-lead';
-import { askWords } from './yearend-ask-words';
+import { askWords, translator } from './yearend-ask-words';
 import { yearendAskSuggestions } from './yearend-ask-model';
 import type { SessionContext } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
@@ -34,7 +34,7 @@ const DICTIONARIES = { en, ms, zh, vi, ta, th };
 export async function getYearendAskOpening(ctx: SessionContext, scopeIds: string[] | undefined, locale = 'en', now = new Date()): Promise<{ lead: string; suggestions: string[] }> {
   if (!ctx.userId) throw Error('Sign in to ask about your Performance record.');
   const known = locale in DICTIONARIES ? (locale as keyof typeof DICTIONARIES) : 'en';
-  const agent = createTranslator({ locale: known, messages: DICTIONARIES[known], namespace: 'performanceDashboard.agent' }) as unknown as Parameters<typeof ownStepNote>[1];
+  const agent = translator({ locale: known, messages: DICTIONARIES[known], namespace: 'performanceDashboard.agent' });
   const format = createFormatter({ locale: known, timeZone: 'UTC' });
   const t = askWords(known);
   const view = await getPerformanceHome(ctx, scopeIds, now);
