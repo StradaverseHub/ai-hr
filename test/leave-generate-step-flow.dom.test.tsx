@@ -226,7 +226,7 @@ describe('9e2b2778 · the choices the run makes', () => {
     const { user } = mountGenerate(server);
     await openStep(user, 'validate');
     await settled();
-    expect(inShort()).toEqual(['Leave year 2026, Every configured leave type', 'All employees, no filters']);
+    expect(inShort()).toEqual(['Leave year 2026, every configured leave type', 'All employees, no filters']);
     await openStep(user, 'process');
     expect(inFull()).toEqual([
       ['Leave year', '2026'], ['Leave types', 'Every configured leave type'], ['Selection method', 'By criteria'], ['Filters', 'None chosen — every employee'],

@@ -233,6 +233,10 @@ always add up to the total. A run keeps them in `leave_generation_run.summary` u
 with the reason. A run made before this has no such key, and the screen says "Not recorded for earlier runs". Nothing is worked out for it
 afterwards.
 
+A line keeps its own reason as its outcome (`storedOutcome`). Where the engine's word stands for more than one reason, the reason is kept: an
+earning method that is not in use is `unconfigured_method` and not `earned_method`, a share that works out to 0 days is `prorated_to_zero` and
+not `no_entitlement`. So a leave type that HR changes afterwards does not change what a past run says.
+
 **Read a page at a time.** The preview answers with the counts, one letter for each employee and the first twenty-five. Another page, a
 filter or a search asks the server, which works out those twenty-five again with the same calculation, and says so when something has
 changed since. A past run is read from its own record and lines.

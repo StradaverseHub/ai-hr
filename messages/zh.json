@@ -18284,6 +18284,7 @@
       "check": {
         "grantNote": "每个假别的天数",
         "leaveYear": "{year} 休假年度",
+        "everyLeaveType": "所有已配置的假别",
         "everyone": "所有员工，未使用筛选"
       },
       "results": {

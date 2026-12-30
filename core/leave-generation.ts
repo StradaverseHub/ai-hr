@@ -137,7 +137,7 @@ import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmyTime } from '../lib/date-display';
 import { csvSafeCell } from '../lib/csv';
 import { assertGenerationMonth, generationMonthKey, untilMonthAsOf } from '../lib/leave-generation-month';
-import { NOT_INCLUDED_REASONS, generationLinePasses, generationLineVerdict, notIncludedReason, notIncludedVerdict, type NotIncludedReason } from '../lib/leave-generation-results';
+import { NOT_INCLUDED_REASONS, generationLinePasses, generationLineVerdict, notIncludedReason, notIncludedVerdict, storedOutcome, type NotIncludedReason } from '../lib/leave-generation-results';
 import {
   GENERATION_NOT_GRANTED_REASONS,
   countGenerationPairs,
@@ -196,8 +196,8 @@ export type LeaveGenerationLine = {
   forfeit: number;
   belowStatutoryFloor: boolean;
   /** r299 (3de1453a) — the engine's own `LeaveYearGrantRow.earnedMethodNotAnnualLeave`, passed through: an
-   *  `earned_method` line on a type whose stored method is not in use. The screen labels it; it is NOT stored (the
-   *  run item keeps the engine's `outcome` verbatim, and has no column for this). */
+   *  `earned_method` line on a type whose stored method is not in use. The screen labels it. The run
+   *  keeps such a line as `unconfigured_method` (`storedOutcome`, fed8129b), so a method chosen later does not change its reason. */
   earnedMethodNotAnnualLeave: boolean;
   /**
    * r301 (e5018593) — did the earned accrual this generation triggered REACH this line, and with what?
@@ -205,12 +205,12 @@ export type LeaveGenerationLine = {
    *   'up_to_date'  the accrual reached the pair and nothing was outstanding.
    *   null          not reached: not a line of a type that earns over the year, a future year, a failed accrual, or an
    *                 employee the accrual resolved no earned entitlement for at its as-at date.
-   * A reached line COUNTS AS PASSED and leaves the issues table. ⚠️ Like `earnedMethodNotAnnualLeave`, a
-   * DISPLAY flag and NOT stored: the run item keeps the engine's `earned_method` verbatim (test E pins the
-   * outcome set; the processing log and its CSV read the same before and after this change).
+   * A reached line COUNTS AS PASSED and leaves the issues table. ⚠️ A DISPLAY flag and NOT stored: the run item keeps the
+   * engine's `earned_method` for such a line (test E pins the outcome set), and the days that were added beside it.
    */
   earnedAccrual: 'topped_up' | 'up_to_date' | null;
-  /** 9e2b2778 — the engine's `LeaveYearGrantRow.noEntitlementDetail`, passed through. Display only, NOT stored. */
+  /** 9e2b2778 — the engine's `LeaveYearGrantRow.noEntitlementDetail`, passed through. The run keeps 'prorated_to_zero' as the
+   *  line's outcome (`storedOutcome`, fed8129b). */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
   /**
    * a4c7243d stage 3 — the engine's `LeaveYearGrantRow.figures` (preview only), with `earnedToDate` filled
@@ -980,7 +980,7 @@ export async function completeLeaveGeneration(
           runId: run.id,
           employmentId: r.employmentId,
           leaveTypeId: r.leaveTypeId,
-          outcome: r.outcome,
+          outcome: storedOutcome(r),
           days: r.days.toFixed(2),
           carry: r.carry.toFixed(2),
           forfeit: r.forfeit.toFixed(2),
@@ -1506,9 +1506,8 @@ export async function readLeaveGenerationRuns(ctx: SessionContext, runIds: reado
  * run line's counts follow).
  *
  * WHO IS LISTED: every employee in the run with no item that was granted, already open or reached by the earned accrual — the
- * stored log's reading of "not granted". The stored item keeps the engine's outcome verbatim; the display-only details a preview shows
- * (which `no_entitlement`, whether an earned method is in use, whether the earned accrual reached the line)
- * were never stored, so these reasons are the ones logged at the time. "Not included" is a COUNT here. Since fed8129b a
+ * stored log's reading of "not granted". A run made before fed8129b kept the engine's outcome only, and none of the details a preview
+ * shows (which `no_entitlement`, whether an earned method is in use), so these reasons are the ones logged at the time. "Not included" is a COUNT here. Since fed8129b a
  * manual run has a line for somebody it left out as well, with that reason as its outcome: `leaveGenerationRunEmployees`
  * (core/leave-generation-list.ts) lists everybody of such a run, a page at a time, and this read leaves them out.
  *
@@ -1812,7 +1811,7 @@ async function manualLogLines(
     ...i,
     // The month applies to Monthly Accrual only, so only those lines name it: Annual Leave, and any other type the run
     // reached (54667f1a: a method that was not in use was never reached, so its line has no earned days).
-    namesMonth: i.earnedDays !== null || isEarnedAccrualType(i.type),
+    namesMonth: i.earnedDays !== null || (i.outcome !== 'unconfigured_method' && isEarnedAccrualType(i.type)),
     status: explained?.statusOf(i.employmentId) ?? null,
     why: explained?.why[at] ?? null,
   }));
@@ -1873,7 +1872,7 @@ async function automaticLogLines(tx: Tx, ctx: SessionContext, run: { id: string;
  * Read-only, and it appends no event — downloading is not a domain fact (the same documented skip the
  * Leave Audit and entitlement-archive exports take). The header row is in English on purpose: this file is
  * opened in a spreadsheet and mailed around, and a localised header makes two people's copies of "the same
- * log" un-mergeable. The `outcome` column carries the engine's own value verbatim rather than a
+ * log" un-mergeable. The `outcome` column carries the stored value verbatim rather than a
  * translation, for exactly the same reason — it is the value stored in the row, and a support question
  * about it has to be answerable by grepping.
  *

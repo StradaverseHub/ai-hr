@@ -18284,6 +18284,7 @@
       "check": {
         "grantNote": "days for each leave type",
         "leaveYear": "Leave year {year}",
+        "everyLeaveType": "every configured leave type",
         "everyone": "All employees, no filters"
       },
       "results": {

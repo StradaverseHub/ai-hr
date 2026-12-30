@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { whyInLog } from '../core/leave-generation-log';
 import { INFORMATION_LEAVE_FIELDS } from '../lib/information-correction';
 import { GENERATION_WHY_SENTENCES, orderWhy, storedVerdict, whySentence, type GenerationWhy } from '../lib/leave-generation-people';
-import { NOT_INCLUDED_REASONS, generationLineVerdict, notIncludedVerdict } from '../lib/leave-generation-results';
+import { NOT_INCLUDED_REASONS, generationLineVerdict, notIncludedVerdict, storedOutcome } from '../lib/leave-generation-results';
 import {
   GENERATION_FAILURE_REASONS, GENERATION_NOT_GRANTED_REASONS, GENERATION_PERSON_STATUSES, countPeople, generationPairStatuses, generationPersonStatus, peopleInStatus, readGenerationPeople,
   statusLetter, statusOfLetter, type GenerationPersonStatus,
@@ -96,10 +96,21 @@ describe('the reason', () => {
     for (const field of INFORMATION_LEAVE_FIELDS) expect(whyInLog(why('information_correction_review', { on: '2026-03-01', fields: [field] }), 2026)).toMatch(/^[A-Z][a-z]+( [A-Z][a-z]+)* corrected from/);
   });
 
+  it('a line is stored with its own reason, where the outcome of the engine stands for more than one', () => {
+    const line = { outcome: 'earned_method' as const, earnedAccrual: null, earnedMethodNotAnnualLeave: false };
+    expect(storedOutcome(line)).toBe('earned_method');
+    expect(storedOutcome({ ...line, earnedAccrual: 'topped_up' })).toBe('earned_method');
+    expect(storedOutcome({ ...line, earnedMethodNotAnnualLeave: true })).toBe('unconfigured_method');
+    expect(storedOutcome({ ...line, outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' })).toBe('prorated_to_zero');
+    // The same reason in two words: it keeps the one it always had.
+    expect(storedOutcome({ ...line, outcome: 'no_entitlement', noEntitlementDetail: 'no_band' })).toBe('no_entitlement');
+    for (const outcome of ['granted', 'already_open', 'frozen', 'pack_blocked', 'not_eligible', 'unconfigured_method', 'no_balance'] as const) expect(storedOutcome({ ...line, outcome })).toBe(outcome);
+  });
+
   it('a stored line reads as the run left it', () => {
-    const line = { outcome: 'earned_method', days: '0.00', earnedDays: null, failure: null, methodInUse: true };
+    const line = { outcome: 'earned_method', days: '0.00', earnedDays: null, failure: null };
     expect(storedVerdict(line)).toBe('earned_method');
-    expect(storedVerdict({ ...line, methodInUse: false })).toBe('unconfigured_method');
+    expect(storedVerdict({ ...line, outcome: 'unconfigured_method' })).toBe('unconfigured_method');
     expect(storedVerdict({ ...line, earnedDays: '0.00' })).toBe('up_to_date');
     expect(storedVerdict({ ...line, earnedDays: '1.50' })).toBe('added');
     expect(storedVerdict({ ...line, outcome: 'already_open' })).toBe('up_to_date');

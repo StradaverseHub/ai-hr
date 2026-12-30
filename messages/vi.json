@@ -18284,6 +18284,7 @@
       "check": {
         "grantNote": "số ngày cho từng loại nghỉ",
         "leaveYear": "Năm nghỉ phép {year}",
+        "everyLeaveType": "mọi loại nghỉ đã cấu hình",
         "everyone": "Tất cả nhân viên, không có bộ lọc"
       },
       "results": {
