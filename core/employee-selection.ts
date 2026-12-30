@@ -76,6 +76,8 @@ export class EmployeeSelectionError extends Error {
       | 'company_needed'
       | 'too_many_changes',
     message: string,
+    /** 0daeb440 — `stale`: the leave type whose tables were changed, for the screen to name. */
+    readonly leaveTypeName?: string,
   ) {
     super(message);
     this.name = 'EntitlementSelectionError';

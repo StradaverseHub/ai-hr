@@ -16,7 +16,6 @@ import {
   LeaveTypeReplacementInUseError,
   type LeaveTypeDeleteVerdict,
 } from '@/core/leave-type-delete';
-import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
@@ -25,6 +24,7 @@ import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';
+import { leaveLockRefusal } from '../leave-busy-text';
 
 /** The reason a delete is refused, or null when the verdict allows it. */
 export async function leaveTypeDeleteReason(verdict: LeaveTypeDeleteVerdict): Promise<string | null> {
@@ -87,10 +87,9 @@ export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   if (e instanceof LeaveTypeGoneError) return t('gone');
   if (e instanceof LeaveTypeJustUsedError) return t('justUsed');
   if (e instanceof LeaveTypeReplacementInUseError) return t('replacementInUse');
-  if (e instanceof LeaveDependencyUnavailable) return t('busy');
   if (e instanceof LeavePolicyActivationError) {
     const review = await getTranslations('admin.leaveConfigTypes.review.checkText');
     return t('notReady', { checks: e.findings.map((f) => review(f.code, { count: f.count ?? 0 })).join(' ') });
   }
-  return publicErrorMessage(e);
+  return publicErrorMessage(await leaveLockRefusal(e));
 }

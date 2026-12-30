@@ -17552,7 +17552,10 @@
       "colDepartment": "部门",
       "colJobGrade": "职级",
       "colEmploymentType": "雇佣类型",
-      "errorStale": "此面板打开期间，此假期类型的额度表已更改，因此未保存任何内容。数字现已更新，请核对后再保存。",
+      "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。上方的数字现已更新。请核对后再保存。",
+      "errorOverlapOne": "{count, number} 名员工已在{table}中：{names}。请将他们从其中一个表中移出，然后保存。",
+      "errorOverlapMany": "{count, number} 名员工已在其他表中：{names}。请将他们从其中一个表中移出，然后保存。",
+      "errorOverlapMore": "{names} 及另外 {count, number} 人",
       "errorTableStopped": "此额度表已停用，不能再更改其员工。",
       "errorEmptyCriteria": "未保存任何内容。请至少选择一个筛选条件，或勾选“所有在职员工”。",
       "errorNoMatch": "未保存任何内容，因为没有人符合此群组。",
@@ -17619,6 +17622,17 @@
         "later": "<b>{table}</b>于 {date} 开始。{count, plural, =0 {此处选择的人不会同时在两个表中。} other {届时将有 # 名员工在两个表中，请在该日之前更改其中一个表。}}",
         "readFailed": "无法读取数字。您的选择已保留。",
         "saveFailed": "未收到保存的结果。请核对数字，必要时再次保存。",
+        "refused": {
+          "notYet": "尚未保存。",
+          "notSaved": "未保存。",
+          "stillChosen": "您选择的 {count, number} 名员工仍保留在此。",
+          "again": "请在约一分钟后再次按“保存选择”。"
+        },
+        "saved": {
+          "now": "已保存。{table}中有 {count, number} 名员工。",
+          "later": "已保存。从 {date} 起，{table}中将有 {count, number} 名员工。",
+          "balances": "正在重新计算假期余额。您可以离开此页面。"
+        },
         "tryAgain": "重试",
         "colToday": "今天的表",
         "colOn": "{date} 的表",
@@ -18053,6 +18067,15 @@
         "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
         "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }
+    },
+    "leaveSettingsBusy": {
+      "recalculating": "系统正在根据之前的更改计算假期余额（已完成 {done, number}/{total, number} 名员工）。",
+      "recalculatingNoFigures": "系统正在根据之前的更改计算假期余额。",
+      "adding": "您启动的处理正在增加假期天数（已完成 {done, number}/{total, number} 名员工）。",
+      "addingNoFigures": "您启动的处理正在增加假期天数。",
+      "other": "其他假期处理正在使用这些设置。",
+      "refused": "尚未更改任何内容。{work}请在约一分钟后重试。",
+      "changed": "未更改任何内容。所用的记录在同一时间发生了变化。请查看此页面，然后重试。"
     },
     "leaveTypeList": {
       "subtitle": "点击假期类型以打开其设置。",

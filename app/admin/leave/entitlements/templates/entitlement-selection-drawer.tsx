@@ -35,6 +35,7 @@ import { SameSpace } from '@/components/ui/same-space';
 import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
+import { leaveBusyWork } from '@/lib/leave-settings-busy';
 import { splitGroupLimits, type GroupLimits } from '@/lib/selection-limits';
 import { withSelectionOp } from '@/lib/selection-ops';
 import { cn } from '@/lib/utils';
@@ -50,9 +51,10 @@ import type {
 import { CopySelection } from './entitlement-selection-copy';
 import { SelectionConfirm } from './entitlement-selection-confirm';
 import { KeptLimits, SelectionSentence } from './entitlement-selection-sentence';
-import { saveEntitlementSelectionAction, searchEntitlementSelectionAction } from './selection-actions';
+import { saveEntitlementSelectionAction, searchEntitlementSelectionAction, type SavedSelection } from './selection-actions';
 
 type Mode = 'criteria' | 'named';
+type SaveRefusal = Extract<Awaited<ReturnType<typeof saveEntitlementSelectionAction>>, { ok: false }>;
 type Choice = { mode: 'criteria'; criteria: GroupLimits; everyone: boolean } | { mode: 'named'; ops: SelectionOp[] };
 
 /** Always on screen; the others are under More filters. */
@@ -82,6 +84,8 @@ export type EntitlementSelectionDrawerProps = {
   limitFields: SelectionFilterField[];
   legacyRuleCount: number;
   onClose: () => void;
+  /** Told once a save is done, before the panel closes: the page says what was saved (./entitlement-selection-panel.tsx). */
+  onSaved: (saved: Omit<SavedSelection, 'employees'> & { employees: number }) => void;
 };
 
 export function EntitlementSelectionDrawer({
@@ -94,8 +98,10 @@ export function EntitlementSelectionDrawer({
   limitFields,
   legacyRuleCount,
   onClose,
+  onSaved,
 }: EntitlementSelectionDrawerProps) {
   const t = useTranslations('admin.entitlementSelection');
+  const tBusy = useTranslations('admin.leaveSettingsBusy');
   const router = useRouter();
   const offered = useMemo(() => new Set(filterFields.map((f) => f.name)), [filterFields]);
   const [saved] = useState(() => splitGroupLimits(savedMode === 'criteria' ? savedCriteria : null, offered));
@@ -140,7 +146,7 @@ export function EntitlementSelectionDrawer({
   /** What the last answer was the answer to: the whole request, and the choice in it. */
   const [answered, setAnswered] = useState<{ request: string; choice: string } | null>(null);
   const [readFailed, setReadFailed] = useState<{ request: string; error: string } | null>(null);
-  const [saveFailed, setSaveFailed] = useState<{ choice: string; error: string } | null>(null);
+  const [saveFailed, setSaveFailed] = useState<{ choice: string; refusal: SaveRefusal; chosen: number } | null>(null);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -281,6 +287,7 @@ export function EntitlementSelectionDrawer({
     }
     setSaving(false);
     if (res.ok) {
+      onSaved({ ...res.value, employees: res.value.employees ?? check.chosen });
       onClose();
       redrawPageKeepingFrame(router);
       return;
@@ -289,7 +296,7 @@ export function EntitlementSelectionDrawer({
     // because what was refused may have changed since they were read.
     setConfirming(false);
     setAnswered(null);
-    setSaveFailed({ choice: choiceKey, error: res.error });
+    setSaveFailed({ choice: choiceKey, refusal: res, chosen: check.chosen });
     if (res.conflicts?.length && view !== 'inOther') setView('inOther');
     else void load();
   };
@@ -372,9 +379,19 @@ export function EntitlementSelectionDrawer({
       );
     }
     if (saveFailed?.choice === choiceKey) {
+      const { refusal, chosen } = saveFailed;
+      // 0daeb440 — the save waited its turn and did not get it: what is going on, that the choice is still here, and what to do.
+      if (refusal.busy) {
+        return (
+          <p role="alert" className="text-amber-900 dark:text-amber-200">
+            {bold(t('panel.refused.notYet'))} {leaveBusyWork(tBusy, refusal.busy)} {t('panel.refused.stillChosen', { count: chosen })} {t('panel.refused.again')}
+          </p>
+        );
+      }
       return (
         <p role="alert" className="text-destructive">
-          {saveFailed.error}
+          {refusal.stale || refusal.conflicts?.length ? <>{bold(t('panel.refused.notSaved'))} </> : null}
+          {refusal.error}
         </p>
       );
     }
@@ -465,7 +482,8 @@ export function EntitlementSelectionDrawer({
           }}
         />
       ) : (
-        <div className="space-y-4" data-testid="entitlement-selection-panel">
+        // While it saves the choice cannot be changed: what is on screen is what was sent (`inert` keeps every block as it looks).
+        <div className="space-y-4" data-testid="entitlement-selection-panel" inert={saving}>
           {legacyRuleCount > 1 ? <p className="text-xs text-amber-700 dark:text-amber-300">{t('legacyRulesNote', { count: legacyRuleCount })}</p> : null}
 
           <div className="space-y-2" data-block="mode">

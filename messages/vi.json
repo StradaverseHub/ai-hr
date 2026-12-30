@@ -17552,7 +17552,10 @@
       "colDepartment": "Phòng ban",
       "colJobGrade": "Bậc công việc",
       "colEmploymentType": "Loại hình việc làm",
-      "errorStale": "Các bảng định mức của loại nghỉ phép này đã thay đổi khi bảng chọn này đang mở, nên chưa lưu gì. Các con số đã được cập nhật. Hãy kiểm tra rồi lưu lại.",
+      "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng chọn này đang mở. Các con số ở trên đã được cập nhật. Hãy kiểm tra rồi lưu.",
+      "errorOverlapOne": "{count, number} nhân viên đã ở trong {table}: {names}. Hãy đưa họ ra khỏi một trong hai bảng rồi lưu.",
+      "errorOverlapMany": "{count, number} nhân viên đã ở trong các bảng khác: {names}. Hãy đưa họ ra khỏi một trong các bảng rồi lưu.",
+      "errorOverlapMore": "{names} và {count, number} người khác",
       "errorTableStopped": "Bảng định mức này đã ngừng, nên không thể thay đổi nhân viên của bảng nữa.",
       "errorEmptyCriteria": "Chưa lưu gì. Hãy chọn ít nhất một bộ lọc, hoặc đánh dấu Tất cả nhân viên đang làm việc.",
       "errorNoMatch": "Chưa lưu gì, vì không ai khớp với nhóm này.",
@@ -17619,6 +17622,17 @@
         "later": "<b>{table}</b> bắt đầu ngày {date}. {count, plural, =0 {Không ai được chọn ở đây sẽ nằm trong cả hai bảng.} other {Khi đó # nhân viên sẽ nằm trong hai bảng. Hãy thay đổi một bảng trước ngày đó.}}",
         "readFailed": "Không đọc được các con số. Lựa chọn của bạn vẫn được giữ.",
         "saveFailed": "Không nhận được kết quả lưu. Hãy kiểm tra các con số, rồi lưu lại nếu cần.",
+        "refused": {
+          "notYet": "Chưa lưu được.",
+          "notSaved": "Không lưu.",
+          "stillChosen": "{count, number} nhân viên của bạn vẫn được chọn ở đây.",
+          "again": "Hãy nhấn Lưu lựa chọn lần nữa sau khoảng một phút."
+        },
+        "saved": {
+          "now": "Đã lưu. {count, number} nhân viên ở trong {table}.",
+          "later": "Đã lưu. Từ {date}, {count, number} nhân viên sẽ ở trong {table}.",
+          "balances": "Số dư nghỉ phép đang được tính lại. Bạn có thể rời khỏi trang này."
+        },
         "tryAgain": "Thử lại",
         "colToday": "Bảng hôm nay",
         "colOn": "Bảng ngày {date}",
@@ -18053,6 +18067,15 @@
         "noEarnings": "Chưa có khoản thu nhập nào. Hãy thêm một khoản trong Bảng lương trước.",
         "noDeductions": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Bảng lương trước."
       }
+    },
+    "leaveSettingsBusy": {
+      "recalculating": "Số dư nghỉ phép đang được tính lại từ một thay đổi trước đó (đã xong {done, number} trên {total, number} nhân viên).",
+      "recalculatingNoFigures": "Số dư nghỉ phép đang được tính lại từ một thay đổi trước đó.",
+      "adding": "Lượt xử lý bạn đã khởi chạy đang cộng ngày nghỉ phép (đã xong {done, number} trên {total, number} nhân viên).",
+      "addingNoFigures": "Lượt xử lý bạn đã khởi chạy đang cộng ngày nghỉ phép.",
+      "other": "Công việc nghỉ phép khác đang sử dụng các cài đặt này.",
+      "refused": "Chưa có gì thay đổi. {work} Hãy thử lại sau khoảng một phút.",
+      "changed": "Không có gì thay đổi. Các bản ghi được dùng đã thay đổi cùng lúc. Hãy kiểm tra trang này rồi thử lại."
     },
     "leaveTypeList": {
       "subtitle": "Nhấp vào một loại nghỉ phép để mở cài đặt.",

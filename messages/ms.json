@@ -17552,7 +17552,10 @@
       "colDepartment": "Jabatan",
       "colJobGrade": "Gred Jawatan",
       "colEmploymentType": "Jenis Pekerjaan",
-      "errorStale": "Jadual kelayakan bagi jenis cuti ini berubah semasa panel ini dibuka, jadi tiada apa-apa yang disimpan. Angka telah dikemas kini. Semak semula, kemudian simpan.",
+      "errorStale": "Jadual kelayakan bagi {leaveType} telah diubah semasa panel ini dibuka. Angka di atas telah dikemas kini. Semak semula, kemudian simpan.",
+      "errorOverlapOne": "{count, number} pekerja sudah berada dalam {table}: {names}. Keluarkan mereka daripada salah satu jadual itu, kemudian simpan.",
+      "errorOverlapMany": "{count, number} pekerja sudah berada dalam jadual lain: {names}. Keluarkan mereka daripada salah satu jadual, kemudian simpan.",
+      "errorOverlapMore": "{names} dan {count, number} lagi",
       "errorTableStopped": "Jadual kelayakan ini telah dihentikan, jadi pekerjanya tidak boleh diubah lagi.",
       "errorEmptyCriteria": "Tiada apa-apa disimpan. Pilih sekurang-kurangnya satu penapis, atau tanda Semua pekerja aktif.",
       "errorNoMatch": "Tiada apa-apa disimpan kerana tiada sesiapa sepadan dengan kumpulan ini.",
@@ -17619,6 +17622,17 @@
         "later": "<b>{table}</b> bermula pada {date}. {count, plural, =0 {Tiada sesiapa yang dipilih di sini akan berada dalam kedua-dua jadual.} other {# pekerja akan berada dalam dua jadual pada masa itu. Ubah salah satu sebelum hari tersebut.}}",
         "readFailed": "Angka tidak dapat dibaca. Pilihan anda dikekalkan.",
         "saveFailed": "Jawapan bagi simpanan tidak diterima. Semak angka, kemudian simpan semula jika perlu.",
+        "refused": {
+          "notYet": "Belum disimpan.",
+          "notSaved": "Tidak disimpan.",
+          "stillChosen": "{count, number} pekerja anda masih dipilih di sini.",
+          "again": "Tekan Simpan Pilihan sekali lagi dalam kira-kira satu minit."
+        },
+        "saved": {
+          "now": "Disimpan. {count, number} pekerja berada dalam {table}.",
+          "later": "Disimpan. Mulai {date}, {count, number} pekerja akan berada dalam {table}.",
+          "balances": "Baki cuti sedang dikira semula. Anda boleh meninggalkan halaman ini."
+        },
         "tryAgain": "Cuba lagi",
         "colToday": "Jadual hari ini",
         "colOn": "Jadual pada {date}",
@@ -18053,6 +18067,15 @@
         "noEarnings": "Belum ada item gaji pendapatan. Tambah satu dalam Gaji terlebih dahulu.",
         "noDeductions": "Belum ada item gaji potongan. Tambah satu dalam Gaji terlebih dahulu."
       }
+    },
+    "leaveSettingsBusy": {
+      "recalculating": "Baki cuti sedang dikira daripada perubahan terdahulu ({done, number} daripada {total, number} pekerja selesai).",
+      "recalculatingNoFigures": "Baki cuti sedang dikira daripada perubahan terdahulu.",
+      "adding": "Hari cuti sedang ditambah oleh proses yang anda mulakan ({done, number} daripada {total, number} pekerja selesai).",
+      "addingNoFigures": "Hari cuti sedang ditambah oleh proses yang anda mulakan.",
+      "other": "Kerja cuti lain sedang menggunakan tetapan ini sekarang.",
+      "refused": "Belum ada apa-apa yang diubah. {work} Cuba lagi dalam kira-kira satu minit.",
+      "changed": "Tiada apa-apa yang diubah. Rekod yang digunakan berubah pada masa yang sama. Semak halaman ini, kemudian cuba lagi."
     },
     "leaveTypeList": {
       "subtitle": "Klik jenis cuti untuk membuka tetapannya.",
