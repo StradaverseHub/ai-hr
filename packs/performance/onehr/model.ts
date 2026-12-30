@@ -47,6 +47,8 @@ export const policySchema = z.object({
   version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly']),
   modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
+  // Set on every new cycle: a part with no opening date stays shut. Absent (an earlier cycle) means open.
+  opensByDate:z.boolean().optional(),
   aBands:z.tuple([finite,finite,finite,finite,finite]),
   bBands:z.array(z.object({companyId:z.uuid(),variant:z.enum(['base','excellence']).optional(),minima:z.tuple([finite,finite,finite,finite,finite])})).max(200),
   lowMaxPct:finite.min(0).max(100),midMaxPct:finite.min(0).max(100),panelTarget:z.number().int().min(1).max(20).default(5),minValid:z.number().int().min(1).max(30),
@@ -83,8 +85,8 @@ export function defaultPolicy(framework: Policy['framework']):Policy {
   return {extremes:{enabled:false,bonus:5,penalty:5},version:1,kind:'year_end',modules:{pm:true,tm:true,idp:true,evidence:false},windows:{},aBands:[1,1.51,2.51,3.51,4.51],bBands:[],lowMaxPct:40,midMaxPct:26/35*100,panelTarget:5,minValid:4,weights:Object.fromEntries([...Array.from({length:12},(_,i)=>String(i+12)),'H'].map(g=>[g,4000])),framework,profiles:[],idpMinGoals:1,idpMaxGoals:6,idpRequireAllActions:false,curveToleranceMode:'people',curveTolerancePct:10,curveTolerancePeople:1,curveStrict:true};
 }
 export function ratedPerformance(policy:Pick<Policy,'modules'|'kind'>):boolean {return policy.modules.pm&&policy.kind!=='quarterly';}
-export function assertWindow(policy:Pick<Policy,'windows'>,cell:WindowCell,now=new Date()):void {
-  const w=policy.windows[cell],{refusal}=partState({opensAt:w?.opensAt??null,closesAt:w?.closesAt??null},now);if(refusal)throw Error(refusal);
+export function assertWindow(policy:Pick<Policy,'windows'|'opensByDate'>,cell:WindowCell,now=new Date()):void {
+  const w=policy.windows[cell],{refusal}=partState({opensAt:w?.opensAt??null,closesAt:w?.closesAt??null,opensByDate:policy.opensByDate},now);if(refusal)throw Error(refusal);
 }
 export function frameworkFor(policy:Policy,grade:string):Statement[] {
   const g=grade.replace(/^JG\s*/i,'').trim();const n=/^\d+$/.test(g)?Number(g):null;

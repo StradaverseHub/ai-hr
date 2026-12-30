@@ -96,7 +96,7 @@ export const sessionIdOfTask = (linkPath: string) => idAfter('/performance/asses
 export const requestIdOfTask = (linkPath: string) => idAfter('/performance/assessment/feedback/', linkPath);
 
 /** One own part as a strip step. An open part whose window is not open now cannot be acted on: Locked. */
-export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'>, now: Date, opening?: Opening): HomeStep {
+export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date, opening?: Opening): HomeStep {
   const key: HomeStepKey = part.module === 'pm' ? (part.stage === 'setting' ? 'kpiSetting' : 'kpi') : part.module === 'tm' ? 'competency' : 'careerPlan';
   const state = PART_STATE[part.state];
   const dates = stepDates(policy, part.cell, now, opening);

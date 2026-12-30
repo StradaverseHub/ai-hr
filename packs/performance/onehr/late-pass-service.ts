@@ -6,9 +6,9 @@ import { withPerformanceTenant } from '../../../core/module-gate';
 import type { Access } from './access';
 import { loadAccess } from './access-store';
 import type { AdminItem } from './access-admin-items';
-import { partTimes } from './cycle-window-model';
+import { partTimes, type CycleDates } from './cycle-window-model';
 import { storedCell } from './late-pass-store';
-import type { Policy, WindowCell } from './model';
+import type { WindowCell } from './model';
 import { audit } from './review-access';
 
 export type ReopenPart = 'pm_results' | 'pm_approve' | 'tc_self' | 'tc_approve' | 'f360' | 'idp_self' | 'idp_review';
@@ -40,11 +40,11 @@ interface Cycle { name: string; closed(cell: WindowCell): boolean }
 interface Person { name: string }
 
 async function activeCycle(tx: Tx, ctx: SessionContext, cycleId: string, none: string, now: Date): Promise<Cycle> {
-  const [row] = UUID.test(cycleId) ? await tx.execute<{ name: string; policy: Partial<Pick<Policy, 'windows'>> | null }>(sql`
+  const [row] = UUID.test(cycleId) ? await tx.execute<{ name: string; policy: Partial<CycleDates> | null }>(sql`
     select c.name, o.policy from review_cycle c join performance_onehr_cycle o on o.cycle_id = c.id and o.tenant_id = c.tenant_id
     where c.id = ${cycleId}::uuid and c.tenant_id = ${ctx.tenantId}::uuid and c.status in ('open', 'calibration')`) : [];
   if (!row) return refuse(none);
-  return { name: row.name, closed: cell => partTimes({ windows: row.policy?.windows ?? {} }, cell, now).state === 'closed' };
+  return { name: row.name, closed: cell => partTimes({ windows: row.policy?.windows ?? {}, opensByDate: row.policy?.opensByDate }, cell, now).state === 'closed' };
 }
 
 /** Is that step submitted? null where this file cannot tell (leader and Grade H steps). */

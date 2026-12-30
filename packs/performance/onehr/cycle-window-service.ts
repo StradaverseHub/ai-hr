@@ -66,14 +66,14 @@ async function planChange(tx: Tx, session: SessionContext, change: PartDatesChan
   if (before.opensOn === change.opensOn && before.closesOn === change.closesOn) throw Error('Nothing changed.');
   const windows = policySchema.shape.windows.parse({ ...cycle.policy.windows, [change.cell]: {
     opensAt: change.opensOn && dayOpensAt(change.opensOn), closesAt: change.closesOn && dayClosesAt(change.closesOn) } });
-  const after = partWindow({ windows }, change.cell, now);
+  const after = partWindow({ windows, opensByDate: cycle.policy.opensByDate }, change.cell, now);
   const ids = (await tx.select({ id: onehrReview.employmentId }).from(onehrReview).where(eq(onehrReview.cycleId, change.cycleId))).map((r) => r.id);
   const openings = await loadOpenings(tx, session, change.cycleId, ids);
   const effect: PartDatesEffect = { people: ids.length, gain: 0, lose: 0, latePass: 0, before, after };
   for (const id of ids) {
     const opening = openings.get(id, change.cell);
     const was = partWindow(cycle.policy, change.cell, now, opening).canAct;
-    const will = partWindow({ windows }, change.cell, now, opening).canAct;
+    const will = partWindow({ windows, opensByDate: cycle.policy.opensByDate }, change.cell, now, opening).canAct;
     if (!was && will) effect.gain += 1;
     if (was && !will) effect.lose += 1;
     if (!after.canAct && will) effect.latePass += 1;

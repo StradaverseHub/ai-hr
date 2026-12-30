@@ -17,12 +17,15 @@ export type PartWindowState = 'not_dated' | 'not_open' | 'open' | 'closed';
 export type PartWindow = { state: PartWindowState; canAct: boolean; opensOn: string | null; closesOn: string | null;
   openUntil?: string | null; again?: boolean };
 
+/** The cycle's dates, and whether a part without one stays shut. */
+export type CycleDates = Pick<Policy, 'windows' | 'opensByDate'>;
+
 const klDate = (iso: string) => todayInKualaLumpur(new Date(iso));
 
 /** A part's own dates and whether it is open, as the dashboard draws it. */
-export function stepDates(policy: Pick<Policy, 'windows'>, cell: WindowCell, now: Date, opening?: Opening): HomePartDates {
+export function stepDates(policy: CycleDates, cell: WindowCell, now: Date, opening?: Opening): HomePartDates {
   const w = policy.windows[cell];
-  const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null, ...opening }, now);
+  const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null, opensByDate: policy.opensByDate, ...opening }, now);
   const dates = { opensOn: w?.opensAt ? klDate(w.opensAt) : null, closesOn: w?.closesAt ? klDate(w.closesAt) : null };
   const again = opening?.reopenUntil !== undefined;
   // Closed to everyone else but open to them: the card says until when, never why or by whom.
@@ -34,18 +37,18 @@ export function stepDates(policy: Pick<Policy, 'windows'>, cell: WindowCell, now
   return { ...dates, state: p.state, canAct: p.canAct, ...(again ? { again } : {}) };
 }
 
-/** The answer for one part. With no dates it is open for the whole cycle. */
-export function partWindow(policy: Pick<Policy, 'windows'>, cell: WindowCell, now: Date, opening?: Opening): PartWindow {
+/** The answer for one part. With no dates it is not open in a cycle that opens by date, and open in any other. */
+export function partWindow(policy: CycleDates, cell: WindowCell, now: Date, opening?: Opening): PartWindow {
   const d = stepDates(policy, cell, now, opening);
   const state = d.canAct ? 'open' : d.state === 'before' ? 'not_open' : 'closed';
   return { ...d, state };
 }
 
 /** The same answer with the exact times, for a sentence that says the hour. */
-export function partTimes(policy: Pick<Policy, 'windows'>, cell: WindowCell | null | undefined, now: Date) {
+export function partTimes(policy: CycleDates, cell: WindowCell | null | undefined, now: Date) {
   const w = cell ? policy.windows[cell] : undefined;
   const opensAt = w?.opensAt ?? null, closesAt = w?.closesAt ?? null;
-  return { state: partState({ opensAt, closesAt }, now).state, opensAt, closesAt };
+  return { state: partState({ opensAt, closesAt, opensByDate: policy.opensByDate }, now).state, opensAt, closesAt };
 }
 
 /** A picked day as the stored instant: a part opens at the start of its day and closes at the end of it, Malaysia time. */

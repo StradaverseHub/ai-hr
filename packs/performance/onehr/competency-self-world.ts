@@ -60,10 +60,10 @@ export function assignmentNumber(row: CompetencyRow, id: string): number | null 
 }
 
 /** window_closed (app.py 18927) for this part: shut or not, and the sentence that says so, in Malaysia time. */
-export function selfWindow(policy: Pick<Policy, 'windows'>, now: Date): CompetencyJourney['window'] {
+export function selfWindow(policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date): CompetencyJourney['window'] {
   const dates = partTimes(policy, 'tc_self', now);
   const said = (at: string) => whenDisp(myt(new Date(at).toISOString().slice(0, 16)));
-  if (dates.state === 'before' && dates.opensAt) return { state: 'not_open', note: `The competency self-assessment opens on ${said(dates.opensAt)}.` };
+  if (dates.state === 'before') return { state: 'not_open', note: dates.opensAt ? `The competency self-assessment opens on ${said(dates.opensAt)}.` : "The competency self-assessment isn't open yet." };
   if (dates.state === 'closed' && dates.closesAt) return { state: 'closed', note: `The competency self-assessment closed on ${said(dates.closesAt)}.` };
   return null;
 }

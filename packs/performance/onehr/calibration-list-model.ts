@@ -52,7 +52,7 @@ export function calibrationPartShut(policy: Pick<Policy, 'modules' | 'kind' | 'w
 export type PartDays = { upcoming: boolean; opensOn: string | null; closesOn: string | null };
 
 /** The dates of one part's window cells (Malaysia days): earliest opening, latest close. */
-export function partDays(policy: Pick<Policy, 'windows'>, cells: readonly WindowCell[], now = new Date()): PartDays {
+export function partDays(policy: Pick<Policy, 'windows' | 'opensByDate'>, cells: readonly WindowCell[], now = new Date()): PartDays {
   const at = (key: 'opensAt' | 'closesAt') => cells.map((cell) => policy.windows[cell]?.[key]).filter((v): v is string => !!v).sort((x, y) => Date.parse(x) - Date.parse(y));
   const opens = at('opensAt')[0];
   const closes = at('closesAt').at(-1);
@@ -65,7 +65,7 @@ export function calibrationPartCells(policy: Pick<Policy, 'modules' | 'kind' | '
 }
 
 /** Window state for one session. A tier without a window cell (Group, Final) is open while the cycle is live. */
-export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' | 'windows'>, tier: Tier, cycleClosed: boolean, now = new Date()) {
+export function calibrationWindowState(policy: Pick<Policy, 'modules' | 'kind' | 'windows' | 'opensByDate'>, tier: Tier, cycleClosed: boolean, now = new Date()) {
   const cells = calibrationWindowCells(policy, tier);
   const windows = cells.map((cell) => policy.windows[cell]).filter((w): w is NonNullable<typeof w> => !!w);
   const day = (at: string | null) => (at ? todayInKualaLumpur(new Date(at)) : null);

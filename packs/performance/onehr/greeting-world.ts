@@ -32,8 +32,8 @@ const PARTS: { name: WelcomePart; is: (i: Item) => boolean }[] = [
 function shutOf(item: Item, policy: GreetingFacts<Item>['policy'], now: Date): Shut {
   if (!item.shut) return null;
   const { state, opensAt } = partTimes(policy ?? { windows: {} }, item.cell, now);
-  return state === 'before' && opensAt
-    ? { state: 'not_open', opens: whenDisp(myt(new Date(opensAt).toISOString().slice(0, 16))) }
+  return state === 'before'
+    ? { state: 'not_open', ...(opensAt ? { opens: whenDisp(myt(new Date(opensAt).toISOString().slice(0, 16))) } : {}) }
     : { state: 'closed' };
 }
 

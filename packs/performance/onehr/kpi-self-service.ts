@@ -27,10 +27,10 @@ export type KpiInput = { lines: { id: string; actual: number | null; note: strin
 export type Refused = { ok: false; error: string };
 export type KpiKept = { ok: true; data: KpiSelf } | Refused;
 
-function windowOf(policy: Pick<Policy, 'windows'>, now: Date): KpiWindow | null {
+function windowOf(policy: Pick<Policy, 'windows' | 'opensByDate'>, now: Date): KpiWindow | null {
   const dates = partTimes(policy, 'pm_results', now);
   const said = (at: string) => whenDisp(myt(new Date(at).toISOString().slice(0, 16)));
-  if (dates.state === 'before' && dates.opensAt) return { state: 'not_open', note: `The results check-in opens on ${said(dates.opensAt)}.` };
+  if (dates.state === 'before') return { state: 'not_open', note: dates.opensAt ? `The results check-in opens on ${said(dates.opensAt)}.` : "The results check-in isn't open yet." };
   if (dates.state === 'closed' && dates.closesAt) return { state: 'closed', note: `The results check-in closed on ${said(dates.closesAt)}.` };
   return null;
 }

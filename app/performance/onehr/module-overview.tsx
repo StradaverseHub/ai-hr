@@ -45,7 +45,7 @@ export async function ModuleOverview({ cycleId, section, module, policy, cycleNa
   const w = partTimes(policy, overviewWindows[module], new Date());
   const date = (instant: string) => new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium' }).format(new Date(instant));
   const notOpen = w.state === 'before', closed = w.state === 'closed';
-  const when = notOpen ? t('opens', { date: date(w.opensAt!) }) : closed ? t('closed', { date: date(w.closesAt!) }) : w.closesAt ? t('closes', { date: date(w.closesAt) }) : t('noDates');
+  const when = notOpen ? (w.opensAt ? t('opens', { date: date(w.opensAt) }) : t('noDates')) : closed ? t('closed', { date: date(w.closesAt!) }) : w.closesAt ? t('closes', { date: date(w.closesAt) }) : t('noDates');
   const late: Late[] = !on || !closed ? [] : raters
     ? raters.filter((r) => r.state !== 'done').map((r) => ({ key: r.employmentId, name: r.name, href: null, company: r.company, department: r.department, detail: t('submitted', { done: r.done, assigned: r.assigned }) }))
     : rows.filter((r) => r.cells[progressModule] && r.cells[progressModule]!.state !== 'done').map((r) => ({ key: r.reviewId, name: r.name, href: `/performance/review/${r.reviewId}`, company: r.company, department: r.department, detail: tp(`labels.${r.cells[progressModule]!.label}`) }));
