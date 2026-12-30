@@ -32533,6 +32533,13 @@
       "replace": "Replace the [[groupRoot.one]] CEO calibration",
       "blend": "Advisory blend · final reviewer decides"
     },
+    "releaseCounts": {
+      "title": "Your group's results",
+      "leaders": "To leaders",
+      "person": "To each person",
+      "of": "{n} of {total}",
+      "note": "A super admin releases results. Your group follows these dates."
+    },
     "takingPart": {
       "title": "Who takes part",
       "count": "{taking} of {people} people",
