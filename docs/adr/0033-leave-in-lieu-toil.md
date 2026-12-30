@@ -155,3 +155,31 @@ What follows from them:
 Section 7 (e) described a company choice. It is gone: a credit granted from this release on is always frozen with
 `carry_forward_at_year_end = true` and ends on its own expiry date only. The year-end close stays for the credits that were
 granted with the flag off. See `docs/adr/2026-12-23-replacement-credit-configuration.md`, the addendum of the same day.
+
+## 12. Addendum: HR enters the credited days (board 08baa4ba, 30 December 2026)
+
+**This supersedes section 10, D5.** HR's Add Replacement Credit no longer turns typed times into a credit: HR types the number of
+days for each date, and attendance is shown beside it for reference. `replacementCreditDaysFrom()` (`core/leave-credit-declared.ts`)
+is the one place that says which of the two HR gets, for the page, the save and the assistant. At the time of writing it still
+answers with the typed times.
+
+- **(a) The days are HR's.** Half a day at a time, from 0.5 to 31 for one date. They travel as the text HR typed and are taken as they
+  are or refused (`creditedDaysFrom`), never rounded, filled in or changed. More than one day is allowed, with a note on the row.
+- **(b) Attendance decides nothing.** No attendance, one clock time missing and attendance that cannot be read are said on the row, each
+  in its own words, and stop nothing. The credit's event says when attendance could not be read.
+- **(c) What still refuses.** Everything that is not about attendance: the HR role, one's own record, the company's switch, service
+  dates, a future date, the roster's day type, a date that is credited, claimed or requested already, First Schedule consent, a missing
+  salary, and an ordinary working day where the company credits none. The hour steps and the hours after a shift no longer apply.
+- **(d) The credit takes the place of that date's overtime pay, whatever its size.** It is refused when that overtime is reserved for
+  pay, and when payroll for the month has started and the date has overtime or its overtime is not known.
+- **(e) It reserves no overtime.** A reservation (`overtime_source_settlement`) takes the calculation's own minutes, and the database
+  refuses more than the calculation proved, so HR's days cannot be written as one. The credit itself bars the pay: payroll leaves out a
+  day with a live credit, the transfer refuses it, and the database refuses to reserve it for pay (0551).
+- **(f) `ot_minutes` is days × 480 and is not time worked.** The column must hold minutes. The event says so (`hrGrant.declaredDays`,
+  `conversionRule.days = 'declared'`), and `daysEnteredByHr` (`db/toil-accrual-sql.ts`) is how a reader tells. Details and My Leave show
+  days and "Entered by HR", never hours. Declared days do not come from a conversion table.
+- **(g) A credited day no longer holds a payroll run.** A day whose overtime cannot be worked out holds the run for a person to correct.
+  With a live credit it pays no overtime and its attendance cannot be corrected, so holding the run would leave nothing to do.
+
+Credits given before this stay as they are, and every reader understands both kinds. An employee's own request is unchanged: its times
+come from attendance (section 10).
