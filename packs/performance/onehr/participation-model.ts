@@ -1,10 +1,13 @@
+import { isGradeH } from './core-participation';
+
 /** Source participation(): adding/removing somebody never changes their right to rate colleagues. */
 export type ParticipationOverride = 'add' | 'remove' | null;
 /** D-P1-22: 'unit_out' is the cycle exclusion rule (company or exact department not taking part). */
-export type ParticipationReason = 'added' | 'removed' | 'confirmed' | 'not_confirmed' | 'confirmed_after_open' | 'left' | 'native_rule' | 'existing_review' | 'unit_out';
-/** Precedence (ADR-0150): left, then the unit rule, then the per-person override, then the opening rule. */
-export function assessmentParticipation(input:{left:boolean;yearsOfService:number|null;confirmationDate:string|null;override?:ParticipationOverride;unitOut?:boolean},openedOn:string):{takingPart:boolean;reason:ParticipationReason} {
+export type ParticipationReason = 'added' | 'removed' | 'confirmed' | 'not_confirmed' | 'confirmed_after_open' | 'left' | 'native_rule' | 'existing_review' | 'unit_out' | 'grade_h';
+/** Precedence (ADR-0150): left, then Grade H (never in the normal review, whatever was added), then the unit rule, then the per-person override, then the opening rule. */
+export function assessmentParticipation(input:{left:boolean;yearsOfService:number|null;confirmationDate:string|null;override?:ParticipationOverride;unitOut?:boolean;jobGrade?:string|null},openedOn:string):{takingPart:boolean;reason:ParticipationReason} {
  if(input.left)return {takingPart:false,reason:'left'};
+ if(gradeHOutside(input.jobGrade))return {takingPart:false,reason:'grade_h'};
  if(input.unitOut)return {takingPart:false,reason:'unit_out'};
  if(input.override)return {takingPart:input.override==='add',reason:input.override==='add'?'added':'removed'};
  if((input.yearsOfService??0)>1)return {takingPart:true,reason:'confirmed'};
@@ -17,4 +20,8 @@ export function assessmentParticipation(input:{left:boolean;yearsOfService:numbe
 export function serviceBeyondYear(hiredOn:string,asOf:string):boolean {
  const anniversary=`${Number(hiredOn.slice(0,4))+1}${hiredOn.slice(4)}`;
  return asOf>anniversary;
+}
+/** The letter grade H, stored with or without the "JG" prefix. */
+export function gradeHOutside(jobGrade:string|null|undefined):boolean {
+ return isGradeH((jobGrade??'').trim().replace(/^JG\s*/i,''));
 }
