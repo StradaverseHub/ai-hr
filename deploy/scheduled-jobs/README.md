@@ -14,6 +14,17 @@ types (board dea9ee30, `scripts/leave-entitlement-schedule.ts`). It starts only 
 Until then a leave type whose section is switched on shows "The scheduler is not running. Contact support." A pass with
 nothing due makes four small statements. The job adds 2 owner connections to the count under "Connections stay open".
 
+While the unit names this job:
+
+- **Before a rollback to a release without it, take `--job leave-entitlement=every-minute` out of `ExecStart`**, then run
+  `systemctl --user daemon-reload` and `systemctl --user restart aihr-scheduled-jobs`. An older release does not know the
+  job: the process stops with "Unknown scheduled job: leave-entitlement" and status 2, and `RestartPreventExitStatus=2`
+  keeps the whole service down, so provisioning and the notification emails stop too. `deploy.sh` only prints a warning
+  that the scheduled jobs did not restart. If it has happened, the same three steps bring the service back.
+- **`install.sh install` writes the unit of the repository, and so removes the job.** Add it again afterwards.
+- **`install.sh check` reports "installed, DIFFERS from this release"** for as long as the job is in the unit file.
+- **A normal release leaves the unit as it is:** `deploy.sh` restarts the service and does not write its unit.
+
 Why: each cold start allocated about 0.6 GB a minute on staging and opened new direct database connections. Those
 connections planned every statement cold under row security (166 ms against 8–9 ms warm) and were the main
 remaining source of new database sessions (about 4 a minute).
