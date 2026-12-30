@@ -5,7 +5,7 @@
  * Each panel is written by the panel's normal writer (`assignOnehrPanelTx`).
  */
 import { sql } from 'drizzle-orm';
-import { assertModuleEnabled } from '../../../core/module-gate';
+import { assertModuleEnabled } from '../../../core/entitlements';
 import type { Tx } from '../../../db/client';
 import { loadAssessmentAdminCycleTx, auditAssessmentAdminTx } from './admin-context';
 import { ImportRefusal, registerImport, type Classified, type PlannedWrite, type RowError, type SpecRun } from './imports-model';
