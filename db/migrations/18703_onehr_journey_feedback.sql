@@ -2,7 +2,7 @@
 -- made when the card is shown and never deleted. A face is 1 to 5; a written line is at most 300 characters.
 --
 -- A person adds and changes their own row only. It is read by that person, by the tenant-wide super admin, and by a company or
--- unit admin whose role ticks reports.feedback, for people inside their own companies (app.onehr_admin_ticked). Nobody else.
+-- unit admin whose role ticks reports.feedback, for people in the companies of their OneHR admin scope (app.onehr_my_scope). Nobody else.
 -- app.onehr_feedback_where() hands every signed-in person the one setting that says where the card is asked, and nothing else
 -- from the OneHR settings table.
 -- Additive. Applies as the restricted owner. Carries no deployment authority.
@@ -29,7 +29,9 @@ CREATE FUNCTION app.onehr_feedback_admin_reads(wanted_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS(SELECT 1 FROM public.app_user u
     JOIN public.employment e ON e.tenant_id = u.tenant_id AND e.person_id = u.person_id
-    WHERE u.tenant_id = app.current_tenant_id() AND u.id = wanted_user AND app.onehr_admin_ticked('reports.feedback', e.id))
+    WHERE u.tenant_id = app.current_tenant_id() AND u.id = wanted_user AND NOT app.is_self_person(e.person_id)
+      AND coalesce((app.onehr_my_access() -> 'adminRole' -> 'items') ? 'reports.feedback', false)
+      AND e.company_id IN (SELECT c FROM app.onehr_my_scope() AS c))
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_feedback_admin_reads(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.onehr_feedback_admin_reads(uuid) TO ai_hr_app;--> statement-breakpoint
