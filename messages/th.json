@@ -34727,6 +34727,35 @@
       "profileRefused": "การเปลี่ยนแปลงที่ยังไม่อัปเดต"
     },
     "personPage": {
+      "chats": {
+        "title": "AI conversations",
+        "none": "No AI conversation on record.",
+        "noneInCycle": "No AI conversation on record for this cycle.",
+        "note": "Read only. Only the super admin can open it, and each time it opens goes in the audit log.",
+        "messages": "{n, plural, one {# message} other {# messages}}",
+        "cycle": "Cycle",
+        "open": "Open",
+        "ownCount": "{cycle} · As an employee · {n, plural, one {# message} other {# messages}}, {theirs} from them",
+        "leadCount": "{cycle} · As a manager · {n, plural, one {# message} other {# messages}}, {theirs} from them",
+        "employee": "Employee",
+        "leader": "Manager",
+        "ai": "OneHR AI",
+        "drafted": "Showed a drafted remark",
+        "part": {
+          "setting": "KPI setting",
+          "evidence": "Evidence",
+          "journey": "Check-in",
+          "team": "Team review",
+          "results": "KPI check-in",
+          "moderation": "KPI review",
+          "competency": "Competency",
+          "career": "Career Plan",
+          "feedback": "360 Feedback",
+          "calibration-performance": "Performance calibration",
+          "calibration-potential": "Potential calibration",
+          "calibration-both": "Talent Box"
+        }
+      },
       "people": "People",
       "cycle": "Cycle",
       "view": "View",

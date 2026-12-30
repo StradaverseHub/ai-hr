@@ -24,6 +24,8 @@ export default async function PersonPage({ params, searchParams }: {
   ]);
   const p = await perf.readPersonAdmin(session, employmentId, wanted);
   if (!p) notFound();
+  // Counts only, and only for the super admin; the words open on a page of their own, which logs each open.
+  const chats = p.isSuper ? await perf.listPersonConversations(session, employmentId) : null;
 
   const { person, cycle, leaders } = p;
   const day = (iso: string) => format.dateTime(new Date(iso.length === 10 ? `${iso}T00:00:00+08:00` : iso), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
@@ -130,6 +132,19 @@ export default async function PersonPage({ params, searchParams }: {
             {p.needs.length === 0 && p.unchecked.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{t('needs.nothing')}</p>}
             {p.unchecked.length > 0 && <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
               {t('needs.unchecked', { list: format.list(p.unchecked.map((u) => t(`unchecked.${u}`))) })}</p>}
+          </Card>}
+
+          {chats && <Card>
+            <h2 className={head}>{t('chats.title')}</h2>
+            {chats.length === 0 ? <p className="px-4 py-3 text-sm text-muted-foreground">{t('chats.none')}</p>
+              : <ul className="divide-y divide-border">
+                {chats.map((c) => <li key={c.id} className="flex items-baseline gap-4 px-4 py-3 text-sm">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.name}</span>
+                  <span className="text-right text-muted-foreground">{t('chats.messages', { n: c.own.n + c.lead.n })}</span>
+                  {/* Never fetched ahead: fetching the page is an open, and every open is logged. */}
+                  <Link prefetch={false} href={`/performance/people/${employmentId}/conversations?cycle=${c.id}`} className={link}>{t('go.open')}</Link>
+                </li>)}
+              </ul>}
           </Card>}
 
           <Card>
