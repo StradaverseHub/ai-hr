@@ -34,7 +34,8 @@ export function SteadySubmit({
           </span>
         ))}
         <span className={className}>
-          <span className="action-spinner" />
+          {/* Its size only: nothing turns on the page while nothing is being saved. */}
+          <span className="action-spinner" style={{ animation: 'none' }} />
           {saving}
         </span>
       </span>

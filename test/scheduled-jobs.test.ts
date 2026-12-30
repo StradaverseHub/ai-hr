@@ -24,6 +24,12 @@ describe('arguments',()=>{
   });
   expect(parseScheduledJobsArgs(['--log-dir','/l','--job','provision=every-minute'],{AIHR_ALERT_TAIL:'5'}).jobs[0].alertTail).toBe(5);
  });
+ it('knows the Automatic Entitlement Scheduler, which runs only where an operator names it (dea9ee30)',()=>{
+  const unit=fs.readFileSync(path.join(__dirname,'..','deploy/scheduled-jobs/aihr-scheduled-jobs.service'),'utf8');
+  expect(unit).toContain('--job provision=every-minute');
+  expect(unit).not.toContain('leave-entitlement');
+  expect(parseScheduledJobsArgs(['--log-dir','/l','--job','leave-entitlement=every-minute'],{}).jobs).toEqual([{key:'leave-entitlement',cadence:{kind:'every-minute'},alertTail:20}]);
+ });
  it.each([
   [['--job','provision=every-minute']],
   [['--log-dir','relative','--job','provision=every-minute']],
