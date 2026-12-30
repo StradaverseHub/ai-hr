@@ -1,4 +1,5 @@
 import {assessmentDefaultPolicyTx,publishAssessmentCatalogueTx} from './catalogue-default-service';
+import { viewerHoldsNoHodRole } from './core-intake-store';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -601,7 +602,8 @@ export async function moveAssessmentTalentBox(ctx:SessionContext,sessionId:strin
  */
 export async function saveOnehrCalibrationTx(tx:Tx,ctx:SessionContext,sessionId:string,expected:number,p:{reviewId:string;axis:'performance'|'potential'|'both';performance:PMBand|null;potential:PotentialBand|null;performanceNote:string;potentialNote:string;pip?:boolean;promotion?:boolean;specialReward?:boolean;confirmTalentDecisions?:boolean},dryRun=false,talentBoxMove=false,options:{enforceMoveCap?:boolean}={}) {
   const {session,cycle}=await loadCalibration(tx,sessionId,expected);if(session.lockedAt||!['open','calibration'].includes(cycle.native.status))throw Error('This calibration is locked.');
-  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
+  let {pm,pot}=needsAxes(cycle.policy,p.axis,session.tier);if(!pm&&!pot)throw Error('This assessment axis is disabled.');if(session.tier==='hod'&&await viewerHoldsNoHodRole(tx,ctx))throw Error('A calibrator or CEO holds no HOD role.');
+  calibrationWindows(cycle.policy,session.tier as Tier,p.axis);
   if(talentBoxMove&&!['bu','bg','group'].includes(session.tier))throw Error('This action belongs to the Talent Box.');
   const [entry]=await tx.select().from(onehrCalibrationEntry).where(and(eq(onehrCalibrationEntry.sessionId,sessionId),eq(onehrCalibrationEntry.reviewId,p.reviewId)));
   if(!entry||await isSelf(tx,entry.employmentId))throw Error('This assessment cannot be calibrated by you.');
@@ -1680,7 +1682,10 @@ function workspaceSessionsTx(tx:Tx) {
 type WorkspaceSessionRow=Awaited<ReturnType<typeof workspaceSessionsTx>>[number];
 async function calibrationWorkspaceItemsTx(tx:Tx,ctx:SessionContext,sessions:WorkspaceSessionRow[]) {
   const items:PerformanceWorkspaceItem[]=[];
+  // A calibrator or CEO holds no HOD role: no Department review step, whatever a session's reviewer list says.
+  const noHod=sessions.some(s=>s.session.tier==='hod')&&await viewerHoldsNoHodRole(tx,ctx);
   for(const {session,cycle,policy:raw} of sessions){
+   if(session.tier==='hod'&&noHod)continue;
    const view=session.tier==='hod'?'dept':session.tier==='final'?'group':session.tier as 'bu'|'bg'|'group';
    const policy=policySchema.parse(raw),parts=leaderWorkspaceParts(policy,session.tier as Tier,session);
    const [work]=await tx.execute<{entries:CalibrationWorkEntry[]}>(sql`select app.assessment_calibration_work(${session.id}::uuid) as entries`);
