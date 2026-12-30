@@ -9395,6 +9395,27 @@
       "when": 1795495011501,
       "tag": "11501_onehr_group_chief_group_read",
       "breakpoints": true
+    },
+    {
+      "idx": 15900,
+      "version": "7",
+      "when": 1795495012500,
+      "tag": "12500_onehr_access_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 15910,
+      "version": "7",
+      "when": 1795495012510,
+      "tag": "12510_onehr_my_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 15920,
+      "version": "7",
+      "when": 1795495012520,
+      "tag": "12520_onehr_seat_directory",
+      "breakpoints": true
     }
   ]
 }

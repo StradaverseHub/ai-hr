@@ -21,7 +21,8 @@ import {
   superBandRemark, talentCategory, withSuperRemark,
 } from './yearend-talent-move-model';
 import { round2MoveGate, round2OpenNote, round2R1GpTake, round2RemarkOf, type Round2Env, type Round2Store } from './yearend-tbox-round2-service';
-import { LEADER_ABILITY_LABEL, leaderTierAbility } from './yearend-permissions';
+import { abilitiesOff, leaderRefusalOf } from './access-leader';
+import { leaderTierAbility } from './yearend-permissions';
 
 export interface MoveUser { id: number; role: string | null; admin_bg: string | null; full_name: string | null; company: string | null }
 export type Axis = 'perf' | 'pot';
@@ -110,16 +111,14 @@ export class GPRowRemarkRequired extends Error {
 
 // ---- leader ability (leader_can L14682, leader_ability_off L14722) ----
 // The Chairman's tick (_chair_off_ability) is slice 7: with ONEHR_CHAIR off it never applies.
-export async function leaderCan(store: TalentMoveStore, h: TalentMoveHooks, u: MoveUser, ability: string | null): Promise<boolean> {
-  if (!ability || u.role === 'admin') return true;
-  if (!ability.startsWith('ec.') && (await h.unitOut(u))) return false;
-  return !(await store.leaderOff()).has(ability);
-}
+// The rule and its words are access-leader.ts; this only reads its inputs. As in OneHR's leader_can, an admin passes here.
 export async function leaderAbilityOff(store: TalentMoveStore, h: TalentMoveHooks, u: MoveUser, ability: string | null): Promise<string | null> {
-  if (await leaderCan(store, h, u, ability)) return null;
-  const x = await h.unitOut(u);
-  if (x) return `${x.label} isn't taking part in ${(await h.activeCycleName()) ?? 'this cycle'}, so there's nothing for you to do in it.`;
-  return `${LEADER_ABILITY_LABEL[ability ?? ''] ?? 'This'} is switched off for your role in OneHR.`;
+  if (!ability || u.role === 'admin') return null;
+  const unitOut = ability.startsWith('ec.') ? null : await h.unitOut(u);
+  return leaderRefusalOf(ability, await store.leaderOff(), { name: unitOut && (await h.activeCycleName()), unitOut });
+}
+export async function leaderCan(store: TalentMoveStore, h: TalentMoveHooks, u: MoveUser, ability: string | null): Promise<boolean> {
+  return (await leaderAbilityOff(store, h, u, ability)) === null;
 }
 
 // ---- Group People rows ----
@@ -348,7 +347,7 @@ export function createMemoryTalentMoveStore(world: MemoryWorld, now: () => strin
     async user(id) { return t.users.find((x) => x.id === id) ?? null; },
     async leaderOff() {
       const rows = world.leader_role_access ?? [];
-      const off = new Set(rows.filter((r) => !r.allowed).map((r) => r.ability));
+      const off = abilitiesOff(rows);
       const on = new Set(rows.filter((r) => r.allowed).map((r) => r.ability));
       for (const k of defaultOff) if (!on.has(k)) off.add(k);
       return off;

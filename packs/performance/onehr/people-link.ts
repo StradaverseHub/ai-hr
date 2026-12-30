@@ -46,6 +46,8 @@ export interface PeopleLink {
   hodOf(employmentId: string): LinkedPerson | null;
   reports(): LinkedPerson[];
   relationTo(employmentId: string): 'self' | LeaderRelation | null;
+  /** Every relation that holds, not only the strongest: a BU CEO who is also the line manager is both. Empty for themself. */
+  relationsTo(employmentId: string): ReadonlySet<LeaderRelation>;
 }
 
 /** OneHR's order when one person is several things to another: the higher relation answers. */
@@ -94,6 +96,8 @@ export function createPeopleLink(
 
   const mine = viewerIds.filter((id) => people.has(id));
   const me = linked(mine[0]);
+  const relationsTo = (id: string): Set<LeaderRelation> =>
+    new Set(people.has(id) ? mine.flatMap((own) => intake.leaderRelationsOf(own, id, grants)) : []);
   return {
     me,
     roles: [...new Set(mine.flatMap((id) => intake.viewerRolesOf(id, grants)))],
@@ -112,8 +116,12 @@ export function createPeopleLink(
       if (!me || !subject) return null;
       // Themself under any of their employments.
       if (subject.personId === people.get(me.employmentId)!.personId) return 'self';
-      const held = new Set(mine.map((own) => intake.leaderRelationOf(own, id, grants)));
+      const held = relationsTo(id);
       return RELATION_ORDER.find((relation) => held.has(relation)) ?? null;
+    },
+    relationsTo: (id) => {
+      const subject = people.get(id);
+      return subject && me && subject.personId !== people.get(me.employmentId)!.personId ? relationsTo(id) : new Set();
     },
   };
 }

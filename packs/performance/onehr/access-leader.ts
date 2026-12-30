@@ -41,7 +41,7 @@ export function leaderRefusalOf(ability: string | null, off: ReadonlySet<string>
 }
 
 /** The set of abilities switched off, from stored rows. */
-export const abilitiesOff = (rows: Iterable<{ ability: string; allowed: boolean }>): Set<string> => {
+export const abilitiesOff = (rows: Iterable<{ ability: string; allowed: boolean | number }>): Set<string> => {
   const off = new Set<string>();
   for (const row of rows) if (!row.allowed) off.add(row.ability);
   return off;
