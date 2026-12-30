@@ -14,6 +14,7 @@ import { buBand, buEarlyShut, buMoveBlock, buPair, buRatio, buSignBlock, talentO
 import { HOD_STAGES, stageCurve, stageSpread } from './gradeh-hod-model';
 import { gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
+import { openedPolicy, useOpenings } from './late-pass-store';
 import { policySchema } from './model';
 
 const NOT_FOUND = 'Not found.';
@@ -38,12 +39,13 @@ async function open(tx: Tx, ctx: SessionContext, wanted: { companyId?: string; c
     review: sql<BuStored | null>`app.onehr_gradeh_bu_review(${cycle.cycleId}::uuid, ${wanted.companyId ?? null}::uuid)`,
   }).from(sql`(SELECT 1) one`);
   if (!row?.review) throw new Error(NOT_FOUND);
-  const unit = row.review;
+  const unit = row.review, me = a.link.me.employmentId;
+  const dates = await openedPolicy(tx, ctx, cycle.cycleId, policy, ['gradeh_buceo'], [me], undefined, new Date(), unit.companyId);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
   const ratio = buRatio(unit, stored, cycle.cycleId);
   return {
-    cycle, unit, ratio,
-    shut: gradehWindowShut(policy, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
+    cycle, me, unit, ratio,
+    shut: gradehWindowShut(dates, 'gradeh_buceo') ?? buEarlyShut(gradehSetting('bu_fallback_at', stored, cycle.cycleId), unit, new Date()),
     spread: (axis: (typeof HOD_STAGES)[number]) => stageSpread(
       unit.people.map((p) => ({ bands: { pot: { lm: null, hod: buBand(p, 'pot') }, perf: { lm: null, hod: buBand(p, 'perf') } } })),
       axis, stageCurve(axis, stored, cycle.cycleId, unit.unitCurve), policy),
@@ -118,6 +120,7 @@ export async function signGradehBu(ctx: SessionContext, input: z.infer<typeof gr
     // The bands just checked: the database refuses if any has changed since.
     const bands = Object.fromEntries(o.unit.people.map((p) => [p.employmentId, buPair(p)]));
     await tx.execute(sql`SELECT app.onehr_gradeh_bu_sign(${input.cycleId}::uuid, ${input.companyId}::uuid, ${JSON.stringify(bands)}::jsonb)`);
+    await useOpenings(tx, input.cycleId, o.me, ['gradeh_buceo'], null);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_bu_signoff', actor: actorOf(ctx),
       payload: { companyId: input.companyId, people: o.unit.people.length },

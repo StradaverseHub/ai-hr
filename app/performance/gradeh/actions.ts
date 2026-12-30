@@ -10,6 +10,7 @@ import { publicErrorMessage } from '@/lib/public-error';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
+import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
 const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all', ...(SearchField | 'all')[]];
 /** A value the list doesn't offer is dropped, never passed on. */
@@ -54,6 +55,30 @@ export async function addGradehAction(_before: AddGradehState, form: FormData): 
       bringIn: form.get('bringIn') === '1', reason: text('reason'),
     });
     revalidatePath('/performance/gradeh');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+/** What of this person's can be sent back; null when there is nothing or it isn't this admin's to do. */
+export async function gradehReopenAction(employmentId: string) {
+  return gradehReopenForm(await requireOnehrAdminAccess(), employmentId);
+}
+
+export type ReopenGradehState = { error?: string; message?: string };
+
+export async function reopenGradehAction(_before: ReopenGradehState, form: FormData): Promise<ReopenGradehState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  const kind = z.enum(['lm', 'hod', 'bu']).safeParse(text('kind')), part = z.enum(['pot', 'perf']).safeParse(text('part'));
+  if (!kind.success) return { error: 'This page is out of date. Open it again.' };
+  try {
+    const done = await reopenGradeh(s, {
+      cycleId: text('cycleId'), employmentId: text('employmentId'), kind: kind.data, target: text('target'),
+      part: part.success ? part.data : null, fresh: text('start') === 'fresh', reason: text('reason'), until: text('until'), seen: text('seen'),
+    });
+    revalidatePath('/performance/gradeh', 'layout');
     return { message: done.message };
   } catch (error) {
     return { error: publicErrorMessage(error) };

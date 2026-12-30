@@ -19,7 +19,7 @@ import { storedTextRefusal } from './source-screen';
 
 export const gradehSwitchedOn = (): boolean => process.env.ONEHR_GRADEH === '1';
 
-const open = async (tx: Tx, ctx: SessionContext): Promise<Access> => {
+export const open = async (tx: Tx, ctx: SessionContext): Promise<Access> => {
   if (!gradehSwitchedOn()) throw new Error('Not found.');
   return loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
 };
@@ -34,7 +34,7 @@ export async function gradehAdminTab(ctx: SessionContext): Promise<'settings' | 
 }
 
 /** The year-end cycle that is running; null when there is none. */
-async function yearEnd(tx: Tx) {
+export async function yearEnd(tx: Tx) {
   const [row] = await tx.select({ cycleId: reviewCycle.id, name: reviewCycle.name, policy: onehrCycle.policy })
     .from(reviewCycle).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))

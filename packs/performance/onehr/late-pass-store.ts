@@ -2,8 +2,8 @@
 // competencies, career plan and calibration all ask here and hand the answer to `partState`.
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
-import type { PartDates } from './access-rules';
-import type { WindowCell } from './model';
+import { partState, type PartDates } from './access-rules';
+import type { Policy, WindowCell } from './model';
 
 export type Opening = Pick<PartDates, 'latePassUntil' | 'reopenUntil'>;
 export interface Openings {
@@ -17,8 +17,8 @@ interface Row extends Record<string, unknown> { kind: 'late' | 'reopen'; holder:
 
 const later = (a: string | null | undefined, b: string) => (a && Date.parse(a) >= Date.parse(b) ? a : b);
 
-/** One query for any number of people. Rows the session may not read are simply absent, so nothing opens by mistake. */
-export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string, holderEmploymentIds: readonly string[]): Promise<Openings> {
+/** One query for any number of people. `unitId`: a pass given for another unit doesn't count. Rows the session may not read are simply absent, so nothing opens by mistake. */
+export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string, holderEmploymentIds: readonly string[], unitId?: string): Promise<Openings> {
   const ids = [...new Set(holderEmploymentIds)];
   const list = sql.join(ids.map(id => sql`${id}::uuid`), sql`, `);
   const rows = ids.length ? await tx.execute<Row>(sql`
@@ -26,6 +26,7 @@ export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string,
     from (
       select 'late' as kind, tenant_id, cycle_id, holder_employment_id, subject_employment_id, part, until_at
         from performance_onehr_late_pass where closed_at is null and until_at > now()
+          and (${unitId ?? null}::text is null or scope_key is null or scope_key = ${unitId ?? null}::text)
       union all
       select 'reopen', tenant_id, cycle_id, holder_employment_id, subject_employment_id, part, until_at
         from performance_onehr_reopen where closed_at is null and (until_at is null or until_at > now())
@@ -48,6 +49,37 @@ export async function loadOpenings(tx: Tx, ctx: SessionContext, cycleId: string,
       return out;
     },
   };
+}
+
+type Dated = Pick<Policy, 'windows'>;
+const datesOf = (policy: Dated, part: WindowCell) => ({ opensAt: policy.windows[part]?.opensAt ?? null, closesAt: policy.windows[part]?.closesAt ?? null });
+
+/** The cycle's dates as these holders have them: a closed step held open by a late pass or a reopen closes when that ends.
+ * Every window check on a policy then answers for them. */
+export function withOpenings<P extends Dated>(policy: P, openings: Openings, parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date()): P {
+  const windows: Policy['windows'] = { ...policy.windows };
+  let changed = false;
+  for (const part of parts) {
+    const own = datesOf(policy, part);
+    if (partState(own, now).state !== 'closed') continue;
+    for (const holder of holderEmploymentIds) {
+      const opening = openings.get(holder, part, subjectEmploymentId);
+      if (!partState({ ...own, ...opening }, now).canAct) continue;
+      // An opening with no end leaves the step with no closing date.
+      const ends = [opening.reopenUntil, opening.latePassUntil].filter((u): u is string => !!u).sort((a, b) => Date.parse(b) - Date.parse(a));
+      windows[part] = { opensAt: own.opensAt ?? own.closesAt, closesAt: opening.reopenUntil === null ? null : ends[0] ?? null };
+      changed = true;
+      break;
+    }
+  }
+  return changed ? { ...policy, windows } : policy;
+}
+
+/** `withOpenings`, reading the openings first. No read when none of the steps has closed. */
+export async function openedPolicy<P extends Dated>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
+  parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date(), unitId?: string): Promise<P> {
+  if (!holderEmploymentIds.length || !parts.some(part => partState(datesOf(policy, part), now).state === 'closed')) return policy;
+  return withOpenings(policy, await loadOpenings(tx, ctx, cycleId, holderEmploymentIds, unitId), parts, holderEmploymentIds, subjectEmploymentId, now);
 }
 
 /** A submit uses up what opened the step. The holder's own session only; call it in the submit's transaction. */

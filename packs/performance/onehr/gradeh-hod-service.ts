@@ -15,6 +15,7 @@ import {
 } from './gradeh-hod-model';
 import { GRADEH_DEFAULT_BAND, gradehSetting } from './gradeh-model';
 import { gradehWindowShut } from './gradeh-window';
+import { openedPolicy, useOpenings } from './late-pass-store';
 import { policySchema } from './model';
 
 const NOT_FOUND = 'Not found.';
@@ -36,7 +37,8 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   // Whose people these are, seats and admin accounts included, is the database's one rule. Nobody means no page.
   const [row] = await tx.select({ review: sql<HodStored | null>`app.onehr_gradeh_hod_review(${cycle.cycleId}::uuid)` }).from(sql`(SELECT 1) one`);
   if (!row?.review) throw new Error(NOT_FOUND);
-  const review = row.review;
+  const review = row.review, me = a.link.me.employmentId;
+  const dates = await openedPolicy(tx, ctx, cycle.cycleId, policy, ['gradeh_hod_pot', 'gradeh_hod_perf'], [me]);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
   const early = earlyShut(gradehSetting('hod_fallback_at', stored, cycle.cycleId), review.people, {
     gradeh_deemed_on: gradehSetting('gradeh_deemed_on', stored, cycle.cycleId),
@@ -48,13 +50,13 @@ async function open(tx: Tx, ctx: SessionContext, cycleId?: string) {
   const stage = (key: HodStage) => {
     const signedAt = review.signed[key] ?? null;
     const shut = (review.unitSigned && !signedAt ? 'The BU CEO has signed off this unit, so nothing changes now.' : null)
-      ?? gradehWindowShut(policy, key === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf') ?? early
+      ?? gradehWindowShut(dates, key === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf') ?? early
       ?? (key === 'perf' && !review.signed.pot ? 'Submit Grade H potential first: performance opens after it.' : null)
       ?? (signedAt ? `You have submitted ${STAGE_WORD[key]}, so it can't change now.` : null);
     const spread = stageSpread(review.people, key, stageCurve(key, stored, cycle.cycleId, review.unitCurve), policy);
     return { signedAt, shut, spread, block: submitBlock(review.people, key, spread) };
   };
-  return { cycle, people: review.people, stage };
+  return { cycle, me, people: review.people, stage };
 }
 
 function writable(o: Awaited<ReturnType<typeof open>>, stage: HodStage) {
@@ -138,6 +140,7 @@ export async function signGradehHod(ctx: SessionContext, input: z.infer<typeof g
     // The bands just checked: the database refuses if any has changed since.
     const bands = Object.fromEntries(o.people.map((p) => [p.employmentId, presentBand(p, input.stage)]));
     await tx.execute(sql`SELECT app.onehr_gradeh_hod_sign(${input.cycleId}::uuid, ${input.stage}, ${JSON.stringify(bands)}::jsonb)`);
+    await useOpenings(tx, input.cycleId, o.me, [input.stage === 'pot' ? 'gradeh_hod_pot' : 'gradeh_hod_perf'], null);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: input.cycleId, eventType: 'onehr.gradeh_hod_signoff', actor: actorOf(ctx),
       payload: { stage: input.stage, people: o.people.length },

@@ -1,12 +1,14 @@
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { Card, PageHeader } from '@/components/ui';
 import { ROUTE_LABEL } from '@/packs/performance/onehr/gradeh-people-model';
-import { openGradehAction } from '../actions';
+import { gradehReopenAction, openGradehAction } from '../actions';
+import { ReopenGradeh } from './reopen';
 
-/** One person on the Grade H list, read only. Where the appraisal stands is not shown until it can be worked out. */
+/** One person on the Grade H list. Where the appraisal stands is not shown until it can be worked out. */
 export default async function GradehPersonPage({ params }: { params: Promise<{ employmentId: string }> }) {
   await requireOnehrAdminAccess();
   const { cycle, row } = await openGradehAction((await params).employmentId);
+  const reopen = await gradehReopenAction(row.employmentId);
   const facts: [string, string | null][] = [
     ['Employee ID', row.employeeNo],
     ['Business group', row.businessGroup],
@@ -30,6 +32,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
           ))}
         </dl>
       </Card>
+      <ReopenGradeh employmentId={row.employmentId} form={reopen} />
     </div>
   );
 }
