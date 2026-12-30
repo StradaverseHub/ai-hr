@@ -19,7 +19,9 @@ vi.mock('../lib/session',async original=>({...(await original<typeof import('../
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import ApproveOnBehalfPage from '../app/attendance/on-behalf/approve/page';
+import {withTenant} from '../db/client';
 import {attendanceOnBehalfPending} from '../core/attendance-on-behalf-pending';
+import {permittedCompaniesTx} from '../core/attendance-on-behalf-permission';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
@@ -92,6 +94,23 @@ it('11130: the waiting requests are found by their own index, and the page says 
  await owner.client.unsafe(`drop index public.${INDEX}`);
  try{expect(await answers()).toEqual(answered);}finally{await owner.client.unsafe(installed);await owner.client`analyze attendance_workflow_request`;}
  expect(await definition()).toBe(installed);
+},600_000);
+
+it('the companies the caller may act for are those of the check made pair by pair, also through a company above',async()=>{
+ const {multi,group,single}=fixture.personas;
+ // A role of one company in turn: the group company, the six regions with companies under them, and three without.
+ const callers:SessionContext[]=[group,multi,single,...fixture.companyIds.slice(0,10).map(companyId=>({...multi,grants:[{role:'hr_admin',companyId}]}) as SessionContext),{...multi,grants:[{role:'employee',companyId:null}]} as SessionContext];
+ let most=0;
+ for(const who of callers){
+  const {found,pairs}=await withTenant(who,async tx=>({found:await permittedCompaniesTx(tx,who,'approve'),
+   pairs:await tx.execute<{id:string;role:string}>(sql`select distinct c.id,given.role from company c join jsonb_to_recordset(${JSON.stringify(who.grants??(who.roles??[]).map(role=>({role,companyId:null})))}::jsonb) as given(role text,"companyId" uuid)
+    on (given."companyId" is null or given."companyId"=c.id or app.is_company_descendant(c.id,given."companyId")) and app.has_role_for(given.role,c.id) where c.tenant_id=${b.tenantId}::uuid`)}));
+  // With no override stored, these roles hold the permission by default.
+  const expected=[...new Set([...pairs].filter(p=>['hr_admin','super_admin','manager'].includes(p.role)).map(p=>p.id))].sort();
+  expect([...found].sort(),JSON.stringify(who.grants)).toEqual(expected);
+  if(who.grants?.length===1&&who.grants[0].companyId)most=Math.max(most,found.length);
+ }
+ expect(most,'a role of a company counts for the companies under it').toBeGreaterThan(1);
 },600_000);
 
 it('one opening costs the same few statements for one company and for all of them, and stays inside its time',async()=>{

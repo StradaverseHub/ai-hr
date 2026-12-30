@@ -23,7 +23,8 @@
  *
  * COST: one statement whatever the number of companies, approvers and requests. The requests are found by the index of those
  * still waiting (11130), so decided ones and other companies' never reach the per-row part of the read rules, which is most of
- * what is left. An approver carries their own requests, so nothing is looked up by approver again.
+ * what is left. An approver carries their own requests, so nothing is looked up by approver again. The company tree is walked only
+ * for a company the caller's own roles do not name.
  * test/attendance-on-behalf-read-budget-1d8bcf8e.test.ts measures it.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -121,11 +122,11 @@ export async function attendanceOnBehalfPending(ctx: SessionContext, query: Pick
     type Json = { approvers: number; requests: number; shared: number; most: number; page: OnBehalfApprover[]; pageFound: boolean; approver: OnBehalfApprover | null;
       rows: (Omit<OnBehalfRequest, 'submittedAt' | 'pendingSince'> & { submittedAt: string; pendingSince: string | null })[]; rowsFound: boolean };
     const [read] = await tx.execute<Json>(sql`with managed as materialized (select app.employment_admin_maps(true)->'a' as companies),
+     hr_role as materialized (select r.company_id from role_assignment r where r.app_user_id=${userId}::uuid and r.tenant_id=app.current_tenant_id() and r.role::text in ('hr_admin','super_admin')),
      hr_company as materialized (
       select c.id from company c cross join managed where c.tenant_id=app.current_tenant_id() and ${anyUuid(sql`c.id`, permitted)}
        and (managed.companies->'all' is not null or managed.companies->'ids'->c.id::text is not null)
-       and exists(select 1 from role_assignment r where r.app_user_id=${userId}::uuid and r.tenant_id=c.tenant_id and r.role::text in ('hr_admin','super_admin')
-        and (r.company_id is null or r.company_id=c.id or app.is_company_descendant(c.id,r.company_id)))
+       and (exists(select 1 from hr_role r where r.company_id is null or r.company_id=c.id) or exists(select 1 from hr_role r where app.is_company_descendant(c.id,r.company_id)))
      ), line as materialized (${administrativeDownline(personId)}),
      waiting as materialized (
       select w.id,w.correction_id,w.employment_id,w.current_stage,w.routing_version,w.application_type,jsonb_array_length(w.stages) as steps,w.stages->w.current_stage as level,
