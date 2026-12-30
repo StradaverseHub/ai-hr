@@ -10207,6 +10207,13 @@
       "when": 1795495018900,
       "tag": "18900_onehr_admin_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 22300,
+      "version": "7",
+      "when": 1795495019000,
+      "tag": "19000_onehr_join_12_functions",
+      "breakpoints": true
     }
   ]
 }
