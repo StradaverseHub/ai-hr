@@ -1,7 +1,7 @@
 // The line manager's Grade H draft. Who may open a person is asked of the database (app.onehr_gradeh_appraises), so
 // anyone else reads "Not found.". Scores are worked out from what is stored; the page sends answers only.
 // Every save carries the version the page was opened on: an older one is refused and nothing is written.
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
@@ -17,6 +17,7 @@ import { gradehSetting } from './gradeh-model';
 import {
   ADDED_UP, answersIn, draftBlockers, draftScores, draftStatus, lineIn, ratingsIn, remark, type Draft,
 } from './gradeh-appraisal-model';
+import { FORM_TEXT_MISSING } from './form-text-model';
 import { gradehFormText, gradehScales } from './form-text-service';
 import { policySchema } from './model';
 
@@ -197,5 +198,50 @@ export async function saveGradehDraft(ctx: SessionContext, input: z.input<typeof
       actor: actorOf(ctx), payload: { cycleId: cycle.cycleId, step: step.name, version },
     });
     return { version };
+  });
+}
+
+export const gradehSubmitSchema = z.object({
+  employmentId: z.string().uuid(), cycleId: z.string().uuid(), version: z.number().int().nonnegative(),
+  conversationHeld: z.boolean().optional(), promo: z.enum(['no', 'yes']).optional(), promoReason: z.string().max(5000).optional(),
+});
+
+// Submitting stores the worked-out result with the submission. Sent again, it changes nothing.
+export async function submitGradehAppraisal(ctx: SessionContext, input: z.input<typeof gradehSubmitSchema>) {
+  const p = gradehSubmitSchema.parse(input);
+  const userId = ctx.userId;
+  if (!userId) throw new Error('Sign in to submit.');
+  return withPerformanceTenant(ctx, async (tx) => {
+    const { me, cycle, settings } = await open(tx, ctx);
+    if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
+    const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
+    if (!d) throw new Error(NOT_FOUND);
+    if (d.record.lmSubmittedAt) return { submitted: true };
+    if (!ready(d)) throw new Error(WAIT_STAFF);
+    if (!(await gradehFormText(tx))) throw new Error(FORM_TEXT_MISSING);
+    if (d.record.version !== p.version) throw new Error(STALE);
+    const words: Partial<typeof R.$inferInsert> = {};
+    if (p.conversationHeld !== undefined) d.record.conversationHeld = words.conversationHeld = p.conversationHeld;
+    if (p.promo !== undefined) d.record.promo = words.promoNominate = p.promo;
+    if (p.promoReason !== undefined) d.record.promoReason = words.promoReason = remark(p.promoReason, 'reason') || null;
+    if (p.promo === 'no') d.record.promoReason = words.promoReason = null;
+    const blockers = draftBlockers(d, settings);
+    const c = draftScores(d, settings);
+    if (!blockers.length && (c.problems.length || (c.perfBand === null && !c.sharedWait.length) || c.potBand === null)) {
+      blockers.push('the result cannot be worked out');
+    }
+    if (blockers.length) throw new Error(`Not ready to submit: ${blockers.join('; ')}.`);
+    const now = new Date();
+    const done = await tx.update(R).set({
+      ...words, perfValue: c.perfValue, perfRating: c.perfRating, perfBand: c.perfBand, potScore: c.potScore, potBand: c.potBand,
+      lmSubmittedAt: now as never, lmSubmittedBy: userId, version: p.version + 1, updatedAt: now as never, updatedBy: userId,
+    }).where(and(eq(R.cycleId, cycle.cycleId), eq(R.employmentId, p.employmentId), eq(R.version, p.version), isNull(R.lmSubmittedAt)))
+      .returning({ v: R.version });
+    if (!done.length) throw new Error(STALE);
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.employmentId, eventType: 'onehr.gradeh_submitted',
+      actor: actorOf(ctx), payload: { cycleId: cycle.cycleId, version: p.version + 1 },
+    });
+    return { submitted: true };
   });
 }
