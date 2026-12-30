@@ -9397,6 +9397,20 @@
       "breakpoints": true
     },
     {
+      "idx": 14470,
+      "version": "7",
+      "when": 1795495011070,
+      "tag": "11070_leave_generation_execution_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 14480,
+      "version": "7",
+      "when": 1795495011080,
+      "tag": "11080_leave_type_schedule",
+      "breakpoints": true
+    },
+    {
       "idx": 14490,
       "version": "7",
       "when": 1795495011090,

@@ -159,8 +159,9 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
     });
     const href = screen === 'edit' ? movementPageHref(employmentId, 'edit', moved[employmentId]) : movementPageHref(employmentId, 'new');
     expect((await server.goto(page, href, { waitUntil: 'load', timeout: 180_000 }))?.status()).toBe(200);
+    // While the page arrives in parts, the form is there twice: on the page and in the part not yet moved in.
+    await expect.poll(async () => [await page.locator('div[hidden][id^="S:"]').count(), await page.locator(FORM).count()], { timeout: 90_000, message: 'the form has arrived' }).toEqual([0, 1]);
     await page.locator(FORM).waitFor();
-    await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { timeout: 90_000 }).toBe(0);
     await expect.poll(() => gate.now.asked.length, { timeout: 90_000, message: 'Group structure is asked' }).toBeGreaterThan(0);
     await page.waitForLoadState('load');
     await page.waitForTimeout(1_000); // the shell's own entrance

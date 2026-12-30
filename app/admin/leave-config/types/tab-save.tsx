@@ -620,12 +620,16 @@ export function NoSaveBar({ stepButtons, says }: { stepButtons: ReactNode; says?
  * `check` (d5444f97): the card's own check when the tab is saved, which draws its messages at its fields. It answers the id
  * of the first field to correct, or null; that field is brought into view and focused. `changed` is false when only another
  * card on the tab was changed: the card is not sent then, and answers whether what is stored for it may stay.
+ *
+ * `outOfUse` (acf8325b): the choice above the card has switched it off. It then holds no change, is not sent and is asked nothing,
+ * whatever was typed in it. When it is in use again, what was typed counts again.
  */
 export function TabCardForm({
   kind,
   confirmFields,
   ask,
   check,
+  outOfUse = false,
   className,
   children,
   ...rest
@@ -634,6 +638,7 @@ export function TabCardForm({
   confirmFields?: string[];
   ask?: () => Promise<TabCardAnswer>;
   check?: (changed: boolean) => string | null;
+  outOfUse?: boolean;
   children?: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
   const panel = useContext(PanelContext);
@@ -651,6 +656,8 @@ export function TabCardForm({
   useEffect(() => {
     checkRef.current = check;
   });
+  const out = useRef(outOfUse);
+  const compareNow = useRef(() => {});
 
   useEffect(() => {
     const form = ref.current;
@@ -663,6 +670,10 @@ export function TabCardForm({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const compare = () => {
       timer = undefined;
+      if (out.current) {
+        panel.setDirty(id, false);
+        return;
+      }
       const now = entriesOf(form);
       const nowKey = JSON.stringify(now);
       if (!touched) {
@@ -672,6 +683,7 @@ export function TabCardForm({
       }
       panel.setDirty(id, nowKey !== snapshotKey);
     };
+    compareNow.current = compare;
     // After React has applied whatever the edit changed (a controlled field, a row added by a button).
     const later = () => {
       if (timer === undefined) timer = setTimeout(compare, 0);
@@ -698,7 +710,7 @@ export function TabCardForm({
     const passes = (changed: boolean) => (toCorrect = checkRef.current?.(changed) ?? null) === null;
     const unregister = panel.register(id, {
       element: () => form,
-      mayStay: () => passes(false),
+      mayStay: () => out.current || passes(false),
       collect: () => {
         if (!passes(true)) return { refused: true };
         if (!form.checkValidity()) {
@@ -738,6 +750,11 @@ export function TabCardForm({
       unregister();
     };
   }, [panel, id, kind, confirmKey, asks]);
+  useEffect(() => {
+    if (out.current === outOfUse) return;
+    out.current = outOfUse;
+    compareNow.current();
+  }, [outOfUse]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!panel) return;

@@ -176,8 +176,8 @@ it('de4294b2: Edit Event keeps Leave unchanged, None first and an off-catalog va
 // Real presses in a real browser. A form that draws itself again between the two halves of a press puts the tick back, and
 // the press is lost; jsdom sends both halves as one and does not show it.
 const F = en.people.detail.movement.form;
-const newMovement = () => mount(<MovementNewEvent {...northLists} employmentId="example" today="2026-11-19" isBlacklisted={false}
-  current={{ ...current, departmentId: 'north-dept-007', basicSalary: '4200.00', currency: 'MYR', payMode: 'monthly', paymentTerm: 'monthly' }}
+const newMovement = (over: { rateAmount?: string } = {}) => mount(<MovementNewEvent {...northLists} employmentId="example" today="2026-11-19" isBlacklisted={false}
+  current={{ ...current, departmentId: 'north-dept-007', basicSalary: '4200.00', currency: 'MYR', payMode: 'monthly', paymentTerm: 'monthly', ...over }}
   companies={companies} grades={[]} managers={[]} employmentTypes={[{ value: 'full_time', label: 'Full time' }]}
   profileOptions={{ division: [], category: [], region: [], branch: [], team: [], section: [], line: [], base: [] }}
   terminationReasons={[]} cancelHref="/history" types={[{ code: 'transfer', label: 'Transfer', behaviourKind: 'transfer' }]} />);
@@ -276,3 +276,25 @@ it('New Movement: another Currency is a change, so the record-only tick is no lo
   await offered(form);
   expect(saveOf(form)).toHaveProperty('disabled', true);
 });
+
+for (const width of [1200, 390]) {
+  it(`New Movement: another Rate is a change, and Save keeps its place (${width} wide)`, async () => {
+    await page.viewport(width, 900);
+    const form = newMovement({ rateAmount: '150.00' });
+    await offered(form);
+    const saveAt = () => Math.round(saveOf(form).getBoundingClientRect().top - form.getBoundingClientRect().top);
+    const rate = form.querySelector<HTMLInputElement>('input[name="rateAmount"]')!, stood = saveAt();
+    const type = async (value: string) => { await userEvent.clear(rate); await userEvent.type(rate, value); };
+    await type('160');
+    expect(new FormData(form).get('rateAmount')).toBe('160');
+    await expect.poll(() => saveOf(form).matches(':enabled'), { message: 'Save does not wait for a tick' }).toBe(true);
+    await offered(form, false);
+    expect(new FormData(form).has('recordOnly')).toBe(false);
+    expect(saveAt()).toBe(stood);
+    // The same amount written another way is no change.
+    await type('150');
+    await offered(form);
+    expect(saveOf(form)).toHaveProperty('disabled', true);
+    expect(saveAt()).toBe(stood);
+  });
+}

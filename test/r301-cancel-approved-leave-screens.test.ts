@@ -105,29 +105,36 @@ describe('EVERY REFUSAL SAYS EXACTLY WHY', () => {
 
 describe('THE CARD AND ITS ACTION', () => {
   const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
+  /** acf8325b — the card is in a file of its own. */
+  const fields = read('app/admin/leave-config/types/application-fields.tsx');
   const actions = read('app/admin/actions.ts');
 
   it('is hidden for Emergency Leave (role first, code fallback) and sits on the "How it is applied for" tab', () => {
-    const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
+    const mountedAt = tabs.indexOf('<CancelApprovedLeaveForm');
+    expect(tabs.indexOf('<CancelApprovedLeaveForm', mountedAt + 1), 'once').toBe(-1);
     const applicationTab = tabs.indexOf("{drawn('application') && (");
     // 69d66f90 — the application rules are a section of the Leave Policy page; 4a310717 — the last one.
     const applicationEnd = tabs.indexOf('</TabWorkspace>', applicationTab);
     expect(applicationTab).toBeGreaterThan(-1);
-    expect(markerAt).toBeGreaterThan(applicationTab);
-    expect(markerAt).toBeLessThan(applicationEnd);
-    const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', markerAt);
+    expect(mountedAt).toBeGreaterThan(applicationTab);
+    expect(mountedAt).toBeLessThan(applicationEnd);
+    const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', mountedAt);
     expect(guardAt).toBeGreaterThan(applicationTab);
+    expect(tabs.slice(guardAt, mountedAt), 'the guard holds this card').not.toContain('</Step1Fold>');
     expect(tabs).toContain("const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';");
-    // 4a310717 — the three settings keep their place while the switch is off, greyed out, so ticking it moves nothing. A
-    // disabled fieldset posts none of its fields: they still reach the server only while the switch is ticked. What
-    // happens when it is off is said beside the hint above the card.
-    const card = tabs.slice(markerAt, tabs.indexOf('</TabCardForm>', markerAt));
-    const settings = card.slice(card.indexOf('<fieldset disabled={!cancelApprovedOn}'), card.indexOf('</fieldset>'));
+    // acf8325b — the three settings are shown while the switch is on. Off, they are hidden and disabled, and a disabled field is not
+    // posted: they still reach the server only while the switch is ticked. What happens when it is off is behind the "i".
+    const markerAt = fields.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
+    expect(markerAt).toBeGreaterThan(-1);
+    const card = fields.slice(markerAt, fields.indexOf('</TabCardForm>', markerAt));
+    const settings = card.slice(card.indexOf('<DependentSettings '), card.indexOf('</DependentSettings>'));
+    expect(settings.slice(0, settings.indexOf('>'))).toContain('shown={allowed}');
     for (const field of ['name="cancelNoticeDays"', 'name="cancelApproval"', 'name="cancelNotify"']) expect(settings, field).toContain(field);
     expect(settings).not.toContain('name="cancelApproved"');
-    expect(tabs.slice(guardAt, markerAt)).toContain("more={[t('cancelApprovedOffNote')]}");
+    expect(card.slice(0, card.indexOf('<DependentSettings '))).toContain("t('cancelApprovedOffNote')");
     // Replacement Leave is never offered automatic approval (the service refuses it).
-    expect(card).toContain('{!isReplacementType && <option value="auto">');
+    expect(card).toContain('{!replacement && <option value="auto">');
+    expect(tabs.slice(mountedAt, tabs.indexOf('/>', mountedAt))).toContain('replacement={isReplacementType}');
   });
 
   it('the action forwards the three settings ONLY while the switch is ticked', () => {

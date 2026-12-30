@@ -27,9 +27,10 @@ export function leaveOnBehalfApprovals(ctx: SessionContext, approverEmploymentId
     // An empty list asks nothing: "no ids" would otherwise read as "every request".
     const requests = ids.length ? await leaveRequestListTx(tx, undefined, LEAVE_ON_BEHALF_QUEUE_LIMIT, { status: 'pending', requestIds: ids }) : [];
     const cancellations = cancellationIds.length ? await listPendingLeaveCancellationsTx(tx, undefined, undefined, undefined, cancellationIds) : [];
+    const hiddenNames = new Map(requested.rows.map((r) => [r.id, r.submittedByHiddenName]));
     return {
       approver,
-      requests: withTurn(requests, requested.rows), requestTotal: requested.total,
+      requests: withTurn(requests, requested.rows).map((r) => ({ ...r, submittedByName: r.submittedByName ?? hiddenNames.get(r.id) ?? null })), requestTotal: requested.total,
       cancellations: withTurn(cancellations, cancelling.rows), cancellationTotal: cancelling.total,
       /** The dates of each request that is decided date by date. */
       dates: await leaveRequestDateBreakdownsTx(tx, ids),
@@ -43,6 +44,6 @@ export type LeaveOnBehalfApprovals = Exclude<Awaited<ReturnType<typeof leaveOnBe
 
 /** Each row with the step it is decided for and whether the caller may decide it at all. */
 function withTurn<T extends { id: string }>(rows: readonly T[], waiting: readonly LeaveOnBehalfWaitingRow[]) {
-  const turn = new Map(waiting.map(({ id, ...of }) => [id, of]));
+  const turn = new Map(waiting.map(({ id, stepIndex, submittedByCaller }) => [id, { stepIndex, submittedByCaller }]));
   return rows.flatMap((row) => { const of = turn.get(row.id); return of ? [{ ...row, turn: of }] : []; });
 }

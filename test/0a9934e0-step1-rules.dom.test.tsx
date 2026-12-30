@@ -214,12 +214,16 @@ describe('0a9934e0 · 69d66f90 · the application rules are on Application Rules
     }
   });
 
-  // 69d66f90 — the attachment details are in the Supporting document card further down the same page.
-  it.each(LOCALES)('%s — the attachment hint names the card that holds the attachment details', (loc) => {
+  // acf8325b — the document rules stand under the attachment. How to change them while it is Optional is behind the "i".
+  it.each(LOCALES)('%s — the "i" beside Attachment says when its document rules are shown, and how to change them', async (loc) => {
     const C = CATALOGUES[loc].admin as unknown as typeof en.admin;
+    const words = C.leaveConfigTypes.step1Rules;
     const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'application' });
-    const hint = (rulesPanel(view.container).querySelector('[data-testid="step1-application-fields"]') as HTMLElement).textContent ?? '';
-    expect(hint).toContain(C.leaveConfigTypes.step1Rules.fieldsHelp.replace('{place}', C.leave.documentSectionTitle));
+    const card = cardWith(view.container, 'applicationFields');
+    await userEvent.click(within(card).getByRole('button', { name: C.leaveConfigTypes.moreAbout.replace('{title}', words.attachmentLabel) }));
+    const said = words.fieldsHelp.replaceAll('{required}', words.required).replaceAll('{optional}', words.optional);
+    expect(said).toContain(words.optional);
+    expect(await screen.findByText(said)).toBeTruthy();
     expect(errors).toEqual([]);
   });
 });
@@ -302,21 +306,25 @@ describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
 });
 
 describe('0a9934e0 stage 1 · Application Fields', () => {
-  it('posts Required / Optional for the attachment, and the Reason setting as it stands', async () => {
+  // acf8325b — the document rules stand between them, so the attachment and the reason are a card each: one is saved without the other.
+  it('posts Required / Optional for the attachment, and the Reason setting on a card of its own', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const reason = { id: '0aaaaaaa-0000-4000-8000-0000000004ac', name: 'Family matter (fictional)', active: true, ticked: true };
     const { view } = mount('en', RULES_TAB, saveTab, { data: typeData({ requiresDocument: false, employeeRemarkRequired: true, reasonOptions: [reason] }) });
     const card = cardWith(view.container, 'applicationFields');
-    expect((card.querySelector('input[name="leaveReasonSetting"][value="required"]') as HTMLInputElement).checked).toBe(true);
+    expect((view.container.querySelector('input[name="leaveReasonSetting"][value="required"]') as HTMLInputElement).checked).toBe(true);
     await user.click(card.querySelector('input[name="requiresDocumentValue"][value="required"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
-    expect(fieldsOf(saveTab.mock.calls[0][0].cards[0])).toMatchObject({
-      applicationFields: '1',
-      requiresDocumentValue: 'required',
-      leaveReasonSetting: 'required',
-      leaveTypeReasonIds: reason.id,
-    });
+    expect(saveTab.mock.calls[0][0].cards.map(fieldsOf)).toEqual([
+      { id: LEAVE_TYPE, name: 'Compassionate Leave', applicationFields: '1', requiresDocumentValue: 'required' },
+    ]);
+    await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="optional"]') as HTMLInputElement);
+    await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="required"]') as HTMLInputElement);
+    await user.click(view.container.querySelector('input[name="leaveReasonSetting"][value="hidden"]') as HTMLInputElement);
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(2));
+    expect(saveTab.mock.calls[1][0].cards.map(fieldsOf)).toEqual([{ id: LEAVE_TYPE, name: 'Compassionate Leave', leaveReasonSetting: 'hidden' }]);
   });
 });

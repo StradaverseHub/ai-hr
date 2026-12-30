@@ -66,5 +66,5 @@ page. Before an employee is chosen, no leave record is read.
 - An approver who works only in a company the reader cannot see is not named in the history (10840 is unchanged).
 - The approval history lists the last decision on a cancellation, not its levels, whoever decides. Application Status names every
   level, with both names.
-- "Submitted on behalf by" names the person only to a reader who may see that person. HR may see a name here that the approver's
-  own screen leaves out.
+- "Submitted on behalf by" names the person to HR on this page, also to HR of one company who cannot open that person's record
+  (0bf0b3f9 D3, option A, as before). The approver's own screen names only somebody the approver may see; it is unchanged.

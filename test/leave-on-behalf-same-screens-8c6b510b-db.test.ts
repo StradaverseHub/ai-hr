@@ -55,7 +55,7 @@ vi.mock('@radix-ui/react-dialog', async () => {
 });
 
 import * as schema from '../db/schema';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import ApprovalsPage from '../app/approvals/page';
 import { bulkDecideLeaveOnBehalfAction, decideLeaveCancellationOnBehalfAction, decideLeaveDatesOnBehalfAction } from '../app/leave/on-behalf/actions';
 import ApproveOnBehalfPage from '../app/leave/on-behalf/approve/page';
@@ -177,11 +177,17 @@ describe('the approver’s own rows', () => {
     }
   });
 
-  it('who sent a request in is named to whoever may see that person: HR here, and not a manager of another company', async () => {
+  it('names who sent a request in to HR, also to HR of one company who cannot open that person’s record', async () => {
     const id = await f.apply(f.nurul), said = 'Submitted on behalf by Daniel Lim';
     await change(id, { submittedByUserId: f.daniel.ctx.userId, submittedByEmploymentId: f.daniel.employmentId });
-    expect(words((await own(f.manager)).getElementById(ROW + id)!)).not.toContain('Daniel');
-    expect(words((await onBehalf(f.manager.employmentId)).getElementById(ROW + id)!)).toContain(said);
+    const row = (page: Document) => words(page.getElementById(ROW + id)!);
+    expect(row(await onBehalf(f.manager.employmentId))).toContain(said);
+    await owner.db.update(schema.roleAssignment).set({ companyId: f.b.companyId }).where(eq(schema.roleAssignment.appUserId, hana.ctx.userId!));
+    const ofOneCompany = { ...hana.ctx, grants: [{ role: 'hr_admin' as const, companyId: f.b.companyId }] };
+    expect(await withTenant(ofOneCompany, (tx) => tx.select({ id: schema.person.id }).from(schema.person).where(eq(schema.person.id, f.daniel.personId)))).toEqual([]);
+    expect(row(await onBehalf(f.manager.employmentId, {}, ofOneCompany))).toContain(said);
+    // The approver's own screen leaves out a person of another company; that is not changed here.
+    expect(row(await own(f.manager))).not.toContain('Daniel');
   });
 
   it('in all six languages', async () => {

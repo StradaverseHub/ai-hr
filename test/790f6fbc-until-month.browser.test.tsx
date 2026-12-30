@@ -34,6 +34,7 @@ import type { LeaveGenerationLine } from '../core/leave-generation';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
 import { TODAY, answerOf, criteriaSections, line, person, stubServer } from './helpers/generate-form-data';
+import { generationRun, noReads } from './helpers/generation-run';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -59,9 +60,8 @@ const rehearsal = answerOf([
   accrual: { annualLeaveLines: 3, notAnnualLeaveLines: 0, skippedFutureYear: false, heldBackNextYearStarted: 0, forfeits: 0, asOf: '2026-09-30', posted: 1, upToDate: 1, days: 1.33,
     byLeaveType: [{ leaveTypeId: 'lt-annual', leaveTypeName: 'Annual Leave', posted: 1, upToDate: 1, days: 1.33 }], error: null, month: { untilMonth: 9, asOf: '2026-09-30', leaveTypeIds: ['lt-annual'] } },
 });
-const record = (id: string, over: Partial<LeaveGenerationRunRecord>): LeaveGenerationRunRecord => ({
-  id, createdAt: '2026-10-20T02:32:00.000Z', runBy: 'Farid Osman', leaveYear: 2026, untilMonth: 9, leaveTypes: ['Annual Leave', 'Medical Leave'], targetMode: 'criteria',
-  employeesSelected: 3, employeesPassed: 2, employeesFailed: 1, employeesNotIncluded: 0, granted: 0, forfeits: 0, ...over,
+const record = (id: string, over: Partial<LeaveGenerationRunRecord>) => generationRun({
+  id, createdAt: '2026-10-20T02:32:00.000Z', runBy: 'Farid Osman', untilMonth: 9, leaveTypes: ['Annual Leave', 'Medical Leave'], employeesPassed: 2, employeesFailed: 1, granted: 0, ...over,
 });
 
 afterEach(async () => {
@@ -84,7 +84,7 @@ async function mount(locale: Locale, width: Width) {
             years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
             leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
           <GenerateRecords rows={[record('7f4a1c2e-0000-4000-8000-000000000001', {}), record('3b9d22e1-0000-4000-8000-000000000002', { createdAt: '2026-01-02T01:10:00.000Z', untilMonth: null, leaveTypes: null, employeesSelected: 41, employeesPassed: 41, employeesFailed: 0 })]}
-            size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} readRun={async () => ({ ok: true, value: null })} />
+            size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null} {...noReads} />
         </main></ActionFeedbackProvider>
       </NextIntlClientProvider>,
     );
