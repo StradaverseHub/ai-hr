@@ -23,7 +23,7 @@
  */
 import { serviceBeyondYear } from './participation-model';
 import { performanceAreaStrip, performanceAreaStrips, performanceAreaTab, type PerformanceAreaFacts, type PerformanceAreaStrip, type PerformanceTabId } from './tab-model';
-import type { HomeNextStep, HomeStanding, HomeStep, HomeStepKey, HomeTeam, PerformanceHomeBlock } from './home-cards';
+import type { HomeNextStep, HomePartDates, HomeStanding, HomeStep, HomeStepKey, HomeTeam, PerformanceHomeBlock } from './home-cards';
 import type { LeaderStatus } from './leader-status-service';
 import type { PerformanceWorkspaceItem } from './service';
 
@@ -102,7 +102,7 @@ export function homeNext(block: PerformanceHomeBlock | null, items: readonly Hom
   return { primary: null, rows, nextDate: block && block.next.kind === 'none' ? block.next.nextDate : null };
 }
 
-export type HomeRail = { cycleId: string; cycleName: string; closesOn: string | null; steps: HomeStep[]; done: number; total: number };
+export type HomeRail = { cycleId: string; cycleName: string; closesOn: string | null; parts?: Partial<Record<HomeStepKey, HomePartDates>>; steps: HomeStep[]; done: number; total: number };
 export type HomeSlot =
   | { kind: 'leader'; status: RunningLeaderStatus }
   | { kind: 'notIn'; cycleName: string; reason: NotInReason; team: TeamCounts | null; leads: boolean }

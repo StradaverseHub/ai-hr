@@ -15,6 +15,7 @@
  *
  * A step whose state cannot be derived from those owners is omitted, never guessed.
  */
+import { partState } from './access-rules';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { SessionContext } from '../../../db/client';
 import { onehrCalibration, onehrPanel, onehrReview, reviewCycle } from '../../../db/schema';
@@ -31,8 +32,9 @@ export type HomeStepKey = 'kpi' | 'kpiSetting' | 'feedback360' | 'competency' | 
 /** The strip's state words. `waiting` carries a count ("12 waiting"); `yourTurn` may (colleagues owed feedback). */
 export type HomeStepState = 'done' | 'yourTurn' | 'waiting' | 'locked' | 'inProgress' | 'released' | 'notRequired';
 export type HomeStep = { key: HomeStepKey; state: HomeStepState; count?: number };
+export type HomePartDates = { state: 'before' | 'open' | 'closed'; canAct: boolean; opensOn: string | null; closesOn: string | null };
 export type HomeNextStep =
-  | { kind: 'kpi' | 'kpiSetting' | 'competency' | 'careerPlan'; done: number; total: number; dueOn: string | null; href: string }
+  | { kind: 'kpi' | 'kpiSetting' | 'competency' | 'careerPlan'; done: number; total: number; dueOn: string | null; href: string; remarkDue?: boolean }
   | { kind: 'feedback360'; colleagues: number; dueOn: string | null; href: string }
   | { kind: 'none'; nextDate: { kind: 'opens' | 'closes'; on: string } | null };
 export type HomeTeamChip = { kind: PackTaskKind; count: number };
@@ -53,6 +55,7 @@ export type HomeStanding = {
 export type PerformanceHomeBlock = {
   cycle: { id: string; name: string; closesOn: string };
   steps: HomeStep[]; done: number; total: number;
+  parts?: Partial<Record<HomeStepKey, HomePartDates>>;
   next: HomeNextStep; team: HomeTeam | null; standing: HomeStanding;
   detailsHref: string;
 };
@@ -91,7 +94,14 @@ export const requestIdOfTask = (linkPath: string) => idAfter('/performance/asses
 export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'>, now: Date): HomeStep {
   const key: HomeStepKey = part.module === 'pm' ? (part.stage === 'setting' ? 'kpiSetting' : 'kpi') : part.module === 'tm' ? 'competency' : 'careerPlan';
   const state = PART_STATE[part.state];
-  return { key, state: state === 'yourTurn' && !assessmentWorkWindowOpen(policy, part.cell, now) ? 'locked' : state };
+  return { key, state: state === 'yourTurn' && !stepDates(policy, part.cell, now).canAct ? 'locked' : state };
+}
+
+/** A part's own dates (Malaysia days) and whether it is open: decided by `partState` alone. */
+export function stepDates(policy: Pick<Policy, 'windows'>, cell: WindowCell, now: Date): HomePartDates {
+  const w = policy.windows[cell];
+  const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null }, now);
+  return { state: p.state, canAct: p.canAct, opensOn: w?.opensAt ? klDate(w.opensAt) : null, closesOn: w?.closesAt ? klDate(w.closesAt) : null };
 }
 
 /** "N of M done": Done or Released, over every step required of this viewer. */
@@ -184,8 +194,13 @@ export function deriveHomeBlock(input: {
   const part = (m: ReviewWorkPart['module']) => parts.find((p) => p.module === m);
   const pm = part('pm'), tm = part('tm'), idp = part('idp');
   const steps: HomeStep[] = [];
+  const dates: Partial<Record<HomeStepKey, HomePartDates>> = {};
+  if (pm) dates[pm.stage === 'setting' ? 'kpiSetting' : 'kpi'] = stepDates(policy, pm.cell, now);
+  if (tm) dates.competency = stepDates(policy, tm.cell, now);
+  if (idp) dates.careerPlan = stepDates(policy, idp.cell, now);
+  if (feedbackOpen.length || input.feedbackSubmitted) dates.feedback360 = stepDates(policy, 'f360', now);
   if (pm) steps.push(ownPartStep(pm, policy, now));
-  if (feedbackOpen.length) steps.push({ key: 'feedback360', state: 'yourTurn', count: feedbackOpen.length });
+  if (feedbackOpen.length) steps.push(dates.feedback360!.canAct ? { key: 'feedback360', state: 'yourTurn', count: feedbackOpen.length } : { key: 'feedback360', state: 'locked' });
   else if (input.feedbackSubmitted) steps.push({ key: 'feedback360', state: 'done' });
   if (tm) steps.push(ownPartStep(tm, policy, now));
   else if (policy.modules.tm && review.competencies.length === 0) steps.push({ key: 'competency', state: 'notRequired' });
@@ -217,7 +232,9 @@ export function deriveHomeBlock(input: {
     else if (step.key === 'kpi' && pm) {
       const filled = policy.kind === 'quarterly' ? mine.filter((k) => !!k.checkIn).length
         : mine.filter((k) => k.actual != null || (results?.kind === 'results' && results.lines.some((l) => l.id === k.id && l.actual != null))).length;
-      next = { kind: 'kpi', done: filled, total: mine.length, dueOn: due(pm.cell), href: workspace('pm') };
+      next = { kind: 'kpi', done: filled, total: mine.length, dueOn: due(pm.cell), href: workspace('pm'),
+        // Every result is keyed and only the overall remark is left: its own step, told apart from the 360.
+        ...(policy.kind !== 'quarterly' && mine.length > 0 && filled === mine.length && !(results?.kind === 'results' && results.remark?.trim()) ? { remarkDue: true } : {}) };
     } else if (step.key === 'kpiSetting' && pm) {
       next = { kind: 'kpiSetting', done: mine.filter((k) => k.setting === 'proposed' || k.setting === 'approved').length, total: mine.length, dueOn: due(pm.cell), href: workspace('pm') };
     } else if (step.key === 'competency' && tm) {
@@ -250,7 +267,7 @@ export function deriveHomeBlock(input: {
     feedback360: review.result?.feedbackReleased ? 'released' : 'notReleased',
     careerTarget: target ? { state: 'set', title: target.jobTitle || target.name } : { state: 'notSet' },
   };
-  return { cycle: { id: own.cycleId, name: own.cycleName, closesOn: own.periodEnd }, steps, ...stripProgress(steps), next, team: teamRow, standing, detailsHref: '/me/performance' };
+  return { cycle: { id: own.cycleId, name: own.cycleName, closesOn: own.periodEnd }, parts: dates, steps, ...stripProgress(steps), next, team: teamRow, standing, detailsHref: '/me/performance' };
 }
 
 /**

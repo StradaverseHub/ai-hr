@@ -1,4 +1,5 @@
 /** The frame's own cards: the agent, Your next step, Where you stand (or not in this cycle) and History. */
+import type { HomePartDates } from '@/packs/performance/onehr/home-cards';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -61,9 +62,9 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
   if (primary?.kind === 'own') {
     const n = primary.next;
     const title = n.kind === 'feedback360' ? t('titles.feedback360', { count: n.colleagues })
-      : n.kind === 'kpi' ? t(n.done < n.total ? 'titles.kpiResults' : 'titles.kpiSubmit') : t(`titles.${n.kind}`);
+      : n.kind === 'kpi' ? t(n.done < n.total ? 'titles.kpiResults' : n.remarkDue ? 'titles.kpiRemark' : 'titles.kpiSubmit') : t(`titles.${n.kind}`);
     const line = n.kind === 'feedback360' ? t('lines.feedback360')
-      : n.kind === 'kpi' ? (n.done < n.total ? t('lines.kpiResults', { count: n.total - n.done }) : t('lines.kpiSubmit'))
+      : n.kind === 'kpi' ? (n.done < n.total ? t('lines.kpiResults', { count: n.total - n.done }) : t(n.remarkDue ? 'lines.kpiRemark' : 'lines.kpiSubmit'))
         : n.kind === 'competency' ? t('lines.competency', { done: n.done, total: n.total })
           : n.kind === 'careerPlan' ? t('lines.careerPlan') : tHome('next.kpiSettingLine', { done: n.done, total: n.total });
     lines.push({ key: n.kind, title, line, due: n.dueOn, href: n.href, button: t(rail?.done ? 'continue' : 'start') });
@@ -72,6 +73,14 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
   const complete = !lines.length && !!rail && rail.total > 0 && rail.done === rail.total;
   const head = !rail ? null : !rail.steps.length ? t('noSteps') : rail.closesOn ? t('railTitle', { cycle: rail.cycleName, date: day(rail.closesOn) }) : rail.cycleName;
   const nextDate = next?.nextDate;
+  // Nothing to act on: name the own part that has closed or not opened, never a button for it.
+  const shut = lines.length ? undefined : rail?.steps.find((s) => rail.parts?.[s.key]?.canAct === false && s.state === 'locked');
+  const shutDates = shut ? rail?.parts?.[shut.key] : undefined;
+
+  const partDate = (p: HomePartDates | undefined) => {
+    const [word, on] = p?.state === 'before' ? ['opens', p.opensOn] as const : p?.state === 'closed' ? ['closed', p.closesOn] as const : ['closes', p?.closesOn] as const;
+    return on ? <span data-part-date={word} className="block text-muted-foreground">{t(`dates.${word}`, { date: day(on) })}</span> : null;
+  };
 
   const draw = (l: Line, first: boolean) => (
     <li key={l.key} data-next={l.key} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -97,7 +106,10 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
               </span>
               <span className="text-xs">
                 <span className="block font-medium">{tHome(`steps.${step.key}`)}</span>
-                <span className="block text-muted-foreground">{step.state === 'waiting' ? tHome('states.waiting', { count: step.count ?? 0 }) : tHome(`states.${step.state}`)}</span>
+                <span className="block text-muted-foreground">{step.state === 'waiting' ? tHome('states.waiting', { count: step.count ?? 0 })
+                  : step.state === 'locked' && rail.parts?.[step.key]?.state === 'closed' ? t('closedWord')
+                  : step.state === 'locked' && rail.parts?.[step.key]?.state === 'before' ? t('notYetWord') : tHome(`states.${step.state}`)}</span>
+                {partDate(rail.parts?.[step.key])}
               </span>
             </li>
           ))}
@@ -117,6 +129,11 @@ export async function NextCard({ view }: { view: PerformanceHomeView }) {
             </details>
           )}
         </>
+      ) : shut && shutDates ? (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{t(shutDates.state === 'closed' ? 'closedTitle' : 'notOpenTitle', { part: tHome(`steps.${shut.key}`) })}</p>
+          {partDate(shutDates)}
+        </div>
       ) : complete ? (
         <div className="space-y-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Check aria-hidden="true" className="size-4" />{t('completeTitle')}</p>

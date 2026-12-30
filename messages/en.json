@@ -59071,14 +59071,16 @@
         "kpiSetting": "Set your KPIs",
         "competency": "Rate your competencies",
         "careerPlan": "Your Career Plan",
-        "feedback360": "360 feedback for {count, plural, one {# colleague} other {# colleagues}}"
+        "feedback360": "360 feedback for {count, plural, one {# colleague} other {# colleagues}}",
+        "kpiRemark": "Write your overall remark"
       },
       "lines": {
         "kpiResults": "{count, plural, one {# KPI} other {# KPIs}}, then your overall remark.",
         "kpiSubmit": "Save & submit is at the foot of the KPI card.",
         "competency": "{done} of {total} answered, then one overall remark.",
         "careerPlan": "Your goals, where you want to go, and how far you'd move.",
-        "feedback360": "Mark each behaviour Demonstrate or Developing, then submit."
+        "feedback360": "Mark each behaviour Demonstrate or Developing, then submit.",
+        "kpiRemark": "It goes to your BU CEO with your results, with a file for any KPI above target."
       },
       "start": "Start your AI check-in",
       "continue": "Continue with AI check-in",
@@ -59090,7 +59092,16 @@
       "completeLine": "Thank you. It's with your manager now.",
       "nothingTitle": "Nothing needs you right now",
       "nothingLine": "Nothing in the {cycle} is waiting on you. If a colleague asks for your 360 feedback, or your team needs you, it shows here.",
-      "checkIns": "Check-ins"
+      "checkIns": "Check-ins",
+      "dates": {
+        "opens": "Opens {date}",
+        "closes": "Closes {date}",
+        "closed": "Closed {date}"
+      },
+      "closedWord": "Closed",
+      "notYetWord": "Not yet",
+      "closedTitle": "Your {part} has closed",
+      "notOpenTitle": "Your {part} isn’t open yet"
     },
     "history": {
       "title": "History",

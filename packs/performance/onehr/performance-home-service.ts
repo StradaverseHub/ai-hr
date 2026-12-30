@@ -111,7 +111,7 @@ export async function getPerformanceHome(ctx: SessionContext, scopeIds: string[]
     const cycleId = cycle.id;
     const inCycle = items.filter((i) => i.cycleId === cycleId);
     const steps = block ? block.steps : leaderRailSteps(inCycle);
-    const rail: HomeRail = { cycleId, cycleName: cycle.name, closesOn: cycle.closesOn, steps, ...(block ? { done: block.done, total: block.total } : stripProgress(steps)) };
+    const rail: HomeRail = { cycleId, cycleName: cycle.name, closesOn: cycle.closesOn, steps, parts: block?.parts, ...(block ? { done: block.done, total: block.total } : stripProgress(steps)) };
     let notIn: { cycleName: string; reason: NotInReason } | null = null;
     if (!block && !(leader?.mode === 'running')) {
       const mine = own.find((r) => r.cycleId === cycleId && !r.participates) ?? null;
