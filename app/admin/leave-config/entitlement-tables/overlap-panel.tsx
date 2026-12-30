@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { followEntitlementTableAction, searchEntitlementOverlapAction, type FollowedTable } from '@/app/admin/leave/entitlements/templates/overlap-actions';
 import { selectionBtn, selectionPrimaryBtn } from '@/components/employee-selection-drawer';
 import { inputCls } from '@/components/ui';
@@ -35,6 +35,7 @@ const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
 /** `eligibilityOf`: who a table selects, as the list on the page says it, on that day. */
 export function OverlapPanel({ leaveTypeId, leaveTypeName, eligibilityOf }: { leaveTypeId: string; leaveTypeName: string; eligibilityOf: (lineageId: string, asOf: string) => ReactNode }) {
   const t = useTranslations('admin.entitlementSelection.overlap');
+  const saveOf = useSaveOf();
   const [day, setDay] = useState<string | null>(null);
   const [done, setDone] = useState<FollowedTable | null>(null);
   useEffect(() => {
@@ -68,12 +69,25 @@ export function OverlapPanel({ leaveTypeId, leaveTypeName, eligibilityOf }: { le
               : t('done.now', { count: done.employees, table: done.table })}
           </p>
           <p>
-            {t('done.from', { tables: done.from.join(', ') })} {done.recalculating ? t('done.balances') : null}
+            {t('done.from', { tables: done.from.join(', ') })}{' '}
+            {done.startsOn ? `${t('notByItself')} ${saveOf('bringUpToDate', done.balancesTable)}` : done.recalculating ? t('done.balances') : null}
           </p>
+        </div>
+      ) : null}
+      {done?.recalculating === false ? (
+        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 [overflow-wrap:anywhere] dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100" data-testid="entitlement-overlap-not-started">
+          {t('done.notStarted')} {saveOf('done.startAgain', done.balancesTable)}
         </div>
       ) : null}
     </>
   );
+}
+
+/** How HR brings balances up to date with a table: by saving its employees as they are, in the words of the buttons it takes. */
+function useSaveOf() {
+  const t = useTranslations('admin.entitlementSelection.overlap');
+  const tPanel = useTranslations('admin.entitlementSelection');
+  return (key: 'bringUpToDate' | 'done.startAgain', table: string | null) => (table === null ? '' : t(key, { table, open: tPanel('selectButton'), save: tPanel('saveSelection') }));
 }
 
 type Refusal = Extract<Awaited<ReturnType<typeof followEntitlementTableAction>>, { ok: false }>;
@@ -410,6 +424,8 @@ function OverlapDrawer({ leaveTypeId, leaveTypeName, day, eligibilityOf, onClose
 /** Before anything is written: who follows which table, what they leave, and each table's number before and after. */
 function ConfirmMove({ move, overview, from, saving }: { move: OverlapMove; overview: OverlapOverview; from: string | null; saving: boolean }) {
   const t = useTranslations('admin.entitlementSelection.overlap');
+  const format = useFormatter();
+  const saveOf = useSaveOf();
   const takenOut = new Map(overview.tables.map((x) => [x.lineageId, x.takenOut]));
   return (
     <div className="space-y-4 text-sm" data-testid="entitlement-overlap-confirm-step" inert={saving}>
@@ -432,20 +448,24 @@ function ConfirmMove({ move, overview, from, saving }: { move: OverlapMove; over
             {[{ ...move.keep, ...move.kept }, ...move.from].map((x) => (
               <tr key={x.lineageId} className="border-t border-border/50 align-top">
                 <td className="p-2 [overflow-wrap:anywhere]">{x.name}</td>
-                <td className="p-2 text-right tabular-nums">{x.before}</td>
-                <td className="p-2 text-right font-semibold tabular-nums">{x.after}</td>
+                <td className="p-2 text-right tabular-nums">{format.number(x.before)}</td>
+                <td className="p-2 text-right font-semibold tabular-nums">{format.number(x.after)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {from ? <p>{t('confirm.from', { date: formatDmy(from) })}</p> : null}
+      {from ? (
+        <p>
+          {t('confirm.from', { date: formatDmy(from), table: move.keep.name })} {t('notByItself')} {saveOf('bringUpToDate', move.balancesTable)}
+        </p>
+      ) : null}
       <p className="text-muted-foreground">
         {t('confirm.nobodyElse')}{' '}
         {move.from
           .filter((x) => x.mode === 'criteria')
           .map((x) => `${t('confirm.keepsGroup', { table: x.name, count: x.leaving + (takenOut.get(x.lineageId) ?? 0) })} `)}
-        {t('confirm.balances')}
+        {from ? null : t('confirm.balances')}
       </p>
     </div>
   );

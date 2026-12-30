@@ -8,7 +8,9 @@
  *  - "Select all" is one change with the search in it, never a list of employees; ticks travel as one change;
  *  - the confirmation shows the numbers of the server; nothing is sent before Confirm, and a double click does not confirm;
  *  - a refusal of any kind keeps the ticks and says why; a stale list is read again; the reader's own work is named;
- *  - after it the page says what was done, and is drawn again without its frame.
+ *  - after it the page says what was done, and is drawn again without its frame. A move for a later day says that days already given
+ *    stay as they are on that day, and a recalculation that did not start is said, each with what HR can do;
+ *  - overlaps that could not be read are said in one line over the list, with another try, and nowhere else.
  *  - Select Eligible Employees says who was taken out of a group, and puts them back by name or all at once.
  * The services are proven against Postgres in test/entitlement-overlap-1472380d.test.ts, and that nothing moves in
  * test/entitlement-overlap-panel-1472380d.browser.test.tsx. Names are fictional.
@@ -17,6 +19,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/leave-config/entitlement-tables', useSearchParams: () => new URLSearchParams() }));
@@ -77,7 +84,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   for (const f of [...Object.values(actions), ...Object.values(selection), ...Object.values(router)]) f.mockReset();
   answer();
-  actions.followEntitlementTableAction.mockResolvedValue({ ok: true, value: { table: JG1.name, employees: 5, from: [ALL_STAFF.name], startsOn: null, recalculating: true } });
+  actions.followEntitlementTableAction.mockResolvedValue({ ok: true, value: { table: JG1.name, employees: 5, from: [ALL_STAFF.name], startsOn: null, recalculating: true, balancesTable: JG1.name } });
   window.history.replaceState(null, '', ADDRESS);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -103,6 +110,28 @@ describe('the label', () => {
       tableRow({ id: 'v3', lineageId: CHOSEN.lineageId, name: CHOSEN.name, overlap: null }),
     ] });
     expect(screen.getAllByTestId('entitlement-overlap-mark').map((m) => m.textContent)).toEqual([`Overlapped Tables: 1 employee${words.view}`, 'Overlapped Tables from 01-Jan-2027: 1 employee']);
+  });
+
+  it.each(Object.entries({ en, ms, ta, th, vi: vi_, zh }))('says in one line that overlaps could not be checked, and reads the page again when asked: %s', async (locale, messages) => {
+    const own = messages.admin.entitlementSelection.overlap.notChecked;
+    const again = messages.admin.entitlementCoverage.tryAgain;
+    const draw = (over: Partial<Parameters<typeof EntitlementTableList>[0]>) => {
+      cleanup();
+      render(
+        <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
+          <EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} rows={rows} earlier={[]} ownTierRules={null} addHref={null} overlapsOf={LEAVE_TYPE.name} {...over} />
+        </NextIntlClientProvider>,
+      );
+      return screen.queryByTestId('entitlement-overlaps-unread');
+    };
+    const line = draw({ overlapsUnread: true })!;
+    expect(line.textContent).toBe(`${own} ${again}`);
+    if (locale !== 'en') expect(own).not.toBe(words.notChecked);
+    expect(screen.getAllByTestId('entitlement-overlap-mark'), 'the labels that were read still stand').toHaveLength(2);
+    await press(within(line).getByRole('button', { name: again }));
+    expect(router.replace).toHaveBeenCalledWith(ADDRESS, { scroll: false });
+    expect(draw({}), 'nothing to say when they were read').toBeNull();
+    expect(draw({ overlapsUnread: true, rows: [] }), 'no table, no overlap').toBeNull();
   });
 
   it('looks at today and the next days on which something starts, the default table left out, and shows the earliest overlap', () => {
@@ -152,7 +181,18 @@ describe('the panel', () => {
     await press(all());
     await settle();
     await press(followButton());
-    expect(screen.getByTestId('entitlement-overlap-confirm-step').textContent).toContain('This starts on 01-Jan-2027. Until then nothing changes.');
+    const step = screen.getByTestId('entitlement-overlap-confirm-step').textContent!;
+    expect(step).toContain(`From 01-Jan-2027 their leave follows ${ALL_STAFF.name}. Until then nothing changes. ${words.notByItself} To bring their balances up to date, open “Select Eligible Employees” of ${ALL_STAFF.name} on or after that day and press “Save Selection”.`);
+    expect(step, 'no recalculation is promised').not.toContain(words.confirm.balances);
+    // No table can be saved as it stands: the limit is said, and no way that would not work.
+    await press(screen.getByRole('button', { name: 'Back' }));
+    answer(overlapServer({ startsLater: true, balancesTable: null }));
+    await press(box(NAMES[0]));
+    await settle();
+    await press(followButton());
+    const without = screen.getByTestId('entitlement-overlap-confirm-step').textContent!;
+    expect(without).toContain(words.notByItself);
+    expect(without).not.toContain('Save Selection');
   });
 
   it('"Select all" is one change with the search in it, and single ticks travel together', async () => {
@@ -262,7 +302,7 @@ describe('Follow This Table', () => {
       [ALL_STAFF.name, '262', '257'],
     ]);
     expect(step.textContent).toContain(`Nobody else changes. ${ALL_STAFF.name} keeps its group and shows “except 5 employees”. Their balances are worked out again after saving.`);
-    expect(step.textContent).not.toContain('This starts on');
+    expect(step.textContent, 'it starts today').not.toContain(words.notByItself);
     expect(actions.followEntitlementTableAction).not.toHaveBeenCalled();
 
     // Back changes nothing; the second click of a double click does not confirm.
@@ -306,8 +346,36 @@ describe('Follow This Table', () => {
     await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); });
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(actions.followEntitlementTableAction).toHaveBeenCalledTimes(1);
-    await act(async () => done({ ok: true, value: { table: JG1.name, employees: 1, from: [ALL_STAFF.name], startsOn: '2027-01-01', recalculating: false } }));
-    expect(screen.getByTestId('entitlement-overlap-done').textContent).toBe(`Saved. From 01-Jan-2027, 1 employee will follow ${JG1.name}.Taken out of: ${ALL_STAFF.name}. `);
+    await act(async () => done({ ok: true, value: { table: JG1.name, employees: 1, from: [ALL_STAFF.name], startsOn: '2027-01-01', recalculating: null, balancesTable: JG1.name } }));
+    expect(screen.getByTestId('entitlement-overlap-done').textContent).toBe(
+      `Saved. From 01-Jan-2027, 1 employee will follow ${JG1.name}.Taken out of: ${ALL_STAFF.name}. ${words.notByItself} To bring their balances up to date, open “Select Eligible Employees” of ${JG1.name} on or after that day and press “Save Selection”.`,
+    );
+    expect(screen.queryByTestId('entitlement-overlap-not-started'), 'it was not to start').toBeNull();
+  });
+
+  it.each([
+    ['with the table to save again', JG1.name, ` To start it now, open “Select Eligible Employees” of ${JG1.name} and press “Save Selection”.`],
+    ['with no table that can be saved as it stands', null, ' '],
+  ])('says when the balances could not be started, %s', async (_, balancesTable, advice) => {
+    actions.followEntitlementTableAction.mockResolvedValueOnce({ ok: true, value: { table: JG1.name, employees: 5, from: [ALL_STAFF.name], startsOn: null, recalculating: false, balancesTable } });
+    await ready();
+    await press(followButton());
+    await press(screen.getByTestId('entitlement-overlap-confirm'));
+    const done = screen.getByTestId('entitlement-overlap-done').textContent!;
+    expect(done).toContain(`Saved. 5 employees now follow ${JG1.name}.`);
+    expect(done, 'nothing is recalculated').not.toContain(words.done.balances);
+    const notStarted = screen.getByTestId('entitlement-overlap-not-started');
+    expect([notStarted.getAttribute('role'), notStarted.textContent]).toEqual(['alert', `${words.done.notStarted}${advice}`]);
+  });
+
+  it('groups the thousands of both columns as the sentences do', async () => {
+    answer(overlapServer({ tables: [JG1, { ...ALL_STAFF, employees: 12345 }] }));
+    await ready();
+    await press(followButton());
+    expect([...screen.getByTestId('entitlement-overlap-confirm-step').querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual([
+      [JG1.name, '28', '28'],
+      [ALL_STAFF.name, '12,345', '12,340'],
+    ]);
   });
 
   it.each([

@@ -226,20 +226,27 @@ function overviewOf(setup: LeaveTypeSelections, config: CoverageConfig, p: Overl
       return [{ lineageId, name: nameOf(lineageId), mode: selectionOf(lineageId).selectionMode === 'named' ? ('named' as const) : ('criteria' as const), leaving: n, before, after: before - n }];
     });
     const outside = new Set(read.outside ?? []);
-    const beyond = from.filter(({ lineageId }) =>
+    const reachesBeyond = (lineageId: string) =>
       versionsFrom(setup, lineageId, config.asOf).some((r) => {
         const companies = (r.criteria.companyIds ?? []).filter(Boolean);
         return companies.length === 0 ? !setup.groupAdmin : companies.some((id) => outside.has(id));
-      }),
-    );
+      });
+    const beyond = from.filter(({ lineageId }) => reachesBeyond(lineageId));
     // A list of names with nobody left on it is refused, as it is when HR saves one. A group may be left with nobody today.
     const emptied = from.filter((f) => f.mode === 'named' && f.after <= 0);
     const before = holding(p.keepLineageId, read.held ?? []);
+    const keep = { lineageId: p.keepLineageId, name: nameOf(p.keepLineageId) };
+    // Select Eligible Employees saves a table that is not to be stopped, has employees, shares none of them with another table, and
+    // names no company of somebody else (core/entitlement-selection.ts): the refusals a save of the unchanged selection could meet.
+    const open = (lineageId: string) => [setup.versions.filter((v) => v.lineageId === lineageId), setup.rules.filter((r) => r.templateLineageId === lineageId)].every((of) => of.some((v) => v.validTo === null));
+    const stillShared = (lineageId: string) => shared.some((g) => g.n > g.moving && overlappingTables(config, g.ordinals).includes(lineageId));
+    const balances = [{ ...keep, after: before }, ...from].find(({ lineageId, after }) => after > 0 && open(lineageId) && !stillShared(lineageId) && !reachesBeyond(lineageId));
     move = {
-      keep: { lineageId: p.keepLineageId, name: nameOf(p.keepLineageId) },
+      keep,
       employees: selected,
       from,
       kept: { before, after: before },
+      balancesTable: balances?.name ?? null,
       refusal: beyond.length
         ? { code: 'out_of_scope', tables: beyond.map((f) => f.name) }
         : emptied.length
@@ -370,7 +377,7 @@ function cleanAsked(p: { leaveTypeId: unknown; asOf?: unknown; keepLineageId?: u
 // ── The write ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** What a move did. `from`: the tables the employees were taken out of. */
-export type ResolvedOverlap = { leaveTypeId: string; keep: { lineageId: string; name: string }; employees: number; assignments: number; from: string[]; validFrom: string };
+export type ResolvedOverlap = Pick<OverlapMove, 'keep' | 'employees' | 'balancesTable'> & { leaveTypeId: string; assignments: number; from: string[]; validFrom: string };
 
 /**
  * FOLLOW THIS TABLE. The ticked employees stay in the table HR chose and leave every other table that holds them. All of it, or
@@ -440,6 +447,7 @@ export async function resolveEntitlementOverlap(
       employees: move.employees,
       assignments: move.from.reduce((sum, f) => sum + f.leaving, 0),
       from: move.from.map((f) => f.name),
+      balancesTable: move.balancesTable,
       validFrom: day,
     };
   });

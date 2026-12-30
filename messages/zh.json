@@ -17673,6 +17673,7 @@
         "markFrom": "自 {date} 起额度表重叠：{count, number} 名员工",
         "view": "查看并处理重叠",
         "viewOf": "查看并处理{table}的重叠",
+        "notChecked": "部分额度表之间的重叠无法检查，因此这里可能缺少标签。",
         "title": "额度表重叠",
         "intro": "{count, number} 名员工属于多个额度表。",
         "introLater": "自 {date} 起，{count, number} 名员工将属于多个额度表。",
@@ -17702,7 +17703,7 @@
           "colTable": "额度表",
           "colNow": "目前所选",
           "colAfter": "之后",
-          "from": "自 {date} 起生效。在此之前没有任何变化。",
+          "from": "自 {date} 起，他们的假期按{table}计算。在此之前没有任何变化。",
           "nobodyElse": "其他员工不受影响。",
           "keepsGroup": "{table}保留其群组，并显示“{count, number} 名员工除外”。",
           "balances": "保存后将重新计算他们的假期余额。",
@@ -17713,8 +17714,12 @@
           "now": "已保存。{count, number} 名员工现采用{table}。",
           "later": "已保存。自 {date} 起，{count, number} 名员工将采用{table}。",
           "from": "已移出：{tables}。",
-          "balances": "正在重新计算假期余额。您可以离开此页面。"
+          "balances": "正在重新计算假期余额。您可以离开此页面。",
+          "notStarted": "移动已保存，但假期余额的重新计算没有开始。该假期类型下一次重新计算时会包括这些员工。",
+          "startAgain": "要立即开始，请打开{table}的“{open}”，然后按“{save}”。"
         },
+        "notByItself": "当年已给予的天数不会在那一天自动更改。",
+        "bringUpToDate": "要更新他们的余额，请在当天或之后打开{table}的“{open}”，然后按“{save}”。",
         "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。"
       }
     },

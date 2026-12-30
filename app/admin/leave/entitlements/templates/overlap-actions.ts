@@ -45,8 +45,9 @@ export async function searchEntitlementOverlapAction(input: {
 }
 
 /** What Follow This Table did. `startsOn`: the day it takes effect, when that is after today. `recalculating`: the leave type's
- *  balances are being worked out again. */
-export type FollowedTable = { table: string; employees: number; from: string[]; startsOn: string | null; recalculating: boolean };
+ *  balances are being worked out again; false when that could not be started; null for a later day, when it is not started.
+ *  `balancesTable`: the table whose Save Selection starts it (`OverlapMove`). */
+export type FollowedTable = { table: string; employees: number; from: string[]; startsOn: string | null; recalculating: boolean | null; balancesTable: string | null };
 
 /** Follow This Table: the ticked employees stay in the table HR chose and leave the others. All of it, or nothing. */
 export async function followEntitlementTableAction(input: {
@@ -70,14 +71,18 @@ export async function followEntitlementTableAction(input: {
     return selectionFailure(e);
   }
   const today = todayInKualaLumpur();
+  const startsOn = resolved.validFrom > today ? resolved.validFrom : null;
   return {
     ok: true,
     value: {
       table: resolved.keep.name,
       employees: resolved.employees,
       from: resolved.from,
-      startsOn: resolved.validFrom > today ? resolved.validFrom : null,
-      recalculating: await recalculateLeaveType(s, { leaveTypeId: resolved.leaveTypeId, trigger: 'entitlement_overlap_resolved', today }),
+      startsOn,
+      // A recalculation answers for the day it is made. For a move still to come it would find the tables of today, so none is
+      // started; the panel says what that means for the balances.
+      recalculating: startsOn === null ? await recalculateLeaveType(s, { leaveTypeId: resolved.leaveTypeId, trigger: 'entitlement_overlap_resolved', today }) : null,
+      balancesTable: resolved.balancesTable,
     },
   };
 }

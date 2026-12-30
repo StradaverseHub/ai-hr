@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { CoverageLink, ENTITLEMENT_TABLE_LIST_ID } from './coverage-cards';
 import { OverlapMark } from './overlap-mark';
 import { OverlapPanel } from './overlap-panel';
+import { OverlapsUnread } from './overlap-unread';
 
 export type EntitlementTableRow = {
   /** The version. */
@@ -77,6 +78,7 @@ export function EntitlementTableList({
   highlight,
   addHref,
   overlapsOf,
+  overlapsUnread = false,
 }: {
   leaveTypeId: string;
   today: string;
@@ -90,6 +92,8 @@ export function EntitlementTableList({
   addHref: string | null;
   /** The leave type's name, for the panel that settles overlapped tables. Without it no label is drawn. */
   overlapsOf?: string;
+  /** Employees in several tables could not be counted for every day, so a label may be missing. */
+  overlapsUnread?: boolean;
 }) {
   const t = useTranslations('admin.entitlementTemplates');
   const id = useId();
@@ -109,6 +113,7 @@ export function EntitlementTableList({
       data-testid="entitlement-table-list"
     >
       {overlapsOf ? <OverlapPanel leaveTypeId={leaveTypeId} leaveTypeName={overlapsOf} eligibilityOf={eligibilityOf} /> : null}
+      {overlapsUnread && rows.length > 0 ? <OverlapsUnread /> : null}
       {rows.length === 0 ? (
         <Card>
           <div className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted-foreground" data-testid="entitlement-tables-none">

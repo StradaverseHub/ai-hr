@@ -154,11 +154,16 @@ Migration: `11150_entitlement_selection_exclusions`, one table and nothing else.
   overlapping employee with their tables), nobody is ticked, a table they leave reaches companies the administrator does not manage, or a
   list of names would be left with nobody. "Select all" is applied in SQL from the search, never from a list sent by the browser.
 - **Recorded** as one `entitlement-eligibility.employees-moved` event for each table left: who, which employees, from which table to
-  which, and from which day. Balances are recalculated by the job every selection save starts. Generate Entitlement resolves a year's
-  grant as at 1 January, as before, so entitlement already given for the year is not given again.
+  which, and from which day. Generate Entitlement resolves a year's grant as at 1 January, as before, so entitlement already given for
+  the year is not given again.
+- **Balances.** A move that starts today starts the recalculation every selection save starts. A move for a later day starts none: a
+  recalculation answers for the day it is made. Nothing recalculates on the day a table, a selection or a move arrives, so days already
+  given stay as they are until a save of one of the leave type's tables (leave earned over the year is added by its accrual run, which
+  takes nothing back). The panel says so and names a table that can be saved as it stands
+  (`test/entitlement-later-move-1472380d.test.ts`). Repairing that for all three is a decision of its own.
 - **Deleting a leave type.** `app.leave_type_reaches_unseen` (10540) answers whether a table may reach an employee of companies the
   administrator does not view. It does not read the new rows, so it can say yes for a table whose only such employees were taken out.
   The type is then made inactive before it is deleted, as that function already does for a group nobody matches. It is not changed.
 - **The list of every leave type's tables** draws the same label for today, from the one-statement report the health finding reads. It
   uses each employee's Job Grade of today; the leave type's own page also applies a Job Grade kept until the Leave Benefit Date, and is
-  the one HR acts on.
+  the one HR acts on. Where overlaps cannot be read, a list keeps its tables and says that a label may be missing.

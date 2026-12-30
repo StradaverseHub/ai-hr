@@ -17673,6 +17673,7 @@
         "markFrom": "Jadual Bertindih mulai {date}: {count, number} pekerja",
         "view": "Lihat dan selesaikan pertindihan",
         "viewOf": "Lihat dan selesaikan pertindihan bagi {table}",
+        "notChecked": "Sesetengah pertindihan antara jadual tidak dapat disemak, jadi label mungkin tiada di sini.",
         "title": "Jadual Bertindih",
         "intro": "{count, number} pekerja berada dalam lebih daripada satu jadual.",
         "introLater": "Mulai {date}, {count, number} pekerja akan berada dalam lebih daripada satu jadual.",
@@ -17702,7 +17703,7 @@
           "colTable": "Jadual kelayakan",
           "colNow": "Dipilih kini",
           "colAfter": "Selepas",
-          "from": "Ini bermula pada {date}. Sehingga itu tiada apa-apa berubah.",
+          "from": "Mulai {date}, cuti mereka mengikut {table}. Sehingga itu tiada apa-apa berubah.",
           "nobodyElse": "Pekerja lain tidak berubah.",
           "keepsGroup": "{table} mengekalkan kumpulannya dan menunjukkan “kecuali {count, number} pekerja”.",
           "balances": "Baki mereka dikira semula selepas disimpan.",
@@ -17713,8 +17714,12 @@
           "now": "Disimpan. {count, number} pekerja kini mengikut {table}.",
           "later": "Disimpan. Mulai {date}, {count, number} pekerja akan mengikut {table}.",
           "from": "Dikeluarkan daripada: {tables}.",
-          "balances": "Baki cuti sedang dikira semula. Anda boleh meninggalkan halaman ini."
+          "balances": "Baki cuti sedang dikira semula. Anda boleh meninggalkan halaman ini.",
+          "notStarted": "Pemindahan telah disimpan, tetapi pengiraan semula baki cuti tidak bermula. Pengiraan semula seterusnya bagi jenis cuti ini merangkumi pekerja ini.",
+          "startAgain": "Untuk memulakannya sekarang, buka “{open}” bagi {table} dan tekan “{save}”."
         },
+        "notByItself": "Hari yang telah diberikan untuk tahun itu tidak berubah dengan sendirinya pada hari tersebut.",
+        "bringUpToDate": "Untuk mengemas kini baki mereka, buka “{open}” bagi {table} pada atau selepas hari tersebut dan tekan “{save}”.",
         "errorStale": "Jadual kelayakan bagi {leaveType} telah diubah semasa panel ini dibuka. Senarai kini menunjukkan keadaan semasa. Semak semula, kemudian cuba lagi."
       }
     },

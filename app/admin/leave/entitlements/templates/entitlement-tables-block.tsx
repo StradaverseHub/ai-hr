@@ -100,6 +100,7 @@ import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/def
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
 // 1472380d — the label of a table that shares employees with another one.
 import { OverlapMark } from '@/app/admin/leave-config/entitlement-tables/overlap-mark';
+import { OverlapsUnread } from '@/app/admin/leave-config/entitlement-tables/overlap-unread';
 import { overlapHash, type OverlapLabel, type TakenOutCount } from '@/lib/entitlement-overlap';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
 import { formatDmy } from '@/lib/date-display';
@@ -725,6 +726,8 @@ export async function EntitlementTablesBlock({
     afterList: ReactNode;
     /** 1472380d — the "Overlapped Tables" label of each table that shares an employee with another, by table. */
     overlaps: ReadonlyMap<string, OverlapLabel>;
+    /** They could not be read for every day looked at. */
+    overlapsUnread: boolean;
   };
 }) {
   const t = await getTranslations('admin.entitlementTemplates');
@@ -1409,6 +1412,7 @@ export async function EntitlementTablesBlock({
                 highlight={highlightTable}
                 addHref={editingTemplate ? href('?') + '#new-entitlement-table' : '#new-entitlement-table'}
                 overlapsOf={scopedType.name}
+                overlapsUnread={step.overlapsUnread}
               />
             </>
           )}
@@ -1425,6 +1429,7 @@ export async function EntitlementTablesBlock({
         />
         {/* What this table cannot show, said before it rather than after (r270 D4). */}
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t('gridOverlapNote')}</p>
+        {data.selection === null && gridRows.length > 0 ? <OverlapsUnread className="px-3 pb-2" /> : null}
         {/* ── 3a4efe9f · THE WAY TO ADD A TABLE, ON THE SCREEN THAT ADDS THEM ──────────────────────────
             At the TOP of the list, where the create form used to begin, so an operator looking for "New
             entitlement table" finds the route to it in the place the form stood. The link carries this leave

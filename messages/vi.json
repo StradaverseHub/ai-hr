@@ -17673,6 +17673,7 @@
         "markFrom": "Bảng trùng nhau từ {date}: {count, number} nhân viên",
         "view": "Xem và xử lý phần trùng",
         "viewOf": "Xem và xử lý phần trùng của {table}",
+        "notChecked": "Không kiểm tra được một số trùng lặp giữa các bảng, nên ở đây có thể thiếu nhãn.",
         "title": "Bảng trùng nhau",
         "intro": "{count, number} nhân viên thuộc nhiều hơn một bảng.",
         "introLater": "Từ {date}, {count, number} nhân viên sẽ thuộc nhiều hơn một bảng.",
@@ -17702,7 +17703,7 @@
           "colTable": "Bảng định mức",
           "colNow": "Đang chọn",
           "colAfter": "Sau đó",
-          "from": "Bắt đầu từ {date}. Trước ngày đó không có gì thay đổi.",
+          "from": "Từ {date}, phép của họ theo {table}. Trước ngày đó không có gì thay đổi.",
           "nobodyElse": "Những người khác không thay đổi.",
           "keepsGroup": "{table} giữ nguyên nhóm và hiển thị “trừ {count, number} nhân viên”.",
           "balances": "Số dư phép của họ được tính lại sau khi lưu.",
@@ -17713,8 +17714,12 @@
           "now": "Đã lưu. {count, number} nhân viên hiện theo {table}.",
           "later": "Đã lưu. Từ {date}, {count, number} nhân viên sẽ theo {table}.",
           "from": "Đã đưa ra khỏi: {tables}.",
-          "balances": "Số dư nghỉ phép đang được tính lại. Bạn có thể rời khỏi trang này."
+          "balances": "Số dư nghỉ phép đang được tính lại. Bạn có thể rời khỏi trang này.",
+          "notStarted": "Việc chuyển đã được lưu, nhưng việc tính lại số dư nghỉ phép chưa bắt đầu. Lần tính lại tiếp theo của loại phép này sẽ bao gồm các nhân viên này.",
+          "startAgain": "Để bắt đầu ngay, hãy mở “{open}” của {table} rồi nhấn “{save}”."
         },
+        "notByItself": "Số ngày đã cấp cho năm đó không tự thay đổi vào ngày này.",
+        "bringUpToDate": "Để cập nhật số dư của họ, hãy mở “{open}” của {table} vào ngày đó hoặc sau đó rồi nhấn “{save}”.",
         "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại."
       }
     },

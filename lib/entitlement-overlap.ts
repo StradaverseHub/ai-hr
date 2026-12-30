@@ -85,6 +85,11 @@ export type OverlapMove = {
   from: { lineageId: string; name: string; mode: 'criteria' | 'named'; leaving: number; before: number; after: number }[];
   /** The table they follow. Nobody joins it: it holds them already. */
   kept: { before: number; after: number };
+  /**
+   * One of these tables, the one they follow first, whose employees this administrator can save as they stand once the move is made.
+   * That save works the balances out again, which nothing does by itself on a day still to come. Null: none of them can be saved so.
+   */
+  balancesTable: string | null;
   /** Why it cannot be done as ticked, with the tables that stand in the way. */
   refusal: { code: 'out_of_scope' | 'table_emptied'; tables: string[] } | null;
 };

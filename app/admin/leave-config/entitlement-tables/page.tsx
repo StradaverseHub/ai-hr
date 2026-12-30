@@ -120,7 +120,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
   // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report. 1472380d — the list of every
   // leave type's tables reads that report (one statement), for the tables that share employees; if it cannot be read, the list
-  // stands without the label.
+  // stands without the label and says so.
   const load = (selection: boolean) => loadEntitlementTablesData(s, { selection });
   const data: EntitlementTablesData = screenType
     ? await load(false)
@@ -312,7 +312,8 @@ async function oneLeaveType({
       tables: data.templates.filter((x) => x.leaveTypeId === type.id),
       selections: data.rules.filter((x) => lineages.has(x.templateLineageId)),
     }).length > 1;
-  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try.
+  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try. So does the
+  // list where an overlap may be missing.
   const [summary, ahead] = eventCycle
     ? [null, []]
     : await Promise.all([
@@ -323,7 +324,7 @@ async function oneLeaveType({
         startsLater
           ? entitlementOverlapsAhead(s, { leaveTypeId: type.id }).catch((e: unknown) => {
               console.error('entitlement overlaps ahead', e);
-              return [];
+              return null;
             })
           : [],
       ]);
@@ -346,7 +347,8 @@ async function oneLeaveType({
   const step = {
     figures: summary,
     eventCycle,
-    overlaps: overlapLabels([...(summary ? [{ asOf: summary.asOf, employees: summary.severalTables, perTable: summary.perTable }] : []), ...ahead]),
+    overlaps: overlapLabels([...(summary ? [{ asOf: summary.asOf, employees: summary.severalTables, perTable: summary.perTable }] : []), ...(ahead ?? [])]),
+    overlapsUnread: !eventCycle && (summary === null || ahead === null),
     afterList: eventCycle ? null : (
       <>
         <EmployeeCoverage

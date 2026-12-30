@@ -17673,6 +17673,7 @@
         "markFrom": "Overlapped Tables from {date}: {count, plural, one {# employee} other {# employees}}",
         "view": "View and resolve overlaps",
         "viewOf": "View and resolve overlaps of {table}",
+        "notChecked": "Some overlaps between tables could not be checked, so a label may be missing here.",
         "title": "Overlapped Tables",
         "intro": "{count, plural, one {# employee is} other {# employees are}} in more than one table.",
         "introLater": "From {date}, {count, plural, one {# employee} other {# employees}} will be in more than one table.",
@@ -17702,7 +17703,7 @@
           "colTable": "Entitlement table",
           "colNow": "Chosen now",
           "colAfter": "After",
-          "from": "This starts on {date}. Until then nothing changes.",
+          "from": "From {date} their leave follows {table}. Until then nothing changes.",
           "nobodyElse": "Nobody else changes.",
           "keepsGroup": "{table} keeps its group and shows “except {count, plural, one {# employee} other {# employees}}”.",
           "balances": "Their balances are worked out again after saving.",
@@ -17713,8 +17714,12 @@
           "now": "Saved. {count, plural, one {# employee now follows} other {# employees now follow}} {table}.",
           "later": "Saved. From {date}, {count, plural, one {# employee} other {# employees}} will follow {table}.",
           "from": "Taken out of: {tables}.",
-          "balances": "Leave balances are being recalculated. You can leave this page."
+          "balances": "Leave balances are being recalculated. You can leave this page.",
+          "notStarted": "The move is saved, but the recalculation of leave balances did not start. The next recalculation of this leave type includes these employees.",
+          "startAgain": "To start it now, open “{open}” of {table} and press “{save}”."
         },
+        "notByItself": "Days already given for the year are not changed by themselves on that day.",
+        "bringUpToDate": "To bring their balances up to date, open “{open}” of {table} on or after that day and press “{save}”.",
         "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again."
       }
     },

@@ -25,6 +25,8 @@ export function overlapServer(over: {
   /** Which of the tables hold an employee; all of them when it is not said. */
   heldBy?: (n: number) => OverlapTableView[];
   refusal?: OverlapMove['refusal'];
+  /** The table whose employees can be saved again; the one to follow when it is not said. */
+  balancesTable?: string | null;
   basis?: string;
   startsLater?: boolean;
   pageSize?: number;
@@ -59,6 +61,7 @@ export function overlapServer(over: {
               return { lineageId: x.lineageId, name: x.name, mode: x.mode, leaving, before: x.employees, after: x.employees - leaving };
             }).filter((x) => x.leaving > 0),
             kept: { before: keep.employees, after: keep.employees },
+            balancesTable: over.balancesTable === undefined ? keep.name : over.balancesTable,
             refusal: over.refusal ?? null,
           }
         : null;
