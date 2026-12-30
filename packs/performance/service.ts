@@ -81,8 +81,10 @@ export {getAssessmentOverview} from './onehr/overview-service';
 
 // WP-B1 (APR-020) — the Calibration destination (read-only list + the sidebar flag).
 export {listMyCalibrationSessions,hasCalibrationAssignment,pendingCalibrationTasks,calibrationListTierOrder,type CalibrationListSession} from './onehr/calibration-list';
+export {listJoinedScopes} from './onehr/joined-units';
+export {saveBuGroup,endBuGroup,listBuGroups,listUnitGroupScopes} from './onehr/bu-group-service';
 // WP-B2 — leader seat registry (BU CEO, BG CEO, group chief), HOD assignment, calibration groups, generated scopes.
-export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
+export {listLeaderSeats,appointLeaderSeat,endLeaderSeat,listHodAssignments,previewHodChange,applyHodChange,listCalibrationGroups,createCalibrationGroup,renameCalibrationGroup,retireCalibrationGroup,listCalibrationGroupMembers,addCalibrationGroupMembers,endCalibrationGroupMember,generateCalibrationScopes,importLeaders,getCalibrationGroupBoard,joinCalibrationGroupUnits,takeOutCalibrationGroupUnit,setCalibrationGroupRules,getUnitJoinBoard,joinUnits,separateUnits,type LeaderSeatRow,type HodAssignmentRow,type HodPlan,type HodPreviewRow,type GeneratedScopes} from './onehr/leader-seat-service';
 export {getLeaderRoster,type LeaderRoster,type LeaderRosterPerson,type LeaderRosterCompany} from './onehr/leader-roster-service';
 export {listLeaderSwitchesOff,setLeaderSwitch} from './onehr/leader-switch-service';
 export {chairState} from './onehr/chair-state';

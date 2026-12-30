@@ -17,18 +17,21 @@ import type { RunningLeaderStatus } from '@/packs/performance/onehr/performance-
 const TONE: Record<'locked' | 'ready' | 'waiting' | 'calibrating', StatusTone> = { locked: 'ink', ready: 'signal', waiting: 'mid', calibrating: 'mid' };
 const SCROLL = 'max-h-72 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** A unit's card is known by the unit, a group's inside a unit by the group. */
+const cardId = (u: { companyId: string; groupId?: string }) => u.groupId ?? u.companyId;
+
 export async function LeaderCard({ status, unit }: { status: RunningLeaderStatus; unit?: string }) {
   const t = await getTranslations('performanceArea');
   const format = await getFormatter();
   const day = (iso: string | null) => (iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
   if (status.seat === 'bu') {
-    const selected = status.units.find((u) => u.companyId === unit) ?? status.units[0] ?? null;
+    const selected = status.units.find((u) => cardId(u) === unit) ?? status.units[0] ?? null;
     const unitWord = (state: 'locked' | 'part' | 'open') => t(state === 'locked' ? 'home.rail.states.locked' : state === 'part' ? 'home.rail.states.progress' : 'home.rail.states.open');
     return (
       <Card data-home-card="leader" data-seat="bu" className="min-w-0 space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-lg font-semibold">{t('home.bu.title')}</h2>
+          <h2 className="text-lg font-semibold">{t(selected?.groupId ? 'home.bu.groupTitle' : 'home.bu.title')}</h2>
           {selected && (
             <p className="text-sm text-muted-foreground">
               {[status.midYear ? t('homeHelp.leader.midYear') : null, t('homeHelp.leader.buMeta', { people: selected.people, departments: selected.departments })].filter(Boolean).join(' · ')}
@@ -38,10 +41,10 @@ export async function LeaderCard({ status, unit }: { status: RunningLeaderStatus
         {status.units.length > 1 && (
           <nav aria-label={t('homeHelp.leader.units')} className="flex flex-wrap gap-2">
             {status.units.map((u) => (
-              <Link key={u.companyId} href={`/performance/home?${new URLSearchParams({ unit: u.companyId })}`} data-unit={u.companyId}
-                aria-current={u.companyId === selected?.companyId ? 'true' : undefined}
+              <Link key={cardId(u)} href={`/performance/home?${new URLSearchParams({ unit: cardId(u) })}`} data-unit={cardId(u)}
+                aria-current={u === selected ? 'true' : undefined}
                 className={cn('inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-sm pointer-coarse:min-h-11',
-                  u.companyId === selected?.companyId ? 'border-primary font-semibold text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>
+                  u === selected ? 'border-primary font-semibold text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>
                 <b className="font-medium">{u.label}</b><span>· {unitWord(u.state)}</span>
               </Link>
             ))}

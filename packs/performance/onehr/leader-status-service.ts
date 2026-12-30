@@ -27,6 +27,8 @@ const rowState = z.enum(['locked', 'ready', 'calibrating']);
 
 const buUnit = z.object({
   companyId: z.uuid(), label: z.string(), people: count, departments: count,
+  /** Set on a card for a group the viewer calibrates inside that unit; absent on a unit they hold as BU CEO. */
+  groupId: z.uuid().optional(),
   /** Both BU-tier axes locked, one of them, or neither. */
   state: z.enum(['locked', 'part', 'open']),
   /** Year-End: performance then potential. Mid-Year: one 'departmentReviews' axis (no BU calibration). */

@@ -68,6 +68,11 @@ export async function renameCalibrationGroupAction(groupId: string, name: string
   return run(true, async () => { await perf.renameCalibrationGroup(s, groupId, { name }); return null; });
 }
 
+export async function retireCalibrationGroupAction(groupId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.retireCalibrationGroup(s, groupId); return null; });
+}
+
 export async function calibrationGroupMembersAction(groupId: string): Promise<ActionResult<GroupMemberView[]>> {
   const s = await requireOnehrAdminAccess();
   return run(false, async () => (await perf.listCalibrationGroupMembers(s, groupId)).map((m) => ({ id: m.id, employmentId: m.employmentId, name: m.name, employeeCode: m.employeeCode })));
@@ -126,4 +131,40 @@ export async function saveChairAction(input: { was: string; chair?: string | nul
 export async function changeChairMemberAction(input: { was: string; action: 'add' | 'kind' | 'remove'; leader: string; kind?: string }): Promise<ActionResult<string>> {
   const s = await getSession();
   return run(true, () => perf.changeChairMember(s, input));
+}
+
+export async function joinCalibrationUnitsAction(groupId: string, companyIds: string[], was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.joinCalibrationGroupUnits(s, groupId, { companyIds, was }); return null; });
+}
+
+export async function takeOutCalibrationUnitAction(groupId: string, companyId: string, was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.takeOutCalibrationGroupUnit(s, groupId, { companyId, was }); return null; });
+}
+
+export async function setCalibrationRulesAction(groupId: string, share: number, was: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.setCalibrationGroupRules(s, groupId, { share, was }); return null; });
+}
+
+export async function joinUnitsAction(cycleId: string, companyIds: string[], leadId: string, curveId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.joinUnits(s, cycleId, { companyIds, leadId, curveId }); return null; });
+}
+
+export async function separateUnitsAction(cycleId: string, leadId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.separateUnits(s, cycleId, leadId); return null; });
+}
+
+/** Makes a calibration group inside a unit, or saves the whole of one that exists. */
+export async function saveBuGroupAction(group: { groupId?: string; companyId: string; name: string; calibratorId: string; employmentIds: string[] }): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.saveBuGroup(s, group); return null; });
+}
+
+export async function endBuGroupAction(groupId: string): Promise<ActionResult> {
+  const s = await getSession();
+  return run(true, async () => { await perf.endBuGroup(s, groupId); return null; });
 }

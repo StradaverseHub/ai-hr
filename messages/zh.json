@@ -33789,6 +33789,14 @@
         "open": "In progress",
         "partial": "Partly locked",
         "locked": "Locked"
+      },
+      "joined": {
+        "readOnly": "{leader} calibrates these units together this cycle. You can read it, not change it.",
+        "person": "Person",
+        "unit": "Unit",
+        "performance": "Performance",
+        "potential": "Potential",
+        "notMoved": "Not moved"
       }
     },
     "talentBoard": {
@@ -33898,14 +33906,48 @@
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
       "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "joins": {
+        "title": "Units calibrated together",
+        "cycle": "Cycle",
+        "group": "Business group",
+        "lead": "Whose BU CEO calibrates them",
+        "curve": "Whose PAT curve they follow",
+        "row": "{units} · BU CEO of {lead} · PAT curve of {curve}",
+        "separate": "Separate",
+        "confirmSeparate": "Calibrate {units} separately again in {cycle}.",
+        "confirmJoin": "Calibrate {units} together in {cycle}: BU CEO of {lead}, PAT curve of {curve}."
+      },
+      "groups": {
+        "name": "Group name",
+        "make": "Make group",
+        "retire": "Retire group",
+        "confirmRetire": "Retire the calibration group {group}. Its calibrator seat and memberships end today.",
+        "confirmRename": "Rename {group} to {name}.",
+        "confirmRemove": "Take {person} out of {group}.",
+        "confirmAdd": "Add {person} to {group}.",
+        "confirmMake": "Make the calibration group {group}.",
+        "frozen": "This group is frozen: {why}.",
+        "unit": "{unit} · {count} people",
+        "takeOut": "Take out",
+        "confirmTakeOut": "Take {unit} ({count} people) out of {group}.",
+        "units": "Units",
+        "join": "Join units",
+        "confirmJoin": "Join {units} to {group}.",
+        "calibrator": "Calibrator:",
+        "confirmCalibrator": "{person} calibrates {group}.",
+        "share": "Group Chief's share (the BG CEO has the rest)",
+        "confirmRules": "{group}: Group Chief {chief} : BG CEO {ceo}."
+      },
       "tabs": {
         "label": "Leader type",
         "hod": "HODs",
         "bu": "[[role.legalEntityCeo]]s",
         "bg": "[[groupRoot.one]] CEOs",
         "lines": "Managers",
+        "unitGroups": "Groups in a [[legalEntity.oneLower]]",
         "switches": "Switches",
-        "chair": "Executive Chairman"
+        "chair": "Executive Chairman",
+        "groups": "Calibration groups"
       },
       "companyFilter": "Company",
       "allCompanies": "All companies",
@@ -34031,6 +34073,15 @@
         "needs": "需要新的直属经理（{count}）",
         "change": "更改",
         "needsTitle": "需要新的直属经理"
+      },
+      "unitGroups": {
+        "pickUnit": "Pick a [[legalEntity.oneLower]]",
+        "calibrator": "Calibrator",
+        "confirmMake": "Make {group} in {unit}. {person} calibrates: {people}.",
+        "confirmCalibrator": "{person} calibrates {group} in place of {was}.",
+        "confirmTakeOff": "Take {person} out of {group}. The [[role.legalEntityCeo]] of {unit} calibrates them again.",
+        "end": "End group",
+        "confirmEnd": "End {group}. {count, plural, one {# person goes} other {# people go}} back to the [[role.legalEntityCeo]] of {unit}."
       },
       "switches": {
         "title": "Leader switches",
@@ -41814,7 +41865,8 @@
         "in": "✓ in {date}",
         "toSubmit": "to submit",
         "midYearDepartmentReviews": "Department reviews",
-        "midYearNoHodReview": "No HOD review"
+        "midYearNoHodReview": "No HOD review",
+        "groupTitle": "Your calibration group"
       },
       "axis": {
         "locked": "Locked {date}",

@@ -9383,6 +9383,48 @@
       "breakpoints": true
     },
     {
+      "idx": 14410,
+      "version": "7",
+      "when": 1795495011010,
+      "tag": "11010_onehr_yearend_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 14420,
+      "version": "7",
+      "when": 1795495011020,
+      "tag": "11020_onehr_yearend_inputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 14430,
+      "version": "7",
+      "when": 1795495011030,
+      "tag": "11030_onehr_yearend_repin_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 14440,
+      "version": "7",
+      "when": 1795495011040,
+      "tag": "11040_onehr_yearend_released_talent",
+      "breakpoints": true
+    },
+    {
+      "idx": 14445,
+      "version": "7",
+      "when": 1795495011045,
+      "tag": "11045_onehr_yearend_kpi_approval_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 14450,
+      "version": "7",
+      "when": 1795495011050,
+      "tag": "11050_onehr_seat_people",
+      "breakpoints": true
+    },
+    {
       "idx": 14450,
       "version": "7",
       "when": 1795495011050,
@@ -9394,6 +9436,20 @@
       "version": "7",
       "when": 1795495011060,
       "tag": "11060_leave_workflow_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 14900,
+      "version": "7",
+      "when": 1795495011500,
+      "tag": "11500_onehr_seat_people_module_and_holder",
+      "breakpoints": true
+    },
+    {
+      "idx": 14901,
+      "version": "7",
+      "when": 1795495011501,
+      "tag": "11501_onehr_group_chief_group_read",
       "breakpoints": true
     },
     {
@@ -9975,6 +10031,48 @@
       "version": "7",
       "when": 1795495014000,
       "tag": "14000_onehr_leader_switches",
+      "breakpoints": true
+    },
+    {
+      "idx": 17400,
+      "version": "7",
+      "when": 1795495014100,
+      "tag": "14100_onehr_calibration_group_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 17401,
+      "version": "7",
+      "when": 1795495014101,
+      "tag": "14101_onehr_calibration_unit_join",
+      "breakpoints": true
+    },
+    {
+      "idx": 17402,
+      "version": "7",
+      "when": 1795495014102,
+      "tag": "14102_onehr_joined_unit_readers",
+      "breakpoints": true
+    },
+    {
+      "idx": 17403,
+      "version": "7",
+      "when": 1795495014103,
+      "tag": "14103_onehr_bu_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 17404,
+      "version": "7",
+      "when": 1795495014104,
+      "tag": "14104_onehr_joined_status_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 17405,
+      "version": "7",
+      "when": 1795495014105,
+      "tag": "14105_onehr_bu_group_rules",
       "breakpoints": true
     },
     {

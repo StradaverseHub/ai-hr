@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { requireOnehrAdminAccess } from '@/lib/authz';
 import { workforceViewScope } from '@/core/workforce-access';
 import { PageHeader } from '@/components/ui';
-import { getLeaderRoster, listCalibrationGroups, listHodAssignments, listLeaderSeats, listLeaderSwitchesOff, readChairBox, LEADER_SWITCHES, SWITCH_LABEL } from '@/packs/performance/service';
+import { getCalibrationGroupBoard, getLeaderRoster, getUnitJoinBoard, listBuGroups, listCalibrationGroups, listHodAssignments, listLeaderSeats, listLeaderSwitchesOff, readChairBox, LEADER_SWITCHES, SWITCH_LABEL } from '@/packs/performance/service';
 import { LeadersAdmin } from './leaders-admin';
 import type { LeadersData } from './model';
 
@@ -16,7 +16,7 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
   const s = await requireOnehrAdminAccess();
   const t = await getTranslations('onehr.leaders');
   const { tab } = await searchParams;
-  const [roster, hods, seats, groups, view, switchesOff, chair] = await Promise.all([
+  const [roster, hods, seats, groups, view, switchesOff, chair, board, unitJoins, unitGroups] = await Promise.all([
     getLeaderRoster(s),
     listHodAssignments(s, { liveOnly: true }),
     listLeaderSeats(s, { liveOnly: true }),
@@ -24,6 +24,9 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
     workforceViewScope(s),
     listLeaderSwitchesOff(s),
     readChairBox(s),
+    getCalibrationGroupBoard(s),
+    getUnitJoinBoard(s),
+    listBuGroups(s),
   ]);
   const data: LeadersData = {
     people: roster.people,
@@ -33,14 +36,17 @@ export default async function LeadersPage({ searchParams }: { searchParams: Prom
     groups: groups.filter((g) => !g.retiredAt).map((g) => ({ id: g.id, name: g.name, members: g.members, chief: g.chief })),
     canWriteHod: roster.canWriteHod,
     canWriteGroupChief: roster.canWriteGroupChief,
+    unitJoins,
+    unitGroups,
     canWriteLine: roster.canWriteLine,
     needsLineManager: roster.needsLineManager,
     noLineManager: roster.noLineManager,
     switches: switchesOff && LEADER_SWITCHES.map((w) => ({ ...w, label: SWITCH_LABEL[w.ability]!, on: !switchesOff.includes(w.ability) })),
     chair,
     openCompanyIds: view.canOpen ? view.companyIds : [],
+    board,
   };
-  const initialTab = tab === 'bu' || tab === 'bg' || tab === 'lines' || (tab === 'switches' && switchesOff) || (tab === 'chair' && chair) ? tab : 'hod';
+  const initialTab = tab === 'bu' || tab === 'bg' || tab === 'lines' || ((tab === 'groups' || tab === 'unitGroups') && board.canWrite) || (tab === 'switches' && switchesOff) || (tab === 'chair' && chair) ? tab : 'hod';
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader back={{ href: '/performance', label: t('back') }} title={t('title')} description={t('description')} />

@@ -20,7 +20,7 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
-import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, reviewCycle } from '../../../db/schema';
+import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leaderSeat, onehrBuGroup, onehrBuGroupMember, onehrCalibration, onehrCalibrationEntry, onehrCycle, onehrReview, onehrUnitJoin, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
@@ -33,6 +33,7 @@ import { giveUserRoleTx } from './person-user-role-service';
 import { isSuperSession } from './role-admin-service';
 import { ensureBuiltInRoles, lockRoles, readRoles } from './user-role-admin-service';
 import { calibrationWindowState } from './calibration-list-model';
+import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, joinRefusal, takeOutRefusal, unitBlocked, unitJoinRefusal, UNIT_HAS_GROUPS, type JoinUnit, type CalibrationWork, type Unit } from './calibration-group-rules';
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
@@ -42,7 +43,7 @@ import {
 
 const uuid = z.uuid();
 const BG_CEO_ROLE = 'BG CEO';
-const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
+export const ids = (values: readonly string[]): SQL => (values.length ? sql`array[${sql.join(values.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`);
 async function flag(tx: Tx, query: SQL): Promise<boolean> {
   const [row] = await tx.execute<{ ok: boolean | null }>(sql`select (${query}) as ok`);
   return !!row?.ok;
@@ -50,10 +51,10 @@ async function flag(tx: Tx, query: SQL): Promise<boolean> {
 async function requireHodWriter(tx: Tx) {
   if (!(await flag(tx, sql`app.onehr_hod_writer()`))) throw Error('A group-wide HR administrator manages heads of department and calibration groups.');
 }
-async function lockKey(tx: Tx, key: string) {
+export async function lockKey(tx: Tx, key: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`);
 }
-async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eventType: string, payload: Record<string, unknown>) {
+export async function leaderEvent(tx: Tx, ctx: SessionContext, aggregateId: string, eventType: string, payload: Record<string, unknown>) {
   // Administration history: no subject scoping, so only administrators read it (fail-closed).
   await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'performance-leader', aggregateId, eventType, actor: actorOf(ctx), payload });
 }
@@ -65,6 +66,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   performance_hod_assignment_one_hod: 'This person already has a head of department on that date.',
   performance_calibration_group_member_one_group: 'This person is already in a calibration group on that date.',
   performance_calibration_group_name_uq: 'A calibration group with this name already exists.',
+  performance_onehr_bu_group_name_uq: 'This unit has a group with that name already.',
+  performance_onehr_bu_group_member_one_uq: 'This person is in a calibration group already: a person sits in one group.',
   performance_onehr_calibration_anchor_uq: 'This calibration scope already exists for the cycle.',
 };
 function pgError(e: unknown): { code?: string; message?: string; constraint?: string } | null {
@@ -75,7 +78,7 @@ function pgError(e: unknown): { code?: string; message?: string; constraint?: st
   }
   return null;
 }
-async function guarded<T>(run: () => Promise<T>): Promise<T> {
+export async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
@@ -85,7 +88,7 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
-const live = (from: unknown, to: unknown, day: string) => sql`${from}<=${day}::date and (${to} is null or ${to}>${day}::date)`;
+export const live = (from: unknown, to: unknown, day: string) => sql`${from}<=${day}::date and (${to} is null or ${to}>${day}::date)`;
 
 // ── Seats ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -300,7 +303,7 @@ export type HodPlan = {
 };
 
 type OpenCycle = { id: string; policy: ReturnType<typeof policySchema.parse> };
-async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
+export async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
   const rows = await tx.select({ id: reviewCycle.id, policy: onehrCycle.policy }).from(reviewCycle)
     .innerJoin(onehrCycle, and(eq(onehrCycle.cycleId, reviewCycle.id), eq(onehrCycle.tenantId, reviewCycle.tenantId)))
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`coalesce((${onehrCycle.policy}->'modules'->>'calibration')::boolean,true)`))
@@ -308,7 +311,7 @@ async function openCalibrationCyclesTx(tx: Tx): Promise<OpenCycle[]> {
   return rows.flatMap((r) => { const parsed = policySchema.safeParse(r.policy); return parsed.success ? [{ id: r.id, policy: parsed.data }] : []; });
 }
 type Placed = { review_id: string; employment_id: string; session_id: string; entry_id: string; anchor_kind: string | null; anchor_employment_id: string | null; entry_locked: boolean; session_locked: boolean; decided: boolean };
-async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'group'): Promise<Placed[]> {
+export async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'group'): Promise<Placed[]> {
   return tx.execute<Placed>(sql`select * from app.onehr_calibration_placed(${cycleId}::uuid,${tier}::text) order by review_id, session_id`);
 }
 
@@ -538,7 +541,7 @@ export async function listCalibrationGroups(ctx: SessionContext) {
 export async function createCalibrationGroup(ctx: SessionContext, raw: unknown) {
   const p = z.object({ name: groupName }).parse(raw);
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
     const [g] = await tx.insert(calibrationGroup).values({ tenantId: ctx.tenantId, name: p.name, createdBy: ctx.userId! }).returning({ id: calibrationGroup.id });
     await leaderEvent(tx, ctx, g.id, 'performance.calibration-group.created', { name: p.name });
     return g.id;
@@ -549,7 +552,7 @@ export async function renameCalibrationGroup(ctx: SessionContext, groupId: strin
   uuid.parse(groupId);
   const p = z.object({ name: groupName }).parse(raw);
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
     const [before] = await tx.select().from(calibrationGroup).where(eq(calibrationGroup.id, groupId)).for('update');
     if (!before || before.retiredAt) throw Error('Calibration group not found or retired.');
     await tx.update(calibrationGroup).set({ name: p.name }).where(eq(calibrationGroup.id, groupId));
@@ -562,9 +565,11 @@ export async function retireCalibrationGroup(ctx: SessionContext, groupId: strin
   uuid.parse(groupId);
   const today = todayInKualaLumpur();
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
     const [g] = await tx.select().from(calibrationGroup).where(eq(calibrationGroup.id, groupId)).for('update');
     if (!g || g.retiredAt) throw Error('Calibration group not found or retired.');
+    await refuseFrozenTx(tx, groupId);
     const seats = await tx.select().from(leaderSeat).where(and(eq(leaderSeat.calibrationGroupId, groupId), isNull(leaderSeat.endedAt), sql`(${leaderSeat.validTo} is null or ${leaderSeat.validTo}>${today}::date)`)).for('update');
     for (const s of seats) await endSeatRowTx(tx, ctx, s, today, 'group_retired');
     const members = await tx.select().from(calibrationGroupMember).where(and(eq(calibrationGroupMember.groupId, groupId), isNull(calibrationGroupMember.endedAt), sql`(${calibrationGroupMember.validTo} is null or ${calibrationGroupMember.validTo}>${today}::date)`)).for('update');
@@ -605,7 +610,12 @@ export async function addCalibrationGroupMembers(ctx: SessionContext, groupId: s
   const today = todayInKualaLumpur(), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A membership cannot start before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
+    await refuseFrozenTx(tx, groupId);
+    const [chief] = await tx.select({ holder: leaderSeat.holderEmploymentId }).from(leaderSeat)
+      .where(and(eq(leaderSeat.seatType, 'group_chief'), eq(leaderSeat.calibrationGroupId, groupId), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
+    if (chief && p.employmentIds.includes(chief.holder)) throw Error('The calibrator can\'t be in their own group.');
     await addMembersTx(tx, ctx, groupId, { employmentIds: p.employmentIds, segment: p.segment || null, source, validFrom });
   }));
 }
@@ -616,13 +626,234 @@ export async function endCalibrationGroupMember(ctx: SessionContext, memberId: s
   const today = todayInKualaLumpur(), validTo = p.validTo ?? today;
   if (validTo < today) throw Error('A membership cannot end before today.');
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
-    await requireHodWriter(tx);
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
     const [m] = await tx.select().from(calibrationGroupMember).where(eq(calibrationGroupMember.id, memberId)).for('update');
     if (!m || m.endedAt) throw Error('Membership not found or already ended.');
+    await refuseFrozenTx(tx, m.groupId);
     const to = validTo < m.validFrom ? m.validFrom : validTo;
     await tx.update(calibrationGroupMember).set({ validTo: to, endedBy: ctx.userId!, endedAt: new Date() }).where(eq(calibrationGroupMember.id, memberId));
     await leaderEvent(tx, ctx, m.groupId, 'performance.calibration-group.member-ended', { memberId, employmentId: m.employmentId, validTo: to });
   }));
+}
+
+// ── Calibration group units and rules ───────────────────────────────────────────────────────────────────
+
+export async function requireSuper(tx: Tx, ctx: SessionContext) {
+  if (!(await loadSeatAuthority(tx, ctx)).isSuper) throw Error('Only the super admin sets up calibration groups.');
+  await requireHodWriter(tx);
+}
+
+/** Calibration work of this group, or of this unit's own calibration, in the cycles still running. */
+async function calibrationWorkTx(tx: Tx, of: { groupId: string } | { companyId: string }): Promise<CalibrationWork[]> {
+  const where = 'groupId' in of ? sql`s.calibration_group_id=${of.groupId}::uuid` : sql`s.tier='bu' and s.anchor_kind is distinct from 'bu_group' and s.company_id=${of.companyId}::uuid`;
+  const rows = await tx.execute<{ cycle: string; locked: boolean; moved: boolean }>(sql`
+    select c.name as cycle,
+      bool_or(s.locked_at is not null or s.performance_locked_at is not null or s.potential_locked_at is not null
+        or e.locked_at is not null or e.performance_locked_at is not null or e.potential_locked_at is not null) as locked,
+      bool_or(e.performance is not null or e.potential is not null) as moved
+    from ${onehrCalibration} s
+    join ${reviewCycle} c on c.id=s.cycle_id and c.status in ('open','calibration')
+    left join ${onehrCalibrationEntry} e on e.session_id=s.id
+    where ${where} group by c.id, c.name order by c.name`);
+  return rows.map((r) => ({ cycle: r.cycle, locked: !!r.locked, moved: !!r.moved }));
+}
+
+async function refuseFrozenTx(tx: Tx, groupId: string) {
+  const why = groupFrozen(await calibrationWorkTx(tx, { groupId }));
+  if (why) throw Error(groupFrozenMsg(why));
+}
+
+type GroupState = {
+  group: typeof calibrationGroup.$inferSelect; chief: string | null;
+  members: { id: string; employmentId: string; companyId: string | null; source: string; validFrom: string }[]; was: string;
+};
+async function groupStateTx(tx: Tx, group: typeof calibrationGroup.$inferSelect): Promise<GroupState> {
+  const today = todayInKualaLumpur();
+  const [seat] = await tx.select({ holder: leaderSeat.holderEmploymentId }).from(leaderSeat)
+    .where(and(eq(leaderSeat.seatType, 'group_chief'), eq(leaderSeat.calibrationGroupId, group.id), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
+  const members = await tx.execute<{ id: string; employment_id: string; company_id: string | null; source: string; valid_from: string }>(sql`
+    select m.id, m.employment_id, e.company_id, m.source, m.valid_from::text as valid_from
+    from ${calibrationGroupMember} m left join app.onehr_employment e on e.id=m.employment_id and e.tenant_id=m.tenant_id
+    where m.group_id=${group.id}::uuid and m.valid_from<=${today}::date and (m.valid_to is null or m.valid_to>${today}::date) order by m.employment_id`);
+  const chief = seat?.holder ?? null;
+  const was = createHash('sha256').update(JSON.stringify([group.name, group.mode, group.bgWeight, chief, members.map((m) => [m.employment_id, m.source])])).digest('hex').slice(0, 16);
+  return { group, chief, was, members: members.map((m) => ({ id: m.id, employmentId: m.employment_id, companyId: m.company_id, source: m.source, validFrom: m.valid_from })) };
+}
+
+async function unitsTx(tx: Tx, states: readonly GroupState[]): Promise<Map<string, Unit>> {
+  const rows = await tx.select({ id: company.id, name: company.legalName, parent: company.parentCompanyId }).from(company);
+  const holder = new Map(states.flatMap((s) => s.members.filter((m) => m.source === 'department' && m.companyId).map((m) => [m.companyId!, s.group] as const)));
+  const out = new Map<string, Unit>();
+  for (const c of rows.filter((r) => r.parent).sort((a, b) => a.name.localeCompare(b.name))) {
+    const g = holder.get(c.id);
+    out.set(c.id, { id: c.id, name: c.name, groupId: g?.id ?? null, groupName: g?.name ?? null, blocked: unitBlocked(await calibrationWorkTx(tx, { companyId: c.id })) });
+  }
+  return out;
+}
+
+const liveGroupStatesTx = async (tx: Tx) => {
+  const groups = await tx.select().from(calibrationGroup).where(isNull(calibrationGroup.retiredAt)).orderBy(sql`lower(${calibrationGroup.name})`, asc(calibrationGroup.id));
+  const states: GroupState[] = [];
+  for (const g of groups) states.push(await groupStateTx(tx, g));
+  return states;
+};
+
+/** The groups with their units, rules and why each is frozen; `canWrite` is the super admin's. */
+export async function getCalibrationGroupBoard(ctx: SessionContext) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    const canWrite = (await loadSeatAuthority(tx, ctx)).isSuper;
+    if (!canWrite) return { canWrite, units: [], groups: [] };
+    const states = await liveGroupStatesTx(tx), units = await unitsTx(tx, states);
+    const groups = [];
+    for (const s of states) {
+      groups.push({
+        id: s.group.id, name: s.group.name, was: s.was, frozen: groupFrozen(await calibrationWorkTx(tx, { groupId: s.group.id })),
+        share: s.group.mode === 'blend' ? 100 - s.group.bgWeight : 100,
+        units: [...units.values()].filter((u) => u.groupId === s.group.id).map((u) => ({ id: u.id, name: u.name, people: s.members.filter((m) => m.companyId === u.id).length })),
+      });
+    }
+    return { canWrite, units: [...units.values()], groups };
+  });
+}
+
+/** One change to a group: the super admin's, serialised across groups, refused if the page it came from is stale. */
+async function changeGroup<T>(ctx: SessionContext, groupId: string, was: string, body: (tx: Tx, state: GroupState, states: GroupState[]) => Promise<T>) {
+  uuid.parse(groupId);
+  return withPerformanceTenant(ctx, (tx) => guarded(async () => {
+    await requireSuper(tx, ctx);
+    await lockKey(tx, `onehr-calibration-groups:${ctx.tenantId}`);
+    await tx.select({ id: calibrationGroup.id }).from(calibrationGroup).where(eq(calibrationGroup.id, groupId)).for('update');
+    const states = await liveGroupStatesTx(tx), state = states.find((s) => s.group.id === groupId);
+    if (!state) throw Error('Calibration group not found or retired.');
+    if (state.was !== was) throw Error(GROUP_STALE_MSG);
+    return body(tx, state, states);
+  }));
+}
+
+export async function joinCalibrationGroupUnits(ctx: SessionContext, groupId: string, raw: unknown) {
+  const p = z.object({ companyIds: z.array(uuid).max(200), was: z.string() }).parse(raw);
+  const picked = [...new Set(p.companyIds)].sort(), today = todayInKualaLumpur();
+  return changeGroup(ctx, groupId, p.was, async (tx, state, states) => {
+    const refusal = joinRefusal(groupId, picked, await unitsTx(tx, states), groupFrozen(await calibrationWorkTx(tx, { groupId })));
+    if (refusal) throw Error(refusal);
+    const rows = await tx.execute<{ id: string }>(sql`select e.id from app.onehr_employment e where e.tenant_id=app.current_tenant_id()
+      and e.company_id=any(${ids(picked)}) and (e.terminated_on is null or e.terminated_on>${today}::date)`);
+    // Someone already in this group by hand stays as they are.
+    const people = joiners(rows.map((r) => r.id), state.chief, new Set(states.flatMap((s) => s.members.map((m) => m.employmentId))));
+    if (!people.length) throw Error('Nobody in these units can join: they are in a group already.');
+    await addMembersTx(tx, ctx, groupId, { employmentIds: people, segment: null, source: 'department', validFrom: today });
+    return people.length;
+  });
+}
+
+export async function takeOutCalibrationGroupUnit(ctx: SessionContext, groupId: string, raw: unknown) {
+  const p = z.object({ companyId: uuid, was: z.string() }).parse(raw);
+  const today = todayInKualaLumpur();
+  return changeGroup(ctx, groupId, p.was, async (tx, state, states) => {
+    const refusal = takeOutRefusal(groupId, (await unitsTx(tx, states)).get(p.companyId), groupFrozen(await calibrationWorkTx(tx, { groupId })));
+    if (refusal) throw Error(refusal);
+    const leaving = state.members.filter((m) => m.source === 'department' && m.companyId === p.companyId);
+    for (const m of leaving) await tx.update(calibrationGroupMember).set({ validTo: m.validFrom > today ? m.validFrom : today, endedBy: ctx.userId!, endedAt: new Date() }).where(eq(calibrationGroupMember.id, m.id));
+    await leaderEvent(tx, ctx, groupId, 'performance.calibration-group.unit-taken-out', { companyId: p.companyId, employmentIds: leaving.map((m) => m.employmentId), validTo: today });
+    return leaving.length;
+  });
+}
+
+/** How the two calls combine. It changes the suggestion only, so a frozen group may still change it. */
+export async function setCalibrationGroupRules(ctx: SessionContext, groupId: string, raw: unknown) {
+  const p = z.object({ share: z.number(), was: z.string() }).parse(raw);
+  return changeGroup(ctx, groupId, p.was, async (tx, state) => {
+    const rules = groupRules(p.share);
+    await tx.update(calibrationGroup).set(rules).where(eq(calibrationGroup.id, groupId));
+    await tx.update(onehrCalibration).set(rules).where(and(eq(onehrCalibration.calibrationGroupId, groupId),
+      sql`${onehrCalibration.cycleId} in (select c.id from ${reviewCycle} c where c.status in ('open','calibration'))`));
+    await leaderEvent(tx, ctx, groupId, 'performance.calibration-group.rules-set', { from: { mode: state.group.mode, bgWeight: state.group.bgWeight }, to: rules });
+  });
+}
+
+// ── Units calibrated together ───────────────────────────────────────────────────────────────────────────
+
+const SCOPES_MADE = 'its calibration scope is already made for this cycle';
+
+async function joinStateTx(tx: Tx, cycleId: string) {
+  const today = todayInKualaLumpur();
+  const rows = await tx.select({ id: company.id, name: company.legalName, parent: company.parentCompanyId }).from(company);
+  const seats = await tx.select({ companyId: leaderSeat.companyId }).from(leaderSeat)
+    .where(and(eq(leaderSeat.seatType, 'bu_ceo'), live(leaderSeat.validFrom, leaderSeat.validTo, today)));
+  const scopes = await tx.select({ companyId: onehrCalibration.companyId }).from(onehrCalibration)
+    .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.tier, 'bu'), sql`${onehrCalibration.anchorKind} is distinct from 'bu_group'`));
+  const grouped = new Set((await tx.select({ companyId: onehrBuGroup.companyId }).from(onehrBuGroup).where(isNull(onehrBuGroup.retiredAt))).map((g) => g.companyId));
+  const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
+  const ceo = new Set(seats.map((x) => x.companyId)), made = new Set(scopes.map((x) => x.companyId));
+  const units = new Map<string, JoinUnit>(rows.filter((r) => r.parent).sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => [r.id, { id: r.id, name: r.name, businessGroupId: r.parent!, hasCeo: ceo.has(r.id), blocked: grouped.has(r.id) ? UNIT_HAS_GROUPS : made.has(r.id) ? SCOPES_MADE : null }]));
+  return { units, joins, made, groupNames: new Map(rows.map((r) => [r.id, r.name])) };
+}
+
+/** Each running cycle's joined units and the units it could still join; the super admin's only. */
+export async function getUnitJoinBoard(ctx: SessionContext) {
+  return withPerformanceTenant(ctx, async (tx) => {
+    if (!(await loadSeatAuthority(tx, ctx)).isSuper) return [];
+    const cycles = await tx.select({ id: reviewCycle.id, name: reviewCycle.name }).from(reviewCycle)
+      .where(inArray(reviewCycle.status, ['open', 'calibration'])).orderBy(asc(reviewCycle.name));
+    const out = [];
+    for (const c of cycles) {
+      const { units, joins, made, groupNames } = await joinStateTx(tx, c.id);
+      const leads = [...new Set(joins.map((j) => j.leadCompanyId))];
+      out.push({
+        id: c.id, name: c.name,
+        units: [...units.values()].map((u) => ({ ...u, businessGroup: groupNames.get(u.businessGroupId) ?? '', joined: joins.some((j) => j.companyId === u.id) })),
+        joins: leads.map((leadId) => {
+          const mine = joins.filter((j) => j.leadCompanyId === leadId);
+          return {
+            leadId, made: made.has(leadId), lead: units.get(leadId)?.name ?? '',
+            curve: units.get(mine[0]!.curveCompanyId)?.name ?? '',
+            units: mine.map((j) => units.get(j.companyId)?.name ?? '').sort(),
+          };
+        }),
+      });
+    }
+    return out;
+  });
+}
+
+/** Under the scope generator's lock, so a join never lands halfway through making the scopes. */
+async function changeJoins(ctx: SessionContext, cycleId: string, body: (tx: Tx) => Promise<void>) {
+  uuid.parse(cycleId);
+  return withPerformanceTenant(ctx, (tx) => guarded(async () => {
+    await requireSuper(tx, ctx);
+    await calibrationAssignableCycleTx(tx, cycleId);
+    await lockKey(tx, `onehr-calibration-generate:${cycleId}`);
+    await body(tx);
+  }));
+}
+
+export async function joinUnits(ctx: SessionContext, cycleId: string, raw: unknown) {
+  const p = z.object({ companyIds: z.array(uuid).max(200), leadId: z.string(), curveId: z.string() }).parse(raw);
+  const companyIds = [...new Set(p.companyIds)].sort();
+  return changeJoins(ctx, cycleId, async (tx) => {
+    const { units, joins } = await joinStateTx(tx, cycleId);
+    const refusal = unitJoinRefusal({ ...p, companyIds }, units, new Set(joins.map((j) => j.companyId)));
+    if (refusal) throw Error(refusal);
+    for (const companyId of companyIds) {
+      await tx.insert(onehrUnitJoin).values({ tenantId: ctx.tenantId, cycleId, businessGroupCompanyId: units.get(companyId)!.businessGroupId, companyId, leadCompanyId: p.leadId, curveCompanyId: p.curveId, createdBy: ctx.userId! });
+    }
+    await leaderEvent(tx, ctx, cycleId, 'performance.calibration-units.joined', { companyIds, leadId: p.leadId, curveId: p.curveId });
+  });
+}
+
+export async function separateUnits(ctx: SessionContext, cycleId: string, leadId: string) {
+  uuid.parse(leadId);
+  return changeJoins(ctx, cycleId, async (tx) => {
+    const { joins, made } = await joinStateTx(tx, cycleId);
+    const mine = joins.filter((j) => j.leadCompanyId === leadId);
+    if (!mine.length) throw Error("Those units aren't calibrated together.");
+    // Their people share one scope once it is made, so there is nothing to split back.
+    if (made.has(leadId)) throw Error(`Not separated: ${SCOPES_MADE}.`);
+    await tx.delete(onehrUnitJoin).where(and(eq(onehrUnitJoin.cycleId, cycleId), eq(onehrUnitJoin.leadCompanyId, leadId)));
+    await leaderEvent(tx, ctx, cycleId, 'performance.calibration-units.separated', { companyIds: mine.map((j) => j.companyId).sort(), leadId });
+  });
 }
 
 // ── Scope generation (D-B2-5) ───────────────────────────────────────────────────────────────────────────
@@ -663,10 +894,10 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
     const companyOf = new Map(companies.map((c) => [c.id, c]));
     for (const tier of GENERATED_TIERS.filter((t) => p.tiers.includes(t))) {
       // anchor id → { companyId of the scope, name, reviews }
-      type Scope = { companyId: string | null; name: string; reviewIds: string[]; employmentOf: Map<string, string> };
+      type Scope = { companyId: string | null; name: string; buGroupId: string | null; reviewIds: string[]; employmentOf: Map<string, string> };
       const scopes = new Map<string, Scope>();
-      const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number]) => {
-        const scope: Scope = scopes.get(anchorId) ?? { companyId, name, reviewIds: [], employmentOf: new Map<string, string>() };
+      const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number], buGroupId: string | null = null) => {
+        const scope: Scope = scopes.get(anchorId) ?? { companyId, name, buGroupId, reviewIds: [], employmentOf: new Map<string, string>() };
         scope.reviewIds.push(r.reviewId); scope.employmentOf.set(r.reviewId, r.employmentId); scopes.set(anchorId, scope);
       };
       if (tier === 'hod') {
@@ -681,7 +912,20 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
         const headOf = new Map(heads.map((h) => [h.id, h]));
         for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, head.node, head.name ?? head.code ?? h, r); }
       } else if (tier === 'bu') {
-        for (const r of reviews) add(r.companyId, r.companyId, companyOf.get(r.companyId)?.name ?? r.companyId, r);
+        // Units calibrated together share the lead unit's scope, named for all of them.
+        const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
+        // People a calibration group of their unit holds go to that group's scope instead.
+        const grouped = await tx.select({ groupId: onehrBuGroup.id, name: onehrBuGroup.name, companyId: onehrBuGroup.companyId, employmentId: onehrBuGroupMember.employmentId }).from(onehrBuGroupMember)
+          .innerJoin(onehrBuGroup, and(eq(onehrBuGroup.id, onehrBuGroupMember.groupId), isNull(onehrBuGroup.retiredAt))).where(isNull(onehrBuGroupMember.endedAt));
+        const buGroupOf = new Map(grouped.map((g) => [g.employmentId, g]));
+        const nameOf = (id: string) => companyOf.get(id)?.name ?? id;
+        for (const r of reviews) {
+          const group = buGroupOf.get(r.employmentId);
+          if (group && group.companyId === r.companyId) { add(group.groupId, r.companyId, group.name, r, group.groupId); continue; }
+          const join = joins.find((j) => j.companyId === r.companyId), lead = join?.leadCompanyId ?? r.companyId;
+          const name = join ? `${joins.filter((j) => j.leadCompanyId === lead).map((j) => nameOf(j.companyId)).sort().join(' + ')} (PAT: ${nameOf(join.curveCompanyId)})` : nameOf(lead);
+          add(lead, lead, name, r);
+        }
       } else if (tier === 'bg') {
         for (const r of reviews) {
           const c = companyOf.get(r.companyId), node = c ? c.parent ?? c.id : null, nodeRow = node ? companyOf.get(node) : undefined;
@@ -694,21 +938,23 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
         const groupOf = new Map(members.map((m) => [m.employmentId, m]));
         for (const r of reviews) { const m = groupOf.get(r.employmentId); if (m) add(m.groupId, null, m.name, r); }
       }
+      const rulesOfGroup = new Map(tier === 'group' ? (await tx.select({ id: calibrationGroup.id, mode: calibrationGroup.mode, bgWeight: calibrationGroup.bgWeight }).from(calibrationGroup))
+        .map((g) => [g.id, { mode: g.mode as 'after' | 'replace' | 'blend', bgWeight: g.bgWeight }]) : []);
       const placed = new Set((await placedTx(tx, cycleId, tier)).map((e) => e.review_id));
-      const kind = anchorKindOf[tier];
       for (const [anchorId, scope] of [...scopes.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier];
         const inScope = await flag(tx, scope.companyId ? sql`app.onehr_admin(${scope.companyId}::uuid)` : sql`app.onehr_admin(null)`);
         if (!inScope) { out.skipped.push({ tier, anchorId, reason: 'outside_your_companies' }); continue; }
         const fresh = scope.reviewIds.filter((id) => !placed.has(id));
         const [existing] = await tx.select({ id: onehrCalibration.id }).from(onehrCalibration)
           .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.anchorKind, kind),
-            sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
+            sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.buGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
         if (!fresh.length) { if (!existing) out.skipped.push({ tier, anchorId, reason: 'already_placed' }); continue; }
         let sessionId = existing?.id;
         if (!sessionId) {
           const [created] = await tx.insert(onehrCalibration).values({
-            tenantId: ctx.tenantId, cycleId, companyId: scope.companyId, name: scope.name.slice(0, 300), tier, reviewerUserIds: [], pbtAchievement: null, mode: 'after', bgWeight: 50,
-            anchorKind: kind, anchorEmploymentId: tier === 'hod' ? anchorId : null, calibrationGroupId: tier === 'group' ? anchorId : null,
+            tenantId: ctx.tenantId, cycleId, companyId: scope.companyId, name: scope.name.slice(0, 300), tier, reviewerUserIds: [], pbtAchievement: null, ...(tier === 'group' ? rulesOfGroup.get(anchorId)! : { mode: 'after' as const, bgWeight: 50 }),
+            anchorKind: kind, anchorEmploymentId: tier === 'hod' ? anchorId : null, calibrationGroupId: tier === 'group' ? anchorId : null, buGroupId: scope.buGroupId,
           }).returning({ id: onehrCalibration.id });
           sessionId = created.id;
         }
