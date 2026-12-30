@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
+import { requireOnehrAdminAccess } from '@/lib/authz';
+import { canOpenLatePasses } from '@/packs/performance/onehr/late-pass-screen';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -27,6 +29,9 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
   const t = await getTranslations('performanceAdmin');
   const current = adminSection(section), active = current?.tabs.find((x) => x.key === tab);
   if (!current || !active) throw Error(`Unknown admin tab ${section}/${tab}.`);
+  // The Late passes tab shows only to a role with a tick that opens it.
+  const hideLate = current.tabs.some((x) => x.key === 'latePasses') && !await canOpenLatePasses(await requireOnehrAdminAccess());
+  const tabs = current.tabs.filter((x) => !(hideLate && x.key === 'latePasses'));
   const pages = visibleAdminPages(active), pageKey = page ?? pages[0]?.key, title = t(`sections.${current.key}`);
   return (
     <div data-performance-admin className="mx-auto w-full max-w-[1600px] gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -54,7 +59,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
             {cycleName && !state && <span className="text-sm text-muted-foreground">{cycleName}</span>}
           </div>
           <nav aria-label={title} className="flex gap-1 overflow-x-auto border-b border-border">
-            {current.tabs.map((x) => (
+            {tabs.map((x) => (
               <Link
                 key={x.key}
                 href={adminPageHref(cycleId, current.key, x.key)}

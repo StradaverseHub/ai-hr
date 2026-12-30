@@ -32518,6 +32518,7 @@
     "workspace": {
       "title": "Performance",
       "description": "Your reviews, feedback and development in one workspace.",
+      "managerOpen": "Group People gave you until {until} to finish this. It closed for others on {closed}.",
       "cycle": "Review cycle",
       "openCycle": "Open cycle",
       "empty": "No review is assigned yet",
@@ -34144,6 +34145,33 @@
     "protectedOutline": {
       "title": "โครงร่างต้นฉบับที่ AI เรียงลำดับ",
       "help": "AI เลือกเฉพาะลำดับการอ่าน เนื้อหายังคงเป็นข้อเท็จจริงและข้อความเดิม ไม่สร้างคะแนน การตัดสินใจ หรือความหมายใหม่"
+    },
+    "latePass": {
+      "person": "Person",
+      "pick": "Pick a person",
+      "open": "Open",
+      "openTitle": "Give more time or reopen",
+      "openButton": "Give pass and reopen",
+      "openConfirm": "Give {name} more time or reopen: {parts}?",
+      "form": "360 feedback to reopen (about)",
+      "formNone": "None: more time only",
+      "formPick": "Pick one",
+      "formPart": "feedback on {rated}",
+      "managerUntil": "Line manager until (if needed)",
+      "reason": "Reason",
+      "days": "Days (1 to 14, for a step that has closed)",
+      "end": "End pass",
+      "endConfirm": "End the late pass for {name}'s {part}?",
+      "lmOf": "LM of {count}",
+      "teamTitle": "{name}'s direct reports",
+      "teamConfirm": "Reopen or give more time on {parts} for {count} people?",
+      "state_reopen": "Submitted",
+      "state_time": "Closed",
+      "state_none": "Open",
+      "released": "Results out",
+      "notTakingPart": "Not taking part",
+      "openList": "Open late passes",
+      "none": "No late passes are open."
     }
   },
   "performanceCore": {
@@ -41458,7 +41486,8 @@
       "run": "Run",
       "settings": "Settings",
       "schedule": "Schedule",
-      "reports": "Reports"
+      "reports": "Reports",
+      "latePasses": "Late passes"
     },
     "pages": {
       "calendar": "Calendar",
@@ -41483,7 +41512,8 @@
       "careerRoutes": "Career routes",
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
-      "builtByAgent": "Built by the agent"
+      "builtByAgent": "Built by the agent",
+      "latePasses": "Late passes"
     },
     "state": {
       "on": "On for {cycle}",

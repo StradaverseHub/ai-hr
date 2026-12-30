@@ -8,6 +8,7 @@ import { loadAccess } from './access-store';
 import type { AdminItem } from './access-admin-items';
 import { partTimes, type CycleDates } from './cycle-window-model';
 import { storedCell } from './late-pass-store';
+import { assessmentParticipantsTx } from './participation-service';
 import type { WindowCell } from './model';
 import { audit } from './review-access';
 
@@ -15,13 +16,13 @@ export type ReopenPart = 'pm_results' | 'pm_approve' | 'tc_self' | 'tc_approve' 
 export type LatePart = ReopenPart | 'pm_hod' | 'pm_buceo' | 'tb_bgceo' | 'gradeh_lm' | 'gradeh_hod_pot' | 'gradeh_hod_perf' | 'gradeh_buceo';
 export type OpeningResult = { ok: true; ids: string[] } | { ok: false; refusal: string };
 
-const PART_NAME: Record<LatePart, string> = {
+export const PART_NAME: Record<LatePart, string> = {
   pm_results: 'KPI results', pm_approve: 'KPI review', tc_self: 'competency self-assessment', tc_approve: 'competency review',
   f360: '360 feedback', idp_self: 'career plan', idp_review: 'career plan review', pm_hod: 'department review', pm_buceo: 'calibration',
   tb_bgceo: 'Talent Box', gradeh_lm: 'Grade H rating', gradeh_hod_pot: 'Grade H potential', gradeh_hod_perf: 'Grade H performance',
   gradeh_buceo: 'Grade H calibration',
 };
-const REOPEN_TICK: Record<ReopenPart, AdminItem> = {
+export const REOPEN_TICK: Record<ReopenPart, AdminItem> = {
   pm_results: 'pm.reopen', pm_approve: 'pm.reopen', tc_self: 'competency.reopen', tc_approve: 'competency.reopen',
   f360: 'f360.reopen', idp_self: 'idp.reopen', idp_review: 'idp.reopen',
 };
@@ -49,22 +50,9 @@ async function activeCycle(tx: Tx, ctx: SessionContext, cycleId: string, none: s
 
 /** Is that step submitted? null where this file cannot tell (leader and Grade H steps). */
 async function submitted(tx: Tx, ctx: SessionContext, cycleId: string, part: LatePart, subjectId: string, holderId: string, requestId?: string): Promise<boolean | null> {
-  const review = sql`from performance_onehr_review where tenant_id = ${ctx.tenantId}::uuid and cycle_id = ${cycleId}::uuid and employment_id = ${subjectId}::uuid`;
-  const plan = sql`from performance_onehr_plan p join performance_onehr_review r on r.review_id = p.review_id and r.tenant_id = p.tenant_id
-    where p.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and p.employment_id = ${subjectId}::uuid`;
-  let query;
-  if (part === 'pm_results') query = sql`select results_submitted_at is not null as done ${review}`;
-  else if (part === 'pm_approve') query = sql`select manager_performance is not null as done ${review}`;
-  else if (part === 'tc_self') query = sql`select competency_status <> 'pending' as done ${review}`;
-  else if (part === 'tc_approve') query = sql`select competency_status = 'reviewed' as done ${review}`;
-  else if (part === 'idp_self') query = sql`select p.status <> 'draft' as done ${plan}`;
-  else if (part === 'idp_review') query = sql`select p.status = 'closed' as done ${plan}`;
-  else if (part === 'f360') query = sql`select bool_and(p.submitted_at is not null) as done
-    from performance_onehr_panel p join performance_onehr_review r on r.review_id = p.review_id and r.tenant_id = p.tenant_id
-    where p.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and p.peer_employment_id = ${holderId}::uuid and p.archived_at is null
-    ${requestId ? sql`and p.request_id = ${requestId}::uuid and p.subject_employment_id = ${subjectId}::uuid` : sql``}`;
-  else return null;
-  const [row] = await tx.execute<{ done: boolean | null }>(query);
+  if (!['pm_results', 'pm_approve', 'tc_self', 'tc_approve', 'idp_self', 'idp_review', 'f360'].includes(part)) return null;
+  const [row] = await tx.execute<{ done: boolean | null }>(sql`select app.onehr_step_submitted(${cycleId}::uuid, ${part}, ${subjectId}::uuid,
+    ${holderId}::uuid, ${requestId ?? null}::uuid) as done`);
   return row?.done === true;
 }
 
@@ -79,6 +67,13 @@ function reasonOf(raw: string, missing: string): string {
   if (reason.length > REASON_MAX) refuse(`Keep the reason under ${REASON_MAX} characters.`);
   return reason;
 }
+
+/** Who refuses one person for one tick: the person page's own rule, or the team panel's. */
+type Denied = (tick: AdminItem, id: string) => string | null;
+
+/** The super admin may always act, their own record included. */
+export const openingDenied = (access: Access, tick: string, id: string): string | null =>
+  access.isSuper ? null : access.adminRefusal(tick as Parameters<Access['adminRefusal']>[0], id);
 
 function nameOf(access: Access, id: string): Person {
   return { name: (UUID.test(id) && access.link.person(id)?.name) || refuse('That person is not on record.') };
@@ -104,11 +99,11 @@ export interface LatePassInput {
   reason: string;
 }
 
-export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = new Date()): Promise<OpeningResult> {
+async function give(tx: Tx, access: Access, ctx: SessionContext, input: LatePassInput, now: Date,
+  denied: Denied = (tick, id) => openingDenied(access, tick, id)): Promise<string[]> {
   const notAllowed = "Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.";
-  return run(ctx, async (tx, access) => {
     const person = nameOf(access, input.personId);
-    if (access.adminRefusal('cycle.late_pass', input.personId)) refuse(notAllowed);
+    if (denied('cycle.late_pass', input.personId)) refuse(notAllowed);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be opened.', now);
     const reason = reasonOf(input.reason, 'Give a reason for the late pass.');
     const parts = [...new Set(input.parts.map(p => storedCell(p) as LatePart))];
@@ -122,7 +117,7 @@ export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = ne
     const manager = (): string => {
       const found = access.link.managerOf(input.personId)?.employmentId;
       if (!found) return refuse(`${person.name} has no line manager on record.`);
-      if (access.adminRefusal('cycle.late_pass', found)) return refuse(notAllowed);
+      if (denied('cycle.late_pass', found)) return refuse(notAllowed);
       return found;
     };
     const ids: string[] = [];
@@ -152,7 +147,10 @@ export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = ne
       if (next && managerUntil) await insert(next, manager(), input.personId, managerUntil, id);
     }
     return ids;
-  });
+}
+
+export function giveLatePass(ctx: SessionContext, input: LatePassInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, (tx, access) => give(tx, access, ctx, input, now));
 }
 
 /** Ends the pass and the line manager's one that was given with it. */
@@ -162,7 +160,7 @@ export function endLatePass(ctx: SessionContext, passId: string): Promise<Openin
       select holder_employment_id as holder, subject_employment_id as subject from performance_onehr_late_pass
       where tenant_id = ${ctx.tenantId}::uuid and id = ${passId}::uuid and closed_at is null for update`) : [];
     if (!pass) return refuse('That late pass is not open.');
-    if (access.adminRefusal('cycle.late_pass', pass.subject ?? pass.holder))
+    if (openingDenied(access, 'cycle.late_pass', pass.subject ?? pass.holder))
       refuse("Giving a late pass is for the super admin, or an admin ticked for it, for people in their own group or units.");
     const rows = await tx.execute<{ id: string }>(sql`update performance_onehr_late_pass set closed_at = now(), closed_by = ${ctx.userId}::uuid, close_kind = 'ended'
       where tenant_id = ${ctx.tenantId}::uuid and (id = ${passId}::uuid or parent_id = ${passId}::uuid) and closed_at is null returning id`);
@@ -190,13 +188,13 @@ export function daysUntil(days: number, now: Date): Date {
   return new Date(Date.UTC(myt.getUTCFullYear(), myt.getUTCMonth(), myt.getUTCDate() + days, 23 - 8, 59));
 }
 
-export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = new Date()): Promise<OpeningResult> {
-  return run(ctx, async (tx, access) => {
+async function reopen(tx: Tx, access: Access, ctx: SessionContext, input: ReopenInput, now: Date,
+  denied: Denied = (tick, id) => openingDenied(access, tick, id)): Promise<string[]> {
     const person = nameOf(access, input.personId);
     const tick = REOPEN_TICK[input.part];
     if (!tick) refuse('That part cannot be reopened.');
-    const denied = access.adminRefusal(tick, input.personId);
-    if (denied) refuse(denied);
+    const why = denied(tick, input.personId);
+    if (why) refuse(why);
     const cycle = await activeCycle(tx, ctx, input.cycleId, 'There is no active cycle, so nothing can be reopened.', now);
     const reason = reasonOf(input.reason, 'Give a reason to reopen it: the person it goes back to sees it.');
 
@@ -204,8 +202,7 @@ export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = 
     let requestId: string | null = null;
     if (input.part === 'f360') {
       requestId = input.requestId && UUID.test(input.requestId) ? input.requestId : refuse('That form is not on record.');
-      const [form] = await tx.execute<{ rater: string }>(sql`select peer_employment_id as rater from performance_onehr_panel
-        where tenant_id = ${ctx.tenantId}::uuid and request_id = ${requestId}::uuid and subject_employment_id = ${input.personId}::uuid`);
+      const [form] = await tx.execute<{ rater: string | null }>(sql`select app.onehr_feedback_rater(${requestId}::uuid, ${input.personId}::uuid) as rater`);
       holder = form?.rater ?? refuse('That form is not on record.');
     } else if (MANAGER_PARTS.includes(input.part)) {
       holder = access.link.managerOf(input.personId)?.employmentId ?? refuse(`${person.name} has no line manager on record.`);
@@ -239,5 +236,176 @@ export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = 
     // What the line manager had already done on it comes back to them, once the person has resubmitted.
     if (next && manager && await submitted(tx, ctx, input.cycleId, next, input.personId, manager)) await insert(next, manager, true, null);
     return ids;
+}
+
+export function reopenSubmission(ctx: SessionContext, input: ReopenInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, (tx, access) => reopen(tx, access, ctx, input, now));
+}
+
+export interface OpenAgainInput {
+  cycleId: string;
+  personId: string;
+  parts: readonly LatePart[];
+  /** 1 to 14: how long a closed step stays open. */
+  days?: number | null;
+  managerUntil?: Date | null;
+  /** The one submitted 360 form of theirs to reopen. */
+  requestId?: string | null;
+  reason: string;
+}
+
+/** The submitted 360 forms of one rater that the caller may reopen. */
+export async function sentForms(tx: Tx, access: Awaited<ReturnType<typeof loadAccess>>, cycleId: string, raterId: string) {
+  const rows = await tx.execute<{ request_id: string; subject: string; submitted: boolean }>(sql`
+    select request_id, subject_employment_id as subject, submitted from app.onehr_rater_forms(${cycleId}::uuid, ${raterId}::uuid)`);
+  return [...rows].filter((f) => f.submitted && !openingDenied(access, 'f360.reopen', f.subject))
+    .map((f) => ({ requestId: f.request_id, subjectId: f.subject }));
+}
+
+/** The one box: a submitted part is reopened, any other gets more time. All or nothing. */
+export function openAgain(ctx: SessionContext, input: OpenAgainInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, async (tx, access) => {
+    nameOf(access, input.personId);
+    const parts = [...new Set(input.parts.map(p => storedCell(p) as LatePart))];
+    if (!parts.length) refuse('Tick at least one part.');
+    const days = input.days ?? 2;
+    if (!Number.isInteger(days) || days < 1 || days > 14) refuse('Give 1 to 14 days.');
+    const manager = access.link.managerOf(input.personId)?.employmentId;
+    const back: ReopenPart[] = [], more: LatePart[] = [];
+    const ids: string[] = [];
+    for (const part of parts) {
+      if (part === 'f360') continue;
+      const holder = MANAGER_PARTS.includes(part) ? manager : input.personId;
+      const done = part in REOPEN_TICK && holder
+        && await submitted(tx, ctx, input.cycleId, part, input.personId, holder);
+      if (done) back.push(part as ReopenPart); else more.push(part);
+    }
+    // For 360 the person picked is the rater. One submitted form reopens at a time, the one named; with none named, it is more time.
+    if (parts.includes('f360')) {
+      if (!input.requestId) more.push('f360');
+      else {
+        const form = (await sentForms(tx, access, input.cycleId, input.personId)).find((f) => f.requestId === input.requestId)
+          ?? refuse('That form is not on record.');
+        ids.push(...await reopen(tx, access, ctx, { ...input, part: 'f360', personId: form.subjectId, days }, now));
+      }
+    }
+    for (const part of back) ids.push(...await reopen(tx, access, ctx, { ...input, part, days }, now));
+    if (more.length) ids.push(...await give(tx, access, ctx, { ...input, parts: more, until: daysUntil(days, now) }, now));
+    return ids;
+  });
+}
+
+// The line manager's team: the same two tools on several of their direct reports at once. Production's 360 part and
+// Grade H appraisal are left out, and so is the note in the manager's chat.
+
+export type TeamPart = 'pm_approve' | 'tc_approve' | 'idp_review';
+export const TEAM_PARTS = MANAGER_PARTS as readonly TeamPart[];
+/** reopen: they submitted it. time: not done and closed for everyone. none: open to them already. */
+export type TeamOutcome = 'reopen' | 'time' | 'none';
+export interface TeamMember { id: string; name: string; employeeNo: string; released: boolean; takingPart: boolean; parts: Record<TeamPart, TeamOutcome> }
+export interface TeamPlan { manager: { id: string; name: string }; cycleName: string; people: TeamMember[] }
+
+const TEAM_ONLY = "Only the super admin, or an admin whose role may reopen a line manager's team in their own group or units, does this.";
+const NO_RUNNING = 'There is no running cycle, so nothing can be reopened or given more time.';
+
+const teamMay = (access: Access, id: string): boolean => access.isSuper || access.adminFor(id, 'cycle.team_reopen');
+const reportsTo = (access: Access, id: string, managerId: string): boolean => access.link.managerOf(id)?.employmentId === managerId;
+
+/** The direct reports of that line manager the caller's tick reaches; empty without the tick over the manager. */
+export async function teamIds(tx: Tx, ctx: SessionContext, access: Access, managerId: string): Promise<string[]> {
+  if (!UUID.test(managerId) || !access.link.person(managerId) || !teamMay(access, managerId)) return [];
+  const rows = await tx.execute<{ id: string }>(sql`select id from employment where tenant_id = ${ctx.tenantId}::uuid`);
+  return [...rows].map(r => r.id).filter(id => teamMay(access, id) && reportsTo(access, id, managerId));
+}
+
+/** Each person's three parts, in one read. */
+async function teamMembers(tx: Tx, ctx: SessionContext, access: Access, cycle: Cycle, cycleId: string, managerId: string, ids: string[], now: Date): Promise<TeamMember[]> {
+  if (!ids.length) return [];
+  const rows = await tx.execute<{ id: string; part: TeamPart; done: boolean | null; released: boolean; open: boolean }>(sql`
+    select s.id, p.part,
+      app.onehr_step_submitted(${cycleId}::uuid, p.part, s.id, ${managerId}::uuid, null::uuid) as done,
+      app.onehr_subject_released(${cycleId}::uuid, s.id) as released,
+      (exists(select 1 from performance_onehr_late_pass l where l.tenant_id = ${ctx.tenantId}::uuid and l.cycle_id = ${cycleId}::uuid and l.part = p.part
+         and l.holder_employment_id = ${managerId}::uuid and l.subject_employment_id = s.id and l.closed_at is null and l.until_at > ${now.toISOString()}::timestamptz)
+       or exists(select 1 from performance_onehr_reopen r where r.tenant_id = ${ctx.tenantId}::uuid and r.cycle_id = ${cycleId}::uuid and r.part = p.part
+         and r.holder_employment_id = ${managerId}::uuid and r.subject_employment_id = s.id and r.closed_at is null and r.until_at > ${now.toISOString()}::timestamptz)) as open
+    from (values ${sql.join(ids.map(id => sql`(${id}::uuid)`), sql`, `)}) as s(id)
+    cross join (values ('pm_approve'), ('tc_approve'), ('idp_review')) as p(part)`);
+  // Only a person the caller can read as left out is refused for it.
+  const out = new Set((await assessmentParticipantsTx(tx, cycleId)).filter(p => !p.takingPart).map(p => p.employmentId));
+  return ids.map(id => {
+    const person = access.link.person(id)!;
+    const mine = [...rows].filter(r => r.id === id);
+    const parts = Object.fromEntries(TEAM_PARTS.map(part => {
+      const row = mine.find(r => r.part === part);
+      return [part, row?.done ? 'reopen' : !row?.open && cycle.closed(part as WindowCell) ? 'time' : 'none'];
+    })) as Record<TeamPart, TeamOutcome>;
+    return { id, name: person.name, employeeNo: person.employeeNo, released: mine.some(r => r.released), takingPart: !out.has(id), parts };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** What the panel lists. null: not theirs to open, nobody to list, or no running cycle. */
+export function teamPlan(ctx: SessionContext, cycleId: string, managerId: string, now = new Date()): Promise<TeamPlan | null> {
+  return withPerformanceTenant(ctx, async tx => {
+    const access = await loadAccess(tx, ctx);
+    const ids = await teamIds(tx, ctx, access, managerId);
+    if (!ids.length) return null;
+    let cycle: Cycle;
+    try { cycle = await activeCycle(tx, ctx, cycleId, NO_RUNNING, now); }
+    catch (error) { if (error instanceof Refused) return null; throw error; }
+    return { manager: { id: managerId, name: access.link.person(managerId)!.name }, cycleName: cycle.name,
+      people: await teamMembers(tx, ctx, access, cycle, cycleId, managerId, ids, now) };
+  });
+}
+
+export interface TeamInput {
+  cycleId: string;
+  managerId: string;
+  personIds: readonly string[];
+  parts: readonly string[];
+  /** 1 to 14: how long a closed step stays open. */
+  days?: number | null;
+  reason: string;
+}
+
+/** All or nothing: one refusal anywhere writes nothing. */
+export function teamOpenAgain(ctx: SessionContext, input: TeamInput, now = new Date()): Promise<OpeningResult> {
+  return run(ctx, async (tx, access) => {
+    const lm = input.managerId;
+    if (!UUID.test(lm) || !teamMay(access, lm)) refuse(TEAM_ONLY);
+    const manager = nameOf(access, lm);
+    const cycle = await activeCycle(tx, ctx, input.cycleId, NO_RUNNING, now);
+    const parts = TEAM_PARTS.filter(p => input.parts.includes(p));
+    if (!parts.length) refuse(`Pick at least one part: ${TEAM_PARTS.map(p => PART_NAME[p]).join(', ')}.`);
+    const ids = [...new Set(input.personIds)];
+    if (!ids.length) refuse('Tick at least one person.');
+    if (ids.some(id => !UUID.test(id) || !reportsTo(access, id, lm))) refuse(`That isn't one of ${manager.name}'s direct reports.`);
+    const outside = ids.filter(id => !teamMay(access, id));
+    if (outside.length) refuse(outside.map(id => `${nameOf(access, id).name} isn't in your own group or units, so you can't reopen their parts or give them more time.`).join(' '));
+    const people = await teamMembers(tx, ctx, access, cycle, input.cycleId, lm, ids, now);
+    const refused = people.flatMap(p => !p.takingPart ? [`${p.name} isn't taking part in ${cycle.name}, so nothing can be reopened or given more time.`]
+      : p.released ? [`${p.name}'s ${cycle.name} results are out, so nothing in this cycle can be reopened or given more time.`] : []);
+    if (refused.length) refuse(refused.join(' '));
+    const reason = reasonOf(input.reason, 'Give a reason to reopen it: the person it goes back to sees it.');
+    const days = input.days ?? 2;
+    if (!Number.isInteger(days) || days < 1 || days > 14) refuse('Give 1 to 14 days.');
+
+    const denied: Denied = (_tick, id) => openingDenied(access, 'cycle.team_reopen', id);
+    const made: string[] = [];
+    for (const person of people) {
+      try {
+        for (const part of parts) {
+          if (person.parts[part] === 'reopen')
+            made.push(...await reopen(tx, access, ctx, { cycleId: input.cycleId, personId: person.id, part, reason, days }, now, denied));
+          else if (person.parts[part] === 'time')
+            made.push(...await give(tx, access, ctx, { cycleId: input.cycleId, personId: person.id, parts: [part], until: daysUntil(days, now), reason }, now, denied));
+        }
+      } catch (error) {
+        if (error instanceof Refused) refuse(`Nothing changed. ${person.name}: ${error.message}`);
+        throw error;
+      }
+    }
+    if (!made.length) refuse("Nothing would change: every part chosen is open for them already, or isn't theirs to do.");
+    return made;
   });
 }
