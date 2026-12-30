@@ -41,7 +41,7 @@ export const gradehImportCycle = async (tx: Tx, ctx: SessionContext) => {
 export const gradehStarted = async (tx: Tx, cycleId: string): Promise<Set<string>> => new Set((await tx.execute<{ id: string }>(sql`
   SELECT employment_id AS id FROM onehr_gradeh_kpi_entry WHERE cycle_id = ${cycleId} AND (staff_pct IS NOT NULL OR lm_pct IS NOT NULL OR lm_rating IS NOT NULL)
   UNION SELECT employment_id FROM onehr_gradeh_rating WHERE cycle_id = ${cycleId}
-  UNION SELECT employment_id FROM onehr_gradeh_record WHERE cycle_id = ${cycleId}`)).rows.map((r) => r.id));
+  UNION SELECT employment_id FROM onehr_gradeh_record WHERE cycle_id = ${cycleId}`)).map((r) => r.id));
 
 const same = (x: Stored, y: Stored) => x.route === y.route && x.appraiserId === y.appraiserId && x.hodId === y.hodId;
 const ASKS = [['route', 'route'], ['appr', 'appraiserId'], ['hod', 'hodId']] as const;
