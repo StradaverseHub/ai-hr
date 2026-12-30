@@ -41,14 +41,14 @@ const HOW: Record<GapKind, readonly string[]> = {
   'missing-details': ['These details are kept in Personnel. Fill in what "Reference: missing" names.'],
 };
 
-interface Person {
+export interface Person {
   id: string; code: string | null; name: string | null; group: string; unit: string | null; dept: string | null; title: string | null;
   grade: string | null; managerName: string; managerCode: string; joined: string; personRead: string | null; email: string | null;
-  confirmed: string | null;
+  confirmed: string | null; managerId: string; left: boolean; leftOn: string;
 }
 
-/** Everyone still here in the reader's own scope (or the named ones among them), with the reference columns, in one read. */
-async function peopleTx(tx: Tx, today: string, ids?: readonly string[]): Promise<Person[]> {
+/** Everyone still here in the reader's own scope (or the named ones among them), with the reference columns, in one read. `withLeft` adds leavers. */
+export async function peopleTx(tx: Tx, today: string, ids?: readonly string[], withLeft = false): Promise<Person[]> {
   const e = onehrEmployment;
   const manager = sql`(select l.manager_employment_id from reporting_line l where l.subordinate_employment_id=${e.id} and l.line_type='administrative' and l.superseded_at is null and l.manager_employment_id<>${e.id} and l.valid_from<=${today}::date and (l.valid_to is null or l.valid_to>${today}::date) limit 1)`;
   if (ids && !ids.length) return [];
@@ -57,8 +57,10 @@ async function peopleTx(tx: Tx, today: string, ids?: readonly string[]): Promise
     managerName: sql<string>`coalesce(${onehrLabel.fullName(manager)},'')`,
     managerCode: sql<string>`coalesce(${onehrLabel.employeeCode(manager)},'')`,
     joined: sql<string>`coalesce(${e.hiredOn}::text,'')`,
+    managerId: sql<string>`coalesce(${manager}::text,'')`,
+    leftOn: sql<string>`coalesce(${e.terminatedOn}::text,'')`,
   }, ids ? and(inArray(e.id, [...ids]), sql`app.onehr_admin(${e.companyId})`)! : sql`app.onehr_admin(${e.companyId})`);
-  return rows.filter((r) => !r.left).map((r) => ({ ...r, confirmed: r.confirmedOn }) as Person)
+  return rows.filter((r) => withLeft || !r.left).map((r) => ({ ...r, confirmed: r.confirmedOn }) as Person)
     .sort((a, b) => [a.group, a.unit ?? '', a.name ?? ''].join('\u0000').localeCompare([b.group, b.unit ?? '', b.name ?? ''].join('\u0000')));
 }
 

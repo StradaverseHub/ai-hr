@@ -61,6 +61,7 @@ export const reportRegistry = {
   'gap-no-hod': { section: 'people', name: 'People with no HOD', holds: "Everyone still here with no HOD who is.", tick: 'people_read', needs: [], file: 'no-hod.xlsx', opens: 'file', address: gap('no-hod') },
   'gap-no-confirmation-date': { section: 'people', name: 'People with no confirmation date', holds: "Everyone still here with no confirmation date.", tick: 'people_read', needs: [], file: 'no-confirmation-date.xlsx', opens: 'file', address: gap('no-confirmation-date') },
   'gap-missing-details': { section: 'people', name: 'People with missing profile details', holds: "Everyone still here with a gap in their profile, and what it is.", tick: 'people_read', needs: [], file: 'missing-profile-details.xlsx', opens: 'file', address: gap('missing-details') },
+  'users': { section: 'people', name: 'Users', holds: 'The roster as it stands today, one row a person: who leads them, their record, their user role and what they lead.', tick: 'people_read', needs: [], file: 'users.xlsx', opens: 'file', address: result('users') },
 } as const satisfies Record<string, ReportRow>;
 
 export type ReportKey = keyof typeof reportRegistry;
