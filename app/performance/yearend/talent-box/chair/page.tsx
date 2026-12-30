@@ -29,6 +29,9 @@ export default async function YearendChairTalentBoxPage({ searchParams }: { sear
   const groupHref = `?group=${encodeURIComponent(view.group)}`;
   const nav = (
     <>
+      {view.group ? null : (
+        <p className="mt-3 text-sm">{t(view.groups.some((g) => g.released) ? 'turn.open' : 'turn.notReleased')}</p>
+      )}
       <nav className={row}>
         <Link className="ml-auto text-primary" href="/performance/yearend/talent-box/chair/leaders">{t('leaders.navLink')}</Link>
       </nav>

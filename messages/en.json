@@ -32210,6 +32210,10 @@
       "notReleased": "Not released yet",
       "notReleasedFirst": "The results go to leaders first (step 1), then they show here.",
       "notReleasedScope": "Nothing in {scope} is released to leaders yet.",
+      "turn": {
+        "notReleased": "Nothing is released to leaders yet, so there are no final bands to show. Once Group People releases the results to leaders (step 1), every business group shows here.",
+        "open": "Here is the Group Talent Box for every business group: the final bands as the BG CEOs locked them, read only. Pick a business group at the top to narrow it to its units, and open a name for a short summary."
+      },
       "leaders": {
         "title": "Your leaders' Talent Box",
         "navLink": "Your leaders",
