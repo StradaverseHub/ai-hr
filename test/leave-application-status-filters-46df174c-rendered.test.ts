@@ -147,10 +147,14 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     return page;
   };
   const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `46df174c-${name}.png`) });
+  /** The page is there and its controls listen: a press before that is lost. */
+  const ready = async (page: Page) => {
+    await page.waitForFunction(() => { const button = document.querySelector('[data-testid="application-status-filters"]'); return !!button && Object.keys(button).some((key) => key.startsWith('__reactFiber')); });
+    await page.waitForLoadState('networkidle');
+  };
   const open = async (page: Page, query = '') => {
     expect((await page.goto(origin + PATH + query, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('application-status-totals').waitFor();
-    await page.waitForLoadState('networkidle');
+    await ready(page);
     expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|leaveApplicationStatus\.|\[\[/);
   };
   const button = (page: Page) => page.getByTestId('application-status-filters');
@@ -257,7 +261,7 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     expect(await said(page)).toBe('false Filters (4)');
     // Opened again by its address, the page has the filters and the number, and the line is closed.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('networkidle');
+    await ready(page);
     expect([await said(page), await form(page).isVisible(), await rows(page)]).toEqual(['false Filters (4)', false, 1]);
     // Clear All is the opening view.
     await button(page).click();
