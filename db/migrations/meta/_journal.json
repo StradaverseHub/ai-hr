@@ -9444,6 +9444,13 @@
       "when": 1795495012780,
       "tag": "12780_onehr_yearend_tbox_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 16185,
+      "version": "7",
+      "when": 1795495012785,
+      "tag": "12785_onehr_yearend_tbox_step",
+      "breakpoints": true
     }
   ]
 }
