@@ -22,7 +22,7 @@ type Answer = { key: string; subject: string; flow: LeaveApprovalFlow | null };
  * are counted again, the last answer stays, dimmed. Meanwhile the section keeps the height it had, so what stands below it
  * does not move and come back. It stands below the dates, so nothing it does can move a date box.
  */
-export function ApprovalFlow({ action, question, waiting, submittedAs = null, possible = null }: {
+export function ApprovalFlow({ action, question, waiting, submittedAs = null, possible = null, refused = null }: {
   action: LeaveApprovalFlowAction;
   /** Null until an employee and a leave type are chosen. */
   question: LeaveApprovalFlowQuestion | null;
@@ -34,6 +34,9 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null, po
   /** What it can be submitted as with too little notice. A heading with that name has its room from the start: a long one takes
    *  more lines, and what stands below must not move when the dates decide it. */
   possible?: string | null;
+  /** 559b2b0e — why the application on the form would be refused, where the form knows it. It has no approvers: nothing is asked,
+   *  and the sentence stands in their place, in the room they had. */
+  refused?: string | null;
 }) {
   const t = useTranslations('leave');
   const titleId = useId();
@@ -47,7 +50,7 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null, po
   const answered = answer !== null && answer.key === key && answer.subject === subject && answer.flow !== null;
 
   useEffect(() => {
-    if (!question || waiting || answered) return;
+    if (!question || refused || waiting || answered) return;
     let current = true;
     const timer = setTimeout(async () => {
       let flow: LeaveApprovalFlow | null = null;
@@ -63,20 +66,20 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null, po
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the question, `subject` part of it
-  }, [action, key, subject, waiting, answered]);
+  }, [action, key, subject, refused, waiting, answered]);
 
   const shown = answer !== null && question && answer.subject === subject ? answer : null;
-  const busy = question !== null && (waiting || shown === null || shown.key !== key);
+  const busy = question !== null && !refused && (waiting || shown === null || shown.key !== key);
   useLayoutEffect(() => {
-    if (key && !busy && box.current) setHeight(box.current.offsetHeight);
-  }, [key, busy, answer]);
+    if (key && !busy && !refused && box.current) setHeight(box.current.offsetHeight);
+  }, [key, busy, refused, answer]);
 
   return (
     <section
       ref={box}
       aria-labelledby={titleId}
       data-testid="approval-flow"
-      style={busy ? { minHeight: height } : undefined}
+      style={busy || refused ? { minHeight: height } : undefined}
       className="rounded-lg border border-border p-3 text-sm sm:col-span-2"
     >
       <h3 id={titleId} className="font-semibold text-foreground">
@@ -86,6 +89,7 @@ export function ApprovalFlow({ action, question, waiting, submittedAs = null, po
       </h3>
       <div aria-live="polite" aria-busy={busy} className={busy && shown ? 'opacity-60' : undefined}>
         {!question ? <Note>{t('approvalFlow.chooseType')}</Note>
+          : refused ? <Note>{refused}</Note>
           : !shown ? <Note>{t('preview.loading')}</Note>
           : !shown.flow ? <Note>{t('approvalFlow.failed')}</Note>
           : shown.flow.state === 'dates_needed' ? <Note>{t('approvalFlow.enterDates')}</Note>

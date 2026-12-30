@@ -596,6 +596,10 @@ export function LeaveDurationFields({
     ...(isDivided && reasonCategory === 'illness' ? { reasonCategory } : {}),
   } : null;
 
+  // 559b2b0e — what the submission is known to refuse has no approvers: no active Emergency Leave, or a part of a day that would
+  // become a divided one, which is taken in whole days.
+  const flowRefused = conversion && !to ? t('submittedAs.none')
+    : to?.splits && (effectiveDuration !== 'full_day' || sentHalfDayEdge) ? t('errors.durationNotAllowed', { typeName: to.label }) : null;
   // 559b2b0e — a divided Emergency Leave cannot be sent from Edit & Resubmit, so its button does not say so.
   const submitName = to && !(opening && to.splits) ? to.label : null;
   useEffect(() => {
@@ -1102,7 +1106,7 @@ export function LeaveDurationFields({
       )}
 
       {/* 4ba2e127 (decision D2) — below the dates, so that another leave type with other approvers moves no date box. */}
-      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} submittedAs={to?.label ?? null} possible={shortNotice?.to?.label ?? null} />}
+      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} submittedAs={to?.label ?? null} possible={shortNotice?.to?.label ?? null} refused={flowRefused} />}
 
       {applyNotice}
 

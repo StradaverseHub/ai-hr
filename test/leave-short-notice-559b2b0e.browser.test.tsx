@@ -95,7 +95,7 @@ const settled = async (state: string) => {
   await waitFor(() => {
     expect(area().dataset.state).toBe(state);
     for (const el of [area(), figures(), flow().querySelector('[aria-live]')!]) expect(el.getAttribute('aria-busy')).toBe('false');
-    expect(flow().querySelectorAll('li').length).toBe(2);
+    expect(flow().querySelectorAll('li').length, 'what cannot be sent has no approvers').toBe(state === 'unavailable' ? 0 : 2);
   }, { timeout: 5000 });
   await frames();
 };
@@ -171,10 +171,12 @@ describe.each(WIDTHS)('%i px wide, whatever it says', (width) => {
       const dialog = await openForm({ width, theme: 'atelier', locale, to });
       const short = to ? 'converted' : 'unavailable';
       await settled(short);
-      const before = layout();
       fits(dialog);
-      await setStart(ENOUGH);
-      await settled('chosen');
+      // What cannot be sent has no approvers: their room is the one they took, so it is measured from where they were shown.
+      if (!to) { await setStart(ENOUGH); await settled('chosen'); }
+      const before = layout();
+      await setStart(to ? ENOUGH : LATE);
+      await settled(to ? 'chosen' : short);
       expect(moved(before, layout()), to?.label ?? 'no active Emergency Leave').toEqual([]);
       fits(dialog);
       cleanup();

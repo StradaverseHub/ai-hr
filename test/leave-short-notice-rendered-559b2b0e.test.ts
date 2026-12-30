@@ -94,7 +94,8 @@ it('what the form says is what is saved: for an employee, for HR, and when it ca
       await dialog.waitFor({ state: 'detached' });
       await expect.poll(async () => (await filed(f.nurul)).map(({ type, start, status }) => ({ type, start, status }))).toEqual([{ type: emergency!.id, start: TODAY, status: 'pending' }]);
       expect(await latestEventPayload(f.b.tenantId, (await filed(f.nurul))[0]!.id, 'leave-request.submitted')).toMatchObject({ convertedBy: 'rule', convertedFromLeaveTypeId: annual, daysInAdvance: 0, minAdvanceDays: 5 });
-      await page.waitForLoadState('load');
+      // The day waits for approval beside the balance it is taken from.
+      await expect.poll(() => page.locator('main').innerText(), { timeout: 60_000 }).toMatch(/Pending\s+approval\s+1\.00/);
       await shot(page, 'employee-390-sent');
     }
     await page.context().close();
@@ -117,6 +118,7 @@ it('what the form says is what is saved: for an employee, for HR, and when it ca
   const area = none.dialog.getByTestId('submitted-as');
   expect(await area.getAttribute('data-state')).toBe('unavailable');
   expect(await area.innerText()).toContain('Cannot be submitted');
+  expect((await none.dialog.getByTestId('approval-flow').innerText()).split('\n').filter(Boolean), 'not that it can still be submitted').toEqual(['Approval Flow', 'Cannot be submitted']);
   await none.dialog.locator('[name="reason"]').fill('Fictional family matter');
   await none.dialog.getByRole('button', { name: 'Submit request' }).click();
   const refusal = none.dialog.getByRole('alert');
