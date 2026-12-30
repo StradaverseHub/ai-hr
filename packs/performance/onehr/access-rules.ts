@@ -103,3 +103,12 @@ export function seatChangeRefusal(
   if (who.scopeKind !== 'group') return 'Only a business group admin or the super admin can change this seat.';
   return who.inScope ? null : 'This seat is outside your business group.';
 }
+
+/** `_hod_candidate_error`: the super admin picks anyone; another admin only someone they manage, in the person's own
+ * business group. */
+export function hodCandidateRefusal(
+  who: { isSuper: boolean; managesCandidate: boolean }, sameGroup: boolean,
+): string | null {
+  if (who.isSuper || (who.managesCandidate && sameGroup)) return null;
+  return 'Pick someone in this business group that you manage. Someone from another business group can only be picked by the super admin.';
+}

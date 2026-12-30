@@ -26,7 +26,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
-import { seatChangeRefusal } from './access-rules';
+import { hodCandidateRefusal, seatChangeRefusal } from './access-rules';
 import { loadAccess, loadSeatAuthority } from './access-store';
 import { coreLineFollowers, lineChanged, lineChangesOfEvent } from './core-line-follow';
 import { giveUserRoleTx } from './person-user-role-service';
@@ -313,7 +313,7 @@ async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg' | 'gr
 }
 
 /** One plan function shared by preview and apply, so apply refuses anything the preview did not show. */
-async function hodPlanTx(tx: Tx, p: HodChangeInput, source: 'admin' | 'import', now = new Date()): Promise<HodPlan> {
+async function hodPlanTx(tx: Tx, ctx: SessionContext, p: HodChangeInput, source: 'admin' | 'import', now = new Date()): Promise<HodPlan> {
   const today = todayInKualaLumpur(now), validFrom = p.validFrom ?? today;
   if (validFrom < today) throw Error('A head of department change cannot start before today.');
   const picked = new Set(p.subjectEmploymentIds);
@@ -343,7 +343,11 @@ async function hodPlanTx(tx: Tx, p: HodChangeInput, source: 'admin' | 'import', 
   if (next && rows.length) {
     const nodes = await tx.execute<{ id: string; node: string | null }>(sql`select e.id, app.onehr_business_group_node(e.company_id) as node from app.onehr_employment e where e.id = any(${ids([next.employmentId, ...rows.map((r) => r.subjectEmploymentId)])}) and e.tenant_id=app.current_tenant_id()`);
     const nodeOf = new Map(nodes.map((n) => [n.id, n.node]));
-    if (rows.some((r) => nodeOf.get(r.subjectEmploymentId) !== nodeOf.get(next!.employmentId))) throw Error('A head of department can span business units but not business groups.');
+    const who = await loadSeatAuthority(tx, ctx);
+    const [chosen] = await tx.select({ companyId: onehrEmployment.companyId }).from(onehrEmployment).where(eq(onehrEmployment.id, next.employmentId));
+    const refused = hodCandidateRefusal({ isSuper: who.isSuper, managesCandidate: who.companyIds.has(chosen!.companyId) },
+      rows.every((r) => nodeOf.get(r.subjectEmploymentId) === nodeOf.get(next!.employmentId)));
+    if (refused) throw Error(refused);
   }
   const blockers: HodBlocker[] = [], warnings: HodWarning[] = [];
   const moved = rows.map((r) => r.subjectEmploymentId);
@@ -415,7 +419,7 @@ export async function previewHodChange(ctx: SessionContext, raw: unknown) {
   const p = hodChangeSchema.parse(raw);
   return withPerformanceTenant(ctx, async (tx) => {
     await requireHodWriter(tx);
-    const plan = await hodPlanTx(tx, p, 'admin');
+    const plan = await hodPlanTx(tx, ctx, p, 'admin');
     return { ...plan, rows: await previewRowsTx(tx, plan.rows) };
   });
 }
@@ -502,7 +506,7 @@ export async function applyHodChange(ctx: SessionContext, raw: unknown) {
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
     await requireHodWriter(tx);
     await lockKey(tx, `onehr-hod:${ctx.tenantId}`);
-    const plan = await hodPlanTx(tx, p, 'admin');
+    const plan = await hodPlanTx(tx, ctx, p, 'admin');
     if (plan.fingerprint !== a.fingerprint) throw Error('This change was previewed against different data. Preview it again.');
     if (plan.warnings.length && !a.acknowledged) throw Error('Confirm that you have read the warnings before applying this change.');
     const overrideReason = await admitOverride(tx, plan.blockers.length > 0, a.overrideReason);
@@ -723,7 +727,7 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
 
 const importApplySchema = z.object({ apply: z.boolean().default(false), fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(), acknowledged: z.boolean().default(false), overrideReason: z.string().trim().max(500).optional() });
 
-async function importPlanTx(tx: Tx, raw: LeaderImportInput) {
+async function importPlanTx(tx: Tx, ctx: SessionContext, raw: LeaderImportInput) {
   const today = todayInKualaLumpur();
   const employments = await tx.select({ id: onehrEmployment.id, code: onehrEmployment.employeeCode }).from(onehrEmployment)
     .where(sql`${onehrEmployment.employeeCode} is not null and (${onehrEmployment.terminatedOn} is null or ${onehrEmployment.terminatedOn}>${today}::date)`);
@@ -740,7 +744,7 @@ async function importPlanTx(tx: Tx, raw: LeaderImportInput) {
     groupsByName: index(groups, (g) => [g.name], (g) => g.id),
   });
   const hod = [];
-  for (const change of plan.hod) hod.push(await hodPlanTx(tx, { subjectEmploymentIds: change.subjectEmploymentIds, departmentIds: [], hodEmploymentId: change.hodEmploymentId, only: 'all', validFrom: today }, 'import'));
+  for (const change of plan.hod) hod.push(await hodPlanTx(tx, ctx, { subjectEmploymentIds: change.subjectEmploymentIds, departmentIds: [], hodEmploymentId: change.hodEmploymentId, only: 'all', validFrom: today }, 'import'));
   const fingerprint = createHash('sha256').update(JSON.stringify({
     hod: hod.map((h) => h.fingerprint),
     seats: plan.seats.map((s) => [s.line, s.seatType, s.companyId, s.calibrationGroupId, s.holderEmploymentId, s.validFrom]),
@@ -763,7 +767,7 @@ export async function importLeaders(ctx: SessionContext, raw: LeaderImportInput,
   return withPerformanceTenant(ctx, (tx) => guarded(async () => {
     if ((raw.hodRows?.length ?? 0) > 0) await requireHodWriter(tx);
     await lockKey(tx, `onehr-hod:${ctx.tenantId}`);
-    const { plan, hod, fingerprint } = await importPlanTx(tx, raw);
+    const { plan, hod, fingerprint } = await importPlanTx(tx, ctx, raw);
     const blockers = hod.flatMap((h) => h.blockers), warnings = hod.flatMap((h) => h.warnings);
     if (!o.apply) return { applied: false as const, plan, hod: await Promise.all(hod.map(async (h) => ({ ...h, rows: await previewRowsTx(tx, h.rows) }))), errors: plan.errors, fingerprint };
     if (plan.errors.length) throw Error('Fix the rows with errors before applying the import.');
