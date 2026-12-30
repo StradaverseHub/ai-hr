@@ -10510,6 +10510,13 @@
       "breakpoints": true
     },
     {
+      "idx": 22304,
+      "version": "7",
+      "when": 1795495019004,
+      "tag": "19004_onehr_profile_state_permission",
+      "breakpoints": true
+    },
+    {
       "idx": 22305,
       "version": "7",
       "when": 1795495019005,
