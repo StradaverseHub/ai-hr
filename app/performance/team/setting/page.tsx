@@ -5,6 +5,7 @@ import { requireModule } from '@/lib/authz';
 import { scopedSession } from '@/lib/scope';
 import { getOnehrReview, performanceTabAccess } from '@/packs/performance/service';
 import { listKpiSettingTeam } from '@/packs/performance/onehr/setting27-team';
+import { idp27Cycle, listIdp27Team } from '@/packs/performance/onehr/idp27-team-view';
 import { PerformanceTabStrip } from '@/components/performance-tabs';
 import { SettingTable } from '../../onehr/setting-table';
 
@@ -18,6 +19,9 @@ export default async function TeamKpiSettingPage({ searchParams }: { searchParam
   // Only an id from the viewer's own team opens: nothing else is looked up.
   const picked = team.find(r => r.reviewId === person);
   const view = picked ? await getOnehrReview(s, picked.reviewId) : null;
+  // The 70-20-10 page lists the same people under the same right; no list, no link.
+  const planCycle = await idp27Cycle(s);
+  const hasPlans = !!planCycle && (await listIdp27Team(s, planCycle)).length > 0;
   const doneCount = team.filter(r => r.state === 'done').length;
 
   return (
@@ -41,6 +45,7 @@ export default async function TeamKpiSettingPage({ searchParams }: { searchParam
               </li>
             ))}
           </ul>
+          {hasPlans && <Link href="/performance/team/plan27" className="block text-sm font-medium text-primary">Your people&apos;s 70-20-10</Link>}
         </aside>
         {view && picked
           ? <div className="min-w-0 space-y-2">

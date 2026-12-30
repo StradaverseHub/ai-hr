@@ -87,7 +87,7 @@ export default async function BuKpisPage({ params, searchParams }: { params: Pro
     : null;
 
   return (
-    <PerformanceAdminShell cycleId={cycleId} cycleName={data.cycleName} section="run" tab="run" page="importKpiTargets">
+    <PerformanceAdminShell cycleId={cycleId} cycleName={data.cycleName} section="performance" tab="run" page="buKpis">
       <div className="mx-auto max-w-[1280px] space-y-4">
         <PageHeader
           title="BU KPI setup"

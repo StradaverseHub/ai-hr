@@ -36,7 +36,7 @@ describe('the admin sections, tabs and pages (exact set)', () => {
   it('gives every section exactly its tabs and every tab exactly its pages', () => {
     expect(Object.fromEntries(adminSectionList.map((s) => [s.key, Object.fromEntries(s.tabs.map((t) => [t.key, t.pages.map((p) => p.key)]))]))).toEqual({
       cycle: { calendar: ['calendar'], participants: ['participants'], release: ['release'], cycles: ['cycles'] },
-      performance: { overview: ['overview'], run: ['progress', 'importKpiTargets', 'fillBuKpi'], settings: ['settings'] },
+      performance: { overview: ['overview'], run: ['progress', 'importKpiTargets', 'fillBuKpi', 'kpiTargets', 'buKpis'], settings: ['settings'] },
       feedback: { overview: ['overview'], run: ['people', 'raterProgress', 'panels'], settings: ['framework'] },
       competency: { overview: ['overview'], run: ['progress', 'assignCompetencies', 'importJobCodes'], settings: ['competencyLibrary'] },
       calibration: { overview: ['overview'], run: ['progress', 'lockStatus'], settings: ['patAchievement', 'calibrationGroups'] },
@@ -58,7 +58,8 @@ describe('the admin sections, tabs and pages (exact set)', () => {
 
   it('draws the existing pages at their own addresses: Release results, Ratings record, and the hidden agent report', () => {
     expect(pagesOf().filter((x) => x.page.route).map((x) => [x.section, x.tab, x.page.key, x.page.route, !!x.page.hidden])).toEqual([
-      ['cycle', 'release', 'release', 'release', false], ['reports', 'reports', 'ratingsRecord', 'records', false], ['reports', 'reports', 'builtByAgent', 'reports', true],
+      ['cycle', 'latePasses', 'latePasses', 'late-passes', false], ['cycle', 'release', 'release', 'release', false],
+      ['performance', 'run', 'kpiTargets', 'kpi-targets', false], ['performance', 'run', 'buKpis', 'bu-kpis', false], ['reports', 'reports', 'ratingsRecord', 'records', false], ['reports', 'reports', 'builtByAgent', 'reports', true],
     ]);
     for (const x of pagesOf().filter((p) => p.page.route)) expect(x.page.parts).toEqual([]);
   });

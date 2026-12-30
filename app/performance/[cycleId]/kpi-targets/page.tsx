@@ -32,7 +32,7 @@ export default async function KpiTargetsPage({ params, searchParams }: { params:
   const companies = [...new Set(data.people.flatMap((p) => (p.company ? [p.company] : [])))].sort();
   const chips = [['not_done', 'Not done'], ['everyone', 'Everyone'], ...Object.entries(STAGES)] as [string, string][];
   return (
-    <PerformanceAdminShell cycleId={cycleId} cycleName={data.cycleName} section="run" tab="run" page="importKpiTargets">
+    <PerformanceAdminShell cycleId={cycleId} cycleName={data.cycleName} section="performance" tab="run" page="kpiTargets">
       <div className="mx-auto max-w-[1280px] space-y-4">
         <PageHeader title="KPI targets" description={data.cycleName} />
         {person ? (

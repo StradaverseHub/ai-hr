@@ -41649,7 +41649,9 @@
       "everyonesReminder": "Everyone's reminder",
       "ratingsRecord": "Ratings record",
       "builtByAgent": "Built by the agent",
-      "latePasses": "Late passes"
+      "latePasses": "Late passes",
+      "kpiTargets": "KPI targets",
+      "buKpis": "Unit KPIs"
     },
     "state": {
       "on": "On for {cycle}",
