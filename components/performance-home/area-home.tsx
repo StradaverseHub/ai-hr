@@ -424,7 +424,10 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
           next={draw(nextId)}
           side={sideId ? draw(sideId) : null}
           third={thirdId ? draw(thirdId) : null}
-          history={draw('history')}
+          history={<>
+            {draw('history')}
+            {view.checkIns && <Link href={view.checkIns} data-door="checkIns" className={cn(LINK, 'self-end')}>{t('home.tools.checkIns')}</Link>}
+          </>}
         />
       </div>
     );
