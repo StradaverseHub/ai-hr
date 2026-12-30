@@ -27,6 +27,8 @@ export type LeaveDateRow = {
   days: string;
   status: string;
   rejectReason: string | null;
+  /** The date as the page writes it, when that is not as it is stored. */
+  shown?: string;
 };
 
 type Labels = {
@@ -160,7 +162,7 @@ export function LeaveDateBreakdown({
                   const p = pill(d.status);
                   return (
                     <tr key={d.id} className="align-top">
-                      <td className="py-1.5 pr-2 tabular-nums">{d.leaveDate}</td>
+                      <td className="py-1.5 pr-2 tabular-nums">{d.shown ?? d.leaveDate}</td>
                       <td className="py-1.5 pr-2 text-muted-foreground">{weekday(d.leaveDate)}</td>
                       <td className="py-1.5 pr-2 text-right tabular-nums text-muted-foreground">{formatDays(d.days)}</td>
                       <td className="py-1.5 pr-2">

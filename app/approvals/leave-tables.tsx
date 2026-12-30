@@ -10,6 +10,7 @@ import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
 import { EmployeeCode } from '@/components/ui';
 import type { ActionNavigation } from '@/lib/action-navigation';
 import { approvalRowDomId } from '@/lib/approvals-focus';
+import { formatDmy } from '@/lib/date-display';
 import { requestRefOf } from '@/lib/leave-credit-history';
 import { durationLabel } from '@/lib/leave-duration';
 // fef49b9a — the SHARED paid/unpaid derivation. The manager's list and the employee's own history must
@@ -100,7 +101,7 @@ export function LeaveRequestDecision({ row, dates, texts, nav, recommendationRec
     <div className="flex justify-end">
       <LeaveDateBreakdown
         requestId={row.id}
-        dates={dates!}
+        dates={on ? dates!.map((d) => ({ ...d, shown: formatDmy(d.leaveDate) })) : dates!}
         locale={texts.locale}
         remark={row.employeeRemark || row.reason}
         labels={texts.dateLabels}
@@ -117,7 +118,11 @@ export function LeaveRequestDecision({ row, dates, texts, nav, recommendationRec
 }
 export type LeaveDecisionAction = (formData: FormData) => Promise<ActionNavigation>;
 
-export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplications, selectable, action, below }: {
+/** An ISO day as the page writes it. */
+type ShownDate = (iso: string) => ReactNode;
+const asStored: ShownDate = (iso) => iso;
+
+export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplications, selectable, action, below, date = asStored, daysNote }: {
   rows: readonly LeaveApprovalRow[];
   texts: LeaveTableTexts;
   /** The tenant's own name for unpaid leave, when it has the type. */
@@ -128,6 +133,9 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
   action: (row: LeaveApprovalRow) => ReactNode;
   /** A table row under the request, as wide as the table (8 columns). */
   below?: (row: LeaveApprovalRow) => ReactNode;
+  date?: ShownDate;
+  /** A line under the number of days. */
+  daysNote?: (row: LeaveApprovalRow) => string | null;
 }) {
   const { t, tLeave, tOnBehalf, stageLabel } = texts;
   return (
@@ -211,7 +219,7 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
                 </LeaveTypeCell>
               </td>
               <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                <time dateTime={r.startDate} className="whitespace-nowrap">{r.startDate}</time>{' → '}<time dateTime={r.endDate} className="whitespace-nowrap">{r.endDate}</time>
+                <time dateTime={r.startDate} className="whitespace-nowrap">{date(r.startDate)}</time>{' → '}<time dateTime={r.endDate} className="whitespace-nowrap">{date(r.endDate)}</time>
                 {/* R17 600be8ac ask #1: surface the applicant's own words so the approver's summary shows
                     WHY the leave was requested, not just the dates. Prefer the mandatory remark, else reason. */}
                 {(r.employeeRemark || r.reason) && (
@@ -254,6 +262,7 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
                     unpaidFallbackLabel: tLeave('unpaidPortionLabel'),
                   })}
                 />
+                {daysNote?.(r) && <div className="mt-0.5 text-xs text-muted-foreground">{daysNote(r)}</div>}
               </td>
               {/* 33bf1a2d: Attachment. `hasDocument` is already part of the shared leave-request
                   projection in core/read.ts, so this column adds NO query and no per-row fetch. */}
@@ -287,11 +296,12 @@ export function LeaveRequestsTable({ rows, texts, unpaidTypeName, earlierApplica
 
 /** Partial Leave Cancellation (ADR-0065): pending employee requests to give back a subset of approved leave dates. Each row
  *  shows the ORIGINAL dates, the date(s) to cancel (highlighted), the remaining dates, days, and reason. */
-export function LeaveCancellationsTable({ rows, texts, selectable, action }: {
+export function LeaveCancellationsTable({ rows, texts, selectable, action, date = asStored }: {
   rows: readonly LeaveCancellationApprovalRow[];
   texts: LeaveTableTexts;
   selectable: (row: LeaveCancellationApprovalRow) => boolean;
   action: (row: LeaveCancellationApprovalRow) => ReactNode;
+  date?: ShownDate;
 }) {
   const { t, tLeave, stageLabel } = texts;
   return (
@@ -359,7 +369,7 @@ export function LeaveCancellationsTable({ rows, texts, selectable, action }: {
                 </LeaveTypeCell>
               </td>
               <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                {c.originalStart} → {c.originalEnd}
+                {date(c.originalStart)} → {date(c.originalEnd)}
               </td>
               <td className="px-4 py-2.5">
                 <div className="flex flex-wrap gap-1">
@@ -368,14 +378,14 @@ export function LeaveCancellationsTable({ rows, texts, selectable, action }: {
                       key={d}
                       className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
                     >
-                      {d}
+                      {date(d)}
                     </span>
                   ))}
                 </div>
                 {c.reason && <div className="mt-1 text-xs text-muted-foreground">{c.reason}</div>}
               </td>
               <td className="px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
-                {c.remainingDates.length > 0 ? c.remainingDates.join(', ') : '—'}
+                {c.remainingDates.length > 0 ? c.remainingDates.map((d, index) => <Fragment key={d}>{index > 0 && ', '}{date(d)}</Fragment>) : '—'}
               </td>
               {/* The SHARED days cell. A cancellation has no duration type / hourly window of its own
                   (it gives back whole dates off an approved request), so it renders the day count and
