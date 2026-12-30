@@ -3,6 +3,7 @@
  * query for the whole cycle. The button and the server refusal both come from `cycleCloseBlockersTx`.
  */
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { withPerformanceTenant } from '../../../core/module-gate';
 import type { SessionContext, Tx } from '../../../db/client';
 import { calibrationGroup, leaderSeat, onehrCalibration, onehrReview, performanceReview } from '../../../db/schema';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
@@ -291,4 +292,8 @@ export async function cycleReadinessTx(tx: Tx, ctx: SessionContext, cycleId: str
     for (const r of rows) names[r.employment_id] = r.employee_code ? `${r.full_name} (${r.employee_code})` : r.full_name;
   }
   return { checks, blockers, names };
+}
+
+export function getCycleReadiness(ctx: SessionContext, cycleId: string) {
+  return withPerformanceTenant(ctx, (tx) => cycleReadinessTx(tx, ctx, cycleId));
 }
