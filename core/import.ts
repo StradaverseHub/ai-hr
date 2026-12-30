@@ -69,6 +69,7 @@ import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {updatePerson} from './org';
 import {applyEmployeeHireGroupTx,isEmployeeImportSetShape,type EmployeeHireStep} from './employee-import-set';
 import {hireEmployee,setEmploymentInfo,setReportingLine} from './workforce-commands';
+import {queueJoinerNotice} from '../packs/performance/onehr/admin-joiner-notice';
 // r369 — `unpayableSalaryLeg` is the SAME predicate `setCompensation` refuses on, imported rather than
 // re-stated, so the dry run and the write can never disagree about which rows need a reason.
 import { setCompensation, unpayableSalaryLeg } from './comp';
@@ -1671,6 +1672,8 @@ export async function commitEmployeeImport(
     }
   }
 
+  // OneHR's new joiner notice: one for the whole file.
+  await queueJoinerNotice(tx,[...employmentByRow.values()]);
   if(attemptId)await recordImportEventTx(tx,ctx,{attemptId,kind:'confirmed',importKind:'employee_full',detail:{succeeded:imported,failed:resolved.length-valid.length}});
   const evaluationEventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,

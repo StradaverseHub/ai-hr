@@ -5,6 +5,7 @@ import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx,tryLockAccessCo
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {assertWorkforceCompanyTx} from './workforce-access';
 import {hireEmployee,setEmploymentInfo} from './workforce-commands';
+import {queueJoinerNotice} from '../packs/performance/onehr/admin-joiner-notice';
 /**
  * Create New Employee — drafts (item 6d671f44, reshaped by 06f0cb8f).
  *
@@ -1659,6 +1660,8 @@ async function completeEmployeeDraftTx(tx:Tx,ctx:SessionContext,id:string):Promi
       subjectEmploymentId: employmentId,
       payload: { employmentId, companyId, ...(reservedCode ? { reservedEmployeeCode: reservedCode } : {}) },
     });
+  // OneHR's new joiner notice, off until switched on; a failed email never undoes the add.
+  await queueJoinerNotice(tx,[employmentId]);
   return { employmentId };
 }
 
