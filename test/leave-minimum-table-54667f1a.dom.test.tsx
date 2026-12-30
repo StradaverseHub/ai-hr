@@ -41,6 +41,7 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const words = (locale: Locale) => CATALOGUES[locale].admin as unknown as typeof en.admin;
 const R = en.admin.leaveConfigTypes.step1Rules;
 const L = en.admin.leave;
+const C = L.conditionStep;
 const noop = () => {};
 
 afterEach(cleanup);
@@ -146,12 +147,17 @@ describe('54667f1a · what employees can choose for each minimum', () => {
     const user = userEvent.setup();
     const { saveTab } = mount({ minDaysPerApplication: 1 });
     expect([L.conditionStep.maxConsecutiveLabel, L.conditionStep.applicationLimitYearLabel]).toEqual(['Maximum consecutive leave', 'Maximum days per leave year']);
-    const names = [R.minDaysLabel, L.conditionStep.maxConsecutiveLabel, L.conditionStep.applicationLimitYearLabel];
-    expect(within(limits()).getAllByRole('spinbutton').map((field) => names.findIndex((name) => within(limits()).getByRole('spinbutton', { name }) === field))).toEqual([0, 1, 2]);
-    expect(names.slice(1).map((name) => (within(limits()).getByRole('spinbutton', { name }) as HTMLInputElement).placeholder)).toEqual([R.noLimit, R.noLimit]);
+    // acf8325b — a maximum is Unlimited or Limited, and Limited shows its figure and what it counts.
+    const names = [R.minDaysLabel, C.maxConsecutiveLabel, C.applicationLimitYearLabel];
+    const named = [...limits().querySelectorAll('h4, label')].map((el) => el.textContent!);
+    expect(names.map((name) => named.indexOf(name)), 'each once, in this order').toEqual(names.map((name) => named.lastIndexOf(name)).sort((a, b) => a - b));
+    expect(within(limits()).getAllByRole('spinbutton'), 'only the minimum asks for a figure').toEqual([minimumField()]);
+    const consecutive = within(within(limits()).getByRole('radiogroup', { name: C.maxConsecutiveLabel }));
+    expect(consecutive.getAllByRole('radio').map((radio) => [radio.closest('label')!.textContent, (radio as HTMLInputElement).checked])).toEqual([[C.limitUnlimited, true], [C.limitLimited, false]]);
     await user.clear(minimumField());
     await user.type(minimumField(), '0.5');
-    await user.type(within(limits()).getByRole('spinbutton', { name: names[1] }), '5');
+    await user.click(consecutive.getByRole('radio', { name: C.limitLimited }));
+    await user.type(within(limits()).getByRole('spinbutton', { name: C.maxConsecutiveMaxLabel }), '5');
     const [posted, ...more] = await save(user, saveTab);
     expect(more).toEqual([]);
     // user-event sets a number field to the bare number; a browser posts what the field shows, 0.50 and 5.00.

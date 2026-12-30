@@ -1,5 +1,5 @@
 -- 19000: two functions that two branches each replaced. Each keeps both changes; nothing else is new.
--- app.onehr_validate_links: 13110's body, with 14104's rule that joined units calibrate under their lead unit.
+-- app.onehr_validate_links: 17403's body, with 17905's rule that joined units calibrate under their lead unit.
 CREATE OR REPLACE FUNCTION app.onehr_validate_links() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE r performance_review; s performance_onehr_calibration; n jsonb:=to_jsonb(NEW); o jsonb; rid uuid:=(n->>'review_id')::uuid; eid uuid:=(n->>'employment_id')::uuid; tid uuid:=(n->>'tenant_id')::uuid;
 BEGIN
@@ -119,7 +119,7 @@ BEGIN
  RETURN NEW;
 END $$;
 --> statement-breakpoint
--- app.onehr_leader_status: 14105's body, with 13041's stop for an Early Year.
+-- app.onehr_leader_status: 17906's body, with 13208's stop for an Early Year.
 CREATE OR REPLACE FUNCTION app.onehr_leader_status(wanted_cycle uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date; viewer app_user; cyc review_cycle; mid boolean; running boolean;
  mine uuid[]; bg_nodes uuid[]; group_ids uuid[]; unit_ids uuid[]; lead_ids uuid[]; heads boolean; seat text; scope uuid[]; status_json jsonb;

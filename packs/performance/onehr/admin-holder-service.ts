@@ -1,5 +1,5 @@
 // Who holds an admin role and where they act (OneHR `admin_admins`, `admin_admin_role`, `_admin_scope_apply`). The super admin's alone.
-// The role is one `onehr_admin_role_holder` row and where they act is its `onehr_admin_role_scope` rows (13401): a business group
+// The role is one `onehr_admin_role_holder` row and where they act is its `onehr_admin_role_scope` rows (17503): a business group
 // is a root company, a unit is a company under it. ai-hr's own role grants (`role_assignment`) are never written here.
 import { sql } from 'drizzle-orm';
 import { lockAccessConfigurationWriteTx } from '../../../core/access-configuration-lock';

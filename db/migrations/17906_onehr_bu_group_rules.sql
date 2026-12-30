@@ -1,59 +1,52 @@
--- Units calibrated together (14101): the lead unit's BU CEO holds the shared scope through the seat rule
--- (app.onehr_calibration_seat_users), since that scope sits under the lead unit. The other units' BU CEOs read it
--- here and nowhere else: app.onehr_calibration_access stays closed to them, so no move, lock or detail follows.
-CREATE FUNCTION app.onehr_calibration_lead_company(wanted_cycle uuid, wanted_company uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT coalesce((SELECT j.lead_company_id FROM performance_onehr_unit_join j
-  WHERE j.tenant_id=app.current_tenant_id() AND j.cycle_id=wanted_cycle AND j.company_id=wanted_company),wanted_company)
-$$;
+-- Three rules of the calibration groups inside a business unit (17904), and their calibrator's status card.
+-- 1. A unit always keeps someone with its BU CEO: groups never take everyone.
+CREATE FUNCTION app.onehr_bu_group_leaves_someone() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+BEGIN
+ IF EXISTS(SELECT 1 FROM (SELECT DISTINCT g.company_id,g.tenant_id FROM joined j JOIN performance_onehr_bu_group g ON g.id=j.group_id AND g.tenant_id=j.tenant_id) u
+  WHERE NOT EXISTS(SELECT 1 FROM employment e WHERE e.company_id=u.company_id AND e.tenant_id=u.tenant_id AND e.hired_on<=today AND (e.terminated_on IS NULL OR e.terminated_on>today)
+   AND NOT EXISTS(SELECT 1 FROM performance_onehr_bu_group_member m WHERE m.employment_id=e.id AND m.tenant_id=e.tenant_id AND m.ended_at IS NULL)
+   AND NOT EXISTS(SELECT 1 FROM performance_leader_seat st JOIN employment h ON h.id=st.holder_employment_id AND h.tenant_id=st.tenant_id
+    WHERE st.tenant_id=u.tenant_id AND st.seat_type='bu_ceo' AND st.company_id=u.company_id AND h.person_id=e.person_id
+     AND st.valid_from<=today AND (st.valid_to IS NULL OR st.valid_to>today)))) THEN
+  RAISE EXCEPTION 'Leave someone of the unit with its BU CEO. To hand a whole unit over, change its BU CEO instead.'; END IF;
+ RETURN NULL;
+END $$;
+CREATE TRIGGER performance_onehr_bu_group_leaves_someone AFTER INSERT ON performance_onehr_bu_group_member
+ REFERENCING NEW TABLE AS joined FOR EACH STATEMENT EXECUTE FUNCTION app.onehr_bu_group_leaves_someone();
 --> statement-breakpoint
--- The shared scopes the caller reads as the live BU CEO of a joined unit other than the lead. A scope they calibrate
--- themselves is left out: they hold it in full already.
-CREATE FUNCTION app.onehr_joined_scopes() RETURNS TABLE(session_id uuid, name text, cycle_name text, lead_name text, lead_ceo text, units text[], performance_locked boolean, potential_locked boolean)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- WITH today AS (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS d),
- mine AS (SELECT e.id FROM app_user u JOIN employment e ON e.person_id=u.person_id AND e.tenant_id=u.tenant_id CROSS JOIN today
-  WHERE u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id() AND u.archived_at IS NULL AND NOT app.login_blocked(u.id)
-   AND (e.terminated_on IS NULL OR e.terminated_on>today.d))
- SELECT s.id,s.name,c.name,lead.legal_name,
-  (SELECT p.full_name FROM today JOIN performance_leader_seat st ON st.tenant_id=s.tenant_id AND st.seat_type='bu_ceo' AND st.company_id=s.company_id
-    AND st.valid_from<=today.d AND (st.valid_to IS NULL OR st.valid_to>today.d)
-   JOIN employment e ON e.id=st.holder_employment_id AND e.tenant_id=st.tenant_id JOIN person p ON p.id=e.person_id AND p.tenant_id=e.tenant_id ORDER BY st.valid_from DESC,st.id LIMIT 1),
-  (SELECT array_agg(u.legal_name ORDER BY lower(u.legal_name),u.id) FROM performance_onehr_unit_join k JOIN company u ON u.id=k.company_id AND u.tenant_id=k.tenant_id
-   WHERE k.tenant_id=s.tenant_id AND k.cycle_id=s.cycle_id AND k.lead_company_id=s.company_id),
-  coalesce(s.performance_locked_at,s.locked_at) IS NOT NULL,coalesce(s.potential_locked_at,s.locked_at) IS NOT NULL
- FROM performance_onehr_calibration s JOIN review_cycle c ON c.id=s.cycle_id AND c.tenant_id=s.tenant_id AND c.status IN ('open','calibration')
- JOIN performance_onehr_cycle oc ON oc.cycle_id=c.id AND oc.tenant_id=c.tenant_id AND coalesce((oc.policy->'modules'->>'calibration')::boolean,true)
- JOIN company lead ON lead.id=s.company_id AND lead.tenant_id=s.tenant_id
- WHERE s.tenant_id=app.current_tenant_id() AND s.tier='bu' AND s.anchor_kind='bu_ceo' AND NOT app.onehr_calibration_access(s.id)
-  AND EXISTS(SELECT 1 FROM today JOIN performance_onehr_unit_join j ON j.tenant_id=s.tenant_id AND j.cycle_id=s.cycle_id AND j.lead_company_id=s.company_id AND j.company_id<>s.company_id
-   JOIN performance_leader_seat st ON st.tenant_id=j.tenant_id AND st.seat_type='bu_ceo' AND st.company_id=j.company_id
-    AND st.valid_from<=today.d AND (st.valid_to IS NULL OR st.valid_to>today.d)
-   WHERE st.holder_employment_id IN (SELECT id FROM mine) AND NOT app.assessment_unit_excluded(s.cycle_id,st.holder_employment_id))
-$$;
+-- 2. A unit is joined with others or split into groups, never both, whichever is asked first.
+CREATE FUNCTION app.onehr_unit_join_or_groups() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ IF TG_TABLE_NAME='performance_onehr_unit_join' THEN
+  IF EXISTS(SELECT 1 FROM performance_onehr_bu_group g WHERE g.tenant_id=NEW.tenant_id AND g.company_id=NEW.company_id AND g.retired_at IS NULL) THEN
+   RAISE EXCEPTION 'A unit with calibration groups can''t be calibrated together with others.'; END IF;
+ ELSIF EXISTS(SELECT 1 FROM performance_onehr_unit_join j JOIN review_cycle c ON c.id=j.cycle_id AND c.tenant_id=j.tenant_id
+  WHERE j.tenant_id=NEW.tenant_id AND j.company_id=NEW.company_id AND c.status IN ('open','calibration')) THEN
+  RAISE EXCEPTION 'This unit is calibrated together with other units this cycle: separate them first.'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER performance_onehr_unit_join_no_groups BEFORE INSERT ON performance_onehr_unit_join FOR EACH ROW EXECUTE FUNCTION app.onehr_unit_join_or_groups();
+CREATE TRIGGER performance_onehr_bu_group_no_join BEFORE INSERT ON performance_onehr_bu_group FOR EACH ROW EXECUTE FUNCTION app.onehr_unit_join_or_groups();
 --> statement-breakpoint
--- The people in those scopes with the bands moved or locked there. Never the caller's own row, and never anyone out of the cycle.
-CREATE FUNCTION app.onehr_joined_scope_people() RETURNS TABLE(session_id uuid, employment_id uuid, full_name text, company_name text, performance text, potential text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT j.session_id,e.id,p.full_name,c.legal_name,ce.performance,ce.potential
- FROM app.onehr_joined_scopes() j JOIN performance_onehr_calibration_entry ce ON ce.session_id=j.session_id AND ce.tenant_id=app.current_tenant_id()
- JOIN performance_onehr_review r ON r.review_id=ce.review_id AND r.tenant_id=ce.tenant_id
- JOIN employment e ON e.id=ce.employment_id AND e.tenant_id=ce.tenant_id JOIN person p ON p.id=e.person_id AND p.tenant_id=e.tenant_id
- JOIN company c ON c.id=r.company_id AND c.tenant_id=r.tenant_id
- WHERE NOT app.is_self_person(e.person_id) AND app.assessment_review_eligible(ce.review_id)
-$$;
+-- 3. A renamed group's scope shows the new name. A closed cycle keeps the name it closed with. A scope
+-- that can't be saved as it stands (calibration switched off, a reviewer's account archived) never stops the rename.
+CREATE FUNCTION app.onehr_bu_group_renamed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ UPDATE performance_onehr_calibration s SET name=NEW.name FROM review_cycle c
+ WHERE c.id=s.cycle_id AND c.tenant_id=s.tenant_id AND c.status<>'closed' AND s.tenant_id=NEW.tenant_id AND s.anchor_kind='bu_group' AND s.bu_group_id=NEW.id AND s.name<>NEW.name
+  AND EXISTS(SELECT 1 FROM performance_onehr_cycle oc WHERE oc.cycle_id=s.cycle_id AND oc.tenant_id=s.tenant_id AND oc.policy->'modules'->>'calibration' IS DISTINCT FROM 'false')
+  AND NOT EXISTS(SELECT 1 FROM unnest(s.reviewer_user_ids) r WHERE NOT EXISTS(SELECT 1 FROM app_user u WHERE u.id=r AND u.tenant_id=s.tenant_id AND u.archived_at IS NULL));
+ RETURN NULL;
+END $$;
+CREATE TRIGGER performance_onehr_bu_group_renamed AFTER UPDATE OF name ON performance_onehr_bu_group FOR EACH ROW WHEN (NEW.name<>OLD.name) EXECUTE FUNCTION app.onehr_bu_group_renamed();
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION app.onehr_calibration_lead_company(uuid,uuid),app.onehr_joined_scopes(),app.onehr_joined_scope_people() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.onehr_joined_scopes(),app.onehr_joined_scope_people() TO ai_hr_app;
---> statement-breakpoint
--- A join decides who reads a scope, so its writes take the same source guard as the seats and scopes.
-CREATE TRIGGER performance_provider_source_row_v1 BEFORE INSERT OR UPDATE OR DELETE ON performance_onehr_unit_join FOR EACH ROW EXECUTE FUNCTION app.performance_provider_source_write_guard_v1();
-CREATE TRIGGER performance_provider_source_truncate_v1 BEFORE TRUNCATE ON performance_onehr_unit_join FOR EACH STATEMENT EXECUTE FUNCTION app.performance_provider_source_write_guard_v1();
---> statement-breakpoint
--- Restates app.onehr_leader_status (latest: 0666:76-235): a joined unit's lock dates come from the lead unit's scope.
+-- Restates app.onehr_leader_status (17905): while a cycle runs, a group's calibrator reads a card for each group they
+-- calibrate, after any unit they hold as BU CEO.
 CREATE OR REPLACE FUNCTION app.onehr_leader_status(wanted_cycle uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE today date:=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date; viewer app_user; cyc review_cycle; mid boolean; running boolean;
- mine uuid[]; bg_nodes uuid[]; group_ids uuid[]; unit_ids uuid[]; heads boolean; seat text; scope uuid[]; status_json jsonb;
- u record; n integer; unit_emps uuid[]; lock_pm date; lock_pot date; depts jsonb; n_depts integer; in_pm integer; in_pot integer; in_both integer; cards jsonb:='[]'::jsonb;
+ mine uuid[]; bg_nodes uuid[]; group_ids uuid[]; unit_ids uuid[]; lead_ids uuid[]; heads boolean; seat text; scope uuid[]; status_json jsonb;
+ u record; n integer; unit_emps uuid[]; lock_pm date; lock_pot date; my_groups uuid[]; depts jsonb; n_depts integer; in_pm integer; in_pot integer; in_both integer; cards jsonb:='[]'::jsonb;
 BEGIN
  SELECT * INTO viewer FROM app_user WHERE id=app.current_user_id() AND tenant_id=app.current_tenant_id() AND archived_at IS NULL AND NOT app.login_blocked(id);
  IF viewer.id IS NULL OR viewer.person_id IS NULL THEN RETURN NULL; END IF;
@@ -76,19 +69,27 @@ BEGIN
   AND NOT app.assessment_unit_excluded(cyc.id,st.holder_employment_id);
  heads:=EXISTS(SELECT 1 FROM performance_hod_assignment h WHERE h.tenant_id=viewer.tenant_id AND h.hod_employment_id=ANY(mine)
   AND h.valid_from<=today AND (h.valid_to IS NULL OR h.valid_to>today) AND NOT app.assessment_unit_excluded(cyc.id,h.hod_employment_id));
- seat:=CASE WHEN cardinality(bg_nodes)>0 THEN 'bg' WHEN cardinality(group_ids)>0 THEN 'group' WHEN cardinality(unit_ids)>0 THEN 'bu' WHEN heads THEN 'hod' END;
+ -- The groups inside a unit that the viewer calibrates in place of its BU CEO. They count while the cycle runs only.
+ SELECT coalesce(array_agg(g.id),'{}') INTO my_groups FROM performance_onehr_bu_group g
+ WHERE g.tenant_id=viewer.tenant_id AND g.retired_at IS NULL AND g.calibrator_employment_id=ANY(mine) AND NOT app.assessment_unit_excluded(cyc.id,g.calibrator_employment_id);
+ seat:=CASE WHEN cardinality(bg_nodes)>0 THEN 'bg' WHEN cardinality(group_ids)>0 THEN 'group' WHEN cardinality(unit_ids)>0 OR running AND cardinality(my_groups)>0 THEN 'bu' WHEN heads THEN 'hod' END;
  IF seat IS NULL OR running AND seat='hod' THEN RETURN NULL; END IF;
  -- Between cycles the source's "What you led" tallies only a BU CEO or HOD seat (BU CEO first), whatever else the
  -- viewer holds; a BG CEO or group chief with neither gets a record without a tally.
  IF NOT running AND (cardinality(unit_ids)>0 OR heads) THEN seat:=CASE WHEN cardinality(unit_ids)>0 THEN 'bu' ELSE 'hod' END; END IF;
 
- -- The seat's people in this cycle.
+ -- The seat's people in this cycle. While it runs, a BU CEO's units take in the units joined with them, and leave out
+ -- the people a calibration group of the unit holds.
+ SELECT coalesce(array_agg(DISTINCT app.onehr_calibration_lead_company(cyc.id,x.id)),'{}') INTO lead_ids FROM unnest(unit_ids) AS x(id);
  SELECT coalesce(array_agg(p.review_id ORDER BY p.review_id),'{}') INTO scope FROM app.onehr_leader_status_people(cyc.id) p
  WHERE CASE seat
   WHEN 'bg' THEN app.onehr_business_group_node(p.company_id)=ANY(bg_nodes)
   WHEN 'group' THEN EXISTS(SELECT 1 FROM performance_calibration_group_member m WHERE m.tenant_id=viewer.tenant_id AND m.employment_id=p.employment_id
    AND m.group_id=ANY(group_ids) AND m.valid_from<=today AND (m.valid_to IS NULL OR m.valid_to>today))
-  WHEN 'bu' THEN p.company_id=ANY(unit_ids)
+  WHEN 'bu' THEN CASE WHEN running THEN app.onehr_calibration_lead_company(cyc.id,p.company_id)=ANY(lead_ids)
+    AND NOT EXISTS(SELECT 1 FROM performance_onehr_bu_group_member m JOIN performance_onehr_bu_group bg ON bg.id=m.group_id AND bg.tenant_id=m.tenant_id
+     WHERE m.tenant_id=viewer.tenant_id AND m.employment_id=p.employment_id AND m.ended_at IS NULL AND bg.company_id=p.company_id)
+   ELSE p.company_id=ANY(unit_ids) END
   ELSE EXISTS(SELECT 1 FROM performance_hod_assignment h WHERE h.tenant_id=viewer.tenant_id AND h.subject_employment_id=p.employment_id
    AND h.hod_employment_id=ANY(mine) AND h.valid_from<=today AND (h.valid_to IS NULL OR h.valid_to>today) AND NOT app.assessment_unit_excluded(cyc.id,h.hod_employment_id)) END;
 
@@ -133,12 +134,12 @@ BEGIN
 
  -- While the cycle runs: the BU CEO's units, each with its axes and department list.
  IF seat='bu' THEN
-  FOR u IN SELECT c.id,c.legal_name FROM company c WHERE c.id=ANY(unit_ids) AND c.tenant_id=viewer.tenant_id ORDER BY lower(c.legal_name),c.id LOOP
-   SELECT count(*),coalesce(array_agg(x.employment_id),'{}') INTO n,unit_emps FROM app.onehr_leader_status_people(cyc.id) x WHERE x.review_id=ANY(scope) AND x.company_id=u.id;
+  FOR u IN SELECT c.id,app.onehr_join_label(cyc.id,c.id) AS legal_name FROM company c WHERE c.id=ANY(lead_ids) AND c.tenant_id=viewer.tenant_id ORDER BY lower(app.onehr_join_label(cyc.id,c.id)),c.id LOOP
+   SELECT count(*),coalesce(array_agg(x.employment_id),'{}') INTO n,unit_emps FROM app.onehr_leader_status_people(cyc.id) x WHERE x.review_id=ANY(scope) AND app.onehr_calibration_lead_company(cyc.id,x.company_id)=u.id;
    lock_pm:=NULL; lock_pot:=NULL;
    SELECT (coalesce(s.performance_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date,(coalesce(s.potential_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date
    INTO lock_pm,lock_pot FROM performance_onehr_calibration s
-   WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bu' AND s.company_id=app.onehr_calibration_lead_company(cyc.id,u.id) ORDER BY (s.anchor_kind IS NULL),s.created_at,s.id LIMIT 1;
+   WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bu' AND s.company_id=u.id AND s.anchor_kind IS DISTINCT FROM 'bu_group' ORDER BY (s.anchor_kind IS NULL),s.created_at,s.id LIMIT 1;
    SELECT coalesce(jsonb_agg(jsonb_build_object('name',d.name,'performanceInOn',d.performance_on,'potentialInOn',d.potential_on)
      ORDER BY (d.performance_on IS NOT NULL)::int+(d.potential_on IS NOT NULL)::int,lower(coalesce(d.name,'')),d.hod),'[]'::jsonb),
     count(*),count(*) FILTER (WHERE d.performance_on IS NOT NULL),count(*) FILTER (WHERE d.potential_on IS NOT NULL),
@@ -152,23 +153,46 @@ BEGIN
       jsonb_build_object('axis','potential','state',CASE WHEN lock_pot IS NOT NULL THEN 'locked' WHEN in_pot=n_depts THEN 'ready' ELSE 'waiting' END,'lockedOn',lock_pot,'in',in_pot,'of',n_depts)) END,
     'depts',depts));
   END LOOP;
+  -- Then the viewer's groups, each on its own people and its own lock.
+  FOR u IN SELECT bg.id,bg.company_id,bg.name||' · '||c.legal_name AS legal_name FROM performance_onehr_bu_group bg JOIN company c ON c.id=bg.company_id AND c.tenant_id=bg.tenant_id
+   WHERE bg.id=ANY(my_groups) ORDER BY lower(bg.name),lower(c.legal_name),bg.id LOOP
+   SELECT count(*),coalesce(array_agg(x.employment_id),'{}') INTO n,unit_emps FROM app.onehr_leader_status_people(cyc.id) x WHERE x.company_id=u.company_id
+    AND EXISTS(SELECT 1 FROM performance_onehr_bu_group_member m WHERE m.tenant_id=viewer.tenant_id AND m.group_id=u.id AND m.employment_id=x.employment_id AND m.ended_at IS NULL);
+   lock_pm:=NULL; lock_pot:=NULL;
+   SELECT (coalesce(s.performance_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date,(coalesce(s.potential_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+   INTO lock_pm,lock_pot FROM performance_onehr_calibration s
+   WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bu' AND s.anchor_kind='bu_group' AND s.bu_group_id=u.id LIMIT 1;
+   SELECT coalesce(jsonb_agg(jsonb_build_object('name',d.name,'performanceInOn',d.performance_on,'potentialInOn',d.potential_on)
+     ORDER BY (d.performance_on IS NOT NULL)::int+(d.potential_on IS NOT NULL)::int,lower(coalesce(d.name,'')),d.hod),'[]'::jsonb),
+    count(*),count(*) FILTER (WHERE d.performance_on IS NOT NULL),count(*) FILTER (WHERE d.potential_on IS NOT NULL),
+    count(*) FILTER (WHERE d.performance_on IS NOT NULL AND d.potential_on IS NOT NULL)
+   INTO depts,n_depts,in_pm,in_pot,in_both FROM app.onehr_leader_status_depts(cyc.id,unit_emps) d;
+   cards:=cards||jsonb_build_array(jsonb_build_object('companyId',u.company_id,'groupId',u.id,'label',u.legal_name,'people',n,'departments',n_depts,
+    'state',CASE WHEN lock_pm IS NOT NULL AND lock_pot IS NOT NULL THEN 'locked' WHEN lock_pm IS NOT NULL OR lock_pot IS NOT NULL THEN 'part' ELSE 'open' END,
+    'axes',CASE WHEN mid THEN jsonb_build_array(jsonb_build_object('axis','departmentReviews','state',CASE WHEN in_both=n_depts THEN 'ready' ELSE 'waiting' END,'lockedOn',NULL,'in',in_both,'of',n_depts))
+     ELSE jsonb_build_array(
+      jsonb_build_object('axis','performance','state',CASE WHEN lock_pm IS NOT NULL THEN 'locked' WHEN in_pm=n_depts THEN 'ready' ELSE 'waiting' END,'lockedOn',lock_pm,'in',in_pm,'of',n_depts),
+      jsonb_build_object('axis','potential','state',CASE WHEN lock_pot IS NOT NULL THEN 'locked' WHEN in_pot=n_depts THEN 'ready' ELSE 'waiting' END,'lockedOn',lock_pot,'in',in_pot,'of',n_depts)) END,
+    'depts',depts));
+  END LOOP;
   RETURN jsonb_build_object('seat','bu','mode','running','cycleId',cyc.id,'midYear',mid,'units',cards);
  END IF;
 
  -- The BG CEO's business units, or the group chief's batches: one row each, ready first, then calibrating, then locked.
  IF seat='bg' THEN
   WITH p AS (SELECT x.* FROM app.onehr_leader_status_people(cyc.id) x WHERE x.review_id=ANY(scope)),
-  g AS (SELECT p.company_id,count(*)::integer AS people,array_agg(p.employment_id) AS member_emps FROM p GROUP BY p.company_id),
-  x AS (SELECT g.company_id,c.legal_name AS label,g.people,coalesce(tb.locked,false) AS tb_locked,tb.locked_on AS tb_on,bu.pm_on,bu.pot_on,dr.in_,dr.of_
+  g AS (SELECT q.company_id,count(*)::integer AS people,array_agg(q.employment_id) AS member_emps
+   FROM (SELECT app.onehr_calibration_lead_company(cyc.id,p.company_id) AS company_id,p.employment_id FROM p) q GROUP BY q.company_id),
+  x AS (SELECT g.company_id,app.onehr_join_label(cyc.id,g.company_id) AS label,g.people,coalesce(tb.locked,false) AS tb_locked,tb.locked_on AS tb_on,bu.pm_on,bu.pot_on,dr.in_,dr.of_
    FROM g JOIN company c ON c.id=g.company_id AND c.tenant_id=viewer.tenant_id
    LEFT JOIN LATERAL (SELECT count(*)>0 AND bool_and(e.locked_at IS NOT NULL OR s.locked_at IS NOT NULL) AS locked,
      max((coalesce(e.locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date) AS locked_on
     FROM performance_onehr_calibration_entry e JOIN performance_onehr_calibration s ON s.id=e.session_id AND s.tenant_id=e.tenant_id
     JOIN performance_onehr_review o ON o.review_id=e.review_id AND o.tenant_id=e.tenant_id
-    WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bg' AND o.company_id=g.company_id AND e.review_id=ANY(scope)) tb ON true
+    WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bg' AND app.onehr_calibration_lead_company(cyc.id,o.company_id)=g.company_id AND e.review_id=ANY(scope)) tb ON true
    LEFT JOIN LATERAL (SELECT (coalesce(s.performance_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS pm_on,
      (coalesce(s.potential_locked_at,s.locked_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS pot_on
-    FROM performance_onehr_calibration s WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bu' AND s.company_id=app.onehr_calibration_lead_company(cyc.id,g.company_id)
+    FROM performance_onehr_calibration s WHERE s.tenant_id=viewer.tenant_id AND s.cycle_id=cyc.id AND s.tier='bu' AND s.company_id=g.company_id AND s.anchor_kind IS DISTINCT FROM 'bu_group'
     ORDER BY (s.anchor_kind IS NULL),s.created_at,s.id LIMIT 1) bu ON true
    LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE d.performance_on IS NOT NULL AND d.potential_on IS NOT NULL)::integer AS in_,count(*)::integer AS of_
     FROM app.onehr_leader_status_depts(cyc.id,g.member_emps) d) dr ON true),

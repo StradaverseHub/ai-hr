@@ -84,8 +84,8 @@ async function snapshot(){
  };
  const ledger=await owner.client`select l.employment_id,l.leave_type_id,l.entry_type,l.days::text,l.effective_on::text,l.reason,l.source_request_id from leave_ledger l where l.tenant_id=${b.tenantId}::uuid`;
  const events=await owner.client`select event_type,aggregate_type,aggregate_id,actor_type,actor_id,subject_employment_id,payload from domain_event where tenant_id=${b.tenantId}::uuid and event_type=any(${LEAVE_EVENTS}) order by occurred_at,sequence`;
- const runs=await owner.client`select actor_user_id,leave_year,leave_type_ids,target_mode,criteria,employment_ids,employees_selected,granted,skipped,forfeits,employees_passed,employees_failed from leave_generation_run where tenant_id=${b.tenantId}::uuid`;
- const items=await owner.client`select employment_id,leave_type_id,outcome,days::text,carry::text,forfeit::text,below_statutory_floor from leave_generation_run_item where tenant_id=${b.tenantId}::uuid`;
+ const runs=await owner.client`select actor_user_id,leave_year,leave_type_ids,target_mode,criteria,employment_ids,employees_selected,granted,skipped,forfeits,employees_passed,employees_failed,employees_errored,status,failure_reason from leave_generation_run where tenant_id=${b.tenantId}::uuid`;
+ const items=await owner.client`select employment_id,leave_type_id,outcome,days::text,carry::text,forfeit::text,below_statutory_floor,failure_reason from leave_generation_run_item where tenant_id=${b.tenantId}::uuid`;
  const balances=await owner.client`select employment_id,leave_type_id,sum(days)::text as balance from leave_ledger where tenant_id=${b.tenantId}::uuid group by 1,2`;
  // Events keep their order (the engines append in a fixed order); everything else is a set.
  return {state:{ledger:map([...ledger]),events:[...events].map(e=>map({...e})),runs:map([...runs]),items:map([...items]),balances:map([...balances])},map};
@@ -262,7 +262,8 @@ describe('Generate Entitlement stays all-or-nothing on the job (staged batches, 
   expect(after!.state.events.map(e=>(e as {event_type:string}).event_type)).toEqual(['leave.earned-accrual.run','leave-year.opened','leave-generation.run']);
  },300_000);
 
- it('a year-open batch refused part-way leaves nothing at all: no ledger row, no event, no log',async()=>{
+ // a90db304 — UPDATED ON PURPOSE: the failed run itself is in Recent Generation Records, once, with nothing under it.
+ it('a year-open batch refused part-way leaves no leave at all: no ledger row, no event, and one record of the failed run',async()=>{
   await fixture(false);
   const pristine=(await snapshot()).state;
   const job=await createLeaveGenerationJob(adminCtx(b),{year:2026,targetMode:'criteria',criteria:{}});
@@ -275,7 +276,9 @@ describe('Generate Entitlement stays all-or-nothing on the job (staged batches, 
    expect(await runJob(job.id)).toBe('failed');
   }finally{await dropFailure('test_fail_open');}
   expect((await readLeaveCohortJob(adminCtx(b),job.id))!.error).toMatch(/A system rule prevented this change\..*DB-R-[0-9A-F]{6}/);
-  expect((await snapshot()).state).toEqual(pristine);
+  const {runs,...left}=(await snapshot()).state,{runs:noRuns,...before}=pristine;
+  expect(left).toEqual(before);expect(noRuns).toEqual([]);
+  expect(runs).toMatchObject([{status:'failed',failure_reason:'engine_error',granted:0,employees_passed:0,employees_failed:0,employees_errored:0,employees_selected:plan.generation.targets.length}]);
   const [{n}]=await owner.client<{n:number}[]>`select count(*)::int as n from leave_ledger where tenant_id=${b.tenantId}::uuid and stage_id is not null`;
   expect(n).toBe(0);
  },300_000);

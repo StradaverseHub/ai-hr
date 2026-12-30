@@ -93,21 +93,22 @@ const postedBy = async (save: ReturnType<typeof mountCard>['save']) => {
   const [card, ...others] = save.mock.calls[0]![0].cards;
   expect(others).toEqual([]);
   const sent = Object.fromEntries((card as { entries: [string, string][] }).entries);
-  return { marker: sent.applicationFields, setting: sent.leaveReasonSetting, ids: sent.leaveTypeReasonIds };
+  // acf8325b — the reason is a card of its own, saved without the attachment.
+  return { attachment: sent.requiresDocumentValue, setting: sent.leaveReasonSetting, ids: sent.leaveTypeReasonIds };
 };
 
 describe('§A the setting', () => {
   it('offers Required, Optional and Not shown, says what employees will see, and posts the choice', async () => {
     const { save } = mountCard('optional');
     expect(setting().getAllByRole('radio').map((input) => [input.closest('label')!.textContent, (input as HTMLInputElement).checked])).toEqual([['Required', false], ['Optional', true], ['Not shown', false]]);
-    expect(setting().getByRole('group', { name: 'Reason' })).toBeTruthy();
+    expect(setting().getByRole('radiogroup', { name: 'Reason' })).toBeTruthy();
     expect(screen.getByTestId('leave-reason-hint').textContent).toBe('Employees see all active reasons and may leave it empty.');
     expect(screen.queryByTestId('leave-reason-picker')).toBeNull();
     await userEvent.click(radio('Not shown'));
     expect(screen.getByTestId('leave-reason-hint').textContent).toBe('Employees do not see the Reason field for this leave type.');
     expect(document.activeElement, 'the focus stays on the choice').toBe(radio('Not shown'));
     await pressSave();
-    expect(await postedBy(save)).toEqual({ marker: '1', setting: 'hidden', ids: undefined });
+    expect(await postedBy(save)).toEqual({ attachment: undefined, setting: 'hidden', ids: undefined });
   });
 
   it('Required draws the list of active reasons with the ticked ones as tags, counts them and links to Leave Reasons', async () => {
@@ -126,7 +127,7 @@ describe('§A the setting', () => {
     expect(statusText()).toEqual(['2 of 6 chosen. Manage the list in Leave Reasons.']);
     expect(listed().filter(([, selected]) => selected === 'true').map(([name]) => name)).toEqual(['Funeral', 'Wedding']);
     await pressSave();
-    expect(await postedBy(save)).toEqual({ marker: '1', setting: 'required', ids: `${idOf('Funeral')},${idOf('Wedding')}` });
+    expect(await postedBy(save)).toEqual({ attachment: undefined, setting: 'required', ids: `${idOf('Funeral')},${idOf('Wedding')}` });
   });
 
   it('D1: Required with none ticked is not saved; the message takes the place of the count and goes with the first tick', async () => {
@@ -166,12 +167,12 @@ describe('§A the setting', () => {
     expect(saveBar().getByRole<HTMLButtonElement>('button', { name: en.admin.leave.save }).disabled).toBe(true);
   });
 
-  it('D3: a leave type that was Required before any could be ticked says what its applicants see, and saves its other field', async () => {
-    const { save } = mountCard('required', reasons());
+  it('D3: a leave type that was Required before any could be ticked says what its applicants see, and saves its other fields', async () => {
+    const { save, container } = mountCard('required', reasons());
     expect(statusText()).toEqual(['0 of 6 chosen. Manage the list in Leave Reasons. Until you choose, employees see all active reasons.']);
-    await userEvent.click(within(screen.getByTestId('leave-reason-setting').closest('form')!).getAllByRole('radio', { name: 'Required' })[0]!);
+    await userEvent.click(container.querySelector('input[name="requiresDocumentValue"][value="required"]')!);
     await pressSave();
-    expect(await postedBy(save)).toEqual({ marker: '1', setting: 'required', ids: '' });
+    expect(await postedBy(save), 'the attachment alone').toEqual({ attachment: 'required', setting: undefined, ids: undefined });
   });
 
   it('a ticked reason that was switched off is marked, can be taken away, and is not among the choices', async () => {

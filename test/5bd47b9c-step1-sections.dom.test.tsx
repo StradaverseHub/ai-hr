@@ -154,9 +154,9 @@ const L = en.admin.leaveConfigTypes.step1Layout;
 // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
 // 565e61c4 — the cycle is on Leave Policy; the application rules are on Application Rules. 54667f1a — three open cards, then
-// the folds.
+// the folds. acf8325b — Supporting Document is no longer a section: it stands under the attachment in Application Fields.
 const OPEN = ['step1-application-limits', 'step1-minimum-notice', 'step1-duration-calculation'] as const;
-const FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-supporting-document', 'step1-cancellation'] as const;
+const FOLDS = ['step1-backdated-leave', 'step1-application-fields', 'step1-cancellation'] as const;
 const RULES = [...OPEN, ...FOLDS] as const;
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 

@@ -2,7 +2,7 @@
 -- (onehr_admin_role_scope, read by app.onehr_my_scope). These three functions now read it; the core role list is not used for
 -- group and unit admins and stays as it is. Same signatures, owners and grants. Additive.
 
--- 1. My access: the role held on the Admins page decides. Otherwise as 13600.
+-- 1. My access: the role held on the Admins page decides. Otherwise as 17505.
 CREATE OR REPLACE FUNCTION app.onehr_my_access() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   WITH me AS MATERIALIZED (

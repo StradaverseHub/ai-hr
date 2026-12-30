@@ -148,6 +148,8 @@ describe('0280 — job_run recorder', () => {
         'entitlement.alarm',
         'leave.accrue',
         'leave.expire-carry',
+        // dea9ee30 — the Automatic Entitlement Scheduler, with its pass, its i18n and the resident process's note.
+        'leave.schedule',
         // Both have real run-log writers and translated operator cards. Keeping Reports registered
         // preserves its past run history while its separate release capability is held off.
         'replacement-holidays.reconcile',

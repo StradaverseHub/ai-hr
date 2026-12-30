@@ -13,12 +13,13 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import * as s from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
-import {createMovementEvent,editMovementEvent,movementCurrentState,movementDetail,movementHistory,reverseMovementEvent} from '../core/movement';
+import {createMovementEvent,editMovementEvent,movementCurrentState,movementDetail,movementHistory,movementPayrollEffect,reverseMovementEvent} from '../core/movement';
 import {sweepDueMovements} from '../core/movement-apply';
 import {commitMovementImport,previewMovementImport,MOVEMENT_RECORD_ONLY_WARNING} from '../core/movement-import';
 import {rehireEmployment} from '../core/rehire';
 import {toCsv} from '../lib/csv';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {movementFormChangesNothing,type MovementRecordOnlyCurrent} from '../lib/movement-record-only';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
 let b:Base;
@@ -77,6 +78,26 @@ describe('ba3d0460 — saving a no-change movement event as a record only',()=>{
   const id=await hire();
   await createMovementEvent(ctx(),{employmentId:id,kind:'transfer',effectiveDate:day(-5),departmentId:b.deptB,recordOnly:true});
   expect((await movementCurrentState(ctx(),id)).departmentId).toBe(b.deptB);
+  expect((await movementHistory(ctx(),id)).find(r=>r.kind==='transfer')?.recordOnly).toBeUndefined();
+ });
+
+ it('takes a changed Rate for a change, to the cent, exactly where the form does',async()=>{
+  const id=await hire();
+  await setCompensation(ctx(),{employmentId:id,basicSalary:3000,rateAmount:1500,effectiveFrom:day(-60)});
+  const cur=await movementCurrentState(ctx(),id);
+  expect(cur).toMatchObject({basicSalary:'3000.00',rateAmount:'1500.00'});
+  const input={employmentId:id,kind:'transfer' as const,departmentId:b.deptA,effectiveDate:day(-5)};
+  for(const [typed,nothing] of [['1500',true],['1,500.00',true],['1500.004',true],['',true],['1500.01',false],['160',false],['abc',false],['0',false]] as const){
+   // As the save action reads the box: a blank one keeps the current rate. null = refused, which is no "nothing differs".
+   const effect=movementPayrollEffect({...input,rateAmount:typed===''?undefined:Number(typed.replace(/,/g,''))},cur);
+   expect(effect!==null&&effect.basicSalary===undefined,`the service, Rate "${typed}"`).toBe(nothing);
+   const posted:Record<string,string>={departmentId:b.deptA,rateAmount:typed};
+   expect(movementFormChangesNothing(name=>posted[name]??null,cur as MovementRecordOnlyCurrent,'transfer',input.effectiveDate),`the form, Rate "${typed}"`).toBe(nothing);
+  }
+  await expect(createMovementEvent(ctx(),{...input,rateAmount:1500})).rejects.toThrow(/would not change anything/);
+  // Changing only the Rate is an ordinary movement: a new salary record with the same salary, and no record only.
+  await createMovementEvent(ctx(),{...input,rateAmount:1600});
+  expect(await movementCurrentState(ctx(),id)).toMatchObject({basicSalary:'3000.00',rateAmount:'1600.00',departmentId:b.deptA});
   expect((await movementHistory(ctx(),id)).find(r=>r.kind==='transfer')?.recordOnly).toBeUndefined();
  });
 

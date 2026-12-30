@@ -2686,9 +2686,15 @@ export const leaveLedger = pgTable(
     // whose rows are not yet released. NULL for every ordinary row; stamped by trigger from app.leave_stage,
     // never written by a writer directly.
     stageId: uuid('stage_id'),
+    /** a90db304 (11070): the Generate Entitlement run, manual or automatic, that wrote this row. NULL for every other writer and
+     *  for every row before it. No foreign key: a manual run's record is written after its leave. */
+    generationRunId: uuid('generation_run_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_ledger_employment_idx').on(t.employmentId, t.leaveTypeId)],
+  (t) => [
+    index('leave_ledger_employment_idx').on(t.employmentId, t.leaveTypeId),
+    index('leave_ledger_generation_run_idx').on(t.tenantId, t.generationRunId, t.employmentId).where(sql`generation_run_id is not null`),
+  ],
 );
 
 /**
@@ -2773,6 +2779,44 @@ export const leaveTypeReason = pgTable(
     foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
     foreignKey({ name: 'leave_type_reason_leave_reason_fk', columns: [t.leaveReasonId, t.tenantId], foreignColumns: [leaveReason.id, leaveReason.tenantId] }),
     index('leave_type_reason_reason_idx').on(t.leaveReasonId),
+  ],
+);
+
+/**
+ * dea9ee30 (migration 11080) — the Automatic Entitlement Scheduler of a leave type. No row: HR never saved one, and the monthly
+ * run (scripts/accrue-earned.ts) goes on for the type. With a row, enabled or not, only this decides. Written by
+ * core/leave-type-schedule.ts; `checked_at` by the scheduler itself (core/leave-entitlement-scheduler.ts).
+ */
+export const leaveTypeSchedule = pgTable(
+  'leave_type_schedule',
+  {
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    tenantId: tenantId(),
+    enabled: boolean('enabled').notNull(),
+    /** The hour of the day in Malaysia, 0 to 23. */
+    runHour: smallint('run_hour').notNull(),
+    includeExisting: boolean('include_existing').notNull(),
+    includeNewJoiners: boolean('include_new_joiners').notNull(),
+    /** Since when the group is on without a break; null while it is off. */
+    existingSince: timestamp('existing_since', { withTimezone: true }),
+    newJoinersSince: timestamp('new_joiners_since', { withTimezone: true }),
+    /** Why the system turned it off (lib/leave-schedule.ts); null when HR did. */
+    stoppedReason: text('stopped_reason'),
+    savedBy: uuid('saved_by'),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the scheduler last looked at this row. */
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'leave_type_schedule_pk', columns: [t.leaveTypeId] }),
+    foreignKey({ name: 'leave_type_schedule_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_schedule_saved_by_fk', columns: [t.savedBy, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    index('leave_type_schedule_enabled_idx').on(t.tenantId).where(sql`enabled`),
+    check('leave_type_schedule_hour_ck', sql`run_hour BETWEEN 0 AND 23`),
+    check('leave_type_schedule_groups_ck', sql`NOT enabled OR include_existing OR include_new_joiners`),
+    check('leave_type_schedule_since_ck', sql`(existing_since IS NOT NULL) = (enabled AND include_existing) AND (new_joiners_since IS NOT NULL) = (enabled AND include_new_joiners)`),
+    check('leave_type_schedule_stopped_ck', sql`stopped_reason IS NULL OR (NOT enabled AND stopped_reason IN ('inactive', 'no_method', 'event', 'no_balance', 'replacement_credit'))`),
   ],
 );
 
@@ -10144,12 +10188,35 @@ export const leaveGenerationRun = pgTable(
     /** The reporter's "235 Successful / 3 Failed", counted in EMPLOYMENTS. PASSED = the employee ended
      *  the run holding entitlement for at least one selected type — `granted` OR `already_open`, because
      *  the sweep is idempotent and a re-run that reported the whole company as "failed" would be worse
-     *  than useless. FAILED = reached by the run and holding nothing for any of them. */
+     *  than useless. */
     employeesPassed: integer('employees_passed').notNull().default(0),
+    /** NOT GRANTED on the screen (a90db304): reached, holds no entitlement, and nothing went wrong. */
     employeesFailed: integer('employees_failed').notNull().default(0),
+    /** a90db304 (11070): 'manual' | 'scheduler'. The row of an automatic run is its claim: one for each `slot_at` and group. */
+    executionType: text('execution_type').notNull().default('manual'),
+    /** 'existing' | 'new_joiner', on an automatic run only. */
+    employeeGroup: text('employee_group'),
+    /** 'running' (an automatic run only) | 'completed' | 'partial' | 'failed': lib/leave-generation-status.ts decides it. */
+    status: text('status').notNull().default('completed'),
+    /** The hour an automatic run stands for, whenever it really ran. */
+    slotAt: timestamp('slot_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** FAILED on the screen: something went wrong for the employee. Never counted in the two columns above as well. */
+    employeesErrored: integer('employees_errored').notNull().default(0),
+    /** Why the run stopped, as a code (`GenerationFailureReason`), never the error's own text. */
+    failureReason: text('failure_reason'),
+    /** `LeaveGenerationRunTotals`: what each leave type came to. NULL on a run before 11070. */
+    summary: jsonb('summary'),
+    /** What holds a running automatic run: the last sign of life, and the worker's own token. */
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+    claimToken: uuid('claim_token'),
     createdAt: createdAt(),
   },
-  (t) => [index('leave_generation_run_tenant_idx').on(t.tenantId, t.createdAt)],
+  (t) => [
+    index('leave_generation_run_tenant_idx').on(t.tenantId, t.createdAt),
+    uniqueIndex('leave_generation_run_slot_uq').on(t.tenantId, t.slotAt, t.employeeGroup).where(sql`execution_type = 'scheduler'`),
+  ],
 );
 export type LeaveGenerationRunRow = typeof leaveGenerationRun.$inferSelect;
 
@@ -10186,6 +10253,9 @@ export const leaveGenerationRunItem = pgTable(
     /** 790f6fbc (10860): the earned days this run added, 0 when the accrual reached the line and had nothing to add. NULL = the
      *  accrual did not reach it, or a run before 10860. `days` stays what the year opening granted. */
     earnedDays: numeric('earned_days', { precision: 6, scale: 2 }),
+    /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
+     *  line for a failure only, with the outcome 'failed'. */
+    failureReason: text('failure_reason'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -12435,7 +12505,7 @@ export const onehrCalibrationEntryRetired = pgTable('performance_onehr_calibrati
   performanceLockedAt:timestamp('performance_locked_at',{withTimezone:true}),potentialLockedAt:timestamp('potential_locked_at',{withTimezone:true}),lockedAt:timestamp('locked_at',{withTimezone:true}),
   retiredAt:timestamp('retired_at',{withTimezone:true}).notNull(),retiredBy:uuid('retired_by').notNull().references(()=>appUser.id),retiredReason:text('retired_reason').notNull(),
 });
-/** Units calibrated together for one cycle (14101). */
+/** Units calibrated together for one cycle (17902). */
 export const onehrUnitJoin = pgTable('performance_onehr_unit_join', {
   id:id(),tenantId:tenantId(),cycleId:uuid('cycle_id').notNull().references(()=>reviewCycle.id),
   businessGroupCompanyId:uuid('business_group_company_id').notNull().references(()=>company.id),
@@ -12444,14 +12514,14 @@ export const onehrUnitJoin = pgTable('performance_onehr_unit_join', {
   curveCompanyId:uuid('curve_company_id').notNull().references(()=>company.id),
   createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
 });
-/** 14103: people of one unit calibrated by a named calibrator in place of its BU CEO. Retired, never deleted. */
+/** 17904: people of one unit calibrated by a named calibrator in place of its BU CEO. Retired, never deleted. */
 export const onehrBuGroup = pgTable('performance_onehr_bu_group', {
   id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),name:text('name').notNull(),
   calibratorEmploymentId:uuid('calibrator_employment_id').notNull().references(()=>employment.id),
   createdBy:uuid('created_by').notNull().references(()=>appUser.id),createdAt:createdAt(),
   retiredBy:uuid('retired_by').references(()=>appUser.id),retiredAt:timestamp('retired_at',{withTimezone:true}),
 });
-/** 14103: who a unit's group holds; one live row a person, ended and never deleted. */
+/** 17904: who a unit's group holds; one live row a person, ended and never deleted. */
 export const onehrBuGroupMember = pgTable('performance_onehr_bu_group_member', {
   id:id(),tenantId:tenantId(),groupId:uuid('group_id').notNull().references(()=>onehrBuGroup.id),
   employmentId:uuid('employment_id').notNull().references(()=>employment.id),

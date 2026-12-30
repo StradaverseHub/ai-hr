@@ -179,10 +179,11 @@ import {
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeReasonError, type LeaveTypeReasonChoice } from '@/core/leave-type-reasons';
+import { LeaveTypeScheduleError } from '@/core/leave-type-schedule';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { isLeaveReasonSetting } from '@/lib/leave-reason-choice';
 import { LeaveEmergencyOfferError } from '@/core/leave-override';
-import { earningRefusalText, emergencyOfferRefusalText, followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
+import { earningRefusalText, emergencyOfferRefusalText, followRefusalText, leaveReasonRefusalText, leaveTypeRefusalText, noBalanceRefusalText, scheduleRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -2386,7 +2387,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
 export type LeaveTypeTabCard = {
-  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems' | 'negativePayItem';
+  kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems' | 'negativePayItem' | 'schedule';
   entries: [string, string][];
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
@@ -2451,6 +2452,15 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     };
   }
   if (card.kind === 'negativePayItem') return { kind: 'negativePayItem', payItemId: payItem('negativePayItemId') };
+  // dea9ee30 — the Automatic Entitlement Scheduler. The service checks the hour, the groups and the leave type.
+  if (card.kind === 'schedule') {
+    const on = (name: string) => form.get(name) === '1';
+    const hour = String(form.get('scheduleHour') ?? '');
+    return {
+      kind: 'schedule',
+      settings: { enabled: on('scheduleEnabled'), hour: /^\d{1,2}$/.test(hour) ? Number(hour) : -1, existing: on('scheduleExisting'), newJoiners: on('scheduleNewJoiners') },
+    };
+  }
   return null;
 }
 
@@ -2508,6 +2518,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
       // df384f3d — Required with no active reason ticked, or a reason that cannot be ticked.
       if (e instanceof LeaveTypeReasonError) return { index, error: await leaveReasonRefusalText(e), code: e.reason };
+      // dea9ee30 — the scheduler of a leave type that cannot be on one, or with no employee group.
+      if (e instanceof LeaveTypeScheduleError) return { index, error: await scheduleRefusalText(e), code: e.reason };
       // 54667f1a — the Emergency Leave box on Emergency Leave itself, or with no active Emergency Leave type.
       if (e instanceof LeaveEmergencyOfferError) return { index, error: await emergencyOfferRefusalText(e), code: e.reason };
       // d5444f97 — each refused pay item in words, named for what it was chosen for.

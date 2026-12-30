@@ -74,7 +74,7 @@ async function cyclePolicy(tx: Tx, cycleId: string): Promise<{ cycleId: string; 
   if (!row) throw Error('Performance review cycle not found.');
   return { cycleId, policy: policySchema.parse(row.policy), status: row.status };
 }
-/** The 360 report is released from a closed result only (12170), and needs the valid minimum: `minimumRaters`, which the database repeats. Below it, only a confirmed "Release anyway" goes through (13151). */
+/** The 360 report is released from a closed result only (12170), and needs the valid minimum: `minimumRaters`, which the database repeats. Below it, only a confirmed "Release anyway" goes through (17408). */
 async function ratersIn(tx: Tx, reviewId: string): Promise<number> {
   const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from app.onehr_panel_members(ARRAY[${reviewId}::uuid]) p where p.archived_at is null and p.submitted_at is not null`);
   return row?.n ?? 0;

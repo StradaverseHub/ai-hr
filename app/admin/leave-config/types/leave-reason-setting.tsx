@@ -22,6 +22,8 @@ import { useFitToView } from '@/components/ui/fit-to-view';
 import type { LeaveTypeReasonOption } from '@/core/leave-type-reasons';
 import { LEAVE_REASON_SETTINGS, leaveReasonChoiceRefusal, type LeaveReasonSetting } from '@/lib/leave-reason-choice';
 import { cn } from '@/lib/utils';
+import { ChoiceRow } from './dependent-settings';
+import { TitleWithNote } from './policy-box';
 
 /** What is stored for the leave type: the setting, and every reason of the account with whether it is ticked. */
 export type LeaveReasonSettingData = { setting: LeaveReasonSetting; options: readonly LeaveTypeReasonOption[] };
@@ -77,28 +79,20 @@ export function useLeaveReasonSetting(stored: LeaveReasonSettingData): LeaveReas
 export function LeaveReasonSettingField({ state, reasonsHref }: { state: LeaveReasonSettingState; reasonsHref: string }) {
   const t = useTranslations('admin.leaveTypeReason');
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
+  const titleId = useId();
   const hintId = useId();
   const labels: Record<LeaveReasonSetting, string> = { required: tRules('required'), optional: tRules('optional'), hidden: t('notShown') };
   return (
     <div data-testid="leave-reason-setting" className="space-y-2">
-      <fieldset className="space-y-1" aria-describedby={state.setting === 'required' ? undefined : hintId}>
-        <legend className="text-xs font-medium text-foreground">{tRules('reasonLabel')}</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {LEAVE_REASON_SETTINGS.map((setting) => (
-            <label key={setting} className="flex items-center gap-1.5 text-xs text-foreground">
-              <input
-                type="radio"
-                name="leaveReasonSetting"
-                value={setting}
-                checked={state.setting === setting}
-                onChange={() => state.choose(setting)}
-                className="size-3.5 border-border"
-              />
-              {labels[setting]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <TitleWithNote id={titleId} title={tRules('reasonLabel')} />
+      <ChoiceRow
+        labelledBy={titleId}
+        describedBy={state.setting === 'required' ? undefined : hintId}
+        name="leaveReasonSetting"
+        value={state.setting}
+        options={LEAVE_REASON_SETTINGS.map((setting) => ({ value: setting, label: labels[setting] }))}
+        onChoose={state.choose}
+      />
       {state.setting === 'required' ? (
         <ReasonPicker state={state} reasonsHref={reasonsHref} />
       ) : (
@@ -196,7 +190,7 @@ function ReasonPicker({ state, reasonsHref }: { state: LeaveReasonSettingState; 
       data-testid="leave-reason-picker"
       className="max-w-xl space-y-1.5"
     >
-      <label htmlFor={searchId} className="block text-xs font-medium text-foreground">
+      <label htmlFor={searchId} className="block text-sm font-medium text-foreground">
         {t('choices')}
       </label>
       <input type="hidden" name="leaveTypeReasonIds" value={ticked.map((option) => option.id).join(',')} />
