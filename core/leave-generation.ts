@@ -161,7 +161,7 @@ import type { GenerationWhy } from '../lib/leave-generation-people';
 import { generationFailureReasonOf, generationRunReference, logGenerationFailure } from './leave-generation-failure';
 import { explainStoredLines, pairsHoldingDays, whyInLog } from './leave-generation-log';
 import { leftOut, peopleColumns, shownCounts, storedPeople, type PeopleRow } from './leave-generation-people';
-import { inOwnCompanies, ownEmploymentsOf } from './leave-generation-scope';
+import { administersCompanyWhere, adminStandingsTx } from './approvals';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 
 /** What the screen posts. `criteria` and `employmentIds` are alternatives, chosen by `targetMode`. */
@@ -446,7 +446,8 @@ async function selectedEmployments(ctx: SessionContext, p: Pick<LeaveGenerationP
     const early = await at(p.asOf);
     const selected = p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])];
     // fed8129b — an administrator of some companies generates for those companies only, whoever else row security shows them.
-    return ownEmploymentsOf(tx, ctx, selected);
+    const standing = await adminStandingsTx(tx, ctx, selected);
+    return selected.filter((id) => standing(id).admin);
   });
 }
 
@@ -680,6 +681,22 @@ export function applyGenerationAccrual(
   return accrued;
 }
 
+/**
+ * ④/⑤ THE ENGINE, ASKED IN ONE PLACE. `dryRun` is the only difference between the preview and the run.
+ * ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so it is never sent one: with nobody left to
+ * ask for, the caller stops before this. fed8129b.
+ */
+async function askEngine(
+  ctx: SessionContext,
+  plan: LeaveGenerationPlan,
+  employmentIds: string[],
+  dryRun: boolean,
+  { generationRunId, prePass }: { generationRunId?: string; prePass?: boolean } = {},
+): Promise<OpenLeaveYearResult> {
+  if (employmentIds.length === 0) throw new Error('Leave generation was asked for nobody.');
+  return openLeaveYear(ctx, { year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds, generationRunId, dryRun, prePass });
+}
+
 /** Times the employees under review are read again when a correction is saved between reading them and asking the engine. */
 const REVIEW_READS = 5;
 
@@ -691,17 +708,15 @@ async function generate(
   const planned = await planLeaveGeneration(ctx, p);
   if (planned.empty) return planned.empty;
   let plan = planned.plan;
-  const { year, leaveTypeIds, targets } = plan;
+  const { targets } = plan;
   // a90db304 — the run's id is known before its first row, so every ledger row can carry it; the record takes it at the end.
   const startedAt = new Date();
   const runId = randomUUID();
   const generationRunId = dryRun ? undefined : runId;
 
-  // ── ④/⑤ THE ENGINE. One call. `dryRun` is the ONLY difference between preview and commit. ───────────
-  // fed8129b — whoever needs a review first is left out of it, in the preview and in the run alike, and named afterwards. The guard
-  // is still the engine's, under its own locks: a correction saved since they were read makes it refuse, and they are read again.
-  // ⚠️ An EMPTY `employmentIds` means EVERYONE to the engine (see `planLeaveGeneration`), so when every selected employee needs
-  // review the engine is not called at all.
+  // fed8129b — whoever needs a review first is left out of the engine's call, in the preview and in the run alike, and named
+  // afterwards. The guard is still the engine's, under its own locks: a correction saved since they were read makes it refuse, and
+  // they are read again. When every selected employee needs review the engine is not called at all.
   let res: Pick<OpenLeaveYearResult, 'rows' | 'granted' | 'skipped' | 'forfeits'> | null = null;
   for (let attempt = 1; res === null; attempt += 1) {
     const needsReview = await withTenant(ctx, (tx) => informationLeaveReviewEmploymentIdsTx(tx, plan.asOf, targets));
@@ -713,7 +728,7 @@ async function generate(
       break;
     }
     try {
-      res = await openLeaveYear(ctx, { year, leaveTypeIds, employmentIds: engineTargets, generationRunId, dryRun });
+      res = await askEngine(ctx, plan, engineTargets, dryRun, { generationRunId });
     } catch (e) {
       if (!(e instanceof LeaveInformationCorrectionReviewError) || attempt >= REVIEW_READS) throw e;
     }
@@ -787,9 +802,8 @@ function failedPairs(
  *  itself would visit, asked with a dry run over a few of them. */
 async function leaveTypesInScope(ctx: SessionContext, plan: LeaveGenerationPlan): Promise<string[]> {
   const some = (plan.needsReview ?? []).slice(0, 25);
-  // Never with an empty list, which is everyone.
   if (some.length === 0) return [];
-  const { rows } = await openLeaveYear(ctx, { year: plan.year, leaveTypeIds: plan.leaveTypeIds, employmentIds: some, dryRun: true, prePass: true });
+  const { rows } = await askEngine(ctx, plan, some, true, { prePass: true });
   return [...new Set(rows.map((r) => r.leaveTypeId))];
 }
 
@@ -1182,7 +1196,7 @@ async function readChosenEmployments(tx: Tx, ctx: SessionContext, ids: readonly 
     .from(employment)
     .innerJoin(person, eq(person.id, employment.personId))
     .leftJoin(held, sql`held.employment_id = ${employment.id}`)
-    .where(and(inArray(employment.id, valid), inOwnCompanies(ctx, employment.companyId)));
+    .where(and(inArray(employment.id, valid), administersCompanyWhere(ctx, sql`${employment.companyId}`)));
 }
 
 function notIncludedEmployee(e: ChosenEmployment, reason: NotIncludedReason): LeaveGenerationEmployee {
@@ -1581,7 +1595,7 @@ export async function leaveGenerationRunResults(
       .where(
         and(
           ofRun,
-          inOwnCompanies(ctx, employment.companyId),
+          administersCompanyWhere(ctx, sql`${employment.companyId}`),
           p.listed && record.people
             ? isNotNull(leaveGenerationRunItem.failureReason)
             : sql`(${leaveGenerationRunItem.failureReason} is not null or ${notInArray(leaveGenerationRunItem.employmentId, passing)})`,
@@ -1689,7 +1703,7 @@ export async function leaveGenerationRunAdded(
         select employment.id, person.full_name as name, employment.employee_code as code
         from employment join person on person.id = employment.person_id
         where employment.id in (select g.employment_id from given g)
-          and ${inOwnCompanies(ctx, sql`employment.company_id`) ?? sql`true`}
+          and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
           ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
       page as (
         select m.* from matching m
@@ -1780,7 +1794,7 @@ async function manualLogLines(
     .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
     .innerJoin(person, eq(person.id, employment.personId))
     .innerJoin(leaveType, eq(leaveType.id, leaveGenerationRunItem.leaveTypeId))
-    .where(and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id), inOwnCompanies(ctx, employment.companyId)))
+    .where(and(eq(leaveGenerationRunItem.tenantId, ctx.tenantId), eq(leaveGenerationRunItem.runId, run.id), administersCompanyWhere(ctx, sql`${employment.companyId}`)))
     .orderBy(person.fullName, leaveType.name);
   const explained = run.people === null ? null : await explainStoredLines(tx, { ...run, tenantId: ctx.tenantId }, stored);
   return stored.map((i, at) => ({
@@ -1811,7 +1825,7 @@ async function automaticLogLines(tx: Tx, ctx: SessionContext, run: { id: string;
       lines.days::numeric(8,2)::text as days, lines.forfeit::numeric(8,2)::text as forfeit, lines.reason
     from lines join employment on employment.id = lines.employment_id join person on person.id = employment.person_id
       join leave_type t on t.id = lines.leave_type_id
-    where (lines.reason is not null or lines.days > 0 or lines.forfeit > 0) and ${inOwnCompanies(ctx, sql`employment.company_id`) ?? sql`true`}
+    where (lines.reason is not null or lines.days > 0 or lines.forfeit > 0) and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
     order by (lines.reason is null), person.full_name, employment.id, t.name`);
   // Every failure and every day given is a line here, so an employee's own lines say their status, by the one rule.
   const verdicts = new Map<string, string[]>();

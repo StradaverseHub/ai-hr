@@ -266,12 +266,13 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // ae9af453 — UPDATED ON PURPOSE: the page reads a page of runs, and a run's results are read by an action when they are
     // opened. Both guard first; the service refuses anybody else itself (test/ae9af453-generate-records.test.ts).
     const page = read('app/admin/leave-config/generate/page.tsx');
-    // 790f6fbc: and whether a leave type uses the month field, from the same service. fed8129b: and the run that has just ended.
-    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, readLeaveGenerationRuns, usesMonthlyAccrual } from '@/packs/leave/service';");
+    // 790f6fbc: and whether a leave type uses the month field, from the same service.
+    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(0);
     expect(page.indexOf('listLeaveGenerationRunsPage(s, at, narrowed)')).toBeGreaterThan(guard);
-    expect(page.indexOf('readLeaveGenerationRuns(s, [endedId])')).toBeGreaterThan(guard);
+    // fed8129b: the run that has just ended is one of those records, and nothing more is read for it.
+    expect(page).toContain('runs.rows.find((run) => run.id === endedId)');
     expect(page).not.toContain("'use client'");
     const actions = read('app/admin/leave/generate/actions.ts');
     for (const [name, call] of [

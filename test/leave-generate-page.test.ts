@@ -317,8 +317,9 @@ describe('4b0e76ae · i18n was edited BY KEY, not by line range', () => {
       for (const key of ['generateTitle', 'generateHelp', 'generateButton', 'generateToast']) {
         expect(typeof leave[key], `${loc} admin.leave.${key}`).toBe('string');
       }
-      // The toast interpolates the counts the reporter asked to see.
-      expect(String(leave.generateToast)).toContain('{granted}');
+      // fed8129b, UPDATED ON PURPOSE: it counted records (one per employee per leave type) as if they were employees.
+      expect(String(leave.generateToast)).toMatch(/\{count[,}]/);
+      expect(String(leave.generateToast)).not.toContain('{granted}');
     }
   });
 });

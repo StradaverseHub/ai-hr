@@ -16,7 +16,7 @@ import {
   type GenerationPersonStatus,
   type GenerationStoredPeople,
 } from '../lib/leave-generation-status';
-import { administersEveryCompany, ownCompanyIds } from './leave-generation-scope';
+import { administersCompanyWhere, administersEveryCompany } from './approvals';
 
 export type RunPerson = {
   employmentId: string;
@@ -52,8 +52,8 @@ export const peopleColumns = (ctx: SessionContext): SQL => sql`,
         ? sql`null::jsonb as own, 0 as others`
         : sql`(select jsonb_agg(s.n order by s.place) from (
         select v.place, sum(v.n::int) as n from jsonb_each(r.summary #> '{people,companies}') c, jsonb_array_elements_text(c.value) with ordinality v(n, place)
-        where c.key::uuid = any(${ownCompanyIds}) group by v.place) s) as own,
-      (select count(*)::int from jsonb_object_keys(r.summary #> '{people,companies}') c(id) where c.id::uuid <> all(${ownCompanyIds})) as others`
+        where ${administersCompanyWhere(ctx, sql`c.key::uuid`)} group by v.place) s) as own,
+      (select count(*)::int from jsonb_object_keys(r.summary #> '{people,companies}') c(id) where not ${administersCompanyWhere(ctx, sql`c.id::uuid`)}) as others`
     },
     case when r.execution_type = 'manual' and r.summary -> 'people' is null then (select count(distinct i.employment_id)::int from leave_generation_run_item i
       where i.tenant_id = r.tenant_id and i.run_id = r.id and ((i.outcome = 'granted' and i.days > 0) or i.earned_days > 0)) end as given`;

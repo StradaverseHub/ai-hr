@@ -35,7 +35,7 @@ import {
   type LeaveGenerationResult,
 } from './leave-generation';
 import { explainStoredLines, runLettersSql, whyFacts } from './leave-generation-log';
-import { inOwnCompanies } from './leave-generation-scope';
+import { administersCompanyWhere } from './approvals';
 
 export type LeaveGenerationPeoplePage = {
   rows: GenerationPersonRow[];
@@ -60,7 +60,7 @@ async function pageOfNames(tx: Tx, ctx: SessionContext, among: SQL, at: Place): 
     with matching as materialized (
       select employment.id, person.full_name as name, employment.employee_code as code, employment.hired_on
       from employment join person on person.id = employment.person_id
-      where ${among} and ${inOwnCompanies(ctx, sql`employment.company_id`) ?? sql`true`}
+      where ${among} and ${administersCompanyWhere(ctx, sql`employment.company_id`) ?? sql`true`}
         ${typed ? sql`and (person.full_name ilike ${like} or employment.employee_code ilike ${like})` : sql``}),
     page as (
       select m.* from matching m
