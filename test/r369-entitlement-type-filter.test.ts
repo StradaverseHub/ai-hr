@@ -451,9 +451,11 @@ describe('§4 · the filter’s own strings', () => {
 
   it('the top-right button is a jump to the ONE create form, not a second form', () => {
     // The approved sketch shows "+ New entitlement table" opposite the filter. The form itself stays at the
-    // foot of the list where eight guards read it; a second form here would be the fork this item removes.
+    // foot of the list; a second form here would be the fork this item removes.
     const standaloneCode = stripComments(read(STANDALONE));
     expect(standaloneCode).toContain('href="#new-entitlement-table"');
-    expect(standaloneCode).not.toContain('createEntitlementTemplateAction');
+    // 1472380d — the one form is the page that creates a table with its employees.
+    expect(standaloneCode).not.toContain('<CreateTable');
+    expect(blockCode.match(/<CreateTable\b/g)).toHaveLength(1);
   });
 });

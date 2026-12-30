@@ -1589,7 +1589,8 @@ export async function EntitlementTablesBlock({
           {/* 3a4efe9f — the anchor the "+ New table" link on every read-only mount scrolls to. On the id, not
               on the h3's text, so the fragment survives the heading being reworded or translated. */}
           <h3 id="new-entitlement-table" className={`${BELOW_LEAVE_TYPE_HEADER} text-base font-semibold`}>
-            {editingTemplate ? `${t('editTemplateTitle')}: ${editingTemplate.name}` : tSelection('create.title')}
+            {editingTemplate ? t('editTemplateTitle') : tSelection('create.title')}
+            {editingTemplate ? `: ${editingTemplate.name}` : null}
           </h3>
           {formType ? <p className="text-sm text-muted-foreground">{formType.name}</p> : null}
           {/* 1472380d — A NEW TABLE IS CREATED WITH ITS EMPLOYEES, on one page and in one save
