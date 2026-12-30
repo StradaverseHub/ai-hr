@@ -120,7 +120,8 @@ describe('33bf1a2d — the leave-request cells are SHARED, not copied', () => {
     // The reporter has said they will redesign Employee Leave Record separately — that is exactly the
     // surface most likely to grow a table, and it must consume these.
     expect(approvals, `${APPROVALS} draws the shared tables`).toMatch(/<LeaveRequestsTable\b[\s\S]*<LeaveCancellationsTable\b/);
-    expect(approvals, `${APPROVALS} must not hand-write a leave cell of its own`).not.toMatch(/<Leave(Employee|Type|Days|Attachment)Cell/);
+    // Its other queues (replacement leave, attendance corrections) draw the shared cells directly.
+    for (const section of [pageLeaveSection(), pageCancellationSection()]) expect(section, `${APPROVALS} leaves the cells to the shared tables`).not.toMatch(/<Leave(Employee|Type|Days|Attachment)Cell/);
     expect(tables, `${TABLES} must import the shared cells`).toMatch(
       /from '@\/components\/leave\/leave-request-cells'/,
     );
@@ -510,10 +511,12 @@ describe('d6429eb4 r80 — the confirm button inside the Review dates pop-out re
     expect(sourceFiles().filter((f) => read(f).includes('labels.submitDecisions'))).toEqual([
       'app/approvals/leave-date-breakdown.tsx',
     ]);
-    expect(sourceFiles().filter((f) => read(f).includes("t('submitDecisions')"))).toEqual([APPROVALS]);
+    expect(sourceFiles().filter((f) => read(f).includes("t('submitDecisions')"))).toEqual([TABLES]);
     // Wording only: the one batch submit, the same action, the same missing-reason guard.
     const modal = read('app/approvals/leave-date-breakdown.tsx');
-    expect(modal).toContain('<ActionNavigateForm action={decideLeaveDatesAction}');
+    expect(modal).toContain('action = decideLeaveDatesAction,');
+    expect(modal).toContain('<DecisionForm action={action}');
+    expect(read('app/approvals/decision-gate.tsx')).toContain('<ActionNavigateForm');
     expect(modal).toContain('disabled={missingReason}');
   });
 });

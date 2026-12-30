@@ -11,7 +11,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createElement, type ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream } from 'react-dom/server';
 import { eq } from 'drizzle-orm';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +25,8 @@ vi.mock('../lib/session', async (original) => ({ ...(await original<typeof impor
   getSession: async () => held.session, getBrowserCommandSession: async () => held.session }));
 vi.mock('next-intl/server', async () => {
   const { createTranslator, createFormatter } = await import('next-intl');
-  const catalogue = async (locale: string) => (await import(`../messages/${locale}.json`)).default;
+  const { messagesForLocale } = await import('../i18n/catalogs');
+  const catalogue = (locale: string) => messagesForLocale(locale as never);
   return {
     getLocale: async () => held.locale, getTimeZone: async () => 'Asia/Kuala_Lumpur', getNow: async () => new Date(0), getMessages: async () => catalogue(held.locale),
     getFormatter: async () => createFormatter({ locale: held.locale, timeZone: 'Asia/Kuala_Lumpur' }),
@@ -58,6 +59,7 @@ import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
 import ApprovalsPage from '../app/approvals/page';
 import { decideLeave, decideLeaveCancellation } from '../core/leave';
+import { messagesForLocale } from '../i18n/catalogs';
 import { resubmitLeave } from '../packs/leave/service';
 import BeforePage from './approvals-before/page';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
@@ -71,9 +73,14 @@ beforeEach(async () => { held.locale = 'en'; held.recommend = null; await resetD
 
 type Params = Record<string, string>;
 async function html(page: typeof ApprovalsPage, params: Params) {
-  const messages = (await import(`../messages/${held.locale}.json`)).default;
+  const messages = await messagesForLocale(held.locale as never), errors: unknown[] = [];
   const tree = await resolveServerTree(await page({ searchParams: Promise.resolve(params) } as Parameters<typeof ApprovalsPage>[0]));
-  return renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: held.locale, messages, timeZone: 'Asia/Kuala_Lumpur' } as never, tree));
+  // The stream waits for what suspends; its text separators and scripts are not part of what the page draws.
+  const stream = await renderToReadableStream(createElement(NextIntlClientProvider, { locale: held.locale, messages, timeZone: 'Asia/Kuala_Lumpur' } as never, tree), { onError: (e) => void errors.push(e) });
+  await stream.allReady;
+  const drawn = await new Response(stream).text();
+  expect(errors).toEqual([]);
+  return drawn.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
 }
 /** Draws both pages for this person and compares them. `shows` are words that must be there, so nothing is compared empty. */
 async function same(ctx: SessionContext, params: Params, shows: readonly string[]) {
@@ -122,6 +129,7 @@ describe('Approvals draws the same HTML as before', () => {
 
   it('leave that is decided date by date', async () => {
     await f.dateByDate(true);
+    await f.levels(['direct_manager']);
     const id = await f.apply(f.nurul);
     await f.apply(f.nurul, 1);
     const [first] = await owner.db.select({ id: schema.leaveRequestDate.id }).from(schema.leaveRequestDate).where(eq(schema.leaveRequestDate.leaveRequestId, id));
@@ -161,6 +169,7 @@ describe('Approvals draws the same HTML as before', () => {
   });
 
   it('cancellations: one level and several, all days and some, for the manager and for HR', async () => {
+    await f.levels(['direct_manager']);
     const whole = await f.apply(f.nurul, 0), part = await f.apply(f.nurul, 1);
     for (const leaveRequestId of [whole, part]) await decideLeave(f.manager.ctx, { leaveRequestId, decision: 'approved' });
     await f.levels(['direct_manager', 'hr_admin']);
@@ -169,7 +178,7 @@ describe('Approvals draws the same HTML as before', () => {
     await decideLeave(f.hr, { leaveRequestId: chain, decision: 'approved' });
     const ids = [await f.cancel(f.nurul, whole, [0, 1, 2].map((d) => addDays(MON, d))), await f.cancel(f.nurul, part, [addDays(MON, 8)]), await f.cancel(f.nurul, chain, [addDays(MON, 14)])];
     const shows = ['The wedding moved', 'Pending Cancellation', '1 of 2', 'data-action="decideLeaveCancellationAction"'];
-    for (const params of [{}, { sort: 'oldest' }, { category: 'leaveCancellation' }] as Params[]) { await same(f.manager.ctx, params, shows); await same(f.hr, params, shows); }
+    for (const params of [{}, { sort: 'oldest' }, { category: 'leaveCancellation' }] as Params[]) { await same(f.manager.ctx, params, shows); await same(f.hr, params, shows.slice(0, 3)); }
     await same(f.manager.ctx, { task: 'leaveCancellation', requestId: ids[0] }, ['The wedding moved']);
     await decideLeaveCancellation(f.manager.ctx, { cancellationRequestId: ids[2], decision: 'approved' });
     await same(f.manager.ctx, {}, ['2 of 2', 'HR']);

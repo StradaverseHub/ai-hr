@@ -60,6 +60,7 @@ import {
   decideResignationAction,
   submitManagerEvaluationAction,
 } from './actions';
+import { LeaveAttachmentCell, LeaveEmployeeCell } from '@/components/leave/leave-request-cells';
 import { ReviewDecideForm } from './review-decide-form';
 import { DecideButtons, NavFields, type NavParams } from './decide-buttons';
 import { LeaveCancellationsTable, LeaveRequestDecision, LeaveRequestsTable, leaveTableTexts } from './leave-tables';
