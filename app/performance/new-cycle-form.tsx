@@ -12,6 +12,8 @@
  * <select multiple> they replaced (1a6ed9e6 contest: selections clearly displayed and removable).
  */
 import { useRef, useState, useTransition } from 'react';
+import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { cycleModuleKeys, moduleUnused, parseHalf, startModules } from '@/packs/performance/onehr/cycle-start-model';
 import { useTranslations } from 'next-intl';
 import { Button, Field, inputCls } from '@/components/ui';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
@@ -27,9 +29,11 @@ const EMP_TYPE_OPTS = ['full_time', 'part_time', 'contract', 'intern'] as const;
 export function NewCycleForm({
   companies,
   today,
+  superAdmin,
 }: {
   companies: { id: string; name: string }[];
   today: string;
+  superAdmin: boolean;
 }) {
   const t = useTranslations('performance.list');
   const ta = useTranslations('onehr');
@@ -38,6 +42,42 @@ export function NewCycleForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const [preview, setPreview] = useState<{ count?: number; error?: string } | null>(null);
+
+  const [workflow, setWorkflow] = useState(superAdmin ? 'assessment' : 'standard');
+  const [name, setName] = useState('');
+  const [half, setHalf] = useState('');
+  const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(`${today.slice(0, 4)}-12-31`);
+  const [modules, setModules] = useState(() => startModules(null, Number(today.slice(0, 4))));
+  const [kpiSetting, setKpiSetting] = useState(false);
+  const [confirmPeople, setConfirmPeople] = useState<number | null>(null);
+  const peopleRef = useRef<HTMLInputElement>(null);
+  const native = workflow === 'assessment';
+  const kind = parseHalf(half);
+  const year = Number(from.slice(0, 4));
+
+  function reset(nextHalf: string, nextFrom: string) {
+    const h = parseHalf(nextHalf);
+    setModules(startModules(h, Number(nextFrom.slice(0, 4))));
+    setKpiSetting(h === 0);
+  }
+
+  function onStart() {
+    const form = formRef.current;
+    if (!form || !form.reportValidity()) return;
+    const fd = new FormData(form);
+    startTransition(async () => {
+      const res = await previewEligibilityAction(fd);
+      if (res.error != null) setPreview(res);
+      else setConfirmPeople(res.count ?? 0);
+    });
+  }
+
+  function onConfirm() {
+    if (peopleRef.current) peopleRef.current.value = String(confirmPeople);
+    setConfirmPeople(null);
+    formRef.current?.requestSubmit();
+  }
 
   function onPreview() {
     const form = formRef.current;
@@ -52,9 +92,9 @@ export function NewCycleForm({
 
   return (
     <form ref={formRef} action={createCycleAction} className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2">
-      <Field label={ta('workflowKind')}><select name="workflow" defaultValue="assessment" className={inputCls}><option value="assessment">{ta('workflowNative')}</option><option value="standard">{ta('workflowStandard')}</option></select></Field>
+      <Field label={ta('workflowKind')}><select name="workflow" value={workflow} onChange={(e) => setWorkflow(e.target.value)} className={inputCls}>{superAdmin && <option value="assessment">{ta('workflowNative')}</option>}<option value="standard">{ta('workflowStandard')}</option></select></Field>
       <Field label={t('fieldName')}>
-        <input name="name" required className={inputCls} placeholder={t('namePlaceholder')} />
+        <input name="name" required value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder={t('namePlaceholder')} />
       </Field>
       <Field label={t('fieldScope')}>
         <select name="companyId" className={inputCls} defaultValue="">
@@ -67,10 +107,10 @@ export function NewCycleForm({
         </select>
       </Field>
       <Field label={t('fieldPeriodStart')}>
-        <input name="periodStart" type="date" required defaultValue={`${today.slice(0, 4)}-01-01`} className={inputCls} />
+        <input name="periodStart" type="date" required value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value.slice(0, 4) !== from.slice(0, 4)) reset(half, e.target.value); }} className={inputCls} />
       </Field>
       <Field label={t('fieldPeriodEnd')}>
-        <input name="periodEnd" type="date" required defaultValue={`${today.slice(0, 4)}-12-31`} className={inputCls} />
+        <input name="periodEnd" type="date" required value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
       </Field>
       <Field label={t('fieldMeritPool')}>
         <div className="flex gap-2">
@@ -99,6 +139,38 @@ export function NewCycleForm({
           </div>
         </Field>
       </div>
+
+      {native && (
+        <div className="space-y-4 sm:col-span-2">
+          <input ref={peopleRef} type="hidden" name="expectedPeople" defaultValue="" />
+          <Field label={ta('cycleStart.kind')}>
+            <select name="half" value={half} onChange={(e) => { setHalf(e.target.value); reset(e.target.value, from); }} className={inputCls}>
+              <option value="">{ta('cycleStart.kindNone')}</option>
+              <option value="0">{ta('cycleStart.kind0')}</option>
+              <option value="1">{ta('cycleStart.kind1')}</option>
+              <option value="2">{ta('cycleStart.kind2')}</option>
+            </select>
+          </Field>
+          <fieldset className="flex flex-wrap gap-5">
+            <legend className="mb-2 text-sm font-semibold">{ta('modules')}</legend>
+            {cycleModuleKeys.map((k) => {
+              const why = moduleUnused(k, kind, year);
+              return (
+                <label key={k} title={why ?? undefined} className={`flex items-center gap-2 text-sm ${why ? 'text-muted-foreground' : ''}`}>
+                  <input type="checkbox" name={`module.${k}`} className="size-4" disabled={!!why} checked={!why && modules[k]} onChange={(e) => setModules({ ...modules, [k]: e.target.checked })} />
+                  {ta(`modulesNames.${k}`)}
+                </label>
+              );
+            })}
+            {kind === 0 && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="kpiSetting" className="size-4" checked={kpiSetting} onChange={(e) => setKpiSetting(e.target.checked)} />
+                {ta('cycleStart.kpiSetting')}
+              </label>
+            )}
+          </fieldset>
+        </div>
+      )}
 
       {/* Eligibility rules — who the cycle snapshots at open. All AND-combined; leave a field empty to skip it. */}
       <div className="sm:col-span-2 rounded-lg border border-border bg-muted/20 p-4">
@@ -157,18 +229,38 @@ export function NewCycleForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button type="submit">{t('createCycle')}</Button>
-        <Button aria-busy={pending} type="button" variant="secondary" onClick={onPreview} disabled={pending}>
-          {te('previewButtonLabel')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-end gap-3 sm:col-span-2">
         {preview?.error && <span className="text-sm text-destructive">{preview.error}</span>}
         {preview && preview.error == null && (
           <span className="text-sm text-muted-foreground">
             {te('eligibleCountLabel', { count: preview.count ?? 0 })}
           </span>
         )}
+        <Button aria-busy={pending} type="button" variant="secondary" onClick={onPreview} disabled={pending}>
+          {te('previewButtonLabel')}
+        </Button>
+        {native ? (
+          <Button type="button" onClick={onStart} disabled={pending}>{ta('cycleStart.start')}</Button>
+        ) : (
+          <Button type="submit">{t('createCycle')}</Button>
+        )}
       </div>
+      {confirmPeople != null && (
+        <ConfirmDialog
+          title={ta('cycleStart.title', { name: name.trim() })}
+          description={ta('cycleStart.body', { name: name.trim() })}
+          confirmLabel={ta('cycleStart.start')}
+          onConfirm={onConfirm}
+          onCancel={() => setConfirmPeople(null)}
+        >
+          <ul className="mt-3 space-y-1 text-sm">
+            <li>{ta('cycleStart.people', { count: confirmPeople })}</li>
+            <li>{ta('cycleStart.dates', { from, to })}</li>
+            <li>{ta('cycleStart.moduleList', { list: cycleModuleKeys.filter((k) => modules[k] && !moduleUnused(k, kind, year)).map((k) => ta(`modulesNames.${k}`)).join(', ') || ta('cycleStart.none') })}</li>
+            {kind === 0 && kpiSetting && <li>{ta('cycleStart.kpiSetting')}</li>}
+          </ul>
+        </ConfirmDialog>
+      )}
     </form>
   );
 }

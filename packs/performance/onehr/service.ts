@@ -4,6 +4,9 @@ import { ONE_WAY_REFUSAL, settingDone } from './setting27-model';
 import { assertRaterRemark, assertRemarkStorable } from './rater-remark';
 import { moderationAbility } from './access-leader';
 import { requireLeaderSwitchTx, requireTierSwitchTx } from './leader-switch-service';
+import { cycleModuleKeys, cycleModuleLabels, moduleUnused, isCycleSuper, moduleChange, SUPER_REFUSAL, type CycleHalf, type CycleModuleKey, type CycleModules } from './cycle-start-model';
+import { CLOSE_SUPER_REFUSAL, closeRefusal, closeRefusalFor } from './cycle-readiness-model';
+import { cycleCloseBlockersTx } from './cycle-readiness-service';
 import {getAssessmentInsightSourceTx} from './insight-source';
 import {getAssessmentPerformanceReadingTx} from './insight-service';
 import {potentialInsightSourceSchema} from './potential-insight-model';
@@ -20,8 +23,9 @@ import { lockProfitReferenceTx,profitAchievementsTx,seedCalibrationProfitTx } fr
 import { talentBandTrail,potentialReviewReady } from './talent-trail-model';
 import { talentMovement,talentMoveAxes,talentOrigin } from './talent-move-model';
 import { talentBoxSettings,talentMoveCapBreach,talentMoveUsage,type CapPerson,type CapUsage } from './talent-board-model';
-import { finalBandExplanation,suggestFinalBand,type GroupMode } from './final-band-model';
-import { toCsv } from '../../../lib/csv';
+import { finalBandExplanation,suggestBand,suggestFinalBand,type GroupMode } from './final-band-model';
+import { finalBandExportRow,finalBandHeaders,finalBandsHolds,sortFinalBandRows,type FinalBandAxis,type FinalBandRow } from './final-band-export';
+import { toOpenXmlReport } from '../../../lib/report-xlsx';
 import { assessmentAiQuotaTx } from './ai-usage';
 import { emptyHeldCalibration,heldCalibrationSchema } from './calibration-command-model';
 import { defaultLibraryScoring,settingNumberSource,spreadScoring } from './setting-default-model';
@@ -32,7 +36,7 @@ import { competencyCount,kpiCount,workspaceStatusTx,type PartCount } from './jou
 import { evidenceFileLimit, validateEvidenceFile } from './evidence-file-model';
 import { personalPlan } from './personal-record-model';
 import { evidenceCitationSchema, evidenceDetailsSchema, evidenceFieldsSchema, evidenceLinkSchema, patchEvidenceFields, standingResponses, upsertEvidenceResponse } from './evidence-model';
-import { assessmentParticipantsTx } from './participation-service';
+import { assessmentParticipantsTx , maySetMinJobGradeTx } from './participation-service';
 import { talentContext, writeTalentAction } from './talent-service';
 import { careerRoutes, careerDirections, careerGap, careerSkillEvidence, resolveTechnicalProfile, technicalProfilePlan } from './career-model';
 import { changePanelMember, lockPanelMember, panelMembers,assertRaterCapTx} from './panel-membership';
@@ -179,10 +183,16 @@ export async function assertStandardCycleTx(tx:Tx,cycleId:string) {
   if(r)throw Error('Use the performance and talent review for this cycle.');
 }
 /** Archiving preserves incomplete work and the last signed rating ledger; it never finalizes results for Rewards. */
-export async function prepareAssessmentClosureTx(tx:Tx,cycleId:string) {
+export async function prepareAssessmentClosureTx(tx:Tx,ctx:SessionContext,cycleId:string) {
   const [configured]=await tx.select().from(onehrCycle).where(eq(onehrCycle.cycleId,cycleId));
+  if(!configured)return;
+  if(!isCycleSuper(ctx))throw Error(CLOSE_SUPER_REFUSAL);
+  await requireAdmin(tx,cycleId);
+  const gate=await cycleCloseBlockersTx(tx,cycleId),refusal=closeRefusal(gate.blocking);
+  if(refusal)throw Error(closeRefusalFor(gate.name,refusal));
   // D-P1-22 D8: a closed cycle keeps the unit exclusion that applied on its close day.
-  if(configured){await requireAdmin(tx,cycleId);await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);}
+  await tx.execute(sql`select app.assessment_unit_exclusion_pin(${cycleId}::uuid)`);
+  await audit(tx,ctx,cycleId,'cycle-closed',{info:gate.info.map(i=>({kind:i.kind,count:i.count}))});
 }
 export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expected:number|null,raw?:unknown) {
   return withPerformanceTenant(ctx,async tx=>{
@@ -191,6 +201,10 @@ export async function configureOnehrCycle(ctx:SessionContext,cycleId:string,expe
     if(!native)throw Error('Cycle not found.');await requireAdmin(tx,cycleId);
     if(native.status!=='draft')throw Error('Assessment policy is fixed when the cycle opens.');
     const policy=earlyYearPolicy(policySchema.parse(raw??await assessmentDefaultPolicyTx(tx,native.companyId)));
+    if(raw!==undefined&&policy.half!==undefined)for(const key of cycleModuleKeys){
+      const why=moduleUnused(key,policy.half,Number(native.periodStart.slice(0,4)));
+      if(why&&policy.modules[key]===true)throw Error(`${cycleModuleLabels[key]} can't be switched on. ${why}.`);
+    }
     for(const profile of policy.profiles){
       if(profile.companyId){const [scope]=await tx.execute<{ok:boolean}>(sql`select app.onehr_admin(${profile.companyId}::uuid) as ok`);if(!scope?.ok)throw Error('A competency profile company is outside your scope.');}
       if(profile.employmentIds?.length){const selected=await tx.select({id:onehrEmployment.id,companyId:onehrEmployment.companyId}).from(onehrEmployment).where(inArray(onehrEmployment.id,profile.employmentIds));if(selected.length!==new Set(profile.employmentIds).size||profile.companyId&&selected.some(e=>e.companyId!==profile.companyId))throw Error('Profile assignments must use visible native employments in the configured company.');}
@@ -243,11 +257,41 @@ export async function updateAssessmentFramework(ctx:SessionContext,cycleId:strin
 }
 
 /** Operational module switches preserve all inputs, approvals and historical results. */
+/** People who have saved or submitted something in each module. Lists an admin loaded do not count. */
+async function moduleStartedTx(tx:Tx,cycleId:string):Promise<Record<CycleModuleKey,number>> {
+ const res=await tx.execute(sql`
+  WITH r AS (SELECT * FROM performance_onehr_review WHERE cycle_id=${cycleId})
+  SELECT
+   (SELECT count(DISTINCT r.employment_id) FROM r JOIN performance_assessment_conversation c ON c.review_id=r.review_id)::int AS review,
+   (SELECT count(DISTINCT r.employment_id) FROM r WHERE r.results_submitted_at IS NOT NULL OR coalesce(r.self_remark,'')<>'' OR coalesce(r.manager_remark,'')<>''
+     OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.kpis) k WHERE k->>'setting' IN ('proposed','returned') OR k->'checkIn' IS NOT NULL
+       OR coalesce(k->>'note','')<>'' OR (k->>'locked')::boolean OR jsonb_array_length(coalesce(k->'settingApprovals','[]'::jsonb))>0))::int AS pm,
+   (SELECT count(DISTINCT q.employment_id) FROM (
+     SELECT r.employment_id FROM r JOIN performance_onehr_evidence e ON e.review_id=r.review_id
+     UNION SELECT r.employment_id FROM r JOIN performance_assessment_attachment_link a ON a.review_id=r.review_id) q)::int AS evidence,
+   (SELECT count(DISTINCT q.employment_id) FROM (
+     SELECT r.employment_id FROM r WHERE r.competency_status IN ('submitted','reviewed')
+       OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.competencies) k WHERE k->>'self' IS NOT NULL OR k->>'manager' IS NOT NULL)
+     UNION SELECT r.employment_id FROM r JOIN performance_onehr_panel p ON p.review_id=r.review_id WHERE p.submitted_at IS NOT NULL) q)::int AS tm,
+   (SELECT count(DISTINCT r.employment_id) FROM r JOIN performance_onehr_plan p ON p.review_id=r.review_id)::int AS idp,
+   (SELECT count(DISTINCT e.employment_id) FROM performance_onehr_calibration_entry e JOIN performance_onehr_calibration s ON s.id=e.session_id
+     WHERE s.cycle_id=${cycleId} AND s.tier<>'hod' AND (e.locked_at IS NOT NULL OR e.performance_locked_at IS NOT NULL OR e.potential_locked_at IS NOT NULL
+       OR e.performance IS DISTINCT FROM e.original_performance OR e.potential IS DISTINCT FROM e.original_potential))::int AS calibration`);
+ return (res as unknown as Record<CycleModuleKey,number>[])[0];
+}
+
 export async function updateAssessmentModules(ctx:SessionContext,cycleId:string,expected:number,raw:unknown) {
- const modules=policySchema.shape.modules.parse(raw);
+ const wanted=policySchema.shape.modules.parse(raw);
+ if(!isCycleSuper(ctx))throw Error(SUPER_REFUSAL);
  return withPerformanceTenant(ctx,async tx=>{
   uuid.parse(cycleId);await requireAdmin(tx,cycleId);const cycle=await loadCycle(tx,cycleId,true);revision(cycle.config.revision,expected);
-  if(!['open','calibration'].includes(cycle.native.status))throw Error('Change modules only in an active cycle.');
+  if(!['open','calibration','closed'].includes(cycle.native.status))throw Error('Change modules only in an active cycle.');
+  const all=(m:typeof wanted)=>({pm:m.pm,tm:m.tm,idp:m.idp,evidence:m.evidence,calibration:m.calibration!==false,review:m.review!==false});
+  const half=cycle.policy.half!==undefined?cycle.policy.half:isEarlyYearCycle(cycle.policy)?0:cycle.policy.kind==='mid_year'?1:cycle.policy.kind==='year_end'?2:null;
+  const change=moduleChange({closed:cycle.native.status==='closed',half,year:Number(cycle.native.periodStart.slice(0,4)),
+   was:all(cycle.policy.modules),wanted:all(wanted),started:await moduleStartedTx(tx,cycleId)});
+  if('error' in change)throw Error(change.error);
+  const modules=change.modules;
   await tx.update(onehrCycle).set({policy:earlyYearPolicy({...cycle.policy,modules}),revision:cycle.config.revision+1}).where(eq(onehrCycle.cycleId,cycleId));
   await audit(tx,ctx,cycleId,'modules-updated',{previous:cycle.policy.modules,next:modules});
  });
@@ -927,10 +971,56 @@ export async function decideAssessmentFinalBands(ctx:SessionContext,sessionId:st
   return {count:selected.length};
  });
 }
+/** Every calibration group's people in the cycle, on both axes, for the super admin's file. People are read in one batch a table. */
+async function cycleFinalBandRowsTx(tx:Tx,ctx:SessionContext,cycleId:string):Promise<{cycle:string;scopes:number;rows:FinalBandRow[]}>{
+ const cycle=await loadCycle(tx,cycleId),{pm,pot}=needsAxes(cycle.policy,'both');
+ if(cycle.policy.kind!=='year_end')throw Error('Final bands are available for a year-end cycle.');
+ const all=await tx.select({entry:onehrCalibrationEntry,session:onehrCalibration}).from(onehrCalibrationEntry).innerJoin(onehrCalibration,eq(onehrCalibration.id,onehrCalibrationEntry.sessionId)).where(eq(onehrCalibration.cycleId,cycleId));
+ const members=all.filter(r=>r.session.tier==='group'),scopes=await tx.select({id:onehrCalibration.id}).from(onehrCalibration).where(and(eq(onehrCalibration.cycleId,cycleId),eq(onehrCalibration.tier,'group')));
+ if(!members.length)return {cycle:cycle.native.name,scopes:scopes.length,rows:[]};
+ const ids=sql.join([...new Set(members.map(r=>r.entry.reviewId))].map(id=>sql`${id}::uuid`),sql`, `);
+ const sources=new Map((await tx.execute<{id:string;participates:boolean;input:Inputs|null;decisions:Awaited<ReturnType<typeof decisions>>|null}>(sql`select r.id,app.assessment_review_participates(r.id) as participates,app.onehr_assessment_inputs(r.id) as input,app.onehr_decisions(r.id) as decisions from unnest(array[${ids}]) r(id)`)).map(r=>[r.id,r]));
+ // The newest decision a person has on each axis of the final tier.
+ const decided=await tx.execute<{session:string;review:string;axis:string;actor:string|null;at:string}>(sql`select distinct on (d.aggregate_id,d.payload->>'reviewId',d.payload->>'axis') d.aggregate_id::text as session,d.payload->>'reviewId' as review,coalesce(d.payload->>'axis','both') as axis,d.actor_id::text as actor,d.occurred_at::text as at from domain_event d join performance_onehr_calibration s on s.id=d.aggregate_id and s.tenant_id=d.tenant_id where d.tenant_id=${ctx.tenantId}::uuid and s.cycle_id=${cycleId}::uuid and s.tier='final' and d.event_type='onehr.calibration-recorded' order by d.aggregate_id,d.payload->>'reviewId',d.payload->>'axis',d.occurred_at desc,d.id desc`);
+ const actors=[...new Set([...members.flatMap(r=>r.session.reviewerUserIds),...decided.flatMap(d=>d.actor?[d.actor]:[])])];
+ const names=new Map(actors.length?(await tx.execute<{id:string;name:string|null}>(sql`select id::text as id,full_name as name from app.actor_display_names(array[${sql.join(actors.map(id=>sql`${id}::uuid`),sql`, `)}])`)).map(r=>[r.id,r.name]):[]);
+ const nameOf=(id:string|null)=>id?names.get(id)??'not available':'';
+ const units=new Map((await tx.select({id:company.id,name:company.legalName}).from(company)).map(c=>[c.id,c.name]));
+ const codes=new Map((await tx.select({id:onehrEmployment.id,code:onehrEmployment.employeeCode}).from(onehrEmployment).where(inArray(onehrEmployment.id,[...new Set(members.map(r=>r.entry.employmentId))]))).map(e=>[e.id,e.code]));
+ const byReview=new Map<string,typeof all>();for(const r of all)byReview.set(r.entry.reviewId,[...(byReview.get(r.entry.reviewId)??[]),r]);
+ const rows:FinalBandRow[]=[];
+ for(const {entry,session} of members){
+  const source=sources.get(entry.reviewId);if(!source?.participates||!source.input)continue;
+  const r=resolveAssessment(assessmentFromInputs(source.input,cycle.policy),source.decisions??[]),own=byReview.get(entry.reviewId)!,final=own.find(o=>o.session.tier==='final');
+  const early=r.rows.filter(d=>['hod','bu','bg'].includes(d.tier));
+  const axis=<T extends string>(key:'performance'|'potential',order:readonly T[],raw:T|null,ready:boolean):FinalBandAxis=>{
+   const pick=(v:string|null)=>order.find(b=>b===v)??null,filled=(e?:typeof entry)=>(key==='performance'?e?.performancePinSource:e?.potentialPinSource)==='default';
+   const bg=resolveBand<T>(raw,early.map(d=>({...d,band:pick(d[key]),locked:key==='performance'?d.performanceLocked:d.potentialLocked})));
+   const lockedAt=key==='performance'?entry.performanceLockedAt??session.performanceLockedAt:entry.potentialLockedAt??session.potentialLockedAt,group=lockedAt?pick(entry[key]):null;
+   const band=pick(final?.entry[key]??null),event=band&&final?decided.filter(d=>d.session===final.session.id&&d.review===entry.reviewId&&(d.axis===key||d.axis==='both')).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]:undefined;
+   return {bg:bg.band,bgDefault:!!bg.band&&filled(own.find(o=>o.session.tier===bg.source)?.entry),group,groupDefault:!!group&&filled(entry),lockedAt,
+    suggestion:ready&&lockedAt?suggestBand(order,bg.band,group,session.mode as GroupMode,session.bgWeight):null,
+    final:band,finalDefault:!!band&&filled(final?.entry),remark:band?(key==='performance'?final?.entry.performanceNote:final?.entry.potentialNote)??'':'',by:nameOf(event?.actor??null),at:event?.at??null};
+  };
+  const potentialRaw=potentialReviewReady(r.input.potential.valid,r.input.competencyAssigned,r.input.competencyStatus)?r.input.potential.band:null;
+  rows.push({scope:session.name,chief:session.reviewerUserIds.map(nameOf).join(', '),employeeCode:codes.get(entry.employmentId)??'not available',name:r.input.name,businessGroup:r.input.businessGroup,company:units.get(r.input.companyId)??'',department:r.input.department,
+   performance:pm?axis('performance',pmBands,r.input.performance,!!r.input.performance):null,potential:pot&&!noBand(r.input)?axis('potential',potentialBands,potentialRaw,true):null});
+ }
+ return {cycle:cycle.native.name,scopes:scopes.length,rows:sortFinalBandRows(rows)};
+}
+export async function exportCycleFinalBands(ctx:SessionContext,cycleId:string){
+ const data=await withPerformanceTenant(ctx,async tx=>{
+  const [reader]=await tx.execute<{ok:boolean}>(sql`select app.onehr_super_panel_all() as ok`);if(!reader?.ok)throw Error('This file is not available to you.');
+  const found=await cycleFinalBandRowsTx(tx,ctx,cycleId);
+  await audit(tx,ctx,cycleId,'final-bands-exported',{people:found.rows.length,scopes:found.scopes});
+  return found;
+ });
+ return toOpenXmlReport({filename:'performance-final-bands',title:'Final bands',layout:{header:data.cycle,subtitle:finalBandsHolds,description:`Group Chief scopes in the file: ${data.scopes}`},columns:finalBandHeaders,rows:data.rows.map(finalBandExportRow)});
+}
 export async function exportAssessmentFinalBands(ctx:SessionContext,sessionId:string){
- const view=await getAssessmentFinalBands(ctx,sessionId);
+ const view=await withPerformanceTenant(ctx,async tx=>{const found=await finalBandQueueTx(tx,ctx,sessionId);await audit(tx,ctx,sessionId,'final-bands-exported',{people:found.rows.length});return found;});
  const myt=(value:Date|string|null|undefined)=>value?new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,19).replace('T',' '):'';
- return toCsv([['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department',`${ORGANISATION_NAME_DEFAULTS.en['groupRoot.short']} call`,'Calibration group call','Calibration group locked at (MYT)','Suggested','Final','Reason','Decided by','Decided at (MYT)'],...view.rows.map(r=>[r.employeeCode,r.name,r.businessGroup,r.company,r.department,r.bg??'',r.group??'',myt(r.groupLockedAt),r.suggestion?.band??r.suggestion?.tie?.join(' or ')??'',r.final?.performance??'',r.final?.reason??'',r.final?.by??'',myt(r.final?.at)])]);
+ return toOpenXmlReport({filename:'performance-final-bands',title:'Final bands',columns:['Employee ID','Name',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department',`${ORGANISATION_NAME_DEFAULTS.en['groupRoot.short']} call`,'Calibration group call','Calibration group locked at (MYT)','Suggested','Final','Reason','Decided by','Decided at (MYT)'],rows:view.rows.map(r=>[r.employeeCode,r.name,r.businessGroup,r.company,r.department,r.bg??'',r.group??'',myt(r.groupLockedAt),r.suggestion?.band??r.suggestion?.tie?.join(' or ')??'',r.final?.performance??'',r.final?.reason??'',r.final?.by??'',myt(r.final?.at)])});
 }
 
 async function calibrationRow(tx:Tx,ctx:SessionContext,entry:typeof onehrCalibrationEntry.$inferSelect,policy:Policy,session:typeof onehrCalibration.$inferSelect,status:string,viewAxis:Axis='both',resolvedInput?:Awaited<ReturnType<typeof resolved>>,includeTalent=true){
@@ -1490,7 +1580,7 @@ export async function getOnehrCycle(ctx:SessionContext,cycleId:string) {
     const reviews=await tx.select({reviewId:onehrReview.reviewId,employmentId:onehrReview.employmentId,revision:onehrReview.revision,kpis:onehrReview.kpis,grade:onehrReview.grade,name:onehrLabel.labelOrPerson(person.fullName,onehrEmployment.id),managerPerformance:onehrReview.managerPerformance,frozenId:sql<string|null>`case when ${performanceReview.closedAt} is not null then ${performanceReview.id} end`}).from(onehrReview).innerJoin(onehrEmployment,eq(onehrEmployment.id,onehrReview.employmentId)).leftJoin(person,eq(person.id,onehrEmployment.personId)).innerJoin(performanceReview,eq(performanceReview.id,onehrReview.reviewId)).where(and(eq(onehrReview.cycleId,cycleId),sql`(${person.id} is not null or ${onehrLabel.visible(onehrEmployment.id)})`));
     const users=await tx.select({id:appUser.id,name:sql<string|null>`coalesce(${person.fullName},${onehrLabel.fullNameForPerson(appUser.personId)})`,email:person.primaryEmail}).from(appUser).leftJoin(person,eq(person.id,appUser.personId)).where(and(isNull(appUser.archivedAt),sql`not app.login_blocked(${appUser.id})`));
     const companies=await tx.select({id:company.id,name:company.legalName,profitEligible:cycle.native.companyId?sql<boolean>`(${company.id}=${cycle.native.companyId}::uuid or app.is_company_descendant(${company.id},${cycle.native.companyId}::uuid) or app.is_company_descendant(${cycle.native.companyId}::uuid,${company.id}))`:sql<boolean>`true`}).from(company).where(sql`app.onehr_admin(${company.id})`);
-    return {profitAchievements:await profitAchievementsTx(tx,cycleId),cycle:cycle.native,policy:cycle.policy,revision:config.revision,participants:await assessmentParticipantsTx(tx,cycleId),kpiNames:[...new Set(reviews.flatMap(r=>kpiSchema.array().parse(r.kpis).map(k=>k.title)))].sort(),reviews:reviews.map(({kpis,...r})=>r),users,companies,sessions:await tx.select().from(onehrCalibration).where(eq(onehrCalibration.cycleId,cycleId))};});
+    return {profitAchievements:await profitAchievementsTx(tx,cycleId),cycle:cycle.native,policy:cycle.policy,revision:config.revision,participants:await assessmentParticipantsTx(tx,cycleId),minJobGrade:config.minJobGrade,maySetMinJobGrade:await maySetMinJobGradeTx(tx),kpiNames:[...new Set(reviews.flatMap(r=>kpiSchema.array().parse(r.kpis).map(k=>k.title)))].sort(),reviews:reviews.map(({kpis,...r})=>r),users,companies,sessions:await tx.select().from(onehrCalibration).where(eq(onehrCalibration.cycleId,cycleId))};});
 }
 /** Minimal OWN work metadata in the caller's actual transaction. No full review/result/panel,
  * KPI answers, names, ratings, remarks, plan goals or private publication content is retrieved.
@@ -1915,12 +2005,15 @@ export async function confirmAssessmentTalentList(ctx:SessionContext,sessionId:s
 }
 
 /** Used by the native cycle creator so a configured draft and its assessment policy appear atomically. */
-export async function configureAssessmentCycleTx(tx:Tx,ctx:SessionContext,cycleId:string) {
+export async function configureAssessmentCycleTx(tx:Tx,ctx:SessionContext,cycleId:string,start?:{half:CycleHalf;modules:CycleModules;kpiSetting:boolean}) {
  await requireAdmin(tx,cycleId);
  const [native]=await tx.select({companyId:reviewCycle.companyId}).from(reviewCycle).where(eq(reviewCycle.id,cycleId));if(!native)throw Error('Cycle not found.');
- const policy=await assessmentDefaultPolicyTx(tx,native.companyId);
+ const base=await assessmentDefaultPolicyTx(tx,native.companyId);
+ // Every module is stored, on or off, so nothing is left to a default.
+ const policy=start?policySchema.parse({...base,kind:start.half===0?'early_year':start.half===1?'mid_year':start.half===2?'year_end':base.kind,half:start.half,
+  modules:start.modules,kpiOneWay:start.half===0?start.kpiSetting:undefined}):base;
  await tx.insert(onehrCycle).values({tenantId:ctx.tenantId,cycleId,policy});
- await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy)});
+ await audit(tx,ctx,cycleId,'policy-configured',{policyDigest:hash(policy),...(start?{half:start.half,modules:start.modules,kpiSetting:start.kpiSetting}:{})});
 }
 
 /** The journey's single human confirmation publishes every assigned moderation draft atomically. */

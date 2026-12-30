@@ -10,6 +10,8 @@ import { getTranslations } from 'next-intl/server';
 import { coreListRuntime, coreViewsRuntime, readOrRefusal, type CoreListRuntime, type CoreViewsRuntime } from '@/packs/performance/onehr/core-views-runtime';
 import type { CoreViewer } from '@/packs/performance/onehr/core-read-service';
 import { coreDownloadResponse, CORE_DOWNLOAD_HEADERS, type CoreDownloadFn } from '@/packs/performance/onehr/core-views-download';
+import { reportOpen } from '@/packs/performance/service';
+import type { ReportKey } from '@/packs/performance/service';
 import { refusalWords } from './refusal-words';
 
 export async function loadCoreView<T>(s: SessionContext, read: (rt: CoreViewsRuntime & { viewer: CoreViewer }) => Promise<T>) {
@@ -25,7 +27,7 @@ export async function loadCoreList<T>(s: SessionContext, read: (rt: CoreListRunt
 const inReadersLanguage = async (message: string) => refusalWords(await getTranslations('performanceCore'), message);
 
 /** A download route: the performance module, the session, then the service's own download in one transaction. */
-export async function coreDownloadRoute(fn: CoreDownloadFn): Promise<Response> {
+export async function coreDownloadRoute(fn: CoreDownloadFn, report?: ReportKey): Promise<Response> {
   let s: SessionContext;
   try {
     s = await requireModule('performance');
@@ -33,5 +35,6 @@ export async function coreDownloadRoute(fn: CoreDownloadFn): Promise<Response> {
     if (e instanceof AuthRequiredError) return new Response(await inReadersLanguage('Sign in to download.'), { status: 401, headers: { ...CORE_DOWNLOAD_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' } });
     throw e;
   }
+  if (report && !(await reportOpen(s, report))) return new Response('Not found', { status: 404, headers: CORE_DOWNLOAD_HEADERS });
   return withPerformanceTenant(s, async (tx) => coreDownloadResponse(fn, await coreViewsRuntime(tx, s), inReadersLanguage));
 }

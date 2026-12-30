@@ -45,6 +45,7 @@ export type Competency = z.infer<typeof competencySchema>;
 export const policySchema = z.object({
   extremes:z.object({enabled:z.boolean(),bonus:z.number().finite().min(0).max(1000),penalty:z.number().finite().min(0).max(1000)}).default({enabled:false,bonus:5,penalty:5}),
   version:z.literal(1), kind:z.enum(['mid_year','year_end','quarterly','early_year']), kpiOneWay:z.boolean().optional(),
+ half:z.union([z.literal(0),z.literal(1),z.literal(2)]).nullable().optional(),
   modules:z.object({pm:z.boolean(),tm:z.boolean(),idp:z.boolean(),evidence:z.boolean(),calibration:z.boolean().optional(),review:z.boolean().optional()}),
   windows:z.partialRecord(z.enum(windowCells),z.object({opensAt:z.iso.datetime({offset:true}).nullable(),closesAt:z.iso.datetime({offset:true}).nullable()}).refine(w=>!w.opensAt||!w.closesAt||Date.parse(w.opensAt)<Date.parse(w.closesAt),'The window must close after it opens.')),
   // Set on every new cycle: a part with no opening date stays shut. Absent (an earlier cycle) means open.
@@ -106,9 +107,11 @@ export function keepLinkedKpis(previous:readonly KPI[],next:readonly KPI[]):KPI[
   assertLinkedKpisKept(previous,next);
   return next.map(k=>{const line=previous.find(p=>p.id===k.id&&p.buKpiId);return line?{...k,title:line.title,category:line.category,description:line.description,weightBp:line.weightBp,unit:line.unit,libraryId:line.libraryId,scoring:line.scoring,numberSource:line.numberSource}:k;});
 }
-/** In an Early Year only KPI setting runs, so every other step's module is off (competency sits under tm). */
-export function earlyYearPolicy<P extends Pick<Policy,'kind'|'modules'>>(policy:P):P {
-  return isEarlyYearCycle(policy)?{...policy,modules:{...policy.modules,pm:true,tm:false,idp:false,evidence:false,calibration:false,review:false}}:policy;
+/** An Early Year has no competency, evidence or calibration. One started from the start form (it records its half)
+ *  keeps the KPI, plan and guided review switches chosen there; one without a recorded half runs KPI setting only. */
+export function earlyYearPolicy<P extends Pick<Policy,'kind'|'modules'|'half'>>(policy:P):P {
+  if(!isEarlyYearCycle(policy))return policy;
+  return {...policy,modules:{...policy.modules,...(policy.half===0?{}:{pm:true,idp:false,review:false}),tm:false,evidence:false,calibration:false}};
 }
 export function defaultPolicy(framework: Policy['framework']):Policy {
   return {extremes:{enabled:false,bonus:5,penalty:5},version:1,kind:'year_end',modules:{pm:true,tm:true,idp:true,evidence:false},windows:{},aBands:[1,1.51,2.51,3.51,4.51],bBands:[],lowMaxPct:40,midMaxPct:26/35*100,panelTarget:5,minValid:4,weights:Object.fromEntries([...Array.from({length:12},(_,i)=>String(i+12)),'H'].map(g=>[g,4000])),framework,profiles:[],idpMinGoals:1,idpMaxGoals:6,idpRequireAllActions:false,curveToleranceMode:'people',curveTolerancePct:10,curveTolerancePeople:1,curveStrict:true};

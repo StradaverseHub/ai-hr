@@ -11,6 +11,7 @@
  * Python exceptions the oracle records (`ValueError` from `.index()` on an unknown column) are reproduced as a local class so
  * the parity harness can compare them; nothing here catches them.
  */
+import { addWorkingDays } from './working-days';
 import { isSuper, tbUnitKey, type TbAdmin, type TbCtx, type TbJoin, type TbPorts } from './yearend-tbox-enforce-model';
 
 export { isSuper };
@@ -389,14 +390,8 @@ export function dueOn(p: Pick<R2Ports, 'nowMyt'>, rawIn: unknown, todayIn?: stri
   const today = todayIn || todayMyt(p);
   const raw = String(rawIn || '').trim();
   if (!raw) {
-    const [y, m, dd] = isoDate(today) as [number, number, number];
-    const d = new Date(Date.UTC(y, m - 1, dd));
-    let n = 0;
-    while (n < TB_ROUND_WORKING_DAYS) {
-      d.setUTCDate(d.getUTCDate() + 1);
-      if (d.getUTCDay() >= 1 && d.getUTCDay() <= 5) n += 1;
-    }
-    return [isoStr(d), null];
+    // A business group spans companies, so no holiday calendar: weekends only (working-days.ts).
+    return [addWorkingDays(today, TB_ROUND_WORKING_DAYS), null];
   }
   const got = isoDate(raw.slice(0, 10));
   if (!got) return [null, 'Pick the lock-by day.'];

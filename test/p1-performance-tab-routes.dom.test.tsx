@@ -50,7 +50,7 @@ vi.mock('../packs/performance/service', async () => {
     performanceTabState: tabs.performanceTabState,
     listMyCalibrationSessions: mock.sessions,
     getOnehrReview: mock.review, myReviews: mock.reviews, onehrAssignments: mock.assignments, getAssessmentPersonalRecord: mock.record,
-    getOnehrCalibration: mock.calibration, getAssessmentFinalBands: mock.finalBands,
+    getOnehrCalibration: mock.calibration, getAssessmentFinalBands: mock.finalBands, calibrationReportOpen: async () => true,
   };
 });
 vi.mock('../app/performance/workspace/workspace-screen', () => ({

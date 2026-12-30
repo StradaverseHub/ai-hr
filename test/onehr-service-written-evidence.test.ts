@@ -781,7 +781,8 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     await recordLoginSucceeded({tenantId:b.tenantId,userId:peers[0].ctx.userId!});
     const assessors=await perf.getAssessmentAssessorProgress(a,cycleId);expect(assessors).toHaveLength(4);expect(assessors.find(r=>r.employmentId===peers[0].employmentId)).toMatchObject({assigned:1,done:1,remaining:0,state:'done',lastLogin:expect.any(String)});
     const csv=parseCsv(await perf.exportAssessmentAssessorProgress(a,cycleId,{q:'Peer 0',state:'done'}));expect(csv).toHaveLength(2);expect(csv[0]).toEqual(['Employee ID','Name','Email','Group','Company','Department','Assigned','Done','Remaining','Status','Last login (MYT)']);expect(csv[1][1]).toBe('Peer 0');expect(csv[1].slice(6,10)).toEqual(['1','1','0','Done']);
-    expect((await perf.exportAssessmentProgress(a,cycleId,{q:'Assessment subject',module:'competency',state:'done'}))).not.toMatch(/Observed delivery|Consistently observed|Keep this draft/);
+    const sheet=await (await import('jszip')).default.loadAsync((await perf.exportAssessmentProgress(a,cycleId,{q:'Assessment subject',module:'competency',state:'done'})).bytes);
+    expect((await Promise.all(Object.values(sheet.files).map(f=>f.async('string')))).join('')).not.toMatch(/Observed delivery|Consistently observed|Keep this draft/);
     expect((await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'onehr.assessor-progress-exported')))).toHaveLength(1);
   });
 

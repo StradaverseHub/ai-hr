@@ -6,6 +6,7 @@ import * as emodel from '../packs/performance/onehr/yearend-tbox-enforce-model';
 import * as rmodel from '../packs/performance/onehr/yearend-tbox-round2-model';
 import * as move from '../packs/performance/onehr/yearend-talent-move-service';
 import * as rsvc from '../packs/performance/onehr/yearend-tbox-round2-service';
+import * as workingDays from '../packs/performance/onehr/working-days';
 
 // Year-End slice 3b-1: Talent Box Round 2 state and gates (OneHR app.py @ cc994df2), held to OneHR's own Python
 // (scripts/onehr-parity/yearend_3b1.py derives the fixture; synthetic rows only). Part A: all 336 cases through a case -> world
@@ -31,7 +32,7 @@ const CYCLE_ID = 8;
 type M = typeof rmodel;
 type S = typeof rsvc;
 interface Build { m: M; s: S }
-const MODS: Record<string, unknown> = { './yearend-tbox-enforce-model': emodel, './yearend-tbox-round2-model': rmodel };
+const MODS: Record<string, unknown> = { './yearend-tbox-enforce-model': emodel, './yearend-tbox-round2-model': rmodel, './working-days': workingDays };
 function loadAny(file: string, edits: [string, string][], over: Record<string, unknown> = {}): Record<string, unknown> {
   let src = readFileSync(join(ROOT, file), 'utf8');
   for (const [from, to] of edits) {
@@ -358,7 +359,7 @@ const HAND: Mut[] = [
   // _tb_round_due_on
   mm(['do-default'], ['const today = todayIn || todayMyt(p);', 'const today = todayIn || isoStr(new Date(Date.parse(todayMyt(p)) + 86400000));']),
   mm(['do-default'], ['  if (!raw) {\n    const [y, m, dd]', '  if (false) {\n    const [y, m, dd]']),
-  mm(['do-default'], ['while (n < TB_ROUND_WORKING_DAYS) {', 'while (n < TB_ROUND_WORKING_DAYS - 1) {']),
+  mm(['do-default'], ['addWorkingDays(today, TB_ROUND_WORKING_DAYS)', 'addWorkingDays(today, TB_ROUND_WORKING_DAYS - 1)']),
   mm(['do-today-arg'], ['const today = todayIn || todayMyt(p);', 'const today = todayMyt(p);']),
   mm(['do-myt'], ['fmtMin(parseWhen(p.nowMyt()) as number).slice(0, 10)', 'fmtMin(utcNow(p)).slice(0, 10)']),
   mm(['do-strip'], ["const raw = String(rawIn || '').trim();", "const raw = String(rawIn || '');"]),

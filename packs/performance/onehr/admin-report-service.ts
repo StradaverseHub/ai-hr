@@ -4,7 +4,6 @@ import type {SessionContext,Tx} from '../../../db/client';
 import {withPerformanceTenant} from '../../../core/module-gate';
 import {company,onehrCycle,reviewCycle} from '../../../db/schema';
 import {todayInKualaLumpur} from '../../../lib/hr-date';
-import {toCsv} from '../../../lib/csv';
 import {policySchema} from './model';
 import {assessmentParticipantsTx} from './participation-service';
 import {profitAchievementsTx} from './profit-service';
@@ -27,7 +26,7 @@ export async function assessmentAdminCompaniesTx(tx:Tx,cycleId:string){
 }
 export function assessmentAdminReportLinks(cycleId:string,params:AdminReportParams){
  const query=new URLSearchParams(Object.entries(adminReportParams.parse(params)).filter((v):v is [string,string]=>typeof v[1]==='string'&&!!v[1]));
- const base=`/performance/${cycleId}/reports`;return {page:`${base}?${query}`,csv:`${base}/export?${query}&format=csv`,xlsx:`${base}/export?${query}&format=xlsx`};
+ const base=`/performance/${cycleId}/reports`;return {page:`${base}?${query}`,xlsx:`${base}/export?${query}&format=xlsx`};
 }
 /** The same authorized canonical owners supply UI reports, links and exports on every request. */
 export async function getAssessmentAdminReport(ctx:SessionContext,cycleId:string,raw:unknown){
@@ -79,4 +78,3 @@ export async function getAssessmentAdminReportHistory(ctx:SessionContext,cycleId
 export async function exportAssessmentAdminReport(ctx:SessionContext,cycleId:string,raw:unknown){
  const report=await getAssessmentAdminReport(ctx,cycleId,raw);await withPerformanceTenant(ctx,async tx=>{await assessmentAdminReadCycleTx(tx,cycleId);await auditAssessmentAdminTx(tx,ctx,cycleId,'admin-report-exported',{params:report.params,rows:report.rows.length});});return report;
 }
-export function assessmentAdminReportCsv(report:ReturnType<typeof buildAdminReport>){return toCsv([[report.title],[],report.columns,...report.rows]);}

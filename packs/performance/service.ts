@@ -18,7 +18,7 @@ export { draftOnehrNarrative } from './onehr/ai';
 export { getReviewConversation, sendReviewMessage, keepCompetencyReflection, type ConversationStage, type ReviewMessage } from './onehr/conversation';
 export { getCalibrationConversation,sendCalibrationMessage } from './onehr/calibration-conversation';
 
-export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation } from './onehr/participation-service';
+export { previewAssessmentParticipantsTx, snapshotAssessmentParticipantsTx, assessmentParticipantsTx, setAssessmentParticipation, setAssessmentMinJobGrade } from './onehr/participation-service';
 // D-P1-22 (ADR-0150): the cycle exclusion rule.
 export { listUnitExclusionRules, previewUnitExclusion, saveUnitExclusion, endUnitExclusion, unitExclusionPlanTx, type UnitExclusionScope } from './onehr/unit-exclusion-service';
 export { planUnitExclusion, planKpiLine, dedupeChain, fullPanelTarget, type UnitExclusionPlan, type UnitExclusionFacts } from './onehr/unit-exclusion-model';
@@ -68,8 +68,13 @@ export {saveAssessmentTalentRemark} from './onehr/service';
 export {askPerformanceGuide,getPerformanceGuideReport,exportPerformanceGuideReport,getPerformanceGuideFacts} from './onehr/guide-service';
 
 export {getAssessmentAdminAssistant,askAssessmentAdmin,runAssessmentAdminAction,getAssessmentAdminReadiness,getAssessmentAdminIndex} from './onehr/admin-agent-service';
-export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks,assessmentAdminReportCsv} from './onehr/admin-report-service';
+export {getAssessmentAdminReport,buildAssessmentAdminReport,getAssessmentAdminReportHistory,exportAssessmentAdminReport,assessmentAdminReportLinks} from './onehr/admin-report-service';
 export {buildAssessmentAdminWorkbook} from './onehr/admin-report-xlsx';
+export {reportRegistry,progressReportKey,type ReportKey} from './onehr/report-registry';
+export {listReports,reportOpen,calibrationReportOpen} from './onehr/report-access-service';
+export {addWorkingDays,isWorkingDay} from './onehr/working-days';
+export type {WorkingDayBasis} from './onehr/working-days';
+export {workingDayCalendarTx} from './onehr/working-days-service';
 
 export {getAssessmentOverview} from './onehr/overview-service';
 

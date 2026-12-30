@@ -116,6 +116,8 @@ export async function onehrCycleAction(f:FormData){
       await perf.updateAssessmentPanelLimits(s,id,num(f,'revision'),{panelTarget:str(f,'panelTarget').trim()?num(f,'panelTarget'):null,raterCap:str(f,'raterCap').trim()?num(f,'raterCap'):null});
     }else if(str(f,'action')==='participation'){
       await perf.setAssessmentParticipation(s,id,num(f,'revision'),str(f,'employmentId'),str(f,'participantRevision')?num(f,'participantRevision'):null,z.enum(['add','remove','clear']).parse(str(f,'mode')));
+    }else if(str(f,'action')==='min-grade'){
+      await perf.setAssessmentMinJobGrade(s,id,num(f,'revision'),str(f,'minJobGrade'));
     }else if(str(f,'action')==='profit-achievement'){
       await perf.saveAssessmentProfitAchievement(s,id,{companyId:str(f,'companyId'),revision:str(f,'profitRevision')?num(f,'profitRevision'):null,achievementPct:nullableNumber(f,'achievementPct')});
     }else if(str(f,'action')==='calibration'){
@@ -340,7 +342,7 @@ export async function performanceGuideReportAction(filters:unknown={}){
  const s=await getSession();try{return await perf.getPerformanceGuideReport(s,filters);}catch(error){return {error:await actionError(error)};}
 }
 export async function performanceGuideExportAction(filters:unknown={}){
- const s=await getSession();try{return {csv:await perf.exportPerformanceGuideReport(s,filters)};}catch(error){return {error:await actionError(error)};}
+ const s=await getSession();try{if(!await perf.reportOpen(s,'guide-questions'))return {error:await actionError(Error('Performance administrator access is required.'))};const file=await perf.exportPerformanceGuideReport(s,filters);return {bytes:new Uint8Array(file.bytes),type:file.contentType,name:perf.reportRegistry['guide-questions'].file};}catch(error){return {error:await actionError(error)};}
 }
 
 export async function performanceAdminAssistantAction(cycleId?:string){const s=await getSession();try{return await perf.getAssessmentAdminAssistant(s,cycleId);}catch(error){return {error:await actionError(error)};}}

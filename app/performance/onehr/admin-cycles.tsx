@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isCycleSuper } from '@/packs/performance/onehr/cycle-start-model';
 import { getTranslations } from 'next-intl/server';
 import { Card, SectionHeader, StatusBadge } from '@/components/ui';
 import { Pager } from '@/components/pager';
@@ -17,7 +18,8 @@ export type CycleRow = OnehrAdminCycleSummary & { pendingComp?: number };
  * the page and the admin area's Cycle › All cycles draw one copy (D-P1-32 PT-X4). `admin` is the HR / perf-comp
  * administrator: the pending-pay column and cycle creation are theirs; the OneHR performance partner sees neither.
  */
-export async function PerformanceCyclesAdmin({ cycleCount, rows, pgState, basePath, admin, companies, today }: {
+export async function PerformanceCyclesAdmin({ cycleCount, rows, pgState, basePath, admin, companies, today, superAdmin }: {
+  superAdmin: boolean;
   cycleCount: number;
   rows: readonly CycleRow[];
   pgState: PageState;
@@ -90,7 +92,7 @@ export async function PerformanceCyclesAdmin({ cycleCount, rows, pgState, basePa
       <Card data-tour="performance-new-cycle">
         <details>
           <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">{t('newCycle')}</summary>
-          <NewCycleForm companies={companies} today={today} />
+          <NewCycleForm superAdmin={superAdmin} companies={companies} today={today} />
         </details>
       </Card>
     )}
@@ -111,5 +113,5 @@ export async function AdminAllCycles({ basePath, query }: { basePath: string; qu
     admin ? listCompanies(s) : Promise.resolve([]),
   ]);
   const { rows, state } = result;
-  return <PerformanceCyclesAdmin cycleCount={state.total} rows={rows} pgState={state} basePath={basePath} admin={admin} companies={companies.filter((c) => scopeIds.includes(c.id)).map((c) => ({ id: c.id, name: c.name }))} today={todayInKualaLumpur()} />;
+  return <PerformanceCyclesAdmin superAdmin={isCycleSuper(s)} cycleCount={state.total} rows={rows} pgState={state} basePath={basePath} admin={admin} companies={companies.filter((c) => scopeIds.includes(c.id)).map((c) => ({ id: c.id, name: c.name }))} today={todayInKualaLumpur()} />;
 }

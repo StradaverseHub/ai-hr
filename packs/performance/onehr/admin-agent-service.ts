@@ -24,7 +24,7 @@ import {assessmentAdminReadCycleTx,assessmentAdminCompaniesTx,assessmentAdminRep
 import {findPerformanceAdminItems,performanceAdminAction,type PerformanceAdminIndexItem,type AdminReport} from './admin-report-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 export type AdminReadinessStep={module:string;label:string;detail:string;done:boolean;href:string};
-export type PerformanceAdminReply={text:string;mode:'answer'|'search'|'declined';cards:PerformanceAdminIndexItem[];open?:string;reports?:Array<AdminReport&{page:string;csv:string;xlsx:string}>;readiness?:{done:number;total:number;steps:AdminReadinessStep[]}};
+export type PerformanceAdminReply={text:string;mode:'answer'|'search'|'declined';cards:PerformanceAdminIndexItem[];open?:string;reports?:Array<AdminReport&{page:string;xlsx:string}>;readiness?:{done:number;total:number;steps:AdminReadinessStep[]}};
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const labels:Record<string,string>={pm:'Performance',tm:'Talent management',idp:'Development plan',evidence:'Evidence',calibration:'Calibration',review:'Guided review',tc:'Technical competency','360':'360 feedback',calib:'Calibration'};
 /** The home entry also works before any cycle exists. Its scope comes from fresh DB grants. */

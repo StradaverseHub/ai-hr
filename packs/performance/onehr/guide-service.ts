@@ -13,7 +13,7 @@ import {onehrCycle,onehrReview,reviewCycle} from '../../../db/schema';
 import {withPerformanceTenant} from '../../../core/module-gate';
 import {searchKnowledgeArticlesTx} from '../../../core/knowledge-base';
 import {generateDraft,type ResolvedAiConfig} from '../../../lib/ai';
-import {toCsv} from '../../../lib/csv';
+import { toOpenXmlReport } from '../../../lib/report-xlsx';
 import {assessmentAiConfigTx,assessmentAiFeatureEnabledTx} from './ai-settings';
 import {performanceWorkspaceTx,type PerformanceWorkspaceItem} from './service';
 import {getAssessmentPersonalRecordTx} from './personal-record-service';
@@ -138,5 +138,5 @@ export async function getPerformanceGuideReport(ctx:SessionContext,raw:unknown={
 }
 export async function exportPerformanceGuideReport(ctx:SessionContext,raw:unknown={}){
  const report=await getPerformanceGuideReport(ctx,raw);
- return toCsv([['When (Malaysia time)','Question',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department'],...report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])]);
+ return toOpenXmlReport({filename:'performance-unanswered-questions',title:'Unanswered questions',columns:['When (Malaysia time)','Question',ORGANISATION_NAME_DEFAULTS.en['groupRoot.one'],ORGANISATION_NAME_DEFAULTS.en['legalEntity.one'],'Department'],rows:report.rows.map(r=>[new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)),r.question,r.businessGroup,r.company,r.department])});
 }

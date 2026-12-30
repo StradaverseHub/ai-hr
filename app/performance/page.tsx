@@ -17,6 +17,7 @@ import {
 } from './actions';
 import { PerformanceCyclesAdmin } from './onehr/admin-cycles';
 import { isYearendSuper } from '@/packs/performance/onehr/yearend-final-band-host';
+import { isCycleSuper } from '@/packs/performance/onehr/cycle-start-model';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -185,7 +186,7 @@ export default async function PerformancePage({
           <Link className="text-primary" href="/performance/yearend/final-band">Year-End final bands</Link>
         </div>
       )}
-      {performanceAdmin && <PerformanceCyclesAdmin cycleCount={pgState.total} rows={cyclePage} pgState={pgState} basePath="/performance" admin={admin} companies={companies.filter(c=>scopeIds.includes(c.id))} today={today} />}
+      {performanceAdmin && <PerformanceCyclesAdmin superAdmin={isCycleSuper(s)} cycleCount={pgState.total} rows={cyclePage} pgState={pgState} basePath="/performance" admin={admin} companies={companies.filter(c=>scopeIds.includes(c.id))} today={today} />}
     </div>
   );
 }
