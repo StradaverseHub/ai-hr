@@ -1,4 +1,4 @@
-# Leave: Approve on Behalf shows the approver's own screen
+# Leave: the on-behalf pages show the screens of the person
 
 Date: 31 December 2026. Status: built for review (board 8c6b510b). Not installed. The owner approved the plan with its decisions
 D1 to D6. Migration: `11090_leave_cancellation_on_behalf` (journal index 14490, given by the release coordinator). This record
@@ -32,10 +32,29 @@ for one task drift apart, and the person who helps out sees less than the approv
 8. **A working button keeps its width here.** "Processing…" is wider than "Approve", which moved every row of the table. The page
    asks for it (`steady`, `app/approvals/decision-gate.tsx`); Approvals is unchanged.
 
+### Request on Behalf
+
+Request on Behalf had a line of text and the apply form. HR saw neither the balances nor the leave that was already booked.
+
+9. **One screen.** `app/leave/leave-request-screen.tsx` draws the balance cards, Apply Leave with its form and Upcoming Leave for
+   both pages, from one loader (`app/leave/my-leave-data.ts`). Leave Request draws what it drew. On behalf, the words name the
+   employee where they say "my" and "you", and the Assistant is not offered beside "Why?": it answers a person about themselves.
+10. **Never the caller.** The employee in the address is authorised first (`leaveOnBehalfApplicant`), and every read is keyed by
+    that employment. Somebody who is missing, has left, is the caller or belongs to a company without the key is not found.
+11. **May apply is not may read.** The key `leave.apply_on_behalf` can be given to a role that does not see leave records. Row
+    security would answer 0 for every balance, so nothing is read for such a caller and the page says that the balances are not
+    visible to them. Who may apply for whom does not change.
+12. **What HR hides from the employee is hidden on the cards** (D5), because they are the employee's own cards.
+13. **HR's exceptions when applying for others stay** (D4): the submission is `requestLeave`, as before.
+
 ## Read cost
 
-The page reads the queue, its rows, their dates and the earlier applications in one read-only transaction, whatever the number of
+The approval page reads the queue, its rows, their dates and the earlier applications in one read-only transaction, whatever the number of
 rows. The recorded budget of the queue went down from 3 transactions to 2.
+
+**The budget of the Request on Behalf form is raised**, because the approved plan puts the employee's balances, credits and upcoming
+leave on that page, which had none of them. It is the employee's own page's read plus the question who may be applied for; its
+test holds it to that, for a few applications and for 200, and no read repeats per row.
 
 ## Known limits
 
