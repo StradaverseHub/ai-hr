@@ -101,19 +101,26 @@ async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<Hol
   });
 }
 
+/** The audit row of one line a BU KPI changed. */
+export async function auditBuKpiLineTx(tx: Tx, ctx: SessionContext, setupId: string, c: Pick<Change, 'reviewId' | 'what' | 'before' | 'after'>) {
+  await auditAssessmentAdminTx(tx, ctx, c.reviewId, `bu-kpi-line-${c.what}`, { setupId, kpiId: (c.before ?? c.after)!.id, before: c.before, after: c.after });
+}
+/** Their KPI lines are theirs to redo: a line was lost, or the weights no longer make 100%. */
+export async function buKpiRedoTx(tx: Tx, ctx: SessionContext, reviewId: string, setupId: string, totalBp: number) {
+  await auditAssessmentAdminTx(tx, ctx, reviewId, 'bu-kpi-redo', { setupId, totalBp });
+  queueRedoEmail();
+}
+
 /** One write and one audit row a person. A line taken off or given back, or a total no longer 100%, is theirs to redo. */
 async function writeCarried(tx: Tx, ctx: SessionContext, setupId: string, rows: HolderRow[], changes: Change[], wrong: Total[]) {
   const latest = new Map(changes.map((c) => [c.reviewId, c.kpis]));
   for (const [reviewId, kpis] of latest) await touchReview(tx, reviewId, { kpis });
-  for (const c of changes) {
-    await auditAssessmentAdminTx(tx, ctx, c.reviewId, `bu-kpi-line-${c.what}`, { setupId, kpiId: (c.before ?? c.after)!.id, before: c.before, after: c.after });
-  }
+  for (const c of changes) await auditBuKpiLineTx(tx, ctx, setupId, c);
   const off = new Map(wrong.map((w) => [w.reviewId, w.totalBp]));
   const lost = new Set(changes.filter((c) => c.what === 'removed' || c.what === 'returned').map((c) => c.reviewId));
   for (const row of rows) {
     if (!latest.has(row.reviewId) || !(lost.has(row.reviewId) || off.has(row.reviewId))) continue;
-    await auditAssessmentAdminTx(tx, ctx, row.reviewId, 'bu-kpi-redo', { setupId, totalBp: off.get(row.reviewId) ?? 10000 });
-    queueRedoEmail();
+    await buKpiRedoTx(tx, ctx, row.reviewId, setupId, off.get(row.reviewId) ?? 10000);
   }
 }
 

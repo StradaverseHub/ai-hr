@@ -11,6 +11,9 @@ type Scoring = z.infer<typeof draftScoringSchema>;
 export type HolderRow = {
   reviewId: string; name: string; code: string | null; grade: number | null; kpis: KPI[];
   submitted: boolean; released: boolean; department?: string | null;
+  /** Given when their own unit, department or grade changed: the lines someone has acted on. Each of those is held whatever
+   *  would change on it, and a person who has submitted still gets a new line (_bu_kpi_apply without locked_ok). */
+  acted?: ReadonlySet<string>;
 };
 export type CarrySetup = {
   id: string; libraryId: string | null; name: string; category: string; unit: string; scoring: Scoring;
@@ -42,6 +45,7 @@ export function heldLine(kpis: KPI[], setupId: string | null, name: string): KPI
 
 /** Someone has acted on the line: a result (a draft included), a check-in or a moderation (_bu_line_locked). */
 export function lineActedOn(row: HolderRow, line: KPI): boolean {
+  if (row.acted) return row.acted.has(line.id);
   return row.submitted || line.locked || line.actual !== null || Boolean(line.note) || Boolean(line.checkIn)
     || line.approvedActual !== null || Boolean(line.moderationRemark) || Boolean(line.approvalChain?.some((a) => a.at));
 }
@@ -75,7 +79,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
   for (const row of rows) {
     const line = heldLine(row.kpis, setup.id, setup.name);
     if (!line && !setup.covers) continue;
-    if (row.released) { released++; continue; }
+    if (row.released) { released++; if (line && row.acted) held++; continue; }
     const weightBp = setup.covers && !setup.covers(row) ? null : weightFor(setup, row, line);
     if (!line) {
       if (weightBp === null) continue;
@@ -86,7 +90,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
         moderatorEmploymentId: null, approvalChain: [], setting: 'draft', settingApprovals: [], settingRemark: '',
         actual: null, note: '', approvedActual: null, moderationRemark: '', locked: false,
       };
-      if (row.submitted) { submitted++; continue; }
+      if (row.submitted && !row.acted) { submitted++; continue; }
       const kpis = [...row.kpis, added];
       changes.push({ reviewId: row.reviewId, kpis, what: 'added', before: null, after: added });
       after.push({ row, kpis });
@@ -103,7 +107,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
     }
     const meaningMoved = line.scoring.method !== setup.scoring.method
       || (kpiUnitNormalise(line.unit) ?? '') !== (kpiUnitNormalise(setup.unit) ?? '');
-    if (line.locked || (lineActedOn(row, line) && meaningMoved)) {
+    if (line.locked || (lineActedOn(row, line) && (row.acted || meaningMoved))) {
       held++;
       if (meaningMoved) differs++;
       after.push({ row, kpis: row.kpis });
@@ -121,7 +125,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
     const moved = stable({ ...line, buPrev: undefined, category: line.category ?? '', libraryId: line.libraryId ?? null })
       !== stable({ ...next, buPrev: undefined });
     if (!moved) { after.push({ row, kpis: row.kpis }); continue; }
-    if (row.submitted) { submitted++; continue; }
+    if (row.submitted && !row.acted) { submitted++; continue; }
     const kpis = row.kpis.map((k) => (k.id === line.id ? next : k));
     changes.push({ reviewId: row.reviewId, kpis, what: 'updated', before: line, after: next });
     after.push({ row, kpis });

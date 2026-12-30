@@ -7,7 +7,7 @@
  * it, and an unrelated movement is never refused over an older difference. A reversal follows to the facts as they then
  * stand, never to old values. What stays behind is caught up by the nightly run (`profile-change-catch-up.ts`). A unit that matches no OneHR unit moves
  * nothing and is named in OneHR's activity log.
- * The open review takes the new unit and grade. A closed or released one stays as it was, and so does the unit of one with a
+ * The open review takes the new unit and grade, and its BU KPI lines follow. A closed or released one stays as it was, and so does the unit of one with a
  * calibrated band. No home in the tables yet: the Grade H sign-off lock.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -18,6 +18,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { businessGroupOf } from './business-group';
 import { isGradeH, participation, type UnitExclusion } from './core-participation';
 import { followProfileChangeTx, type ProfileFollowStore } from './profile-change-follow-service';
+import { buKpiGradeWords, buKpiGroupWords, buKpiUnitWords, followBuKpisTx, type MovedReview } from './profile-change-bu-kpi';
 import { profileChangePlan, type ProfileCycle, type ProfileFacts, type ProfileState } from './profile-change-model';
 import { tierForGrade } from './yearend-pot360-model';
 
@@ -80,30 +81,38 @@ function planCycle(s: StateRow, old: ProfileFacts, next: ProfileFacts): (Profile
   };
 }
 
-function databaseStore(tx: Tx, employmentId: string, groupId: string, s: StateRow, old: ProfileFacts, next: ProfileFacts): ProfileFollowStore {
+function databaseStore(tx: Tx, ctx: SessionContext, employmentId: string, groupId: string, s: StateRow, old: ProfileFacts, next: ProfileFacts): ProfileFollowStore {
   const id = sql`${employmentId}::uuid`;
   const cycle = planCycle(s, old, next);
+  let movedReviews: MovedReview[] = [];
+  const buKpis = () => followBuKpisTx(tx, ctx, employmentId, movedReviews);
   return {
     claim: async () => (await one<boolean>(tx, sql`SELECT app.onehr_profile_claim(${id}, ${groupId}::uuid) AS v`)) === true,
     state: async () => planState(s, old, next),
     cycle: async () => cycle,
     calibUnitSetting: async () => s.calibUnit,
     clearCalibUnit: async () => { await tx.execute(sql`SELECT app.onehr_profile_clear_calib(${id})`); },
-    moveReview: async () => { await tx.execute(sql`SELECT app.onehr_profile_move_review(${id})`); },
+    moveReview: async () => { movedReviews = await one<MovedReview[]>(tx, sql`SELECT app.onehr_profile_move_review(${id}) AS v`) ?? []; },
     moveBusinessGroup: async () => {
       const r = await one<{ picks: number; held: number; back: number }>(tx, sql`SELECT app.onehr_profile_move_group(${id}) AS v`);
       const lines = (n: number) => `${n} KPI line${n === 1 ? '' : 's'}`;
+      const bu = buKpiGroupWords(await buKpis(), old.company, next.company);
       return [
+        ...bu.off,
         ...(r?.held ? [`${lines(r.held)} of the old group's framework held`] : []),
         ...(r?.back ? [`${lines(r.back)} of the new group's framework back`] : []),
+        ...bu.on,
         ...(r?.picks ? [`${r.picks} BU calibration pick${r.picks === 1 ? '' : 's'} removed`] : []),
       ];
     },
     followUnit: async (unitMoved) => {
       const n = Number(await one<number>(tx, sql`SELECT app.onehr_profile_move_unit(${id}) AS v`) ?? 0);
-      return n ? [`${n} KPI line${n === 1 ? '' : 's'} now carr${n === 1 ? 'ies' : 'y'} their new ${unitMoved ? 'unit and department' : 'department'}`] : [];
+      return [
+        ...(n ? [`${n} KPI line${n === 1 ? '' : 's'} now carr${n === 1 ? 'ies' : 'y'} their new ${unitMoved ? 'unit and department' : 'department'}`] : []),
+        ...buKpiUnitWords(await buKpis(), old.company, next.company, unitMoved),
+      ];
     },
-    followGrade: async () => [],
+    followGrade: async () => buKpiGradeWords(await buKpis()),
     pickDrops: async () => s.drops,
     removePicks: async () => { await tx.execute(sql`SELECT app.onehr_profile_drop_picks(${id})`); },
     syncRated360: async () => {
@@ -154,7 +163,7 @@ async function followFactsTx(tx: Tx, ctx: SessionContext, employmentId: string, 
   const next: ProfileFacts = { businessGroup, company, ...facts.new };
   const state = await stateOf(tx, employmentId, next);
   if (!state) return [];
-  await followProfileChangeTx(tx, ctx, databaseStore(tx, employmentId, groupId, state, facts.old, next), { employmentId, old: facts.old, new: next, stops });
+  await followProfileChangeTx(tx, ctx, databaseStore(tx, ctx, employmentId, groupId, state, facts.old, next), { employmentId, old: facts.old, new: next, stops });
   return [];
 }
 
