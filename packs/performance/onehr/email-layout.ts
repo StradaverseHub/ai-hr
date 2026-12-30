@@ -10,7 +10,7 @@ export const emEsc = (v: unknown): string => String(v ?? '')
 export const tplFill = (text: string, vals: Readonly<Record<string, string>>): string =>
   (text ?? '').replace(/\{(\w+)\}/g, (all, name: string) => vals[name] ?? all);
 
-const para = (html: string, style = `font:15px/1.6 ${FONT};color:#3a4060`, gap = 14) =>
+export const para = (html: string, style = `font:15px/1.6 ${FONT};color:#3a4060`, gap = 14) =>
   `<p style="margin:0 0 ${gap}px;${style}">${html}</p>`;
 const lines = (text: string) => emEsc(text).replace(/\n/g, '<br>');
 
@@ -54,9 +54,10 @@ export function onehrEmail({ heading, bodyHtml, button, sub = '', cycle = '', fo
 
 const NOT_BODY = new Set(['subject', 'heading', 'greeting', 'sub', 'footer', 'closing']);
 
-/** One template's words laid out: subject and HTML. `middle` is the caller's escaped HTML (lists, tables). */
+/** One template's words laid out: subject and HTML. `middle` is the caller's escaped HTML (lists, tables), last
+ * or straight after the field `middleAfter`. */
 export function renderTemplate(entry: EmailCatalogueEntry, words: Readonly<Record<string, string>>,
-  vals: Readonly<Record<string, string>>, url?: string, middle = ''): { subject: string; html: string } {
+  vals: Readonly<Record<string, string>>, url?: string, middle = '', middleAfter?: string): { subject: string; html: string } {
   const say = (key: string) => tplFill(words[key] ?? '', vals);
   const greeting = say('greeting');
   const body = [greeting ? para(emEsc(greeting), `font:700 16px/1.4 ${FONT};color:#1f2440`) : ''];
@@ -64,13 +65,14 @@ export function renderTemplate(entry: EmailCatalogueEntry, words: Readonly<Recor
     if (NOT_BODY.has(key) || key.startsWith('button') || key.startsWith('sec_') || key.startsWith('sub_')) continue;
     const text = say(key);
     if (text) body.push(para(key === 'note_head' ? `<b>${lines(text)}</b>` : lines(text), undefined, key === 'note_head' ? 2 : 14));
+    if (key === middleAfter) body.push(middle);
   }
   const closing = say('closing');
   const label = say('button') || say('button_open');
   return {
     subject: say('subject'),
     html: onehrEmail({
-      heading: say('heading'), bodyHtml: body.join('') + middle, sub: say('sub'), cycle: vals.cycle ?? '', footer: say('footer'),
+      heading: say('heading'), bodyHtml: body.join('') + (middleAfter ? '' : middle), sub: say('sub'), cycle: vals.cycle ?? '', footer: say('footer'),
       button: url && label ? [label, url] : undefined, afterHtml: closing ? para(lines(closing)) : '',
     }),
   };

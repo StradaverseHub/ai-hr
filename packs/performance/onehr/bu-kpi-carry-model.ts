@@ -11,6 +11,11 @@ type Scoring = z.infer<typeof draftScoringSchema>;
 export type HolderRow = {
   reviewId: string; name: string; code: string | null; grade: number | null; kpis: KPI[];
   submitted: boolean; released: boolean; department?: string | null;
+  /** Their performance rating is set: no line goes on, and the rating follows a line that changes. */
+  rated?: boolean;
+  /** Given when their own unit, department or grade changed: the lines someone has acted on. Each of those is held whatever
+   *  would change on it, and a person who has submitted still gets a new line (_bu_kpi_apply without locked_ok). */
+  acted?: ReadonlySet<string>;
 };
 export type CarrySetup = {
   id: string; libraryId: string | null; name: string; category: string; unit: string; scoring: Scoring;
@@ -40,8 +45,16 @@ export function heldLine(kpis: KPI[], setupId: string | null, name: string): KPI
   return (setupId ? kpis.find((k) => k.buKpiId === setupId) : undefined) ?? kpis.find((k) => same(k.title) === same(name));
 }
 
+/** Group People's to fill in and still empty: a unit KPI may change it even once the person has submitted. */
+export function lineUnfilled(line: KPI): boolean {
+  return Boolean(line.hrOwned) && !line.locked && line.actual === null && !line.note && !line.checkIn
+    && line.approvedActual === null && !line.moderationRemark && !line.approvalChain?.some((a) => a.at);
+}
+
 /** Someone has acted on the line: a result (a draft included), a check-in or a moderation (_bu_line_locked). */
 export function lineActedOn(row: HolderRow, line: KPI): boolean {
+  if (row.acted) return row.acted.has(line.id);
+  if (lineUnfilled(line)) return false;
   return row.submitted || line.locked || line.actual !== null || Boolean(line.note) || Boolean(line.checkIn)
     || line.approvedActual !== null || Boolean(line.moderationRemark) || Boolean(line.approvalChain?.some((a) => a.at));
 }
@@ -56,10 +69,12 @@ export function weightFor(setup: CarrySetup, row: HolderRow, line: KPI | undefin
   return setup.weightBp;
 }
 
-export type Change = { reviewId: string; kpis: KPI[]; what: 'added' | 'updated' | 'removed' | 'returned'; before: KPI | null; after: KPI | null };
+export type Change = { reviewId: string; kpis: KPI[]; what: 'added' | 'updated' | 'removed' | 'returned'; before: KPI | null; after: KPI | null;
+  /** The line holds an answer, so only the unit's own fields change on it (app.onehr_retarget_unit_kpi). */
+  answered?: boolean };
 export type Total = { reviewId: string; name: string; code: string | null; totalBp: number };
 
-const totalOf = (kpis: KPI[]) => kpis.reduce((sum, k) => sum + k.weightBp, 0);
+export const totalOf = (kpis: KPI[]) => kpis.reduce((sum, k) => sum + k.weightBp, 0);
 
 /** Every holder whose scorecard would not add up to 100% afterwards; named, never rescaled. */
 function wrongTotals(rows: { row: HolderRow; kpis: KPI[] }[]): Total[] {
@@ -70,15 +85,14 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
   const changes: Change[] = [];
   const after: { row: HolderRow; kpis: KPI[] }[] = [];
   let held = 0, differs = 0, released = 0;
-  /** People whose submitted line would have to change: the database refuses that, so the whole save is refused. */
-  let submitted = 0;
   for (const row of rows) {
     const line = heldLine(row.kpis, setup.id, setup.name);
     if (!line && !setup.covers) continue;
-    if (row.released) { released++; continue; }
+    if (row.released) { released++; if (line && row.acted) held++; continue; }
     const weightBp = setup.covers && !setup.covers(row) ? null : weightFor(setup, row, line);
     if (!line) {
       if (weightBp === null) continue;
+      if (row.rated) { released++; continue; }
       // A new line is the person's to propose with the rest of their KPIs; the approver is set then.
       const added: KPI = {
         id: crypto.randomUUID(), title: setup.name, category: setup.category, description: '', weightBp, unit: setup.unit,
@@ -86,7 +100,7 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
         moderatorEmploymentId: null, approvalChain: [], setting: 'draft', settingApprovals: [], settingRemark: '',
         actual: null, note: '', approvedActual: null, moderationRemark: '', locked: false,
       };
-      if (row.submitted) { submitted++; continue; }
+      // Given to someone who has submitted, the database marks this line as Group People's to fill in: their part stays done.
       const kpis = [...row.kpis, added];
       changes.push({ reviewId: row.reviewId, kpis, what: 'added', before: null, after: added });
       after.push({ row, kpis });
@@ -103,7 +117,11 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
     }
     const meaningMoved = line.scoring.method !== setup.scoring.method
       || (kpiUnitNormalise(line.unit) ?? '') !== (kpiUnitNormalise(setup.unit) ?? '');
-    if (line.locked || (lineActedOn(row, line) && meaningMoved)) {
+    // An answered line takes the unit's figures and keeps its result. A result typed under another method or unit would no
+    // longer mean the same, so that line is held, unless Group People filled it or nobody has answered it yet.
+    const filled = Boolean(line.hrOwned) && line.locked;
+    const waiting = Boolean(line.addedOpen) && line.actual === null && !line.note;
+    if (row.acted ? line.locked || lineActedOn(row, line) : lineActedOn(row, line) && meaningMoved && !filled && !waiting) {
       held++;
       if (meaningMoved) differs++;
       after.push({ row, kpis: row.kpis });
@@ -121,12 +139,12 @@ export function carrySave(setup: CarrySetup, rows: HolderRow[]) {
     const moved = stable({ ...line, buPrev: undefined, category: line.category ?? '', libraryId: line.libraryId ?? null })
       !== stable({ ...next, buPrev: undefined });
     if (!moved) { after.push({ row, kpis: row.kpis }); continue; }
-    if (row.submitted) { submitted++; continue; }
     const kpis = row.kpis.map((k) => (k.id === line.id ? next : k));
-    changes.push({ reviewId: row.reviewId, kpis, what: 'updated', before: line, after: next });
+    changes.push({ reviewId: row.reviewId, kpis, what: 'updated', before: line, after: next,
+      answered: !row.acted && (filled || (row.submitted && !lineUnfilled(line))) });
     after.push({ row, kpis });
   }
-  return { changes, held, differs, released, submitted, wrongTotals: wrongTotals(after) };
+  return { changes, held, differs, released, wrongTotals: wrongTotals(after) };
 }
 
 /** A line the setup added comes off; one it adopted goes back as it was; with nothing kept it is only unlinked. */

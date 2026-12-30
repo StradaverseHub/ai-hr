@@ -29,6 +29,10 @@ export async function ownsCompany(tx: Tx, companyId: string) {
 export const canViewKpiAdmin = (ctx: SessionContext, cycleId: string) =>
   withPerformanceTenant(ctx, async (tx) => (await loadKpiAdminAccess(tx, ctx, cycleId)).mayView);
 
+/** Whether the unit figure card shows for this person on this cycle. */
+export const canFillUnitFigure = (ctx: SessionContext, cycleId: string) =>
+  withPerformanceTenant(ctx, async (tx) => (await loadKpiAdminAccess(tx, ctx, cycleId)).admin('pm.bu_kpi'));
+
 /** Whether the Email page opens for this person: the super admin's alone. */
 export const canOpenEmails = (ctx: SessionContext) =>
   withPerformanceTenant(ctx, async (tx) => (await loadAccess(tx, ctx)).isSuper);

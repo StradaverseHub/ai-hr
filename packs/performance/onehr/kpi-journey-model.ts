@@ -7,7 +7,7 @@ export const KPI_REMARK = 'remark', KPI_SUBMIT = 'confirm';
 function state({ card }: KpiSelf) {
   const own = card.lines.filter((l) => !l.byPeople);
   const unkeyed = own.filter((l) => l.actual === null), unfiled = own.filter((l) => l.needsFile);
-  return { own, unkeyed, unfiled, written: !!card.remark.trim(), submitted: !card.editable && !unkeyed.length };
+  return { own, unkeyed, unfiled, written: card.added || !!card.remark.trim(), submitted: !card.editable && !unkeyed.length };
 }
 
 export function kpiQueue(data: KpiSelf, onRow?: string): JourneyQueue | null {
@@ -57,13 +57,15 @@ export function kpiSignOff(data: KpiSelf): SignOffCheck {
   }
   return {
     ready: data.card.editable && !blockers.length, already: !data.card.editable, blockers, todo,
-    title: 'Submit your KPI results?', detail: 'After you submit, you cannot change them.',
+    title: data.card.added ? 'Submit the added KPI?' : 'Submit your KPI results?', detail: 'After you submit, you cannot change them.',
     confirm: 'Confirm & submit', done: 'Your KPI results are submitted.',
   };
 }
 
 export const kpiOpening = (data: KpiSelf) => ({
-  say: data.window?.note ?? (data.card.editable
+  say: data.window?.note ?? (data.card.added
+    ? `Group People added a KPI after you submitted: ${data.card.lines.filter((l) => !l.locked).map((l) => l.title).join(', ')}. Key in its result and submit it. Everything else stays as you submitted it.`
+    : data.card.editable
     ? `${data.firstName ? `${data.firstName}, k` : 'K'}ey in your results below. Your typing is saved as you go.`
     : 'Your KPI results are submitted.'),
   chips: [],

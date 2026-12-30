@@ -9,12 +9,13 @@ import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { auditAssessmentAdminTx } from './admin-context';
-import { carrySave, carryTakeOff, coversPerson, heldLine, type Change, type HolderRow, type Total } from './bu-kpi-carry-model';
+import { carrySave, carryTakeOff, coversPerson, heldLine, totalOf, type Change, type HolderRow, type Total } from './bu-kpi-carry-model';
 import { carrierModes, weightBandSchema, weightModes } from './bu-kpi-service';
 import { loadKpiAdminAccess, ownsCompany } from './kpi-admin-access';
 import { scaleError } from './kpi-scale';
 import { kpiUnitNormalise } from './kpi-unit-model';
-import { draftScoringSchema, isEarlyYearCycle, kpiSchema } from './model';
+import { completeScoring, draftScoringSchema, isEarlyYearCycle, kpiSchema, scorecard, type KPI, type Policy } from './model';
+import { EARLY_YEAR_UNIT, unitOffProblem, unitOnProblem } from './person-kpi-model';
 import { loadCycle, touchReview } from './review-access';
 
 const figure = z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? null : Number(v.replace(/,/g, ''))) : v ?? null), z.number().finite().nullable());
@@ -79,10 +80,11 @@ async function openCycle(tx: Tx, ctx: SessionContext, cycleId: string, companyId
 }
 
 /** The unit's participating people with their lines, locked for this write, in one read. */
-async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<HolderRow[]> {
-  const rows = await tx.execute<{ review_id: string; grade: string | null; kpis: unknown; name: string | null; code: string | null; submitted: boolean; released: boolean; department: string | null }>(sql`
+async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<(HolderRow & { revision: number })[]> {
+  const rows = await tx.execute<{ review_id: string; grade: string | null; kpis: unknown; name: string | null; code: string | null; submitted: boolean; released: boolean; rated: boolean; revision: number; department: string | null }>(sql`
     select d.name as department, r.review_id, r.grade, r.kpis, p.full_name as name, e.employee_code as code, r.results_submitted_at is not null as submitted,
-      (pr.closed_at is not null or exists(select 1 from performance_onehr_result f where f.review_id = r.review_id and f.tenant_id = r.tenant_id)) as released
+      r.manager_performance is not null as rated, r.revision,
+      (pr.closed_at is not null or r.review_id = any((select app.onehr_unit_kpi_released(${cycleId}::uuid, ${companyId}::uuid))::uuid[])) as released
     from performance_onehr_review r
     join performance_review pr on pr.id = r.review_id and pr.tenant_id = r.tenant_id
     join employment e on e.id = r.employment_id and e.tenant_id = r.tenant_id
@@ -97,24 +99,52 @@ async function unitRows(tx: Tx, cycleId: string, companyId: string): Promise<Hol
   return rows.map((r) => {
     const grade = r.grade === null || r.grade.trim() === '' ? NaN : Number(r.grade);
     return { reviewId: r.review_id, department: r.department, name: r.name ?? r.code ?? r.review_id, code: r.code, grade: Number.isFinite(grade) ? Math.trunc(grade) : null,
-      kpis: z.array(kpiSchema).parse(r.kpis ?? []), submitted: r.submitted, released: r.released };
+      kpis: z.array(kpiSchema).parse(r.kpis ?? []), submitted: r.submitted, released: r.released, rated: r.rated, revision: Number(r.revision) };
   });
 }
 
+/** The audit row of one line a BU KPI changed. */
+export async function auditBuKpiLineTx(tx: Tx, ctx: SessionContext, setupId: string, c: Pick<Change, 'reviewId' | 'what' | 'before' | 'after'>) {
+  await auditAssessmentAdminTx(tx, ctx, c.reviewId, `bu-kpi-line-${c.what}`, { setupId, kpiId: (c.before ?? c.after)!.id, before: c.before, after: c.after });
+}
+/** Their KPI lines are theirs to redo: a line was lost, or the weights no longer make 100%. It emails nobody: a unit KPI
+ * line is Group People's to fill, and OneHR sends nothing for a line taken off or a weight. */
+export async function buKpiRedoTx(tx: Tx, ctx: SessionContext, reviewId: string, setupId: string, totalBp: number) {
+  await auditAssessmentAdminTx(tx, ctx, reviewId, 'bu-kpi-redo', { setupId, totalBp });
+}
+
 /** One write and one audit row a person. A line taken off or given back, or a total no longer 100%, is theirs to redo. */
-async function writeCarried(tx: Tx, ctx: SessionContext, setupId: string, rows: HolderRow[], changes: Change[], wrong: Total[]) {
+async function writeCarried(tx: Tx, ctx: SessionContext, unit: { policy: Policy; companyId: string }, setupId: string, rows: (HolderRow & { revision: number })[], changes: Change[], wrong: Total[]) {
   const latest = new Map(changes.map((c) => [c.reviewId, c.kpis]));
-  for (const [reviewId, kpis] of latest) await touchReview(tx, reviewId, { kpis });
+  let remoderated = 0;
+  // A line already answered: the database keeps the answer and hands a moderation back where the figures moved.
+  const revision = new Map(rows.map((r) => [r.reviewId, r.revision]));
+  const answered = new Set<string>();
   for (const c of changes) {
-    await auditAssessmentAdminTx(tx, ctx, c.reviewId, `bu-kpi-line-${c.what}`, { setupId, kpiId: (c.before ?? c.after)!.id, before: c.before, after: c.after });
+    if (!c.answered || !c.after) continue;
+    const card = c.kpis.every((k) => k.locked) && totalOf(c.kpis) === 10000 ? scorecard(c.kpis, unit.policy, unit.companyId, true) : null;
+    const rating = card?.score != null ? card : null;
+    const [done] = await tx.execute<{ out: { line: unknown; remoderated: boolean } }>(sql`select app.onehr_retarget_unit_kpi(${c.reviewId}::uuid, ${revision.get(c.reviewId)!}::integer,
+      ${c.after.id}::uuid, ${JSON.stringify(c.after)}::jsonb, ${rating?.band ?? null}::text, ${rating ? String(rating.score) : null}::numeric) as out`);
+    c.after = kpiSchema.parse(done!.out.line);
+    if (done!.out.remoderated) remoderated++;
+    answered.add(c.reviewId);
   }
+  const submitted = new Set(rows.filter((r) => r.submitted).map((r) => r.reviewId));
+  for (const [reviewId, kpis] of latest) {
+    if (answered.has(reviewId)) continue;
+    // The one line Group People still had to fill came off: the rating follows, as it does when they fill it.
+    const final = submitted.has(reviewId) && kpis.every((k) => k.locked) && totalOf(kpis) === 10000 ? scorecard(kpis, unit.policy, unit.companyId, true) : null;
+    await touchReview(tx, reviewId, { kpis, ...(final?.score != null ? { managerPerformance: final.band, managerScore: String(final.score) } : {}) });
+  }
+  for (const c of changes) await auditBuKpiLineTx(tx, ctx, setupId, c);
   const off = new Map(wrong.map((w) => [w.reviewId, w.totalBp]));
   const lost = new Set(changes.filter((c) => c.what === 'removed' || c.what === 'returned').map((c) => c.reviewId));
   for (const row of rows) {
     if (!latest.has(row.reviewId) || !(lost.has(row.reviewId) || off.has(row.reviewId))) continue;
-    await auditAssessmentAdminTx(tx, ctx, row.reviewId, 'bu-kpi-redo', { setupId, totalBp: off.get(row.reviewId) ?? 10000 });
-    queueRedoEmail();
+    await buKpiRedoTx(tx, ctx, row.reviewId, setupId, off.get(row.reviewId) ?? 10000);
   }
+  return { withResults: answered.size, remoderated };
 }
 
 /** What to tell the admin about totals; names, never a rescale. */
@@ -125,9 +155,6 @@ function totalsNote(wrong: Total[]): string {
 }
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
-
-/** The redo email is queued here once it is built (EMAILS.md, "Settled"). */
-function queueRedoEmail(): void {}
 
 type LibraryRow = { id: string; name: string; company_id: string | null; bu_level: boolean | null; unit: string | null; category: string | null };
 
@@ -275,15 +302,15 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
       id, name, unit, scoring, libraryId: old ? old.library_id : libraryId, category: old ? old.category : entry!.category ?? '',
       weightMode, weightBp, weightBands, ...(early ? { covers } : {}),
     }, rows);
-    if (carried.submitted) {
-      throw Error(`'${name}': ${people(carried.submitted)} submitted their results, and changing a submitted KPI line is not built yet. Nothing was saved.`);
-    }
-    await writeCarried(tx, ctx, id, rows, carried.changes, carried.wrongTotals);
-    const counts = { updated: carried.changes.length, held: carried.held, differs: carried.differs, released: carried.released };
+    const done = await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, id, rows, carried.changes, carried.wrongTotals);
+    const counts = { updated: carried.changes.length, held: carried.held, differs: carried.differs, released: carried.released, ...done };
     await auditAssessmentAdminTx(tx, ctx, id, 'bu-kpi-saved', { cycleId: v.cycleId, companyId: v.companyId, name, unit, scoring, weightBp, added: !old, ...counts });
     const note = `Saved. ${people(counts.updated)} updated.`
-      + (counts.held ? ` ${people(counts.held)} held: someone acted on the line.` : '')
-      + (counts.released ? ` ${people(counts.released)} with a released result left as they were.` : '')
+      + (counts.withResults ? ` ${people(counts.withResults)} with results took the target.` : '')
+      + (counts.remoderated ? ` ${counts.remoderated} went back to their moderators.` : '')
+      + (counts.differs ? ` ${people(counts.differs)} held: the method or unit differs.` : '')
+      + (counts.held > counts.differs ? ` ${people(counts.held - counts.differs)} held: someone acted on the line.` : '')
+      + (counts.released ? ` ${people(counts.released)} whose rating is set or result released left as they were.` : '')
       + totalsNote(carried.wrongTotals);
     return { id, name, note, ...counts, wrongTotals: carried.wrongTotals };
   });
@@ -292,13 +319,13 @@ export async function saveBuKpi(ctx: SessionContext, input: unknown) {
 export async function takeOffBuKpi(ctx: SessionContext, input: unknown) {
   const v = z.object({ cycleId: z.uuid(), companyId: z.uuid(), setupId: z.uuid() }).parse(input);
   return withPerformanceTenant(ctx, async (tx) => {
-    await openCycle(tx, ctx, v.cycleId, v.companyId);
+    const { cycle } = await openCycle(tx, ctx, v.cycleId, v.companyId);
     const [old] = await tx.execute<{ name: string; library_id: string | null; made: string | null }>(sql`select name, library_id, carriers_config->>'made' as made
       from performance_onehr_bu_kpi where id = ${v.setupId}::uuid and cycle_id = ${v.cycleId}::uuid and company_id = ${v.companyId}::uuid and taken_off_at is null for update`);
     if (!old) throw Error('That BU KPI is no longer saved for this unit.');
     const rows = await unitRows(tx, v.cycleId, v.companyId);
     const carried = carryTakeOff(v.setupId, rows);
-    await writeCarried(tx, ctx, v.setupId, rows, carried.changes, carried.wrongTotals);
+    await writeCarried(tx, ctx, { policy: cycle.policy, companyId: v.companyId }, v.setupId, rows, carried.changes, carried.wrongTotals);
     const removed = carried.changes.filter((c) => c.what === 'removed').length;
     const counts = { removed, returned: carried.changes.length - removed, held: carried.held };
     const note = `${counts.removed} taken off, ${counts.returned} given back as they were` + (counts.held ? `, ${counts.held} held: someone acted on them` : '') + '.' + totalsNote(carried.wrongTotals);
@@ -313,4 +340,55 @@ export async function takeOffBuKpi(ctx: SessionContext, input: unknown) {
     await auditAssessmentAdminTx(tx, ctx, v.setupId, 'bu-kpi-taken-off', { cycleId: v.cycleId, companyId: v.companyId, name: old.name, stays: carried.held > 0, ...counts });
     return { name: old.name, note: carried.held ? `Still a BU KPI: ${note}` : `No longer a BU KPI: ${note}`, ...counts, wrongTotals: carried.wrongTotals };
   });
+}
+
+/** The unit's BU KPIs as set up now, and how many carry each. */
+export async function unitSetups(tx: Tx, cycleId: string, companyId: string) {
+  const rows = await tx.execute<{ id: string; library_id: string | null; name: string; category: string | null; unit: string | null; scoring: unknown; carriers: string; weight_mode: string; people: string[] | null; linked: number }>(sql`
+    select s.id, s.library_id, s.name, s.category, s.unit_of_measure as unit, s.scoring, s.carriers, s.weight_mode, s.carriers_config->'people' as people,
+      (select count(*)::int from performance_onehr_review r, jsonb_array_elements(r.kpis) k where r.cycle_id = s.cycle_id and r.company_id = s.company_id and k->>'buKpiId' = s.id::text) as linked
+    from performance_onehr_bu_kpi s where s.cycle_id = ${cycleId}::uuid and s.company_id = ${companyId}::uuid and s.taken_off_at is null order by s.name, s.id`);
+  return rows.map((s) => ({ id: s.id, libraryId: s.library_id, name: s.name, category: s.category ?? '', unit: s.unit ?? '', scoring: draftScoringSchema.parse(s.scoring),
+    carriers: s.carriers, weightMode: s.weight_mode, people: s.people ?? [], linked: s.linked }));
+}
+
+type One = { cycleId: string; companyId: string; reviewId: string; setupId: string };
+/** What putting one person on a unit KPI, or taking them off, shares: the unit's own checks, then their row and the setup. */
+async function openOne(tx: Tx, ctx: SessionContext, v: One) {
+  const { cycle, isSuper } = await openCycle(tx, ctx, v.cycleId, v.companyId);
+  if (!isSuper) throw Error('You have view access only on BU KPIs.');
+  if (isEarlyYearCycle(cycle.policy)) throw Error(EARLY_YEAR_UNIT);
+  await tx.execute(sql`select 1 from performance_onehr_bu_kpi where id = ${v.setupId}::uuid for update`);
+  const setup = (await unitSetups(tx, v.cycleId, v.companyId)).find((s) => s.id === v.setupId);
+  const row = (await unitRows(tx, v.cycleId, v.companyId)).find((r) => r.reviewId === v.reviewId);
+  if (!setup || !row || row.released) throw Error('That line is not on a BU KPI of their unit.');
+  return { unit: { policy: cycle.policy, companyId: v.companyId }, setup, row };
+}
+const keepPeople = (tx: Tx, ctx: SessionContext, setupId: string, codes: Iterable<string>) => tx.execute(sql`update performance_onehr_bu_kpi
+  set carriers_config = carriers_config || ${JSON.stringify({ people: [...new Set(codes)].sort() })}::jsonb, updated_at = now(), updated_by = ${ctx.userId ?? null}::uuid where id = ${setupId}::uuid`);
+
+/** Puts one person on their unit's KPI at their own weight, at the unit's figures (OneHR `_bu_kpi_add_one`). */
+export async function carryOne(tx: Tx, ctx: SessionContext, v: One & { weight: number; line: Partial<KPI> }): Promise<KPI> {
+  const { unit, setup, row } = await openOne(tx, ctx, v);
+  const problem = unitOnProblem(setup, row.kpis, setup.name, v.weight);
+  if (problem) throw Error(problem);
+  const { changes: [c], wrongTotals } = carrySave({ ...setup, weightMode: 'one', weightBp: Math.round(v.weight * 100), weightBands: [], covers: () => true }, [row]);
+  if (c?.what !== 'added' || !c.after) throw Error('That did not come out as planned, so nothing was changed.');
+  // Outside an Early Year nobody sets KPIs any more, so the line is set as it goes on.
+  const line: KPI = { ...c.after, ...v.line, scoring: completeScoring(c.after.scoring) };
+  await writeCarried(tx, ctx, unit, setup.id, [row], [{ ...c, after: line, kpis: c.kpis.map((k) => (k.id === line.id ? line : k)) }], wrongTotals);
+  await keepPeople(tx, ctx, setup.id, [...setup.people, ...(row.code ? [row.code] : [])]);
+  return line;
+}
+
+/** Takes one person off their unit's KPI (OneHR `_bu_kpi_remove_one`): true when their own line came back as it was. */
+export async function dropOne(tx: Tx, ctx: SessionContext, v: One & { acted: boolean }): Promise<boolean> {
+  const { unit, setup, row } = await openOne(tx, ctx, v);
+  const problem = unitOffProblem(setup, row.code, setup.linked, v.acted);
+  if (problem) throw Error(problem);
+  const { changes, held, wrongTotals } = carryTakeOff(setup.id, [row]);
+  if (held || changes.length !== 1) throw Error('That did not come out as planned, so nothing was changed.');
+  await writeCarried(tx, ctx, unit, setup.id, [row], changes, wrongTotals);
+  await keepPeople(tx, ctx, setup.id, setup.people.filter((c) => c !== row.code));
+  return changes[0]!.what === 'returned';
 }

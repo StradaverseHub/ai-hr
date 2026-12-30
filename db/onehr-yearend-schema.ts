@@ -293,6 +293,7 @@ export const onehrYeKpiTarget = pgTable('onehr_ye_kpi_target', {
   subjectId: integer('subject_id').notNull(),
   businessGroup: text('business_group').notNull(),
   company: text('company'),
+  department: text('department'),
   weightage: doublePrecision('weightage').notNull(),
   bgPending: integer('bg_pending').notNull().default(0),
   method: text('method').notNull(),

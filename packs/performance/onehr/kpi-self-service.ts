@@ -48,7 +48,9 @@ async function read(ctx: SessionContext, reviewId: string) {
     const file = view.attachments.find(a => a.id === link.attachmentId);
     return file ? [{ kpiId: link.kpiId, id: file.id, fileName: file.fileName, canRemove: file.canRemove }] : [];
   });
-  const window = windowOf(policy, new Date())
+  // A line given after they submitted stays theirs to answer past the closing date.
+  const adding = view.resultsSubmitted && kpis.some(k => k.addedOpen);
+  const window = (adding ? null : windowOf(policy, new Date()))
     ?? (view.finalized ? { state: 'locked' as const, note: 'This assessment has been finalized.' } : null);
   const card = ownKpiCard({ kpis, policy, companyId: view.companyId, draft, submitted: view.resultsSubmitted, remark: view.selfRemark, filed: files.map(f => f.kpiId), evidence: policy.modules.evidence });
   const data: KpiSelf = {
@@ -91,13 +93,13 @@ export async function submitKpiSelf(ctx: SessionContext, reviewId: string, guard
   const { data, draft } = now;
   if (data.window) return { ok: false, error: data.window.note };
   if (guard.draftRevision !== data.draftRevision) return { ok: false, error: 'This draft changed. Reload before saving.' };
-  const own = data.card.lines.filter(l => !l.byPeople);
+  const own = data.card.lines.filter(l => data.card.editable ? !l.locked : !l.byPeople);
   const unkeyed = own.filter(l => l.actual === null);
   if (data.card.editable && unkeyed.length) return { ok: false, error: `Still to key: ${unkeyed.map(l => l.title).join(', ')}.` };
   const unfiled = own.filter(l => l.needsFile);
   if (unfiled.length) return { ok: false, error: `Attach a supporting file to every Above Expectation or Outstanding KPI before submitting: ${unfiled.map(l => l.title).join(', ')}.` };
   try {
-    await submitOnehrResults(ctx, reviewId, guard.revision, own.map(l => ({ id: l.id, actual: l.actual, note: l.note })), draft?.remark ?? data.card.remark);
+    await submitOnehrResults(ctx, reviewId, guard.revision, own.map(l => ({ id: l.id, actual: l.actual, note: l.note })), data.card.added ? '' : draft?.remark ?? data.card.remark);
   } catch (e) { return refusal(e); }
   return after(ctx, reviewId);
 }
