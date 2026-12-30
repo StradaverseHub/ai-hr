@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { lockAccessConfigurationWriteTx } from '../../../core/access-configuration-lock';
 import { withTenant, type SessionContext, type Tx } from '../../../db/client';
 import type { AdminScopeKind } from './access-admin-items';
-import { audit, isSuperSession, superWrite, type RoleResult } from './role-admin-service';
+import { audit, isSuperSession, readyRoles, superWrite, type RoleResult } from './role-admin-service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PICK_PERSON = 'Choose the person from the list: an active staff member.';
@@ -123,6 +123,7 @@ export async function listAdminHolders(session: SessionContext, search: string):
   if (!isSuperSession(session)) return null;
   const q = search.trim().toLowerCase();
   return withTenant(session, async (tx) => {
+    await readyRoles(tx);
     const all = await companies(tx);
     const everyone = await people(tx, null);
     const byUser = await scopes(tx, null);
