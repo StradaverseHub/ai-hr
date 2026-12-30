@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "Profil direktori kakitangan",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "Profil",
         "family": "Keluarga",
         "job": "Pekerjaan",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",

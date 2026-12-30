@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "Hồ sơ danh bạ nhân viên",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "Hồ sơ",
         "family": "Gia đình",
         "job": "Việc làm",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",

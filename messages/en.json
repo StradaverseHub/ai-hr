@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "Staff directory profile",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "Profile",
         "family": "Family",
         "job": "Employment",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",

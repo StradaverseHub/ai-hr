@@ -1,3 +1,4 @@
+import { requireOnehrAdminAccess } from '@/lib/authz';
 import Link from 'next/link';
 import { Card, PageHeader, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
@@ -9,6 +10,7 @@ const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appra
 
 /** Grade H people: the list with Search in and filters, and "Add a person". */
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
+  await requireOnehrAdminAccess();
   const q = await searchParams;
   const v = await listGradehAction(q);
   return (

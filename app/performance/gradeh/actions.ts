@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { publicErrorMessage } from '@/lib/public-error';
-import { getSession } from '@/lib/session';
+import { requireOnehrAdminAccess } from '@/lib/authz';
 import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/performance/onehr/gradeh-people-model';
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
 
@@ -23,7 +23,7 @@ const filterSchema = z.object({
 const hidden = (error: unknown): boolean => error instanceof Error && (error.message === 'Not found.' || error.message === PERSON_NOT_FOUND);
 
 export async function listGradehAction(filter: unknown) {
-  const s = await getSession();
+  const s = await requireOnehrAdminAccess();
   try {
     return await gradehPeople(s, filterSchema.parse(filter));
   } catch (error) {
@@ -33,7 +33,7 @@ export async function listGradehAction(filter: unknown) {
 }
 
 export async function openGradehAction(employmentId: string) {
-  const s = await getSession();
+  const s = await requireOnehrAdminAccess();
   try {
     return await gradehPerson(s, employmentId);
   } catch (error) {
@@ -45,7 +45,7 @@ export async function openGradehAction(employmentId: string) {
 export type AddGradehState = { error?: string; message?: string };
 
 export async function addGradehAction(_before: AddGradehState, form: FormData): Promise<AddGradehState> {
-  const s = await getSession();
+  const s = await requireOnehrAdminAccess();
   const text = (key: string) => String(form.get(key) ?? '').trim();
   if (!text('employmentId')) return { error: 'Choose the person.' };
   try {

@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "โปรไฟล์สมุดรายชื่อพนักงาน",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "โปรไฟล์",
         "family": "ครอบครัว",
         "job": "การจ้างงาน",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",

@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "员工通讯录档案",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "个人资料",
         "family": "家庭",
         "job": "任职信息",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",

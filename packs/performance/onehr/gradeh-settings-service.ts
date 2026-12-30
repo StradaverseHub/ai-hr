@@ -243,6 +243,7 @@ export async function saveGradehSetting(ctx: SessionContext, action: GradehSetti
         if (!stored.get(`gradeh_points@${other}`)) put(`gradeh_points@${other}`, old);
         if (!stored.get(`gradeh_pot_cuts@${other}`)) put(`gradeh_pot_cuts@${other}`, orgCuts);
       }
+      remark = remarkOf(f.remark);
       put('gradeh_points', next); put('gradeh_pot_cuts', orgAfter);
       const range = (c: number[]) => `Mid from ${c[0]}, High from ${c[1]}`;
       if (when === 'next') {

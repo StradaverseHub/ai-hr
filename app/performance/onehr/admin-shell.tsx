@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
 import { adminPageHref, adminSection, adminSectionHref, adminSectionList, visibleAdminPages, type AdminSection } from '@/packs/performance/onehr/admin-sections';
+import { gradehSwitchedOn } from '@/packs/performance/onehr/gradeh-people-service';
 import { PerformanceAdminAssistant } from './admin-assistant';
 
 const groups = ['top', 'modules', 'end'] as const satisfies readonly AdminSection['group'][];
@@ -54,7 +55,7 @@ export async function PerformanceAdminShell({ cycleId, cycleName, section, tab, 
             {cycleName && !state && <span className="text-sm text-muted-foreground">{cycleName}</span>}
           </div>
           <nav aria-label={title} className="flex gap-1 overflow-x-auto border-b border-border">
-            {current.tabs.map((x) => (
+            {current.tabs.filter((x) => x.key !== 'gradeh' || gradehSwitchedOn()).map((x) => (
               <Link
                 key={x.key}
                 href={adminPageHref(cycleId, current.key, x.key)}

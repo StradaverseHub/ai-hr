@@ -1443,6 +1443,7 @@
       },
       "directorySubtitle": "பணியாளர் அடைவு சுயவிவரம்",
       "tabs": {
+        "gradeh": "Grade H",
         "profile": "சுயவிவரம்",
         "family": "குடும்பம்",
         "job": "வேலைவாய்ப்பு",
@@ -40721,6 +40722,7 @@
         "reports": "Reports"
       },
       "pages": {
+        "gradeh": "Grade H",
         "list": "List",
         "progress": "Progress",
         "importKpiTargets": "Import KPI targets",
