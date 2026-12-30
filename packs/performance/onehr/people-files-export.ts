@@ -72,7 +72,7 @@ export async function userSheets(tx: Tx, ctx: SessionContext, cycleId: string): 
 
   const reader = await reportReaderTx(tx, ctx, cycleId);
   let taking: Set<string> | null = null, cycleName = '';
-  if (reader.cycle_admin) {
+  if (reader.ticks.has('cycle_admin')) {
     taking = new Set((await assessmentParticipantsTx(tx, cycleId)).filter((r) => r.takingPart).map((r) => r.employmentId));
     cycleName = (await tx.select({ name: reviewCycle.name }).from(reviewCycle).where(eq(reviewCycle.id, cycleId)))[0]?.name ?? '';
   }
