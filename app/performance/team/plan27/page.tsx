@@ -37,6 +37,7 @@ export default async function Plan27Page({ searchParams }: { searchParams: Promi
         <Card>
           <div className="flex flex-col gap-2 p-4">
             <h1 className="text-lg font-semibold">Your people&apos;s 70-20-10</h1>
+            <p className="text-sm"><Link href="/performance/team/checkin27" className="text-muted-foreground hover:text-foreground">Their quarterly check-ins</Link></p>
             {!team.length && <p className="text-sm text-muted-foreground">No one to plan for.</p>}
             <ul className="flex max-h-[60vh] flex-col divide-y divide-border overflow-auto">
               {team.map((p) => (
