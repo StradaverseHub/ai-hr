@@ -271,7 +271,8 @@ function Totals({ totals }: { totals: NonNullable<LeaveGenerationRunResults['tot
           <table aria-label={tRecords('byLeaveType')} data-wrap-headings="" className={tableCls}>
             <thead className={theadCls}>
               <tr>
-                <th scope="col" className={thCls}>{tRecords('leaveType')}</th>
+                {/* On a phone the counts scroll; without a width of its own the name beside them stood one letter to a line. */}
+                <th scope="col" className={cn(thCls, 'min-w-36')}>{tRecords('leaveType')}</th>
                 <th scope="col" className={amountHead}>{tRecords('added')}</th>
                 <th scope="col" className={amountHead}>{tRecords('daysAdded')}</th>
                 <th scope="col" className={amountHead}>{tRecords('upToDate')}</th>

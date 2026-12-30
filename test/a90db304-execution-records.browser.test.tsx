@@ -216,6 +216,7 @@ describe('View Results', () => {
       const box = table.parentElement!;
       box.scrollLeft = box.scrollWidth;
       expect(at(table).right, table.getAttribute('aria-label')!).toBeLessThanOrEqual(at(box).right + 1);
+      for (const first of table.querySelectorAll('tbody td:first-child')) expect(at(first).width, `${table.getAttribute('aria-label')}: room for its words`).toBeGreaterThan(60);
     }
   }, 30_000);
 
