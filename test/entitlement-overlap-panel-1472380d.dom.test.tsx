@@ -425,7 +425,7 @@ describe('Select Eligible Employees of a table somebody was taken out of', () =>
         rows: ask.view === 'takenOut' ? out : [row(3)], more: false, matching: ask.view === 'takenOut' ? 2 : 257,
         check: {
           asOf: OVERLAP_TODAY, startsLater: false, basis: 'b', chosen: 257 + back, inOther: { employees: 0, tables: [] }, joining: back, leaving: { employees: 0, to: [] }, withoutTable: NONE,
-          tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, ...NONE, before: 257, after: 257 + back }], later: null, refusal: null, someCompaniesOnly: false, takenOut: { staying: 2 - back, puttingBack: back },
+          tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, ...NONE, before: 257, after: 257 + back, joining: back }], later: null, refusal: null, someCompaniesOnly: false, takenOut: { staying: 2 - back, puttingBack: back },
         },
       },
     };
