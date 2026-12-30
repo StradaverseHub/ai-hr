@@ -47,7 +47,7 @@ vi.mock('../app/leave/actions', () => ({
   leaveApplySummaryAction: async () => ({ pending: 1, taken: 4, balance: 12, available: 11, expiringSoon: 0 }),
 }));
 vi.mock('../app/leave/on-behalf/actions', () => ({ requestLeaveOnBehalfAction: (data: FormData) => actions.submit(data),
-  previewLeaveOnBehalfApprovalFlowAction: async () => (server.notice ? (await import('./helpers/leave-approval-flow-examples')).EXAMPLES.onBehalf : null) }));
+  previewLeaveOnBehalfApprovalFlowAction: async () => (await import('./helpers/leave-approval-flow-examples')).EXAMPLES.onBehalf }));
 /** What the "Why?" panels of other pages read; this page never asks the Assistant about somebody else. */
 vi.mock('../core/assistant-grant', () => ({ mayUseAssistant: async () => { throw new Error('the Assistant is not asked here'); } }));
 vi.mock('../core/pay-difference', () => ({ explainPayslipDeduction: () => null }));
@@ -164,7 +164,10 @@ const openForm = async () => {
   await answered(dialog);
   return dialog;
 };
-const answered = (dialog: HTMLElement) => waitFor(() => expect(dialog.querySelector('[data-testid="leave-total"]')!.getAttribute('aria-busy')).toBe('false'));
+/** The server has answered about the days and about the approvers. */
+const answered = (dialog: HTMLElement) => waitFor(() => {
+  for (const part of ['[data-testid="leave-total"]', '[data-testid="approval-flow"] [aria-live]']) expect(dialog.querySelector(part)!.getAttribute('aria-busy'), part).toBe('false');
+}, { timeout: 5000 });
 /** Where everything on the open form that is read, filled in or pressed stands. */
 const placesIn = (dialog: HTMLElement) => [...dialog.querySelectorAll('label, input, button, [role="combobox"], [data-testid="submitted-as"], [data-testid="submitted-as-figures"], [data-testid="approval-flow"]')]
   .filter((element) => (element as HTMLElement).offsetParent !== null)
