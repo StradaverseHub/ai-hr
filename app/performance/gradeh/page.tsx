@@ -8,14 +8,14 @@ import { AddGradehPerson } from './add-person';
 type Query = { q?: string; in?: string; route?: string; company?: string };
 const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appraiser', 'HOD'];
 
-/** Grade H people: the list with Search in and filters, and "Add a person". */
+/** Grade H people: the list with Search in and filters, and "Add a person". With no year-end running, the last released people, read only. */
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireOnehrAdminAccess();
   const q = await searchParams;
   const v = await listGradehAction(q);
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title="Grade H people" description={v.cycle ? v.cycle.name : 'No year-end cycle is running.'} />
+      <PageHeader title="Grade H people" description={v.cycle ? `${v.cycle.name}${v.past ? ' · read only' : ''}` : 'No year-end cycle is running.'} />
       {v.cycle && (
         <Card className="space-y-4 p-5">
           <form method="get" className="flex flex-wrap items-end gap-3">

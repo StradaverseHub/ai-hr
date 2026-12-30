@@ -8,8 +8,9 @@ import { ReopenGradeh } from './reopen';
 /** One person on the Grade H list. Where the appraisal stands is not shown until it can be worked out. */
 export default async function GradehPersonPage({ params }: { params: Promise<{ employmentId: string }> }) {
   await requireOnehrAdminAccess();
-  const { cycle, row } = await openGradehAction((await params).employmentId);
-  const reopen = await gradehReopenAction(row.employmentId), final = await gradehFinalAction(row.employmentId);
+  const { cycle, row, final: past } = await openGradehAction((await params).employmentId);
+  // A closed year-end is read only: nothing to change or reopen.
+  const reopen = past ? null : await gradehReopenAction(row.employmentId), final = past ? null : await gradehFinalAction(row.employmentId);
   const facts: [string, string | null][] = [
     ['Employee ID', row.employeeNo],
     ['Business group', row.businessGroup],
@@ -19,10 +20,11 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
     ['Appraiser', row.appraiser],
     ['HOD', row.hod],
     ['Taking part', `On the ${cycle.name} Grade H list`],
+    ...(past ? [['Final performance', past.perf], ['Final potential', past.pot]] as [string, string][] : []),
   ];
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title={row.name} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
+      <PageHeader title={row.name} description={past ? `${cycle.name} · read only` : undefined} back={{ href: '/performance/gradeh', label: 'Grade H people' }} />
       <Card className="p-5">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {facts.map(([label, value]) => (

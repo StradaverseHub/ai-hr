@@ -54,6 +54,22 @@ function rowOf(a: Access, r: typeof T.$inferSelect): GradehRow | null {
   };
 }
 
+/** The newest closed year-end with released results in this admin's scope, those people only. Null while a year-end is running. */
+async function pastTx(tx: Tx, a: Access) {
+  if (!a.admin('gradeh.read') || await yearEnd(tx)) return null;
+  const final = sql<{ perf: string; pot: string } | null>`app.onehr_gradeh_released_band(${T.cycleId}, ${T.employmentId})`;
+  const found = await tx.select({ stored: T, cycleId: reviewCycle.id, name: reviewCycle.name, final })
+    .from(T).innerJoin(reviewCycle, eq(reviewCycle.id, T.cycleId)).innerJoin(onehrCycle, eq(onehrCycle.cycleId, reviewCycle.id))
+    .where(and(eq(reviewCycle.status, 'closed'), sql`${onehrCycle.policy} ->> 'kind' = 'year_end'`))
+    .orderBy(desc(reviewCycle.periodEnd), desc(reviewCycle.createdAt));
+  const mine = found.flatMap((r) => {
+    const row = r.final ? rowOf(a, r.stored) : null;
+    return row && r.final ? [{ cycle: { id: r.cycleId, name: r.name }, row, final: r.final }] : [];
+  });
+  const cycle = mine[0]?.cycle;
+  return cycle ? { cycle, people: mine.filter((r) => r.cycle.id === cycle.id) } : null;
+}
+
 async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
   const stored = await tx.select().from(T).where(eq(T.cycleId, cycleId));
   return stored.map((r) => rowOf(a, r)).filter((r): r is GradehRow => r !== null);
@@ -76,27 +92,40 @@ export async function gradehPeople(ctx: SessionContext, filter: GradehFilter = {
     const a = await open(tx, ctx);
     if (!a.admin('gradeh.read')) throw new Error('Not found.');
     const cycle = await yearEnd(tx);
+    const past = cycle ? null : await pastTx(tx, a);
     const may = { canAdd: !a.adminRefusal('gradeh.people'), isSuper: a.isSuper };
-    if (!cycle) return { ...may, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
+    if (past) {
+      const all = past.people.map((p) => p.row);
+      return {
+        ...may, canAdd: false, past: true, cycle: past.cycle, rows: filterRows(all, filter), total: all.length,
+        companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(), candidates: [],
+      };
+    }
+    if (!cycle) return { ...may, past: false, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
     const all = await rowsTx(tx, a, cycle.cycleId);
     return {
-      ...may, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
+      ...may, past: false, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
       companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
       candidates: await candidatesTx(tx, a, cycle.cycleId),
     };
   });
 }
 
-/** One person's Grade H row, read only. */
+/** One person's Grade H row, read only. `final` is a closed year-end's released bands; on a running cycle it is null. */
 export async function gradehPerson(ctx: SessionContext, employmentId: string) {
   return withPerformanceTenant(ctx, async (tx) => {
     const a = await open(tx, ctx);
     const cycle = await yearEnd(tx);
-    if (!cycle || !z.uuid().safeParse(employmentId).success) throw new Error(PERSON_NOT_FOUND);
+    if (!z.uuid().safeParse(employmentId).success) throw new Error(PERSON_NOT_FOUND);
+    if (!cycle) {
+      const past = await pastTx(tx, a), one = past?.people.find((p) => p.row.employmentId === employmentId);
+      if (!past || !one) throw new Error(PERSON_NOT_FOUND);
+      return { cycle: past.cycle, row: one.row, final: one.final };
+    }
     const [stored] = await tx.select().from(T).where(and(eq(T.cycleId, cycle.cycleId), eq(T.employmentId, employmentId)));
     const row = stored ? rowOf(a, stored) : null;
     if (!row) throw new Error(PERSON_NOT_FOUND);
-    return { cycle: { id: cycle.cycleId, name: cycle.name }, row };
+    return { cycle: { id: cycle.cycleId, name: cycle.name }, row, final: null };
   });
 }
 
