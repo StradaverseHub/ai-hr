@@ -190,7 +190,12 @@ describe('exact native source ownership at callback tail',()=>{
    const [holder]=await tx.execute<{pid:number}>(sql`select pg_backend_pid() as pid`);
    // Cancellation first locks the selected request FOR UPDATE; type editing also waits on its row.
    // Observe that real wait without awaiting completion inside the transaction that owns FOR SHARE.
-   writer=kind==='cancel'?cancelClaim(a,claim.id):updateClaimType(a,{id:type.id,name:'Changed canonical type label',requiresReceipt:type.requiresReceipt,defaultTaxable:type.defaultTaxable});
+   // As admission commits, its row lock goes an instant before its tenant custody. A type edit woken in between is refused as
+   // busy (55P03, nothing written, "try again" on the screen), like any other claims write under custody: try it once more.
+   const editType=()=>updateClaimType(a,{id:type.id,name:'Changed canonical type label',requiresReceipt:type.requiresReceipt,defaultTaxable:type.defaultTaxable});
+   writer=kind==='cancel'?cancelClaim(a,claim.id):editType().catch((error:{cause?:{code?:string;message?:string}})=>{
+    if(error.cause?.code==='55P03'&&error.cause.message==='Claims source is busy')return editType();throw error;
+   });
    await observedBlocked(holder.pid,writer);
    expect(transport).not.toHaveBeenCalled();expect((await owner.db.select().from(schema.claimRequest).where(eq(schema.claimRequest.id,claim.id)))[0].status).toBe('pending');observed=true;
   };

@@ -17,6 +17,7 @@ import { useDatabaseErrorText } from '@/components/database-error-text';
 import { Button, Card, Field, buttonVariants, inputCls } from '@/components/ui';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
+import { SameSpace } from '@/components/ui/same-space';
 import {
   normalizeWorkEmailDomain, workEmailExample, WORK_EMAIL_EXAMPLE_NAME, WORK_EMAIL_USERNAME_RULES, WORK_EMAIL_WHEN_TAKEN,
   type WorkEmailUsernameRule, type WorkEmailWhenTaken,
@@ -179,7 +180,10 @@ export function WorkEmailTemplateForm({ initial, groupAdmin, companies, listHref
             <span className="my-auto min-w-0 [overflow-wrap:anywhere]">{whenTaken === 'number' ? t.rich('example.number', words) : t.rich('example.random', words)}</span>
           </p>
           <Link href={listHref} scroll={false} className={buttonVariants({ variant: 'outline' })}>{t('cancel')}</Link>
-          <Button type="submit" className="min-w-24" aria-busy={pending} disabled={busy}>{busy ? t('saving') : t('save')}</Button>
+          {/* Always as wide as its longest word, with room for the spinner: Cancel beside it stays where it is. */}
+          <Button type="submit" className="relative px-8 [&>.action-spinner]:absolute [&>.action-spinner]:left-2.5 [&>.action-spinner]:me-0!" aria-busy={pending} disabled={busy}>
+            <SameSpace center show={busy ? 'saving' : 'save'} options={[{ key: 'save', text: t('save') }, { key: 'saving', text: t('saving') }]} />
+          </Button>
         </div>
       </form>
     </Card>
