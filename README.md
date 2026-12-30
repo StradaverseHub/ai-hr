@@ -10,6 +10,8 @@ Read `package.json` for supported runtimes and commands. Install with `pnpm inst
 
 Use focused tests during development and the repository gate/resource policy before release. A build is separate from tests and rendered acceptance. Bundled statutory behavior requires source/provenance review and appropriate sign-off; passing calculations do not establish filing acceptance.
 
+Appraisal form words and achievement scales are not in this repository: load them from a private file with `scripts/onehr-form-text.ts` (usage at its top). The file is `{"form":"gradeh-appraisal","version":1,"language":"en","text":{"attribute.i-initiative.title":"Example title", ...},"scales":{"EXAMPLE-A":{"kind":"rounded","edges":[10,20,30,40]}}}`: one `text` entry for every key in `packs/performance/onehr/form-text-model.ts`, and one scale a company, `rounded` or `exact`.
+
 ## Source map
 
 | Area | Source |

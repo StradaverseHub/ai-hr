@@ -17,6 +17,7 @@ import { gradehSetting } from './gradeh-model';
 import {
   ADDED_UP, answersIn, draftBlockers, draftScores, draftStatus, lineIn, ratingsIn, remark, type Draft,
 } from './gradeh-appraisal-model';
+import { gradehFormText, gradehScales } from './form-text-service';
 import { policySchema } from './model';
 
 const NOT_FOUND = 'Not found.';
@@ -39,6 +40,7 @@ async function open(tx: Tx, ctx: SessionContext) {
     perfCuts: gradehSetting('gradeh_perf_cuts', stored, cycle.cycleId),
     potCuts: gradehSetting('gradeh_pot_cuts', stored, cycle.cycleId),
     points: gradehSetting('gradeh_points', stored, cycle.cycleId),
+    scales: await gradehScales(tx),
   };
   return { a, me, cycle, settings };
 }
@@ -106,7 +108,7 @@ export async function gradehTeam(ctx: SessionContext) {
   });
 }
 
-export async function gradehDraft(ctx: SessionContext, employmentId: string) {
+export async function gradehDraft(ctx: SessionContext, employmentId: string, locale?: string) {
   const id = z.string().uuid().parse(employmentId);
   return withPerformanceTenant(ctx, async (tx) => {
     const { a, me, cycle, settings } = await open(tx, ctx);
@@ -116,6 +118,7 @@ export async function gradehDraft(ctx: SessionContext, employmentId: string) {
     return {
       cycleId: cycle.cycleId, person, draft: d, ready: ready(d), status: draftStatus(d, ready(d)),
       scores: draftScores(d, settings), blockers: draftBlockers(d, settings),
+      text: await gradehFormText(tx, locale),
     };
   });
 }

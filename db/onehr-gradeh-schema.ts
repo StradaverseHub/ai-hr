@@ -80,3 +80,14 @@ export const onehrGradehLpAnswer = pgTable('onehr_gradeh_lp_answer', {
   stmt: integer('stmt').notNull(),
   answer: text('answer').$type<'yes' | 'not_yet'>().notNull(),
 });
+
+export const onehrFormText = pgTable('onehr_form_text', {
+  tenantId: uuid('tenant_id').notNull(),
+  form: text('form').notNull(),
+  version: integer('version').notNull(),
+  language: text('language').notNull(),
+  key: text('key').notNull(),
+  value: text('value').notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  updatedBy: uuid('updated_by').notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.form, t.version, t.language, t.key] })]);
