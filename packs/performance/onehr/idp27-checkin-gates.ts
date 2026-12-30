@@ -37,10 +37,8 @@ export async function ownPlanCountsInstead(tx: Tx, employmentId: string, planYea
   // The plan row keeps no time, so the time is the approving (or sharing) event's.
   const closed = own.status === 'closed';
   const [last] = await tx.execute<{ later: boolean | null }>(sql`
-    select max(e.occurred_at) > ${seventy.savedAt}::timestamptz as later from domain_event e
-    where e.tenant_id = app.current_tenant_id() and e.aggregate_type = 'onehr'
-      and e.aggregate_id = ${closed ? own.id : own.reviewId}::uuid
-      and e.event_type = ${closed ? 'onehr.plan-closed' : 'onehr.plan-shared'}`);
+    select app.onehr_plan_event_at(${closed ? own.id : own.reviewId}::uuid, ${closed ? 'onehr.plan-closed' : 'onehr.plan-shared'})
+      > ${seventy.savedAt}::timestamptz as later`);
   if (last?.later == null) return null;
   // Shared alone counts only where nobody reviews the plan, which this area can't read yet.
   return closed || !last.later ? last.later : null;

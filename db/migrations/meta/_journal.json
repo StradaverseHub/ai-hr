@@ -10081,6 +10081,13 @@
       "when": 1795495017900,
       "tag": "17900_onehr_chair_calc",
       "breakpoints": true
+    },
+    {
+      "idx": 21300,
+      "version": "7",
+      "when": 1795495018700,
+      "tag": "18700_onehr_audit_event_read",
+      "breakpoints": true
     }
   ]
 }
