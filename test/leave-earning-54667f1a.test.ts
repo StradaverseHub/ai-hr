@@ -146,8 +146,6 @@ describe('§6 one owner', () => {
       'core/leave-benefit-date.ts',
       'core/leave-config-health-input.ts',
       'core/leave-entitlement-scheduler.ts',
-      // fed8129b: how a stored line of a run reads, moved out of the file below.
-      'core/leave-generation-log.ts',
       'core/leave-generation.ts',
       'core/leave-policy-review.ts',
       'core/leave-type-schedule.ts',

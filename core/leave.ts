@@ -10681,10 +10681,9 @@ export type LeaveYearGrantRow = {
    * So the SCREEN'S LABEL branches on this, decided here beside the engine's own predicates. (The name is from r299, when
    * no other type could earn; it is part of stored previews and of two tool contracts, so it stays.)
    *
-   * ⚠️ NOT A NEW OUTCOME, AND NOT STORED. `outcome` is persisted verbatim into
-   * `leave_generation_run_item.outcome` (free text, no CHECK — 0400) and into the downloadable log, and the
-   * engine branch has not changed, so it keeps its value: a stranded line logged before this flag existed and
-   * one logged after it read the same. The flag rides the preview line only.
+   * ⚠️ NOT A NEW OUTCOME. The engine branch has not changed, so `outcome` keeps its value. A Generate Entitlement run keeps such a
+   * line as `unconfigured_method` (fed8129b, `storedOutcome` in lib/leave-generation-results.ts); one logged before that has
+   * `earned_method`, and is read by the settings of the day it is looked at.
    */
   earnedMethodNotAnnualLeave: boolean;
   /**
@@ -10694,8 +10693,8 @@ export type LeaveYearGrantRow = {
    *                       employee's years of service on this leave type.
    *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
    *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
-   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome and NOT stored. The run item and the
-   * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
+   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome. It lets the screen say what is missing, and a run
+   * keeps 'prorated_to_zero' as the outcome of the line.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
   /**

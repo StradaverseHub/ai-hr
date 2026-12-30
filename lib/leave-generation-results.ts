@@ -45,6 +45,16 @@ export function generationLineVerdict(l: Parameters<typeof notGrantedCode>[0] & 
   return (l.outcome === 'granted' && l.days > 0) || l.earnedAccrual === 'topped_up' ? 'added' : 'up_to_date';
 }
 
+/**
+ * fed8129b — WHAT A RUN KEEPS OF ONE LINE, as its outcome: the engine's, or, where the engine's stands for more than one reason, the
+ * reason itself (an earning method that is not in use, a share that works out to 0 days). A record says what was so when it was
+ * made: a method that HR chooses afterwards must not give an old line another reason. 'no_band' is what 'no_entitlement' says.
+ */
+export function storedOutcome(l: Parameters<typeof notGrantedCode>[0] & Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual'>): string {
+  const code = generationLinePasses(l) ? l.outcome : notGrantedCode(l);
+  return code === 'no_band' ? 'no_entitlement' : code;
+}
+
 /** fed8129b — the same for an employee the run was asked for and the engine never saw. A correction waits for HR; the other reasons
  *  are rules (the dates of the employment, or no leave type to give). */
 export const notIncludedVerdict = (reason: NotIncludedReason): string => (reason === 'information_correction_review' ? 'information_correction' : 'not_eligible');

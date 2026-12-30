@@ -27,7 +27,6 @@ import {
 } from '../lib/leave-generation-status';
 import type { ListTotal } from '../lib/pagination';
 import { employeeSearchSql } from './employee-selection';
-import { leaveEarningColumns } from './leave';
 import {
   leaveGenerationSelection,
   previewLeaveGeneration,
@@ -223,7 +222,7 @@ export async function leaveGenerationRunEmployees(
           days: leaveGenerationRunItem.days,
           earnedDays: leaveGenerationRunItem.earnedDays,
           failureReason: leaveGenerationRunItem.failureReason,
-          type: { ...leaveEarningColumns, accrualMethod: leaveType.accrualMethod },
+          earningMethod: leaveGenerationRunItem.earningMethod,
           hiredOn: employment.hiredOn,
           terminatedOn: employment.terminatedOn,
         })

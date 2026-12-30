@@ -753,7 +753,7 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect((await leaveEntitlementBreakdown(ctx(), employmentId, typeId, MID))!.entitlementStatus).toBe('earned_accrual');
   });
 
-  it('GENERATE ENTITLEMENT — the stranded line is flagged, Annual Leave is not; the STORED outcome is unchanged', async () => {
+  it('GENERATE ENTITLEMENT — the stranded line is flagged, Annual Leave is not; the run keeps which of the two it was', async () => {
     const sick = await mkType('SICK', 'Medical Leave');
     for (const id of [sick, b.annualLeaveTypeId]) {
       await setMethod(id, 'earned_monthly');
@@ -775,14 +775,15 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
     expect(lineFor(preview.lines, sick)).toEqual([{ outcome: 'earned_method', flag: true }]);
     expect(lineFor(preview.lines, b.annualLeaveTypeId)).toEqual([{ outcome: 'earned_method', flag: false }]);
 
-    // NOT A NEW STORED VALUE: the processing log keeps the engine's outcome verbatim for both.
+    // The engine's outcome is the same for both. fed8129b: the record keeps the stranded one under its own reason, so a method HR
+    // chooses later does not change what an old run says.
     const run = await runLeaveGeneration(ctx(), req);
     const stored = await owner.db
       .select({ leaveTypeId: schema.leaveGenerationRunItem.leaveTypeId, outcome: schema.leaveGenerationRunItem.outcome })
       .from(schema.leaveGenerationRunItem)
       .where(eq(schema.leaveGenerationRunItem.runId, run.runId!))
       .orderBy(asc(schema.leaveGenerationRunItem.leaveTypeId));
-    expect(stored.filter((r) => r.leaveTypeId === sick).map((r) => r.outcome)).toEqual(['earned_method']);
+    expect(stored.filter((r) => r.leaveTypeId === sick).map((r) => r.outcome)).toEqual(['unconfigured_method']);
     expect(stored.filter((r) => r.leaveTypeId === b.annualLeaveTypeId).map((r) => r.outcome)).toEqual(['earned_method']);
     const csv = await leaveGenerationRunCsv(ctx(), { runId: run.runId! });
     expect(csv.content).not.toContain('not_annual');

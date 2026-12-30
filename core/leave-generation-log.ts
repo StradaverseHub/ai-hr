@@ -8,7 +8,6 @@ import { and, between, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
 import { leaveLedger } from '../db/schema';
-import { creditRunCovers, type LeaveEarningRow } from '../lib/leave-earning';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { INFORMATION_LEAVE_FIELDS } from '../lib/information-correction';
 import { untilMonthAsOf } from '../lib/leave-generation-month';
@@ -96,9 +95,10 @@ export type StoredRunLine = {
   days: string;
   earnedDays: string | null;
   failureReason: string | null;
+  /** The leave type's earning method when the run was made. */
+  earningMethod: string | null;
   hiredOn: string;
   terminatedOn: string | null;
-  type: LeaveEarningRow & { accrualMethod: string | null };
 };
 
 /** The stored lines of a manual run, each with its reason in the same place, and the status the run stored for an employee. */
@@ -108,7 +108,7 @@ export async function explainStoredLines(
   lines: readonly StoredRunLine[],
 ): Promise<{ why: GenerationWhy[]; statusOf: (employmentId: string) => GenerationPersonStatus | null }> {
   const letters = new Map([...(await tx.execute<{ employment_id: string; status: string }>(runLettersSql(run)))].map((l) => [l.employment_id, l.status]));
-  const codes = lines.map((i) => storedVerdict({ outcome: i.outcome, days: i.days, earnedDays: i.earnedDays, failure: i.failureReason, methodInUse: creditRunCovers(i.type) }));
+  const codes = lines.map((i) => storedVerdict({ outcome: i.outcome, days: i.days, earnedDays: i.earnedDays, failure: i.failureReason }));
   const facts = await whyFacts(tx, {
     year: run.leaveYear,
     held: lines.filter((_, at) => codes[at] === 'up_to_date'),
@@ -121,7 +121,7 @@ export async function explainStoredLines(
     if (isNotIncluded(i.outcome)) return leftOutWhy(i.outcome, i, facts.corrected);
     const code = codes[at];
     const about = { leaveTypeId: i.leaveTypeId, leaveTypeName: i.leaveTypeName };
-    if (code === 'earned_method' && i.type.accrualMethod === 'earned_monthly' && monthEnd !== null && i.hiredOn > monthEnd) {
+    if (code === 'earned_method' && i.earningMethod === 'earned_monthly' && monthEnd !== null && i.hiredOn > monthEnd) {
       return { ...about, code: 'joined_after_month', on: i.hiredOn };
     }
     if (code === 'added') return { ...about, code, days: Math.round(storedDays(i) * 100) / 100 };

@@ -113,14 +113,15 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
     expect(generationLineReason(line({ outcome: 'no_entitlement' }))!.key).toBe('generateOutcome_no_entitlement');
   });
 
-  it('the engine sets the detail on the no_entitlement branch from its own two figures, and never stores it', () => {
+  it('the engine sets the detail on the no_entitlement branch from its own two figures, and a run keeps the reason as the outcome of the line', () => {
     const leave = read('core/leave.ts');
     expect(leave).toContain("noEntitlementDetail: fullYearDays <= 0 ? 'no_band' : 'prorated_to_zero',");
-    // The run item insert names its columns; the detail is not one of them.
+    // The run item insert names its columns; the detail is not one of them (fed8129b: `storedOutcome` says what is kept of it).
     const core = read('core/leave-generation.ts');
     const insert = core.slice(core.indexOf('tx.insert(leaveGenerationRunItem)'), core.indexOf('// ⚠️ THE CRITERIA GO IN THE TABLE'));
     expect(insert.length).toBeGreaterThan(100);
     expect(insert).not.toContain('noEntitlementDetail');
+    expect(insert).toContain('outcome: storedOutcome(r),');
   });
 });
 

@@ -218,6 +218,41 @@ describe.each(HOW)('a run made %s', (how) => {
       expect(await w.rows(aina, kept)).toEqual(['0 on 2026-01-01 accrual']);
     }
   }, 240_000);
+
+  it('what HR changes in a leave type afterwards does not change what a past run says', async () => {
+    // Care Leave stores a method that no run uses; Annual Leave earns by the month, and Aina joined after the chosen one.
+    const care = await w.upFront('FICT_CARE', 'Care Leave', 12);
+    await w.setType(care, { accrualMethod: 'earned_monthly', earningChangedAt: null });
+    await w.monthlyAnnual(12);
+    const aina = await w.hire('Fictional Aina', '2026-10-05');
+    const runId = await w.by[how](everyone(9, { leaveTypeIds: [care, w.annual] }));
+    const made = await read(runId);
+    expect(made.row.people).toEqual(people(0, 0, 0, 1));
+    expect(made.listed.rows.map((r) => [r.employmentId, r.why.map((why) => why.code)])).toEqual([[aina, ['unconfigured_method', 'joined_after_month']]]);
+    expect(Object.fromEntries(made.log.map((l) => [l['Leave Type'], l.Reason]))).toEqual({
+      'Annual Leave': 'Joined on 05-Oct-2026, after the chosen month', 'Care Leave': 'The earning method of Care Leave is not in use',
+    });
+
+    await w.setType(care, { earningChangedAt: NOW });
+    await w.setType(w.annual, { accrualMethod: 'earned_quarterly' });
+    const later = await read(runId);
+    expect(later.listed).toEqual(made.listed);
+    expect(later.log).toEqual(made.log);
+    expect(later.row).toEqual(made.row);
+    // The method is in use from now on: the next run gives the days.
+    expect((await read(await w.by[how](everyone(undefined, { leaveTypeIds: [care] })))).row.people).toEqual(people(1, 0, 0, 0));
+  }, 240_000);
+
+  it('a share that works out to 0 days: the record says so, as step 3 did, and not that no table covers the employee', async () => {
+    await seedEntitlement(w.ctx, { leaveTypeId: w.annual, annualDays: 0.01, validFrom: '2020-01-01' });
+    await w.hire('Fictional Aina', '2026-10-05');
+    const request = everyone(undefined, { leaveTypeIds: [w.annual] });
+    const preview = await previewLeaveGenerationSummary(w.ctx, request);
+    expect(preview.first.rows.map((r) => [r.status, code(r)])).toEqual([['not_eligible', 'prorated_to_zero']]);
+    const { listed, log } = await read(await w.by[how](request));
+    expect(listed.rows.map((r) => [r.status, code(r)])).toEqual([['not_eligible', 'prorated_to_zero']]);
+    expect(log.map((l) => l.Reason)).toEqual(['The days of Annual Leave for 2026 work out to 0']);
+  }, 240_000);
 });
 
 describe('while a run is being made', () => {

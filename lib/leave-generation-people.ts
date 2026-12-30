@@ -199,11 +199,11 @@ export function whyValues(why: GenerationWhy, p: { year: number; fields: readonl
 /** One stored line of a run: the days it gave, and what it came to. */
 type StoredLine = { outcome: string; days: string | number; earnedDays: string | number | null };
 export const storedDays = (i: StoredLine): number => (i.outcome === 'granted' ? Number(i.days) : 0) + Number(i.earnedDays ?? 0);
-export function storedVerdict(i: StoredLine & { failure: string | null; /** Whether the leave type's earning method is in use. */ methodInUse: boolean }): string {
+/** Read from the line alone (`storedOutcome`): the settings of today have no say in what a past run did. */
+export function storedVerdict(i: StoredLine & { failure: string | null }): string {
   if (i.failure) return generationFailureReason(i.failure) ?? 'engine_error';
   if (storedDays(i) > 0) return 'added';
-  if (i.outcome === 'granted' || i.outcome === 'already_open' || i.earnedDays !== null) return 'up_to_date';
-  return i.outcome === 'earned_method' && !i.methodInUse ? 'unconfigured_method' : i.outcome;
+  return i.outcome === 'granted' || i.outcome === 'already_open' || i.earnedDays !== null ? 'up_to_date' : i.outcome;
 }
 
 export const isNotIncluded = (code: string): code is NotIncludedReason => (NOT_INCLUDED_REASONS as readonly string[]).includes(code);
