@@ -175,7 +175,7 @@ export async function HistoryRows({ view }: { view: PerformanceHomeView }) {
           {rows.map((r) => (
             <li key={r.id} data-history={r.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2 text-sm">
               <span className="font-medium">{r.name}</span>
-              <span className={r.performance ? 'font-semibold' : 'text-muted-foreground'}>{[r.performance ?? t('notReleased'), r.talent].filter(Boolean).join(' · ')}</span>
+              <span className={r.performance ? 'font-semibold' : 'text-muted-foreground'}>{r.performance ?? t('notReleased')}</span>
             </li>
           ))}
         </ul>

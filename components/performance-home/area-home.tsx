@@ -258,11 +258,11 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
         </Card>
       );
     }
-    const tiles = [['performance', r.performance], ['potential', r.potential], ['talent', r.talent]] as const;
+    const tiles = [['performance', r.performance], ['potential', r.potential]] as const;
     return (
       <Card key="results" data-home-card="results" className={cn(CARD, 'space-y-4')}>
         <h2 className="text-lg font-semibold">{t('home.results.title', { cycle: r.name })}</h2>
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {tiles.map(([key, value]) => (
             <div key={key} data-result={key} className="rounded-md border border-border p-3 monolith:border-hairline">
               <dt className="text-xs text-muted-foreground">{t(`home.results.tiles.${key}`)}</dt>
@@ -349,7 +349,7 @@ export async function PerformanceAreaHome({ view, unit }: { view: PerformanceHom
               <li key={r.id} data-history={r.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5 text-sm">
                 <span className="font-medium">{r.name}</span>
                 <span className={r.performance ? 'font-semibold' : 'text-muted-foreground'}>
-                  {[r.performance ?? t('home.stand.values.notReleased'), r.talent].filter(Boolean).join(' · ')}
+                  {r.performance ?? t('home.stand.values.notReleased')}
                 </span>
               </li>
             ))}
