@@ -24,6 +24,7 @@ import { groupScopeKey } from './yearend-calibration-group-model';
 import { populationFacts } from './yearend-tbox-round2-read-service';
 import type { DeptDeps } from './yearend-dept-review-service';
 import type { TableDeps } from './yearend-calib-table-service';
+import type { GroupChiefDeps } from './yearend-calib-group-chief';
 
 type Tx = Parameters<Parameters<typeof withTenant>[1]>[0];
 type Row = Record<string, any>;
@@ -56,7 +57,7 @@ const TABLES = [
   'onehr_ye_pm_group', 'onehr_ye_calib_bu_group', 'onehr_ye_calib_bu_group_unit',
   'onehr_ye_calib_bu_group_person', 'onehr_ye_calib_bu_group_left', 'onehr_ye_calib_bu_group_out', 'onehr_ye_calib_bu_panel', 'onehr_ye_calib_session',
   'onehr_ye_result_release', 'onehr_ye_talent_release', 'onehr_ye_pbt_achievement',
-  'onehr_ye_cycle_module', 'onehr_ye_bu_lock',
+  'onehr_ye_cycle_module', 'onehr_ye_bu_lock', 'onehr_ye_pm_group_member',
 ] as const;
 
 async function readWorld(tx: Tx, tenantId: string) {
@@ -311,5 +312,45 @@ export function withTableDeps<T>(
       textRefusal: h.textRefusal,
     } as unknown as TableDeps;
     return fn(tx, deps, options.map(({ key, label, pick: p }) => ({ key, label, pick: p })));
+  });
+}
+
+/**
+ * The Group Chief's table. The seat is the group's calibrator, read from the server's rows (the super admin may open any
+ * group). A person in two groups belongs to the newest. Null without the seat.
+ */
+export function withGroupChiefDeps<T>(
+  groupId: number | null, wiring: CalibWiring,
+  fn: (tx: Tx, deps: GroupChiefDeps, options: { id: number; label: string }[]) => Promise<T>,
+): Promise<T | null> {
+  return withHost(async (tx, h) => {
+    const options = h.w.onehr_ye_pm_group
+      .filter((g) => h.access.isSuper || (h.viewerId > 0 && Number(g.calibrator_id) === h.viewerId))
+      .map((g) => ({ id: Number(g.id), label: String(g.name) }))
+      .sort((a, b) => a.id - b.id);
+    const chosen = groupId === null ? options[0] : options.find((o) => o.id === groupId);
+    if (!chosen) return null;
+    const newest = new Map<number, number>();
+    for (const m of h.w.onehr_ye_pm_group_member) {
+      newest.set(Number(m.subject_id), Math.max(Number(m.group_id), newest.get(Number(m.subject_id)) ?? 0));
+    }
+    const inPopulation = pmPopulation(h.facts as never, h.targets as never) as unknown as (u: Row[]) => Row[];
+    const people = inPopulation(h.users.filter((u) =>
+      newest.get(Number(u.id)) === chosen.id && u.role !== 'admin' && !u.left_at)).sort(byName).map(asPerson);
+    const deps: GroupChiefDeps = {
+      tenantId: h.tenantId, cycle: h.cycle, calcTx: h.calcTx, live: h.live, facts: loadCalibFacts,
+      access: {
+        isSuper: h.access.isSuper, viewerId: h.viewerId,
+        module: (k) => partOn(h, k),
+        leaderRefusal: (a, c) => h.access.leaderRefusal(a, c),
+      },
+      groupId: chosen.id, name: chosen.label, people,
+      windowClosed: (axis) => wiring.windowClosed ? wiring.windowClosed(axis) : Promise.resolve(NO_DATES),
+      releasedRefusal: () => Promise.resolve(
+        [...h.w.onehr_ye_result_release, ...h.w.onehr_ye_talent_release].some((r) =>
+          Number(r.cycle_id) === h.cycle.id && people.some((p) => p.id === Number(r.subject_id))) ? RELEASED : null),
+      textRefusal: h.textRefusal,
+    };
+    return fn(tx, deps, options);
   });
 }

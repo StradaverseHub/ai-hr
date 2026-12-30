@@ -9712,6 +9712,13 @@
       "breakpoints": true
     },
     {
+      "idx": 16173,
+      "version": "7",
+      "when": 1795495012773,
+      "tag": "12773_onehr_yearend_group_lock_people",
+      "breakpoints": true
+    },
+    {
       "idx": 16180,
       "version": "7",
       "when": 1795495012780,
