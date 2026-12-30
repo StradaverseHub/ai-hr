@@ -508,6 +508,9 @@ export async function previewInformationCorrection(ctx:SessionContext,input:Prev
  });}catch(error){if(error instanceof InformationRehearsal)return error.preview;throw error;}
  fail('The correction review could not be completed.');
 }
+/** The same review inside a caller's own transaction, for an import that previews several employees. Spreadsheet
+ * fields are allowed; it takes no lock and writes nothing. correctInformationTx repeats every check. */
+export async function previewInformationCorrectionTx(tx:Tx,ctx:SessionContext,input:PreviewInput){return (await previewTx(tx,ctx,input,true,'read')).preview;}
 /** No recalculation or operational workflow is called from this command. Caller may add import audit in this transaction.
  * Board 4604dccc — `effectiveOn` (default today) dates the correction; `acknowledgeClosedPayroll` confirms that closed
  * payroll in the corrected period stays as issued. */
