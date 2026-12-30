@@ -100,6 +100,7 @@ export function ownPartStep(part: ReviewWorkPart, policy: Pick<Policy, 'windows'
 /** A part's own dates (Malaysia days) and whether it is open: decided by `partState` alone. */
 export function stepDates(policy: Pick<Policy, 'windows'>, cell: WindowCell, now: Date): HomePartDates {
   const w = policy.windows[cell];
+  // TODO late pass and reopen: spread late-pass-store loadOpenings(...).get() into these dates once claude/onehr-b-late-pass is merged.
   const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null }, now);
   return { state: p.state, canAct: p.canAct, opensOn: w?.opensAt ? klDate(w.opensAt) : null, closesOn: w?.closesAt ? klDate(w.closesAt) : null };
 }
