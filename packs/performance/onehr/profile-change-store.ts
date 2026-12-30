@@ -7,8 +7,8 @@
  * it, and an unrelated movement is never refused over an older difference. A reversal follows to the facts as they then
  * stand, never to old values. What stays behind is caught up by the nightly run (`profile-change-catch-up.ts`). A unit that matches no OneHR unit moves
  * nothing and is named in OneHR's activity log.
- * Not followed: the open review's own unit and grade, a snapshot taken when it opens that the database keeps, and so
- * the unit KPI lines on it, which are read by that unit. No home in the tables yet: the Grade H sign-off lock.
+ * The open review takes the new unit and grade. A closed or released one stays as it was, and so does the unit of one with a
+ * calibrated band. No home in the tables yet: the Grade H sign-off lock.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
@@ -89,6 +89,7 @@ function databaseStore(tx: Tx, employmentId: string, groupId: string, s: StateRo
     cycle: async () => cycle,
     calibUnitSetting: async () => s.calibUnit,
     clearCalibUnit: async () => { await tx.execute(sql`SELECT app.onehr_profile_clear_calib(${id})`); },
+    moveReview: async () => { await tx.execute(sql`SELECT app.onehr_profile_move_review(${id})`); },
     moveBusinessGroup: async () => {
       const r = await one<{ picks: number; held: number; back: number }>(tx, sql`SELECT app.onehr_profile_move_group(${id}) AS v`);
       const lines = (n: number) => `${n} KPI line${n === 1 ? '' : 's'}`;

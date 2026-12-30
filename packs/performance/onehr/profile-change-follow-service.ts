@@ -19,6 +19,8 @@ export interface ProfileFollowStore {
   calibUnitSetting(): Promise<{ businessGroup: string | null; company: string } | null>;
   /** Clear the setting, with its move row and activity log. */
   clearCalibUnit(): Promise<void>;
+  /** The open review takes the new unit and grade: OneHR reads the person's own there. */
+  moveReview(): Promise<void>;
   /** `_bg_move_apply`: KPI lines, BU KPI lines and picks follow; a line someone has acted on stays. */
   moveBusinessGroup(): Promise<string[]>;
   /** `_profile_unit_follow`. */
@@ -76,6 +78,7 @@ export async function followProfileChangeTx(tx: Tx, ctx: SessionContext, store: 
       words.push('Calibration BU cleared: same as unit on file now');
     }
   }
+  await store.moveReview();
   if (groupMoved) words.push(...await store.moveBusinessGroup());
   else if (cycle && (unitMoved || departmentChanged)) words.push(...await store.followUnit(unitMoved));
   else if (cycle && gradeChanged) words.push(...await store.followGrade());
