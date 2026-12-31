@@ -13,9 +13,9 @@ import { readLines } from "./csf-budget-lines-store";
 import { openSinceFreeze, type FrozenData } from "./csf-frozen-gaps";
 import { agreedRows, mytStamp, type AgreedRow, type SignerBox, type UnitDoc } from "./csf-pdf-unit";
 import { printedPlan, type ActionRow, type FactorRow, type KpiRow, type PlanRows } from "./csf-plan-print";
-import { activeSign, cosignerBlocked, cosignerMembers, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan } from "./csf-signing";
+import { activeSign, cosignerBlocked, cosignerMembers, noGceoSlot, NOT_RECORDED, planBuStep, planCompanyOf, ROLE_LABEL, ROLES, ticksOf, unitBuSigners, unitPlan } from "./csf-signing";
 import { screenStore } from "./csf-signing-page";
-import { bmCard, bmRows, gceoSeated, mayReadSignedPack, mytDay, readAll, type ReadStore, type ReadWorld } from "./csf-signing-read";
+import { bmCard, bmRows, mayReadSignedPack, mytDay, readAll, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { readWorld, signaturePicture, storeOf } from "./csf-signing-store";
 
 const NOT_YET = "Not yet", MID = "·";
@@ -63,10 +63,8 @@ async function slot(f: Facts, role: string, company: string, blind: boolean): Pr
   const tick = blind ? undefined : ticksOf(f.s, f.bg, f.rw.w, company, role).csf, sign = blind ? null : activeSign(f.rw.w, company, role, { unit: f.unit });
   const who = (sign ?? tick)?.userId ?? (role === "bu" ? f.s.holderOf(f.bg, company)?.id : undefined);
   const label = role === "bu" ? buBoardLabel(who === undefined ? null : f.s.jobTitle(who)) : ROLE_LABEL[role];
-  if (sign === null) {
-    const sub = role === "gceo" && gceoSeated(f.s, f.bg) === null ? "No BG CEO seated" : tick ? "Not yet signed" : NOT_YET;
-    return { role: label, sub, signed: false, picture: null };
-  }
+  if (role === "gceo" && noGceoSlot(f.s, f.bg, f.rw.w, f.unit)) return { role: label, sub: "No BG CEO seated", signed: false, picture: null };
+  if (sign === null) return { role: label, sub: tick ? "Not yet signed" : NOT_YET, signed: false, picture: null };
   const picture = sign.signatureId === null ? null : await f.pictureOf(sign.signatureId);
   return { role: label, sub: `${f.nameOf(sign.userId)} ${MID} ${mytDay(sign.signedAt)}`, signed: true, picture };
 }

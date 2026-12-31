@@ -5,10 +5,11 @@ import { BRIDGE, bridgeItems, LINE_KEYS, type BudgetLines } from "./csf-budget-b
 import { figText } from "./csf-budget-v3-edit";
 import { BUDGET_ROUNDING, tilesWithChange, v3Fig, v3RoundsOff } from "./csf-budget-v3-cover";
 import { isV3, type AnyLines } from "./csf-budget-v3";
-import { activeSign, DOC_LABEL, DOCS, NOT_RECORDED, planBuStep, ROLE_LABEL, ROLES, ticksOf, unitPlan } from "./csf-signing";
-import { bmCard, gceoSeated, mytDay, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
+import { activeSign, DOC_LABEL, DOCS, noGceoSlot, NOT_RECORDED, planBuStep, ROLE_LABEL, ROLES, ticksOf, unitPlan } from "./csf-signing";
+import { bmCard, mytDay, signerTitle, type ReadStore, type ReadWorld } from "./csf-signing-read";
 import { BODY_H, BODY_W, drawTable, fitScale, leadOf, MM, Pdf, rowsHeight, tableHeight, type Cell, type Pen, type Row, type Style, type TableSpec } from "./csf-pdf-base";
 import { csfPages } from "./csf-pdf-plan";
+import { pyRound } from "./csf-py";
 import type { PrintedCsf } from "./csf-plan-print";
 
 export interface AgreedRow { key: string; uid?: number; role: string; who: string; what: string; words: string; when: string }
@@ -36,7 +37,7 @@ export function agreedRows(s: ReadStore, rw: ReadWorld, bg: string, company: str
   for (const role of ROLES) {
     if (role === "bu" && (plan === null || !planBuStep(s, bg, rw.w, plan))) continue;
     const scope = role === "bu" ? company : "", sign = activeSign(rw.w, scope, role, { unit: company }), ticks = ticksOf(s, bg, rw.w, scope, role);
-    if (role === "gceo" && sign === null && gceoSeated(s, bg) === null) { rows.push({ key: role, role: ROLE_LABEL[role], who: "", what: "", words: NO_GCEO, when: "" }); continue; }
+    if (role === "gceo" && noGceoSlot(s, bg, rw.w, company)) { rows.push({ key: role, role: ROLE_LABEL[role], who: "", what: "", words: NO_GCEO, when: "" }); continue; }
     const got: AgreedRow[] = [];
     const add = (uid: number, what: string, words: string | null, at: string | null | undefined): void => {
       got.push({ key: role, uid, role: signerTitle(s, role, uid), who: nameOf(uid), what, words: (words ?? "").trim() || NOT_RECORDED, when: mytStamp(at) });
@@ -54,7 +55,7 @@ const signed1 = (c: number): string => (c === 0 ? "0.0%" : `${c > 0 ? "+" : "\u2
 export function yoy(b: number | null, p: number | null): string {
   if (b === null || p === null) return "–";
   if (Math.abs(p) < 0.1 || (b !== 0 && b > 0 !== p > 0)) return "n.m.";
-  const c = Math.round(((b - p) / Math.abs(p)) * 1000) / 10;
+  const c = pyRound((b - p) / Math.abs(p) * 100, 1) + 0;
   return Math.abs(c) > 100 ? "n.m." : signed1(c);
 }
 /** yoy_v3: nil is no figure; a cost by its own growth. */

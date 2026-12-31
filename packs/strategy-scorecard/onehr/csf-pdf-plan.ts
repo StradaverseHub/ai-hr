@@ -2,6 +2,7 @@
 // Source: source_module_print `_csf_flowables`, `fit_csf_raw`, `_pack`, `gate_foot`, `_bar_right`, `_bar_two`.
 import { BODY_H, BODY_W, drawTable, leadOf, MM, tableHeight, type Cell, type Part, type Pdf, type Pen, type Row, type Style, type TableSpec } from "./csf-pdf-base";
 import { DASH, type PrintedBlock, type PrintedCsf } from "./csf-plan-print";
+import { pyRound } from "./csf-py";
 
 const WIDTHS = [8.5, 27, 6, 7.5, 6.5, 8, 6.5, 6.5, 12, 11.5].map((x) => (x / 100) * BODY_W);
 const HEAD = ["No.", "KPI and its action plans", "Weight", "Unit", "Better", "Threshold", "Target", "Stretch", "Owner", "When"];
@@ -10,7 +11,7 @@ const NUMBERS = [2, 5, 6, 7], SIDE = 4;
 const STEPS = [[1, 0], [1, 1], [0.95, 1], [0.9, 1], [0.85, 1], [0.8, 1], [0.8, 2]] as const;
 type Step = readonly [number, number];
 const ROOM = BODY_H - 4;
-const at = (size: number, s: number, floor: number): number => Math.max(floor, Math.round(size * s * 100) / 100);
+const at = (size: number, s: number, floor: number): number => Math.max(floor, pyRound(size * s, 2));
 const GATE_FOOT = "Gate: scores 0 or 100 each month against the year-to-date plan; with a stretch, up to 120 at the stretch.";
 const NO_KPI = "Not linked to a KPI";
 

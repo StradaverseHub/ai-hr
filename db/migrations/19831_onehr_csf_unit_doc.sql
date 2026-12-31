@@ -1,7 +1,7 @@
 -- What a unit's signing document reads besides the plan, its Budget and its signatures: the names on its lines and in its boxes, and what a frozen plan was
 -- frozen with. Source: OneHR, source_module_commit_pdf (unit_doc_parts) and source_module_admin (frozen_open_gaps). For whoever reads that plan as a signer, and
 -- the super admin; anyone else gets no row. Functions only.
--- What the plan check reads of one plan: its live lines only, in the check's order. The freeze (19821) and the signing document share it; no one calls it alone.
+-- What the plan check reads of one plan: its live lines only, in the check's order. The freeze (19828) and the signing document share it; no one calls it alone.
 CREATE FUNCTION app.onehr_csf_plan_facts(plan integer) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object(
@@ -35,7 +35,7 @@ $$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.onehr_csf_just_frozen() RETURNS TABLE (id integer, data jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT p.id, app.onehr_csf_plan_facts(p.id) FROM public.onehr_csf_plan p
-  WHERE p.tenant_id = app.current_tenant_id() AND p.status = 'frozen' AND p.frozen_at = now() AND p.frozen_gaps IS NULL
+  WHERE p.tenant_id = app.current_tenant_id() AND p.status = 'frozen' AND p.frozen_at >= now() AND p.updated_at = now() AND p.frozen_gaps IS NULL
   ORDER BY p.id
 $$;--> statement-breakpoint
 -- people: the owners on the plan's live lines, whoever agreed or signed it (a co-signer, a branch's manager and the group's own signers too), and who holds its

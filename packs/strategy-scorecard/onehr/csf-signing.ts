@@ -234,6 +234,11 @@ export function gceoSkipped(s: SigningStore, bg: string, w: SigningWorld): boole
   if (units.length === 0 || units.some((p) => p.status !== "frozen")) return false;
   return units.some((p) => !p.signedGceoAt && !!p.signedEcAt);
 }
+/** _no_gceo_slot: a unit's BG CEO slot reads "No BG CEO seated": its plan froze without their stamp (whoever is seated or has signed since), else the group's rule. */
+export function noGceoSlot(s: SigningStore, bg: string, w: SigningWorld, unit: string): boolean {
+  const plan = unitPlan(w, planCompanyOf(w, unit) ?? unit);
+  return (plan !== null && plan.status === "frozen" && !plan.signedGceoAt) || gceoSkipped(s, bg, w);
+}
 /** _orphan_units: units with nobody to sign for them (no BU CEO step) while no BG CEO has signed. */
 export function orphanUnits(s: SigningStore, bg: string, w: SigningWorld): number {
   if (signRow(w, "", "gceo") !== null) return 0;
