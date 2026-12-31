@@ -21159,13 +21159,15 @@
     "aiSensitiveHelp": "Khi được chọn, AI không được biết tên của khoản mục lương này. Các khoản mục lương mới mặc định được chọn.",
     "displayCategory_bik": "Phúc lợi bằng hiện vật (BIK)",
     "sectionOrp": "Tính Mức lương thông thường (ORP)",
-    "sectionOrpHint": "Chọn xem khoản lương này có được tính vào mức lương thông thường hay không. Hai ô là độc lập — chọn một, cả hai hoặc không ô nào. Bản thân công thức ORP không thay đổi; các ô này chỉ quyết định khoản nào đi vào công thức đó.",
+    "sectionOrpHint": "Chọn những tổng có tính khoản lương này. Hai ô là độc lập: chọn một, cả hai hoặc không ô nào. Khoản khấu trừ, phúc lợi không trả bằng tiền mặt, cùng EPF, SOCSO, EIS và PCB không bao giờ được tính, kể cả khi đã đánh dấu.",
     "orpUnpaidLeaveLabel": "Thêm vào cách tính ORP cho Nghỉ không lương",
-    "orpUnpaidLeaveHint": "Hiện nay mức ngày cho nghỉ không lương và vắng mặt chỉ được tính từ lương cơ bản. Chọn ô này để thêm khoản lương này vào cơ sở đó. Vì khoản khấu trừ nghỉ không lương được trừ trước khi tính theo luật định, việc này cũng làm giảm cơ sở EPF, SOCSO, EIS, PCB và HRDF.",
+    "orpUnpaidLeaveHint": "Tính khoản lương này vào tổng \"ORP Nghỉ không lương (gồm Lương cơ bản)\": Lương cơ bản cộng với các số tiền trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Bảng lương dùng tổng này để khấu trừ nghỉ không lương và vắng mặt, nên tổng càng cao thì khấu trừ càng lớn. Việc này cũng làm giảm cơ sở EPF, SOCSO, EIS, PCB và HRDF, vì khoản khấu trừ được trừ trước.",
     "orpOvertimeLabel": "Thêm vào cách tính ORP cho Làm thêm giờ",
-    "orpOvertimeHint": "Tính khoản lương này vào tổng \"Tất cả phụ cấp cố định\" mà công thức làm thêm giờ của bạn đọc. Trước đây điều đó do Danh mục của khoản mục quyết định; vào ngày phát hành mọi khoản đều được đặt đúng như cũ nên tiền làm thêm giờ của không ai thay đổi.",
-    "orpDeductionWarning": "Khoản lương này là một khoản Khấu trừ. Luật lao động Malaysia tính làm thêm giờ theo mức lương thông thường lấy từ tiền lương, nên khoản khấu trừ không bị trừ khỏi cơ sở đó. Lựa chọn của bạn được lưu lại, nhưng nó không làm giảm mức làm thêm giờ hay nghỉ không lương của bất kỳ ai. Hãy cho chúng tôi biết nếu bạn cần thay đổi điều này.",
+    "orpOvertimeHint": "Tính khoản lương này vào tổng \"ORP Làm thêm giờ (gồm Lương cơ bản)\": Lương cơ bản cộng với các số tiền trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Số tiền cố định vẫn được tính vào \"Tất cả phụ cấp cố định\" như trước. Công thức làm thêm giờ của bạn quyết định dùng tổng nào.",
+    "orpDeductionWarning": "Khoản lương này là khoản khấu trừ, phúc lợi không trả bằng tiền mặt hoặc khoản đóng góp theo luật định, nên cả hai tổng đều không tính nó. Luật lao động Malaysia tính làm thêm giờ từ tiền lương. Lựa chọn của bạn được lưu lại, nhưng nó không thay đổi mức làm thêm giờ hay nghỉ không lương của bất kỳ ai.",
     "orpStatutoryNote": "Tiền làm thêm giờ theo luật định tính từ chấm công không bị ảnh hưởng bởi các ô này. Nó dựa trên Lương cơ bản và Phụ cấp hàng tháng trong hồ sơ Nhân sự của nhân viên.",
+    "orpOwnTotalOvertime": "Khoản lương này được tính từ ORP Làm thêm giờ, nên tổng đó không tính nó. Nếu không, nó sẽ tự làm tăng mức của chính mình. Lựa chọn của bạn được lưu lại.",
+    "orpOwnTotalUnpaidLeave": "Khoản lương này được tính từ ORP Nghỉ không lương, nên tổng đó không tính nó. Nếu không, nó sẽ tự làm tăng mức của chính mình. Lựa chọn của bạn được lưu lại.",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -23033,6 +23035,16 @@
     "previewNote": "Hiển thị cho một kỳ ĐẦY ĐỦ, trước khi chia theo tỷ lệ và làm tròn — bảng lương áp dụng những bước đó khi chạy.",
     "previewFailed": "Không thể tính kết quả cho nhân viên đó.",
     "operand_fixed_allowances": "Tất cả phụ cấp cố định",
+    "operand_unpaid_leave_orp": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+    "operand_overtime_orp": "ORP Làm thêm giờ (gồm Lương cơ bản)",
+    "orpItemsTitle": "{total} gồm những gì",
+    "orpItemsHint": "Tổng này là Lương cơ bản cộng với số tiền của các khoản lương này trong kỳ lương, dù cố định hay chỉ nhập cho một tháng. Khoản lương không có số tiền được tính là RM 0.00.",
+    "orpItemsNone": "Chưa có khoản lương nào được tính, nên tổng này bằng Lương cơ bản. Hãy đánh dấu các khoản lương ở trang Khoản lương, mục Tính Mức lương thông thường (ORP).",
+    "orpItemsLeftOut": "Đã đánh dấu nhưng không được tính, vì chính chúng được tính từ tổng này: {items}.",
+    "orpPartsTitle": "{total} được tính ra sao",
+    "orpPartsNote": "Khoản lương được tính nhưng không có số tiền trong tháng này cộng RM 0.00.",
+    "cycleNamed": "Các mục lương này phụ thuộc lẫn nhau thành vòng lặp: {items}. Hãy sửa một mục để chuỗi có điểm kết thúc.",
+    "orpTotalUnavailable": "Không có tổng ORP cho nhân viên này nên không hiển thị kết quả. Có thể bạn không được xem toàn bộ lương của họ, hoặc thiếu một con số mà tổng này cần.",
     "formulaDivisionNote": "Chỉ để tham khảo — công thức này hợp lệ và có thể lưu. Công thức chia cho một giá trị thay đổi theo nhân viên hoặc theo ngày, như số ngày theo lịch trong tháng, số ngày làm việc hoặc số giờ làm việc. Nếu giá trị đó bằng 0 với một nhân viên, mục lương này không trả gì cho nhân viên đó và kỳ lương vẫn hoàn tất. Hãy kiểm tra số tiền với một nhân viên bên dưới.",
     "previewZeroDivisor": "Mục này trả RM 0.00 cho nhân viên này vì \"{divisor}\" bằng 0 ở bước {step}. Kỳ lương vẫn sẽ hoàn tất.",
     "formulaLine": "Công thức này đọc là",
@@ -42480,7 +42492,9 @@
       "ResignedThisMonth": "Nghỉ việc tháng này",
       "Date": "Ngày lịch",
       "CalendarDays": "Số ngày theo lịch",
-      "FixedAllowances": "Phụ cấp cố định"
+      "FixedAllowances": "Phụ cấp cố định",
+      "UnpaidLeaveORP": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+      "OvertimeORP": "ORP Làm thêm giờ (gồm Lương cơ bản)"
     },
     "functionHelp": {
       "PayItem": "Số tiền của một Khoản lương khác được tính trong kỳ chạy lương này, sau khi chia theo tỷ lệ. Nếu nhân viên không có khoản này trong kỳ chạy này, khoản đó được tính là 0.",
@@ -42507,7 +42521,9 @@
       "ResignedThisMonth": "Đúng khi ngày nghỉ việc của nhân viên rơi vào tháng lương này.",
       "Date": "Một ngày cố định theo lịch để so sánh.",
       "CalendarDays": "Số ngày trong tháng lương (từ 28 đến 31).",
-      "FixedAllowances": "Tổng phụ cấp cố định của nhân viên: các Khoản lương được đánh dấu để tính vào mức lương làm thêm giờ."
+      "FixedAllowances": "Tổng phụ cấp cố định của nhân viên: các Khoản lương được đánh dấu để tính vào mức lương làm thêm giờ.",
+      "UnpaidLeaveORP": "Lương cơ bản cộng với số tiền, trong kỳ lương này, của các Khoản lương được đánh dấu cho mức nghỉ không lương: cố định, nhập cho một tháng hoặc tính bằng công thức. Không nhập thì tính là 0.",
+      "OvertimeORP": "Lương cơ bản cộng với số tiền, trong kỳ lương này, của các Khoản lương được đánh dấu cho mức làm thêm giờ: cố định, nhập cho một tháng hoặc tính bằng công thức. Không nhập thì tính là 0."
     },
     "fields": {
       "joinDate": "Ngày vào [[legalEntity.oneLower]]",
@@ -42669,6 +42685,16 @@
         "name": "Vắng mặt",
         "summary": "Lương cơ bản ÷ số ngày theo lịch × số ngày vắng mặt",
         "explanation": "Chia Lương cơ bản của nhân viên cho số ngày theo lịch trong tháng lương để có mức lương ngày, rồi nhân với số ngày vắng mặt đã nhập trên Khoản lương."
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "Nghỉ không lương từ tổng ORP",
+        "summary": "ORP Nghỉ không lương ÷ số ngày theo lịch × số ngày không lương",
+        "explanation": "Chia ORP Nghỉ không lương (Lương cơ bản cộng các Khoản lương đã đánh dấu) cho số ngày theo lịch trong tháng lương để có mức lương ngày, rồi nhân với số ngày nghỉ không lương đã nhập trên Khoản lương."
+      },
+      "OT_1_5_ORP": {
+        "name": "Làm thêm giờ 1.5 từ tổng ORP",
+        "summary": "ORP Làm thêm giờ ÷ 26 ÷ 8 × 1.5 × số giờ",
+        "explanation": "Chia ORP Làm thêm giờ (Lương cơ bản cộng các Khoản lương đã đánh dấu) cho 26 ngày và 8 giờ để có mức lương theo giờ, ghi chú mức lương theo giờ, rồi nhân với 1.5 và với số giờ làm thêm đã nhập."
       }
     },
     "copiedFrom": "Bản nháp mới · sao chép từ ví dụ \"{name}\"",
@@ -42715,6 +42741,8 @@
       "fields": {
         "Basic": "Lương cơ bản",
         "FixedAllowances": "Phụ cấp cố định",
+        "UnpaidLeaveORP": "ORP Nghỉ không lương (gồm Lương cơ bản)",
+        "OvertimeORP": "ORP Làm thêm giờ (gồm Lương cơ bản)",
         "CalendarDays": "Số ngày theo lịch trong tháng",
         "Input": "Input (ví dụ số giờ hoặc số ngày)",
         "Rate": "Hệ số (nhân)",
@@ -42743,7 +42771,7 @@
         "invalid_formula": "Công thức có vấn đề ở dòng {line}, cột {column}. Hãy sửa trong Kiểm tra trước khi lưu.",
         "sample_missing": "Nhập giá trị mẫu cho {variable}.",
         "sample_invalid": "Nhập số hợp lệ cho {variable}. Số ngày theo lịch phải từ 28 đến 31.",
-        "needs_employee_test": "{variable} cần kiểm thử với nhân viên thực. Giá trị mẫu chỉ bao gồm Lương cơ bản, Phụ cấp cố định, Số ngày theo lịch, Input và các hệ số của Khoản lương.",
+        "needs_employee_test": "{variable} cần kiểm thử với nhân viên thực. Giá trị mẫu chỉ bao gồm Lương cơ bản, Phụ cấp cố định, hai tổng ORP, Số ngày theo lịch, Input và các hệ số của Khoản lương.",
         "division_by_zero": "Dòng {line} chia cho 0. Việc tính lương sẽ dừng với lỗi tính toán cho nhân viên này.",
         "out_of_range": "Kết quả nằm ngoài số tiền mà Khoản lương có thể trả (0 đến 100,000,000)."
       }

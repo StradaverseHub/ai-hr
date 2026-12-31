@@ -162,7 +162,7 @@ import {
 // db/schema.ts) and refuses rather than answering when a session could not have seen a filing, and a
 // second hand-rolled "has this month been filed" here is exactly the drift that comment forbids.
 import { describeFiledEvidence, periodFiledTx, type FiledEvidence } from './statutory-filed';
-import { assertNoPendingPayComponentsTx, setPayrollBatchComponent } from './pay-components';
+import { assertNoPendingPayComponentsTx, payCatalogNodesTx, setPayrollBatchComponent } from './pay-components';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
 import { cp38ForPeriod } from './cp38';
 import { payrollExclusionPayWindowsTx } from './payroll-exclusion';
@@ -186,9 +186,12 @@ import { warnIfHolidaysIncomplete, holidayDatesFor, type HolidayCompletenessWarn
 import { calendarWindowInputsFrom, calendarWindowSql, type CalendarWindowInputs } from './calendar-window-inputs';
 import type { ShiftDifferential, PayRule, PayrollPolicyConfig } from '../db/schema';
 import {
-  payItemFeedsUnpaidLeaveOrp,
   payRuleQuantityAndRate,
+  orpTotalMembersOfRows,
+  planOrpTotals,
   resolvePayComponentSet,
+  sumOrpTotal,
+  type OrpTotalNode,
   type PayRuleScope,
 } from './pay-rule';
 // Feedback 3c473773 — the payslip-box vocabulary. PRESENTATION ONLY: nothing imported here reaches a
@@ -5201,8 +5204,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // transaction holds the run's catalogue and company/month keys and the run is draft, processing or processed — a
     // closed run is never generated, so its rows stay as they were. A formula that cannot price a row throws a named
     // PayItemFormulaRepriceError here, before any figure is computed or written.
+    // db45b286 — the pay item list with its ticks: read only when a rule makes it necessary, and then once for this
+    // generation (the catalogue key held above keeps it still).
+    let payCatalog: ReturnType<typeof payCatalogNodesTx> | undefined;
+    const payCatalogOnce = () => (payCatalog ??= payCatalogNodesTx(tx, ctx.tenantId));
     const repricedByEmp = settingEnabled(ctx, 'payroll.individual_txn_pay_enabled')
-      ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId) })
+      ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId), catalog: payCatalogOnce })
       : new Map<string, RepricedPayItem[]>();
     // 9f9e4adb — a deduction's formula may name a pay item whose one-off row has just got another amount. Those employees are
     // written again now; otherwise only the next processing would use it, and the same month would give two results.
@@ -6405,6 +6412,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // 5bca6164 — prorating rule-free rows that ended inside a salary cut-off window before the 1st. Paid as their own
     // lines after the month's items, outside the resolved set, so no aggregate or formula read changes.
     const beforeMonthByEmp = new Map<string, CompRow[]>();
+    // db45b286 — the pay items these rows stand on, with their ticks and saved rules: what the ORP totals are made of.
+    const rowItems = new Map<string, OrpTotalNode>();
     if (typedComponents && empIds.length) {
       const push = (map: Map<string, CompRow[]>, r: { employmentId: string; amount: string; prorateOverride?: boolean | null } & Omit<CompRow, 'amount' | 'prorateOverride'>) => {
         const list = map.get(r.employmentId) ?? [];
@@ -6429,7 +6438,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if(r.beforeMonth){if(prorationRatio&&prorationRatio.numerator>0)push(beforeMonthByEmp,{...r,prorationRatio});continue;}
         push(recurringByEmp,prorationRatio?{...r,prorationRatio}:r);
       }
-      for(const r of bat)push(batchCompByEmp,r);
+      for(const {catalogRule,...r} of bat){push(batchCompByEmp,r);rowItems.set(r.code,{code:r.code,rule:catalogRule,kind:r.kind,orpOvertime:r.orpOvertime,orpUnpaidLeave:r.orpUnpaidLeave,nonPayable:r.nonPayable});}
+      for(const r of rec)rowItems.set(r.code,{code:r.code,rule:r.rule,kind:r.kind,orpOvertime:r.orpOvertime,orpUnpaidLeave:r.orpUnpaidLeave,nonPayable:r.nonPayable});
     }
 
     for(const id of postEmploymentIds){
@@ -6480,6 +6490,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const postEmploymentSourcesByEmp=new Map<string,string[]>();
     if (individualTxnPay) {
       const ledger=await readPayrollIndividualLedgerTx(tx,{batchId:p.batchId});
+      if(typedComponents)for(const t of ledger)if(t.compCode!=null)rowItems.set(t.compCode,{code:t.compCode,rule:t.compRule,kind:t.compKind,orpOvertime:t.compOrpOvertime??false,orpUnpaidLeave:t.compOrpUnpaidLeave??false,nonPayable:t.compNonPayable??false});
       // `nonPayable: false` is stamped HERE rather than at each call site: every line this helper carries is
       // provenance for money that MOVED (an overtime payment, a one-off earning, a one-off deduction), and
       // a future call site that forgot the flag would silently print a paid item as never paid.
@@ -6532,12 +6543,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
                 pcb: t.compPcb ?? false,
                 hrdf: t.compHrdf ?? false,
                 nonPayable: t.compNonPayable ?? false,
-                // 711adcd2 — a BATCH component is a ONE-OFF, and neither ORP base is a one-off's business:
-                // both are monthly rates struck from what the employee is paid every month. `oneOff: true`
-                // below already keeps it out of the `fixed_allowances` aggregate (r168's own measurement),
-                // and false here keeps it out of the unpaid-leave base for the identical reason. These are
-                // deliberately NOT read off the catalog row: an operator ticking a pay item for the monthly
-                // ORP must not thereby have a single keyed one-off raise a daily rate for one month.
+                // 711adcd2 — a one-off stays out of the `fixed_allowances` aggregate: `oneOff: true` below keeps it
+                // out (r168's own measurement), and so does false here. db45b286 — the two ORP TOTALS do count it when
+                // its pay item is ticked. They take their items from the pay items of the rows (rowItems), not from here.
                 orpOvertime: false,
                 orpUnpaidLeave: false,
                 // 9f9e4adb — an attendance line is the price of minutes and days already counted, never a part of a month.
@@ -6739,6 +6747,14 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       return rows;
     };
     const formulaRefsByEmp=new Map<string,{formulaId:string;revisionId:string;contentHash:string;evaluationId:string;componentCode:string;amount:string}[]>();
+    // db45b286 — the items of the two ORP totals, settled from the pay items of the rows above. The whole pay item list is
+    // needed only when the rule of a ticked item names another pay item.
+    const orpMembers = orpTotalMembersOfRows([...rowItems.values()]) ?? planOrpTotals(await payCatalogOnce()).members;
+    // The Basic Salary the unpaid leave rate is struck from, which is also the basic of both totals: what a daily or
+    // hourly paid employee earned, two rates in one month weighted by their days (d8da094f), else the monthly basic. Never
+    // shortened for a mid-month joiner or leaver.
+    const unpaidRateBasicOf = (employmentId: string, monthlyBasic: number): number =>
+      (dailyPayByEmp.get(employmentId) ?? hourlyPayByEmp.get(employmentId))?.basic ?? basicSplitByEmp.get(employmentId)?.rate ?? monthlyBasic;
     const earningsOf = async (
       e: (typeof emps)[number],
       factor: number,
@@ -6835,11 +6851,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // reconciled against the OT caps downstream). `displayMoved` is false whenever nothing was
       // re-categorised, and the kernel then stamps no overlay at all.
       display: DisplayTally; displayMoved: boolean; displayOtOutbound: number;
-      // 711adcd2 (migration 0456) — the sum of the recurring pay items TICKED "Add to Unpaid Leave ORP
-      // Calculation". UNFACTORED, deliberately: it joins `basicRaw`, which is itself the unfactored monthly
-      // basic, so a mid-month joiner's daily rate is not shortened twice. 0 on every path until an operator
-      // ticks a box (0456 backfills the column false everywhere), which is what makes this byte-identical.
-      orpUnpaidLeaveExtra: number;
+      // db45b286 — the Unpaid Leave ORP (with Basic Salary): the basic of the unpaid leave rate plus the actual amounts
+      // in this payroll of the pay items ticked "Add to Unpaid Leave ORP Calculation" (core/pay-rule.ts sumOrpTotal).
+      // Not shortened for a mid-month joiner, because its basic is not either. Null ⇒ there are no typed pay items.
+      orpUnpaidLeave: number | null;
     }> => {
       const postEmployment=postEmploymentIds.has(e.employmentId);
       const isAdditionalRun=batch.runType!=='regular'&&!postEmployment;
@@ -6899,9 +6914,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           display: emptyTally(),
           displayMoved: false,
           displayOtOutbound: 0,
-          // 711adcd2 — the legacy path has no typed pay items at all, so there is nothing to tick and
-          // nothing to add: the unpaid-leave base stays `basicRaw`, exactly as it always was.
-          orpUnpaidLeaveExtra: 0,
+          // The legacy path has no typed pay items at all, so there is nothing to tick and nothing to add: the
+          // unpaid-leave base stays the basic, exactly as it always was.
+          orpUnpaidLeave: null,
         };
       }
       let basicRaw = 0, basicGross = 0, wageAllow = 0, hrdfAllow = 0, ot = 0, bonusAmt = 0, reimburse = 0, deduct = 0;
@@ -6936,8 +6951,6 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         hrdfAllow = round2(hrdfAllow + amount);
         addHrdfItem(hrdfEarningByCode, code, name, amount);
       };
-      // 711adcd2 — the unpaid-leave ORP base's pay-item half. See the return type.
-      let orpUnpaidLeaveExtra = 0;
       const recordLines: PayslipRecordLine[] = [];
       // Feedback 862ed0ad — per-component provenance for the CASH buckets. recordLines already itemises
       // record-only components, which is why one-off items could always be broken down; the PAID recurring
@@ -7075,6 +7088,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // is what makes two runs of the same payroll agree. For an all-fixed catalog every rank is 0 and each
       // entry short-circuits to `c.amount` — the exact expression this line used before, hence byte-identical.
       // The SAME function backs the admin preview, so the preview cannot drift from the run.
+      // db45b286 — what the two ORP totals are made of, for the rules and formulas that read one. Their basic is the basic
+      // of the unpaid leave rate, and their items are the ticked ones, one-off entries of this payroll included.
+      const orpBasic = unpaidRateBasicOf(e.employmentId, compensationBasic);
+      rscope.orpTotals = { basic: orpBasic, members: orpMembers };
       const builderComponents=comps.some(c=>c.rule?.kind==='formula_builder');
       const ratio=builderComponents?payrollProrationRatio(payPeriod,segHiredOn(e),segTerminatedOn(e),prorationOptsByEmp.get(e.employmentId)):null;
       const exactFactor=ratio?divideFormulaDecimal(String(ratio.numerator),String(ratio.denominator)):'1';
@@ -7084,6 +7101,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       if(formulaRuntime)rscope.formulaBuilder=formulaRuntime.runtime;
       const resolvedByIdx = resolvePayComponentSet(comps, rscope);
       if(formulaRuntime)formulaRefsByEmp.set(e.employmentId,await formulaRuntime.record());
+      // db45b286 — the Unpaid Leave ORP, from this month's rows only: a row carried from before the 1st (below) never was in
+      // this rate. A month row with no paid day stays in it, as it always was; it only stops paying.
+      const orpUnpaidLeave = sumOrpTotal(orpBasic, comps.map((c, ci) => ({ code: c.code, amount: resolvedByIdx[ci], rounding: c.rounding })), orpMembers.unpaid_leave_orp).total;
 
       // 5bca6164 — the prorating rule-free rows a salary cut-off window owns before the 1st come after the month's items.
       // They are not in the resolved set (their amount is the stored amount), so no aggregate or formula read sees them.
@@ -7129,23 +7149,6 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         if (c.epfBonus2012 && !noPaidDay) bonus2012Codes.add(c.code);
         // Feedback 3c473773 — the box THIS item declares, read for the display tally only.
         currentCategory = c.displayCategory ?? null;
-        // ── 711adcd2 — "Add to Unpaid Leave ORP Calculation" ──────────────────────────────────────
-        // Placed HERE, above every branch below, so the base is built from the same set of items on every
-        // route through the loop rather than from whichever branches happen to fall through. The amount is
-        // the UNFACTORED resolved figure (`resolved`, not `applied`): it joins `basicRaw`, which is the
-        // unfactored monthly basic, and prorating one side of a daily rate but not the other would shorten
-        // a mid-month joiner's rate twice. The predicate's structural clauses — never BASIC, never a
-        // statutory line, never a deduction — are in core/pay-rule.ts beside the overtime one.
-        // The `if` is the byte-identity guarantee, not an optimisation: with 0456's backfill no row is
-        // ticked, so `roundAmount` is never called here and the accumulator stays exactly 0.
-        // `c.nonPayable` / `c.oneOff` are passed EXPLICITLY rather than left to the branches below: the
-        // record-only exits at 4552 and 4601 are further down the loop, so a non-payable row reaches this
-        // accumulator and would raise the rate out of money nobody is paid. See the predicate's header.
-        // 5bca6164 — a row carried from before the 1st was never in this base, and still is not. A month row with no paid
-        // day stays in it, as it always was; it only stops paying.
-        if (!beforeMonth && payItemFeedsUnpaidLeaveOrp(c.code, c.kind, c.orpUnpaidLeave, c.nonPayable, c.oneOff)) {
-          orpUnpaidLeaveExtra = round2(orpUnpaidLeaveExtra + roundAmount(resolved, c.rounding));
-        }
         if (noPaidDay) continue;
         // ── LHDN PCB 2026 declared classification (feedback 09b554e9) ──
         // Optional Deduction: the amount reduces this month's PCB exactly like an approved TP1 deduction
@@ -7375,7 +7378,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         else { reimburse = round2(reimburse + applied); contributes('reimburse', applied); } // all-false earning: paid but untaxed
       }
       for(const row of exemptionInformation.values())row.thisMonth=row.table==='lp' && isAdditionalRun ? 0 : round2((exemptionUsed[row.code]??0)+(reusedExemption.get(row.code)??0));
-      return { basicRaw, basicGross, allowanceApplied: wageAllow, hrdfAllowApplied: hrdfAllow, overtime: ot, bonus: bonusAmt, reimburse, deduct, epfWageExcluded, epfAdditionalExcluded, socsoWageExcluded, socsoWageExtra, epfWageExtra, exemptEpfWage, exemptEpfAdditional, exemptSocsoWage, exemptCarry, additionalRunCash, additionalRunCashLines, oneOffExemptionUsed, epfWageDeduction, epfDeductionItems, socsoWageDeduction, pcbWageDeduction, hrdfWageDeduction, hrdfEarningItems: [...hrdfEarningByCode.values()], hrdfDeductionItems: [...hrdfDeductionByCode.values()], recordLines, componentLines, bonus2012Codes, lpDeclared, exemptionUsed, exemptionInformation:[...exemptionInformation.values()].sort((a,b)=>a.code.localeCompare(b.code)), nonCashEntries, nonCashEaEntries, display, displayMoved, displayOtOutbound, orpUnpaidLeaveExtra };
+      return { basicRaw, basicGross, allowanceApplied: wageAllow, hrdfAllowApplied: hrdfAllow, overtime: ot, bonus: bonusAmt, reimburse, deduct, epfWageExcluded, epfAdditionalExcluded, socsoWageExcluded, socsoWageExtra, epfWageExtra, exemptEpfWage, exemptEpfAdditional, exemptSocsoWage, exemptCarry, additionalRunCash, additionalRunCashLines, oneOffExemptionUsed, epfWageDeduction, epfDeductionItems, socsoWageDeduction, pcbWageDeduction, hrdfWageDeduction, hrdfEarningItems: [...hrdfEarningByCode.values()], hrdfDeductionItems: [...hrdfDeductionByCode.values()], recordLines, componentLines, bonus2012Codes, lpDeclared, exemptionUsed, exemptionInformation:[...exemptionInformation.values()].sort((a,b)=>a.code.localeCompare(b.code)), nonCashEntries, nonCashEaEntries, display, displayMoved, displayOtOutbound, orpUnpaidLeave };
     };
 
     /**
@@ -7967,7 +7970,7 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // parts (payrollBasicSplit), and the per-day valuations below (unpaid leave, absence) use the rates
       // weighted by the days each was paid. Daily and hourly modes override both, as before.
       const basicSplit = daily || hourly ? undefined : basicSplitByEmp.get(e.employmentId);
-      const basicRaw = daily ? daily.basic : hourly ? hourly.basic : (basicSplit?.rate ?? en.basicRaw);
+      const basicRaw = unpaidRateBasicOf(e.employmentId, en.basicRaw);
       const basic = daily ? daily.basic : hourly ? hourly.basic : en.basicGross;
       // 1e — OT caps: wrap the prefilled/keyed OT figure with the policy's caps (eligible day types, max
       // hours, max amount, floored multiplier). Default (no overtime config) ⇒ the figure is unchanged.
@@ -8013,22 +8016,18 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // timeOffRate is null and the whole figure stays the single legacy expression, byte-identical.
       const unpaidDaysAll = unpaidByEmp.get(e.employmentId) ?? 0;
       const timeOffDays = Math.min(unpaidTimeOffByEmp.get(e.employmentId) ?? 0, unpaidDaysAll);
-      // ── 711adcd2 (migration 0456) — THE UNPAID-LEAVE ORP BASE. ────────────────────────────────────
-      // Until now this base was `basicRaw` and nothing else, on every one of the three rates below. It is
-      // now `basicRaw` PLUS the pay items an operator has ticked "Add to Unpaid Leave ORP Calculation"
-      // (earningsOf accumulates them; core/pay-rule.ts payItemFeedsUnpaidLeaveOrp is the predicate).
+      // ── THE UNPAID-LEAVE ORP BASE (711adcd2; db45b286) ────────────────────────────────────────────
+      // `basicRaw` plus the pay items ticked "Add to Unpaid Leave ORP Calculation": the total an overtime rate or a
+      // pay item formula reads as Unpaid Leave ORP (with Basic Salary). One sum for both (core/pay-rule.ts sumOrpTotal),
+      // so the rate deducted here and the total shown on Pay Items cannot differ. Since db45b286 a one-off entry of a
+      // ticked item counts too, in the month it is entered.
       //
-      // THE ZERO SHORT-CIRCUIT IS THE BYTE-IDENTITY GUARANTEE, not an optimisation — the same device the
-      // `absentDays === 0` line below uses. 0456 backfills the column false on every row, so `extra` is 0
-      // on release day and this expression IS `basicRaw`, the identical `number` value, never a `round2`
-      // of it that could differ in the last place. Only an operator deliberately ticking a box makes the
-      // arithmetic change, which is the promise the approved plan made.
+      // Nothing ticked, or nothing paid on a ticked item, gives `basicRaw` itself, never a rounded copy of it.
       //
       // WHY IT MATTERS MORE HERE THAN ON THE OVERTIME SIDE: `unpaidDeduction` is PRE-statutory (wagesExOt
       // and hrdfBase subtract it below), so raising this base does not only raise the deduction — it lowers
       // the EPF, SOCSO, EIS, PCB and HRDF bases with it. The screen says so where the box is ticked.
-      const orpUnpaidBase =
-        en.orpUnpaidLeaveExtra === 0 ? basicRaw : round2(basicRaw + en.orpUnpaidLeaveExtra);
+      const orpUnpaidBase = en.orpUnpaidLeave ?? basicRaw;
       const timeOffRate =
         timeOffDays > 0
           ? unpaidTimeOffDailyRate(orpUnpaidBase, cfg, {

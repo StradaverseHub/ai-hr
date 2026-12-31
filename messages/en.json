@@ -21159,13 +21159,15 @@
     "aiSensitiveHelp": "When ticked, the AI is not told what this pay item is called. New pay items start ticked.",
     "displayCategory_bik": "Benefit in Kind (BIK)",
     "sectionOrp": "Ordinary Rate of Pay (ORP) Calculation",
-    "sectionOrpHint": "Choose whether this pay item is included when the ordinary rate of pay is worked out. The two boxes are independent — tick either, both or neither. The ORP formula itself is unchanged; these boxes only decide which pay items feed it.",
+    "sectionOrpHint": "Choose which totals this pay item is part of. The two boxes are independent: tick either, both or neither. Deductions, benefits that are not paid in cash, and EPF, SOCSO, EIS and PCB are never counted, even when ticked.",
     "orpUnpaidLeaveLabel": "Add to Unpaid Leave ORP Calculation",
-    "orpUnpaidLeaveHint": "Today the unpaid-leave and absence daily rate is worked out from basic salary alone. Tick this to add this pay item to that base. It also lowers the EPF, SOCSO, EIS, PCB and HRDF bases, because the unpaid-leave deduction is taken before those are worked out.",
+    "orpUnpaidLeaveHint": "Counts this pay item in the total \"Unpaid Leave ORP (with Basic Salary)\": Basic Salary plus the amounts in the payroll, whether fixed or entered for one month. Payroll uses this total for its unpaid leave and absence deduction, so a higher total means a larger deduction. It also lowers the EPF, SOCSO, EIS, PCB and HRDF bases, because the deduction is taken off first.",
     "orpOvertimeLabel": "Add to Overtime ORP Calculation",
-    "orpOvertimeHint": "Counts this pay item towards the \"All fixed allowances\" total your overtime formula reads. Until now that was decided by the item’s Category instead; every item was ticked on release day so nobody’s overtime changed.",
-    "orpDeductionWarning": "This pay item is a Deduction. Malaysian employment law works overtime out from the ordinary rate of pay derived from wages, so a deduction is not taken off that base. Your choice is saved, but it does not lower anyone’s overtime or unpaid-leave rate. Tell us if you need this to change.",
+    "orpOvertimeHint": "Counts this pay item in the total \"Overtime ORP (with Basic Salary)\": Basic Salary plus the amounts in the payroll, whether fixed or entered for one month. A fixed amount also counts in \"All fixed allowances\", as before. Your overtime formula decides which of the two is used.",
+    "orpDeductionWarning": "This pay item is a deduction, a benefit that is not paid in cash, or a statutory contribution, so neither total counts it. Malaysian employment law works overtime out from wages. Your choice is saved, but it does not change anyone’s overtime or unpaid leave rate.",
     "orpStatutoryNote": "Statutory overtime worked out from attendance is not affected by these boxes. It is based on the Basic Salary and Monthly Allowance on the employee’s Personnel record.",
+    "orpOwnTotalOvertime": "This pay item is worked out from the Overtime ORP, so that total does not count it. Otherwise it would raise its own rate. Your choice is saved.",
+    "orpOwnTotalUnpaidLeave": "This pay item is worked out from the Unpaid Leave ORP, so that total does not count it. Otherwise it would raise its own rate. Your choice is saved.",
     "eaLine_EA_B1A": "B1 (a) Gross salary, wages or leave pay (including overtime pay)",
     "eaLine_EA_B1B": "B1 (b) Fees (including director fees), commission or bonus",
     "eaLine_EA_B1C": "B1 (c) Gross tips, perquisites, awards / rewards or other allowances",
@@ -23033,6 +23035,16 @@
     "previewNote": "Shown for a FULL period, before proration and rounding — payroll applies those when the run happens.",
     "previewFailed": "Could not work out a result for that employee.",
     "operand_fixed_allowances": "All fixed allowances",
+    "operand_unpaid_leave_orp": "Unpaid Leave ORP (with Basic Salary)",
+    "operand_overtime_orp": "Overtime ORP (with Basic Salary)",
+    "orpItemsTitle": "What {total} counts",
+    "orpItemsHint": "The total is Basic Salary plus the amounts these pay items have in the payroll, whether fixed or entered for one month. A pay item with no amount counts as RM 0.00.",
+    "orpItemsNone": "No pay item is counted yet, so the total equals Basic Salary. Tick pay items on Pay Items, under Ordinary Rate of Pay (ORP) Calculation.",
+    "orpItemsLeftOut": "Ticked but not counted, because they are worked out from this total: {items}.",
+    "orpPartsTitle": "How {total} was reached",
+    "orpPartsNote": "A counted pay item with no amount this month adds RM 0.00.",
+    "cycleNamed": "These pay items depend on each other in a loop: {items}. Change one of them so the chain has an end.",
+    "orpTotalUnavailable": "The ORP total is not available for this employee, so no result is shown. You may not have access to all of their pay, or a figure the total needs is missing.",
     "formulaDivisionNote": "For information only — this formula is valid and can be saved. It divides by a value that differs per employee or per date, such as calendar days in the month, days worked or hours worked. If that value is zero for an employee, this pay item pays nothing for that employee and the payroll run still completes. Check the figure against an employee below.",
     "previewZeroDivisor": "This pays RM 0.00 for this employee because \"{divisor}\" is zero at step {step}. The payroll run will still complete.",
     "formulaLine": "This formula reads",
@@ -42480,7 +42492,9 @@
       "ResignedThisMonth": "Resigned this month",
       "Date": "Calendar date",
       "CalendarDays": "Calendar days",
-      "FixedAllowances": "Fixed allowances"
+      "FixedAllowances": "Fixed allowances",
+      "UnpaidLeaveORP": "Unpaid Leave ORP (with Basic Salary)",
+      "OvertimeORP": "Overtime ORP (with Basic Salary)"
     },
     "functionHelp": {
       "PayItem": "Amount of another Pay Item calculated in this payroll run, after proration. If the employee does not have it in this run, it counts as 0.",
@@ -42507,7 +42521,9 @@
       "ResignedThisMonth": "True when the employee's resignation date falls in this payroll month.",
       "Date": "A fixed calendar date for comparisons.",
       "CalendarDays": "Number of days in the payroll month (28 to 31).",
-      "FixedAllowances": "Total of the employee's fixed allowances: the Pay Items ticked to count towards the overtime rate."
+      "FixedAllowances": "Total of the employee's fixed allowances: the Pay Items ticked to count towards the overtime rate.",
+      "UnpaidLeaveORP": "Basic Salary plus the amounts, in this payroll, of the Pay Items ticked for the unpaid leave rate: fixed, entered for one month, or worked out by a formula. No entry counts as 0.",
+      "OvertimeORP": "Basic Salary plus the amounts, in this payroll, of the Pay Items ticked for the overtime rate: fixed, entered for one month, or worked out by a formula. No entry counts as 0."
     },
     "fields": {
       "joinDate": "[[legalEntity.one]] join date",
@@ -42669,6 +42685,16 @@
         "name": "Absent",
         "summary": "Basic ÷ calendar days × absent days",
         "explanation": "Divide the employee's Basic Salary by the number of calendar days in the payroll month to get a daily rate, then multiply by the number of absent days entered on the Pay Item."
+      },
+      "UNPAID_LEAVE_ORP": {
+        "name": "Unpaid Leave from the ORP total",
+        "summary": "Unpaid Leave ORP ÷ calendar days × unpaid days",
+        "explanation": "Divide the Unpaid Leave ORP (Basic Salary plus the ticked Pay Items) by the number of calendar days in the payroll month to get a daily rate, then multiply by the number of unpaid leave days entered on the Pay Item."
+      },
+      "OT_1_5_ORP": {
+        "name": "Overtime 1.5 from the ORP total",
+        "summary": "Overtime ORP ÷ 26 ÷ 8 × 1.5 × hours",
+        "explanation": "Divide the Overtime ORP (Basic Salary plus the ticked Pay Items) by 26 days and 8 hours to get an hourly rate, note the hourly rate, then multiply by 1.5 and by the overtime hours entered."
       }
     },
     "copiedFrom": "New draft · copied from example \"{name}\"",
@@ -42715,6 +42741,8 @@
       "fields": {
         "Basic": "Basic Salary",
         "FixedAllowances": "Fixed Allowances",
+        "UnpaidLeaveORP": "Unpaid Leave ORP (with Basic Salary)",
+        "OvertimeORP": "Overtime ORP (with Basic Salary)",
         "CalendarDays": "Calendar days in the month",
         "Input": "Input (for example hours or days)",
         "Rate": "Rate (multiplier)",
@@ -42743,7 +42771,7 @@
         "invalid_formula": "The formula has a problem at line {line}, column {column}. Fix it under Checks before saving.",
         "sample_missing": "Enter a sample value for {variable}.",
         "sample_invalid": "Enter a valid number for {variable}. Calendar days must be 28 to 31.",
-        "needs_employee_test": "{variable} needs a real employee test. Sample values cover only Basic Salary, Fixed Allowances, Calendar Days, Input and the Pay Item rates.",
+        "needs_employee_test": "{variable} needs a real employee test. Sample values cover only Basic Salary, Fixed Allowances, the two ORP totals, Calendar Days, Input and the Pay Item rates.",
         "division_by_zero": "Line {line} divides by 0. Payroll would stop with a calculation error for this employee.",
         "out_of_range": "The result is outside the amounts a Pay Item can pay (0 to 100,000,000)."
       }

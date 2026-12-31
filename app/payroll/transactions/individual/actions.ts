@@ -13,12 +13,14 @@ import {
   employeeDailyRateBasis,
   EmployeeDailyRateUnavailableError,
   preloadEmployeeDailyRates,
+  preloadOrpTotals,
   TxnEffectiveDateInvalidError,
   TxnQuantityRequiredError,
   profileDailyRateDate,
   type EmployeeDailyRateFact,
   type IndividualTxnEntryStyle,
 } from '@/core/pay-components';
+import type { OrpTotalsReader } from '@/core/payroll-orp-totals';
 import { PayRuleEvalError, PayRuleOneOffOnlyError } from '@/core/pay-rule';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '@/lib/pay-formula-model';
 import {
@@ -455,6 +457,12 @@ async function amountForWrite(
     /** 7fbcc1e0 (plan revision 2) — how the entry was keyed (Lump Sum or Day by day): a Days entry on a pay item with
      *  no calculation of its own, for a daily-paid employee, is priced at their profile daily rate on that style's date. */
     entry: IndividualTxnEntryStyle;
+    /** db45b286 — the run or cycle the entry goes to, whose rows an ORP total adds; the row being edited, which it does
+     *  not add; and the totals a grid save read once for all its lines. */
+    batchId?: string | null;
+    cycleId?: string | null;
+    exceptTxnIds?: readonly string[];
+    orpTotals?: OrpTotalsReader;
   },
 ): Promise<number> {
   if (!p.componentId || p.calculationMethod === 'amount') return p.typed;
@@ -473,6 +481,10 @@ async function amountForWrite(
     effectiveDate: p.txnDate,
     dailyRates: p.dailyRates,
     profileDailyRate: p.entry,
+    batchId: p.batchId || null,
+    cycleId: p.cycleId,
+    exceptTxnIds: p.exceptTxnIds,
+    orpTotals: p.orpTotals,
   });
   return d.derived ? d.amount : p.typed;
 }
@@ -537,6 +549,8 @@ export async function previewTxnAmountAction(input: {
    * same date the save will.
    */
   entry?: IndividualTxnEntryStyle;
+  /** db45b286 — the row being edited. An ORP total does not add it to the amount it is itself priced from. */
+  txnId?: string | null;
 }): Promise<TxnAmountPreview> {
   const { s, scopeIds } = await scopedAdmin();
   if (!input.companyId || !scopeIds.includes(input.companyId)) return { ok: false, error: 'outOfScope' };
@@ -546,7 +560,7 @@ export async function previewTxnAmountAction(input: {
     if(input.calculationMethod){
       const result=await previewIndividualTxnInput(s,{componentId:input.componentId,employmentId:input.employmentId,companyId:input.companyId,
         payPeriod:input.payPeriod,txnDate:input.txnDate??input.payPeriod+'-01',quantity:input.quantity,unit:input.unit,amount:0,
-        method:input.calculationMethod,cycleId:input.cycleId,batchId:input.batchId});
+        method:input.calculationMethod,cycleId:input.cycleId,batchId:input.batchId,exceptTxnIds:input.txnId?[input.txnId]:[]});
       return {ok:true,derived:true,amount:result.amount.toFixed(2),code:'',inputUnit:null,zeroDivisor:null};
     }
     const d = await deriveIndividualTxnAmount(s, {
@@ -558,6 +572,9 @@ export async function previewTxnAmountAction(input: {
       unit: input.unit,
       effectiveDate: input.txnDate ? input.txnDate : null,
       profileDailyRate: input.entry === 'daily' ? 'daily' : 'lump',
+      cycleId: input.cycleId,
+      batchId: input.batchId || null,
+      exceptTxnIds: input.txnId ? [input.txnId] : [],
     });
     if (!d.derived) return { ok: true, derived: false };
     const tr = await getTranslations('payRule');
@@ -668,6 +685,9 @@ export async function previewTxnAmountsAction(input: {
   payPeriod: string;
   unit: string | null;
   calculationMethod?: 'amount' | 'formula';
+  /** db45b286 — the run or cycle the grid goes to, whose rows an ORP total adds. */
+  cycleId?: string | null;
+  batchId?: string | null;
   /** Already deduplicated and normalised by the caller. Deduplicated and capped server-side regardless. */
   entries: { txnDate: string; quantity: string }[];
 }): Promise<TxnAmountsPreview> {
@@ -701,6 +721,9 @@ export async function previewTxnAmountsAction(input: {
       quantity: Number(e.quantity),
       profileDate: profileDailyRateDate('daily', input.payPeriod, e.txnDate === '' ? null : e.txnDate),
     })));
+    // db45b286 — the employee's ORP totals once for the whole grid, when the item is priced from one.
+    const orpTotals = await preloadOrpTotals(s, { companyId: input.companyId, payPeriod: input.payPeriod, batchId: input.batchId || null, cycleId: input.cycleId,
+      rows: entries.map((e) => ({ componentId: input.componentId, employmentId: input.employmentId, date: e.txnDate === '' ? null : e.txnDate })) });
     let priceDaily = false;
     let profileDaily = false;
     const results: { txnDate: string; quantity: string; amount: string; rate?: string }[] = [];
@@ -723,6 +746,9 @@ export async function previewTxnAmountsAction(input: {
         effectiveDate: txnDate === '' ? null : txnDate,
         dailyRates,
         profileDailyRate: 'daily',
+        cycleId: input.cycleId,
+        batchId: input.batchId || null,
+        orpTotals,
       });
       if (!d.derived) continue;
       anyDerived = true;
@@ -829,6 +855,9 @@ export async function createIndividualTxnDayGridAction(input: {
       quantity: l.quantity,
       profileDate: profileDailyRateDate('daily', payPeriod, l.txnDate),
     })));
+    // db45b286 — and one read of the employee's ORP totals, when the item is priced from one.
+    const orpTotals = await preloadOrpTotals(s, { companyId: input.companyId, payPeriod, batchId: input.batchId || null, cycleId: input.intendedCycleId,
+      rows: input.lines.map((l) => ({ componentId: input.componentId, employmentId: input.employmentId, date: l.txnDate })) });
     const rows = [];
     for (const l of input.lines) {
       const amount = await amountForWrite(s, {
@@ -844,6 +873,9 @@ export async function createIndividualTxnDayGridAction(input: {
         txnDate: l.txnDate,
         dailyRates,
         entry: 'daily',
+        batchId: input.batchId,
+        cycleId: input.intendedCycleId,
+        orpTotals,
       });
       rows.push({
         kind: input.kind,
@@ -939,6 +971,8 @@ export async function createIndividualTxnAction(
       // 7fbcc1e0 (plan revision 2) — the single form is a Lump Sum: a daily-paid employee's Days on a pay item with no
       // calculation of its own are priced at the profile daily rate in force on the pay month's last day.
       entry: 'lump',
+      batchId: input.batchId,
+      cycleId: input.intendedCycleId,
     });
     const { ids, widenedEmploymentIds } = await createIndividualTxnsBulk(s, {
       ...(input.batchId ? { batchId: input.batchId } : { companyId: input.companyId, payPeriod: input.payPeriod }),
@@ -1013,6 +1047,9 @@ export async function updateIndividualTxnAction(
       // 7fbcc1e0 (plan revision 2) — the ROW's own entry style (a Day by day line keeps reading its own date), read
       // from its pricing marker on the server; never the browser's.
       entry: existing.entry ?? 'lump',
+      batchId: existing.batchId,
+      cycleId: input.intendedCycleId === undefined ? existing.intendedCycleId : input.intendedCycleId,
+      exceptTxnIds: [existing.id],
     });
     await updateIndividualTxn(s, {
       id: input.id,

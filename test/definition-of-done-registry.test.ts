@@ -144,7 +144,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // gap closed; semantic and corpus stay listed: 373/363/219/4/357.
 // Board 59c30760 (the owner's standing "List like siblings"): +1 entry, page:/admin/settings/work-email (semantic, corpus; its
 // guide gap is closed by admin-people-org), beside Employee ID numbering: 374/364/219/4/358 with the line above.
-const CEILING={entries:374,semantic:364,guide:219,readiness:4,corpus:358} as const;
+// Board db45b286 (31 Dec 2026): admin-payroll-statutory links page:/admin/pay-components and page:/payroll/formula-builder, closing
+// both guide gaps; semantic and corpus stay listed: 374/364/217/4/358.
+const CEILING={entries:374,semantic:364,guide:217,readiness:4,corpus:358} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
