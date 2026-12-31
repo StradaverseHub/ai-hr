@@ -53,7 +53,7 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
           {scope.owed.length > 0 && (
             <div className="rounded-lg border border-border p-3 text-sm">
               <p className="font-medium">{t('owedNotice')}</p>
-              <ul className="list-disc pl-5">{scope.owed.map((o) => <li key={o.unit}>{t('owedLine', { unit: o.unit, reason: o.reason })}</li>)}</ul>
+              <ul className="list-disc pl-5">{scope.owed.map((unit) => <li key={unit}>{unit}</li>)}</ul>
             </div>
           )}
           {scope.why && <p className="text-sm text-muted-foreground">{scope.why}</p>}
@@ -76,7 +76,7 @@ function Scope({ view, scope, saved }: { view: SigningPage; scope: SigningScope;
           )}
         </div>
         {box && (
-          <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : scope.owed.length ? t('signOwedConfirm', { ...names, units: scope.owed.map((o) => o.unit).join(', ') }) : t('signConfirm', names)}
+          <ConfirmDialog title={box === 'agree' ? t('agreeTitle') : t('signTitle')} description={box === 'agree' ? t('agreeConfirm', names) : scope.owed.length ? t('signOwedConfirm', { ...names, units: scope.owed.join(', ') }) : t('signConfirm', names)}
             confirmLabel={box === 'agree' ? t('agree') : t('sign')} variant="default" onConfirm={run} onCancel={() => setBox(null)} />
         )}
       </SectionCard>

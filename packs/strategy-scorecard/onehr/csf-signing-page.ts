@@ -31,8 +31,8 @@ export interface SigningScope {
   why: string | null;
   canAgree: boolean; canSign: boolean;
   agreeWords: string; agreeToken: string; signWords: string; signToken: string;
-  /** the units whose signature this person, as BG CEO or Group approver, owes again after a Reset, with the reason given */
-  owed: Array<{ unit: string; reason: string }>;
+  /** the units whose signature this person, as BG CEO or Group approver, owes again after a Reset; never the reason, which is the super admin's alone */
+  owed: string[];
   /** this person's own signature here was reset and is not made again yet */
   again: boolean;
   cosign: CosignCard | null;
@@ -99,7 +99,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
         signatureId = d.signatures.length ? Math.max(...d.signatures) : signatureId;
         const rw = readAll(store, d.group, fy);
         const gs = groupState(store, d.group, fy, d.today, rw);
-        const owedRows = await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT company_id AS unit, role, reason FROM public.onehr_csf_owed
+        const owedRows = await tx.execute<{ unit: string; role: string }>(sql`SELECT company_id AS unit, role FROM public.onehr_csf_owed
           WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL ORDER BY id`);
         // signatures a Reset or Reopen took away; one of these not yet made again shows as such
         const cleared = new Set([...await tx.execute<{ unit: string }>(sql`SELECT company_id AS unit FROM public.onehr_csf_sign
@@ -145,7 +145,7 @@ export async function loadSigningPage(session: SessionContext): Promise<SigningP
             agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches, progress,
             again: !st.signed && (owedUnits(st.role).length > 0 || (st.role === "bu" && company !== "" && cleared.has(company))
               || (st.role === BM && (branches ?? []).some((b) => b.mine && b.again))),
-            owed: [...owedRows].filter((o) => o.role === st.role).map((o) => ({ unit: d.units.find((u) => u.id === o.unit)?.name ?? "", reason: o.reason })),
+            owed: owedUnits(st.role),
             planIds: shown.map((u) => [u.plan_id, u.company]), signOnly: st.sign_only,
           });
         }

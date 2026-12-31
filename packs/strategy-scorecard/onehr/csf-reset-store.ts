@@ -86,13 +86,15 @@ export const resetSigningOf = (session: SessionContext, at: SignScope, keys: rea
 });
 
 /** A unit whose BG CEO or approver signs again after a Reset. `mine`: the reader holds that seat now, so one signature of theirs closes it. */
-export interface OwedUnit { role: string; unitId: string; unit: string; mine: boolean }
+export interface OwedUnit { role: string; unitId: string; unit: string; mine: boolean; /** the Reset's words: the super admin's read only */ reason?: string }
 /** What is owed in a group's year: every row for the super admin, a signer's own for the BG CEO and the approver, none for anyone else. */
 export const readOwed = (session: SessionContext, groupId: string, fy: number): Promise<OwedUnit[]> => withTenant(session, async (tx) => {
   const d = await readWorld(tx, groupId, fy);
   if (!d) return [];
   const all = isSuperSession(session);
-  return d.owed.map((o) => ({ role: o.role, unitId: o.unit, unit: d.units.find((u) => u.id === o.unit)?.name ?? "",
+  const reasons = new Map(!all ? [] : [...await tx.execute<{ unit: string; role: string; reason: string }>(sql`SELECT company_id AS unit, role, reason FROM public.onehr_csf_owed
+    WHERE group_id = ${groupId}::uuid AND fy = ${fy} AND closed_at IS NULL`)].map((o) => [`${o.role}:${o.unit}`, o.reason] as const));
+  return d.owed.map((o) => ({ ...(all ? { reason: reasons.get(`${o.role}:${o.unit}`) } : {}), role: o.role, unitId: o.unit, unit: d.units.find((u) => u.id === o.unit)?.name ?? "",
     mine: d.me !== null && (o.role === "ec" ? d.approver === d.me : d.gceo.includes(d.me)) })).filter((o) => all || o.mine);
 });
 
