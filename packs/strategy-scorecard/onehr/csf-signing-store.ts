@@ -2,7 +2,9 @@
 // Source: OneHR, source_module_commit (tick, sign), source_module_admin (admin_csf_commit_window) and sign_open_set.
 // The rules run first on one read of the group's year and give the words. Then only the agree or the signature is written: migrations 19802
 // and 19804 check it again, write the audit row, stamp the plans and freeze them. What the rules expected and what the database did must agree.
-// Not here yet: branch managers, co-signed units, the budget, signed copies, Reopen and Reset.
+// A co-signer agrees and signs with their own company's id; a branch's manager with the branch unit's. A branch's manager reads only their own
+// branch (world.own, migration 19810), so for them the database alone settles the plan.
+// Not here yet: the budget, owed signatures, signed copies, Reopen and Reset.
 import { sql } from "drizzle-orm";
 import { withTenant, type SessionContext, type Tx } from "../../../db/client";
 import { isSuperSession, type RoleResult } from "../../performance/onehr/role-admin-service";
@@ -10,12 +12,15 @@ import { LEADER_ABILITY_LABEL } from "../../performance/onehr/yearend-permission
 import { storedTextRefusal } from "../../performance/onehr/source-screen";
 import type { CsfUserRow } from "./csf-access";
 import {
-  REASON_MAX, Refuse, ROLE_LABEL, SIGN_CSF_ROLE, sign, tick, unitsOf,
-  type OwedRow, type PlanRow, type SigningStore, type SignOut, type SignRow, type TickRow,
+  ABILITY, BM, REASON_MAX, Refuse, ROLE_LABEL, SIGN_CSF_ROLE, unitsOf,
+  type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
 } from "./csf-signing";
+import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
+import { bmCard, bmDone, type BmRow } from "./csf-signing-read";
 
 interface DbWorld {
   group: string;
+  own: boolean; // a branch's manager with no seat: their own unit, branch and rows only
   units: Array<{ id: string; name: string; holders: number[] }>;
   plans: Array<{ id: number; unit: string; version: number; status: string; bu: string | null; gceo: string | null; ec: string | null }>;
   ticks: Array<{ id: number; unit: string | null; role: string; person: number; wording: string }>;
@@ -24,8 +29,15 @@ interface DbWorld {
   open: Record<string, boolean>;
   gceo: number[]; approver: number | null; seatsOn: boolean; off: string[];
   me: number | null; admins: number[]; signatures: number[]; today: string;
+  cosigners: Array<{ plan: string; member: string; sort: number }>;
+  branchUnit: string | null;
+  branches: Array<{ code: string; name: string }>;
+  managers: Array<{ branch: string; person: number; left: boolean; owner: boolean }>;
+  branchCommits: Array<{ id: number; unit: string; branch: string; person: number; agreed: string; signature: number | null; signed: string | null }>;
 }
-type Write = { kind: "tick" | "sign"; company: string; role: string; wording: string; signatureId?: number };
+type Write =
+  | { kind: "tick"; role: string; wording: string } | { kind: "sign"; role: string; wording: string; signatureId: number }
+  | { kind: "bm-tick"; branch: string; wording: string } | { kind: "bm-sign"; rowId: number; wording: string; signatureId: number };
 
 export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group approver.";
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
@@ -40,7 +52,7 @@ async function readWorld(tx: Tx, groupId: string, fy: number): Promise<DbWorld |
 
 /** The store the signing rules expect, over one read. Names are the keys, as in OneHR; its writes stay in memory, and the one agree or
  * signature to save is left in `writes`. */
-function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUserRow | null } {
+function storeOf(d: DbWorld): { store: BmStore; writes: Write[]; me: CsfUserRow | null } {
   const nameOf = new Map(d.units.map((u) => [u.id, u.name]));
   if (new Set(nameOf.values()).size !== nameOf.size) throw new Refuse("Two units of this group have the same name. Rename one before anyone signs.");
   const unit = (id: string | null): string => (id === null ? "" : nameOf.get(id) ?? id);
@@ -58,16 +70,22 @@ function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUse
     if (!p) throw new Error("CSF signing: no such plan in this group's year.");
     return p;
   };
-  const store: SigningStore = {
-    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed, window: d.window }),
+  const branchUnit = unit(d.branchUnit);
+  let commits: BmRow[] = d.branchCommits.map((c) => ({ id: c.id, company: unit(c.unit), branch: c.branch, userId: c.person, agreedAt: c.agreed, signedAt: c.signed, signatureId: c.signature }));
+  const cosigners = d.cosigners.map((c) => ({ planCompany: unit(c.plan), memberCompany: unit(c.member), sort: c.sort }));
+  const managers = d.managers.filter((m) => !m.left && !d.admins.includes(m.person));
+  const forScreens = (): never => { throw new Error("CSF signing: this read comes with the signing screens."); };
+  const store: BmStore = {
+    read: () => ({ plans: plans.map((p) => ({ ...p })), signs: [...signs], ticks: [...ticks], owed, window: d.window, cosigners }),
     user: person,
     holderOf: (_bg, company) => { const h = holders.get(company)?.[0]; return h === undefined ? null : person(h); },
     gceoIds: () => d.gceo,
     buceoSeats: (uid) => d.units.filter((u) => u.holders.includes(uid)).map((u) => [d.group, u.name] as const),
-    rolesOf: (uid) => new Set(!d.seatsOn ? [] : [
-      ...(d.units.some((u) => u.holders.includes(uid)) ? [SIGN_CSF_ROLE.bu!] : []),
-      ...(d.gceo.includes(uid) ? [SIGN_CSF_ROLE.gceo!] : []),
-      ...(d.approver === uid ? [SIGN_CSF_ROLE.ec!] : []),
+    rolesOf: (uid) => new Set([
+      ...(d.seatsOn && d.units.some((u) => u.holders.includes(uid)) ? [SIGN_CSF_ROLE.bu!] : []),
+      ...(d.seatsOn && d.gceo.includes(uid) ? [SIGN_CSF_ROLE.gceo!] : []),
+      ...(d.seatsOn && d.approver === uid ? [SIGN_CSF_ROLE.ec!] : []),
+      ...(d.managers.some((m) => m.person === uid && m.owner) ? [SIGN_CSF_ROLE[BM]!] : []), // given by the super admin, no seat needed
     ]),
     seatsOn: () => d.seatsOn,
     chairId: () => d.approver,
@@ -75,20 +93,46 @@ function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUse
     abilityOffMessage: (ability) => `${LEADER_ABILITY_LABEL[ability] ?? "This"} is switched off for your role in OneHR.`,
     signatureOwner: (id) => (d.signatures.includes(id) ? d.me : null),
     signOpen: () => d.open,
-    bmDone: () => true, // ai-hr names no branch managers yet
+    bmDone: (bg, p, fy) => bmDone(bmCard(store, bg, p.company, fy)),
+    readBm: () => commits,
+    branchOf: (uid) => { const m = managers.find((x) => x.person === uid); return m ? { bg: d.group, company: branchUnit, branch: m.branch } : null; },
+    // who can sign for each branch: OneHR's branch_signers
+    branchSigners: (_bg, company) => Object.fromEntries(company !== branchUnit || d.off.includes(ABILITY.bm!) ? []
+      : managers.filter((m) => m.owner && !holders.get(branchUnit)?.includes(m.person)).map((m) => [m.branch, m.person])),
+    branchCompany: () => branchUnit,
+    branches: () => d.branches.map((b) => [b.code, b.name] as const),
+    unitName: (_bg, company) => company,
+    groupName: (bg) => bg,
+    budgetCompanies: () => new Set<string>(), // the budget is not built
+    jobTitle: forScreens, isSuper: forScreens, groupsOfSignature: forScreens, planExists: forScreens, latestFy: forScreens, properName: forScreens,
+    clearOtherBmAgrees: (_bg, company, _fy, branch, uid) => {
+      commits = commits.filter((c) => !(c.company === company && c.branch === branch && c.signedAt === null && c.userId !== uid));
+    },
+    insertBmAgree: (_bg, company, _fy, branch, uid, wording) => {
+      if (commits.some((c) => c.company === company && c.branch === branch)) return false;
+      commits = [...commits, { id: nextId(commits), company, branch, userId: uid, agreedAt: now, signedAt: null, signatureId: null }];
+      writes.push({ kind: "bm-tick", branch, wording });
+      return true;
+    },
+    signBm: (rowId, signatureId, wording) => {
+      if (!commits.some((c) => c.id === rowId && c.signedAt === null)) return false;
+      commits = commits.map((c) => (c.id === rowId ? { ...c, signedAt: now, signatureId } : c));
+      writes.push({ kind: "bm-sign", rowId, wording, signatureId });
+      return true;
+    },
     deleteOtherTicks: (_bg, company, _fy, doc, role, uid) => {
       ticks = ticks.filter((t) => !(t.company === company && t.doc === doc && t.role === role && t.userId !== uid));
     },
     insertTick: (_bg, company, _fy, doc, role, uid, wording) => {
       if (ticks.some((t) => t.company === company && t.doc === doc && t.role === role)) return false;
       ticks.push({ id: nextId(ticks), company, role, doc, userId: uid, agreedWording: wording });
-      writes.push({ kind: "tick", company, role, wording });
+      writes.push({ kind: "tick", role, wording });
       return true;
     },
     insertSign: (_bg, company, _fy, role, uid, signatureId, wording) => {
       if (signs.some((x) => x.company === company && x.role === role)) return false;
       signs.push({ id: nextId(signs), company, role, userId: uid, signatureId, signedWording: wording });
-      writes.push({ kind: "sign", company, role, wording, signatureId });
+      writes.push({ kind: "sign", role, wording, signatureId });
       return true;
     },
     stampPlan: (id, role) => {
@@ -103,27 +147,27 @@ function storeOf(d: DbWorld): { store: SigningStore; writes: Write[]; me: CsfUse
   return { store, writes, me: d.me === null ? null : person(d.me) };
 }
 
-const refusalOf = (error: unknown): string | null => {
+const refusalOf = (error: unknown, codes: readonly string[]): string | null => {
   if (error instanceof Refuse) return error.message;
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
-    if ((e as { code?: unknown }).code === "42501" && !/permission denied|row-level security/.test(e.message)) return e.message; // the database's own words
+    if (codes.includes(String((e as { code?: unknown }).code)) && !/permission denied|row-level security/.test(e.message)) return e.message; // the database's own words
   }
   return null;
 };
-async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>): Promise<RoleResult> {
+async function write(session: SessionContext, fn: (tx: Tx) => Promise<string>, codes: readonly string[] = ["42501"]): Promise<RoleResult> {
   try {
     return { ok: true, message: await withTenant(session, fn) };
   } catch (error) {
-    const message = refusalOf(error);
+    const message = refusalOf(error, codes);
     if (message === null) throw error;
     return { ok: false, message };
   }
 }
 
-/** Where someone agrees or signs: a unit for the BU CEO, else the whole business group. */
+/** Where someone agrees or signs: a unit for its BU CEO (a co-signer: their own company) or a branch's manager, else the whole business group. */
 export interface SignScope { groupId: string; companyId: string | null; fy: number }
 
-async function act<T>(tx: Tx, at: SignScope, rule: (s: SigningStore, me: CsfUserRow, bg: string, company: string, today: string) => T): Promise<T> {
+async function act<T>(tx: Tx, at: SignScope, rule: (s: BmStore, me: CsfUserRow, bg: string, company: string, today: string) => T): Promise<{ out: T; final: number }> {
   // one agree or signature in a group's year at a time, read after the wait (the database takes the same lock)
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_sign:%s:%s:%s', app.current_tenant_id(), ${at.groupId}::uuid, ${at.fy}::integer), 0))`);
   const d = await readWorld(tx, at.groupId, at.fy);
@@ -137,27 +181,35 @@ async function act<T>(tx: Tx, at: SignScope, rule: (s: SigningStore, me: CsfUser
     if (w.kind === "tick") {
       await tx.execute(sql`INSERT INTO public.onehr_csf_tick (tenant_id, group_id, company_id, fy, role, wording)
         VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.role}, ${w.wording})`);
-    } else {
+    } else if (w.kind === "sign") {
       await tx.execute(sql`INSERT INTO public.onehr_csf_sign (tenant_id, group_id, company_id, fy, role, signature_id, wording)
-        VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.role}, ${w.signatureId ?? null}, ${w.wording})`);
+        VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.role}, ${w.signatureId}, ${w.wording})`);
+    } else if (w.kind === "bm-tick") {
+      await tx.execute(sql`INSERT INTO public.onehr_csf_branch_commit (tenant_id, group_id, company_id, fy, branch, wording)
+        VALUES (app.current_tenant_id(), ${at.groupId}::uuid, ${at.companyId}::uuid, ${at.fy}, ${w.branch}, ${w.wording})`);
+    } else {
+      const done = await tx.execute(sql`UPDATE public.onehr_csf_branch_commit SET signature_id = ${w.signatureId}, signed_wording = ${w.wording} WHERE id = ${w.rowId} RETURNING id`);
+      if ([...done].length !== 1) throw new Refuse("Agree the CSF plan before signing.");
     }
   }
   const after = await readWorld(tx, at.groupId, at.fy);
+  if (!after) throw new Error(DISAGREE);
   const state = (rows: PlanRow[]): string => JSON.stringify(rows.map((p) => [p.id, p.status, !!p.signedBuAt, !!p.signedGceoAt, !!p.signedEcAt]).sort((a, b) => Number(a[0]) - Number(b[0])));
-  if (!after || state(unitsOf(storeOf(after).store.read(d.group, at.fy))) !== state(unitsOf(store.read(d.group, at.fy)))) throw new Error(DISAGREE);
-  return out;
+  if (!d.own && state(unitsOf(storeOf(after).store.read(d.group, at.fy))) !== state(unitsOf(store.read(d.group, at.fy)))) throw new Error(DISAGREE);
+  const wasFinal = new Set(d.plans.filter((p) => p.status === "frozen").map((p) => p.id));
+  return { out, final: after.plans.filter((p) => p.status === "frozen" && !wasFinal.has(p.id)).length };
 }
 
 /** Agree the CSF plan. `words` is the token of the wording the page showed (wordsToken). */
 export const agreePlan = (session: SessionContext, at: SignScope, words: string): Promise<RoleResult> => write(session, async (tx) => {
-  const out = await act(tx, at, (s, me, bg, company, today) => tick(s, me, bg, company, at.fy, "csf", today, needWords(words)));
+  const { out } = await act(tx, at, (s, me, bg, company, today) => tickAny(s, me, bg, company, at.fy, "csf", today, needWords(words)));
   return `Agreed as ${ROLE_LABEL[out.role]}.`;
 });
 /** Sign with one of the signer's own saved signatures. */
 export const signPlans = (session: SessionContext, at: SignScope, signatureId: number, words: string): Promise<RoleResult> => write(session, async (tx) => {
-  const out: SignOut = await act(tx, at, (s, me, bg, company, today) => sign(s, me, bg, company, at.fy, signatureId, today, needWords(words)));
-  const n = out.frozen.length;
-  return `Signed as ${ROLE_LABEL[out.role]}.${n > 0 ? ` ${n} plan${n === 1 ? " is" : "s are"} now final.` : ""}`;
+  const { out, final } = await act(tx, at, (s, me, bg, company, today) => signAny(s, me, bg, company, at.fy, signatureId, today, needWords(words)));
+  const left = out.waiting_on_cosigners;
+  return `Signed as ${ROLE_LABEL[out.role]}.${left > 0 ? ` The plan still waits for ${left} co-signer${left === 1 ? "" : "s"}.` : ""}${final > 0 ? ` ${final} plan${final === 1 ? " is" : "s are"} now final.` : ""}`;
 });
 function needWords(words: string): string {
   if (!words.trim()) throw new Refuse("Reload the page and read the wording again.");
@@ -169,7 +221,7 @@ export async function saveSignature(session: SessionContext, kind: "draw" | "upl
   if (image.length > SIGNATURE_MAX) return { ok: false, message: "The signature must be 2 MB or smaller." };
   if (image.length < 9 || PNG.some((b, i) => image[i] !== b)) return { ok: false, message: "The signature must be a PNG picture." };
   return withTenant(session, async (tx) => {
-    const may = [...await tx.execute<{ me: number | null; may: boolean }>(sql`SELECT app.onehr_csf_signer() AS me, cardinality(app.onehr_csf_sign_groups()) > 0 AS may`)][0];
+    const may = [...await tx.execute<{ me: number | null; may: boolean }>(sql`SELECT app.onehr_csf_signer() AS me, cardinality(app.onehr_csf_sign_groups() || app.onehr_csf_branch_groups()) > 0 AS may`)][0];
     if (!may?.me || !may.may) return { ok: false as const, message: SIGN_IN_AS_SIGNER };
     const row = [...await tx.execute<{ id: number }>(sql`INSERT INTO public.onehr_csf_signature (tenant_id, person_id, kind, image)
       VALUES (app.current_tenant_id(), app.onehr_csf_signer(), ${kind}, decode(${Buffer.from(image).toString("hex")}, 'hex')) RETURNING id`)][0]!;
@@ -214,3 +266,30 @@ export const setSignOpen = (session: SessionContext, fy: number, role: "bm" | "b
   else await tx.execute(sql`UPDATE public.onehr_csf_sign_open SET open = ${open} WHERE fy = ${fy} AND role = ${role}`);
   return `${ROLE_LABEL[role]} signing is ${open ? "open" : "held"}.`;
 });
+
+const PEOPLE_CODES = ["42501", "22023"]; // the two calls below say why in plain words under both
+/** Name, move or take off a branch's manager. `seen` is what the page showed: the branch the person manages and who manages the picked branch. */
+export const setBranchManager = (
+  session: SessionContext, op: "add" | "move" | "remove", branch: string | null, personId: number, seen: { personBranch: string | null; branchManager: number | null },
+): Promise<RoleResult> => write(session, async (tx) => {
+  if (!isSuperSession(session)) throw new Refuse("Only the super admin names or removes a branch manager.");
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_branch:%s', app.current_tenant_id()), 0))`);
+  const now = [...await tx.execute<{ has: string | null; by: number | null; who: string | null; name: string | null }>(sql`SELECT
+    (SELECT m.branch FROM public.onehr_csf_branch_manager m WHERE m.person_id = ${personId}) AS has,
+    (SELECT m.person_id FROM public.onehr_csf_branch_manager m WHERE m.branch = ${branch}::text) AS by,
+    (SELECT p.employee_id FROM public.onehr_ye_person p WHERE p.id = ${personId}) AS who,
+    (SELECT b.name FROM public.onehr_csf_branch b WHERE b.code = ${branch}::text) AS name`)][0]!;
+  if (now.has !== seen.personBranch || (op !== "remove" && now.by !== seen.branchManager)) throw new Refuse("The branch managers changed since the page was opened. Reload it and try again.");
+  const changed = [...await tx.execute<{ ok: boolean }>(sql`SELECT app.onehr_csf_branch_manager_set(${op}, ${branch}::text, ${personId}::integer) AS ok`)][0]?.ok;
+  if (!changed) return op === "remove" ? `${now.who} isn't a branch manager.` : `${now.who} already manages ${now.name}.`;
+  return op === "remove" ? `${now.who} is no longer a branch manager.` : `${now.who} is now the branch manager of ${now.name}.`;
+}, PEOPLE_CODES);
+/** Name a company as a co-signer of a unit's plan. `seen` is the plan's co-signing companies the page showed. */
+export const addCosigner = (session: SessionContext, planUnitId: string, memberId: string, fy: number, seen: readonly string[]): Promise<RoleResult> => write(session, async (tx) => {
+  if (!isSuperSession(session)) throw new Refuse("Only the super admin names a co-signer.");
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(format('onehr_csf_branch:%s', app.current_tenant_id()), 0))`);
+  const has = [...await tx.execute<{ m: string }>(sql`SELECT member_company_id AS m FROM public.onehr_csf_cosigner WHERE plan_company_id = ${planUnitId}::uuid`)].map((r) => r.m);
+  if ([...has].sort().join() !== [...seen].sort().join()) throw new Refuse("The co-signers changed since the page was opened. Reload it and try again.");
+  await tx.execute(sql`SELECT app.onehr_csf_cosigner_add(${planUnitId}::uuid, ${memberId}::uuid, ${fy}::integer)`);
+  return has.includes(memberId) ? "That company already co-signs this plan." : "The co-signer is added.";
+}, PEOPLE_CODES);
