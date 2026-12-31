@@ -94,6 +94,7 @@ export function CopySelection({ templateLineageId, onCopy }: { templateLineageId
                   <span className="block [overflow-wrap:anywhere]">{t('panel.copyRow', { leaveType: s.leaveType, table: s.name })}</span>
                   <span className="block text-xs text-muted-foreground">
                     {s.mode === 'named' ? t('panel.copyByName', { count: s.employees ?? 0 }) : t('panel.byGroup')}
+                    {s.takesOut ? <>. {t('panel.copyExcept')}</> : null}
                   </span>
                 </button>
               </li>

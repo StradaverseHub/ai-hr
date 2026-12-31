@@ -29,7 +29,9 @@ const none = { employeesProcessed: null, employeesPassed: null, employeesFailed:
 const night = generationRun({ id: ID.night, ...automatic, leaveTypes: [...automatic.leaveTypes], status: 'partial', employeesPassed: 1208, employeesFailed: 4, employeesErrored: 1 });
 const going = generationRun({ id: ID.going, ...automatic, leaveTypes: [...automatic.leaveTypes], employeeGroup: 'new_joiner', status: 'running', ...none });
 const halted = generationRun({ id: ID.stopped, status: 'failed', stopped: true, failureReason: 'engine_error', ...none });
-const manual = generationRun({ id: ID.manual });
+const manual = generationRun({ id: ID.manual, people: { total: 9, ready: 1, granted: 2, notEligible: 5, needsReview: 1 }, employeesSelected: 9 });
+/** An automatic run keeps the counts by status too (fed8129b). */
+const later = generationRun({ ...night, id: ID.going, people: { total: 1213, ready: 6, granted: 1202, notEligible: 4, needsReview: 1 }, employeesSelected: 1213, employeesGiven: 6 });
 
 type Props = Parameters<typeof GenerateRecords>[0];
 const mount = (rows: readonly LeaveGenerationRunRecord[], over: Partial<Props> = {}) => {
@@ -47,18 +49,22 @@ beforeEach(() => { push.mockReset(); window.history.replaceState(null, '', PATH)
 afterEach(() => { vi.useRealTimers(); });
 
 describe('the list', () => {
+  // fed8129b — UPDATED ON PURPOSE: the year, the month and the leave types share a column, and the employees are counted by status
+  // before the four counts this board added, which stay.
   it('an automatic run has its group, its month and four counts that add up; a manual one has who made it', () => {
-    mount([night, manual]);
-    expect(cells(ID.night).slice(1, 11)).toEqual(['Automatic Scheduler', '2026', 'December', 'Annual Leave, Medical Leave', 'Existing Employee', '1,213', '1,208', '4', '1', 'Partially completed']);
-    expect(cells(ID.manual).slice(1, 11)).toEqual(['ManualFictional Officer', '2026', '–', 'Annual Leave', 'By criteria', '3', '3', '0', '0', 'Completed']);
+    mount([night, later, manual]);
+    const kept = ['Automatic Scheduler', '2026 · DecemberAnnual Leave, Medical Leave', 'Existing Employee'];
+    expect(cells(ID.night).slice(1, 11)).toEqual([...kept, '3', R.notRecorded, '1,213', '1,208', '4', '1', 'Partially completed']);
+    expect(cells(ID.going).slice(1, 14)).toEqual([...kept, '1,213', '6', '1,202', '4', '1', '1,213', '1,208', '4', '1', 'Partially completed']);
+    expect(cells(ID.manual).slice(1, 14)).toEqual(['ManualFictional Officer', '2026Annual Leave', 'By criteria', '9', '1', '2', '5', '1', '3', '3', '0', '0', 'Completed']);
   });
 
   it('a run that stopped says so in place of the counts, and one that is going has none yet', () => {
     mount([halted, going]);
     const stopped = document.querySelector(`tr[data-run="${ID.stopped}"]`)!;
-    expect(within(stopped as HTMLElement).getByText(R.stopped).closest('td')!.colSpan).toBe(4);
+    expect(within(stopped as HTMLElement).getByText(R.stopped).closest('td')!.colSpan).toBe(9);
     expect(cells(ID.stopped).at(-2)).toBe('Failed');
-    expect(cells(ID.going).slice(6, 11)).toEqual(['–', '–', '–', '–', 'Running']);
+    expect(cells(ID.going).slice(4, 14)).toEqual([...Array.from({ length: 9 }, () => '–'), 'Running']);
   });
 
   it('says what Successful, Not granted and Failed mean', () => {
@@ -92,12 +98,13 @@ describe('a run that is still going', () => {
     const readRuns = vi.fn<Props['readRuns']>()
       .mockResolvedValueOnce({ ok: true, value: [going] })
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue({ ok: true, value: [{ ...going, status: 'completed', employeesProcessed: 12, employeesPassed: 12, employeesFailed: 0, employeesErrored: 0 }] });
+      .mockResolvedValue({ ok: true, value: [{ ...going, status: 'completed', employeesProcessed: 12, employeesPassed: 12, employeesFailed: 0, employeesErrored: 0,
+        employeesSelected: 12, employeesGiven: 2, people: { total: 12, ready: 2, granted: 10, notEligible: 0, needsReview: 0 } }] });
     mount([night, going], { readRuns });
     for (let i = 0; i < 4; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
     // Three questions: still running, lost, ended. None after that.
     expect(readRuns.mock.calls).toEqual([[{ runIds: [ID.going] }], [{ runIds: [ID.going] }], [{ runIds: [ID.going] }]]);
-    expect(cells(ID.going).slice(6, 11)).toEqual(['12', '12', '0', '0', 'Completed']);
+    expect(cells(ID.going).slice(4, 14)).toEqual(['12', '2', '10', '0', '0', '12', '12', '0', '0', 'Completed']);
     expect([...document.querySelectorAll('tr[data-run]')].map((r) => r.getAttribute('data-run'))).toEqual([ID.night, ID.going]);
   });
 

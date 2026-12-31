@@ -1538,7 +1538,7 @@ export class LeaveRemarkRequiredError extends Error {
 /** df384f3d — a leave type whose Reason is Required (lib/leave-reason-choice.ts) holds a reason or a remark. The forms that
  *  offer the list are held to a reason before this (resolveLeaveReasonForApplicationTx); this is the rule of every caller. */
 function assertLeaveReasonOrRemark(
-  type: { name: string; employeeRemarkRequired: boolean; reasonShown: boolean }, reason: string | null | undefined, remark: string | null,
+  type: { name: string; employeeRemarkRequired: boolean }, reason: string | null | undefined, remark: string | null,
 ): void {
   if (leaveReasonSettingOf(type) === 'required' && !remark && !reason?.trim()) throw new LeaveRemarkRequiredError(type.name);
 }
@@ -3165,9 +3165,10 @@ export async function leaveWorkingDaysCounterTx(tx:Tx,employmentId:string) {
 }
 
 /** Feedback 31474452 (4a): one query resolving an employment's full schedule — the company's configured
- *  Full working days, Half working days, and the company's half-day-deduction toggle. Falls back to
- *  Mon-Fri / no-half-days / toggle-off so existing single-company behaviour is byte-identical when no policy
- *  row or half-day marker exists (D2/back-compat). */
+ *  Full working days and Half working days. Falls back to Mon-Fri / no-half-days so existing single-company behaviour is
+ *  byte-identical when no policy row or half-day marker exists (D2/back-compat).
+ *  54667f1a: `halfCountsFull` comes back as the company's old Half-day deduction setting, which nothing writes any more. It is the
+ *  rule of applications from before the stamp and of nothing else: weigh through scheduleForLeaveType or scheduleForRequest. */
 type LeaveResolvedSchedule = { workingDaysIso: number[]; halfDaysIso: number[]; halfCountsFull: boolean;
   rotationKindOn?: (date: string) => WeekDayKind | null };
 async function resolveSchedule(
@@ -3236,18 +3237,18 @@ function scheduleForLeave(sched: LeaveResolvedSchedule, countsFull: boolean): Le
   return countsFull === sched.halfCountsFull ? sched : { ...sched, halfCountsFull: countsFull };
 }
 
-/** c3d7050f — an application being counted NOW (submission, preview, edit): the company setting or the leave type's own
- *  choice, either is enough (owner decision D2). */
+/** c3d7050f — an application being counted NOW (submission, preview, edit). 54667f1a: the leave type's own choice decides, in
+ *  every company; the company's old setting is not read here any more. */
 function scheduleForLeaveType(
   sched: LeaveResolvedSchedule,
   type: Parameters<typeof leaveTypeCountsHalfShiftFull>[0],
 ): LeaveResolvedSchedule {
-  return scheduleForLeave(sched, sched.halfCountsFull || leaveTypeCountsHalfShiftFull(type));
+  return scheduleForLeave(sched, leaveTypeCountsHalfShiftFull(type));
 }
 
 /** c3d7050f — an application already counted: the rule stamped on it (leave_request.half_shift_full_deduction), so what is
  *  given back or shown is what was charged whatever HR changed since. No stamp (every request before migration 10850) ⇒
- *  the company setting as it is now, as before. */
+ *  the company's old setting, as before; it stays as it was stored (54667f1a). */
 function scheduleForRequest(
   sched: LeaveResolvedSchedule,
   request: { halfShiftFullDeduction: boolean | null },
@@ -3741,9 +3742,8 @@ const leaveTypeRequestColumns = {
   allowedMimeTypes: leaveType.allowedMimeTypes,
   maxDocBytes: leaveType.maxDocBytes,
   mandatoryAfterDays: leaveType.mandatoryAfterDays,
-  // df384f3d — the pair behind the Reason setting (lib/leave-reason-choice.ts): Required, Optional or Not shown.
+  // df384f3d — the Reason setting (lib/leave-reason-choice.ts): Required or Optional.
   employeeRemarkRequired: leaveType.employeeRemarkRequired,
-  reasonShown: leaveType.reasonShown,
   durations: leaveType.durations,
   perDateApproval: leaveType.perDateApproval,
   backdatingLimitDays: leaveType.backdatingLimitDays,
@@ -4437,7 +4437,7 @@ export async function requestLeave(
     // workingDayCount is the LIST count (Full ∪ Half, unweighted) — used only for the "any working day in
     // range?" rejection guard below. workingDayWeight (4b/4c) is the actual DEDUCTED amount, which is what
     // `days` is set from for full_day — it differs from workingDayCount only when a Half marker + the
-    // company's leaveHalfDayFullDeduction toggle apply (D2/Feedback 31474452).
+    // leave type's halfShiftFullDeduction apply (Feedback 31474452, c3d7050f, 54667f1a).
     let workingDayCount: number | null = null;
     let workingDayWeight: number | null = null;
     let workingDayFacts: { schedule: LeaveResolvedSchedule; holidays: Set<string> } | undefined;
@@ -4447,7 +4447,7 @@ export async function requestLeave(
       // national (state null) ∪ those states, resolved holiday_group → work_state →
       // company.default_work_state → national-only (see resolveHolidaySet).
       const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
-      // c3d7050f — the company setting or this type's own choice decides what a half-day shift costs.
+      // c3d7050f — this type's own choice decides what a half-day shift costs.
       const sched = scheduleForLeaveType(notice.schedule ?? await resolveSchedule(tx, p.employmentId), lt);
       workingDayFacts = { schedule: sched, holidays: hols };
       // Day Type Inclusion (feedback ef6d7146): the type's re-inclusion vector (undefined ⇒ inert legacy
@@ -5144,7 +5144,7 @@ export async function previewLeaveDeduction(
       hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
       sched = await resolveSchedule(tx, p.employmentId);
       sched = isEmergencySplit
-        ? scheduleForLeave(sched, sched.halfCountsFull || lt.annualHalfShiftFull)
+        ? scheduleForLeave(sched, lt.annualHalfShiftFull)
         : scheduleForLeaveType(sched, lt);
       hasHalfScheduleDate = eachDate(p.startDate, p.endDate).some((d) => {const rotated=sched!.rotationKindOn?.(d);return rotated ? rotated==='half' : sched!.halfDaysIso.includes(isoWeekday(d));});
       if (durationType === 'full_day' || isEmergencySplit) {
@@ -7367,6 +7367,8 @@ export class LeaveInformationCorrectionReviewError extends Error {
  constructor(){super(INFORMATION_LEAVE_REVIEW_MESSAGE);this.name='LeaveInformationCorrectionReviewError';}
 }
 type InformationLeaveScope={employmentIds?:readonly string[];companyIds?:readonly string[];gradeIds?:readonly string[]};
+/** The events that make the boundary below, over `domain_event ev`. */
+const informationLeaveEventCond=(asOf:string)=>sql`((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf}))`;
 /** The one predicate for "this employment has an information-only correction (or a closed-payroll Movement
  * reversal) dated after `asOf` that leave processing reads". Shared by the guard and the preview's reader. */
 function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
@@ -7378,7 +7380,7 @@ function informationLeavePeriodWhere(asOf:string,scope:InformationLeaveScope){
   // ccd3a65c (ADR-0163 amendment) — only corrections of a field leave processing reads. A notice-period,
   // probation-length or Direct Superior correction does not change any leave answer; an event without a
   // field list (none is written) is treated as relevant.
-  sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ((ev.event_type='employment.information.corrected' and ev.payload->>'effectiveOn'>${asOf} and (coalesce(jsonb_typeof(ev.payload->'fields'),'none')<>'array' or exists(select 1 from jsonb_array_elements_text(ev.payload->'fields') field where field in (${sql.join(INFORMATION_LEAVE_FIELDS.map(field=>sql`${field}`),sql`,`)})))) or (ev.event_type='employment.movement.reversed' and ev.payload->>'closedPayrollCorrectedOn'>${asOf})))`,
+  sql`exists(select 1 from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=${employment.id} and ${informationLeaveEventCond(asOf)})`,
  );
 }
 
@@ -7397,6 +7399,20 @@ export async function informationLeaveReviewEmploymentIdsTx(tx:Tx,asOf:string,em
  if(!employmentIds.length)return [];
  const rows=await tx.select({id:employment.id}).from(employment).where(informationLeavePeriodWhere(asOf,{employmentIds})).orderBy(employment.id);
  return rows.map(row=>row.id);
+}
+
+/** fed8129b — what was corrected, for the employees a list is about to name: the latest correction the guard above stops at, its
+ * date, and the fields leave processing reads. No field: a Movement correction behind closed payroll, or an event without a list.
+ * `recordedBy` answers as of an earlier run. */
+export type InformationLeaveCorrection={employmentId:string;on:string;fields:(typeof INFORMATION_LEAVE_FIELDS)[number][]};
+export async function informationLeaveCorrectionsTx(tx:Tx,asOf:string,employmentIds:readonly string[],recordedBy?:string):Promise<InformationLeaveCorrection[]>{
+ if(!employmentIds.length)return [];
+ const rows=await tx.execute<{id:string;corrected_on:string;fields:unknown}>(sql`select distinct on (ev.subject_employment_id) ev.subject_employment_id as id,
+   case when ev.event_type='employment.information.corrected' then ev.payload->>'effectiveOn' else ev.payload->>'closedPayrollCorrectedOn' end as corrected_on, ev.payload->'fields' as fields
+  from domain_event ev where ev.tenant_id=app.current_tenant_id() and ev.subject_employment_id=any(${uuidArrayParam([...employmentIds])}) and ${informationLeaveEventCond(asOf)}
+   ${recordedBy===undefined?sql``:sql`and ev.occurred_at<=${recordedBy}::timestamptz`}
+  order by ev.subject_employment_id, ev.occurred_at desc, ev.sequence desc`);
+ return [...rows].map(row=>({employmentId:row.id,on:row.corrected_on,fields:INFORMATION_LEAVE_FIELDS.filter(field=>Array.isArray(row.fields)&&row.fields.includes(field))}));
 }
 
 /** A cohort writer owns its complete ordered subject set before any calculation. These are
@@ -9804,7 +9820,6 @@ async function editLeaveRequestInTransaction(
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
-        reasonShown: leaveType.reasonShown,
         durations: leaveType.durations,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,
@@ -9980,10 +9995,15 @@ async function editLeaveRequestInTransaction(
     let workingDayWeight: number | null = null;
     // c3d7050f — an edit counts the days again, so it is charged under, and stamped with, the rule as it is now.
     let halfShiftFullDeduction: boolean | null = null;
+    // 54667f1a — the rule it was charged under. Without a stamp that is the company's old setting, so its history says when an
+    // edit moved a half-day shift from 1 day to 0.5.
+    let chargedHalfShiftFull = req.halfShiftFullDeduction;
     if (lt.counting === 'working_days') {
       const hols = await resolveHolidaySet(tx, req.employmentId, p.startDate, p.endDate);
-      const sched = scheduleForLeaveType(editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId), lt);
+      const stored = editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId);
+      const sched = scheduleForLeaveType(stored, lt);
       halfShiftFullDeduction = sched.halfCountsFull;
+      if (stored.halfCountsFull) chargedHalfShiftFull ??= true;
       const incl = normalizeDayTypeInclusion(lt.dayTypeInclusion);
       if (durationType === 'full_day') {
         assertLeaveHalfDayEdgeCounted(edgeSpan, lt.counting, sched, hols, incl);
@@ -10112,7 +10132,7 @@ async function editLeaveRequestInTransaction(
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);
 
     // ── Apply the edit ───────────────────────────────────────────────────────────────────────────────────
-    const halfShiftRuleChanged = (req.halfShiftFullDeduction ?? false) !== (halfShiftFullDeduction ?? false);
+    const halfShiftRuleChanged = (chargedHalfShiftFull ?? false) !== (halfShiftFullDeduction ?? false);
     const before = {
       leaveTypeId: req.leaveTypeId,
       startDate: req.startDate,
@@ -10123,7 +10143,7 @@ async function editLeaveRequestInTransaction(
       // payload is byte-identical to before.
       ...(req.halfDayEdge != null || halfDayEdge != null ? { halfDayEdge: req.halfDayEdge ?? null } : {}),
       // c3d7050f — recorded only when the half-day-shift rule itself changed with the edit.
-      ...(halfShiftRuleChanged ? { halfShiftFullDeduction: req.halfShiftFullDeduction } : {}),
+      ...(halfShiftRuleChanged ? { halfShiftFullDeduction: chargedHalfShiftFull } : {}),
       reason: req.reason,
       leaveReasonId: req.leaveReasonId,
       employeeRemark: req.employeeRemark,
@@ -10738,10 +10758,9 @@ export type LeaveYearGrantRow = {
    * So the SCREEN'S LABEL branches on this, decided here beside the engine's own predicates. (The name is from r299, when
    * no other type could earn; it is part of stored previews and of two tool contracts, so it stays.)
    *
-   * ⚠️ NOT A NEW OUTCOME, AND NOT STORED. `outcome` is persisted verbatim into
-   * `leave_generation_run_item.outcome` (free text, no CHECK — 0400) and into the downloadable log, and the
-   * engine branch has not changed, so it keeps its value: a stranded line logged before this flag existed and
-   * one logged after it read the same. The flag rides the preview line only.
+   * ⚠️ NOT A NEW OUTCOME. The engine branch has not changed, so `outcome` keeps its value. A Generate Entitlement run keeps such a
+   * line as `unconfigured_method` (fed8129b, `storedOutcome` in lib/leave-generation-results.ts); one logged before that has
+   * `earned_method`, and is read by the settings of the day it is looked at.
    */
   earnedMethodNotAnnualLeave: boolean;
   /**
@@ -10751,8 +10770,8 @@ export type LeaveYearGrantRow = {
    *                       employee's years of service on this leave type.
    *   'prorated_to_zero'  the full-year figure was above 0, but this employee's first-year share of it
    *                       (`hireYearGrantDays`: joined during the year, or capped at their last day) came to 0.
-   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome and NOT stored. The run item and the
-   * downloadable log keep `no_entitlement` verbatim; this only lets the screen say what is missing.
+   * ⚠️ Same contract as `earnedMethodNotAnnualLeave`: NOT a new outcome. It lets the screen say what is missing, and a run
+   * keeps 'prorated_to_zero' as the outcome of the line.
    */
   noEntitlementDetail?: 'no_band' | 'prorated_to_zero';
   /**

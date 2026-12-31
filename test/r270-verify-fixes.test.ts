@@ -96,7 +96,7 @@ describe('D3 · one table, described one way', () => {
     // the one renderer, and the sole-table case still must not read as "nobody".
     const cell = block.indexOf('const gridGradeCell =');
     expect(cell).toBeGreaterThan(-1);
-    const region = block.slice(cell, cell + 1400);
+    const region = block.slice(cell, cell + 1600);
     expect(region, 'the sole table reaches everyone').toContain("t('criteriaEveryone')");
     expect(region, 'a table nothing reaches says so').toContain("t('gridNoGrade')");
     expect(region, 'a stopped version reaches nobody, which is a different fact').toContain("reach.kind === 'stopped'");

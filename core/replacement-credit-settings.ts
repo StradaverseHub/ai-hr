@@ -53,7 +53,7 @@ import {
 import { EMPLOYMENT_STATUSES } from './employment-status';
 import { assertModuleEnabled } from './entitlements';
 import { leaveCreditRegisterLive } from './leave-credit-live';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import type { OrgCriteria } from './org-criteria';
 import { adminCompaniesTx, countOfferedByOwnConditionsTx } from './read';
 import { asEligibilityList, mayAskCondition, savedRequestMembersCondition, type ReplacementRequestChoice } from './replacement-eligibility';
@@ -133,7 +133,7 @@ export async function setReplacementCreditInUse(
   return withTenant(own, async (tx) => {
     const companies = await assertCompaniesTx(tx, asked);
     await lockAccessConfigurationWriteTx(tx, own.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx, own.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, own.tenantId);
     const ids = companies.map((c) => c.id);
     const stored = new Map((await tx.select({ companyId: toilPolicy.companyId, enabled: toilPolicy.enabled }).from(toilPolicy).where(inArray(toilPolicy.companyId, ids))).map((r) => [r.companyId, r.enabled]));
     const changing = ids.filter((id) => (stored.get(id) ?? false) !== inUse);
@@ -462,7 +462,7 @@ export async function saveReplacementRequestSelection(
   return withTenant(own, async (tx) => {
     const { id: companyId } = await assertCompanyTx(tx, p.companyId);
     await lockAccessConfigurationWriteTx(tx, own.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx, own.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, own.tenantId);
     const before = await storedChoiceTx(tx, companyId);
     if (!before?.enabled) throw new EmployeeSelectionError('invalid', 'This company does not use Replacement Credit. Start using it first.');
     if (p.expectedVersion !== undefined && p.expectedVersion !== versionOf(before))

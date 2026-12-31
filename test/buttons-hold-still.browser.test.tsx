@@ -4,8 +4,7 @@
  *   · Generate Email beside the Work email box (59c30760);
  *   · Save beside Cancel in the form of an email address template (59c30760);
  *   · Duplicate beside Cancel in the prompt of the leave type list (a32e894e).
- * The spinner also stays off the word. Save in the Half Day Deduction dialog is in test/half-day-companies-a708233b.browser.test.tsx.
- * Fictional values only.
+ * The spinner also stays off the word. Fictional values only.
  */
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

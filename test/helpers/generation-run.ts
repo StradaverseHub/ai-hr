@@ -5,10 +5,12 @@ import type { LeaveGenerationRunRecord, LeaveGenerationRunResults } from '../../
 export function generationRun(over: Partial<LeaveGenerationRunRecord> & { id: string }): LeaveGenerationRunRecord {
   const run: LeaveGenerationRunRecord = {
     createdAt: '2026-12-22T06:05:00.000Z', executionType: 'manual', employeeGroup: null, status: 'completed', failureReason: null, stopped: false,
-    runBy: 'Fictional Officer', leaveYear: 2026, untilMonth: null, leaveTypes: ['Annual Leave'], targetMode: 'criteria',
+    runBy: 'Fictional Officer', leaveYear: 2026, untilMonth: null, leaveTypes: ['Annual Leave'], targetMode: 'criteria', everyone: false,
     employeesSelected: 3, employeesProcessed: 3, employeesPassed: 3, employeesFailed: 0, employeesErrored: 0, employeesNotIncluded: 0, granted: 3, forfeits: 0,
+    people: null, employeesGiven: null,
     ...over,
   };
+  if (over.employeesGiven === undefined && run.people) run.employeesGiven = run.people.ready;
   if (over.employeesProcessed === undefined && run.employeesPassed !== null) {
     run.employeesProcessed = run.employeesPassed + (run.employeesFailed ?? 0) + (run.employeesErrored ?? 0);
   }
@@ -23,5 +25,6 @@ export function generationResults(run: LeaveGenerationRunRecord, over: Partial<L
 export const noReads = {
   readRun: async () => ({ ok: true as const, value: null }),
   readAdded: async () => ({ ok: true as const, value: { rows: [], next: null, total: { count: 0, capped: false } } }),
+  readPeople: async () => ({ ok: true as const, value: null }),
   readRuns: async () => ({ ok: true as const, value: [] }),
 };

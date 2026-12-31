@@ -291,6 +291,19 @@ describe('r367 DEFAULT — the import takes the days off the balance', () => {
     expect(sourced[0].leaveTypeId).toBe(b.annualLeaveTypeId);
   });
 
+  it('54667f1a: the record is stamped with the rule for half-day shifts of its own leave type, as an application counted today', async () => {
+    const stampOf = async (type: Partial<typeof schema.leaveType.$inferInsert>, startDate: string) => {
+      await owner.db.update(schema.leaveType).set(type).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+      expect((await commitLeaveHistoryImport(adminCtx(b), { records: pastAnnual({ leave_start_date: startDate, leave_end_date: startDate, number_of_day: '1' }) })).imported).toBe(1);
+      const [record] = await owner.db.select({ rule: schema.leaveRequest.halfShiftFullDeduction }).from(schema.leaveRequest).where(eq(schema.leaveRequest.startDate, startDate));
+      return record!.rule;
+    };
+    expect(await stampOf({ counting: 'working_days', halfShiftFullDeduction: true }, P_MON)).toBe(true);
+    expect(await stampOf({ counting: 'working_days', halfShiftFullDeduction: false }, addDays(P_MON, 1))).toBe(false);
+    // Calendar days are not weighed by the shift, whatever is stored for the day they are not counted any more.
+    expect(await stampOf({ counting: 'calendar_days', halfShiftFullDeduction: true }, P_WED)).toBeNull();
+  });
+
   it('the Taken figure on the balance screens moves by exactly the imported days', async () => {
     const before = await annualRow();
     expect(Number(before.taken)).toBe(0);

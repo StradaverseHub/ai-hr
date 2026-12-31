@@ -12,73 +12,21 @@
  * The panel saves without a navigation: Save Selection answers with a value and the island redraws the page keeping
  * its frame (`redrawPageKeepingFrame`), so nothing here revalidates a path.
  */
-import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
-import { publicErrorMessage } from '@/lib/public-error';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
 import {
-  EntitlementSelectionError,
-  OverlappingEntitlementSelectionError,
   cleanSelectionCriteria,
   listEntitlementSelectionSources,
   listEntitlementTableEmployees,
-  reprojectEntitlementForLeaveTypeCohort,
   saveEntitlementTableSelection,
   searchEntitlementSelection,
   type EntitlementSelectionPage,
-  type OverlapConflict,
+  type PutBack,
   type SelectionCursor,
   type SelectionSource,
   type TableEmployee,
 } from '@/packs/leave/service';
-
-/** `stale`: the tables changed after the panel read them; it reads them again and keeps HR's choice. */
-type Failure = { ok: false; error: string; stale?: boolean; conflicts?: OverlapConflict[]; conflictCount?: number };
-
-async function failure(e: unknown): Promise<Failure> {
-  const t = await getTranslations('admin.entitlementSelection');
-  if (e instanceof OverlappingEntitlementSelectionError) {
-    return {
-      ok: false,
-      error: t('overlapRefused', {
-        count: e.conflictCount,
-        names: e.conflicts
-          .slice(0, 3)
-          .map((c) => `${c.name}${c.employeeCode ? ` (${c.employeeCode})` : ''}: ${c.tables.map((x) => x.name).join(' + ')}`)
-          .join('; '),
-      }),
-      conflicts: e.conflicts,
-      conflictCount: e.conflictCount,
-    };
-  }
-  if (e instanceof EntitlementSelectionError) {
-    switch (e.code) {
-      case 'empty_named':
-        return { ok: false, error: t('errorNobodyTicked') };
-      case 'out_of_scope':
-        return { ok: false, error: t('errorOutOfScope') };
-      case 'table_missing':
-        return { ok: false, error: t('errorTableMissing') };
-      case 'stale':
-        return { ok: false, error: t('errorStale'), stale: true };
-      case 'table_stopped':
-        return { ok: false, error: t('errorTableStopped') };
-      case 'empty_criteria':
-        return { ok: false, error: t('errorEmptyCriteria') };
-      case 'no_match':
-        return { ok: false, error: t('errorNoMatch') };
-      case 'company_needed':
-        return { ok: false, error: t('errorCompanyNeeded') };
-      case 'too_many_changes':
-        return { ok: false, error: t('errorTooManyChanges') };
-      default:
-        return { ok: false, error: t('errorInvalid') };
-    }
-  }
-  console.error('entitlement selection action failed:', e);
-  return { ok: false, error: publicErrorMessage(e) };
-}
+import { recalculateLeaveType, selectionFailure as failure, type SelectionFailure as Failure } from './selection-answer';
 
 /** One page of the panel for the choice as it stands (nothing is stored), and on the first page what saving it would do. */
 export async function searchEntitlementSelectionAction(input: {
@@ -119,21 +67,26 @@ export async function listEntitlementSelectionSourcesAction(input: {
   }
 }
 
+/** What a save did. `employees`: how many are in the table with it (null for a group on the default table, which the save does not
+ *  count); `startsOn`: the day it takes effect, when that is after today; `recalculating`: the leave type's balances are being
+ *  worked out again. */
+export type SavedSelection = { memberCount: number | null; retiredRules: number; employees: number | null; startsOn: string | null; recalculating: boolean };
+
 /**
  * Save Selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
  * type (the conflicts come back for the panel to list), when nobody is chosen, or when the leave type's tables are no longer
- * the ones the panel showed (`basis`, from its last check; a call without one is refused the same way). After the commit, the leave type's balances are recalculated
- * exactly as after any eligibility rule save (`recomputeAfterSave` in ./actions.ts): a background job per employee
- * when there is a signed-in user, best effort.
+ * the ones the panel showed (`basis`, from its last check; a call without one is refused the same way). `putBack`: the employees
+ * HR took out of the group who come back into it (1472380d). After the commit, the leave type's balances are recalculated.
  */
 export async function saveEntitlementSelectionAction(input: {
   templateLineageId: string;
   mode: 'criteria' | 'named';
   criteria?: unknown;
   everyone?: boolean;
+  putBack?: PutBack;
   ops?: unknown;
   basis: string;
-}): Promise<{ ok: true; value: { memberCount: number | null; retiredRules: number } } | Failure> {
+}): Promise<{ ok: true; value: SavedSelection } | Failure> {
   const s = await requireAdmin();
   let saved;
   try {
@@ -142,22 +95,24 @@ export async function saveEntitlementSelectionAction(input: {
       selection:
         input?.mode === 'named'
           ? { mode: 'named', ops: Array.isArray(input?.ops) ? (input.ops as never) : [] }
-          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria), everyone: input?.everyone === true },
+          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria), everyone: input?.everyone === true, putBack: input?.putBack },
       basis: typeof input?.basis === 'string' ? input.basis : '',
     });
   } catch (e) {
     return failure(e);
   }
-  try {
-    if (s.userId) {
-      await createLeaveRecalcJob(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved', asOf: todayInKualaLumpur() });
-    } else {
-      await reprojectEntitlementForLeaveTypeCohort(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved' });
-    }
-  } catch (e) {
-    console.error(`entitlement recompute after entitlement_selection_saved failed for leave type ${saved.leaveTypeId}:`, e);
-  }
-  return { ok: true, value: { memberCount: saved.memberCount, retiredRules: saved.retiredRules } };
+  const today = todayInKualaLumpur();
+  const recalculating = await recalculateLeaveType(s, { leaveTypeId: saved.leaveTypeId, trigger: 'entitlement_selection_saved', today });
+  return {
+    ok: true,
+    value: {
+      memberCount: saved.memberCount,
+      retiredRules: saved.retiredRules,
+      employees: saved.employees,
+      startsOn: saved.validFrom > today ? saved.validFrom : null,
+      recalculating,
+    },
+  };
 }
 
 /** View list: the employees a table's selection holds today, one keyset page at a time. */

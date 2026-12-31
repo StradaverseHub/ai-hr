@@ -11,6 +11,9 @@
  * named after the table. `selection_mode` says how it chooses: 'criteria' (the filters, people who join later and
  * match are included) or 'named' (the employees listed for THAT rule version in `entitlement_eligibility_member`,
  * migration 10040). The resolver (core/entitlement-template.ts) reads both; nothing here is a second matcher.
+ * 1472380d — both are without the employees HR took out of the table (`entitlement_eligibility_exclusion`, migration 11150), which is
+ * how an employee two tables hold is settled (core/entitlement-overlap.ts). A save of a group keeps them out, whatever the new
+ * group is, but for the ones HR puts back; a list of names says itself who is in.
  *
  * WHAT THIS MODULE OWNS
  *   - `saveEntitlementTableSelection`: the one write of a table's selection, versioned exactly as a rule edit is
@@ -31,11 +34,11 @@
  * view on the directory (`app.access_workforce_companies('workforce.view')`, 7210's set reader, once per statement).
  * The rule row's own write policy (0409) then requires admin rights over every company the selection names.
  */
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
-import { uuidArrayParam } from '../db/sql-arrays';
-import { entitlementEligibilityMember, entitlementEligibilityRule, entitlementTemplate, leaveType } from '../db/schema';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { entitlementEligibilityExclusion, entitlementEligibilityMember, entitlementEligibilityRule, entitlementTemplate, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import {
@@ -45,17 +48,21 @@ import {
   namesOutsideScope,
   outsideCompanies,
   replacedReach,
+  replacedTakingOut,
   selectedCondition,
   selectionBasis,
   selectionCheckTx,
   selectionMoment,
   selectionSetupTx,
+  staysOut,
   takenElsewhereCondition,
   type EntitlementSelectionPage,
+  type PutBack,
   type SelectionProposal,
   type SelectionView,
 } from './entitlement-selection-check';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { heldByRule, keepTakenOutTx, takesOut } from './entitlement-rule-people';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { isUnrestrictedOrgCriteria, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 // cc6006e7: the panel's vocabulary, input checks, search and counts are shared with the replacement credit requests' "who
@@ -63,6 +70,7 @@ import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import {
   EmployeeSelectionError as EntitlementSelectionError,
   IN_WORKFORCE_SCOPE,
+  SELECTION_IDS_PER_OP_MAX,
   SELECTION_PAGE,
   SELECTION_UUID as UUID,
   activeOn,
@@ -79,6 +87,7 @@ import {
 export type {
   EntitlementSelectionCheck,
   EntitlementSelectionPage,
+  PutBack,
   SelectionCheckRow,
   SelectionCheckTable,
   SelectionTableRef,
@@ -125,6 +134,9 @@ export class OverlappingEntitlementSelectionError extends Error {
   constructor(
     readonly conflicts: OverlapConflict[],
     readonly conflictCount: number,
+    /** 0daeb440 — when ONE table was being saved: every other table those employees are in. The count and the names are then of
+     *  that table's employees alone. Empty when the whole leave type was checked. */
+    readonly otherTables: readonly OverlapTable[] = [],
   ) {
     super(
       `${conflictCount} employee(s) would be in more than one entitlement table of this leave type: ` +
@@ -175,6 +187,8 @@ export type TableOverlapReport = {
   uncoveredYearsByType: Map<string, Record<string, number>>;
   /** Per table lineage: its selection, for the cards and the panel. */
   selectionByTable: Map<string, TableSelectionSummary>;
+  /** Per table lineage with a selection in force on `asOf`: its name then. */
+  tableNames: Map<string, string>;
 };
 
 /**
@@ -183,9 +197,9 @@ export type TableOverlapReport = {
  * 1. The configuration: every rule in force on `asOf` whose table has a version in force on `asOf`, with the table's
  *    name, its leave type and that type's default table.
  * 2. One set-based statement: a UNION ALL with one branch per rule (`orgCriteriaPredicate`, the resolver's own
- *    predicate; a named rule adds membership of ITS version), grouped by (employment, leave type) having more than one
- *    table. The default table is left out: it is a fallback, not a selection, and never a conflict. Counts per table
- *    and the employees in no table come from the same statement.
+ *    predicate; with the people ITS version names, without the ones HR took out of it), grouped by (employment, leave
+ *    type) having more than one table. The default table is left out: it is a fallback, not a selection, and never a
+ *    conflict. Counts per table and the employees in no table come from the same statement.
  *
  * ONE READ OF EMPLOYMENT, IN THE DIRECTORY SCOPE. The active employments of the companies the administrator may view on
  * the directory (`IN_WORKFORCE_SCOPE`, the panel's own scope) are read once into `emp`, and every branch, the names and
@@ -199,7 +213,8 @@ export type TableOverlapReport = {
  */
 export async function checkEntitlementTableOverlapTx(
   tx: Tx,
-  p: { leaveTypeIds: readonly string[]; asOf: string; limit?: number },
+  /** `ofTable`: only the employees this table shares with another count as conflicts (their number, names and tables). */
+  p: { leaveTypeIds: readonly string[]; asOf: string; limit?: number; ofTable?: string },
 ): Promise<TableOverlapReport> {
   const typeIds = [...new Set(p.leaveTypeIds.filter(Boolean))];
   const report: TableOverlapReport = {
@@ -213,6 +228,7 @@ export async function checkEntitlementTableOverlapTx(
     membersByTableYears: new Map(),
     uncoveredYearsByType: new Map(),
     selectionByTable: new Map(),
+    tableNames: new Map(),
   };
   if (typeIds.length === 0) return report;
 
@@ -223,6 +239,7 @@ export async function checkEntitlementTableOverlapTx(
       templateLineageId: entitlementEligibilityRule.templateLineageId,
       criteria: entitlementEligibilityRule.criteria,
       selectionMode: entitlementEligibilityRule.selectionMode,
+      takenOut: takesOut,
       leaveTypeId: entitlementTemplate.leaveTypeId,
       tableName: entitlementTemplate.name,
       defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
@@ -244,7 +261,7 @@ export async function checkEntitlementTableOverlapTx(
     )
     .orderBy(asc(entitlementEligibilityRule.createdAt), asc(entitlementEligibilityRule.id));
 
-  const tableNames = new Map<string, string>();
+  const { tableNames } = report;
   for (const r of rules) {
     tableNames.set(r.templateLineageId, r.tableName);
     const known = report.selectionByTable.get(r.templateLineageId);
@@ -264,12 +281,8 @@ export async function checkEntitlementTableOverlapTx(
   const branches: SQL[] = [sql`select null::uuid as employment_id, null::uuid as lineage_id, null::uuid as leave_type_id where false`];
   for (const r of selecting) {
     const predicate = orgCriteriaPredicate({ criteria: (r.criteria ?? {}) as OrgCriteria, asOf: p.asOf });
-    const named =
-      r.selectionMode === 'named'
-        ? sql` and exists (select 1 from entitlement_eligibility_member bm where bm.rule_id = ${r.id}::uuid and bm.employment_id = employment.id)`
-        : sql``;
     branches.push(
-      sql`select employment.id, ${r.templateLineageId}::uuid, ${r.leaveTypeId}::uuid from emp as employment where ${predicate}${named}`,
+      sql`select employment.id, ${r.templateLineageId}::uuid, ${r.leaveTypeId}::uuid from emp as employment where ${predicate}${heldByRule(r, p.asOf)}`,
     );
   }
   const union = sql.join(branches, sql` union all `);
@@ -290,7 +303,8 @@ export async function checkEntitlementTableOverlapTx(
       sel(employment_id, lineage_id, leave_type_id) as (${union}),
       multi as (
         select employment_id, leave_type_id, array_agg(distinct lineage_id::text order by lineage_id::text) as lineages
-          from sel group by employment_id, leave_type_id having count(distinct lineage_id) > 1)
+          from sel group by employment_id, leave_type_id
+         having count(distinct lineage_id) > 1${p.ofTable ? sql` and bool_or(lineage_id = ${p.ofTable}::uuid)` : sql``})
       select
         (select count(*)::int from multi) as conflict_count,
         (select jsonb_object_agg(t.lt, t.n) from (select leave_type_id::text as lt, count(*)::int as n from multi group by leave_type_id) t) as by_type,
@@ -352,18 +366,21 @@ export function checkEntitlementTableOverlap(
   );
 }
 
-/** The guard the writes share: refuse when the report names any conflict (optionally only those touching one table). */
+/** The guard the writes share: refuse when anybody is in two tables (`templateLineageId`: in that table and another). Returns the
+ *  report it read, for the figures of what would be committed. */
 export async function assertNoEntitlementTableOverlapTx(
   tx: Tx,
   p: { leaveTypeId: string; asOf: string; templateLineageId?: string },
-): Promise<void> {
-  const report = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf });
-  if (report.conflictCount === 0) return;
-  if (p.templateLineageId && !report.conflictTables.has(p.templateLineageId)) return;
-  const conflicts = p.templateLineageId
-    ? report.conflicts.filter((c) => c.tables.some((t) => t.lineageId === p.templateLineageId))
-    : report.conflicts;
-  throw new OverlappingEntitlementSelectionError(conflicts.length ? conflicts : report.conflicts, report.conflictCount);
+): Promise<TableOverlapReport> {
+  const report = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf, ofTable: p.templateLineageId });
+  if (report.conflictCount === 0) return report;
+  const others = p.templateLineageId
+    ? [...report.conflictTables]
+        .filter((lineageId) => lineageId !== p.templateLineageId)
+        .map((lineageId) => ({ lineageId, name: report.tableNames.get(lineageId) ?? '' }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  throw new OverlappingEntitlementSelectionError(report.conflicts, report.conflictCount, others);
 }
 
 // ── The write ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -376,6 +393,9 @@ export type SavedSelection = {
   mode: SelectionMode;
   /** Named employees saved (named mode), or null. */
   memberCount: number | null;
+  /** 0daeb440 — the employees in the table with this save, chosen either way; null for a group on the default table, which the
+   *  overlap check does not count. */
+  employees: number | null;
   validFrom: string;
   editMode: 'created' | 'in-place' | 'supersede';
   /** Legacy extra rules this save stopped (a table keeps one selection). */
@@ -400,15 +420,18 @@ export type SavedSelection = {
  * nothing without "All active employees"); the choice reaches employees or companies this administrator does not manage; or the
  * result puts anybody inside another table of the same leave type (`OverlappingEntitlementSelectionError`, checked in the same
  * transaction after the write).
+ *
+ * THE EMPLOYEES HR TOOK OUT OF THE GROUP (1472380d) stay out with every save of a group, but for the ones it puts back (`putBack`).
+ * An employee put back while another table still has them is an employee in two tables, and refused as any other.
  */
 export async function saveEntitlementTableSelection(
   ctx: SessionContext,
-  p: { templateLineageId: string; selection: SelectionInput; today?: string; basis?: string },
+  p: { templateLineageId: string; selection: SelectionInput & { putBack?: unknown }; today?: string; basis?: string },
 ): Promise<SavedSelection> {
   if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
   const today = p.today ?? todayInKualaLumpur();
   return withTenant(ctx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
 
     const setup = await selectionSetupTx(tx, ctx, { templateLineageId: p.templateLineageId, today });
     if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
@@ -418,7 +441,7 @@ export async function saveEntitlementTableSelection(
     if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
     // Under the configuration lock above, so nothing can change between this comparison and the write.
     if (p.basis !== undefined && p.basis !== selectionBasis(setup)) {
-      throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.');
+      throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.', setup.leaveTypeName);
     }
     const { primary, extras, effective, editMode } = moment;
     const replaced = replacedReach(moment);
@@ -427,6 +450,7 @@ export async function saveEntitlementTableSelection(
     // The new selection. Named: computed in SQL from the saved members and the panel's changes, within scope.
     let criteria: OrgCriteria;
     let memberIds: string[] | null = null;
+    const putBack = p.selection.mode === 'criteria' ? cleanPutBack(p.selection.putBack) : undefined;
     if (p.selection.mode === 'criteria') {
       criteria = cleanSelectionCriteria(p.selection.criteria);
       if (isUnrestrictedOrgCriteria(criteria) && p.selection.everyone !== true) {
@@ -435,9 +459,10 @@ export async function saveEntitlementTableSelection(
       if (!criteria.companyIds?.length && !setup.groupAdmin) {
         throw new EntitlementSelectionError('company_needed', 'Choose the companies this table covers. Only an administrator of the whole group can leave the company open.');
       }
+      const out = staysOut(moment, putBack, effective);
       const [group] = Array.from(
         await tx.execute<{ outside: boolean; anybody: boolean }>(sql`select ${outsideCompanies([...(criteria.companyIds ?? []), ...replaced.companyIds])} as outside,
-          exists (select 1 from employment where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria, asOf: effective })}) as anybody`),
+          exists (select 1 from employment where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria, asOf: effective })}${out ? sql` and not ${out}` : sql``}) as anybody`),
       );
       if (group?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
       if (!group.anybody) throw new EntitlementSelectionError('no_match', 'Nobody matches this selection, so it cannot be saved.');
@@ -471,11 +496,35 @@ export async function saveEntitlementTableSelection(
       criteria,
       selectionMode: p.selection.mode,
     } as const;
+    // 1472380d — who HR took out of what this save replaces, and who of them it puts back (their ids for the audit history). A list
+    // of names keeps only a leaving that is still to come: whoever is out already is in or out by the list itself.
+    const takingOut = replacedTakingOut(moment);
+    const named = p.selection.mode === 'named';
+    const putBackIds =
+      putBack === undefined || takingOut.length === 0
+        ? []
+        : Array.from(
+            await tx.execute<{ id: string }>(sql`select distinct x.employment_id as id from entitlement_eligibility_exclusion x
+              where ${anyUuid(sql`x.rule_id`, takingOut)}${putBack === 'all' ? sql`` : sql` and ${anyUuid(sql`x.employment_id`, putBack)}`} order by 1`),
+          ).map((r) => r.id);
+    const keepTakenOut = (toRuleId: string, fromRuleIds: string[]) =>
+      keepTakenOutTx(tx, { tenantId: ctx.tenantId, fromRuleIds, toRuleId, validFrom: effective, except: putBackIds, only: memberIds, after: named ? effective : undefined });
     let ruleId: string;
     let ruleLineageId: string;
     if (editMode === 'in-place') {
       await tx.update(entitlementEligibilityRule).set(values).where(eq(entitlementEligibilityRule.id, primary!.id));
       await tx.delete(entitlementEligibilityMember).where(eq(entitlementEligibilityMember.ruleId, primary!.id));
+      if (primary!.takenOut && (named || putBackIds.length > 0)) {
+        await tx
+          .delete(entitlementEligibilityExclusion)
+          .where(
+            and(
+              eq(entitlementEligibilityExclusion.ruleId, primary!.id),
+              named ? lte(entitlementEligibilityExclusion.validFrom, effective) : anyUuid(entitlementEligibilityExclusion.employmentId, putBackIds),
+            ),
+          );
+      }
+      await keepTakenOut(primary!.id, takingOut.filter((id) => id !== primary!.id));
       ruleId = primary!.id;
       ruleLineageId = primary!.lineageId;
     } else if (editMode === 'supersede') {
@@ -493,6 +542,7 @@ export async function saveEntitlementTableSelection(
         .returning({ id: entitlementEligibilityRule.id });
       ruleId = next.id;
       ruleLineageId = primary!.lineageId;
+      await keepTakenOut(next.id, takingOut);
     } else {
       const [row] = await tx
         .insert(entitlementEligibilityRule)
@@ -524,7 +574,7 @@ export async function saveEntitlementTableSelection(
     }
 
     // THE GUARD, after the write and inside the same transaction: the check reads exactly what would be committed.
-    await assertNoEntitlementTableOverlapTx(tx, {
+    const { membersByTable } = await assertNoEntitlementTableOverlapTx(tx, {
       leaveTypeId: setup.leaveTypeId,
       asOf: effective,
       templateLineageId: p.templateLineageId,
@@ -543,6 +593,7 @@ export async function saveEntitlementTableSelection(
         validFrom: effective,
         editMode,
         retiredRuleLineageIds: extras.map((x) => x.lineageId),
+        ...(putBackIds.length ? { putBackEmploymentIds: putBackIds } : {}),
       },
       actor: actorOf(ctx),
     });
@@ -552,6 +603,7 @@ export async function saveEntitlementTableSelection(
       leaveTypeId: setup.leaveTypeId,
       mode: p.selection.mode,
       memberCount: memberIds?.length ?? null,
+      employees: memberIds?.length ?? membersByTable.get(p.templateLineageId) ?? null,
       validFrom: effective,
       editMode,
       retiredRules: extras.length,
@@ -561,11 +613,21 @@ export async function saveEntitlementTableSelection(
 
 // ── The panel's reads ──────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Who is put back into the table's group, from untrusted JSON. */
+export function cleanPutBack(raw: unknown): PutBack | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (raw === 'all') return 'all';
+  if (!Array.isArray(raw) || raw.length > SELECTION_IDS_PER_OP_MAX || raw.some((id) => typeof id !== 'string' || !UUID.test(id))) {
+    throw new EntitlementSelectionError('invalid', 'Choose valid employees to put back.');
+  }
+  return raw.length ? [...new Set(raw as string[])] : undefined;
+}
+
 /** The choice in the panel, from untrusted JSON. */
 function cleanProposal(raw: unknown): SelectionProposal {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   if (o.mode === 'named') return { mode: 'named', ops: cleanSelectionOps(o.ops, { fromTables: true }) };
-  if (o.mode === 'criteria') return { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true };
+  if (o.mode === 'criteria') return { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true, putBack: cleanPutBack(o.putBack) };
   throw new EntitlementSelectionError('invalid', 'Choose a group of employees, or employees by name.');
 }
 
@@ -620,6 +682,8 @@ export type SelectionSource = {
   employees: number | null;
   /** It names an employee the administrator may not see, so it cannot be copied. */
   outsideScope: boolean;
+  /** 1472380d — a group HR took employees out of. They were taken out of that table only, so that is not copied. */
+  takesOut: boolean;
 };
 const SOURCE_LIMIT = 500;
 
@@ -627,17 +691,18 @@ const SOURCE_LIMIT = 500;
  * "COPY FROM ANOTHER TABLE" (4a310717): the running tables of every leave type in use that have a selection, but this one, by
  * leave type and table name. One statement. Of an older table with several selections the first counts, as in its own panel. Copying changes the panel only; the save judges what was copied like any choice.
  */
-export async function listEntitlementSelectionSources(ctx: SessionContext, p: { templateLineageId: string }): Promise<SelectionSource[]> {
+export async function listEntitlementSelectionSources(ctx: SessionContext, p: { templateLineageId: string; today?: string }): Promise<SelectionSource[]> {
   assertHrAdministrator(ctx);
   if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
   return withTenant(
     ctx,
     async (tx) => {
       const rows = Array.from(
-        await tx.execute<{ lineage_id: string; name: string; leave_type: string; same_type: boolean; mode: string; criteria: OrgCriteria; members: number; outside: boolean }>(sql`
+        await tx.execute<{ lineage_id: string; name: string; leave_type: string; same_type: boolean; mode: string; criteria: OrgCriteria; members: number; outside: boolean; takes_out: boolean }>(sql`
           select t.lineage_id, t.name, lt.name as leave_type,
               t.leave_type_id = (select o.leave_type_id from entitlement_template o where o.lineage_id = ${p.templateLineageId}::uuid limit 1) as same_type,
-              r.selection_mode as mode, r.criteria, coalesce(held.members, 0) as members, coalesce(held.outside, false) as outside
+              r.selection_mode as mode, r.criteria, coalesce(held.members, 0) as members, coalesce(held.outside, false) as outside,
+              r.selection_mode <> 'named' and exists (select 1 from entitlement_eligibility_exclusion x where x.rule_id = r.id) as takes_out
             from entitlement_template t
             join leave_type lt on lt.id = t.leave_type_id and lt.archived_at is null
             cross join lateral (select first.* from entitlement_eligibility_rule first
@@ -645,6 +710,8 @@ export async function listEntitlementSelectionSources(ctx: SessionContext, p: { 
             left join lateral (select count(employment.id)::int as members, bool_or(employment.id is null) as outside
               from entitlement_eligibility_member m
               join entitlement_eligibility_rule mr on mr.id = m.rule_id and mr.template_lineage_id = t.lineage_id and mr.valid_to is null and mr.selection_mode = 'named'
+                and not exists (select 1 from entitlement_eligibility_exclusion mx
+                  where mx.rule_id = m.rule_id and mx.employment_id = m.employment_id and mx.valid_from <= ${p.today ?? todayInKualaLumpur()}::date)
               left join employment on employment.id = m.employment_id and ${IN_WORKFORCE_SCOPE}) held on r.selection_mode = 'named'
            where t.valid_to is null and t.lineage_id <> ${p.templateLineageId}::uuid
            order by lt.name, t.name, t.lineage_id
@@ -659,6 +726,7 @@ export async function listEntitlementSelectionSources(ctx: SessionContext, p: { 
         criteria: r.mode === 'named' ? null : cleanSelectionCriteria(r.criteria),
         employees: r.mode === 'named' ? Number(r.members) : null,
         outsideScope: r.outside === true,
+        takesOut: r.takes_out === true,
       }));
     },
     { readOnlySnapshot: true },
@@ -667,7 +735,8 @@ export async function listEntitlementSelectionSources(ctx: SessionContext, p: { 
 
 /**
  * "VIEW LIST": the employees a table's selection holds today, a keyset page at a time. Two statements: the table's
- * rules in force, then the page (one branch per rule, the resolver's predicate; a named rule its own members), within
+ * rules in force, then the page (one branch per rule, the resolver's predicate, with the people that rule names or without the
+ * ones HR took out of it), within
  * the administrator's directory scope like the panel (`IN_WORKFORCE_SCOPE`).
  */
 export async function listEntitlementTableEmployees(
@@ -683,6 +752,7 @@ export async function listEntitlementTableEmployees(
         id: entitlementEligibilityRule.id,
         criteria: entitlementEligibilityRule.criteria,
         selectionMode: entitlementEligibilityRule.selectionMode,
+        takenOut: takesOut,
       })
       .from(entitlementEligibilityRule)
       .where(
@@ -693,12 +763,7 @@ export async function listEntitlementTableEmployees(
       );
     if (rules.length === 0) return { rows: [], more: false };
     const anyRule = sql.join(
-      rules.map((r) => {
-        const predicate = orgCriteriaPredicate({ criteria: (r.criteria ?? {}) as OrgCriteria, asOf: today });
-        return r.selectionMode === 'named'
-          ? sql`(${predicate} and exists (select 1 from entitlement_eligibility_member lm where lm.rule_id = ${r.id}::uuid and lm.employment_id = employment.id))`
-          : sql`(${predicate})`;
-      }),
+      rules.map((r) => sql`(${orgCriteriaPredicate({ criteria: (r.criteria ?? {}) as OrgCriteria, asOf: today })}${heldByRule(r, today)})`),
       sql` or `,
     );
     return listSelectedEmployeesTx(tx, { condition: sql`${IN_WORKFORCE_SCOPE} and (${anyRule})`, after });

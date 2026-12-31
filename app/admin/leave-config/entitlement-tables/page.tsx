@@ -11,12 +11,13 @@ import type { SessionContext } from '@/db/client';
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { isCalendarDate } from '@/lib/calendar-date';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
+import { overlapDays, overlapLabels } from '@/lib/entitlement-overlap';
 import { leaveAssignmentForwardHref, leaveConfigTabHref, leaveTypeScreenHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
 import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
 import { getScopeIds } from '@/lib/scope';
 import { cn } from '@/lib/utils';
 import type { CriteriaSection } from '@/core/org-criteria-form';
-import { entitlementCoverageSummary, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
+import { entitlementCoverageSummary, entitlementOverlapsAhead, entitlementOverlapsToday, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { Card, ErrorBanner, Field, PageHeader, btnPrimary, inputCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
@@ -117,8 +118,18 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
   // ea12f4c1 — a No Balance leave type has no Entitlement Table step: the address opens Basic Information, before the tables
   // are read.
   if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));
-  // ef42c78b — without the selection report of every leave type: this page counts one leave type, with its own summary.
-  const data = await loadEntitlementTablesData(s, { selection: false });
+  const [data, overlaps]: [EntitlementTablesData, ReadonlyMap<string, number> | null] = await Promise.all([
+    // ef42c78b — one leave type's page counts it with its own summary, so it reads no selection report; nor does the list of every one.
+    loadEntitlementTablesData(s, { selection: false }),
+    // 1472380d — that list marks the tables that share employees, by a narrow read of its own. If it cannot be read, the list stands
+    // without the label and says so.
+    screenType
+      ? null
+      : entitlementOverlapsToday(s).catch((e: unknown) => {
+          console.error('entitlement tables: employees in more than one table', e);
+          return null;
+        }),
+  ]);
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');
@@ -251,7 +262,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
             · `showBenefitSchemes={false}` (995387c6) — who a table selects is chosen on the table.
           No prop here names `leaveTypeId`, and two guards read the mount text to prove it: this mount carries NO
           HARDCODED leave type. What `typeFilter` adds is the operator's own choice, read from the URL. */}
-      <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
+      <EntitlementTablesBlock data={data} overlaps={overlaps} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data)} />
       <GoToLinkedPart />
 
@@ -293,13 +304,32 @@ async function oneLeaveType({
   conditions: ReactNode;
 }): Promise<ReactNode> {
   const t = await getTranslations('admin.entitlementTemplates');
-  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try.
-  const summary: EntitlementCoverageSummary | null = eventCycle
-    ? null
-    : await entitlementCoverageSummary(s, { leaveTypeId: type.id }).catch((e: unknown) => {
-        console.error('entitlement coverage summary', e);
-        return null;
-      });
+  // 1472380d — employees two tables will share are looked for as well on the days still to come on which a table or a selection of
+  // this leave type starts; without such a day nothing more is read.
+  const lineages = new Set(data.templates.filter((x) => x.leaveTypeId === type.id).map((x) => x.lineageId));
+  const startsLater =
+    overlapDays({
+      today: data.today,
+      defaultLineageId: type.defaultEntitlementTemplateLineageId,
+      tables: data.templates.filter((x) => x.leaveTypeId === type.id),
+      selections: data.rules.filter((x) => lineages.has(x.templateLineageId)),
+    }).length > 1;
+  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try. So does the
+  // list where an overlap may be missing.
+  const [summary, ahead] = eventCycle
+    ? [null, []]
+    : await Promise.all([
+        entitlementCoverageSummary(s, { leaveTypeId: type.id }).catch((e: unknown): EntitlementCoverageSummary | null => {
+          console.error('entitlement coverage summary', e);
+          return null;
+        }),
+        startsLater
+          ? entitlementOverlapsAhead(s, { leaveTypeId: type.id }).catch((e: unknown) => {
+              console.error('entitlement overlaps ahead', e);
+              return null;
+            })
+          : [],
+      ]);
   // This type's tables in force today (one version per table), for the list's filter and the carry card.
   const inForce = data.templates
     .filter((x) => x.leaveTypeId === type.id && x.validFrom <= data.today && (x.validTo == null || x.validTo > data.today))
@@ -319,6 +349,8 @@ async function oneLeaveType({
   const step = {
     figures: summary,
     eventCycle,
+    overlaps: overlapLabels([...(summary ? [{ asOf: summary.asOf, employees: summary.severalTables, perTable: summary.perTable }] : []), ...(ahead ?? [])]),
+    overlapsUnread: !eventCycle && (summary === null || ahead === null),
     afterList: eventCycle ? null : (
       <>
         <EmployeeCoverage

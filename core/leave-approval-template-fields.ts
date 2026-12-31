@@ -10,10 +10,12 @@ import {
   MAX_APPROVAL_STEPS,
   approvalLevelProblem,
   expandApprovalChain,
+  olderSourcesAdded,
   sanitizeApprovalLevels,
   serializeApprovalLevels,
   type ApprovalLevel,
   type ApprovalLevelProblem,
+  type OlderSource,
 } from '../lib/leave-approval-kinds';
 import { LeaveCcConfigError, parseLeaveCcSources, storedLeaveCcSources, type LeaveCcSource } from '../lib/leave-approval-cc';
 import type { ChoosingLeaveType } from './leave-type-workflow';
@@ -69,6 +71,23 @@ export class ApprovalTemplateRefusedError extends Error {
     super(message);
     this.name = 'ApprovalTemplateRefusedError';
   }
+}
+
+/** bf9cab9e, revision 3 — an approver source that is no longer offered, and that the stored workflow does not have. The actions name the
+ *  sources and their levels in the reader's language (approval-chains/labels.ts). */
+export class OlderApprovalSourceError extends ApprovalTemplateRefusedError {
+  constructor(readonly sources: readonly OlderSource[]) {
+    super(`No longer offered as an approver source: ${sources.map(({ kind, level }) => `${kind} (level ${level})`).join(', ')}`);
+    this.name = 'OlderApprovalSourceError';
+  }
+}
+/**
+ * EVERY WRITER THAT TAKES LEVELS FROM A PERSON ASKS THIS, under its lock: `held` is what the same workflow has stored, or null for a new one
+ * and for a copy. `cleanTemplate` cannot: it never sees the stored workflow. The conversions carry stored levels and do not ask.
+ */
+export function refuseAddedOlderSources(next: readonly ApprovalLevel[], held: unknown): void {
+  const added = olderSourcesAdded(next, held === null ? null : sanitizeApprovalLevels(held));
+  if (added.length) throw new OlderApprovalSourceError(added);
 }
 
 /** Postgres unique-violation (the partial unique index on active template names). Drizzle wraps the

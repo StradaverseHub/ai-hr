@@ -76,7 +76,7 @@
  "core/analytics.ts | exact-total page state": 5,
  "core/attendance-allowance-selection.ts | OFFSET": 3,
  "core/attendance-application-history.ts | OFFSET": 1,
- "core/attendance-on-behalf.ts | OFFSET": 2,
+ "core/attendance-on-behalf.ts | OFFSET": 1,
  "core/attendance-workflow.ts | OFFSET": 1,
  "core/attendance.ts | OFFSET": 4,
  "core/attendance.ts | exact-total page state": 4,

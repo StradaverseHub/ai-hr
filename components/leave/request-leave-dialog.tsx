@@ -132,7 +132,7 @@ export function RequestLeaveDialog({
       replacementCredits={replacementCredits}
       approvalFlowAction={approvalFlowAction}
       onSubmittedAsChange={setSubmitAs}
-      reasonField={(_leaveType, rule, keepPlace) => <LeaveReasonField reasons={reasons} rule={rule} keepPlace={keepPlace} />}
+      reasonField={(_leaveType, rule) => <LeaveReasonField reasons={reasons} rule={rule} />}
     />
   );
   return (

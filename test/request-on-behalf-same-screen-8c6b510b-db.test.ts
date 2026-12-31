@@ -312,7 +312,7 @@ describe('8c6b510b: what the page says, and where its links go', () => {
     const page = await onBehalfPage(hana.ctx, aina.employmentId);
     const hrefs = page.parts.map((part) => part.props.href).filter((href): href is string => typeof href === 'string');
     const [status] = hrefs.filter((href) => href.startsWith('/leave/application-status'));
-    expect(Object.fromEntries(new URL(status!, 'https://hr.example').searchParams)).toEqual({ q: aina.code, company: b.companyId, status: 'all' });
+    expect(Object.fromEntries(new URL(status!, 'https://hr.example').searchParams)).toEqual({ q: aina.code, company: b.companyId });
     for (const own of ['/leave', '/leave/approval-status', '/leave/credit']) expect(hrefs, own).not.toContain(own);
     expect(page.text).not.toContain('leave.approvalStatus.leaveRequestLine');
   });

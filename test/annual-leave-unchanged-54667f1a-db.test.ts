@@ -29,5 +29,16 @@ describe('Annual Leave before and after other leave types could earn', () => {
     const different = now.filter((row, i) => JSON.stringify(row) !== JSON.stringify(was[i]));
     for (const [, step] of different) console.info(`DIFFERENT ${story.name} | ${step}\n${told.find((s) => s.step === step)!.answer}`);
     expect(now).toEqual(was);
+    // Board fed8129b: the four previews and the four runs also give each employee one status, and count the employees by it.
+    const runs = told.filter((s) => / (preview|Generate Entitlement)/.test(s.step));
+    expect(runs.map((s) => s.since !== undefined)).toEqual(Array(8).fill(true));
+    for (const { step, since } of runs) {
+      const having = (status: string) => since!.statuses.filter((s) => s === status).length;
+      const counted = { ready: having('ready'), granted: having('granted'), notEligible: having('not_eligible'), needsReview: having('needs_review') };
+      const total = since!.statuses.length;
+      expect(total, step).toBeGreaterThan(3);
+      expect(Object.values(counted).reduce((n, one) => n + one, 0), step).toBe(total);
+      expect(since!.people, step).toEqual({ total, ...counted });
+    }
   }, 240_000);
 });

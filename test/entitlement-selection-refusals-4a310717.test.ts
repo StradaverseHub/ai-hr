@@ -147,12 +147,19 @@ describe('4a310717 A: refused, with nothing written', () => {
     expect(await searchEntitlementSelectionAction({ templateLineageId: type.tables.Stopped, selection: everyone })).toEqual({ ok: false, error: `${T}errorTableStopped` });
     expect(await post(everyone, { templateLineageId: b.tenantId })).toEqual({ ok: false, error: `${T}errorTableMissing` });
     const fine: Choice = { mode: 'named', ops: [{ kind: 'add', employmentIds: [active[40].id] }] };
-    for (const wrong of ['', 'another', undefined]) expect(await post(fine, { basis: wrong as string }), `basis ${wrong}`).toEqual({ ok: false, error: `${T}errorStale`, stale: true });
+    for (const wrong of ['', 'another', undefined]) expect(await post(fine, { basis: wrong as string }), `basis ${wrong}`).toEqual({ ok: false, error: `${T}errorStale{"leaveType":"Fictional Refusals Leave"}`, stale: true });
     const tooMany = Array.from({ length: 41 }, (_, i): SelectionOp => ({ kind: i % 2 ? 'addFiltered' : 'removeFiltered', filter: { search: `x${i}` } }));
     expect(await post({ mode: 'named', ops: tooMany })).toEqual({ ok: false, error: `${T}errorTooManyChanges` });
 
     const two = await post({ mode: 'named', ops: [{ kind: 'add', employmentIds: active.slice(25, 35).map((e) => e.id) }] });
     expect(two).toMatchObject({ ok: false, conflictCount: 5 });
+    // 0daeb440: how many, which table, three of the names and how many more.
+    const names = Array.from(await owner.db.execute<{ name: string }>(sql`select p.full_name as name from employment e join person p on p.id = e.person_id
+      where e.id = any(${`{${active.slice(25, 30).map((e) => e.id).join(',')}}`}::uuid[])`)).map((r) => r.name);
+    const error = two.ok ? '' : two.error;
+    expect(error).toMatch(/^admin\.entitlementSelection\.errorOverlapOne\{"count":5,"table":"Taken","names":"admin\.entitlementSelection\.errorOverlapMore/);
+    expect(error).toContain('\\"count\\":2');
+    expect(names.filter((name) => error.includes(name))).toHaveLength(3);
     expect((await check(lineage, { mode: 'named', ops: [{ kind: 'add', employmentIds: active.slice(25, 35).map((e) => e.id) }] })).inOther).toMatchObject({ employees: 5, tables: [{ name: 'Taken', employees: 5 }] });
     expect(await written(), 'not one of them wrote anything').toEqual(before);
 
@@ -271,9 +278,9 @@ describe('4a310717 D: copy from another table', () => {
     };
     const all = await list();
     expect(all.filter((x) => x.leaveType === 'Fictional Copy Source Leave')).toEqual([
-      { lineageId: source.tables['By filters'], name: 'By filters', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'criteria', criteria: { companyIds: [mine], hiredFrom: '2011-01-01' }, employees: null, outsideScope: false },
-      { lineageId: source.tables['By name'], name: 'By name', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: 30, outsideScope: false },
-      { lineageId: source.tables['By name, one company'], name: 'By name, one company', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: own.length, outsideScope: false },
+      { lineageId: source.tables['By filters'], name: 'By filters', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'criteria', criteria: { companyIds: [mine], hiredFrom: '2011-01-01' }, employees: null, outsideScope: false, takesOut: false },
+      { lineageId: source.tables['By name'], name: 'By name', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: 30, outsideScope: false, takesOut: false },
+      { lineageId: source.tables['By name, one company'], name: 'By name, one company', leaveType: 'Fictional Copy Source Leave', sameLeaveType: false, mode: 'named', criteria: null, employees: own.length, outsideScope: false, takesOut: false },
     ]);
     expect(all.some((x) => x.leaveType === 'Fictional Copy Retired Leave'), 'an archived leave type is not offered').toBe(false);
     expect(all.some((x) => x.lineageId === lineage), 'nor the table itself').toBe(false);

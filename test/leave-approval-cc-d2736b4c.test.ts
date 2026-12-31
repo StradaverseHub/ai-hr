@@ -29,6 +29,7 @@ import {
   updateApprovalTemplate,
 } from '../core/leave-approval-template';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { createStoredTemplate } from './helpers/older-approval-sources';
 
 let b: Base;
 type Hired = { personId: string; employmentId: string };
@@ -49,7 +50,7 @@ const sessionFor = async (who: Hired, role: 'employee' | 'manager'): Promise<Ses
   return { tenantId: b.tenantId, userId, personId: who.personId, roles: [role] };
 };
 const useTemplate = async (levels: unknown[], cc: unknown[]) => {
-  const { id } = await createApprovalTemplate(ctx(), { name: `CC ${randomUUID().slice(0, 6)}`, description: null, levels, cc });
+  const { id } = await createStoredTemplate(ctx(), { name: `CC ${randomUUID().slice(0, 6)}`, description: null, levels, cc });
   await assignApprovalTemplate(ctx(), { templateId: id, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
   return id;
 };
@@ -190,7 +191,7 @@ describe('d2736b4c — one CC email row per frozen recipient for each decision',
 describe('d2736b4c — the organisation default cannot be left pointing at nothing', () => {
   it('refuses to make the default inactive or delete it, and allows both once another template is the default', async () => {
     const first = await createApprovalTemplate(ctx(), { name: 'Fictional Default', levels: ['direct_manager'] });
-    const second = await createApprovalTemplate(ctx(), { name: 'Fictional Other', levels: ['hr_admin'] });
+    const second = await createStoredTemplate(ctx(), { name: 'Fictional Other', levels: ['hr_admin'] });
     await setTenantDefaultTemplate(ctx(), first.id);
     await expect(setApprovalTemplateActive(ctx(), first.id, false)).rejects.toThrow(/organisation default/i);
     await expect(deleteApprovalTemplate(ctx(), first.id)).rejects.toThrow(/organisation default/i);

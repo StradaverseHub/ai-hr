@@ -5,7 +5,7 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveTypeSchedule`, and for the pay items core/leave-unpaid-pay-item.ts), with the same
  *     validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
@@ -32,6 +32,7 @@ import { and, eq } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
+import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
 import { saveLeaveTypeSchedule, type LeaveTypeScheduleSettings } from './leave-type-schedule';
@@ -39,10 +40,11 @@ import {
   assertUnpaidPayItemTx, setLeaveTypeNegativePayItem, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem,
 } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeMayBeUnpaid } from '../lib/leave-entitlement-type';
 
 /**
- * The most cards one tab holds. 54667f1a: Leave Policy holds 4 card forms (Leave Cycle, Earning Method with rounding,
- * Negative Balance, Unpaid Leave) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
+ * The most cards one tab holds. 54667f1a, d5444f97: Leave Policy holds 5 card forms (Leave Cycle, Earning Method with rounding,
+ * Negative Balance, Unpaid Leave, When an employee resigns) and Application Rules 11 (Application Limits, Minimum Advance Notice, how days are counted,
  * Half-day shifts, the day types also counted, Backdated leave, Attachment, Supporting Document, Reason, Apply Notice and Cancel
  * Approved Leave; acf8325b made Attachment and Reason two cards); test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until 565e61c4 all of
  * them were on Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page
@@ -59,11 +61,14 @@ export type LeaveTypeTabCommand =
   | { kind: 'type'; identity: boolean; params: UpdateLeaveTypeParams }
   | { kind: 'rules'; params: SetLeaveTypeRulesParams }
   | { kind: 'defaultTable'; templateLineageId: string | null }
-  /** d5444f97 — Payroll Impact's "Unpaid leave": the Paid setting, and the pay item it needs while it is ticked. */
-  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId: string | null }
-  /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
+  /** d5444f97 — Leave Policy's Unpaid Leave: the Paid setting, Allow Unpaid Leave (absent for a No Balance type, and from a page
+   *  opened before they shared a card), and the pay item they need. An absent pay item was not on the page: what is stored stays. */
+  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId?: string | null }
+  /** d5444f97 — Leave Policy's Negative Balance with its pay item. Null clears the item; absent leaves it as stored. */
+  | { kind: 'negativeBalance'; params: UpdateLeaveTypeParams & { allowNegativeBalance: boolean; maxNegativeBalance: number | null }; payItemId?: string | null }
+  /** d5444f97 — Leave Policy's "When an employee resigns", on Annual Leave. */
   | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> }
-  /** d5444f97 — Payroll Impact's "Negative balance", on a leave type that allows one. Null clears it. */
+  /** d5444f97 — the pay item of a negative balance alone, from a Payroll Impact page opened before that step was removed. */
   | { kind: 'negativePayItem'; payItemId: string | null }
   /** dea9ee30 — Basic Information's Automatic Entitlement Scheduler. */
   | { kind: 'schedule'; settings: LeaveTypeScheduleSettings };
@@ -95,8 +100,8 @@ export async function saveLeaveTypeTab(
     leaveTypeId: string;
     commands: LeaveTypeTabCommand[];
     /** 16282297 — which tab's Save this is. 'entitlement' (the retired Leave Policy step, still accepted from an old
-     *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below;
-     *  'payroll' (d5444f97) checks the pay item of a leave type marked as unpaid.
+     *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below.
+     *  'payroll' was Payroll Impact, whose cards are on Leave Policy (d5444f97): a page opened before that still saves them.
      *  565e61c4: 'application' (Application Rules) adds nothing: none of its cards decides who gets which table. A card is
      *  applied whichever tab names it, so an older page's application cards under 'policy' save as they did. */
     tab?: string;
@@ -113,7 +118,7 @@ export async function saveLeaveTypeTab(
     ?.params.name;
 
   // 54667f1a — the earning method this Save leaves, when its card is among them: Leave Cycle and Balance Deduction Source are
-  // judged against it, so changing the method to Full Entitlement and the cycle to a quota is one Save.
+  // judged against it, so changing the method to Yearly Accrual on the 1st day and the cycle to a quota is one Save.
   const earningMethodAfter = commands.find((c): c is Extract<LeaveTypeTabCommand, { kind: 'rules' }> => c.kind === 'rules' && c.params.accrualMethod !== undefined)
     ?.params.accrualMethod;
 
@@ -122,8 +127,17 @@ export async function saveLeaveTypeTab(
   let defaultTableSaved = false;
   try {
     await withTenant(ctx, async (tx) => {
+      // 0daeb440 — every card takes this lock first. Taken here once, the save waits its turn once: a refusal is the whole save's
+      // (LeaveDependencyUnavailable), not one card's after another, each having waited as long.
+      // The scheduler's card alone needs the settings to hold still, not to itself (core/leave-type-schedule.ts), so background work
+      // is not in its way.
+      if (commands.every((c) => c.kind === 'schedule')) await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
+      else await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
       const [type] = await tx
-        .select({ id: leaveType.id, name: leaveType.name, paid: leaveType.paid })
+        .select({
+          id: leaveType.id, name: leaveType.name, paid: leaveType.paid, allowUnpaidLeave: leaveType.allowUnpaidLeave,
+          entitlementType: leaveType.entitlementType, allowNegativeBalance: leaveType.allowNegativeBalance, maxNegativeBalance: leaveType.maxNegativeBalance,
+        })
         .from(leaveType)
         .where(and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, leaveTypeId)))
         .limit(1);
@@ -151,14 +165,39 @@ export async function saveLeaveTypeTab(
                 await setLeaveTypeDefaultTemplate(ctx, { leaveTypeId, templateLineageId: command.templateLineageId }, savepoint);
                 defaultTableSaved = true;
                 return;
-              case 'unpaidLeave':
-                // Each half is written, locked and recorded only when it changed. Not ticked, the pay item is greyed out on
+              case 'unpaidLeave': {
+                // Each setting is written, locked and recorded only when it changed. While neither is on, the pay item is not on
                 // the screen and stays as saved.
-                if (command.params.paid !== type.paid) {
+                const { paid, allowUnpaidLeave = type.allowUnpaidLeave, ...rest } = command.params;
+                if (paid !== type.paid || allowUnpaidLeave !== type.allowUnpaidLeave) {
+                  await updateLeaveType(
+                    ctx,
+                    {
+                      ...rest, id: leaveTypeId, name: nameToWrite,
+                      ...(paid !== type.paid ? { paid } : {}), ...(allowUnpaidLeave !== type.allowUnpaidLeave ? { allowUnpaidLeave } : {}),
+                    },
+                    savepoint,
+                  );
+                }
+                if (command.payItemId !== undefined && leaveTypeMayBeUnpaid({ paid, allowUnpaidLeave, entitlementType: type.entitlementType })) {
+                  await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                }
+                return;
+              }
+              case 'negativeBalance': {
+                // The pay item's writer reads the setting this same save leaves, so both are set in one go. Not allowed, the
+                // item is not on the screen and stays as saved.
+                const { allowNegativeBalance, maxNegativeBalance } = command.params;
+                const maximum = allowNegativeBalance ? maxNegativeBalance : null;
+                const stored = type.maxNegativeBalance == null ? null : Number(type.maxNegativeBalance);
+                if (allowNegativeBalance !== type.allowNegativeBalance || maximum !== stored) {
                   await updateLeaveType(ctx, { ...command.params, id: leaveTypeId, name: nameToWrite }, savepoint);
                 }
-                if (!command.params.paid) await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                if (allowNegativeBalance && command.payItemId !== undefined) {
+                  await setLeaveTypeNegativePayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                }
                 return;
+              }
               case 'resignationPayItems':
                 await setLeaveTypeResignationPayItems(ctx, { leaveTypeId, payItemIds: command.payItemIds }, savepoint);
                 return;
@@ -193,11 +232,11 @@ export async function saveLeaveTypeTab(
           failures.push({ index: -1, error });
         }
       }
-      // d5444f97 (D2) — a leave type marked as unpaid has a pay item: asked of every Payroll Impact save, whichever of its
-      // cards changed, and of any other card that marks a leave type as unpaid. Read after the cards, so it is what would be
-      // committed.
-      const marksUnpaid = commands.some((c) => c.kind === 'type' && c.params.paid === false);
-      if (failures.length === 0 && (p.tab === 'payroll' || marksUnpaid)) {
+      // d5444f97 (D2) — a leave type that is unpaid, or allows unpaid leave, has a pay item: asked when Unpaid Leave was changed, on
+      // its card or by any other card that turns one of the two on. A leave type saved without one before is reminded on the
+      // screen, and holds no other setting back. Read after the cards, so it is what would be committed.
+      const unpaidTouched = commands.some((c) => c.kind === 'unpaidLeave' || (c.kind === 'type' && (c.params.paid === false || c.params.allowUnpaidLeave === true)));
+      if (failures.length === 0 && unpaidTouched) {
         try {
           await assertUnpaidPayItemTx(tx, ctx, leaveTypeId);
         } catch (error) {

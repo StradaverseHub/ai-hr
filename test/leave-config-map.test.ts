@@ -35,7 +35,7 @@ const mapItems = LEAVE_CONFIG_MAP.flatMap((g) => g.items);
 
 describe('a6fe37fc — the leave configuration map', () => {
   it('points only at routes the permission registry actually declares', () => {
-    // a32e894e Stage 1 — Payroll Impact is a VIEW of the Leave Type page (`?view=payroll`), so its route is that page's.
+    // a32e894e Stage 1 — Application Rules is a VIEW of the Leave Type page (`?view=application`), so its route is that page's.
     const undeclared = mapItems.filter((i) => !declaredRoutes.has(i.href.split('?')[0])).map((i) => i.href);
     // A menu entry outside the screen key's routes is a link that renders and then refuses.
     expect(undeclared).toEqual([]);
@@ -231,10 +231,10 @@ describe('a6fe37fc — the leave configuration map', () => {
     // records sub-screen (its own test: test/reset-records-screen.test.ts). Put either back and this fails.
     // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
     // Employee Assignment).
-    // a32e894e Stage 1 — and a fifth, Payroll Impact.
-    // ef42c78b — UPDATED, NOT LOOSENED: four again. Employee Assignment is part of Entitlement Table.
-    // 565e61c4 — five: Application Rules, a view of the Leave Type page, stands after Leave Policy.
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']);
+    // ef42c78b — UPDATED, NOT LOOSENED: Employee Assignment is part of Entitlement Table.
+    // 565e61c4 — Application Rules, a view of the Leave Type page, stands after Leave Policy.
+    // d5444f97 — four: Payroll Impact, the last one (a32e894e), is gone; its pay items are on Leave Policy.
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.

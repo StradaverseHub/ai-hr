@@ -59,8 +59,9 @@ export type GenerationTypeTotals = {
   notGranted: Record<string, number>;
   failed: number;
 };
-/** The `summary` a run stores (11070). `notGranted` here counts an employee ONCE, under one reason; the types count each pair. */
-export type LeaveGenerationRunTotals = { v: 1; types: GenerationTypeTotals[]; notGranted: Record<string, number> };
+/** The `summary` a run stores (11070). `notGranted` here counts an employee ONCE, under one reason; the types count each pair.
+ *  `people` (fed8129b) is absent for a run made before it was kept: the screen says so, and never works it out afterwards. */
+export type LeaveGenerationRunTotals = { v: 1; types: GenerationTypeTotals[]; notGranted: Record<string, number>; people?: GenerationStoredPeople };
 
 /**
  * Why no entitlement is due. The generation engine's own verdicts, plus the zero it names under a `no_entitlement`: too late a
@@ -132,6 +133,83 @@ export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { c
     }
   }
   return { counts, processed, totals: { v: 1, types: [...types.values()].sort((a, b) => a.leaveTypeId.localeCompare(b.leaveTypeId)), notGranted } };
+}
+
+/**
+ * fed8129b — WHAT A RUN DOES FOR ONE EMPLOYEE, in four words. Step 3, the result, Recent Generation Records, View Results and the
+ * log all read it from here, for manual and automatic runs alike.
+ *   ready         new entitlement is given for at least one leave type.
+ *   granted       nothing is added: they already hold what is due.
+ *   not_eligible  a rule leaves them out: no table covers them, the balance is frozen, or they are outside the type's eligibility.
+ *   needs_review  HR has something to put right first: a correction to review, no earning method, no active country rules, or a
+ *                 calculation that failed.
+ */
+export const GENERATION_PERSON_STATUSES = ['ready', 'granted', 'not_eligible', 'needs_review'] as const;
+export type GenerationPersonStatus = (typeof GENERATION_PERSON_STATUSES)[number];
+
+const FAILED_VERDICTS: ReadonlySet<string> = new Set(GENERATION_FAILURE_REASONS);
+const REVIEW_VERDICTS: ReadonlySet<string> = new Set(['unconfigured_method', 'pack_blocked']);
+
+/**
+ * THE RULE, over what the run came to for each of the employee's leave types: 'added', 'up_to_date', why nothing is due
+ * (`GenerationNotGrantedReason`) or why it failed (`GenerationFailureReason`). An employee is counted ONCE (D5): Ready to Generate
+ * if any leave type is still missing. A failure comes first, as in `countGenerationPairs`, so a run never reads as finished for
+ * somebody it failed for; that also keeps Successful equal to ready plus granted.
+ */
+export function generationPersonStatus(verdicts: Iterable<string>): GenerationPersonStatus {
+  const seen = new Set(verdicts);
+  const any = (codes: ReadonlySet<string>) => [...seen].some((code) => codes.has(code));
+  if (any(FAILED_VERDICTS)) return 'needs_review';
+  if (seen.has('added')) return 'ready';
+  if (seen.has('up_to_date')) return 'granted';
+  return any(REVIEW_VERDICTS) ? 'needs_review' : 'not_eligible';
+}
+
+/** The four counts of employees. `total` is always their sum. */
+export type GenerationPeople = { total: number; ready: number; granted: number; notEligible: number; needsReview: number };
+const COUNT_OF = { ready: 'ready', granted: 'granted', not_eligible: 'notEligible', needs_review: 'needsReview' } as const satisfies Record<GenerationPersonStatus, keyof GenerationPeople>;
+export const peopleInStatus = (people: GenerationPeople, status: GenerationPersonStatus): number => people[COUNT_OF[status]];
+
+export function countPeople(statuses: Iterable<GenerationPersonStatus>): GenerationPeople {
+  const n: GenerationPeople = { total: 0, ready: 0, granted: 0, notEligible: 0, needsReview: 0 };
+  for (const status of statuses) {
+    n.total += 1;
+    n[COUNT_OF[status]] += 1;
+  }
+  return n;
+}
+
+/** Each employee of these pairs, with their status. */
+export function generationPairStatuses(pairs: Iterable<GenerationPairResult>): Map<string, GenerationPersonStatus> {
+  const verdicts = new Map<string, Set<string>>();
+  for (const p of pairs) {
+    const seen = verdicts.get(p.employmentId) ?? new Set<string>();
+    seen.add(p.result === 'not_granted' ? notGrantedReason(p.reason ?? '') : p.result === 'failed' ? 'engine_error' : p.result);
+    verdicts.set(p.employmentId, seen);
+  }
+  return new Map([...verdicts].map(([id, seen]) => [id, generationPersonStatus(seen)]));
+}
+
+/**
+ * What a run keeps of it, in its `summary`. A manual run also keeps `statuses`, one letter for each employee who has a line in the
+ * run, in the order of their ids, so View Results can filter and turn pages without deciding anything again; and `companies`, the
+ * counts of each company, because an administrator of some companies is shown theirs only.
+ */
+export type GenerationStoredPeople = GenerationPeople & { statuses?: string; companies?: Record<string, GenerationCompanyCounts> };
+/** ready, granted, not eligible, needs review; then the record's own three: successful, not granted, failed. */
+export type GenerationCompanyCounts = [number, number, number, number, number, number, number];
+
+const LETTER = { ready: 'r', granted: 'g', not_eligible: 'n', needs_review: 'w' } as const satisfies Record<GenerationPersonStatus, string>;
+export const statusLetter = (status: GenerationPersonStatus): string => LETTER[status];
+export const statusOfLetter = (letter: string): GenerationPersonStatus | null => GENERATION_PERSON_STATUSES.find((status) => LETTER[status] === letter) ?? null;
+
+/** The stored four counts, or null for a run that did not keep them. */
+export function readGenerationPeople(stored: unknown): GenerationPeople | null {
+  const p = stored as Partial<GenerationPeople> | null | undefined;
+  const n = p && typeof p === 'object' ? [p.ready, p.granted, p.notEligible, p.needsReview] : [];
+  if (n.length !== 4 || !n.every((x): x is number => typeof x === 'number' && Number.isFinite(x))) return null;
+  const [ready, granted, notEligible, needsReview] = n;
+  return { total: ready + granted + notEligible + needsReview, ready, granted, notEligible, needsReview };
 }
 
 /** The stored summary, or null: a run made before 11070, one that failed before any employee, or a shape this version cannot read. */
