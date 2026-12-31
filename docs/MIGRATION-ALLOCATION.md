@@ -28,6 +28,7 @@ super admin alone. No existing object or row changes and no backfill. The tables
 The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 12030 and
 only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
 installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-12010-timing.test.ts`. This record carries no deployment
+authority.
 
 # Attendance requests still waiting, by company (board 1d8bcf8e), 31 December 2026
 
