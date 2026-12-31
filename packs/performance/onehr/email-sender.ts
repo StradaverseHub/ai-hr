@@ -17,7 +17,7 @@ import { leaderProgressMailSweep } from './leader-progress-email';
 import { reminderMailSweep } from './reminder-email';
 
 /** Kinds whose daily queueing and recheck are still to be built: left in the queue and named by the run, never sent. */
-export const NOT_BUILT_KINDS = ['lp_bgadmin'] as const;
+export const NOT_BUILT_KINDS: readonly string[] = [];
 
 const PER_MINUTE = 30;
 const RETRY_WAIT_MS = 5_000;
@@ -36,7 +36,9 @@ export type SenderOptions = { now?: () => Date; wait?: (ms: number) => Promise<v
 type Claim = { id: string; token: string; mail: Omit<OnehrMail, 'messageId'> };
 type Picked = { kind: 'none' } | { kind: 'dropped' } | { kind: 'failed' } | { kind: 'claimed'; claim: Claim };
 
-const builtOnly = sql`q.kind NOT IN (${sql.join(NOT_BUILT_KINDS.map((k) => sql`${k}`), sql`, `)})`;
+// An empty list is no filter: `NOT IN ()` is not SQL.
+const builtOnly = NOT_BUILT_KINDS.length
+  ? sql`q.kind NOT IN (${sql.join(NOT_BUILT_KINDS.map((k) => sql`${k}`), sql`, `)})` : sql`true`;
 
 /** The tenant's current tenant-wide super admin the run acts as (the queue is theirs alone), or null when there is none. */
 export async function onehrSenderActor(context: SessionContext): Promise<string | null> {
