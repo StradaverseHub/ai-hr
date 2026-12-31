@@ -60,6 +60,9 @@ async function staff(count: number): Promise<string[]> {
     const people = await owner.db.insert(schema.person).values(part.map((i) => ({ tenantId: base.tenantId, fullName: `Fictional Person ${i}`, primaryEmail: `orp-cost-${i}@fixture.test` }))).returning({ id: schema.person.id });
     const jobs = await owner.db.insert(schema.employment).values(people.map((p, k) => ({ tenantId: base.tenantId, personId: p.id, companyId: base.companyId, employeeCode: `OC-${part[k]}`, hiredOn: '2024-01-01' }))).returning({ id: schema.employment.id });
     await owner.db.insert(schema.employeeStatutoryMy).values(people.map((p, k) => ({ tenantId: base.tenantId, personId: p.id, icNumber: `900101${String(100_000 + part[k])}` })));
+    // Payroll refuses anybody whose tax scheme HR has not confirmed.
+    await owner.db.insert(schema.employmentTaxSelectionMy).values(jobs.map((j) => ({ tenantId: base.tenantId, employmentId: j.id, companyId: base.companyId,
+      scheme: 'resident' as const, transitionState: 'resolved' as const, source: 'explicit' as const, provenance: { reason: 'fixture', declarationIds: [] }, updatedByUserId: base.adminUserId })));
     await owner.db.insert(schema.compensation).values(jobs.map((j, k) => ({ tenantId: base.tenantId, employmentId: j.id, basicSalary: String(3000 + part[k]), validFrom: '2024-01-01' })));
     await owner.db.insert(schema.employmentPayComponent).values(jobs.map((j) => ({ tenantId: base.tenantId, employmentId: j.id, componentId: travel, amount: '500', validFrom: '2024-01-01' })));
     await owner.db.insert(schema.payrollIndividualTxn).values(jobs.map((j) => ({ tenantId: base.tenantId, companyId: base.companyId, payPeriod: PERIOD, employmentId: j.id, kind: 'earning' as const, componentId: telephone, txnDate: `${PERIOD}-10`, amount: '100', intendedCycleId: cycle })));
