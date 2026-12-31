@@ -3,6 +3,7 @@ import { Card, PageHeader } from '@/components/ui';
 import { ROUTE_LABEL } from '@/packs/performance/onehr/gradeh-people-model';
 import { gradehFinalAction, gradehReopenAction, offlineResultAction, openGradehAction } from '../actions';
 import { FinalBand } from './final-band';
+import { GradehHods } from './hods';
 import { GradehLevels } from './levels';
 import { OfflineResult } from './offline-result';
 import { ReopenGradeh } from './reopen';
@@ -21,7 +22,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
       </div>
     );
   }
-  const { cycle, row, final: past } = await openGradehAction(employmentId);
+  const { cycle, row, final: past, hodOptions } = await openGradehAction(employmentId);
   // A closed year-end is read only: nothing to change or reopen.
   const reopen = past ? null : await gradehReopenAction(row.employmentId), final = past ? null : await gradehFinalAction(row.employmentId);
   const facts: [string, string | null][] = [
@@ -31,7 +32,7 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
     ['Department', row.department],
     ['Route', ROUTE_LABEL[row.route]],
     ['Appraiser', row.appraiser],
-    ['HOD', row.hod],
+    ['HOD', row.hod && row.hod2 && row.split ? `${row.hod} ${row.split}% · ${row.hod2} ${100 - row.split}%` : row.hod],
     ['Taking part', `On the ${cycle.name} Grade H list`],
     ...(past ? [['Final performance', past.perf], ['Final potential', past.pot]] as [string, string][] : []),
   ];
@@ -48,6 +49,9 @@ export default async function GradehPersonPage({ params }: { params: Promise<{ e
           ))}
         </dl>
       </Card>
+      {!past && hodOptions.length > 0 && (
+        <GradehHods key={`${row.hodId}|${row.hod2Id}|${row.split}`} cycleId={cycle.id} row={row} options={hodOptions} />
+      )}
       {!past && <GradehLevels employmentId={row.employmentId} />}
       <FinalBand employmentId={row.employmentId} form={final} />
       <ReopenGradeh employmentId={row.employmentId} form={reopen} />

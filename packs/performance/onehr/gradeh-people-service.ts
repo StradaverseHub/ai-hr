@@ -42,6 +42,11 @@ export async function yearEnd(tx: Tx) {
   return row ?? null;
 }
 
+/** The HODs as a row holds them. Someone set as their own HOD has none. */
+function hodsOf(nameOf: (id: string | null) => string | null, r: typeof T.$inferSelect, first: string | null) {
+  const hodId = first === r.employmentId ? null : first;
+  return { hod: nameOf(hodId), hodId, hod2: nameOf(r.hod2EmploymentId), hod2Id: r.hod2EmploymentId, split: r.hodSplit };
+}
 export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' | 'gradeh.download' = 'gradeh.read'): GradehRow | null {
   const p = a.link.person(r.employmentId);
   if (!p || a.adminRefusal(item, r.employmentId)) return null;
@@ -50,7 +55,7 @@ export function rowOf(a: Access, r: typeof T.$inferSelect, item: 'gradeh.read' |
     employmentId: p.employmentId, employeeNo: p.employeeNo, name: p.name, businessGroup: p.businessGroup, company: p.company,
     department: p.department, route: r.route,
     appraiser: nameOf(r.appraiserEmploymentId ?? a.link.managerOf(r.employmentId)?.employmentId ?? null),
-    hod: nameOf(r.hodEmploymentId ?? a.link.hodOf(r.employmentId)?.employmentId ?? null),
+    ...hodsOf(nameOf, r, r.hodEmploymentId ?? a.link.hodOf(r.employmentId)?.employmentId ?? null),
   };
 }
 
@@ -80,6 +85,14 @@ export const offlineIds = async (tx: Tx, cycleId: string): Promise<Set<string>> 
   new Set((await tx.select({ id: O.employmentId }).from(O).where(and(eq(O.cycleId, cycleId), eq(O.status, 'current')))).map((r) => r.id));
 
 /** Grade H people in the admin's scope who are not on the list yet: what the Add picker offers. */
+/** Who can be picked as a HOD: the people in the admin's own scope. The writer refuses anyone who can't take it. */
+async function hodOptionsTx(tx: Tx, a: Access) {
+  if (a.adminRefusal('gradeh.people')) return [];
+  return (await tx.select({ id: employment.id }).from(employment)).flatMap(({ id }) => {
+    const p = a.link.person(id);
+    return p && !a.adminRefusal('gradeh.people', id) ? [{ value: id, label: `${p.name} (${p.employeeNo})` }] : [];
+  }).sort((x, y) => x.label.localeCompare(y.label));
+}
 async function candidatesTx(tx: Tx, a: Access, cycleId: string) {
   if (a.admin('gradeh.people') === false) return [];
   const listed = new Set((await tx.select({ id: T.employmentId }).from(T).where(eq(T.cycleId, cycleId))).map((r) => r.id));
@@ -104,14 +117,15 @@ export async function gradehPeople(ctx: SessionContext, filter: GradehFilter = {
       const all = past.people.map((p) => p.row);
       return {
         ...may, canAdd: false, past: true, cycle: past.cycle, rows: filterRows(all, filter), total: all.length,
-        companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(), candidates: [],
+        companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(), candidates: [], hodOptions: [],
       };
     }
-    if (!cycle) return { ...may, past: false, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [] };
+    if (!cycle) return { ...may, past: false, cycle: null, rows: [] as GradehRow[], total: 0, companies: [] as string[], candidates: [], hodOptions: [] as { value: string; label: string }[] };
     const all = await rowsTx(tx, a, cycle.cycleId);
     return {
       ...may, past: false, cycle: { id: cycle.cycleId, name: cycle.name }, rows: filterRows(all, filter), total: all.length,
       companies: [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
+      hodOptions: await hodOptionsTx(tx, a),
       candidates: await candidatesTx(tx, a, cycle.cycleId),
     };
   });
@@ -126,12 +140,15 @@ export async function gradehPerson(ctx: SessionContext, employmentId: string) {
     if (!cycle) {
       const past = await pastTx(tx, a), one = past?.people.find((p) => p.row.employmentId === employmentId);
       if (!past || !one) throw new Error(PERSON_NOT_FOUND);
-      return { cycle: past.cycle, row: one.row, final: one.final };
+      return { cycle: past.cycle, row: one.row, final: one.final, hodOptions: [] as { value: string; label: string }[] };
     }
     const [stored] = await tx.select().from(T).where(and(eq(T.cycleId, cycle.cycleId), eq(T.employmentId, employmentId)));
     const row = stored ? rowOf(a, stored) : null;
     if (!row) throw new Error(PERSON_NOT_FOUND);
-    return { cycle: { id: cycle.cycleId, name: cycle.name }, row, final: null };
+    return {
+      cycle: { id: cycle.cycleId, name: cycle.name }, row, final: null,
+      hodOptions: a.adminRefusal('gradeh.people', employmentId) ? [] : await hodOptionsTx(tx, a),
+    };
   });
 }
 

@@ -61749,6 +61749,29 @@
       }
     }
   },
+  "gradehHods": {
+    "title": "Grade H HODs",
+    "hod": "HOD",
+    "second": "Second HOD",
+    "split": "Split (first HOD : second)",
+    "keepSecond": "Keep as it is",
+    "pick": "Choose a person",
+    "search": "Search name or Employee ID",
+    "none": "Nobody found",
+    "clear": "Take the second HOD away",
+    "clearAll": "Take every second HOD away",
+    "save": "Set HODs",
+    "bulk": "Set HOD for {count}",
+    "confirmTitle": "Set Grade H HODs?",
+    "confirmOne": "Make {first} the Grade H HOD of {who}.",
+    "confirmTwo": "Make {first} and {second} the Grade H HODs of {who}, {split} : {rest}.",
+    "confirmKeep": "Keep {first} as the Grade H HOD of {who} and apply the other changes.",
+    "confirmClear": "{who} will have no second Grade H HOD.",
+    "confirmMany": "{count} people ({names})",
+    "more": "and {count} more",
+    "tick": "Tick {name}",
+    "tickAll": "Tick everyone shown"
+  },
   "gradehResults": {
     "title": "Grade H results",
     "intro": "{cycle}{past, select, yes { · read only} other {}}",

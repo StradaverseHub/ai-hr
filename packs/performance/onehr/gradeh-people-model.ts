@@ -64,6 +64,11 @@ export interface GradehRow {
   route: GradehRoute;
   appraiser: string | null;
   hod: string | null;
+  hodId: string | null;
+  hod2Id: string | null;
+  hod2: string | null;
+  /** The first HOD's share, when there are two. */
+  split: number | null;
 }
 export const SEARCH_FIELDS = { name: 'Name', employeeNo: 'Employee ID', company: 'Company', department: 'Department', appraiser: 'Appraiser', hod: 'HOD' } as const;
 export type SearchField = keyof typeof SEARCH_FIELDS;

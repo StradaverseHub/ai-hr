@@ -12,6 +12,7 @@ import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/perfo
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
 import { changeGradehFinal, gradehFinalForm, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
 import { changeOfflineResult, offlineResultForm, offlineResults } from '@/packs/performance/onehr/offline-result-service';
+import { setGradehHods, setGradehHodsBulk } from '@/packs/performance/onehr/gradeh-hods-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
 const searchIn = ['all', ...Object.keys(SEARCH_FIELDS)] as [SearchField | 'all', ...(SearchField | 'all')[]];
@@ -145,5 +146,41 @@ export async function gradehReleaseAction(_before: GradehActionState, form: Form
     return { message: done.message };
   } catch (error) {
     return { error: publicErrorMessage(error) };
+  }
+}
+
+export type HodsState = { error?: string; message?: string };
+
+const picks = (form: FormData) => ({
+  cycleId: String(form.get('cycleId') ?? ''),
+  hodId: String(form.get('hodId') ?? '') || null,
+  hod2Id: String(form.get('hod2Id') ?? '') || null,
+  split: String(form.get('split') ?? '') ? Number(form.get('split')) : null,
+  clearSecond: form.get('clearSecond') === '1',
+});
+const read = (form: FormData, name: string): unknown => JSON.parse(String(form.get(name) ?? 'null'));
+const refusal = (error: unknown): HodsState =>
+  ({ error: error instanceof z.ZodError ? error.issues[0]?.message : publicErrorMessage(error) });
+
+export async function setHodsAction(_before: HodsState, form: FormData): Promise<HodsState> {
+  const s = await requireOnehrAdminAccess();
+  try {
+    const done = await setGradehHods(s, { ...picks(form), employmentId: String(form.get('employmentId') ?? ''), seen: read(form, 'seen') as never });
+    revalidatePath('/performance/gradeh', 'layout');
+    return done;
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+export async function setHodsBulkAction(_before: HodsState, form: FormData): Promise<HodsState> {
+  const s = await requireOnehrAdminAccess();
+  try {
+    const p = picks(form);
+    const done = await setGradehHodsBulk(s, { ...p, hodId: p.hodId ?? '', people: read(form, 'people') as never });
+    revalidatePath('/performance/gradeh', 'layout');
+    return done;
+  } catch (error) {
+    return refusal(error);
   }
 }

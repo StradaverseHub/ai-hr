@@ -61749,6 +61749,29 @@
       }
     }
   },
+  "gradehHods": {
+    "title": "HOD Gred H",
+    "hod": "HOD",
+    "second": "HOD kedua",
+    "split": "Pembahagian (HOD pertama : kedua)",
+    "keepSecond": "Kekalkan",
+    "pick": "Pilih seorang",
+    "search": "Cari nama atau ID Pekerja",
+    "none": "Tiada sesiapa ditemui",
+    "clear": "Keluarkan HOD kedua",
+    "clearAll": "Keluarkan semua HOD kedua",
+    "save": "Tetapkan HOD",
+    "bulk": "Tetapkan HOD untuk {count}",
+    "confirmTitle": "Tetapkan HOD Gred H?",
+    "confirmOne": "Jadikan {first} HOD Gred H bagi {who}.",
+    "confirmTwo": "Jadikan {first} dan {second} HOD Gred H bagi {who}, {split} : {rest}.",
+    "confirmKeep": "Kekalkan {first} sebagai HOD Gred H bagi {who} dan gunakan perubahan lain.",
+    "confirmClear": "{who} tidak akan mempunyai HOD Gred H kedua.",
+    "confirmMany": "{count} orang ({names})",
+    "more": "dan {count} lagi",
+    "tick": "Tandakan {name}",
+    "tickAll": "Tandakan semua yang dipaparkan"
+  },
   "gradehResults": {
     "title": "Grade H results",
     "intro": "{cycle}{past, select, yes { · read only} other {}}",

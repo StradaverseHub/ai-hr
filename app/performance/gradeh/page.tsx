@@ -5,9 +5,9 @@ import { Card, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCl
 import { ROUTE_LABEL, SEARCH_FIELDS } from '@/packs/performance/onehr/gradeh-people-model';
 import { listGradehAction, offlineResultsAction } from './actions';
 import { AddGradehPerson } from './add-person';
+import { GradehPeopleTable } from './people-table';
 
 type Query = { q?: string; in?: string; route?: string; company?: string };
-const COLUMNS = ['Employee ID', 'Name', 'Company', 'Department', 'Route', 'Appraiser', 'HOD'];
 
 /** Grade H people: the list with Search in and filters, and "Add a person". With no year-end running, the last released people, read only. */
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -52,27 +52,8 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
             <p className="text-muted-foreground">{v.rows.length} of {v.total}</p>
             <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
           </div>
-          <div className={tableWrapCls}>
-            <table className="w-full text-sm">
-              <thead className={theadCls}>
-                <tr>{COLUMNS.map((c) => <th key={c} className={thCls}>{c}</th>)}</tr>
-              </thead>
-              <tbody className={tbodyCls}>
-                {v.rows.map((r) => (
-                  <tr key={r.employmentId}>
-                    <td className="px-3 py-2">{r.employeeNo}</td>
-                    <td className="px-3 py-2"><Link href={`/performance/gradeh/${r.employmentId}`} className="text-primary">{r.name}</Link></td>
-                    <td className="px-3 py-2">{r.company}</td>
-                    <td className="px-3 py-2">{r.department}</td>
-                    <td className="px-3 py-2">{ROUTE_LABEL[r.route]}</td>
-                    <td className="px-3 py-2">{r.appraiser}</td>
-                    <td className="px-3 py-2">{r.hod}</td>
-                  </tr>
-                ))}
-                {!v.rows.length && <tr><td colSpan={COLUMNS.length} className="px-3 py-4 text-muted-foreground">Nobody to show.</td></tr>}
-              </tbody>
-            </table>
-          </div>
+          <GradehPeopleTable key={`${q.in}|${q.q}|${q.route}|${q.company}`} cycleId={v.cycle.id} rows={v.rows}
+            options={v.hodOptions} canSet={!v.past && v.canAdd} />
         </Card>
       )}
       {v.cycle && !v.past && v.canDownload && (
