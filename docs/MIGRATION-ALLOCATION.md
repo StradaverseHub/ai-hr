@@ -9523,3 +9523,30 @@ Admin roles, user roles, leader switches, leavers, imports, profile changes, pan
 | `17750_onehr_profile_catch_up` | `21150` | `1795495017750` | `d647282dbda4e1d680b19a59690832a8c6e56dddafc9d771a7b7fa7bcbb9be52` |
 | `17800_onehr_panel_rules` | `21200` | `1795495017800` | `10cce4e0a48e43561c409d892a3e9c9afe953199f694b0b751564a155fd8f9eb` |
 | `17900_onehr_chair_calc` | `21300` | `1795495017900` | `4605c16aa2c06c902aa5c5a6fd0bbeb9e9621b85106295d7cf9594cbac6e346c` |
+
+# Performance: calibration groups and admin notices, 31 December 2026
+
+Calibration groups and joined units, leaver seats, held lines, development plan mail, admin notices and scope.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17901_onehr_calibration_group_rules` | `21301` | `1795495017901` | `49c3d329d0d7a58012f542b66350c697313ba2659d24dd93cfad4e265426a73c` |
+| `17902_onehr_calibration_unit_join` | `21302` | `1795495017902` | `2cc43ba287fa83593d014489602b2cf70c157abb7aedc6da990fb6dac174432d` |
+| `17903_onehr_joined_unit_readers` | `21303` | `1795495017903` | `db9fcf41c7d8e4eeb92b8aee63419d08d127ac584b06709009a933c23d283ceb` |
+| `17904_onehr_bu_groups` | `21304` | `1795495017904` | `aace278fb92c579327c8b33e009b17471dc7a81f248011af3acb38dc6369fb42` |
+| `17905_onehr_joined_status_card` | `21305` | `1795495017905` | `cc0297a1d9433d23259e34da1ff8d6ded65a2a0ce446c9b5042503db8fb2ef4d` |
+| `17906_onehr_bu_group_rules` | `21306` | `1795495017906` | `ae951cb3e9de56c7dfb78688bd626abdd1457bb2dc71d4468c1247177517c6c7` |
+| `18150_onehr_leaver_seats` | `21550` | `1795495018150` | `4b215a4f8a7970bf122b230e1bd742cd089e0d1b03fcf96ea0c094aaeb086439` |
+| `18151_onehr_ye_confirmed` | `21551` | `1795495018151` | `301a2bd23aa0ddf29f50bc56e1dee29be72afba8d7c93f1e341a59373121ae21` |
+| `18152_onehr_held_line` | `21552` | `1795495018152` | `952adaee204552b556ee785b41dca06126e9cd2893087cea6f84d6cba0787a08` |
+| `18500_onehr_record_made` | `21900` | `1795495018500` | `cf040e8d591ead1f97025e2beb8901a0e1718de08195cbd7f18d43169fc23e7f` |
+| `18501_onehr_blank_panel_places` | `21901` | `1795495018501` | `ea2a2d9fe1fc70bb88f8e6abf8b0ba557da9365963ab5c3a81fc337fc03615c0` |
+| `18600_onehr_idp27_mail` | `22000` | `1795495018600` | `d806232e62a8b5d4baf5933a6c7599f7f3b5a97a991d21ee7e9bc56831858598` |
+| `18601_onehr_idp27_module_rule` | `22001` | `1795495018601` | `183aea591d69d38fe2aa3cba0451cdcff366c529856ff299dc455b371146e9c3` |
+| `18602_onehr_idp27_checkin_card` | `22002` | `1795495018602` | `a80afc6350dec54957e3eddb8dfed0ef2e8eaa549506f0202c3e4ab41c6f2643` |
+| `18603_onehr_idp27_active_cycle` | `22003` | `1795495018603` | `7b47746bf78a317bc20f83683a74eb0cc0433d49b4fa89e1fa72fbd74b9f8288` |
+| `18604_onehr_admin_notify` | `22004` | `1795495018604` | `c71c98eba9913598a98f7d6da5a3f7ee7c37467ba4ef9ec1e195a142921c4f6c` |
+| `18605_onehr_admin_joiners` | `22005` | `1795495018605` | `7acc89ddc4e0ff2d1706326cf0f42194b77b3fc150251c89dd6f840776d83822` |
+| `18900_onehr_admin_scope` | `22300` | `1795495018900` | `fc68456858213d5a85740683e0b2c5a6bc3630208457aaedcef62913db158656` |
+| `19000_onehr_join_12_functions` | `22400` | `1795495019000` | `fefa785c1c6bfb236e2f7758e91a0e2ec785bffb1aed40edd5f5742e2cbd384b` |
+| `19001_onehr_group_admin_finish` | `22401` | `1795495019001` | `74bf1e9b246d8fbf456079fa6b5302a6ddd876db8885fe0c5c06861fbcb0da71` |
