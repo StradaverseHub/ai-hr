@@ -248,3 +248,14 @@ administrator of every company; others see that it was made, without its counts.
 
 **Unchanged on purpose.** For a leave type without an earning method the year-open still writes its mark of 0 days, on which carry-forward
 and expiry depend, and still applies the type's carry-forward limit (bc36c768). Such an employee reads as Needs Review and gets no days.
+
+### The History Log is a page of its own (31 December 2026, board fed8129b revision 2)
+
+The list of past runs stood below the steps of Generate Entitlement as Recent Generation Records. It is now the History Log,
+`/admin/leave-config/generate/history`, behind a button at the top right of the screen. The rows, the filters, View Results, Download Log
+and who may read them are unchanged. Generate Entitlement reads only the run that has just ended.
+
+- An old address still works. One that names a page of the list, a filter, or a run opened from it leads to the History Log with the same
+  query. A run opened beside `job` is the one just made, and its results open over the steps.
+- View Results is one component on both pages (`components/leave/generate-run-panel.tsx`). The address decides whether it is open, and the
+  history entry remembers that it was made here, so closing is one step back.

@@ -1,5 +1,5 @@
 /**
- * Board fed8129b: WHAT A RUN CAME TO, on the screen: the card after a run, its line in Recent Generation Records, and View Results.
+ * Board fed8129b: WHAT A RUN CAME TO, on the screen: the card after a run, its line in the History Log, and View Results.
  * The three show the record's own counts, so they cannot differ. View Results reads the employees a page at a time, narrowed and
  * searched by the server. What the server answers is test/fed8129b-generation-db.test.ts; the look is
  * test/fed8129b-generate-people.browser.test.tsx. Fictional data only.
@@ -22,6 +22,7 @@ vi.mock('next/navigation', async () => {
 import messages from '../messages/en.json';
 import { GenerateRecords } from '../components/leave/generate-records';
 import { GenerateRunCard } from '../components/leave/generate-run-card';
+import { GenerateRunPanel } from '../components/leave/generate-run-panel';
 import type { GenerationPersonRow } from '../lib/leave-generation-people';
 import { GENERATION_RUN_PARAM } from '../lib/leave-generation-results';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
@@ -61,9 +62,9 @@ function mount(shown: LeaveGenerationRunRecord = run, results = generationResult
   const user = userEvent.setup();
   render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
+      {/* fed8129b revision 2 — UPDATED ON PURPOSE: the card and the panel are Generate Entitlement's; the list is the History Log's. */}
       <GenerateRunCard run={shown} />
-      <GenerateRecords rows={[shown, old]} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null}
-        {...noReads} readRun={async () => ({ ok: true, value: results })} readPeople={readPeople} />
+      <GenerateRunPanel rows={[shown]} {...noReads} readRun={async () => ({ ok: true, value: results })} readPeople={readPeople} />
     </NextIntlClientProvider>,
   );
   return user;
@@ -104,9 +105,13 @@ describe('the card after a run', () => {
   });
 });
 
-describe('Recent Generation Records', () => {
+describe('the History Log', () => {
   it('shows the same five counts, and says "Not recorded" for a run made before they were kept', () => {
-    mount();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">
+        <GenerateRecords rows={[run, old]} size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null} {...noReads} />
+      </NextIntlClientProvider>,
+    );
     expect(cells(RUN).slice(3, 9)).toEqual([G.records.everyone, '640', '42', '571', '19', '8']);
     expect(cells(OLD).slice(3, 7)).toEqual([L.adjustmentsByCriteria, '598', '571', G.records.notRecorded]);
     expect(document.querySelectorAll('thead th')).toHaveLength(15);

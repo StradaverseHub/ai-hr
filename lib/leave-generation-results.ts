@@ -147,10 +147,11 @@ export function notIncludedReason(
   return 'not_reached';
 }
 
-/** The address of the screen, and the query parameters of its Recent Generation Records (ae9af453): the run whose results are
- *  open, the page of records, and what the records are narrowed to (a90db304). The page's own names, so they never mix with `job`
- *  and `error`. */
+/** The address of the screen, the address of its History Log (fed8129b revision 2), and the query parameters of that list
+ *  (ae9af453): the run whose results are open, the page of records, and what the records are narrowed to (a90db304). The list was
+ *  part of the screen before, so the names never mix with `job` and `error`. */
 export const GENERATE_HREF = '/admin/leave-config/generate';
+export const GENERATION_RUNS_HREF = `${GENERATE_HREF}/history`;
 export const GENERATION_RUN_PARAM = 'results';
 export const GENERATION_RUNS_PARAMS = {
   page: 'runsPage', after: 'runsAfter', before: 'runsBefore', executionType: 'runsExecution', status: 'runsStatus', leaveType: 'runsLeaveType',
@@ -177,7 +178,15 @@ export function generationRunsHref(to: GenerationRunsNarrowing, cursor: Record<s
   put(GENERATION_RUNS_PARAMS.leaveType, to.leaveTypeId);
   for (const [key, value] of Object.entries(cursor)) put(key, value);
   const text = query.toString();
-  return text ? `${GENERATE_HREF}?${text}` : GENERATE_HREF;
+  return text ? `${GENERATION_RUNS_HREF}?${text}` : GENERATION_RUNS_HREF;
+}
+/** fed8129b — where an address of the screen that means its list belongs since the list has a page of its own, or null for one that
+ *  means the screen: a page of the list, a filter of it, or a run opened from it. The run beside `job` is the one just made, whose
+ *  results open over the steps. */
+export function generationRunsMovedTo(one: (key: string) => string | undefined): string | null {
+  const names = [...Object.values(GENERATION_RUNS_PARAMS), GENERATION_RUN_PARAM].filter((name) => one(name));
+  if (names.length === 0 || (names.length === 1 && names[0] === GENERATION_RUN_PARAM && one('job'))) return null;
+  return `${GENERATION_RUNS_HREF}?${new URLSearchParams(names.map((name) => [name, one(name)!]))}`;
 }
 
 /** 790f6fbc — one leave type's row of the table at the top of an employee's details. */

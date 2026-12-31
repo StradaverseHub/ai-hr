@@ -1323,7 +1323,7 @@ export async function listLeaveGenerationRuns(
 }
 
 /**
- * ae9af453 — one past run, as Recent Generation Records and View Results show it: the figures stored when it was made, never
+ * ae9af453 — one past run, as the History Log and View Results show it: the figures stored when it was made, never
  * counted again. a90db304: a manual run and an automatic one alike.
  *
  * THE FOUR COUNTS OF EMPLOYEES. Processed is always Successful plus Not Granted plus Failed. They are null, and the screen
@@ -1380,7 +1380,7 @@ export type LeaveGenerationRunsPage = KeysetRead & {
   leaveType: { id: string; name: string } | null;
 };
 
-/** Runs on one page of Recent Generation Records. */
+/** Runs on one page of the History Log. */
 export const GENERATION_RUNS_PAGE = 10;
 
 /** The records and View Results, for an HR administrator only; row security keeps them to the tenant, and the employees named to

@@ -1,6 +1,7 @@
 /**
  * ADR 0181 read budgets for boards ae9af453 and fed8129b (docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3), Generate Entitlement:
- *  - the page (app/admin/leave-config/generate/page.tsx): the four steps' choices and ten past runs, and no employee;
+ *  - the page (app/admin/leave-config/generate/page.tsx): the four steps' choices, the run that has just ended, and no employee;
+ *  - its History Log (app/admin/leave-config/generate/history/page.tsx, fed8129b revision 2): ten past runs, and nothing else;
  *  - View Results of a past run (app/admin/leave/generate/actions.ts#readGenerationRunAction), the employees it added leave for
  *    (#readGenerationRunAddedAction) and the runs of a page asked for again while one is running (#readGenerationRunsAction);
  *  - fed8129b: everybody of a past run, twenty-five at a time (#readGenerationRunEmployeesAction), and another page of the check in
@@ -47,6 +48,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getBrowserCommandSession: async () => state.session,
 }));
 
+import LeaveGenerationHistoryPage from '../app/admin/leave-config/generate/history/page';
 import LeaveConfigGeneratePage from '../app/admin/leave-config/generate/page';
 import {
   previewLeaveGenerationAction, previewLeaveGenerationPageAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunEmployeesAction, readGenerationRunsAction,
@@ -54,6 +56,7 @@ import {
 import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
 import { GenerateRunCard } from '../components/leave/generate-run-card';
+import { GenerateRunPanel } from '../components/leave/generate-run-panel';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createLeaveGenerationJob } from '../core/leave-cohort-job';
@@ -63,10 +66,12 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitl
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
-type Key = 'page' | 'results' | 'added' | 'again' | 'people' | 'check';
+type Key = 'page' | 'history' | 'results' | 'added' | 'again' | 'people' | 'check';
 /** The largest (transactions, statements) allowed over every persona below. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  page: { transactions: 11, statements: 23 },
+  // fed8129b revision 2: 23 statements while the ten past runs were on it.
+  page: { transactions: 11, statements: 22 },
+  history: { transactions: 1, statements: 3 },
   results: { transactions: 1, statements: 3 },
   added: { transactions: 1, statements: 3 },
   again: { transactions: 1, statements: 2 },
@@ -164,10 +169,10 @@ async function observe<T>(key: string, label: string, persona: Persona, work: ()
   state.session = { ...fixture.personas[persona] } satisfies SessionContext;
   const observed = await observeStatements(work);
   const statements = observed.statements.filter((s) => !driverSetUp(s.sql)).length;
-  const size = key === 'page' ? {} : sizeOf(observed.result);
+  const size = key === 'page' || key === 'history' ? {} : sizeOf(observed.result);
   console.log('AE9AF453_BUDGET ' + JSON.stringify({ key, label, persona, transactions: observed.transactions, statements, ms: Math.round(observed.ms), ...size }));
   expect(observed.transactions, `${key} ${label} ${persona} transactions`).toBeGreaterThan(0);
-  return { value: observed.result, statements, transactions: observed.transactions };
+  return { value: observed.result, statements, transactions: observed.transactions, texts: observed.statements.map((s) => s.sql) };
 }
 async function measure<T>(key: Key, label: string, persona: Persona, work: () => Promise<T>) {
   const seen = await observe(key, label, persona, work);
@@ -191,12 +196,29 @@ function propsOf<C extends (props: never) => unknown>(node: ReactNode, part: C):
 }
 
 describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} employments, ${OTHERS + 4} runs)`, () => {
-  it('the page costs the same for one company and for 71, on its first page of records and on a later one', async () => {
+  it('the page costs the same for one company and for 71, and reads no past run and no employee', async () => {
+    const costs: number[] = [];
+    for (const persona of PERSONAS) {
+      const opened = await measure('page', 'open', persona, () => LeaveConfigGeneratePage({ searchParams: Promise.resolve({}) }));
+      // The choices, and nobody's name: employees are searched for when HR picks them.
+      const form = propsOf(opened.value, GenerateForm)!;
+      expect(form.leaveTypes).toHaveLength(3);
+      expect(JSON.stringify([form.leaveTypes, form.criteriaSections])).not.toContain('Fictional Person');
+      expect(propsOf(opened.value, GenerateRecords)).toBeNull();
+      expect(propsOf(opened.value, GenerateRunPanel)?.rows).toEqual([]);
+      expect(opened.texts.length, 'non-vacuous').toBeGreaterThan(5);
+      expect(opened.texts.filter((text) => text.includes('leave_generation_run')), 'fed8129b revision 2: the past runs are on a page of their own').toEqual([]);
+      costs.push(opened.statements);
+    }
+    expect(new Set(costs).size, `one cost: ${costs.join(', ')}`).toBe(1);
+  }, 600_000);
+
+  it('the History Log costs the same for one company and for 71, on its first page, on a later one and narrowed', async () => {
     const costs: number[] = [];
     const typesOf = new Map([...(await owner.db.execute<{ id: string; n: number }>(sql`select id, coalesce(jsonb_array_length(leave_type_ids), 0) as n from leave_generation_run`))].map((r) => [r.id, r.n]));
     for (const persona of PERSONAS) {
-      const open = (params: Record<string, string>) => () => LeaveConfigGeneratePage({ searchParams: Promise.resolve(params) });
-      const first = await measure('page', 'open', persona, open({}));
+      const open = (params: Record<string, string>) => () => LeaveGenerationHistoryPage({ searchParams: Promise.resolve(params) });
+      const first = await measure('history', 'open', persona, open({}));
       const records = propsOf(first.value, GenerateRecords)!;
       expect(records.rows).toHaveLength(10);
       expect(records.rows[0]).toMatchObject({ id: everybodyRun, leaveTypes: null });
@@ -206,17 +228,13 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
       expect(records.rows.every((r) => r.people === null)).toBe(true);
       expect(records.rows.slice(1).every((r) => r.runBy?.startsWith('Fictional ')), 'each names who ran it').toBe(true);
       expect(records.total).toEqual({ count: 1000, capped: true });
-      // The choices, and nobody's name: employees are searched for when HR picks them.
-      const form = propsOf(first.value, GenerateForm)!;
-      expect(form.leaveTypes).toHaveLength(3);
-      expect(JSON.stringify([form.leaveTypes, form.criteriaSections])).not.toContain('Fictional Person');
-      const later = await measure('page', 'a later page of records', persona, open({ runsPage: '1', runsAfter: records.rows.at(-1)!.id }));
+      const later = await measure('history', 'a later page of records', persona, open({ runsPage: '1', runsAfter: records.rows.at(-1)!.id }));
       const next = propsOf(later.value, GenerateRecords)!;
       expect(next.rows).toHaveLength(10);
       expect(next.from).toBe(11);
       expect(next.rows.map((r) => r.id).filter((id) => records.rows.some((r) => r.id === id))).toEqual([]);
       // a90db304: narrowed by a leave type, to how a run ended and to how it was started.
-      const narrowed = await measure('page', 'narrowed records', persona, open({ runsLeaveType: b.annualLeaveTypeId, runsStatus: 'completed', runsExecution: 'manual' }));
+      const narrowed = await measure('history', 'narrowed records', persona, open({ runsLeaveType: b.annualLeaveTypeId, runsStatus: 'completed', runsExecution: 'manual' }));
       const only = propsOf(narrowed.value, GenerateRecords)!;
       expect(only.leaveType).toBe('Annual Leave');
       // Of every leave type, or of the three with this one among them.
@@ -353,7 +371,7 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
     expect(few.value.picked?.names).toHaveLength(3);
   }, 900_000);
 
-  it('fed8129b · the page right after a run costs no more than without one: what it came to is in the records it reads', async () => {
+  it('fed8129b · the page right after a run reads that one run, for its card and its results', async () => {
     for (const persona of PERSONAS) {
       const ctx = fixture.personas[persona];
       const job = await createLeaveGenerationJob(ctx, { year: YEAR, targetMode: 'criteria', leaveTypeIds: [], criteria: {}, employmentIds: [] });
@@ -364,6 +382,11 @@ describe(`Generate Entitlement at group scale (71 companies, ${EMPLOYMENTS} empl
       }).returning({ id: schema.leaveGenerationRun.id });
       const { value } = await measure('page', 'after a run', persona, () => LeaveConfigGeneratePage({ searchParams: Promise.resolve({ job: run.id }) }));
       expect(propsOf(value, GenerateRunCard)?.run).toMatchObject({ id: run.id, people: { total: 8, ready: 2, granted: 4, notEligible: 1, needsReview: 1 } });
+      expect(propsOf(value, GenerateRunPanel)?.rows.map((r) => r.id)).toEqual([run.id]);
+      // An address from when the list was on this page leads to it, before anything of the page is read.
+      const moved = await observeStatements(() => LeaveConfigGeneratePage({ searchParams: Promise.resolve({ results: run.id, runsPage: '1', runsAfter: everybodyRun }) }).catch((e: Error) => e.message));
+      expect(moved.result).toBe(`NEXT_REDIRECT /admin/leave-config/generate/history?runsPage=1&runsAfter=${everybodyRun}&results=${run.id}`);
+      expect(moved.statements).toEqual([]);
     }
   }, 600_000);
 });

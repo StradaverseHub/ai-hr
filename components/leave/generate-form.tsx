@@ -114,8 +114,8 @@ export function GenerateForm({
   const tSteps = useTranslations('components.stepProgress');
   const format = useFormatter();
   const statusWord = useStatusWords(false);
-  // A server action gets a new identity each time the page is drawn again, which turning a page of Recent Generation Records
-  // does. The first one is kept, so that never asks for another rehearsal or empties the employee list.
+  // A server action gets a new identity each time the page is drawn again, which the end of a run does. The first one is kept, so
+  // that never asks for another rehearsal or empties the employee list.
   const [ask] = useState(() => ({ preview: previewAction, page: previewPageAction, search: searchEmployees, pasted: readPasted }));
 
   // ── What HR entered ─────────────────────────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 'use client';
 
-/** A generation run in words (board a90db304), the same in Recent Generation Records, in View Results and on the leave type. */
+/** A generation run in words (board a90db304), the same in the History Log, in View Results and on the leave type. */
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui';
 import { formatDmyTime } from '@/lib/date-display';

@@ -190,7 +190,7 @@ The four statuses:
 
 You can press Generate Entitlement when at least one employee is Ready to Generate or Already Granted. If everyone already has the leave, the run adds nothing, is kept in the records, and is not an error. Only one run can go at a time. If one is going with other choices, a message says that yours did not start: wait until it ends, then press the button again.
 
-Recent Generation Records, below the steps, keeps every run, the ones you start and the ones the [automatic scheduler](/admin/leave-config/types) makes, in one list. Filter it by Execution Type or Status. Each run shows who ran it, its leave year, month and leave types, its employee group, how many employees were selected, got new entitlement, already had it, were not eligible or need a review, and how it ended. A run made before these counts were kept says "Not recorded for earlier runs". The other counts are:
+[History Log](/admin/leave-config/generate/history), the button at the top right of Generate Entitlement, opens a page that keeps every run, the ones you start and the ones the [automatic scheduler](/admin/leave-config/types) makes, in one list. Filter it by Execution Type or Status. A run you have just started shows its progress, and then its result, on Generate Entitlement too. Each run shows who ran it, its leave year, month and leave types, its employee group, how many employees were selected, got new entitlement, already had it, were not eligible or need a review, and how it ended. A run made before these counts were kept says "Not recorded for earlier runs". The other counts are:
 
 - **Successful.** The employee has the leave: added by this run, or already there.
 - **Not granted.** Nothing is due to the employee, for example because no entitlement table covers them. This is not a failure.
@@ -215,7 +215,7 @@ The scheduler uses the same calculation as Generate Entitlement: the earning met
 
 **Before you save the section for the first time,** nothing changes: a leave type whose section was never saved keeps the monthly run it has today, where that run is in use. Once you save the section, the monthly run leaves this leave type alone. Disabled then means that nothing is added by itself; use Generate Entitlement when leave is due.
 
-Under Status you see the last execution with its result, and the next one. "The scheduler is not running. Contact support." means that no automatic run will start until that is put right; your settings are kept. View Execution Records opens the runs of this leave type in Recent Generation Records.
+Under Status you see the last execution with its result, and the next one. "The scheduler is not running. Contact support." means that no automatic run will start until that is put right; your settings are kept. View Execution Records opens the automatic runs of this leave type in the History Log.
 
 The section is not shown for Event / Lifetime Quota, for No Balance and for leave that follows Replacement Credit, because there is no yearly leave to add. If you change a leave type to one of these, or make it inactive, its scheduler is turned off and the section says when and why. It stays off until you turn it on again.
 

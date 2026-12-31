@@ -226,7 +226,7 @@ describe('§4 a schedule that is on', () => {
     expect(screen.getByTestId('automatic-scheduler-state')).toHaveTextContent('Enabled');
     expect(screen.queryByTestId('automatic-scheduler-first-run')).toBeNull();
     const link = within(screen.getByTestId('automatic-scheduler-status')).getByRole('link', { name: 'View Execution Records' });
-    expect(link).toHaveAttribute('href', `/admin/leave-config/generate?runsExecution=scheduler&runsLeaveType=${SCHEDULED_TYPE}`);
+    expect(link).toHaveAttribute('href', `/admin/leave-config/generate/history?runsExecution=scheduler&runsLeaveType=${SCHEDULED_TYPE}`);
   });
 
   it('not run yet, and nobody has heard from the scheduler: it says so instead of promising an hour', () => {

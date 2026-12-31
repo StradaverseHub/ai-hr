@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseAdmissionError } from '../db/admission';
 import { LeaveGenerationAccessLost, LeaveGenerationKeptChanging, generationFailureReasonOf, generationRunReference, logGenerationFailure } from '../core/leave-generation-failure';
-import { generationRunsHref, readGenerationRunsNarrowing } from '../lib/leave-generation-results';
+import { generationRunsHref, generationRunsMovedTo, readGenerationRunsNarrowing } from '../lib/leave-generation-results';
 import {
   GENERATION_FAILURE_REASONS, GENERATION_NOT_GRANTED_REASONS, GENERATION_RUN_STATUSES, countGenerationPairs, employeesProcessed, generationFailureReason,
   generationRunStatus, readGenerationTotals, type GenerationPairResult,
@@ -101,9 +101,26 @@ describe('the address of the records', () => {
   it('keeps what the records are narrowed to, and leaves out what it cannot mean', () => {
     const narrowed = { executionType: 'scheduler', status: 'partial', leaveTypeId: '7f4a1c2e-0000-4000-8000-000000000001' } as const;
     const href = generationRunsHref(narrowed, { runsPage: 2 });
-    expect(href).toBe('/admin/leave-config/generate?runsExecution=scheduler&runsStatus=partial&runsLeaveType=7f4a1c2e-0000-4000-8000-000000000001&runsPage=2');
+    expect(href).toBe('/admin/leave-config/generate/history?runsExecution=scheduler&runsStatus=partial&runsLeaveType=7f4a1c2e-0000-4000-8000-000000000001&runsPage=2');
     expect(read(href.split('?')[1])).toEqual(narrowed);
-    expect(generationRunsHref({})).toBe('/admin/leave-config/generate');
+    expect(generationRunsHref({})).toBe('/admin/leave-config/generate/history');
     expect(read("runsExecution=robot&runsStatus=done&runsLeaveType=1' or 1=1")).toEqual({});
   });
+
+  // fed8129b revision 2 — the list left Generate Entitlement for a page of its own.
+  it.each([
+    ['a page of the list', 'runsPage=1&runsAfter=x', 'runsPage=1&runsAfter=x'],
+    ['the page before one', 'runsBefore=y', 'runsBefore=y'],
+    ['a filter, with the run it opens', 'results=r-1&runsExecution=scheduler&runsStatus=failed&runsLeaveType=t-1', 'runsExecution=scheduler&runsStatus=failed&runsLeaveType=t-1&results=r-1'],
+    ['one run', 'results=r-1', 'results=r-1'],
+    ['a page of the list with a run just made in the address', 'job=r-2&runsPage=1&runsAfter=x', 'runsPage=1&runsAfter=x'],
+  ])('an old address of the screen leads to the list: %s', (_what, query, kept) => {
+    const params = new URLSearchParams(query);
+    expect(generationRunsMovedTo((key) => params.get(key) ?? undefined)).toBe(`/admin/leave-config/generate/history?${kept}`);
+  });
+  it.each([['the screen itself', ''], ['a run just made', 'job=r-1'], ['its results over the steps', 'job=r-1&results=r-1'], ['a refusal', 'error=busy'], ['an empty value', 'results=&runsPage=']])(
+    'and an address that means the screen stays: %s', (_what, query) => {
+      const params = new URLSearchParams(query);
+      expect(generationRunsMovedTo((key) => params.get(key) ?? undefined)).toBeNull();
+    });
 });

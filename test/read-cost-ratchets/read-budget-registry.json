@@ -70,6 +70,7 @@
  "app/admin/leave/adjustments/actions.ts#previewLeaveAdjustmentAction": "test/leave-adjustment-read-budget-864b2f2d.test.ts",
  "app/admin/leave/adjustments/actions.ts#readLeaveAdjustmentDetailsAction": "test/leave-adjustment-read-budget-864b2f2d.test.ts",
  "app/admin/leave/adjustments/actions.ts#reverseLeaveAdjustmentAction": "test/leave-adjustment-read-budget-864b2f2d.test.ts",
+ "app/admin/leave-config/generate/history/page.tsx": "test/ae9af453-generate-read-budget.test.ts",
  "app/admin/leave-config/generate/page.tsx": "test/ae9af453-generate-read-budget.test.ts",
  "app/admin/leave/generate/actions.ts#previewLeaveGenerationPageAction": "test/ae9af453-generate-read-budget.test.ts",
  "app/admin/leave/generate/actions.ts#readGenerationRunAction": "test/ae9af453-generate-read-budget.test.ts",

@@ -1,29 +1,28 @@
 'use client';
 
 /**
- * RECENT GENERATION RECORDS (boards ae9af453 and a90db304): every run of Generate Entitlement and every run the automatic
- * scheduler made, ten at a time, with View Results and Download Log on each. The rows, their order and who may read them are the
- * server's (core/leave-generation.ts). The figures are the ones stored when the run was made, never counted again.
+ * THE LIST OF THE HISTORY LOG (boards ae9af453, a90db304 and fed8129b revision 2): every run of Generate Entitlement and every run
+ * the automatic scheduler made, ten at a time, with View Results and Download Log on each. The rows, their order and who may read
+ * them are the server's (core/leave-generation.ts). The figures are the ones stored when the run was made, never counted again.
  *
- * THE FOUR STEPS ABOVE KEEP THEIR PLACE. A page of records and a filter are addresses that leave the scroll and the form alone,
- * and View Results writes the run into the address without reading the page again: a link opens it, and Back closes it.
+ * A page of records and a filter are addresses that leave the scroll alone. View Results is components/leave/generate-run-panel.tsx.
  *
  * A RUN THAT IS STILL GOING is asked for again on its own, so its row fills in and nothing around it moves.
  *
  * WHAT A RUN KEPT AND WHAT IT DID NOT (fed8129b). A run made before the counts by status were kept shows who it was asked for and
  * who got leave, which its record says, and "Not recorded for earlier runs" across the others. They are never worked out afterwards.
  */
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
-import { GenerateRunResults, RunLog, type ReadAdded, type ReadPeople, type ReadRun } from '@/components/leave/generate-run-results';
+import { GenerateRunPanel, openGenerationRun, useOpenGenerationRun } from '@/components/leave/generate-run-panel';
+import { RunLog, type ReadAdded, type ReadPeople, type ReadRun } from '@/components/leave/generate-run-results';
 import { RunCount, RunStatus, recordLinkCls, useRunWords } from '@/components/leave/generate-run-words';
 import type { SearchAnswer } from '@/components/paged-search';
-import { Card, SectionHeader, pagerStepCls, pagerStepMutedCls, tableAmountCls, tableDateCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { Card, pagerStepCls, pagerStepMutedCls, tableAmountCls, tableDateCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { formatDmyTime } from '@/lib/date-display';
-import { GENERATION_RUN_PARAM, generationRunsHref, type GenerationRunsNarrowing } from '@/lib/leave-generation-results';
+import { generationRunsHref, type GenerationRunsNarrowing } from '@/lib/leave-generation-results';
 import { GENERATION_RUN_STATUSES } from '@/lib/leave-generation-status';
 import type { ListTotal } from '@/lib/pagination';
 import { cn } from '@/lib/utils';
@@ -126,32 +125,7 @@ export function GenerateRecords({
   const tPage = useTranslations('pagination');
   const words = useRunWords();
   const rows = useLiveRows(given, readRuns);
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const openId = params.get(GENERATION_RUN_PARAM) || null;
-  /** What the panel holds, kept while it slides out. `n` makes every opening a fresh one. */
-  const [held, setHeld] = useState({ id: openId, n: 0 });
-  if (openId !== null && openId !== held.id) setHeld({ id: openId, n: held.n + 1 });
-  /** The panel was opened here, so closing it is a step back. */
-  const opened = useRef(false);
-
-  const addressWith = (id: string | null) => {
-    const next = new URLSearchParams(params.toString());
-    if (id) next.set(GENERATION_RUN_PARAM, id);
-    else next.delete(GENERATION_RUN_PARAM);
-    const query = next.toString();
-    return query ? `${pathname}?${query}` : pathname;
-  };
-  const view = (id: string) => {
-    setHeld((h) => ({ id, n: h.n + 1 }));
-    opened.current = true;
-    window.history.pushState(null, '', addressWith(id));
-  };
-  const close = () => {
-    if (opened.current) window.history.back();
-    else window.history.replaceState(null, '', addressWith(null));
-    opened.current = false;
-  };
+  const openId = useOpenGenerationRun();
 
   const spare = previousHref || nextHref ? size - rows.length : 0;
   const step = (href: string | null, label: string) =>
@@ -160,7 +134,6 @@ export function GenerateRecords({
 
   return (
     <Card data-testid="generate-records">
-      <SectionHeader title={t('generateRunsTitle')} />
       <div className="flex min-h-14 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2" data-testid="generate-records-filters">
         <CompanyFilterSelect
           id="generate-records-execution"
@@ -267,7 +240,7 @@ export function GenerateRecords({
                     <button
                       type="button"
                       aria-label={`${t('generateRunsViewResults')}: ${words.title(run)}`}
-                      onClick={() => view(run.id)}
+                      onClick={() => openGenerationRun(run.id)}
                       className={recordLinkCls}
                     >
                       {t('generateRunsViewResults')}
@@ -315,18 +288,7 @@ export function GenerateRecords({
         <Meaning word={tRecords('notGranted')}>{tRecords('notGrantedMeans')}</Meaning>
         <Meaning word={tRecords('failed')}>{tRecords('failedMeans')}</Meaning>
       </dl>
-      {held.id ? (
-        <GenerateRunResults
-          key={`${held.id}-${held.n}`}
-          id={held.id}
-          row={rows.find((r) => r.id === held.id)}
-          open={openId !== null}
-          onClose={close}
-          read={readRun}
-          readAdded={readAdded}
-          readPeople={readPeople}
-        />
-      ) : null}
+      <GenerateRunPanel rows={rows} readRun={readRun} readAdded={readAdded} readPeople={readPeople} />
     </Card>
   );
 }

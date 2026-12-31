@@ -8,7 +8,9 @@
  *    page, at desktop and phone width, in every frame drawn on the way;
  *  - step 3 names every employee by status, the counts add up, and a filter or a search moves neither the figures nor the list;
  *  - View Results is two thirds of a desktop window and all of a tablet's or a phone's; the page behind it does not move, in
- *    every theme, light and dark; Escape closes it and gives the focus back; the four steps keep what HR entered;
+ *    every theme, light and dark; Escape closes it and gives the focus back; over the four steps, they keep what HR entered;
+ *  - fed8129b revision 2: the list of runs is on the History Log, one button from the steps and one link back, and an old address
+ *    leads there;
  *  - the figures on the screen are the ones the service's own rehearsal returns;
  *  - the 14 columns scroll sideways while the leave type and the employee stay in view;
  *  - in all six languages every step draws, with no missing words, nothing wider than the window and no words out of their box.
@@ -25,7 +27,7 @@ import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-genera
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
 import { formatDmyTime } from '../lib/date-display';
-import { GENERATE_HREF, GENERATION_RUN_PARAM } from '../lib/leave-generation-results';
+import { GENERATE_HREF, GENERATION_RUN_PARAM, GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
 import { UI_THEME_COOKIE, UI_THEMES } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, seedEntitlement } from './harness';
@@ -184,7 +186,7 @@ const METHOD: Watch = { ...FORM, leaveOut: 'fieldset, input[type="search"], [dat
 const PAGE: Watch = { root: 'main', within: false, leaveOut: 'tbody' };
 const DRAWER: Watch = { root: '[role="dialog"]', within: true, leaveOut: 'tbody' };
 
-it('the four steps, the records and View Results, holding still on a desktop, a tablet and a phone', async ({ signal }) => {
+it('the four steps, the History Log and View Results, holding still on a desktop, a tablet and a phone', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -473,7 +475,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await context.close();
   }
 
-  // ── The records and View Results, at three widths ────────────────────────────────────────────────────────────────────
+  // ── The History Log and View Results, at three widths ────────────────────────────────────────────────────────────────
   const targetTitle = `${en.admin.leaveGenerate.records.manual}, ${formatDmyTime(target.createdAt.toISOString())}`;
   const viewButton = (page: Page) => page.locator(`tr[data-run="${target.id}"]`).getByRole('button', { name: `${L.generateRunsViewResults}: ${targetTitle}`, exact: true });
   const loaded = async (page: Page) => {
@@ -485,12 +487,18 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
   for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
     const { context, page } = await session(width, height);
     const still = async (label: string, act: () => Promise<unknown>, watch = PAGE) => { movements[`${device} records: ${label}`] = await movement(page, act, watch); };
+    // From the button at the top right of the steps, as HR goes there.
     await open(page);
-    // Something entered in step 1, to be kept whatever is done below.
-    await sectionOf(page, 'types').locator('select[name="year"]').selectOption(String(YEAR + 1));
-    await tick(page, typeField(page), sectionOf(page, 'types'), NAMES[1]);
-    await answered(page);
+    expect(await page.getByTestId('generate-records').count(), 'the steps have the page to themselves').toBe(0);
+    await shot(page, `19-history-button-${device}`);
+    await page.locator('[data-page-header]').getByRole('link', { name: L.generateRunsTitle, exact: true }).click();
+    await page.waitForURL((url) => url.pathname === GENERATION_RUNS_HREF);
     const records = page.getByTestId('generate-records');
+    await records.waitFor();
+    await page.waitForLoadState('networkidle');
+    expect(await page.locator('h1').innerText()).toBe('History Log');
+    expect(await page.locator('[data-page-header]').innerText()).toContain('Every run, by hand or by the scheduler.');
+    await shot(page, `19-history-log-${device}`, true);
     await centre(records.locator('nav'));
     const range = page.getByTestId('generate-records-range');
     for (const [direction, says] of [['next', '11–20 of 23'], ['next', '21–23 of 23'], ['previous', '11–20 of 23'], ['previous', '1–10 of 23']] as const) {
@@ -520,10 +528,21 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
     expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
     expect(new URL(page.url()).search).not.toContain(GENERATION_RUN_PARAM);
-    // The four steps are where HR left them.
-    expect(await page.locator('select[name="year"]').inputValue()).toBe(String(YEAR + 1));
-    expect(await page.locator('input[name="leaveTypeIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([study]);
     checks[`sideways ${device} records`] = await sideways(page);
+    // Back closes the panel first, and only then leaves the page.
+    await button.click();
+    await loaded(page);
+    await page.goBack();
+    await drawerOf(page).waitFor({ state: 'detached' });
+    expect(new URL(page.url()).pathname).toBe(GENERATION_RUNS_HREF);
+    await page.locator('[data-page-header]').getByRole('link', { name: '← Back to Generate Entitlement', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === GENERATE_HREF);
+    await page.getByTestId('generate-form').waitFor();
+    // An address from when the list stood below the steps.
+    await page.goto(`${origin}${GENERATE_HREF}?runsStatus=completed&${GENERATION_RUN_PARAM}=${target.id}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForURL((url) => url.pathname === GENERATION_RUNS_HREF);
+    expect(new URL(page.url()).search).toBe(`?runsStatus=completed&${GENERATION_RUN_PARAM}=${target.id}`);
+    await loaded(page);
     await context.close();
   }
 
@@ -532,16 +551,19 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     const { context, cookie, page } = await session(1440, 900);
     for (const theme of UI_THEMES) {
       await cookie(UI_THEME_COOKIE, theme);
-      await open(page);
       for (const dark of [false, true]) {
         const where = `${theme}-${dark ? 'dark' : 'light'}`;
-        await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        const inTheDark = () => page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+        await open(page);
+        await inTheDark();
         for (const key of ['types', 'employees', 'validate', 'process']) {
           await goTo(page, key);
           await answered(page);
           await shot(page, `30-${where}-${key}`, true);
           spills[`${where} ${key}`] = await outOfTheirBox(page, 'main');
         }
+        await open(page, GENERATION_RUNS_HREF);
+        await inTheDark();
         // Every button of a run is in view without scrolling the table sideways.
         checks[`records at 1440 px, ${where}`] = await recordsTooWide(page, where);
         spills[`records at 1440 px, ${where}`] = await brokenRecords(page, 'en');
@@ -561,7 +583,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       // in Tamil: its whole words make the table about 1190 pixels wide, where the looks have room for 1116 to 1158, so it scrolls.
       for (const locale of locales.filter((l) => l !== 'en')) {
         await cookie(LOCALE_COOKIE, locale);
-        await open(page);
+        await open(page, GENERATION_RUNS_HREF);
         const by = await recordsTooWide(page, `${theme} ${locale}`);
         if (locale !== 'ta') checks[`records at 1440 px, ${theme} ${locale}`] = by;
         spills[`records at 1440 px, ${theme} ${locale}`] = await brokenRecords(page, locale);
@@ -590,7 +612,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
         spills[`${device} ${locale} ${key}`] = await outOfTheirBox(page, 'main');
         await shot(page, `40-${device}-${locale}-${key}`, true);
       }
-      await open(page, `${GENERATE_HREF}?${GENERATION_RUN_PARAM}=${target.id}`);
+      await open(page, `${GENERATION_RUNS_HREF}?${GENERATION_RUN_PARAM}=${target.id}`);
       await loaded(page);
       expect(await drawerOf(page).innerText(), locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       spills[`${device} ${locale} View Results`] = await outOfTheirBox(page, '[role="dialog"]');
@@ -650,6 +672,9 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await shot(page, '52-result-employees');
     await page.keyboard.press('Escape');
     await drawerOf(page).waitFor({ state: 'detached' });
+    // The four steps are where HR left them.
+    expect(await page.locator('[data-step="process"]').getAttribute('data-state')).toBe('current');
+    expect(await page.locator('input[name="leaveTypeIds"]').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual([annual]);
 
     await goTo(page, 'process');
     await answered(page);
@@ -663,6 +688,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     expect(await days(), 'and no row was written').toEqual(after);
     await answered(page);
     await shot(page, '53-nothing-new', true);
+    await open(page, GENERATION_RUNS_HREF);
     const lines = page.getByTestId('generate-records').locator('tr[data-run]');
     expect(await lines.nth(0).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9))).toEqual(['30', '0', '26', '3', '1']);
     expect(await lines.nth(1).locator('td').allInnerTexts().then((cells) => cells.slice(4, 9))).toEqual(['30', ...statuses]);

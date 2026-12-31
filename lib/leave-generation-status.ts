@@ -136,7 +136,7 @@ export function countGenerationPairs(pairs: Iterable<GenerationPairResult>): { c
 }
 
 /**
- * fed8129b — WHAT A RUN DOES FOR ONE EMPLOYEE, in four words. Step 3, the result, Recent Generation Records, View Results and the
+ * fed8129b — WHAT A RUN DOES FOR ONE EMPLOYEE, in four words. Step 3, the result, the History Log, View Results and the
  * log all read it from here, for manual and automatic runs alike.
  *   ready         new entitlement is given for at least one leave type.
  *   granted       nothing is added: they already hold what is due.

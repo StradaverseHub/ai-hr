@@ -516,7 +516,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['automaticAdjustmentSql','countedDateWeightsForSpans','deriveLeaveHistoryStatus','leaveApplicationReference','leaveManagementAdjustmentBalanceTx',
    'leaveManagementAdjustmentsTx','leaveManagementApplicationBalanceTx','leaveManagementHistoryDetailsTx','leaveManagementHistoryTx',
    'leaveManagementLeaveYearsTx','leaveManagementTakenTx','reconcileLeaveTaken','summariseLeaveTaken']},
- {reason:'The two reads behind Generate Entitlement\'s Recent Generation Records: a page of past runs (board ae9af453), and View '
+ {reason:'The two reads behind Generate Entitlement\'s History Log: a page of past runs (board ae9af453), and View '
   +'Results, one run\'s stored log with the not-granted employees only (board 9e2b2778 revision 2). Their siblings '
   +'(listLeaveGenerationRuns, leaveGenerationRunCsv) are on the conversion backlog; a contract for the run log is the owner\'s '
   +'decision, not the build\'s. Classified by the 9e2b2778 build (18 December 2026) and the ae9af453 build (23 December 2026).',

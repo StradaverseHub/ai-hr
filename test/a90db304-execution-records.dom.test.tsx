@@ -1,5 +1,5 @@
 /**
- * Board a90db304: RECENT GENERATION RECORDS AND VIEW RESULTS, rendered, for manual and automatic runs: the status and its counts,
+ * Board a90db304: THE LIST OF THE HISTORY LOG AND VIEW RESULTS, rendered, for manual and automatic runs: the status and its counts,
  * a run that stopped, a run that is still going, the filters in the address, and the parts of View Results.
  *
  * Which runs the server hands over is in test/a90db304-execution-records-db.test.ts. jsdom applies no CSS. Fictional data only.
@@ -12,7 +12,7 @@ import { NextIntlClientProvider } from 'next-intl';
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
-  usePathname: () => '/admin/leave-config/generate',
+  usePathname: () => '/admin/leave-config/generate/history',
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
@@ -22,7 +22,8 @@ import type { LeaveGenerationRunRecord } from '../packs/leave/service';
 import { generationResults, generationRun, noReads } from './helpers/generation-run';
 
 const R = messages.admin.leaveGenerate.records;
-const PATH = '/admin/leave-config/generate';
+// fed8129b revision 2 — UPDATED ON PURPOSE: the list has a page of its own.
+const PATH = '/admin/leave-config/generate/history';
 const ID = { night: '7f4a1c2e-0000-4000-8000-000000000001', going: '3b9d22e1-0000-4000-8000-000000000002', stopped: '5c1e77aa-0000-4000-8000-000000000003', manual: '9d0b13f4-0000-4000-8000-000000000004' };
 const automatic = { executionType: 'scheduler', runBy: null, employeeGroup: 'existing', leaveTypes: ['Annual Leave', 'Medical Leave'], untilMonth: 12 } as const;
 const none = { employeesProcessed: null, employeesPassed: null, employeesFailed: null, employeesErrored: null, granted: null, forfeits: null };
@@ -147,7 +148,7 @@ describe('View Results of an automatic run', () => {
     expect(part('failures').textContent).toContain(R.failure_information_correction);
     expect(part('failures').textContent).toContain(R.failure_engine_error);
     expect(part('failures').textContent).toContain('7F4A1C2E');
-    expect(within(part('failures')).getByRole('link', { name: 'Generate Entitlement' }).getAttribute('href')).toBe(PATH);
+    expect(within(part('failures')).getByRole('link', { name: 'Generate Entitlement' }).getAttribute('href')).toBe('/admin/leave-config/generate');
     await userEvent.setup().click(within(part('failures')).getByRole('button', { name: 'Show 3 more' }));
     expect(part('failures').querySelectorAll('tbody tr')).toHaveLength(23);
 

@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * VIEW RESULTS OF ONE GENERATION RUN (boards 9e2b2778, ae9af453, a90db304 and fed8129b), manual or automatic, in the panel Recent
- * Generation Records opens. In the order HR needs it: how the run ended, who failed and why, everybody it was asked for with their
+ * VIEW RESULTS OF ONE GENERATION RUN (boards 9e2b2778, ae9af453, a90db304 and fed8129b), manual or automatic, in the panel of
+ * components/leave/generate-run-panel.tsx. In the order HR needs it: how the run ended, who failed and why, everybody it was asked for with their
  * status and the reason, and what it came to for each leave type. An automatic run lists who got leave.
  *
  * What its row holds is drawn at once; the rest is read when the panel opens, and the employees a page at a time. Every count is

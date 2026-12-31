@@ -3,14 +3,13 @@
 /**
  * WHAT THE RUN JUST MADE CAME TO (board fed8129b), above the four steps once it has ended: how many employees got new entitlement,
  * who was skipped and who still needs review. Read from the run's record, so it says what happened, also where the check in step 3
- * said something else. The record stays in Recent Generation Records; this card goes with the address.
+ * said something else. The record stays in the History Log; this card goes with the address.
  */
-import { usePathname, useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ExportDownloadLink } from '@/components/export-download-link';
+import { openGenerationRun } from '@/components/leave/generate-run-panel';
 import { RunStatus } from '@/components/leave/generate-run-words';
 import { Button, Card } from '@/components/ui';
-import { GENERATION_RUN_PARAM } from '@/lib/leave-generation-results';
 import { cn } from '@/lib/utils';
 import type { LeaveGenerationRunRecord } from '@/packs/leave/service';
 
@@ -19,16 +18,8 @@ export function GenerateRunCard({ run }: { run: LeaveGenerationRunRecord }) {
   const tResult = useTranslations('admin.leaveGenerate.result');
   const tRecords = useTranslations('admin.leaveGenerate.records');
   const format = useFormatter();
-  const pathname = usePathname();
-  const params = useSearchParams();
   const { people } = run;
   if (!people) return null;
-  /** The same panel, and the same address, as View Results of the run's line in the records. */
-  const view = () => {
-    const next = new URLSearchParams(params.toString());
-    next.set(GENERATION_RUN_PARAM, run.id);
-    window.history.pushState(null, '', `${pathname}?${next.toString()}`);
-  };
   const rows = [
     { key: 'total', label: tResult('selected'), value: people.total, strong: true },
     { key: 'ready', label: tResult('given'), value: people.ready, strong: true },
@@ -55,7 +46,7 @@ export function GenerateRunCard({ run }: { run: LeaveGenerationRunRecord }) {
         ))}
       </dl>
       <div className="flex flex-wrap gap-3">
-        <Button type="button" variant="outline" onClick={view}>{t('generateRunsViewResults')}</Button>
+        <Button type="button" variant="outline" onClick={() => openGenerationRun(run.id)}>{t('generateRunsViewResults')}</Button>
         <Button asChild variant="outline"><ExportDownloadLink href={`/admin/leave/generate/export?run=${run.id}`}>{t('generateRunsDownload')}</ExportDownloadLink></Button>
       </div>
     </Card>

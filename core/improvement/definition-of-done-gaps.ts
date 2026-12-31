@@ -121,6 +121,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // their own under Leave Adjustments, listed above. Both ship with their guide links (admin-leave-attendance); a semantic
  // read of either would be a new AI guidance purpose.
  'page:/admin/leave-config/adjustments/history','page:/admin/leave-config/adjustments/new',
+ // fed8129b revision 2 (owner's standing "List like siblings"): History Log, the list of runs that stood on Generate Entitlement,
+ // became a page of its own under it, listed above. It ships with its guide link (admin-leave-attendance); a semantic read of it
+ // would be a new AI guidance purpose.
+ 'page:/admin/leave-config/generate/history',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).

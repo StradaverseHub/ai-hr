@@ -1,10 +1,10 @@
 /**
- * ae9af453: THE READS BEHIND RECENT GENERATION RECORDS AND VIEW RESULTS, and the position on the rehearsal, on a real database.
+ * ae9af453: THE READS BEHIND THE HISTORY LOG AND VIEW RESULTS, and the position on the rehearsal, on a real database.
  *
  *  - Every run is reached, newest first and ten at a time, forwards and backwards, also when many were made in one instant.
  *  - A row says what was stored: who ran it, the leave types by name (an archived one too), the figures.
  *  - WHO MAY READ: an HR administrator, of their own tenant. The runs and their counts are the tenant's; the employees named are
- *    the ones this administrator may see. An employee and a manager are refused by the reads and by the page's action.
+ *    the ones this administrator may see. An employee and a manager are refused by the reads, by the page and by its actions.
  *  - A rehearsal by an administrator of one company covers that company's employees only.
  * All names are invented.
  */
@@ -22,6 +22,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
   getSession: async () => state.session,
 }));
 
+import LeaveGenerationHistoryPage from '../app/admin/leave-config/generate/history/page';
 import { previewLeaveGenerationAction, readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunsAction } from '../app/admin/leave/generate/actions';
 import {
   GENERATION_RUNS_PAGE, leaveGenerationRunAdded, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, readLeaveGenerationRuns,
@@ -192,6 +193,8 @@ describe('who may read them', () => {
       await expect(leaveGenerationRunAdded(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
       await expect(readLeaveGenerationRuns(ctx, [runs[0]]), role).rejects.toThrow(REFUSED);
       state.session = ctx;
+      // fed8129b revision 2 — the list's own page.
+      await expect(LeaveGenerationHistoryPage({ searchParams: Promise.resolve({ results: runs[0] }) }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunAction({ runId: runs[0] }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunAddedAction({ runId: runs[0], search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunsAction({ runIds: [runs[0]] }), role).rejects.toThrow('NEXT_REDIRECT /');

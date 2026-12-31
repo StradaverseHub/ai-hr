@@ -73,6 +73,12 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     // Leave › HR on-behalf rows, before Settings.
     expect(labels).toEqual(['leaveAdjustments', 'leaveCredit', 'employeeLeaveInquiry', 'leaveManagement', 'leaveApplicationStatus', 'leaveRequestOnBehalf', 'leaveApproveOnBehalf', 'leaveSettings']);
     expect(LEAVE_SETTINGS_DESTINATIONS.find(row=>row.labelKey==='leaveGenerate')?.href).toBe('/admin/leave-config/generate');
+    // fed8129b revision 2 — its History Log is under its own address, so the same entry stays lit there and no menu item is added.
+    expect(LEAVE_SETTINGS_DESTINATIONS.filter(row=>row.href.startsWith('/admin/leave-config/generate')).map(row=>row.labelKey)).toEqual(['leaveGenerate']);
+    for (const path of ['/admin/leave-config/generate', '/admin/leave-config/generate/history']) {
+      expect(navigationRouteOwner(path, '', LEAVE_SETTINGS_DESTINATIONS)?.destination.labelKey, path).toBe('leaveGenerate');
+      expect(navigationRouteOwner(path, '', node.children)?.destination.labelKey, path).toBe('leaveSettings');
+    }
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
     // 75bdb706 — `ownedSubpaths` was ['/admin/leave-config/leave-credit/rules']. The configuration kept that address, so
