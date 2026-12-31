@@ -25,16 +25,26 @@ type Companies = ReadonlyMap<string, { parentId: string | null; name: string }>;
 
 /** Admins of a whole group only: a unit, learning or company role gets none, nor does a demo account. */
 async function groupAdmins(tx: Tx, tenantId: string, companies: Companies): Promise<Admin[]> {
+  // A group-wide admin role, or a `bg_admin` grant with no OneHR role over it.
   const rows = [...await tx.execute<{ user_id: string; address: string; company_id: string; name: string | null }>(sql`
-    SELECT DISTINCT u.id AS user_id, n.email AS address, g.company_id, p.full_name AS name
-    FROM public.role_assignment g
-    JOIN public.app_user u ON u.tenant_id = g.tenant_id AND u.id = g.app_user_id AND u.archived_at IS NULL
+    WITH grants AS (
+      SELECT h.app_user_id, s.company_id FROM public.onehr_admin_role_holder h
+        JOIN public.onehr_admin_role r ON r.tenant_id = h.tenant_id AND r.id = h.role_id AND r.scope_kind = 'group' AND r.retired_at IS NULL
+        JOIN public.onehr_admin_role_scope s ON s.tenant_id = h.tenant_id AND s.app_user_id = h.app_user_id
+        WHERE h.tenant_id = ${tenantId}
+      UNION
+      SELECT a.app_user_id, a.company_id FROM public.role_assignment a
+        WHERE a.tenant_id = ${tenantId} AND a.role::text = 'bg_admin' AND a.company_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM public.onehr_admin_role_holder h WHERE h.tenant_id = a.tenant_id AND h.app_user_id = a.app_user_id)
+    )
+    SELECT u.id AS user_id, n.email AS address, g.company_id, p.full_name AS name
+    FROM grants g
+    JOIN public.app_user u ON u.tenant_id = ${tenantId} AND u.id = g.app_user_id AND u.archived_at IS NULL
     JOIN public.onehr_admin_notify_email n ON n.tenant_id = u.tenant_id AND n.app_user_id = u.id
     LEFT JOIN public.person p ON p.id = u.person_id
-    WHERE g.tenant_id = ${tenantId} AND g.role = 'bg_admin' AND g.company_id IS NOT NULL AND app.onehr_admin_mailable(u.id)
-      AND NOT EXISTS (SELECT 1 FROM public.onehr_admin_role_holder h
-        JOIN public.onehr_admin_role r ON r.tenant_id = h.tenant_id AND r.id = h.role_id
-        WHERE h.tenant_id = u.tenant_id AND h.app_user_id = u.id AND r.scope_kind <> 'group')
+    WHERE app.onehr_admin_mailable(u.id)
+      AND NOT EXISTS (SELECT 1 FROM public.role_assignment a
+        WHERE a.tenant_id = u.tenant_id AND a.app_user_id = u.id AND a.role::text = 'super_admin')
       AND NOT EXISTS (SELECT 1 FROM public.onehr_ye_person y
         JOIN public.employment e ON e.tenant_id = y.tenant_id AND e.id = y.employment_id
         WHERE y.tenant_id = u.tenant_id AND e.person_id = u.person_id AND y.is_demo = 1)

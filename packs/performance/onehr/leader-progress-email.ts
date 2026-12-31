@@ -41,7 +41,7 @@ const asAt = (now: Date) => new Intl.DateTimeFormat('en-GB', {
 
 export type Cycle = { id: string; name: string; policy: Policy };
 export async function lpCycles(tx: Tx): Promise<Cycle[]> {
-  const rows = [...await tx.execute<{ id: string; name: string; policy: unknown }>(sql`SELECT c.id, c.name, c.policy
+  const rows = [...await tx.execute<{ id: string; name: string; policy: unknown }>(sql`SELECT c.id, c.name, o.policy
     FROM public.review_cycle c JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id
     WHERE c.status IN ('open', 'calibration') ORDER BY c.id`)];
   return rows.map((r) => ({ id: r.id, name: r.name, policy: policySchema.parse(r.policy) }));
