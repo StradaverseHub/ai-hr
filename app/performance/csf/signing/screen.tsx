@@ -11,7 +11,7 @@ import { SectionCard } from '@/components/ui/section-card';
 import { cn } from '@/lib/utils';
 import type { GroupView, SigningPage, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
 import { agreeCsf, signCsf, type Answer, type Signature } from './actions';
-import { BranchCard, CosignerCard, ProgressCard } from './cards';
+import { BranchCard, CosignerCard, DocumentRows, ProgressCard } from './cards';
 import { signingHref } from './href';
 import { PlanBody } from './plan-lines';
 import { SignaturePad } from './signature-pad';
@@ -47,7 +47,10 @@ function GroupRead({ group }: { group: GroupView }) {
   return (
     <>
       <SectionCard title={group.name} aside={t('readOnly')}>
-        <div className="space-y-3">{group.plans.map((p) => <PlanBody key={p.id} plan={p} />)}</div>
+        <div className="space-y-3">
+          <DocumentRows budgets={group.budgets} />
+          {group.plans.map((p) => <PlanBody key={p.id} plan={p} />)}
+        </div>
       </SectionCard>
       {group.branches && <BranchCard branches={group.branches} />}
       <ProgressCard progress={group.progress} />
@@ -92,6 +95,7 @@ function Scope({ view, scope }: { view: SigningPage; scope: SigningScope }) {
           )}
           {scope.why && <p className="text-sm text-muted-foreground">{scope.why}</p>}
           {!scope.readable && !st.signed && <p className="text-sm text-muted-foreground">{st.sign_only ? t('cannotRead') : t('cannotReadNoSign')}</p>}
+          <DocumentRows budgets={scope.budgets} copy={scope.copy} at={at} />
           {scope.plans.map((p) => <PlanBody key={p.id} plan={p} />)}
           {scope.canAgree && <p className="rounded-lg border border-border p-3 text-sm">{scope.agreeWords}</p>}
           {scope.canSign && (

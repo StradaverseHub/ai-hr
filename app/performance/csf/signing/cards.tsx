@@ -1,8 +1,43 @@
 'use client';
+import { Download, Eye } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { buttonVariants } from '@/components/ui/button';
 import { SectionCard } from '@/components/ui/section-card';
 import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
-import type { BranchLine, CosignCard, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import type { BranchLine, BudgetDoc, CosignCard, SigningScope } from '@/packs/strategy-scorecard/onehr/csf-signing-page';
+import type { SignScope } from '@/packs/strategy-scorecard/onehr/csf-signing-store';
+import { scopeQuery } from './budget/links';
+
+const LINK = buttonVariants({ variant: 'outline', className: 'min-w-28 gap-2' });
+const ROW = 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm';
+
+/** The papers that go with a signature: each Budget this person reads and, once they have signed, their own signed copy. */
+export function DocumentRows({ budgets, copy, at }: { budgets: BudgetDoc[]; copy?: boolean | null; at?: SignScope }) {
+  const t = useTranslations('csfSigning');
+  const signed = at !== undefined && copy !== null && copy !== undefined;
+  if (budgets.length === 0 && !signed) return null;
+  return (
+    <ul aria-label={t('docs')} className="divide-y divide-border rounded-lg border border-border">
+      {budgets.map((b) => {
+        const name = t('docBudget', { unit: b.name });
+        return (
+          <li key={b.at.companyId ?? 'group'} className={ROW}>
+            <span className="min-w-0">{name}</span>
+            <Link className={`${LINK} ml-auto`} aria-label={`${t('budgetView')}: ${name}`} href={`/performance/csf/signing/budget/lines?${scopeQuery(b.at)}`}><Eye className="size-4" aria-hidden />{t('budgetView')}</Link>
+          </li>
+        );
+      })}
+      {signed && (
+        <li className={ROW}>
+          <span className="min-w-0">{copy ? t('docCopy') : t('docNoCopy')}</span>
+          {/* a plain link: the answer is a file, not a page */}
+          {copy && <a className={`${LINK} ml-auto`} aria-label={`${t('docDownload')}: ${t('docCopy')}`} href={`/performance/csf/signing/copy?${scopeQuery(at)}`}><Download className="size-4" aria-hidden />{t('docDownload')}</a>}
+        </li>
+      )}
+    </ul>
+  );
+}
 
 /** A co-signed plan: how many of its BU CEOs have signed and who is still due. */
 export function CosignerCard({ cosign }: { cosign: CosignCard }) {

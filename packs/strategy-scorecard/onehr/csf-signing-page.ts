@@ -10,7 +10,7 @@ import { checkReadyAny, commitWordingBm, signWordingBm } from "./csf-signing-bm"
 import { BM, BM_SEP } from "./csf-signing";
 import type { CsfUserRow } from "./csf-access";
 import { bmCard, groupState, mytDay, myScopeStates, readAll, roleScAny, type ReadStore, type ScopeState } from "./csf-signing-read";
-import { readWorld, storeOf, type DbWorld } from "./csf-signing-store";
+import { readWorld, storeOf, type DbWorld, type SignScope } from "./csf-signing-store";
 
 export interface PlanLines {
   id: number; unit: string; version: number; status: string; title: string | null;
@@ -21,9 +21,14 @@ export interface PlanLines {
 export interface CosignCard { plan: string; of: number; signed: number; meSigned: boolean; waiting: string[]; again: string[] }
 export interface BranchLine { code: string; name: string; named: boolean; signedOn: string; mine: boolean; again: boolean }
 export interface UnitLine { unit: string; signers: Array<{ company: string; signedOn: string; signed: boolean; again: boolean }> }
+/** A Budget on file that this person reads, and where it is. */
+export interface BudgetDoc { at: SignScope; name: string }
 export interface SigningScope {
   key: string; groupId: string; companyId: string | null; state: ScopeState;
   plans: PlanLines[];
+  budgets: BudgetDoc[];
+  /** whether this person's own signed copy is stored; null until they have signed, and for a branch's manager, who gets none */
+  copy: boolean | null;
   /** every plan this signature is about is one the database lets this person read */
   readable: boolean;
   /** the day the window opens (not yet open) or closes */
@@ -41,7 +46,7 @@ export interface SigningScope {
   progress: { signed: number; total: number; units: UnitLine[]; groupCeoOn: string; approverOn: string; groupCeoAgain: string[]; approverAgain: string[] } | null;
 }
 /** One group's signing, read only: how far it is, its branches and its plans. Nothing here can be agreed or signed. */
-export interface GroupView { groupId: string; name: string; groups: Array<{ id: string; name: string }>; plans: PlanLines[]; branches: BranchLine[] | null; progress: NonNullable<SigningScope["progress"]> }
+export interface GroupView { groupId: string; name: string; groups: Array<{ id: string; name: string }>; plans: PlanLines[]; budgets: BudgetDoc[]; branches: BranchLine[] | null; progress: NonNullable<SigningScope["progress"]> }
 export interface SigningPage {
   fy: number;
   /** the years this person can open here, newest first */
@@ -129,19 +134,36 @@ async function signingOf(tx: Tx, { d, groupId, fy, store }: Found) {
     groupCeoOn: gs.gceo.sign ? mytDay(gs.gceo.sign.signed_at) : "", approverOn: gs.ec.sign ? mytDay(gs.ec.sign.signed_at) : "",
     groupCeoAgain: owedUnits("gceo"), approverAgain: owedUnits("ec"),
   });
-  return { rw, gs, cleared, owedUnits, branchesOf, progress };
+  /** The Budgets on file for these plans, each unit's then its co-signers' own pages; with `whole`, the group's own first. The database gives only those this person reads. */
+  const budgetsOf = async (units: typeof gs.units, whole: boolean): Promise<BudgetDoc[]> => {
+    const at = units.flatMap((u) => [u.company, ...cosignerMembers(rw.w, u.company).filter((m) => planCompanyOf(rw.w, m) === u.company)])
+      .flatMap((name) => d.units.find((u) => u.name === name)?.id ?? []);
+    const places: Array<string | null> = [...(whole ? [null] : []), ...new Set(at)];
+    if (places.length === 0) return [];
+    return [...await tx.execute<{ unit: string | null; name: string }>(sql`SELECT x.unit, coalesce(b.unit_name, b.group_name) AS name
+      FROM (VALUES ${sql.join(places.map((id, i) => sql`(${i}::integer, ${id}::uuid)`), sql`, `)}) x(n, unit)
+      CROSS JOIN LATERAL app.onehr_csf_budget_lines(${groupId}::uuid, x.unit, ${fy}::integer) b ORDER BY x.n`)].map((r) => ({ at: { groupId, companyId: r.unit, fy }, name: r.name }));
+  };
+  return { rw, gs, cleared, owedUnits, branchesOf, progress, budgetsOf };
 }
 
 /** This person's own signatures in one group's year. */
 async function scopesOf(tx: Tx, f: Found): Promise<SigningScope[]> {
   const { d, groupId, fy, store, me, roles } = f;
   if (!me || roles.length === 0) return [];
-  const { rw, gs, cleared, owedUnits, branchesOf, progress } = await signingOf(tx, f);
+  const { rw, gs, cleared, owedUnits, branchesOf, progress, budgetsOf } = await signingOf(tx, f);
   const shownIn = (company: string) => (company ? gs.units.filter((u) => u.company === (planCompanyOf(rw.w, company) ?? company)) : gs.units);
   const lines = await planLines(tx, [...new Set(roles.flatMap((st) => shownIn(st.company).map((u) => u.plan_id)))]);
+  const idOf = (company: string) => (company ? d.units.find((u) => u.name === company)?.id ?? null : null);
+  const docs = new Map<ScopeState, Pick<SigningScope, "budgets" | "copy">>();
+  for (const st of roles) {
+    const copy = st.signed && st.role !== BM
+      ? [...await tx.execute<{ id: number | null }>(sql`SELECT app.onehr_csf_copy_for(${groupId}::uuid, ${idOf(st.company)}::uuid, ${fy}::integer) AS id`)][0]?.id != null : null;
+    docs.set(st, { budgets: await budgetsOf(shownIn(st.company), !st.company), copy });
+  }
   return roles.map((st): SigningScope => {
     const company = st.company;
-    const companyId = company ? d.units.find((u) => u.name === company)?.id ?? null : null;
+    const companyId = idOf(company);
     const sc = roleScAny(store, me, st.role, company);
     const agree = st.role === BM ? commitWordingBm(store, d.group, sc, fy, "csf") : commitWording(st.role, d.group, company, fy, "csf");
     const sign = st.role === BM ? signWordingBm(d.group, fy) : signWording(store, st.role, d.group, fy);
@@ -164,7 +186,7 @@ async function scopesOf(tx: Tx, f: Found): Promise<SigningScope[]> {
     const open = !st.signed && why === null && st.my_turn;
     const toAgree = st.todo.includes("csf");
     return {
-      key: `${fy}:${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st, plans, readable,
+      key: `${fy}:${groupId}:${companyId ?? ""}:${st.role}`, groupId, companyId, state: st, plans, ...docs.get(st)!, readable,
       windowDay: mytDay(st.window.state === "before" ? st.window.opens_on : st.window.closes_on), why,
       agreeWords: agree, agreeToken: wordsToken(agree), signWords: sign, signToken: wordsToken(sign), cosign, branches,
       // the group's signing as a whole: its BG CEO and the Group approver
@@ -184,9 +206,9 @@ async function groupViewOf(tx: Tx, found: Found[], wanted?: string): Promise<Gro
   const list = [...found].sort((a, b) => a.d.group.localeCompare(b.d.group));
   const f = list.find((x) => x.groupId === wanted) ?? list[0];
   if (!f) return null;
-  const { gs, branchesOf, progress } = await signingOf(tx, f);
+  const { gs, branchesOf, progress, budgetsOf } = await signingOf(tx, f);
   const lines = await planLines(tx, gs.units.map((u) => u.plan_id));
-  return { groupId: f.groupId, name: f.d.group, groups: list.map((x) => ({ id: x.groupId, name: x.d.group })), progress: progress(),
+  return { groupId: f.groupId, name: f.d.group, groups: list.map((x) => ({ id: x.groupId, name: x.d.group })), progress: progress(), budgets: await budgetsOf(gs.units, true),
     plans: gs.units.flatMap((u) => { const p = lines.get(u.plan_id); return p ? [{ ...p, unit: u.company }] : []; }),
     branches: gs.units.map((u) => branchesOf(u.company, null)).find((b) => b !== null) ?? null };
 }
