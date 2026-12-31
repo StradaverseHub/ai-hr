@@ -16,7 +16,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { decideLeaveApplicationsAction } from '@/app/leave/application-status/actions';
 import { useDatabaseErrorText } from '@/components/database-error-text';
 import { useShellApprovalFacts } from '@/components/shell-approval-facts';
@@ -200,15 +200,16 @@ function DecisionWindow({ asked, onClose, onDone, onLeft, onClosed }: {
   onClosed: (done: boolean) => void;
 }) {
   const t = useTranslations('leaveApplicationStatus.decide'), errorText = useDatabaseErrorText();
-  const [sending, start] = useTransition(), [answered, setAnswered] = useState(0);
+  const [sending, setSending] = useState(false), [answered, setAnswered] = useState(0), [ended, setEnded] = useState<{ error: unknown } | null>(null);
   const inFlight = useRef(false), done = useRef(false), here = useRef(true);
   const { decision, of } = asked ?? { decision: 'approved' as const, of: [] };
-  // Another page of the application was opened, with Back for example: nothing more is sent. Closing or reloading the page is asked
-  // about by the browser as long as this runs, as for every save (components/action-feedback.tsx, through the button).
+  // Another page of the application was opened, with Back for example: nothing more is sent.
   useEffect(() => {
     here.current = true;
     return () => { here.current = false; };
   }, []);
+  // Thrown while drawing, where the application catches it: a session that ended goes to the sign-in page.
+  if (ended) throw ended.error;
 
   /** One part after another, in the order of the list, until one of them ends it or the page is left. */
   const decide = async (reason: string): Promise<Outcome> => {
@@ -221,7 +222,7 @@ function DecisionWindow({ asked, onClose, onDone, onLeft, onClosed }: {
       try {
         answer = await decideLeaveApplicationsAction({ items: part.map(({ id, stepIndex }) => ({ id, stepIndex })), decision, reason });
       } catch (error) {
-        // A session that ended is followed to the sign-in page. Anything else leaves open what the server did with this part.
+        // A session that ended ends this too. Anything else leaves open what the server did with this part.
         unstable_rethrow(error);
         lines.push(...part.map((row) => ({ id: row.id, status: 'unconfirmed' as const, of: row })));
         return stop(next);
@@ -244,22 +245,24 @@ function DecisionWindow({ asked, onClose, onDone, onLeft, onClosed }: {
     }
     return { lines };
   };
-  const send = (reason: string) => {
+  /** Not a React transition: one that lasts as long as a selection would hold back every other one, the Back button's too. */
+  const send = async (reason: string) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    // Outside the transition: what is set at the start of one is drawn when it ends.
     setAnswered(0);
-    start(async () => {
-      let outcome: Outcome;
-      try {
-        outcome = await decide(reason);
-      } finally {
-        inFlight.current = false;
-      }
-      if (!here.current) return onLeft();
-      done.current = true;
-      onDone(outcome);
-    });
+    setSending(true);
+    let outcome: Outcome;
+    try {
+      outcome = await decide(reason);
+    } catch (error) {
+      setEnded({ error });
+      return;
+    }
+    inFlight.current = false;
+    if (!here.current) return onLeft();
+    done.current = true;
+    setSending(false);
+    onDone(outcome);
   };
   return (
     <Dialog.Root open={asked !== null} onOpenChange={(open) => { if (!open && !inFlight.current) onClose(); }}>
@@ -274,7 +277,7 @@ function DecisionWindow({ asked, onClose, onDone, onLeft, onClosed }: {
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-lg"
         >
           <Dialog.Title className="text-base font-semibold">{t(decision === 'approved' ? 'approveTitle' : 'rejectTitle', { count: of.length })}</Dialog.Title>
-          <WindowForm decision={decision} of={of} sending={sending} answered={answered} onSend={send} />
+          <WindowForm decision={decision} of={of} sending={sending} answered={answered} onSend={(reason) => void send(reason)} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -341,7 +344,9 @@ function WindowForm({ decision, of, sending, answered, onSend }: {
       )}
       <div className="mt-4 flex justify-end gap-2">
         <Dialog.Close asChild><Button type="button" variant="outline" disabled={sending}>{t('cancel')}</Button></Dialog.Close>
-        <SteadySubmit aria-busy={sending || undefined} className={cn(btnPrimary, 'relative')}>{t(decision === 'approved' ? 'approve' : 'reject')}</SteadySubmit>
+        {/* As long as it works, the browser asks before the page is closed or loaded again. Said here, because the guard of the
+            application takes a form without a method for one that only reads (components/ui/action-button.tsx). */}
+        <SteadySubmit guardNavigation aria-busy={sending || undefined} className={cn(btnPrimary, 'relative')}>{t(decision === 'approved' ? 'approve' : 'reject')}</SteadySubmit>
       </div>
     </form>
   );
