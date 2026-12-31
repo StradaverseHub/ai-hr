@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Card, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { ROUTE_LABEL, SEARCH_FIELDS, routeWords } from '@/packs/performance/onehr/gradeh-people-model';
-import { listGradehAction, offlineResultsAction } from './actions';
+import { heldPeopleAction, listGradehAction, offlineResultsAction } from './actions';
 import { AddGradehPerson } from './add-person';
+import { HeldPeople } from './held-people';
 import { GradehPeopleTable } from './people-table';
 
 type Query = { q?: string; in?: string; route?: string; company?: string };
@@ -13,8 +14,8 @@ type Query = { q?: string; in?: string; route?: string; company?: string };
 export default async function GradehPeoplePage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireOnehrAdminAccess();
   const q = await searchParams;
-  const v = await listGradehAction(q), offline = await offlineResultsAction();
-  const t = await getTranslations('gradehOffline'), tr = await getTranslations('gradehResults');
+  const v = await listGradehAction(q), offline = await offlineResultsAction(), held = await heldPeopleAction();
+  const t = await getTranslations('gradehOffline'), tr = await getTranslations('gradehResults'), th = await getTranslations('gradehHeld');
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Grade H people" description={v.cycle ? `${v.cycle.name}${v.past ? ' · read only' : ''}` : 'No year-end cycle is running.'} />
@@ -54,6 +55,7 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
               {v.isSuper && v.offline > 0 && (
                 <> · <Link className="text-primary" href={`/performance/gradeh?${new URLSearchParams({ ...q, route: 'offline' })}`}>{t('count', { count: v.offline })}</Link></>
               )}
+              {!!held?.rows.length && <> · <a className="text-primary" href="#held">{th('count', { count: held.rows.length, day: held.cutoff })}</a></>}
             </p>
             <div className="flex flex-wrap items-center justify-end gap-3">
               <Link href="/performance/gradeh/results" className="text-primary">{tr('link')}</Link>
@@ -79,6 +81,7 @@ export default async function GradehPeoplePage({ searchParams }: { searchParams:
           </div>
         </Card>
       )}
+      {held && <HeldPeople list={held} />}
       {!!offline?.length && (
         <Card className="space-y-4 p-5">
           <h2 className="text-base font-semibold">{t('list')}</h2>

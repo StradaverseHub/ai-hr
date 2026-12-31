@@ -1,6 +1,6 @@
 // A confirmation date and the Grade H list. The sync only moves people already listed: a cut-off holds those not
 // confirmed by it, and a date on or before it brings them back. Nothing typed is lost either way.
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type SessionContext, type Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
@@ -9,11 +9,14 @@ import { employment, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
 import { loadAccess } from './access-store';
-import { heldByCutoff, isGradeH, PERSON_NOT_FOUND } from './gradeh-people-model';
-import { offlineIds } from './gradeh-people-service';
+import { day, heldByCutoff, isGradeH, PERSON_NOT_FOUND } from './gradeh-people-model';
+import { gradehSwitchedOn, offlineIds, open, yearEnd } from './gradeh-people-service';
+import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { policySchema } from './model';
 
 const NOT_ALLOWED = 'Only a super admin can mark someone confirmed.';
+const HAS_LEFT = 'This person has left, so they can’t be marked confirmed.';
+const CHANGED = 'This page is out of date. Open it again.';
 const BAD_DATE = 'Enter a valid confirmation date (YYYY-MM-DD) to confirm this person.';
 
 /**
@@ -64,9 +67,37 @@ export async function syncGradehCutoff(tx: Tx, ctx: SessionContext, userId: stri
   return out;
 }
 
+/**
+ * THE reader of who the cut-off holds off the running year-end's list, by name: the count and its rows are this one answer. Super admin
+ * only; null for anyone else or with no cut-off set. Someone rated on paper is in that list instead, and someone who has left in neither.
+ */
+export async function gradehHeld(ctx: SessionContext) {
+  if (!gradehSwitchedOn()) return null;
+  return withPerformanceTenant(ctx, async (tx) => {
+    const a = await open(tx, ctx);
+    if (!a.isSuper) return null;
+    const cycle = await yearEnd(tx);
+    const policy = cycle && policySchema.parse(cycle.policy);
+    if (!cycle || !policy?.modules.gradeh || !policy.confirmCutoff) return null;
+    const offline = await offlineIds(tx, cycle.cycleId);
+    const held = await tx.select({ id: H.employmentId, confirmedOn: employment.confirmationDate }).from(H)
+      .innerJoin(employment, eq(employment.id, H.employmentId))
+      .where(and(eq(H.cycleId, cycle.cycleId), or(isNull(employment.terminatedOn), sql`${employment.terminatedOn} > ${todayInKualaLumpur()}::date`)));
+    const rows = held.flatMap(({ id, confirmedOn }) => {
+      const p = offline.has(id) ? null : a.link.person(id);
+      return p ? [{ employmentId: id, eid: p.employeeNo, name: p.name, company: p.company, confirmedOn, confirmedWords: confirmedOn && day(confirmedOn),
+        canConfirm: a.link.me?.employmentId !== id }] : [];
+    }).sort((x, y) => x.name.localeCompare(y.name) || x.eid.localeCompare(y.eid));
+    return { cutoff: day(policy.confirmCutoff), rows };
+  });
+}
+export type GradehHeldList = NonNullable<Awaited<ReturnType<typeof gradehHeld>>>;
+
 export const gradehConfirmSchema = z.object({
   employmentId: z.string().uuid(),
   confirmedOn: z.string().date(BAD_DATE),
+  /** The date the page showed; empty for none. */
+  seen: z.string().max(10),
 });
 
 /** Records one person's confirmation date and brings them into the list if the cut-off had held them. */
@@ -79,15 +110,27 @@ export async function markGradehConfirmed(ctx: SessionContext, input: z.input<ty
     const a = await loadAccess(tx, ctx, { ...AREAS_OFF, gradeH: true });
     if (!a.isSuper || a.link.me?.employmentId === p.employmentId) throw new Error(NOT_ALLOWED);
     if (!a.link.person(p.employmentId)) throw new Error(PERSON_NOT_FOUND);
+    const [was] = await tx.select({ confirmedOn: employment.confirmationDate, leftOn: employment.terminatedOn })
+      .from(employment).where(eq(employment.id, p.employmentId)).for('update');
+    if (!was) throw new Error(PERSON_NOT_FOUND);
+    if (was.leftOn && was.leftOn <= todayInKualaLumpur()) throw new Error(HAS_LEFT);
+    if ((was.confirmedOn ?? '') !== p.seen) throw new Error(CHANGED);
     const done = await tx.update(employment).set({ confirmationDate: p.confirmedOn }).where(eq(employment.id, p.employmentId))
       .returning({ id: employment.id });
     if (!done.length) throw new Error(PERSON_NOT_FOUND);
     await appendEvent(tx, {
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.employmentId, eventType: 'onehr.confirmation_date_set',
-      actor: actorOf(ctx), payload: { confirmedOn: p.confirmedOn },
+      actor: actorOf(ctx), payload: { confirmedOn: p.confirmedOn, previous: was.confirmedOn },
     });
     const moved = await syncGradehCutoff(tx, ctx, userId, [p.employmentId]);
     // No Grade H window reader yet, so the Acknowledge part cannot be known to be open.
-    return { broughtIn: moved.broughtIn.includes(p.employmentId), readyEmail: gradehReadyEmailOnConfirm('mark_confirmed', false) };
+    const broughtIn = moved.broughtIn.includes(p.employmentId), name = a.link.person(p.employmentId)!.name;
+    const cycle = await yearEnd(tx), cutoff = cycle && policySchema.parse(cycle.policy).confirmCutoff;
+    const still = !!cutoff && !broughtIn && (await tx.select({ id: H.employmentId }).from(H)
+      .where(and(eq(H.cycleId, cycle.cycleId), eq(H.employmentId, p.employmentId)))).length > 0 && heldByCutoff(p.confirmedOn, cutoff);
+    const message = [`${name} confirmed, effective ${day(p.confirmedOn)}.`,
+      ...(cutoff && broughtIn ? [`${name} is confirmed on or before ${cycle.name}'s cut-off (${day(cutoff)}): they are back on the Grade H list.`] : []),
+      ...(still ? [`${name} is confirmed after ${cycle.name}'s cut-off (${day(cutoff)}): they are held out of Grade H Appraisal.`] : [])].join(' ');
+    return { broughtIn, message, readyEmail: gradehReadyEmailOnConfirm('mark_confirmed', false) };
   });
 }

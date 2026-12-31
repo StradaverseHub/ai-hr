@@ -12,6 +12,7 @@ import { PERSON_NOT_FOUND, SEARCH_FIELDS, type SearchField } from '@/packs/perfo
 import { addGradehPerson, gradehPeople, gradehPerson } from '@/packs/performance/onehr/gradeh-people-service';
 import { changeGradehFinal, gradehFinalForm, gradehForCeoForm, moveGradehForCeo, releaseGradeh, revokeGradeh } from '@/packs/performance/onehr/release-service';
 import { changeOfflineResult, offlineResultForm, offlineResults, takeBackOfflineResult } from '@/packs/performance/onehr/offline-result-service';
+import { gradehHeld, markGradehConfirmed } from '@/packs/performance/onehr/gradeh-confirm-service';
 import { setGradehHods, setGradehHodsBulk } from '@/packs/performance/onehr/gradeh-hods-service';
 import { gradehReopenForm, reopenGradeh } from '@/packs/performance/onehr/gradeh-reopen-service';
 
@@ -122,6 +123,23 @@ export async function moveGradehForCeoAction(_before: GradehActionState, form: F
       cycleId: text('cycleId'), employmentId: text('employmentId'), perf: text('perf'), pot: text('pot'), remark: text('remark'),
       seen: { perf: text('seenPerf'), pot: text('seenPot') },
     });
+    revalidatePath('/performance/gradeh', 'layout');
+    return { message: done.message };
+  } catch (error) {
+    return { error: publicErrorMessage(error) };
+  }
+}
+
+/** Who the confirmation cut-off holds off the list; null for anyone but the super admin. */
+export async function heldPeopleAction() {
+  return gradehHeld(await requireOnehrAdminAccess());
+}
+
+export async function confirmHeldAction(_before: GradehActionState, form: FormData): Promise<GradehActionState> {
+  const s = await requireOnehrAdminAccess();
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  try {
+    const done = await markGradehConfirmed(s, { employmentId: text('employmentId'), confirmedOn: text('confirmedOn'), seen: text('seen') });
     revalidatePath('/performance/gradeh', 'layout');
     return { message: done.message };
   } catch (error) {

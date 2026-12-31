@@ -61580,6 +61580,23 @@
     "reopenPass": "{count, plural, one {Reopen and give pass} other {Reopen and give passes}}",
     "confirm": "{clears} Reason: {reason}"
   },
+  "gradehHeld": {
+    "count": "{count} not confirmed by {day}",
+    "title": "Not confirmed by the cut-off ({day}) · {count}",
+    "intro": "Kept in the record, with no part in Grade H Appraisal until their confirmation date is set on or before the cut-off.",
+    "eid": "Employee ID",
+    "name": "Name",
+    "unit": "Business unit",
+    "date": "Confirmation date",
+    "why": "Why",
+    "confirmed": "Confirmed {day}",
+    "noDate": "No confirmation date",
+    "after": "After the cut-off",
+    "not": "Not confirmed",
+    "save": "Confirm",
+    "ask": "Confirm {name}?",
+    "confirm": "The date {name} was confirmed. On it they move from Basic to Full, unless their role was given by hand. On or before {day}, they go back on the Grade H list; after it, they stay held out."
+  },
   "gradehOffline": {
     "count": "{count} offline",
     "title": "Offline result",

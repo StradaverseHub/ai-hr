@@ -103,11 +103,24 @@ export const offlinePeopleTx = async (tx: Tx, cycleId: string): Promise<OfflineP
 export const onList = (cycleId: string) => and(eq(T.cycleId, cycleId),
   sql`${T.employmentId} IN (SELECT o.employment_id FROM app.onehr_gradeh_on_list(${cycleId}::uuid) o)`);
 
+/** The names on a listed row as OneHR shows them: whoever acts as HOD now and the appraiser, in the reader's units or not. The database gives them for the reader's own people only. */
+async function namedTx(tx: Tx, cycleId: string, rows: (GradehListedRow | null)[]): Promise<(GradehListedRow | null)[]> {
+  const named = new Map([...await tx.execute<{ id: string; hods: { who: string; share: number }[]; appraiser: string | null }>(
+    sql`SELECT employment_id AS id, facts -> 'hods' AS hods, facts ->> 'appraiser' AS appraiser FROM app.onehr_gradeh_list_progress(${cycleId}::uuid)`)].map((r) => [r.id, r]));
+  return rows.map((row) => {
+    const f = row && named.get(row.employmentId);
+    if (!f) return row;
+    // The change form names the HODs as held; one outside the reader's units is filled in only when every held HOD acts.
+    const all = f.hods.length === [row.hodId, row.hod2Id].filter(Boolean).length ? f.hods : [];
+    return { ...row, appraiser: f.appraiser, leads: f.hods, hod: row.hod ?? all[0]?.who ?? null, hod2: row.hod2 ?? (row.hodId ? all[1]?.who : null) ?? null };
+  });
+}
+
 /** A cycle's list. Someone listed, held out and then rated on paper is there once, as the paper result. */
 async function rowsTx(tx: Tx, a: Access, cycleId: string): Promise<GradehRow[]> {
   const stored = await tx.select().from(T).where(onList(cycleId));
   const paper = await offlinePeopleTx(tx, cycleId), onPaper = new Set(paper.map((r) => r.employment_id));
-  return [...stored.filter((r) => !onPaper.has(r.employmentId)).map((r) => rowOf(a, r)), ...paper.filter((r) => r.here).map((r) => offlineRow(a, r.employment_id))]
+  return [...await namedTx(tx, cycleId, stored.filter((r) => !onPaper.has(r.employmentId)).map((r) => rowOf(a, r))), ...paper.filter((r) => r.here).map((r) => offlineRow(a, r.employment_id))]
     .filter((r): r is GradehRow => r !== null);
 }
 
@@ -177,7 +190,7 @@ export async function gradehPerson(ctx: SessionContext, employmentId: string) {
       return { cycle: past.cycle, row: one.row, final: one.final, hodOptions: [] as { value: string; label: string }[] };
     }
     const [stored] = await tx.select().from(T).where(and(eq(T.cycleId, cycle.cycleId), eq(T.employmentId, employmentId)));
-    const row = stored ? rowOf(a, stored) : null;
+    const [row] = await namedTx(tx, cycle.cycleId, [stored ? rowOf(a, stored) : null]);
     if (!row) throw new Error(PERSON_NOT_FOUND);
     return {
       cycle: { id: cycle.cycleId, name: cycle.name }, row, final: null,
