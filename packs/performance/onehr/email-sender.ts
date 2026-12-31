@@ -30,6 +30,8 @@ export type SenderRun = {
   /** Why nothing was queued or claimed. */
   blocked: 'no_relay' | 'no_app_url' | null;
   queued: number; sent: number; dropped: number; failed: number;
+  /** Reminders that went without the department figures or the manager copy, and people whose reminder could not be written. */
+  noHeadFigures: number; noCopy: number; notWritten: number;
   /** Switched-on kinds this run cannot send yet. */
   notBuilt: string[];
 };
@@ -62,7 +64,7 @@ export async function runOnehrEmailSender(context: SessionContext & { userId: st
   const { tenantId, userId } = context;
   const inTx = <T>(fn: (tx: Tx) => Promise<T>) => withPerformanceTenant(context, fn);
 
-  const run: SenderRun = { blocked: null, queued: 0, sent: 0, dropped: 0, failed: 0, notBuilt: [] };
+  const run: SenderRun = { blocked: null, queued: 0, sent: 0, dropped: 0, failed: 0, noHeadFigures: 0, noCopy: 0, notWritten: 0, notBuilt: [] };
   run.notBuilt = await inTx(async (tx) => (await emailSettings(tx, tenantId))
     .filter((s) => s.on && (NOT_BUILT_KINDS as readonly string[]).includes(s.kind)).map((s) => s.kind));
   // An email without a link to OneHR, or with nothing to carry it, waits in the queue.
@@ -71,7 +73,11 @@ export async function runOnehrEmailSender(context: SessionContext & { userId: st
 
   run.queued = 0;
   for (const sweep of [idp27MailSweep, reminderMailSweep, latePassMailSweep, leaderProgressMailSweep, bgAdminMailSweep]) {
-    run.queued += (await inTx((tx) => sweep(tx, tenantId, userId, now()))).queued;
+    const swept: { queued: number; noHeadFigures?: number; noCopy?: number; notWritten?: number } = await inTx((tx) => sweep(tx, tenantId, userId, now()));
+    run.queued += swept.queued;
+    run.noHeadFigures += swept.noHeadFigures ?? 0;
+    run.noCopy += swept.noCopy ?? 0;
+    run.notWritten += swept.notWritten ?? 0;
   }
   // A run that stopped half way leaves its row claimed: it goes back in the queue after 10 minutes.
   await inTx((tx) => tx.execute(sql`UPDATE public.onehr_email_queue SET status = 'queued', claim_token = NULL, claimed_at = NULL

@@ -28,7 +28,7 @@ async function main(): Promise<void> {
         const run = await runOnehrEmailSender({ ...context, userId, roles: ['super_admin'], grants: [{ role: 'super_admin', companyId: null }] },
           await onehrMailSender(tenant.id));
         if (run.failed) failed += 1;
-        if (run.blocked || run.queued || run.sent || run.dropped || run.failed || run.notBuilt.length) console.log(JSON.stringify({ tenantId: tenant.id, ...run }));
+        if (run.blocked || run.queued || run.sent || run.dropped || run.failed || run.noHeadFigures || run.noCopy || run.notWritten || run.notBuilt.length) console.log(JSON.stringify({ tenantId: tenant.id, ...run }));
       } catch {
         failed += 1;
         console.error(`OneHR email sweep failed for tenant ${tenant.id}`);

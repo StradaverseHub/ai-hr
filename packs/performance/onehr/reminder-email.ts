@@ -40,15 +40,25 @@ function daysLeft(day: string, today: string): number {
 }
 const closingDay = (t: Task) => (t.closesAt ? todayInKualaLumpur(new Date(t.closesAt)) : null);
 
+/** A part of a run in its own savepoint, so its failure leaves the rest of the run usable. Everything inside must query
+ * through the handle it is given. Null when it failed. */
+async function guarded<T>(tx: Tx, part: (inner: Tx) => Promise<T>): Promise<{ value: T } | null> {
+  try {
+    return { value: await tx.transaction((inner) => part(inner as Tx)) };
+  } catch {
+    return null;
+  }
+}
+
 /** What one run reads once for a cycle, and only when an email needs it. */
-function cycleReads(tx: Tx, tenantId: string, cycleId: string, now: Date) {
+function cycleReads(tenantId: string, cycleId: string, now: Date) {
   let world: Promise<LpWorld> | undefined, cc: Promise<boolean> | undefined, stopped: Promise<Set<string>> | undefined;
   let quiet: Promise<Set<string>> | undefined;
   return {
-    noProgress: () => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
-    world: () => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
-    ccOn: () => (cc ??= reminderCopiesManager(tx, tenantId)),
-    optedOut: () => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
+    noProgress: (tx: Tx) => (quiet ??= optedOutUsers(tx, tenantId, ['leader_progress'], now)),
+    world: (tx: Tx) => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
+    ccOn: (tx: Tx) => (cc ??= reminderCopiesManager(tx, tenantId)),
+    optedOut: (tx: Tx) => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
   };
 }
 type Reads = ReturnType<typeof cycleReads>;
@@ -56,12 +66,12 @@ type Reads = ReturnType<typeof cycleReads>;
 /** The line manager's account when they are copied: the setting is on, something of the person's own or their 360 is
  * waiting, and the manager is still here, holds neither a BG CEO seat nor the chair, and has another address. */
 async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: readonly Task[], reads: Reads): Promise<string | null> {
-  if (!tasks.some((t) => ['sec_own', 'sec_f360'].includes(sectionOf(t.key))) || !(await reads.ccOn())) return null;
-  const w = await reads.world();
+  if (!tasks.some((t) => ['sec_own', 'sec_f360'].includes(sectionOf(t.key))) || !(await reads.ccOn(tx))) return null;
+  const w = await reads.world(tx);
   const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
   const boss = me?.managerId == null ? undefined : w.counts.people.get(me.managerId);
   if (!boss?.appUserId || boss.left || boss.employmentId === w.counts.chairEmploymentId
-    || (w.audience.people.get(boss.id)?.bgCeoOf ?? '').trim() || (await reads.optedOut()).has(boss.appUserId)) return null;
+    || (w.audience.people.get(boss.id)?.bgCeoOf ?? '').trim() || (await reads.optedOut(tx)).has(boss.appUserId)) return null;
   const mail = new Map([...await tx.execute<{ id: string; email: string | null }>(sql`SELECT u.id, lower(p.primary_email) AS email
     FROM public.app_user u JOIN public.person p ON p.id = u.person_id
     WHERE u.tenant_id = ${tenantId} AND u.id IN (${userId}, ${boss.appUserId})`)].map((r) => [r.id, r.email]));
@@ -71,11 +81,11 @@ async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: read
 
 /** Where an HOD's line managers stand, under the Department review line: a box per department while their parts are open,
  * afterwards only for the departments they have all finished. Counts by line manager, never an employee's name. */
-async function hodBlock(userId: string, policy: Cycle['policy'], now: Date, reads: Reads) {
-  const w = await reads.world();
+async function hodBlock(tx: Tx, userId: string, policy: Cycle['policy'], now: Date, reads: Reads) {
+  const w = await reads.world(tx);
   const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
   if (!me || me.left || me.employmentId === w.counts.chairEmploymentId || !hodHasRole(w.audience.seats, String(me.id))
-    || (await reads.noProgress()).has(userId)) return null;
+    || (await reads.noProgress(tx)).has(userId)) return null;
   const today = todayInKualaLumpur(now);
   const open = HOD_PARTS.filter((part) => openNow(policy, part, today));
   const parts = open.length ? open : HOD_PARTS;
@@ -143,7 +153,9 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     toneOf(left)) : '';
   const items: string[] = [];
   const review = tasks.find((t) => t.key === 'hod_performance' || t.key === 'hod_potential');
-  const hod = review ? await hodBlock(userId, cycle.policy as Cycle['policy'], now, reads) : null;
+  // The department figures are extra: when they cannot be worked out the reminder still goes, without that box.
+  const figures = review ? await guarded(tx, (inner) => hodBlock(inner, userId, cycle.policy as Cycle['policy'], now, reads)) : null;
+  const hod = figures?.value ?? null;
   for (const section of SECTIONS) {
     const mine = tasks.filter((t) => sectionOf(t.key) === section);
     if (!mine.length) continue;
@@ -159,11 +171,14 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
     }
   }
   const mail = renderTemplate(entry, words, vals, `${base}/performance`, callout + items.join(''));
-  return { subject: mail.subject, bodyHtml: mail.html, ccUserId: await managerCopy(tx, tenantId, userId, tasks, reads) };
+  const copy = await guarded(tx, (inner) => managerCopy(inner, tenantId, userId, tasks, reads));
+  return { subject: mail.subject, bodyHtml: mail.html, ccUserId: copy?.value ?? null,
+    noHeadFigures: !!review && !figures, noCopy: !copy };
 }
 
-export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {
-  const none = { queued: 0 };
+export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date) {
+  const none = { queued: 0, noHeadFigures: 0, noCopy: 0, notWritten: 0 };
+  let noHeadFigures = 0, noCopy = 0, notWritten = 0;
   if (!(await emailKindOn(tx, tenantId, KIND))) return none;
   const today = todayInKualaLumpur(now);
   const schedule = await progressSchedule(tx, tenantId);
@@ -180,15 +195,21 @@ export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: strin
     if (!waiting) continue;
     const goes = emailsOn(waiting.graph.cycle.policy as Parameters<typeof emailsOn>[0], schedule, today).find((e) => e.email === 'reminder');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
-    const reads = cycleReads(tx, tenantId, cycle.id, now);
+    const reads = cycleReads(tenantId, cycle.id, now);
     for (const r of waiting.recipients) {
       if (!r.tasks.length || had.has(`${r.userId}:${cycle.id}`)) continue;
-      const mail = await render(tx, tenantId, r.userId, waiting.graph.cycle, r.tasks, now, reads);
-      if (mail) out.push({ userId: r.userId, kind: KIND, ...mail, ccUserId: mail.ccUserId ?? undefined, detail: { cycleId: cycle.id, day: today } });
+      const made = await guarded(tx, (inner) => render(inner, tenantId, r.userId, waiting.graph.cycle, r.tasks, now, reads));
+      if (!made) { notWritten += 1; continue; }
+      const mail = made.value;
+      if (!mail) continue;
+      if (mail.noHeadFigures) noHeadFigures += 1;
+      if (mail.noCopy) noCopy += 1;
+      out.push({ userId: r.userId, kind: KIND, subject: mail.subject, bodyHtml: mail.bodyHtml, ccUserId: mail.ccUserId ?? undefined,
+        detail: { cycleId: cycle.id, day: today, ...(mail.noHeadFigures ? { noHeadFigures: true } : {}) } });
     }
   }
   if (out.length) await queueEmails(tx, tenantId, actorId, out, now);
-  return { queued: out.length };
+  return { queued: out.length, noHeadFigures, noCopy, notWritten };
 }
 
 export async function recheckReminderMail(tx: Tx, tenantId: string, id: string, now: Date): Promise<boolean> {
@@ -196,6 +217,8 @@ export async function recheckReminderMail(tx: Tx, tenantId: string, id: string, 
     const { cycleId } = detail as { cycleId: string };
     const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycleId, now);
     const mine = waiting?.recipients.find((r) => r.userId === userId);
-    return waiting && mine?.tasks.length ? render(tx, tenantId, userId, waiting.graph.cycle, mine.tasks, now, cycleReads(tx, tenantId, cycleId, now)) : null;
+    if (!waiting || !mine?.tasks.length) return null;
+    const mail = await render(tx, tenantId, userId, waiting.graph.cycle, mine.tasks, now, cycleReads(tenantId, cycleId, now));
+    return mail && { subject: mail.subject, bodyHtml: mail.bodyHtml, ccUserId: mail.ccUserId };
   });
 }
