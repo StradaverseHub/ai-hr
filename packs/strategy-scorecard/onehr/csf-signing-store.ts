@@ -57,15 +57,29 @@ const WINDOW_ADMIN = "Only the super admin, or an admin whose role covers the wh
 const DISAGREE = "CSF signing: the plans' state after the write is not what the rules worked out.";
 const NEW_PICTURE = -1; // the picture being signed with, before it is saved
 
+/** The rules and the screens tell a group's units apart by name, as OneHR does, so units that share one are numbered: "Name", "Name (2)". The
+ * order is by id, so a unit keeps its number from one read to the next. */
+function tellApart(units: DbWorld["units"]): DbWorld["units"] {
+  const taken = new Set(units.map((u) => u.name));
+  const seen = new Set<string>();
+  const named = new Map([...units].sort((a, b) => (a.id < b.id ? -1 : 1)).map((u) => {
+    let name = u.name;
+    for (let n = 2; seen.has(name) || (name !== u.name && taken.has(name)); n++) name = `${u.name} (${n})`;
+    seen.add(name);
+    return [u.id, name] as const;
+  }));
+  return units.map((u) => ({ ...u, name: named.get(u.id) ?? u.name }));
+}
+
 export async function readWorld(tx: Tx, groupId: string, fy: number): Promise<DbWorld | null> {
-  return [...await tx.execute<{ w: DbWorld | null }>(sql`SELECT app.onehr_csf_sign_world(${groupId}::uuid, ${fy}::integer) AS w`)][0]?.w ?? null;
+  const w = [...await tx.execute<{ w: DbWorld | null }>(sql`SELECT app.onehr_csf_sign_world(${groupId}::uuid, ${fy}::integer) AS w`)][0]?.w ?? null;
+  return w && { ...w, units: tellApart(w.units) };
 }
 
 /** The store the signing rules expect, over one read. Names are the keys, as in OneHR; its writes stay in memory, and the one agree or
  * signature to save is left in `writes`. */
 export function storeOf(d: DbWorld, facts: ResetFacts | null = null): { store: CsfStore; writes: Write[]; me: CsfUserRow | null } {
   const nameOf = new Map(d.units.map((u) => [u.id, u.name]));
-  if (new Set(nameOf.values()).size !== nameOf.size) throw new Refuse("Two units of this group have the same name. Rename one before anyone signs.");
   const unit = (id: string | null): string => (id === null ? "" : nameOf.get(id) ?? id);
   const idOf = new Map(d.units.map((u) => [u.name, u.id]));
   const holders = new Map(d.units.map((u) => [u.name, u.holders]));
