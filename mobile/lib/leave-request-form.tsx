@@ -185,6 +185,8 @@ export function LeaveRequestForm({options,today,onSubmitted,notices={},cards=[]}
   const extrasRequired=!!selected&&(selected.requiresDocument||selected.employeeRemarkRequired);
   const extrasShown=extrasOpen||extrasRequired||!!draft.document||!!draft.command.reason||!!draft.command.employeeRemark;
   const dayParts:{d:LeaveCommand['durationType'];key:MessageKey}[]=[{d:'full_day',key:'dayPartFull'},{d:'half_day_am',key:'dayPartFirstHalf'},{d:'half_day_pm',key:'dayPartSecondHalf'},{d:'hourly',key:'hourly'}];
+  /** What an Emergency Leave that is divided into paid and unpaid days asks. */
+  const emergencyQuestions=(change:(patch:Pick<LeaveCommand,'reasonCategory'|'unpaidConsent'>)=>void)=><><Text style={{color:palette.muted}}>{t('emergencyCategory')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(['illness','personal','other'] as const).map(c=><Chip key={c} title={t(c)} selected={draft.command.reasonCategory===c} disabled={!!disabled} onPress={()=>change({reasonCategory:c})}/>)}</View>{checkbox(t('unpaidConsent'),!!draft.command.unpaidConsent,()=>change({unpaidConsent:!draft.command.unpaidConsent}))}</>;
   const header=<>
     {selected?.notice&&<NoteLine text={selected.notice}/>}
     {selected&&notices[selected.id]&&(notices[selected.id].detail?<InfoNote short={notices[selected.id].label} detail={notices[selected.id].detail!}/>:<Muted>{notices[selected.id].label}</Muted>)}
@@ -204,6 +206,9 @@ export function LeaveRequestForm({options,today,onSubmitted,notices={},cards=[]}
       <Muted>{o.action==='convert_to_emergency'&&o.toTypeName?t('convertNotice',{from:o.fromTypeName??selected?.name??'',to:o.toTypeName}):o.action==='split_unpaid'?t('splitNotice',{paid:o.paidDays??0,unpaid:o.unpaidDays??0}):t('ruleBlocked')}</Muted>
       {o.needsConsent&&checkbox(t('agreeRule'),!!draft.command.overrideConsent?.includes(o.consentToken),()=>putLeave({...draft,command:{...draft.command,overrideConsent:draft.command.overrideConsent?.includes(o.consentToken)?draft.command.overrideConsent.filter(c=>c!==o.consentToken):[...(draft.command.overrideConsent??[]),o.consentToken]}}))}
     </View>)}
+    {/* 559b2b0e — submitted as Emergency Leave for its short notice, under another leave type's form: the questions are asked
+        here, where the change is said. They change nothing the server counted, so the review stays. */}
+    {draft.preview?.emergencySplit&&!selected?.emergencySplit&&emergencyQuestions(patch=>putLeave({...draft,command:{...draft.command,...patch}}))}
     <Muted>{t('reviewBeforeSubmit')}</Muted>
     <Button busy={!!pending} title={pending?t('requesting'):draft.phase==='uncertain'?t('retrySameClock'):t('submitRequest')} disabled={!!pending||!!missingConsent||!!blocked} onPress={()=>void submit()}/>
     {draft.phase==='uncertain'?<Button title={t('checkReceipt')} onPress={()=>void recover()} kind="quiet"/>:<Button title={t('editRequest')} disabled={!!pending} kind="quiet" onPress={()=>putLeave({...draft,phase:'edit',command:{...draft.command,requestId:randomUUID(),overrideConsent:[]}})}/>}
@@ -233,7 +238,7 @@ export function LeaveRequestForm({options,today,onSubmitted,notices={},cards=[]}
       :<PickerField label={t('leaveDate')} mode="date" value={draft.command.startDate} today={today} disabled={!!disabled} onChange={v=>edit({startDate:v,endDate:v})}/>}
     {(selected?.durations.length??0)>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{dayParts.filter(p=>selected?.durations.includes(p.d)).map(p=><Chip key={p.d} title={t(p.key)} selected={p.d===draft.command.durationType} disabled={!!disabled} onPress={()=>edit({durationType:p.d,endDate:p.d==='full_day'?draft.command.endDate:draft.command.startDate})}/>)}</View>}
     {draft.command.durationType==='hourly'&&<View style={{flexDirection:'row',gap:10}}><PickerField label={t('fromTime')} mode="time" value={draft.command.fromTime} today={today} disabled={!!disabled} onChange={v=>edit({fromTime:v})}/><PickerField label={t('toTime')} mode="time" value={draft.command.toTime} today={today} disabled={!!disabled} onChange={v=>edit({toTime:v})}/></View>}
-    {selected?.emergencySplit&&<><Text style={{color:palette.muted}}>{t('emergencyCategory')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(['illness','personal','other'] as const).map(c=><Chip key={c} title={t(c)} selected={draft.command.reasonCategory===c} disabled={!!disabled} onPress={()=>edit({reasonCategory:c})}/>)}</View>{checkbox(t('unpaidConsent'),!!draft.command.unpaidConsent,()=>edit({unpaidConsent:!draft.command.unpaidConsent}))}</>}
+    {selected?.emergencySplit&&emergencyQuestions(edit)}
     {selected?.maternity&&<>{field(t('survivingChildren'),draft.command.survivingChildren==null?'':String(draft.command.survivingChildren),v=>edit({survivingChildren:v===''?undefined:Number(v)}))}<PickerField label={t('confinementDate')} mode="date" value={draft.command.confinementDate} today={today} disabled={!!disabled} onChange={v=>edit({confinementDate:v})}/></>}
     {extrasShown?<View style={{gap:8}}>
       <Text style={{color:palette.text,fontSize:16,fontWeight:'600'}}>{t('addReasonOrDocument')}{extrasRequired?` · ${t('required')}`:''}</Text>

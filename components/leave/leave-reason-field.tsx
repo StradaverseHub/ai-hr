@@ -28,12 +28,17 @@ const OPTIONAL: LeaveReasonRule = { setting: 'optional', reasonIds: [] };
  * is selected; anything else (typed by hand, a reason since renamed or deactivated, or one no longer ticked) shows as "kept",
  * selected, so saving the edit without touching the field keeps exactly what was recorded. It can be kept only while the
  * application stays on its leave type (`keep`). The server decides everything again (core/leave-reason.ts).
+ *
+ * 559b2b0e — while an application will be submitted as Emergency Leave for its short notice, `rule` is Emergency Leave's, on the
+ * apply forms: its list, and whether a reason must be given. A reason chosen before that Emergency Leave does not offer is no
+ * longer chosen; it comes back with dates that keep the original leave type.
  */
 export function LeaveReasonField({
   reasons,
   rule = OPTIONAL,
   current,
   keep = true,
+  keepPlace = false,
   note,
 }: {
   reasons?: readonly LeaveReasonChoice[];
@@ -43,6 +48,8 @@ export function LeaveReasonField({
   current?: { reason?: string | null };
   /** The recorded reason may be kept as it is: editing, with the application's own leave type chosen. */
   keep?: boolean;
+  /** With a leave type that shows no Reason field: leave its place empty, because another date brings it back (559b2b0e). */
+  keepPlace?: boolean;
   /** Why the recorded reason could not be carried over: drawn under the field while the leave type does not offer it. */
   note?: ReactNode;
 }) {
@@ -52,7 +59,14 @@ export function LeaveReasonField({
   const [typed, setTyped] = useState(recorded ?? '');
   const [choice, setChoice] = useState(listed ? listed.id : recorded ? KEEP_LEAVE_REASON : current && keep ? NO_LEAVE_REASON : '');
 
-  if (rule.setting === 'hidden') return null;
+  if (rule.setting === 'hidden') {
+    // The room of the field and nothing in it: not seen, not reached by the keyboard, not posted.
+    return keepPlace ? (
+      <div aria-hidden className="invisible" data-testid="leave-reason-place">
+        <Field label={t('fieldReason')}><input type="text" disabled tabIndex={-1} className={inputCls} /></Field>
+      </div>
+    ) : null;
+  }
   const required = rule.setting === 'required';
   const label = { label: t(required ? 'fieldReasonRequired' : 'fieldReason'), required, requiredAriaLabel: t('requiredMark') };
 

@@ -11,7 +11,6 @@
  * NO ACTION REDRAWS THE APP FRAME (ADR 0181): each answers with a value, and the page redraws itself below the frame.
  */
 import { getTranslations } from 'next-intl/server';
-import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { ApprovalTemplateRefusedError } from '@/core/leave-approval-template-fields';
 import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 import {
@@ -23,6 +22,7 @@ import { requireAdmin } from '@/lib/authz';
 import { pgErrorDetail } from '@/lib/db-error';
 import { LeaveWorkflowError, type LeaveWorkflowForeignValue } from '@/lib/leave-workflow-order';
 import { publicErrorMessage } from '@/lib/public-error';
+import { leaveLockRefusal } from '../leave-busy-text';
 import { choosingLeaveTypeWords } from './page-data';
 
 type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -33,12 +33,11 @@ async function refusal(e: unknown): Promise<string> {
   if (e instanceof LeaveWorkflowError) return (await getTranslations('leaveApprovalTemplates.workflows.refused'))(e.code);
   // The levels and the CC people are refused in the words the form has always shown.
   if (e instanceof ApprovalTemplateRefusedError) return e.message;
-  if (e instanceof LeaveDependencyUnavailable) return (await getTranslations('admin.leaveTypeList.reason'))('busy');
   if (e instanceof LeaveWorkflowChosenError) {
     const t = await getTranslations('leaveApprovalTemplates.chosen');
     return t(e.act, { names: (await choosingLeaveTypeWords()).namesOf(e.leaveTypes) });
   }
-  return publicErrorMessage(e);
+  return publicErrorMessage(await leaveLockRefusal(e));
 }
 async function answered<T>(act: () => Promise<T>): Promise<Answer<T>> {
   try {

@@ -8,10 +8,12 @@ import { Field, inputCls } from './ui';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import type { LeaveApprovalFlowAction, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
 import type { LeaveReasonRule } from '@/lib/leave-reason-choice';
+import { balanceTypeIdOf, noticeConversionIn, submissionOf, type ShortNoticeSetting } from '@/lib/leave-short-notice';
 import type { LeaveTypeOffer, ReplacementCreditLines } from '@/lib/leave-type-offer';
 import { ApprovalFlow } from './leave/approval-flow';
 import { LeaveFiguresStrip } from './leave/leave-figures-strip';
 import { LeaveTypeOfferField, NoLeaveDaysLine, ReplacementCreditList, hasLeaveTypeOffers } from './leave/leave-type-offer';
+import { SubmittedAs, SubmittedAsFigures, balanceLine } from './leave/submitted-as';
 import {
   HalfDayEndField,
   NO_HALF_DAY_ENDS,
@@ -55,22 +57,23 @@ export type LeavePreview = {
   halfDayEdgeNotWorkingDay?: readonly { date: string; edge: 'first' | 'last' }[];
 };
 
-/** One configured exception the employee must be told about — and, unless it merely refuses, agree to. */
+/** One configured exception the employee must be told about — and, for unpaid days, agree to. */
 export type LeaveOverrideNotice = {
   trigger: string;
   action: string;
   /** Posted back as `overrideConsent` when the employee ticks Yes. The SERVICE refuses the rule without it. */
   consentToken: string;
-  /** false for a `block` rule: there is nothing to agree to, only a refusal to explain up front. */
+  /** false for a `block` rule, which only refuses, and for a conversion, which HR's setting decides (559b2b0e). */
   needsConsent: boolean;
   fromTypeName: string | null;
+  /** Of a conversion: the leave type the application is submitted as; null: there is no active one, so it cannot be sent. */
+  toTypeName?: string | null;
   daysInAdvance?: number;
   minAdvanceDays?: number | null;
   /** Advance Notice — calendar days or working days (7daac043): the UNIT both figures above are measured in.
    *  Absent ⇒ calendar days, the reading every leave type had before it shipped. READ IT before wording the
    *  notice: on a working-days type `daysInAdvance` is a working-day count, so printing it under the
-   *  calendar-days sentence tells an employee they gave 3 days' notice when their wall calendar says 5 — on
-   *  the very dialog they must tick to consent. */
+   *  calendar-days sentence tells an employee they gave 3 days' notice when their wall calendar says 5. */
   minAdvanceDayType?: 'calendar_days' | 'working_days';
   paidDays?: number;
   unpaidDays?: number;
@@ -149,6 +152,9 @@ export type LeaveTypeOption = {
   offer?: LeaveTypeOffer | null;
   /** df384f3d — whether this type's Reason field is Required, Optional or Not shown, and which reasons it offers. */
   reasonRule?: LeaveReasonRule;
+  /** 559b2b0e — what an application of this type is submitted as when the notice is too short, while HR's setting is on for
+   *  it. Absent for every other type, whose form is as it was. */
+  shortNotice?: ShortNoticeSetting;
 };
 
 /**
@@ -170,9 +176,9 @@ export type LeaveFormOpening = {
   confinementDate: string;
   survivingChildren: string;
   preview: LeavePreview | null;
+  /** The balance of the leave type the application would be submitted as: `typeId`, or Emergency Leave where the preview
+   *  converts it (559b2b0e). */
   summary: LeaveApplySummary | null;
-  /** Emergency Leave is split into paid and unpaid parts here, which only Apply for Leave can send. */
-  emergencySplits: boolean;
 };
 
 /** The form's fields as separate parts, for a caller with its own layout. Each part keeps its place whatever is chosen. */
@@ -184,6 +190,8 @@ export type LeaveFormParts = {
   endDate: ReactNode;
   /** The two half-day choices; null when no leave type here has any. */
   halfDays: ReactNode;
+  /** What the application will be submitted as (559b2b0e); null when HR's setting is on for no leave type here. */
+  submittedAs: ReactNode;
   /** Available, this application and what is left. */
   figures: ReactNode;
   /** The caller's own Reason field, for the chosen leave type (`reasonField`). */
@@ -233,6 +241,7 @@ export function LeaveDurationFields({
   replacementCredits,
   approvalFlowAction,
   reasonField,
+  onSubmittedAsChange,
 }: {
   types: LeaveTypeOption[];
   /** 76dbcaa1 — the leave type to open on, when the employee arrived from a named Apply action. */
@@ -300,8 +309,13 @@ export function LeaveDurationFields({
   replacementCredits?: ReplacementCreditLines | null;
   /** 4ba2e127 — who would approve the application, shown below the dates. Given by Request and Request on Behalf only. */
   approvalFlowAction?: LeaveApprovalFlowAction;
-  /** df384f3d — the Reason field for the leave type chosen on this form (undefined while none is). */
-  reasonField?: (leaveType: LeaveTypeOption | undefined) => ReactNode;
+  /** df384f3d — the Reason field for the leave type chosen on this form (undefined while none is). While the application will
+   *  be submitted as Emergency Leave, `rule` is that leave type's (559b2b0e), as the submission judges it. `keepPlace`: the
+   *  other of the two shows the field, so a rule without one leaves its place empty rather than closing it. */
+  reasonField?: (leaveType: LeaveTypeOption | undefined, rule: LeaveReasonRule | undefined, keepPlace: boolean) => ReactNode;
+  /** 559b2b0e — the name of the leave type the application will be submitted as when it is not the one chosen, for the submit
+   *  button; null while it stays as it was chosen or cannot be sent from this form. */
+  onSubmittedAsChange?: (name: string | null) => void;
 }) {
   const t = useTranslations('leave');
   // Cross-namespace reuse (already the convention on this page — app/leave/page.tsx holds two translators):
@@ -334,6 +348,12 @@ export function LeaveDurationFields({
   const [preview, setPreview] = useState<LeavePreview | null>(opening?.preview ?? null);
   const [, startPreviewTransition] = useTransition();
   const [summary, setSummary] = useState<LeaveApplySummary | null>(opening?.summary ?? null);
+  // 559b2b0e — the server's last answer about the notice, with the employee and leave type it was given for. It stays while the
+  // days are counted again, so the form does not change to and fro; `preview` alone is the current answer.
+  const [noticeAnswer, setNoticeAnswer] = useState<{ subject: string; conversion: LeaveOverrideNotice | null; splits: boolean } | null>(() =>
+    opening?.preview
+      ? { subject: `${ownEmploymentId ?? ''}|${opening.typeId}`, conversion: noticeConversionIn(opening.preview.overrides), splits: opening.preview.isEmergencySplit }
+      : null);
   // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
   const [eventDate, setEventDate] = useState(opening?.eventDate ?? '');
   // 4ba2e127 — held here because an emergency for illness is filed as Medical Leave first, whose approvers may differ.
@@ -382,6 +402,13 @@ export function LeaveDurationFields({
   }, [visibleTypes, typeId, opening]);
 
   const selected = types.find((x) => x.id === typeId);
+  // 559b2b0e — WHAT THIS APPLICATION WILL BE SUBMITTED AS, by the server's answer for the dates on the form. Everything that
+  // depends on the leave type below (balance, reason, approvers, the questions of a divided Emergency Leave, the submit button)
+  // follows `to`; the submission decides it again and converts whether or not this form knew.
+  const shortNotice = selected?.shortNotice;
+  const noticeKnown = noticeAnswer?.subject === `${employmentId}|${typeId}` ? noticeAnswer : null;
+  const conversion = noticeKnown?.conversion ?? null;
+  const to = submissionOf(shortNotice, conversion, noticeKnown?.splits ?? false);
   // c507f512 revision 5 — the days beside the types and the credits are the signed-in person's own. While the form is for
   // somebody else, the list holds the names alone.
   const ownLeave = !employeeOptions || employmentId === ownEmploymentId;
@@ -399,6 +426,9 @@ export function LeaveDurationFields({
   // the server takes the ordinary single-request path and there is no cascade to consent to — so the special
   // UI comes off and the type renders like any other (balance summary and document fields included).
   const isEmergency = selected?.code === 'EMERGENCY' && !selected?.borrowsBalance;
+  // 559b2b0e (D4) — an application converted into it is divided the same way, so it asks the same two questions; without them
+  // one that needs unpaid days could not be sent at all.
+  const isDivided = isEmergency || !!to?.splits;
   // Maternity (Phase-B #13, ADR-0062): when MATERNITY is selected, capture the EA s.37 paid-allowance facts —
   // surviving-children count + confinement date. The 98-day leave is always granted; the server computes
   // whether the paid ALLOWANCE is withheld (qualifying-service / 5th-child) and, if so, grants the leave
@@ -427,11 +457,15 @@ export function LeaveDurationFields({
     if (!(span > 0)) return null;
     return Math.round((span / 60) * 100) / 100;
   })();
-  const hourlyWindow = opening && hourlyTotal != null ? `${fromTime}|${toTime}` : null;
+  // 559b2b0e — also asked where too little notice changes the leave type, which hourly leave can have too.
+  const hourlyWindow = (opening || shortNotice) && hourlyTotal != null ? `${fromTime}|${toTime}` : null;
 
   // c507f512 — the questions the opening figures already answer; the first one that differs is the first one asked.
   const previewQuestion = [employmentId, typeId, effectiveDuration, start, end, sentEventDate, sentHalfDayEdge, hourlyWindow].join('|');
-  const summaryQuestion = [employmentId, typeId, sentEventDate].join('|');
+  // 559b2b0e — the balance shown is the one the application is paid from.
+  const balanceTypeId = to ? balanceTypeIdOf(to) : typeId;
+  const summaryQuestion = [employmentId, balanceTypeId, sentEventDate].join('|');
+  const [summaryAnswers, setSummaryAnswers] = useState(opening?.summary ? summaryQuestion : '');
   const previewOpenedFor = useRef(opening && (opening.preview || !opening.typeId) ? previewQuestion : null);
   const summaryOpenedFor = useRef(opening && (opening.summary || !opening.typeId) ? summaryQuestion : null);
 
@@ -455,6 +489,7 @@ export function LeaveDurationFields({
     if (!previewAction || (effectiveDuration === 'hourly' && !hourlyWindow) || !employmentReady || !typeId || !start || endDate < start) {
       setIsUpdating(false);
       setDayPanel(null);
+      setNoticeAnswer(null);
       return;
     }
     setNoticesHeight(noticesRef.current?.offsetHeight ?? 0);
@@ -479,6 +514,7 @@ export function LeaveDurationFields({
         }
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
+        setNoticeAnswer(r && { subject: `${employmentId}|${typeId}`, conversion: noticeConversionIn(r.overrides), splits: r.isEmergencySplit });
         setDayPanel(r?.dayRows?.length ? { rows: r.dayRows, start, end: endDate, halves: halfDayEndsOf(sentHalfDayEdge) } : null);
         setIsUpdating(false);
       });
@@ -489,7 +525,8 @@ export function LeaveDurationFields({
 
   // Employee apply-popup enhancement: the entitlement summary for the selected leave type (rendered as
   // Pending approval / Available since r76; the action's payload is unchanged).
-  // Keyed on (employmentId, typeId) ONLY — it is date-independent, so changing the dates must not re-fetch it.
+  // Keyed on (employmentId, the type the days come from) ONLY — it is date-independent, so changing the dates must not re-fetch
+  // it unless they change what the application is submitted as (559b2b0e).
   // Reuses the same employmentReady guard as the preview so the admin on-behalf path never renders the
   // admin's own figures under someone else's name while the selector is still empty.
   useEffect(() => {
@@ -497,21 +534,26 @@ export function LeaveDurationFields({
     if (summaryOpenedFor.current === summaryQuestion) return;
     summaryOpenedFor.current = null;
     if (opening) setSummary(null); // its "left after approval" must never mix two leave types
-    if (!employmentReady || !typeId) {
+    if (!employmentReady || !balanceTypeId) {
       setSummary(null);
       return;
     }
     const handle = setTimeout(() => {
       const req = ++summaryReq.current;
       startSummaryTransition(async () => {
-        const r = await summaryAction({ employmentId, leaveTypeId: typeId, ...(sentEventDate ? { eventDate: sentEventDate } : {}) });
+        const r = await summaryAction({ employmentId, leaveTypeId: balanceTypeId, ...(sentEventDate ? { eventDate: sentEventDate } : {}) });
         if (req !== summaryReq.current) return; // stale reply — a newer type/employee was picked meanwhile
         setSummary(r);
+        setSummaryAnswers(summaryQuestion);
       });
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- summaryQuestion is these same values
-  }, [summaryAction, employeeOptions, employmentId, typeId, sentEventDate]);
+  }, [summaryAction, employeeOptions, employmentId, balanceTypeId, sentEventDate]);
+  // 559b2b0e — beside "will be submitted as", a figure of the other leave type is never shown, not for a moment.
+  const balance = summaryAnswers === summaryQuestion ? summary : null;
+  // Until it is read the figure is a dash and is marked as being read, from the moment another leave type's is needed.
+  const balanceWaits = !!balanceTypeId && (!employeeOptions || !!employmentId) && summaryAnswers !== summaryQuestion;
 
   // "{value} Days" — the same format the balance table uses; a gated (null) figure shows a dash.
   //
@@ -542,8 +584,7 @@ export function LeaveDurationFields({
   // 4ba2e127 — what the approvers depend on: the employee, the leave type and the days as the count above gives them. The
   // dates themselves are part of the question only where they decide which leave types it is filed as (a split Emergency
   // Leave, too little notice) or where there is no count to say so, so choosing other dates of the same length asks nothing.
-  const datesDecideFlow = isEmergency || !preview || preview.isEmergencySplit
-    || !!preview.overrides?.some((o) => o.trigger === 'advance_notice_not_met' && o.action === 'convert_to_emergency');
+  const datesDecideFlow = isDivided || !preview || preview.isEmergencySplit || noticeConversionIn(preview.overrides) !== null;
   const flowEnd = effectiveDuration === 'full_day' ? end || start : start;
   const flowQuestion: LeaveApprovalFlowQuestion | null = typeId && (!employeeOptions || employmentId) ? {
     employmentId,
@@ -552,8 +593,37 @@ export function LeaveDurationFields({
     durationType: effectiveDuration,
     ...(datesDecideFlow && start && flowEnd >= start ? { startDate: start, endDate: flowEnd, ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}) } : {}),
     ...(hourlyTotal != null ? { fromTime, toTime } : {}),
-    ...(isEmergency && reasonCategory === 'illness' ? { reasonCategory } : {}),
+    ...(isDivided && reasonCategory === 'illness' ? { reasonCategory } : {}),
   } : null;
+
+  // 559b2b0e — what the submission is known to refuse has no approvers: no active Emergency Leave, or a part of a day that would
+  // become a divided one, which is taken in whole days.
+  const flowRefused = conversion && !to ? t('submittedAs.none')
+    : to?.splits && (effectiveDuration !== 'full_day' || sentHalfDayEdge) ? t('errors.durationNotAllowed', { typeName: to.label }) : null;
+  // 559b2b0e — a divided Emergency Leave cannot be sent from Edit & Resubmit, so its button does not say so.
+  const submitName = to && !(opening && to.splits) ? to.label : null;
+  useEffect(() => {
+    onSubmittedAsChange?.(submitName);
+  }, [submitName, onSubmittedAsChange]);
+  // df384f3d, 559b2b0e — the Reason field asks what the leave type the application is submitted as asks. Where only one of the
+  // two shows the field, its place is kept.
+  const reasonRule = to ? to.reasonRule : selected?.reasonRule;
+  const reasonPart = reasonField?.(selected, reasonRule,
+    !!shortNotice?.to && [selected?.reasonRule, shortNotice.to.reasonRule].some((rule) => rule?.setting !== 'hidden'));
+  // "Will be submitted as": Apply shows it for a leave type with the setting. A caller's own layout keeps its place for every
+  // type as soon as one of them has it, so that choosing another moves nothing.
+  const shortNoticeTypes = visibleTypes.flatMap(({ id, label, shortNotice: setting }) => (setting ? [{ id, label, shortNotice: setting }] : []));
+  const submittedAsArea = selected && (shortNotice || conversion || (arrange && shortNoticeTypes.length > 0)) ? (
+    <SubmittedAs
+      chosen={selected}
+      known={noticeKnown !== null}
+      conversion={conversion}
+      to={to}
+      busy={isUpdating}
+      detail={arrange ? (target) => balanceLine(t, target) : undefined}
+      roomFor={arrange ? shortNoticeTypes : shortNoticeTypes.filter(({ id }) => id === typeId)}
+    />
+  ) : null;
 
   // c507f512 — the parts both layouts are made of: Apply for Leave below, and a caller's own (`arrange`).
   const chooseType = (id: string) => {
@@ -656,47 +726,33 @@ export function LeaveDurationFields({
   );
 
   /* ── Override Leave Application (56910869): TELL THE EMPLOYEE, THEN ASK ────────────────────────
-      No application is silently turned into something else. When HR has configured an exception that
-      would CHANGE this application — submit it as Emergency Leave because the notice period was missed,
-      or take part of it unpaid because the balance falls short — the employee sees exactly what will
-      happen and must tick Yes before the form will submit. Ticking nothing submits nothing.
+      When the balance falls short and HR's rule takes the rest unpaid, the employee sees exactly how many
+      days that is and must tick Yes before the form will submit. Ticking nothing submits nothing.
 
-      THE TICK IS NOT THE GATE. The service re-evaluates every rule at submission and refuses a
-      converting rule whose token is missing (LeaveOverrideConsentRequiredError), so a client that skips
-      this block cannot get a converted application through. This is how the employee is ASKED; the
-      server is what makes the answer binding.
+      THE TICK IS NOT THE GATE. The service re-evaluates every rule at submission and refuses this one while
+      its token is missing (LeaveOverrideConsentRequiredError), so a client that skips the block cannot get
+      unpaid days through. This is how the employee is ASKED; the server is what makes the answer binding.
 
       A `block` rule renders as an explanation with no tick — there is nothing to agree to, and saying
-      so here saves the employee filling in the rest of a form that will be refused. */
-  const overrideNotice = (preview?.overrides ?? []).length > 0 && (
+      so here saves the employee filling in the rest of a form that will be refused.
+
+      559b2b0e — an application submitted as Emergency Leave for its short notice is asked nothing: that is
+      `submittedAsArea` above. These are then the rules of Emergency Leave. */
+  // c507f512 — Edit & Resubmit cannot send one that would be divided; the parts are sent by Apply for Leave only.
+  const dividedElsewhere = !!opening && !!to?.splits;
+  const otherRules = (preview?.overrides ?? []).filter((o) => o.action !== 'convert_to_emergency');
+  const overrideNotice = (otherRules.length > 0 || dividedElsewhere) && (
     <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/40 sm:col-span-2">
       <p className="text-xs font-medium text-foreground">{t('override.title')}</p>
-      {preview!.overrides!.map((o) => (
+      {dividedElsewhere && <p className="text-xs font-medium text-foreground">{t('errors.resubmitSplit')}</p>}
+      {otherRules.map((o) => (
         <div key={o.consentToken} className="space-y-1.5">
           <p className="text-xs text-foreground">
-            {o.action === 'convert_to_emergency'
-              ? // Advance Notice — calendar days or working days (7daac043). BOTH numbers in this
-                // sentence are counted in the rule's configured unit, so the sentence has to name that
-                // unit: a working-days rule gets the "working day(s)" wording, everything else keeps the
-                // sentence it has always had, word for word.
-                t(
-                  o.minAdvanceDayType === 'working_days'
-                    ? 'override.convertNoticeWorking'
-                    : 'override.convertNotice',
-                  {
-                    typeName: o.fromTypeName ?? '',
-                    days: o.minAdvanceDays ?? 0,
-                    given: o.daysInAdvance ?? 0,
-                  },
-                )
-              : o.action === 'split_unpaid'
-                ? t('override.splitNotice', { paid: o.paidDays ?? 0, unpaid: o.unpaidDays ?? 0 })
-                : t('override.blockNotice', { typeName: o.fromTypeName ?? '' })}
+            {o.action === 'split_unpaid'
+              ? t('override.splitNotice', { paid: o.paidDays ?? 0, unpaid: o.unpaidDays ?? 0 })
+              : t('override.blockNotice', { typeName: o.fromTypeName ?? '' })}
           </p>
-          {o.action === 'convert_to_emergency' && opening?.emergencySplits ? (
-            // c507f512 — nothing to agree to here: the parts it would be split into are sent by Apply for Leave only.
-            <p className="text-xs font-medium text-foreground">{t('errors.resubmitSplit')}</p>
-          ) : o.needsConsent && (
+          {o.needsConsent && (
             <label className="flex items-start gap-2 text-xs text-foreground">
               <input
                 type="checkbox"
@@ -708,11 +764,7 @@ export function LeaveDurationFields({
                 required
                 className="mt-0.5 h-4 w-4 rounded border-border"
               />
-              <span>
-                {o.action === 'convert_to_emergency'
-                  ? t('override.convertConfirm')
-                  : t('override.splitConfirm')}
-              </span>
+              <span>{t('override.splitConfirm')}</span>
             </label>
           )}
         </div>
@@ -899,7 +951,7 @@ export function LeaveDurationFields({
     // What is left is Available less the days the balance pays for, as the service's own preview counts it
     // (core/leave.ts previewLeaveDeduction, availableAfter); a figure HR hides stays hidden in both places.
     const unpaid = preview?.unpaidDays ?? preview?.overrides?.find((o) => o.action === 'split_unpaid')?.unpaidDays ?? 0;
-    const left = preview && summary?.available != null ? Math.round((summary.available - (preview.days - unpaid)) * 100) / 100 : null;
+    const left = preview && balance?.available != null ? Math.round((balance.available - (preview.days - unpaid)) * 100) / 100 : null;
     return arrange({
       leaveType: leaveTypeField,
       duration: durationField,
@@ -926,15 +978,16 @@ export function LeaveDurationFields({
           <HalfDayEndField keepPlace side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
         </div>
       ) : null,
+      submittedAs: submittedAsArea,
       figures: (
         <LeaveFiguresStrip
-          available={summary?.available}
+          available={balance?.available}
           thisApplication={preview?.days}
           left={left}
-          busy={isUpdating || isSummarizing}
+          busy={isUpdating || balanceWaits}
         />
       ),
-      reason: reasonField?.(selected),
+      reason: reasonPart,
       typeDetails: (
         <>
           {offerDetails && <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">{offerDetails}</div>}
@@ -1037,8 +1090,23 @@ export function LeaveDurationFields({
         </div>
       )}
 
+      {/* 559b2b0e — what it will be submitted as, and that leave type's two figures, before the approvers it asks. */}
+      {submittedAsArea}
+      {submittedAsArea && (
+        <SubmittedAsFigures
+          days={daysValue(preview?.days)}
+          available={daysValue(balance?.available)}
+          pending={daysValue(balance?.pending)}
+          expiringSoon={balance?.expiringSoon != null ? daysValue(balance.expiringSoon) : null}
+          chosen={selected?.label ?? ''}
+          to={to}
+          possible={shortNotice?.to ?? null}
+          busy={isUpdating || balanceWaits}
+        />
+      )}
+
       {/* 4ba2e127 (decision D2) — below the dates, so that another leave type with other approvers moves no date box. */}
-      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} />}
+      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} submittedAs={to?.label ?? null} possible={shortNotice?.to?.label ?? null} refused={flowRefused} />}
 
       {applyNotice}
 
@@ -1068,7 +1136,10 @@ export function LeaveDurationFields({
           `available` are still PICKED verbatim from the same server action — `available` is
           availableLeaveBalance, the figure the submit-time guard measures against (the r72 cdf9ca48
           invariant), so the popup and the guard still cannot diverge. Nothing is recomputed here. */}
-      {!isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (
+      {/* 559b2b0e — with "Will be submitted as" on the form, the two figures stand there and only what the days ask for is here. */}
+      {submittedAsArea ? offerDetails && (
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs sm:col-span-2">{offerDetails}</div>
+      ) : !isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs sm:col-span-2">
           {summary ? (
             <table className="w-full">
@@ -1117,8 +1188,8 @@ export function LeaveDurationFields({
           half-day-schedule detail stays visible inside the day-by-day panel (half rows read 0.5) and the
           emergency split reminder is already rendered in full by the isEmergency block below. */}
 
-      {isEmergency && (
-        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+      {isDivided && (
+        <div data-testid="divided-emergency" className={`space-y-3 rounded-lg border border-border bg-muted/30 p-3${isEmergency ? '' : ' sm:col-span-2'}`}>
           <Field label={t('emergency.reasonCategoryLabel')}>
             <select name="reasonCategory" value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value)} className={inputCls}>
               <option value="illness">{t('emergency.reasonCategory.illness')}</option>
@@ -1158,7 +1229,7 @@ export function LeaveDurationFields({
       )}
 
       {/* df384f3d — the Reason field, then the remark, which no leave type requires here any more. */}
-      {reasonField?.(selected)}
+      {reasonPart}
 
       {showDocumentFields && !isEmergency && (
         <Field label={t('employeeRemarkOptionalLabel')}>
