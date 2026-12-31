@@ -209,11 +209,12 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   const cohortIds=[...new Set(expectedSources.map(row=>row.companyId))].sort();expect(cohortIds).toHaveLength(70);
   const sourceRows=await h.owner.client`select e.id as "employmentId",e.person_id as "personId",e.company_id as "companyId",a.department_id as "departmentId",a.employment_type as "employmentType",e.hired_on::text as "hiredOn",a.valid_from::text as "validFrom" from employment e join assignment a on a.tenant_id=e.tenant_id and a.employment_id=e.id and a.superseded_at is null where e.tenant_id=${b.tenantId} order by e.id`;
   expect(sourceRows).toEqual(expectedSources.map(row=>({...row,employmentType:'contract',hiredOn:start,validFrom:start})));
+  // employment.end_recorded_at (11170) is left out: it comes with the journal below.
   const cohortFacts=async()=>(await h.owner.client<{companies:number;people:number;employments:number;assignments:number;fingerprint:string}[]>`
    with facts as(
     select 'company' as kind,c.id,to_jsonb(c) as image from company c where c.tenant_id=${b.tenantId} and c.id=any(${cohortIds}::uuid[])
     union all select 'person',p.id,to_jsonb(p) from person p join employment e on e.tenant_id=p.tenant_id and e.person_id=p.id where e.tenant_id=${b.tenantId}
-    union all select 'employment',e.id,to_jsonb(e) from employment e where e.tenant_id=${b.tenantId}
+    union all select 'employment',e.id,to_jsonb(e)-'end_recorded_at' from employment e where e.tenant_id=${b.tenantId}
     union all select 'assignment',a.id,to_jsonb(a) from assignment a where a.tenant_id=${b.tenantId}
    ) select count(*) filter(where kind='company')::int as companies,count(*) filter(where kind='person')::int as people,count(*) filter(where kind='employment')::int as employments,count(*) filter(where kind='assignment')::int as assignments,encode(sha256(convert_to(string_agg(kind||':'||image::text,E'\n' order by kind,id),'UTF8')),'hex') as fingerprint from facts`)[0];
   expect(await cohortFacts()).toMatchObject({companies:70,people:1000,employments:1000,assignments:1000});
