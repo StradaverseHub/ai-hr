@@ -9434,3 +9434,119 @@ this source reservation.
 `12710_onehr_yearend_dept_review` (journal timestamp `1795495012710`, inside the 12700-12790 hold): two nullable columns on the cycle participant table and one read function for the department review.
 
 `12820_onehr_yearend_leader_reads` and `12830_onehr_yearend_calc_leader_release` (journal timestamps `1795495012820` and `1795495012830`): read policies for leaders on the Year-End tables, and one more column grant for the calculation login. After 12830 runs, the installation DBA runs `deploy/runner-control/yearend-calc-role.sql` again.
+
+# Performance: access, Year-End calibration and release, 31 December 2026
+
+Access settings and the seat directory, Year-End calibration, Talent Box and release steps, and the late pass reopen.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `12500_onehr_access_settings` | `15900` | `1795495012500` | `91447033cf200664d15468d5e0e9f3f90f0df47eb1944b0601e4871d6ba8677c` |
+| `12510_onehr_my_access` | `15910` | `1795495012510` | `267d5e8a8829054484425c546da02d59e27c2a829a0e3509c83f32d92168f276` |
+| `12520_onehr_seat_directory` | `15920` | `1795495012520` | `bd98a191dfc0a596ccc411f5ac139d649bd3c326de3f7dfdda74b43a7d08caa0` |
+| `12700_onehr_yearend_calibration_writes` | `16100` | `1795495012700` | `0fb1746a4e995255c5cfa07208d1c64ddabcea2370f8f47f55f7779a083dbfdb` |
+| `12710_onehr_yearend_dept_review` | `16110` | `1795495012710` | `e62110ff55bea2a60696971670b8bebd6e90a4c74fe325d139af2ca5b9e73a3d` |
+| `12750_onehr_yearend_curve_pass` | `16150` | `1795495012750` | `1d8d203fa4945e3fb1847df27168769aa76d6ad0524edd195f867bd4886d5354` |
+| `12760_onehr_yearend_pbt_achievement` | `16160` | `1795495012760` | `391f705362f66c621040dfef920bd6b95c30693c06babb316318c60240ea7b58` |
+| `12770_onehr_yearend_cycle_module` | `16170` | `1795495012770` | `4418c9350f7b33c369e78c03a186ba3b5cce4611f669b7a0ac1bc3ef3a98cf26` |
+| `12773_onehr_yearend_group_lock_people` | `16173` | `1795495012773` | `06cf4017d3e773dc22294831d21f1ac3796fe28a910d019ad9d33ade3074893f` |
+| `12780_onehr_yearend_tbox_lock` | `16180` | `1795495012780` | `9dc61f15418d2ffb38e915aff760af965b0007ff92130164157ec0d9b39986ea` |
+| `12785_onehr_yearend_tbox_step` | `16185` | `1795495012785` | `d8fae57dfb4a517bad3652ff1c73dfb12cdd5d2330d05967be6ff1cc797ba364` |
+| `12790_onehr_yearend_unit_lock_group` | `16190` | `1795495012790` | `1a6184ae1f14e3c9539065ddb5a60ff4f6cf80867ae21f2578e54346fea615fb` |
+| `12791_onehr_yearend_tbox_round2_writes` | `16191` | `1795495012791` | `5c1435340dd331fcaf243d3a78cd990439d8de621d5bf2f45ad5c8c94498266d` |
+| `12800_onehr_yearend_final_band` | `16200` | `1795495012800` | `2576ea589911a378e16f58b0b4a0cfa1ea5d79431b379141f9780d16706eff84` |
+| `12810_onehr_yearend_release_account` | `16210` | `1795495012810` | `befa9d95a305705306f6d4dc5cfaf9007f5594f0576b4b5135ba2a18e5c11f3b` |
+| `12811_onehr_yearend_final_band_remark` | `16211` | `1795495012811` | `e96db02b09dc0856de1d108982c5d90299b486e76ea4be768e2df33492d03651` |
+| `12820_onehr_yearend_leader_reads` | `16220` | `1795495012820` | `a8a6bbaa9731eeffc28489d6a0706714dc2c21b1f4f0bac4ba9359c216d631f4` |
+| `12830_onehr_yearend_calc_leader_release` | `16230` | `1795495012830` | `ca0732cf3d677266616297d67e65a234c2d32ead52f4560fd0b78ca9943da9de` |
+| `13200_onehr_late_pass_reopen` | `16600` | `1795495013200` | `8ec33cf77ce5ad2103c1512424bcc892ff4bb73f71bc2fb34dc10df30d67ad21` |
+
+# Performance: unit KPIs, early year and split-year cycles, 31 December 2026
+
+Setting remarks, Year-End Talent Box rounds, unit KPIs, the early year, reopening, rater forms, release facts, the notice bar and split-year cycles.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `13201_onehr_setting_remark` | `16601` | `1795495013201` | `62314e3c72ea905c3172f681e1a87bed69b7a352aed824678b8bfa16b013fd62` |
+| `13202_onehr_yearend_tbox_round2_bg_reads` | `16602` | `1795495013202` | `c9ec3947d844036f6ea0f26d8c9bd031da904ff3be591a00fec78af822e36468` |
+| `13203_onehr_yearend_bg_tbox_locked` | `16603` | `1795495013203` | `b75aa584c891edd6bd0b3da095d9f9ab95986499681cd395db399957b1cf89a2` |
+| `13204_onehr_yearend_bg_tbox_lock` | `16604` | `1795495013204` | `fc29a3cb059e9e381bf8e1ed0926d1bd0bbed2b42de4f1409d02180f9c7bf5af` |
+| `13205_onehr_bu_kpis` | `16605` | `1795495013205` | `17feb0c1d3417cf50048e332dc4d17a2f50e4635f3e092c26a48b5a8b87a4c8b` |
+| `13206_onehr_bu_kpi_write` | `16606` | `1795495013206` | `a6b62d6d1f732da58fe14ea4b6aa7805244d622ba7fe52b86e068f4c05a2213c` |
+| `13207_onehr_early_year` | `16607` | `1795495013207` | `c3c4ef54756a44ab01c5d5ee499d47f1fec44ba4091439e35d7a62521a8846a8` |
+| `13208_onehr_early_year_release` | `16608` | `1795495013208` | `d6649053ffb586f02a6e8d85d9a071930469b6c899858546cd615b9c71f6c1e1` |
+| `13210_onehr_late_pass_scope` | `16610` | `1795495013210` | `0be8d5eaae8a843abdb537735c6fba7969aeda153afd678f289391629aa05607` |
+| `13220_onehr_team_reopen` | `16620` | `1795495013220` | `1102a76303c42718fe21ff979d80ec3dbf9781060cf199b601b69f6682bd54a6` |
+| `13221_onehr_rater_forms` | `16621` | `1795495013221` | `463ef8bde50721f0d980b2a833a7c0a3370f81a75febcfad4572a61025da22ab` |
+| `17100_onehr_release_facts` | `20500` | `1795495017100` | `91d99489dcbf5b52baa4a95a08a182f1706776ae8cb6345e42b49a63f62f375d` |
+| `17200_onehr_notice_bar` | `20600` | `1795495017200` | `e1e6a72b1e436ff2ffb6e0ea829b65711dcaf9996c5df3a099cae78f2161c1ff` |
+| `17400_onehr_split_year` | `20800` | `1795495017400` | `c9864e362dea2796b1f1044f99cf0d0215f33e8125c38f7165afc85d31d55d7f` |
+
+# Performance: email, 360 and development plans, 31 December 2026
+
+Email, 360 rating and report steps, the 2027 development plan and reminder openings.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17401_onehr_email` | `20801` | `1795495017401` | `74372ea48aaf1b3ec16c3935014841c4314e64406c8517db90b78036ed21d9d4` |
+| `17402_onehr_360_rater_load` | `20802` | `1795495017402` | `6c3942143cc91edaedbf119b276041a20ea90e2ef59516b4825addccc0111728` |
+| `17403_onehr_360_open_cycle_limits` | `20803` | `1795495017403` | `a3a7048eb558ea090956bd7b51e68cab58adf5b63f6f43e0c4fb45bfd3923b1f` |
+| `17404_onehr_360_rater_notes` | `20804` | `1795495017404` | `82b68f956d34ecbd26f9dd3d08f39ee5e809eec0165a53119620d2796014bfb8` |
+| `17405_onehr_360_rater_rank` | `20805` | `1795495017405` | `46ae8a9b182141f49c591877e3d359d675576f3181a42bef17b4835bc596de21` |
+| `17406_onehr_360_results_guard` | `20806` | `1795495017406` | `f64586062dd3374eb6245c9f818c98d502cf10c06cb0783c3d13a098af7aa250` |
+| `17407_onehr_360_report_release_admin` | `20807` | `1795495017407` | `567dd122fd91b3c813b24723151bfb60044c68dd299b9ee7ff4f85022ddc1a1a` |
+| `17408_onehr_360_release_anyway` | `20808` | `1795495017408` | `8fdf39c6476fd90332f489468ec82a1e05262febbe4caee125ee1c2058478bac` |
+| `17409_onehr_idp27_plan` | `20809` | `1795495017409` | `1f74fac507784525b77cb250d3f409fd164c67daffd2908be40a711dbcb4e4c2` |
+| `17410_onehr_idp27_checkin` | `20810` | `1795495017410` | `e64e06b2a9be525463f555733bf2c00808995a61e722d534e95e7340c21af4e7` |
+| `17411_onehr_idp27_feedback` | `20811` | `1795495017411` | `89373879e6acc8a7053d4068a3d0b233cc1deb2151ce2cc6c7579818abe9f01e` |
+| `17500_onehr_reminder_openings` | `20900` | `1795495017500` | `a37af55fe60e2a054993cfe187ebd19c81981b24142e5289761e5ea4aa804ead` |
+
+# Performance: roles, imports and profile changes, 31 December 2026
+
+Admin roles, user roles, leader switches, leavers, imports, profile changes, panel rules and the chair calculation.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17501_onehr_admin_role_writes` | `20901` | `1795495017501` | `3f3e1a0bfc16d0b8afa51a8bcebfdfb2b45cc49fbc99234d88098fcb437dc143` |
+| `17502_onehr_admin_role_holders` | `20902` | `1795495017502` | `8f8500a60c6a9188d5e26bccab708f86b5fe8410ebe73ff8895a6920cda5efbb` |
+| `17503_onehr_admin_role_scope` | `20903` | `1795495017503` | `2b005f6a3e3f2386042f0624cc7c9213680eae334d65bd62937bf7070237df93` |
+| `17504_onehr_user_roles` | `20904` | `1795495017504` | `6363dc09c371b6a48ea5414297a99fbade4343658280320df806d261ff0d3617` |
+| `17505_onehr_person_user_role` | `20905` | `1795495017505` | `d556f39b5ce4f126866ac352317f8d61095a29a02f052f5aced25aa92b8e3306` |
+| `17506_onehr_hod_any_group` | `20906` | `1795495017506` | `4cf33db3561a5fe341f87513a08ff90c047805e0bd768f5b9c03b867c9865336` |
+| `17507_onehr_chair_box` | `20907` | `1795495017507` | `50744506cc0c3b8cd4981005223e95766eb789548efa34f22fa0c830ff573c58` |
+| `17508_onehr_leader_switches` | `20908` | `1795495017508` | `c40b37b6c6362e10fdc27325725570391aa71818083492601cb3b99779d5ef3c` |
+| `17509_onehr_leaver` | `20909` | `1795495017509` | `87715bfb1e77cd02076b4b719d96e5c5168366ab2989ccf4a72e897959662b2d` |
+| `17510_onehr_import_run` | `20910` | `1795495017510` | `f0856c38f6044962a4e99b309b5e0010e304d18d85aa07412a12041c622e3cea` |
+| `17511_onehr_pbt_achievement_import` | `20911` | `1795495017511` | `5ea3880946f8670f21498677ec89cf62ca90ed692a1963cff3b6ac29d3e064ee` |
+| `17600_onehr_participation_floor_live` | `21000` | `1795495017600` | `6b7f8374106238a4ace70b7be51d0bd45476587dc237665b6d8dc33a3be529d8` |
+| `17700_onehr_profile_change` | `21100` | `1795495017700` | `e18011c48672620c6ec2d75166276d7201c7d2f15226e0fed126d3d70ccc4d02` |
+| `17750_onehr_profile_catch_up` | `21150` | `1795495017750` | `d647282dbda4e1d680b19a59690832a8c6e56dddafc9d771a7b7fa7bcbb9be52` |
+| `17800_onehr_panel_rules` | `21200` | `1795495017800` | `10cce4e0a48e43561c409d892a3e9c9afe953199f694b0b751564a155fd8f9eb` |
+| `17900_onehr_chair_calc` | `21300` | `1795495017900` | `4605c16aa2c06c902aa5c5a6fd0bbeb9e9621b85106295d7cf9594cbac6e346c` |
+
+# Performance: calibration groups and admin notices, 31 December 2026
+
+Calibration groups and joined units, leaver seats, held lines, development plan mail, admin notices and scope.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `17901_onehr_calibration_group_rules` | `21301` | `1795495017901` | `49c3d329d0d7a58012f542b66350c697313ba2659d24dd93cfad4e265426a73c` |
+| `17902_onehr_calibration_unit_join` | `21302` | `1795495017902` | `2cc43ba287fa83593d014489602b2cf70c157abb7aedc6da990fb6dac174432d` |
+| `17903_onehr_joined_unit_readers` | `21303` | `1795495017903` | `db9fcf41c7d8e4eeb92b8aee63419d08d127ac584b06709009a933c23d283ceb` |
+| `17904_onehr_bu_groups` | `21304` | `1795495017904` | `aace278fb92c579327c8b33e009b17471dc7a81f248011af3acb38dc6369fb42` |
+| `17905_onehr_joined_status_card` | `21305` | `1795495017905` | `cc0297a1d9433d23259e34da1ff8d6ded65a2a0ce446c9b5042503db8fb2ef4d` |
+| `17906_onehr_bu_group_rules` | `21306` | `1795495017906` | `ae951cb3e9de56c7dfb78688bd626abdd1457bb2dc71d4468c1247177517c6c7` |
+| `18150_onehr_leaver_seats` | `21550` | `1795495018150` | `4b215a4f8a7970bf122b230e1bd742cd089e0d1b03fcf96ea0c094aaeb086439` |
+| `18151_onehr_ye_confirmed` | `21551` | `1795495018151` | `301a2bd23aa0ddf29f50bc56e1dee29be72afba8d7c93f1e341a59373121ae21` |
+| `18152_onehr_held_line` | `21552` | `1795495018152` | `952adaee204552b556ee785b41dca06126e9cd2893087cea6f84d6cba0787a08` |
+| `18500_onehr_record_made` | `21900` | `1795495018500` | `cf040e8d591ead1f97025e2beb8901a0e1718de08195cbd7f18d43169fc23e7f` |
+| `18501_onehr_blank_panel_places` | `21901` | `1795495018501` | `ea2a2d9fe1fc70bb88f8e6abf8b0ba557da9365963ab5c3a81fc337fc03615c0` |
+| `18600_onehr_idp27_mail` | `22000` | `1795495018600` | `d806232e62a8b5d4baf5933a6c7599f7f3b5a97a991d21ee7e9bc56831858598` |
+| `18601_onehr_idp27_module_rule` | `22001` | `1795495018601` | `183aea591d69d38fe2aa3cba0451cdcff366c529856ff299dc455b371146e9c3` |
+| `18602_onehr_idp27_checkin_card` | `22002` | `1795495018602` | `a80afc6350dec54957e3eddb8dfed0ef2e8eaa549506f0202c3e4ab41c6f2643` |
+| `18603_onehr_idp27_active_cycle` | `22003` | `1795495018603` | `7b47746bf78a317bc20f83683a74eb0cc0433d49b4fa89e1fa72fbd74b9f8288` |
+| `18604_onehr_admin_notify` | `22004` | `1795495018604` | `c71c98eba9913598a98f7d6da5a3f7ee7c37467ba4ef9ec1e195a142921c4f6c` |
+| `18605_onehr_admin_joiners` | `22005` | `1795495018605` | `7acc89ddc4e0ff2d1706326cf0f42194b77b3fc150251c89dd6f840776d83822` |
+| `18900_onehr_admin_scope` | `22300` | `1795495018900` | `fc68456858213d5a85740683e0b2c5a6bc3630208457aaedcef62913db158656` |
+| `19000_onehr_join_12_functions` | `22400` | `1795495019000` | `fefa785c1c6bfb236e2f7758e91a0e2ec785bffb1aed40edd5f5742e2cbd384b` |
+| `19001_onehr_group_admin_finish` | `22401` | `1795495019001` | `74bf1e9b246d8fbf456079fa6b5302a6ddd876db8885fe0c5c06861fbcb0da71` |
