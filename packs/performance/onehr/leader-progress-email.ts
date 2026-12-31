@@ -1,9 +1,8 @@
 /**
  * The leader progress emails: how far each leader's people are with what they submit, counts only (OneHR
  * `lp_sections`, `lp_mail`, `lp_note`). No person's name is on a row except a line manager's team, and no rating or
- * result. The day's sweep and the re-check before sending read the same facts, so a leader whose people have all
- * finished gets nothing. Opted-out people are removed in the audience step of `queueLeaderProgress`; no store of
- * opt-outs exists yet.
+ * result. The figures are those of the time of queueing, as live OneHR has them: before sending only the switch and the
+ * opt-out are looked at again. Opted-out people are removed in the audience step of `queueLeaderProgress`.
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
@@ -15,7 +14,7 @@ import { counted, emailsOn, stillToGo } from './email-days';
 import { queueLeaderProgress } from './email-events';
 import { emEsc, para, renderTemplate } from './email-layout';
 import { progressSchedule } from './email-schedule';
-import { catalogueEntry, emailSettings, recheckQueued } from './email-service';
+import { catalogueEntry, emailSettings } from './email-service';
 import { LP_PARTS, loadLpCounts, type LpCounts, type LpPart, type LpPerson, type Tally } from './leader-progress-counts';
 import { policySchema, type Policy, type WindowCell } from './model';
 import { groupPeople, type UnitEnv } from './yearend-calibration-unit-model';
@@ -325,19 +324,4 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
     queued += run.queued;
   }
   return { queued };
-}
-
-export async function recheckLeaderProgressMail(tx: Tx, tenantId: string, id: string, now: Date): Promise<boolean> {
-  return recheckQueued(tx, tenantId, id, async (kind, _userId, detail) => {
-    const { cycleId, personId } = detail as { cycleId: string; personId: number };
-    const cycle = (await lpCycles(tx)).find((c) => c.id === cycleId);
-    if (!cycle) return null;
-    const today = todayInKualaLumpur(now);
-    const world = await loadLpWorld(tx, tenantId, cycleId, today);
-    const person = world.audience.people.get(personId);
-    if (!person || person.left) return null;
-    const mail = render(world, { role: kind.slice(3) as LeaderRole, person }, (await wordsOf(tx, tenantId)).get(kind)!.words,
-      cycle, liveParts(cycle.policy, LEADER_PARTS, today), await progressSchedule(tx, tenantId), now);
-    return mail;
-  });
 }

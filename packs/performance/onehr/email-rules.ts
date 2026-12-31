@@ -11,7 +11,7 @@ export type EmailTiming = {
 };
 
 const at = (when: string, waves = false, recheck = false): EmailTiming => ({ when, waves, recheck });
-const LEADER_PROGRESS = at('Weekly (Monday) or every N days, at the saved send time (09:00 unless changed)', true, true);
+const LEADER_PROGRESS = at('Weekly (Monday) or every N days, at the saved send time (09:00 unless changed)', true);
 const READY = at('Once, from 08:30, when the leader\'s own part can start', true);
 
 export const EMAIL_TIMING: Record<string, EmailTiming> = {

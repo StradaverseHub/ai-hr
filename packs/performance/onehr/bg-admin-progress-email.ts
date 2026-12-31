@@ -11,7 +11,7 @@ import { businessGroupOf } from './business-group';
 import { emailsOn, stillToGo } from './email-days';
 import { renderTemplate } from './email-layout';
 import { progressSchedule } from './email-schedule';
-import { catalogueEntry, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
+import { catalogueEntry, emailSettings, queueEmails, type EmailToQueue } from './email-service';
 import {
   aheadLines, inCounts, liveParts, loadLpWorld, lpCycles, percentOf, placeSection, tables, type Cycle, type LpWorld,
 } from './leader-progress-email';
@@ -104,17 +104,4 @@ export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string
     }
   }
   return { queued: out.length ? (await queueEmails(tx, tenantId, actorId, out, now)).queued : 0 };
-}
-
-export async function recheckBgAdminMail(tx: Tx, tenantId: string, id: string, now: Date): Promise<boolean> {
-  return recheckQueued(tx, tenantId, id, async (kind, userId, detail) => {
-    const { cycleId, groupId, address } = detail as { cycleId: string; groupId: string; address: string };
-    const cycle = (await lpCycles(tx)).find((c) => c.id === cycleId);
-    const companies = await companiesOf(tx);
-    // The admin, their group and the address must all still stand.
-    const admin = (await groupAdmins(tx, tenantId, companies)).find((a) => a.userId === userId && a.groupId === groupId && a.address === address);
-    const words = (await emailSettings(tx, tenantId)).find((s) => s.kind === kind)!.words;
-    return cycle && admin
-      ? render(await loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now)), admin, companies, words, cycle, now) : null;
-  });
 }

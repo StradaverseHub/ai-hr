@@ -48,7 +48,10 @@ export async function loadLpCounts(tx: Tx, tenantId: string, cycleId: string, to
     LEFT JOIN public.employment e ON e.tenant_id = p.tenant_id AND e.id = p.employment_id
     LEFT JOIN public.app_user a ON a.tenant_id = p.tenant_id AND a.person_id = e.person_id AND a.archived_at IS NULL
     LEFT JOIN public.performance_onehr_review r ON r.tenant_id = p.tenant_id AND r.cycle_id = ${cycleId}::uuid AND r.employment_id = p.employment_id
-    LEFT JOIN public.performance_onehr_plan pl ON pl.tenant_id = r.tenant_id AND pl.review_id = r.review_id
+    -- The plan for the year this cycle plans (a Year-End plans the next), whichever review wrote it.
+    LEFT JOIN public.performance_onehr_plan pl ON pl.tenant_id = p.tenant_id AND pl.employment_id = p.employment_id
+      AND pl.plan_year = (SELECT extract(year FROM c.period_end)::int + CASE WHEN o.policy->>'kind' = 'year_end' THEN 1 ELSE 0 END
+        FROM public.review_cycle c LEFT JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id WHERE c.id = ${cycleId}::uuid)
     WHERE p.tenant_id = ${tenantId} ORDER BY p.id, a.id`)];
 
   // Ratings are owed by the rater, for colleagues who take part in the 360.
