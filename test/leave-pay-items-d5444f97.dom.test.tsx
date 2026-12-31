@@ -76,8 +76,8 @@ const sent = (saveTab: ReturnType<typeof mount>['saveTab']) => {
   return cards.map((card) => ({ kind: card.kind, ...('entries' in card ? Object.fromEntries(card.entries) : {}) }));
 };
 
+const LANGUAGES = Object.keys(CATALOGUES) as Locale[];
 describe('d5444f97 · where the pay items are', () => {
-  const LANGUAGES = Object.keys(CATALOGUES) as Locale[];
   it.each(LANGUAGES)('%s: Unpaid Leave and Negative Balance on every leave type, the two for a resignation on Annual Leave only, in that order', (locale) => {
     const words = CATALOGUES[locale].admin.leaveConfigTypes.payrollItems;
     const leave = CATALOGUES[locale].admin.leave;
