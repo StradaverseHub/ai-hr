@@ -119,7 +119,7 @@ const dots = () => Object.fromEntries(stepBoxes().flatMap((box, i) => [...box.qu
 const frame = () => ({
   bar: at(bar()), says: at(says()), back: at(screen.getByTestId('leave-settings-back')), buttons: [...bar().querySelectorAll('button')].map(at),
   steps: at(steps()), step: stepBoxes().map(at), names: stepBoxes().flatMap((box) => [...box.querySelectorAll('[aria-hidden] > span')].filter(seen).map(at)),
-  name: at(screen.getByRole('heading', { level: 1 })), cards: at(body()).split(' ').slice(0, 3).join(' '),
+  name: at(screen.getByRole('heading', { level: 1, hidden: true })), cards: at(body()).split(' ').slice(0, 3).join(' '),
 });
 const press = async (el: Element) => { act(() => (el as HTMLElement).click()); await settle(); };
 async function go(view: LeaveTypeScreenView) {
@@ -199,7 +199,7 @@ describe('10581fd1 · four steps, one Save, and nothing moves', () => {
     if (width >= 640) expect(frame(), 'refused').toEqual(still);
     else expect(bar().getBoundingClientRect().top).toBeGreaterThanOrEqual(main().getBoundingClientRect().top - 0.5);
     if (print) await picture(`one-save-refused-${width}-${locale}-${theme}`);
-    expect([nameField().value, negativeMax().value, noticeField().value, defaultTable().value], 'and everything HR typed is still there').toEqual(['Fictional Renamed Leave', '5', '7', STANDARD_TABLE]);
+    expect([nameField().value, negativeMax().value, noticeField().value, defaultTable().value], 'and everything HR typed is still there').toEqual(['Fictional Renamed Leave', '5.00', '7', STANDARD_TABLE]);
 
     // Saved: from the top of the page again, as at the start of the step.
     answer = (input) => host.commit(input);

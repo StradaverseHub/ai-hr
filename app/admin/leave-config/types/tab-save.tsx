@@ -599,7 +599,7 @@ export function TabSavePanel({
             onCancel={() => answer(false)}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              question.back?.focus();
+              question.back?.focus({ preventScroll: true });
             }}
           >
             {question.body}

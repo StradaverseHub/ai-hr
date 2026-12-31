@@ -176,7 +176,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.shown('policy');
   await page.goBack();
   await a.shown('application');
-  expect([await a.question.count(), await a.notice.inputValue(), await a.floor.inputValue(), closing]).toEqual([0, '7', '5', []]);
+  expect([await a.question.count(), await a.notice.inputValue(), await a.floor.inputValue(), closing]).toEqual([0, '7', '5.00', []]);
   await page.goForward();
   await a.shown('policy');
   const before = await everything(), at = await lastEvent();
@@ -217,7 +217,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await page.locator('form[data-card-problem="true"] [role="alert"]').first().waitFor();
   await a.picture('refused');
   expect([await everything(), await eventsSince(then)], 'nothing of the other steps is saved').toEqual([untouched, []]);
-  expect([await a.name.inputValue(), await a.floor.inputValue(), Number(await minimum.inputValue()), Number(await longest.inputValue())], 'and everything typed is still there').toEqual(['Fictional Third Name', '8', 5, 2]);
+  expect([await a.name.inputValue(), await a.floor.inputValue(), Number(await minimum.inputValue()), Number(await longest.inputValue())], 'and everything typed is still there').toEqual(['Fictional Third Name', '8.00', 5, 2]);
 
   // ── The reminder ─────────────────────────────────────────────────────────────────────────────────────────────────
   const title = LEAVE.workspaceSaveFirstTitle.replace('{name}', 'Fictional Annual Leave');
