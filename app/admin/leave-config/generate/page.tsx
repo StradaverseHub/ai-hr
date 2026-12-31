@@ -27,7 +27,7 @@ import {
   readGenerationRunAddedAction,
   readGenerationRunEmployeesAction,
   readGenerationRunFailedAction,
-  selectGenerationEmployeesAction,
+  readGenerationSelectionAction,
 } from '../../leave/generate/actions';
 import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employee-picker-actions';
 
@@ -43,7 +43,7 @@ import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employe
  * (470dbc9d) is the one address that brings people: `again` names a run, and the server reads from it whom it failed for.
  *
  * THE RUN GOES THROUGH ONE DOOR. `openLeaveYearAction` is the one route from a browser to the grant sweep. Nothing is tried out before
- * it: `selectGenerationEmployeesAction` says who is selected, and the result who failed. The filters come from
+ * it: `readGenerationSelectionAction` says who is selected, and the result who failed. The filters come from
  * `buildOrgCriteriaSections`, which Leave Adjustments uses over the same vocabulary, so the same words select the same people.
  *
  * THE YEAR LIST IS COMPUTED, NOT READ. `leave_year_config` was emptied by migration 0385, so a list read from it would be empty
@@ -92,7 +92,8 @@ export default async function LeaveConfigGeneratePage({
     listBusinessUnits(s),
     listLocationChoices(s),
     readLeaveGenerationRuns(s, endedId ? [endedId] : []),
-    leaveGenerationRunAgain(s, { runId: one(GENERATE_AGAIN_PARAM) ?? '' }),
+    // Never beside a run that has just ended: its result is what the page is about then.
+    leaveGenerationRunAgain(s, { runId: endedId ? '' : (one(GENERATE_AGAIN_PARAM) ?? '') }),
     leaveConfigPageHeader('generateEntitlement'),
   ]);
   const criteriaSections = buildOrgCriteriaSections(
@@ -118,7 +119,7 @@ export default async function LeaveConfigGeneratePage({
       {endedRuns.map((run) => <GenerateRunCard key={run.id} run={run} readFailed={readGenerationRunFailedAction} />)}
       <GenerateForm
         action={openLeaveYearAction}
-        selectEmployees={selectGenerationEmployeesAction}
+        selectEmployees={readGenerationSelectionAction}
         searchEmployees={searchEmployeePicksAction}
         readPasted={readPastedEmployeesAction}
         // The year of a run that is generated again, where the list has moved on since.

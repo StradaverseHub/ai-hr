@@ -156,7 +156,7 @@ describe('View Results', () => {
     await waitFor(() => expect(names(dialog)).toEqual(['e-4']));
     expect(readPeople).toHaveBeenLastCalledWith({ runId: RUN, status: 'needs_review', search: '', after: null });
     await user.click(dialog.querySelector<HTMLElement>('button[data-filter="all"]')!);
-    await user.type(within(dialog).getByRole('searchbox', { name: G.search }), 'badrul');
+    await user.type(within(within(dialog).getByTestId('generate-people')).getByRole('searchbox', { name: G.search }), 'badrul');
     await waitFor(() => expect(names(dialog)).toEqual(['e-2']));
     expect(readPeople).toHaveBeenLastCalledWith({ runId: RUN, status: null, search: 'badrul', after: null });
     expect(figures(within(dialog).getByTestId('generate-figures')), 'the counts are of the whole run').toEqual(COUNTS);

@@ -24,7 +24,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 import LeaveGenerationHistoryPage from '../app/admin/leave-config/generate/history/page';
 import {
-  readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunFailedAction, readGenerationRunsAction, selectGenerationEmployeesAction,
+  readGenerationRunAction, readGenerationRunAddedAction, readGenerationRunFailedAction, readGenerationRunsAction, readGenerationSelectionAction,
 } from '../app/admin/leave/generate/actions';
 import {
   GENERATION_RUNS_PAGE, leaveGenerationRunAdded, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, readLeaveGenerationRuns,
@@ -206,7 +206,7 @@ describe('who may read them', () => {
       await expect(readGenerationRunAddedAction({ runId: runs[0], search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunsAction({ runIds: [runs[0]] }), role).rejects.toThrow('NEXT_REDIRECT /');
       // 470dbc9d: who is selected, whom a run failed for, and the form opened for them again.
-      await expect(selectGenerationEmployeesAction({ asked: everyone, search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
+      await expect(readGenerationSelectionAction({ asked: everyone, search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(readGenerationRunFailedAction({ runId: runs[0], reason: null, search: '', after: null }), role).rejects.toThrow('NEXT_REDIRECT /');
       await expect(leaveGenerationRunAgain(ctx, { runId: runs[0] }), role).rejects.toThrow(REFUSED);
     }
@@ -224,7 +224,7 @@ describe('who may read them', () => {
     expect(await readGenerationRunFailedAction({ runId: runs[0], reason: null, search: '', after: null })).toEqual({ ok: true, value: null });
     expect(await leaveGenerationRunAgain(other, { runId: runs[0] })).toBeNull();
     // Employees of this tenant, posted by hand: nobody is selected.
-    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, targetMode: 'individual', employmentIds: Object.values(id) }, search: '', after: null })).toMatchObject({ ok: true, value: { rows: [], selected: 0 } });
+    expect(await readGenerationSelectionAction({ asked: { ...everyone, targetMode: 'individual', employmentIds: Object.values(id) }, search: '', after: null })).toMatchObject({ ok: true, value: { rows: [], selected: 0 } });
   });
 
   it('an id that is no id names no run', async () => {
@@ -241,10 +241,10 @@ describe('who may read them', () => {
     expect(await readGenerationRunsAction({ runIds: ['not-a-run'] })).toEqual({ ok: true, value: [] });
     expect(await readGenerationRunsAction(undefined as never)).toEqual({ ok: true, value: [] });
     expect(await readGenerationRunFailedAction(undefined as never)).toEqual({ ok: true, value: null });
-    expect(await selectGenerationEmployeesAction(undefined as never)).toMatchObject({ ok: false });
+    expect(await readGenerationSelectionAction(undefined as never)).toMatchObject({ ok: false });
     // Made up by hand: a year that is none is refused, and a mode nobody knows is the filters.
-    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, year: 1 }, search: '', after: null })).toMatchObject({ ok: false });
-    expect(await selectGenerationEmployeesAction({ asked: { ...everyone, targetMode: 'everybody' as never }, search: '', after: 'not-an-id' }))
+    expect(await readGenerationSelectionAction({ asked: { ...everyone, year: 1 }, search: '', after: null })).toMatchObject({ ok: false });
+    expect(await readGenerationSelectionAction({ asked: { ...everyone, targetMode: 'everybody' as never }, search: '', after: 'not-an-id' }))
       .toMatchObject({ ok: true, value: { selected: (await previewLeaveGeneration(adminCtx(b), everyone)).employeesSelected } });
   });
 
@@ -277,7 +277,7 @@ describe('who is selected, and what the calculation covers', () => {
     // 470dbc9d: the list in step 2, from the browser's own call.
     state.session = ctx;
     for (const asked of [everyone, { ...everyone, targetMode: 'tables' as const }, { ...everyone, targetMode: 'individual' as const, employmentIds: [id.Aina, id.Devi] }]) {
-      const answer = await selectGenerationEmployeesAction({ asked, search: '', after: null });
+      const answer = await readGenerationSelectionAction({ asked, search: '', after: null });
       expect(answer.ok && [answer.value.selected, answer.value.rows.map((e) => e.name)], asked.targetMode).toEqual([1, ['Fictional Devi']]);
     }
   });

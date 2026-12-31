@@ -259,7 +259,9 @@ describe('9e2b2778 r2 · View results on a past run', () => {
     expect(r1!.employees.map((e) => [e.employmentId, e.lines.map((l) => [l.leaveTypeName, l.outcome])])).toEqual([
       [farah, [['Maternity Leave', 'not_eligible'], ['Study Leave', 'no_entitlement']]],
     ]);
-    expect([r1!.employeesSelected, r1!.employeesPassed, r1!.employeesFailed, r1!.employeesNotIncluded]).toEqual([1, 0, 1, 0]);
+    // 470dbc9d revision 2 — UPDATED ON PURPOSE: HR chose Study Leave, which has no entitlement table, and that is something HR can
+    // correct, so Farah counts as Failed and no longer as Not granted. She is listed with the same outcomes as before.
+    expect([r1!.employeesSelected, r1!.employeesPassed, r1!.employeesFailed, r1!.employeesErrored, r1!.employeesNotIncluded]).toEqual([1, 0, 0, 1, 0]);
     // r299's server flag is decided only for earned_method lines; these are not, so it is false on each.
     expect(r1!.employees.flatMap((e) => e.lines.map((l) => l.earnedMethodNotAnnualLeave))).toEqual([false, false]);
 

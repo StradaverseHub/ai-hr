@@ -187,12 +187,10 @@ export async function leaveGenerationRunAgain(ctx: SessionContext, p: { runId: s
     async (tx) => {
       const run = await readRun(tx, ctx, p.runId);
       if (!run || run.automatic) return null;
-      const found = await tx.execute<{ id: string }>(sql`with ${failedSql(ctx, run)}
+      const employees = await readEmployeePicksTx(tx, sql`with ${failedSql(ctx, run)}
         select people.id from people where people.id in (select failed.employment_id from failed where failed.reason = any(${textArray(clearedByGenerating(run))}))
         order by people.name, people.id limit ${EMPLOYEE_PICK_PASTE_MAX}`);
-      const ids = [...found].map((r) => r.id);
-      if (ids.length === 0) return null;
-      const employees = await readEmployeePicksTx(tx, ids);
+      if (employees.length === 0) return null;
       return { runId: run.id, year: run.leaveYear, untilMonth: run.untilMonth, leaveTypeIds: run.leaveTypeIds, employees };
     },
     { readOnlySnapshot: true },

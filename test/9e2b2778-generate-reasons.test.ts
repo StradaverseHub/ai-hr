@@ -243,7 +243,7 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // fed8129b revision 2 — UPDATED ON PURPOSE: the list is a page of its own, and Generate Entitlement reads the run that has just
     // ended by its id, with the same reader as a run that is still going.
     for (const [rel, imported, call] of [
-      ['app/admin/leave-config/generate/page.tsx', "import { readLeaveGenerationRuns, usesMonthlyAccrual } from '@/packs/leave/service';", 'readLeaveGenerationRuns(s, endedId ? [endedId] : [])'],
+      ['app/admin/leave-config/generate/page.tsx', "import { leaveGenerationRunAgain, readLeaveGenerationRuns, usesMonthlyAccrual } from '@/packs/leave/service';", 'readLeaveGenerationRuns(s, endedId ? [endedId] : [])'],
       ['app/admin/leave-config/generate/history/page.tsx', "import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage } from '@/packs/leave/service';", 'listLeaveGenerationRunsPage(s, at, narrowed)'],
     ]) {
       const page = read(rel);
@@ -259,7 +259,7 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
       ['readGenerationRunEmployeesAction', 'leaveGenerationRunEmployees(s,'],
       // 470dbc9d — UPDATED ON PURPOSE: the two reads of the preview step became one of who is selected and one of whom a run failed for.
       ['readGenerationRunFailedAction', 'leaveGenerationRunFailed(s,'],
-      ['selectGenerationEmployeesAction', 'leaveGenerationSelectionPage(s,'],
+      ['readGenerationSelectionAction', 'leaveGenerationSelectionPage(s,'],
     ]) {
       const action = actions.slice(actions.indexOf(`export async function ${name}`));
       expect(action.indexOf('const s = await requireAdmin();'), name).toBeGreaterThan(0);

@@ -169,7 +169,9 @@ export function GenerateForm({
   /** A pasted list still being read, or that could not be read, posts people this page does not know. */
   const pasteUnread = mode === 'individual' && (pick.pending || pick.error !== null);
   const notRecognised = mode === 'individual' ? unmatched.length : 0;
-  const selection = useGenerationSelection(ask.select, question, step !== 'types' && !nobodyPicked && !pasteUnread);
+  const read = useGenerationSelection(ask.select, question, step !== 'types' && !nobodyPicked && !pasteUnread);
+  // Who is selected is not known while the pasted list is read either.
+  const selection = { ...read, busy: read.busy || (mode === 'individual' && pick.pending) };
   const nobodySelected = selection.known?.selected === 0;
   const canGenerate = !nobodyPicked && !pasteUnread && notRecognised === 0 && !nobodySelected;
 

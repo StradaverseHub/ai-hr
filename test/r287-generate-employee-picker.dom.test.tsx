@@ -14,7 +14,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import {
-  DANIEL, IRWIN, L, NADIA, PICKER, hidden, mountGenerate, nextButton, openStep, pasteBox, pickMethod, settled, stubServer,
+  DANIEL, IRWIN, L, NADIA, PICKER, hidden, mountGenerate, nextButton, openStep, pasteBox, pickMethod, section, settled, stubServer,
   type StubServer,
 } from './helpers/generate-form';
 
@@ -75,7 +75,7 @@ describe('r287 §A · how a search can end', () => {
     await openStep(user, 'employees');
     await pickMethod(user, 'criteria');
     expect(nextButton()!.disabled).toBe(false);
-    expect(screen.getByText(L.generateEveryoneWarning)).toBeTruthy();
+    expect(within(section('employees')).getByText(L.generateEveryoneWarning)).toBeTruthy();
   });
 });
 

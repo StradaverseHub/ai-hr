@@ -61,7 +61,7 @@ function requestOf(p: Asked): LeaveGenerationRequest {
  * ⚠️ THE WRITE ACTION IS NOT HERE. Process posts to `openLeaveYearAction` in app/admin/actions.ts, which
  * `test/leave-generate-page.test.ts` guards as the ONE route from a browser to the grant sweep.
  */
-export async function selectGenerationEmployeesAction(p: {
+export async function readGenerationSelectionAction(p: {
   asked: Asked;
   search: string;
   after: string | null;

@@ -477,13 +477,13 @@ export async function readEmployeePicks(ctx: SessionContext, ids: readonly strin
   if (!wanted.length) return [];
   return withTenant(ctx, (tx) => readEmployeePicksTx(tx, wanted), { readOnlySnapshot: true });
 }
-/** The same inside a transaction the caller holds. `ids` are ids. */
-export async function readEmployeePicksTx(tx: Tx, ids: readonly string[]): Promise<EmployeePick[]> {
+/** The same inside a transaction the caller holds. `ids` are ids, or a query that returns them. */
+export async function readEmployeePicksTx(tx: Tx, ids: readonly string[] | SQL): Promise<EmployeePick[]> {
   return Array.from(
     await tx.execute<PickRow>(
       withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code
         from employment join person pp on pp.id = employment.person_id join company pc on pc.id = employment.company_id and pc.archived_at is null
-        where employment.id = any(${uuidArrayParam([...ids])})`, true),
+        where employment.id ${Array.isArray(ids) ? sql`= any(${uuidArrayParam([...ids])})` : sql`in (${ids as SQL})`}`, true),
     ),
   ).map(pickOf);
 }

@@ -427,7 +427,7 @@ describe('r289 §D · one rule, one normaliser, six call sites', () => {
   // its answer with the save's.
   it('Leave Adjustments and Generate Entitlement · the screens ask the server, which resolves the box against a population', () => {
     for (const rel of ['components/leave/adjustment-form.tsx', 'components/leave/generate-form.tsx']) {
-      expect(read(rel), rel).toMatch(/useEmployeePick\([\w.]+\)/);
+      expect(read(rel), rel).toMatch(/useEmployeePick\([\w.]+(?:, chosen\?\.employees)?\)/);
       expect(read(rel), rel).not.toContain('employment-selection');
     }
     const src = read('core/employee-selection.ts');
