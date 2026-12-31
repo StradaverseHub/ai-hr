@@ -170,7 +170,7 @@ describe('§4 what new joiners receive', () => {
 
   it('a grey tick promises nothing: with Anniversary Year new joiners receive the full days', () => {
     const { release } = mount(prorationView(), { cycle: 'a2a' });
-    expect(read(release())).toContain(en.admin.leaveConfigTypes.releaseJoiners.year_start_full);
+    expect(read(release())).toContain(en.admin.leave.releaseJoiners.year_start_full);
   });
 });
 
