@@ -152,7 +152,7 @@ describe('the later records named for a corrected hire', () => {
     await record(id, 'termination', LAST_DAY, { endDate: LAST_DAY, terminationReasonCode: 'resignation', resignationDate: LAST_DAY } as Partial<Move>);
     const names = await named(id, field);
     const changed = (await changedBy(id, field, value())).map((row) => row.record);
-    expect(changed).toEqual([['confirmation', '2025-02-01'], ['termination', LAST_DAY]]);
+    expect(changed).toEqual([['confirmation', '2025-02-01'], ['resignation', LAST_DAY]]);
     expect(names).toEqual(changed);
   });
 
