@@ -1,12 +1,12 @@
 /**
  * Import of the Grade H KPI lines: every line a person ends with, one row a line. The write is app.onehr_gradeh_kpi_lines_set,
  * which locks the person and holds every rule again. The same lines with another target or multiplier are changed in place and
- * keep what was entered; other lines replace the old ones, asked first once the person has started. Someone whose appraisal is
- * already submitted or agreed is refused by name and the rest of the file goes on. Nothing is emailed.
+ * keep what was entered; other lines replace the old ones, asked first once the person has started. Once the line manager has
+ * submitted, a multiplier no longer changes in place (the row is an error); a target still does. Nothing is emailed.
  */
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { appendEvent, actorOf } from '../../../db/events';
-import { onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehPerson as P } from '../../../db/onehr-gradeh-schema';
+import { onehrGradehKpiEntry as KE, onehrGradehKpiLine as KL, onehrGradehPerson as P, onehrGradehRecord as R } from '../../../db/onehr-gradeh-schema';
 import { gradehScales } from './form-text-service';
 import { gradehLineInput } from './gradeh-appraisal-model';
 import { gradehImportCycle, gradehStarted } from './gradeh-list-import';
@@ -23,10 +23,10 @@ interface Line { name: string; weight: number; scale: string; target: string | n
 interface Given extends Line { targetWas: string | null; multipleWas: number | null; bu: boolean }
 interface Entry {
   eid: string; name: string; employmentId: string; lines: Given[]; before: Line[]; route: GradehRoute;
-  same: boolean; started: boolean; moves: boolean; refused: boolean;
+  same: boolean; started: boolean; moves: boolean;
 }
 interface Data { cycle: { cycleId: string; name: string }; entries: Entry[]; blank: number }
-type Look = 'refused' | 'to_kpi' | 'has_lines' | 'bu_tm';
+type Look = 'to_kpi' | 'has_lines' | 'bu_tm';
 
 const weightOf = (raw: string): number | null => {
   const text = raw.trim().replace(/[%,]/g, '');
@@ -45,9 +45,9 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const shape = (lines: Line[]) => lines.map((l) => JSON.stringify([kpiKey(l.name), fmt(l.weight), l.scale])).sort().join();
 const touched = (e: Entry) => e.lines.filter((l) => l.target !== l.targetWas || l.multiple !== l.multipleWas);
 const unchanged = (e: Entry) => e.same && e.route === 'A' && !touched(e).length;
-const asks = (e: Entry) => !e.refused && e.started && !e.same && (e.before.length > 0 || e.route !== 'A');
+const asks = (e: Entry) => e.started && !e.same && (e.before.length > 0 || e.route !== 'A');
 const left = (e: Entry, decisions: Record<string, string>) => asks(e) && decisions[`kpi:${e.eid}`] === 'leave';
-const goes = (e: Entry, decisions: Record<string, string>) => !e.refused && !unchanged(e) && !left(e, decisions);
+const goes = (e: Entry, decisions: Record<string, string>) => !unchanged(e) && !left(e, decisions);
 const tmWords = (e: Entry): string => {
   const lines = touched(e);
   const targets = lines.filter((l) => l.target !== l.targetWas).length;
@@ -57,7 +57,6 @@ const tmWords = (e: Entry): string => {
 };
 const says = (e: Entry, decisions: Record<string, string>): string => {
   if (unchanged(e)) return 'No change';
-  if (e.refused) return 'Refused: already submitted or agreed';
   if (left(e, decisions)) return 'Left as it is';
   if (e.same) {
     const tm = touched(e).length ? tmWords(e) : '';
@@ -81,8 +80,6 @@ registerImport<Data>({
     { key: 'multiple', label: 'Multiplier %' },
   ],
   look: [
-    { key: 'refused', one: 'person is refused: their appraisal is already submitted or agreed', many: 'people are refused: their appraisals are already submitted or agreed',
-      why: 'Their lines stay exactly as they are. The rest of the file goes on.' },
     { key: 'to_kpi', one: 'person moves to the KPI route', many: 'people move to the KPI route', why: 'Loading KPI lines puts a person on the KPI route; they were on the Line manager route.' },
     { key: 'has_lines', one: 'person already has KPI lines', many: 'people already have KPI lines', why: 'Their lines are replaced by the file’s.' },
     { key: 'bu_tm', one: 'person has a line that follows a BU KPI', many: 'people have a line that follows a BU KPI',
@@ -97,7 +94,7 @@ registerImport<Data>({
   fixKinds: [
     ['Weights don’t total 100%', /weights total/i], ['Not on the Grade H list', /isn’t on the Grade H list/i], ['Has an offline result', /offline result/i],
     ['Weight isn’t a number', /^The weight for/i], ['Group scale isn’t known', /^The group scale for/i], ['More than one scale', /one person has one scale/i],
-    ['A KPI twice', /more than once/i], ['No Employee ID or KPI name', /has no (Employee ID|KPI name)/i], ['Multiplier', /multiplier/i], ['Target too long', /^The target for/i],
+    ['A KPI twice', /more than once/i], ['No Employee ID or KPI name', /has no (Employee ID|KPI name)/i], ['Multiplier after submission', /already submitted/i], ['Multiplier', /multiplier/i], ['Target too long', /^The target for/i],
     ['Follows a BU KPI', /follows a BU KPI/i],
   ],
 
@@ -112,11 +109,11 @@ registerImport<Data>({
     const entered = new Map((await tx.select().from(KE).where(eq(KE.cycleId, cycleId))).map((r) => [r.lineId, r]));
     const offline = await offlineIds(tx, cycleId);
     const started = await gradehStarted(tx, cycleId);
-    const closed = new Set((await tx.execute<{ id: string }>(sql`SELECT employment_id AS id FROM app.onehr_gradeh_kpi_closed(${cycleId}::uuid)`)).map((r) => r.id));
+    const lmDone = new Set((await tx.select({ id: R.employmentId }).from(R).where(and(eq(R.cycleId, cycleId), isNotNull(R.lmSubmittedAt)))).map((r) => r.id));
     const scales = await gradehScales(tx);
     const words = [...Object.keys(scales), ...GRADEH_BU_RATED_SCALES];
     const errors: RowError[] = [];
-    const look: Record<Look, Finding[]> = { refused: [], to_kpi: [], has_lines: [], bu_tm: [] };
+    const look: Record<Look, Finding[]> = { to_kpi: [], has_lines: [], bu_tm: [] };
     const byPerson = new Map<string, { row: number; lines: Line[] }>();
     let blank = 0;
     for (const { row, cells } of rows) {
@@ -175,8 +172,12 @@ registerImport<Data>({
       const before = old.map((l): Line => ({ name: l.kpiName, weight: l.weight, scale: l.groupScale, target: l.targetText || null, multiple: l.multiple }));
       const e: Entry = {
         eid, name: person.name, employmentId: person.employmentId, lines: given, before, route, same: shape(lines) === shape(before),
-        started: started.has(person.employmentId), moves: false, refused: false,
+        started: started.has(person.employmentId), moves: false,
       };
+      if (e.same && lmDone.has(person.employmentId) && given.some((l) => l.multiple !== l.multipleWas)) {
+        fail('Already submitted: a multiplier change needs a re-work step (their line manager has submitted, so a changed multiplier would leave their stored band out of step; a Target change alone is allowed).');
+        continue;
+      }
       if (e.same && touched(e).length) {
         const now: GradehLine[] = old.map((l) => {
           const got = entered.get(l.id);
@@ -185,10 +186,8 @@ registerImport<Data>({
         const next = now.map((l) => ({ ...l, multiple: given.find((g) => kpiKey(g.name) === kpiKey(l.kpiName))!.multiple }));
         e.moves = ratingOf(now, scales) !== ratingOf(next, scales);
       }
-      e.refused = closed.has(person.employmentId) && !unchanged(e);
       entries.push(e);
       const note = (k: Look, detail: string) => look[k].push({ row, eid, detail });
-      if (e.refused) { note('refused', person.name); continue; }
       const ignored = lines.find((l) => (l.target !== null || l.multiple !== null) && oldBy.get(kpiKey(l.name))?.buKpiId);
       if (ignored) note('bu_tm', `${person.name}: ${ignored.name}`);
       if (route !== 'A') note('to_kpi', person.name);
@@ -201,7 +200,6 @@ registerImport<Data>({
   async classify(_run, { data }, decisions) {
     const { entries, cycle } = data;
     const n = (test: (e: Entry) => boolean) => entries.filter(test).length;
-    const open = (e: Entry) => !e.refused;
     const writes: PlannedWrite[] = entries.filter((e) => goes(e, decisions)).map((e) => ({
       target: 'onehr_gradeh_kpi_line', id: e.employmentId, before: { route: e.route, lines: e.before },
       after: {
@@ -209,16 +207,14 @@ registerImport<Data>({
         lines: e.lines.map(({ name, weight, scale, target, multiple }) => ({ name, weight, scale, target, multiple })),
       },
     }));
-    const targetsOnly = entries.filter((e) => open(e) && e.same && touched(e).length);
+    const targetsOnly = entries.filter((e) => e.same && touched(e).length);
     const multipleWord = (m: number | null) => (m === null ? 'as typed' : `${fmt(m)}%`);
     const asked = entries.filter(asks);
-    const refused = n((e) => e.refused);
     return {
       tiles: [
-        { n: entries.length, label: 'People with KPI lines' }, { n: n((e) => open(e) && !e.before.length), label: 'First lines' },
-        { n: n((e) => open(e) && e.before.length > 0 && !e.same), label: 'Lines replaced' }, { n: targetsOnly.length, label: 'Target or multiplier only' },
-        { n: n((e) => open(e) && e.moves), label: 'Ratings that would move' }, { n: n(unchanged), label: 'No change' },
-        ...(refused ? [{ n: refused, label: 'Refused' }] : []),
+        { n: entries.length, label: 'People with KPI lines' }, { n: n((e) => !e.before.length), label: 'First lines' },
+        { n: n((e) => e.before.length > 0 && !e.same), label: 'Lines replaced' }, { n: targetsOnly.length, label: 'Target or multiplier only' },
+        { n: n((e) => e.moves), label: 'Ratings that would move' }, { n: n(unchanged), label: 'No change' },
       ],
       sections: [
         {
@@ -280,13 +276,12 @@ registerImport<Data>({
     }
     const words = linesWords(written, only);
     const kept = (word: string) => sections[0]!.rows.filter((r) => r[4]!.startsWith(word)).length;
-    const [leftAlone, refused] = [kept('Left as it is'), kept('Refused')];
+    const leftAlone = kept('Left as it is');
     return {
       summary: `${words.charAt(0).toUpperCase()}${words.slice(1)} written for ${count(writes.length, 'person', 'people')}; every person’s weights total 100%.`,
       lines: [
         only ? 'Where only a target or multiplier changed, nothing entered was touched.' : '',
         leftAlone ? `${leftAlone} left as they were, as you answered.` : '',
-        refused ? `${refused} refused: already submitted or agreed.` : '',
       ].filter(Boolean),
     };
   },

@@ -10550,6 +10550,13 @@
       "when": 1795495019902,
       "tag": "19902_onehr_gradeh_kpi_lines_set",
       "breakpoints": true
+    },
+    {
+      "idx": 22804,
+      "version": "7",
+      "when": 1795495019903,
+      "tag": "19903_onehr_gradeh_kpi_lines_after_submit",
+      "breakpoints": true
     }
   ]
 }
