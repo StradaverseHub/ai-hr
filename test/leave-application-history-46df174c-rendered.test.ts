@@ -113,7 +113,7 @@ it('HR ticks, decides and reads what became of each request', async ({ signal })
   const row = (page: Page, id: string) => page.locator('main tbody tr', { has: page.locator(`[data-testid="application-status-view"][href*="${id}"]`) });
   const box = (page: Page, id: string) => row(page, id).getByRole('checkbox');
   const approve = (page: Page) => page.getByRole('button', { name: 'Approve Selected', exact: true }), reject = (page: Page) => page.getByRole('button', { name: 'Reject Selected', exact: true });
-  const count = (page: Page) => page.getByTestId('application-selection-count').evaluate((el) => [...el.querySelectorAll('span span')].filter((one) => one.getAttribute('aria-hidden') !== 'true').map((one) => one.textContent).join(''));
+  const count = (page: Page) => page.getByTestId('application-selection-count').evaluate((el) => [...el.querySelectorAll('span')].filter((one) => one.children.length === 0 && one.getAttribute('aria-hidden') !== 'true').map((one) => one.textContent).join(''));
   const dialog = (page: Page) => page.getByTestId('application-selection-window');
   const results = (page: Page) => page.getByTestId('application-decision-results');
   const lines = (page: Page) => results(page).getByRole('listitem').evaluateAll((all) => all.map((li) => [li.getAttribute('data-result'), (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()]));

@@ -18,6 +18,6 @@ export const tickedCls = 'has-[td:first-child_:checked]:bg-[color-mix(in_srgb,va
 export const tickCls = 'w-10 @3xl:pr-0! @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:w-5 @max-3xl:leading-none';
 /** The heading of that column. A card has no headings: there the bar has the box that ticks them all. */
 export const tickHeadCls = 'w-10 @3xl:pr-0! @max-3xl:hidden';
-/** The name beside the box, on a phone. */
-export const nameCls = '@max-3xl:pl-8';
+/** The name beside the box, on a phone, in every look: Monolith takes the space around a cell away. */
+export const nameCls = '@max-3xl:pl-8!';
 export const detailsHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');

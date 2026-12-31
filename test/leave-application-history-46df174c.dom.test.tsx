@@ -52,7 +52,7 @@ const list = ({ view = PATH, firstPage = PATH, rows = ROWS, shown = rows.length 
 const box = (n: number) => screen.getByRole<HTMLInputElement>('checkbox', { name: `Select: Fictional ${n}` });
 const all = () => screen.getAllByRole<HTMLInputElement>('checkbox', { name: 'Select all on this page' });
 /** What a sighted reader sees of the number: the other text only holds the room. */
-const count = () => [...screen.getByTestId('application-selection-count').querySelectorAll('span span')].filter((el) => el.getAttribute('aria-hidden') !== 'true').map((el) => el.textContent).join('');
+const count = () => [...screen.getByTestId('application-selection-count').querySelectorAll('span')].filter((el) => el.children.length === 0 && el.getAttribute('aria-hidden') !== 'true').map((el) => el.textContent).join('');
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const tick = (...which: number[]) => { for (const n of which) fireEvent.click(box(n)); };
 const press = (el: Element) => act(async () => void fireEvent.click(el));

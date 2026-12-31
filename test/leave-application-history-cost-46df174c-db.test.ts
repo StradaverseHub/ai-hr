@@ -102,6 +102,7 @@ describe('what they answer', () => {
     await owner.db.update(schema.leaveType).set({ allowNegativeBalance: false }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
     const siti = await f.hire('Siti Contoh');
     for (const who of [siti, hana]) await f.line(who, f.manager);
+    await f.levels(['direct_manager']);
     const poor = await f.apply(siti), mine = await f.apply(hana), filed = await f.apply(siti, 1), late = await f.apply(siti, 2);
     await owner.db.insert(schema.leaveLedger).values({ tenantId: f.b.tenantId, employmentId: siti.employmentId, leaveTypeId: f.b.annualLeaveTypeId, entryType: 'adjustment', days: '-19.00', effectiveOn: MON });
     await owner.db.update(schema.leaveRequest).set({ submittedByUserId: hana.ctx.userId, submittedByEmploymentId: hana.employmentId }).where(eq(schema.leaveRequest.id, filed));
@@ -160,7 +161,7 @@ describe('what they answer', () => {
       return { result, statements: statements.length };
     };
     await f.levels(['hr_admin']);
-    const one = await f.apply(f.nurul), whole = await measure('whole', async () => decideLeaveApplicationAction(post({ id: one, decision: 'approved', expectedStep: String(await stepOf(one)) })));
+    const one = await f.apply(f.nurul), at = String(await stepOf(one)), whole = await measure('whole', () => decideLeaveApplicationAction(post({ id: one, decision: 'approved', expectedStep: at })));
     expect(said(whole.result)).toEqual({ toast: T.said.approved, approvalSeal: '1' });
     const asked = await f.cancel(f.nurul, one, [addDays(MON, 1)]);
     const [open] = await owner.db.execute<{ i: number }>(sql`select step_index as i from leave_cancellation_step where cancellation_request_id=${asked}::uuid and status='pending'`);

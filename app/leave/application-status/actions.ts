@@ -27,12 +27,12 @@ const textOf = (value: unknown) => (typeof value === 'string' && value.trim() ? 
 
 /** Why a decision was refused, in the reader's language. */
 async function refusalText(error: unknown): Promise<string> {
-  const t = await getTranslations('leaveApplicationStatus.decide.errors');
-  if (error instanceof LeaveApplicationDecisionError) return t(error.code, { max: LEAVE_APPLICATION_SELECTION_MAX });
-  if (error instanceof LeaveDecidedByDateError) return t('byDate');
+  const tError = await getTranslations('leaveApplicationStatus.decide.errors');
+  if (error instanceof LeaveApplicationDecisionError) return tError(error.code, { max: LEAVE_APPLICATION_SELECTION_MAX });
+  if (error instanceof LeaveDecidedByDateError) return tError('byDate');
   // Asked again at the approval. Approvals prints the words of the code for these.
-  if (error instanceof InsufficientLeaveBalanceError || error instanceof NegativeLeaveBalanceLimitExceededError) return t('balance');
-  if (error instanceof LeaveDependencyUnavailable) return t('busy');
+  if (error instanceof InsufficientLeaveBalanceError || error instanceof NegativeLeaveBalanceLimitExceededError) return tError('balance');
+  if (error instanceof LeaveDependencyUnavailable) return tError('busy');
   if (error instanceof LeaveStaleStepError) return (await getTranslations('leaveOnBehalf.errors'))('stale');
   if (error instanceof MissingRejectReasonError) return (await getTranslations('leaveOnBehalf.errors'))('rejectReason');
   return localizeLeaveError(error);
@@ -44,14 +44,14 @@ async function decideFromPanel(formData: FormData, p: {
   said: 'approved' | 'rejected' | 'dates' | 'cancellationApproved' | 'cancellationRejected';
 } | null): Promise<ActionNavigation> {
   const { s, scopeIds } = await scopedAdmin();
-  const t = await getTranslations('leaveApplicationStatus.decide');
+  const tDecide = await getTranslations('leaveApplicationStatus.decide');
   const answer = (feedback: Record<string, string>) => `${APPLICATION_STATUS_PATH}?${new URLSearchParams(feedback).toString()}`;
   const id = String(formData.get('id') ?? ''), step = String(formData.get('expectedStep') ?? '');
-  if (!p || !UUID.test(id) || !/^\d{0,3}$/.test(step)) return { navigate: answer({ error: t('errors.invalid') }) };
+  if (!p || !UUID.test(id) || !/^\d{0,3}$/.test(step)) return { navigate: answer({ error: tDecide('errors.invalid') }) };
   try {
     const { status } = await p.decide(s, scopeIds, { id, expectedStepIndex: step === '' ? null : Number(step) });
     return {
-      navigate: answer({ toast: t(`said.${status === 'pending' ? 'level' : p.said}`), ...(status === 'approved' ? { approvalSeal: '1' } : {}) }),
+      navigate: answer({ toast: tDecide(`said.${status === 'pending' ? 'level' : p.said}`), ...(status === 'approved' ? { approvalSeal: '1' } : {}) }),
       refreshShellApprovals: true,
     };
   } catch (error) {

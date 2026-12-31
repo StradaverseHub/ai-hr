@@ -110,8 +110,9 @@ describe('one level at a time', () => {
     expect((await screen()).rows).toEqual([]);
   });
 
-  it('a request without stored levels waits for the superior, and one decision ends it', async () => {
+  it('a request without stored levels, as from before there were any, waits for the superior, and one decision ends it', async () => {
     const id = await f.apply(f.nurul);
+    await owner.db.delete(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId, id));
     expect((await rowOf(id))!.turn).toEqual({ stepIndex: null, barred: null, byDate: false, insteadOf: 'direct_manager' });
     expect(words(await select([{ id, expectedStepIndex: 0 }]))).toEqual(['LeaveStaleStepError']);
     expect(words(await select([{ id, expectedStepIndex: null }]))).toEqual(['approved']);
@@ -156,6 +157,7 @@ describe('each on its own', () => {
     const [raj, mei, chen] = [await f.hire('Raj Contoh'), await f.hire('Mei Contoh'), await f.hire('Chen Contoh')];
     for (const who of [raj, mei, chen]) await f.line(who, f.manager);
     await owner.db.update(schema.leaveType).set({ allowNegativeBalance: false }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await f.levels(['direct_manager']);
     const poor = await f.apply(siti), taken = await f.apply(raj), last = await f.apply(chen);
     await f.levels(['direct_manager', 'hr_admin']);
     const twoLevels = await f.apply(f.nurul);
@@ -183,6 +185,9 @@ describe('each on its own', () => {
     await setCompensation(f.hr, { employmentId: f.nurul.employmentId, basicSalary: 4000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setStatutoryProfileMY(f.hr, { personId: f.nurul.personId, icNumber: '900101015201' });
     const inRun = (await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: unpaid!.id, startDate: monday, endDate: addDays(monday, 2), today: addDays(monday, -30) })).leaveRequestId;
+    // Payroll is asked at the last level.
+    await decideLeave(f.manager.ctx, { leaveRequestId: inRun, decision: 'approved' });
+    await f.levels(['direct_manager']);
     const { batchId } = await createBatch(f.hr, { companyId: f.b.companyId, payPeriod: lastMonth, scope: { employmentIds: [f.nurul.employmentId] } });
     await generatePayslips(f.hr, { batchId });
     const other = await f.apply(siti), items = await ticked([inRun, other]);
@@ -229,6 +234,7 @@ describe('who may not', () => {
   });
 
   it('nobody decides leave they applied for on the employee’s behalf; another administrator does', async () => {
+    await f.levels(['direct_manager']);
     const id = await f.apply(f.nurul), other = await f.hire('Omar Resources', 'hr_admin');
     await owner.db.update(schema.leaveRequest).set({ submittedByUserId: hana.ctx.userId, submittedByEmploymentId: hana.employmentId }).where(eq(schema.leaveRequest.id, id));
     expect([(await rowOf(id))!.turn!.barred, (await rowOf(id, other.ctx))!.turn!.barred]).toEqual(['filed', null]);
@@ -240,18 +246,22 @@ describe('who may not', () => {
   it('an HR role of one company counts there only: the other company’s request may be seen, and is not decided', async () => {
     const theirs = await f.hire('Farid Driver', 'employee', 'second');
     await f.line(theirs, hana);
+    await f.levels(['direct_manager']);
     const here = await f.apply(f.nurul), there = await f.apply(theirs), hidden = await f.apply(f.daniel);
-    const ctx = await onlyFor(hana, f.b.companyId);
+    const asHr = await onlyFor(hana, f.b.companyId);
     // Hana is Farid's superior, so she may read his request; her HR role is not for his company.
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: f.b.tenantId, appUserId: hana.ctx.userId!, role: 'manager', companyId: f.secondCompanyId });
+    const ctx: SessionContext = { ...asHr, roles: ['hr_admin', 'manager'], grants: [...asHr.grants!, { role: 'manager', companyId: f.secondCompanyId }] };
     expect(words(await select([{ id: there, expectedStepIndex: null }, { id: hidden, expectedStepIndex: null }], {}, ctx))).toEqual(['notHr', 'notFound']);
     // The companies the screen is open for are hers alone: there his request does not exist.
     expect((await screen({}, ctx, [f.b.companyId])).rows.map((r) => [r.id, r.turn?.barred])).toEqual([[here, null]]);
     expect(words(await select([{ id: there, expectedStepIndex: null }, { id: here, expectedStepIndex: null }], {}, ctx, [f.b.companyId]))).toEqual(['notFound', 'approved']);
     // As his superior she decides it where superiors do.
-    await expect(decideLeave(ctx, { leaveRequestId: there, decision: 'approved' })).resolves.toMatchObject({ status: 'approved' });
+    await expect(decideLeave(ctx, { leaveRequestId: there, decision: 'approved' })).resolves.toMatchObject({ status: 'pending', advancedTo: 'hr_admin' });
   });
 
   it('ids that are made up, of another customer or of something else are "not found", and the others are decided', async () => {
+    await f.levels(['direct_manager']);
     const id = await f.apply(f.nurul), other = await seedBase(), stranger = adminCtx(other);
     const foreign = await owner.db.execute<{ id: string }>(sql`select id from leave_type where tenant_id=${other.tenantId}::uuid limit 1`);
     const items = [randomUUID(), foreign[0]!.id, f.nurul.employmentId].map((made) => ({ id: made, expectedStepIndex: null }));
@@ -309,25 +319,29 @@ describe('together, and cut short', () => {
 
   it('access that ends while a selection is decided: what was decided stays, and nothing after it is', async () => {
     const ids = [await f.apply(f.nurul, 0), await f.apply(siti, 0), await f.apply(f.nurul, 1)], items = await ticked(ids);
-    // The first decision waits for its row. The login is closed meanwhile.
+    // The first decision waits for its row. The login is closed meanwhile: that waits for the decision, and the next ones for it.
     let release!: () => void, holding!: () => void;
     const held = new Promise<void>((resolve) => { holding = resolve; }), until = new Promise<void>((resolve) => { release = resolve; });
     const holder = owner.db.transaction(async (tx) => { await tx.execute(sql`select 1 from leave_request where id=${ids[0]!}::uuid for update`); holding(); await until; });
     await held;
     const deciding = select(items);
+    const waiting = async () => (await owner.db.execute<{ n: number }>(sql`select count(distinct pid)::int as n from pg_locks where not granted`))[0]!.n;
+    let closing: Promise<unknown> | undefined;
     try {
-      await expect.poll(async () => (await owner.db.execute<{ n: number }>(sql`select count(distinct pid)::int as n from pg_locks where not granted`))[0]!.n, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
-      await owner.db.update(schema.appUser).set({ archivedAt: new Date() }).where(eq(schema.appUser.id, hana.ctx.userId!));
+      await expect.poll(waiting, { timeout: 10_000 }).toBe(1);
+      closing = owner.db.update(schema.appUser).set({ archivedAt: new Date() }).where(eq(schema.appUser.id, hana.ctx.userId!)).execute();
+      await expect.poll(waiting, { timeout: 10_000 }).toBe(2);
     } finally {
       release();
       await holder;
     }
+    await closing;
     const outcomes = await deciding;
     expect(words(outcomes).slice(1)).toEqual(['accessChanged', 'accessChanged']);
     // The one that was on its way is what its answer says it is.
     expect(await f.status(ids[0]!)).toBe(outcomes[0]!.status === 'failed' ? 'pending' : outcomes[0]!.status);
     expect([await f.status(ids[1]!), await f.status(ids[2]!)]).toEqual(['pending', 'pending']);
-  });
+  }, 60_000);
 });
 
 describe('the dates of one request, and a cancellation', () => {
