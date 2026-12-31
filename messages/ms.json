@@ -36523,7 +36523,7 @@
       "offFrom": "Matikan mulai",
       "chooseDate": "Pilih tarikh",
       "startHint": "Rekod terdahulu mulai tarikh ini turut disemak. Hari dengan kehadiran yang direkodkan atau gaji yang diproses tidak diubah.",
-      "offHint": "Cuti umum gantian yang sudah diberikan kekal dan dikira. Cuti umum pada hari rehat mulai tarikh ini tidak mendapat gantian.",
+      "offHint": "Cuti umum gantian yang sudah diberikan kekal dan dikira. Cuti umum pada hari rehat mulai tarikh ini tidak mendapat cuti umum gantian.",
       "restDays": "Hari rehat yang dikira",
       "every": "Setiap hari rehat",
       "everyHint": "Juga apabila pekerja mempunyai dua hari rehat dalam seminggu.",

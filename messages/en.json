@@ -36523,7 +36523,7 @@
       "offFrom": "Switch off from",
       "chooseDate": "Choose a date",
       "startHint": "Earlier records from this date are checked too. Days with recorded attendance or processed payroll are not changed.",
-      "offHint": "Replacement public holidays that are already assigned stay and count. A public holiday on a rest day from this date gets none.",
+      "offHint": "Replacement public holidays that are already assigned stay and count. A public holiday on a rest day from this date gets no replacement public holiday.",
       "restDays": "Which rest days count",
       "every": "Every rest day",
       "everyHint": "Also when an employee has two rest days in the week.",

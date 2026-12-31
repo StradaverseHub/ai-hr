@@ -36523,7 +36523,7 @@
       "offFrom": "Tắt từ ngày",
       "chooseDate": "Chọn ngày",
       "startHint": "Các bản ghi trước đây từ ngày này cũng được kiểm tra. Những ngày đã có chấm công hoặc đã xử lý lương không bị thay đổi.",
-      "offHint": "Các ngày nghỉ lễ bù đã chỉ định được giữ và vẫn được tính. Từ ngày này, ngày lễ trùng ngày nghỉ hằng tuần sẽ không được nghỉ bù.",
+      "offHint": "Các ngày nghỉ lễ bù đã chỉ định được giữ và vẫn được tính. Từ ngày này, ngày lễ trùng ngày nghỉ hằng tuần sẽ không có ngày nghỉ lễ bù.",
       "restDays": "Ngày nghỉ hằng tuần nào được tính",
       "every": "Mọi ngày nghỉ hằng tuần",
       "everyHint": "Kể cả khi nhân viên có hai ngày nghỉ trong tuần.",
