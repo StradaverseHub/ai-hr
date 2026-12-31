@@ -16,7 +16,7 @@ import {
   type OwedRow, type PlanRow, type SigningStore, type SignRow, type TickRow,
 } from "./csf-signing";
 import { signAny, tickAny, type BmStore } from "./csf-signing-bm";
-import type { ReopenStore } from "./csf-signing-reopen";
+import type { ReopenStore, ReopenWorld } from "./csf-signing-reopen";
 import { bmCard, bmDone, type BmRow } from "./csf-signing-read";
 
 export interface DbWorld {
@@ -47,7 +47,7 @@ export interface ResetFacts {
   signed: Record<string, string>;
   plans: Record<string, { at: string | null; by: number | null; rebaselined: string | null; has: string[] }>;
 }
-export type CsfStore = BmStore & ReopenStore;
+export interface CsfStore extends BmStore, ReopenStore { read(bg: string, fy: number): ReopenWorld }
 
 export const NOT_IN_GROUP = "You are not the BG CEO of this group or the Group approver.";
 export const SIGN_IN_AS_SIGNER = "Only the person in the seat agrees or signs, in their own session.";
