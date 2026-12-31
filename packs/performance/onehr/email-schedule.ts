@@ -18,7 +18,7 @@ const whole = (v: unknown, lo: number, hi: number): number | null => {
   return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
 };
 
-async function read(tx: Tx, tenantId: string, key: 'waves' | 'schedule_lp'): Promise<Record<string, unknown>> {
+async function read(tx: Tx, tenantId: string, key: 'waves' | 'schedule_lp' | 'cc_lm'): Promise<Record<string, unknown>> {
   await requireYearendSuper(tx, tenantId, 'the email settings');
   const r: unknown = await tx.execute(sql`
     SELECT words || jsonb_build_object('savedDay', to_char(updated_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD')) AS words
@@ -31,6 +31,11 @@ async function write(tx: Tx, tenantId: string, userId: string, key: 'waves' | 's
     INSERT INTO public.onehr_email_setting (tenant_id, kind, words, updated_by)
     VALUES (${tenantId}, ${key}, ${JSON.stringify(value)}::jsonb, ${userId})
     ON CONFLICT (tenant_id, kind) DO UPDATE SET words = excluded.words, updated_by = excluded.updated_by, updated_at = now()`);
+}
+
+/** Whether a staff reminder copies the line manager. Off until set. */
+export async function reminderCopiesManager(tx: Tx, tenantId: string): Promise<boolean> {
+  return (await read(tx, tenantId, 'cc_lm')).on === true;
 }
 
 export async function emailWaves(tx: Tx, tenantId: string): Promise<WaveRules> {

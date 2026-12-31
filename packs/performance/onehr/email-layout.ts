@@ -56,8 +56,14 @@ const NOT_BODY = new Set(['subject', 'heading', 'greeting', 'sub', 'footer', 'cl
 
 /** One template's words laid out: subject and HTML. `middle` is the caller's escaped HTML (lists, tables), last
  * or straight after the field `middleAfter`. */
+/** A white box with a coloured left edge. White is set twice: some mail apps drop the style, some the attribute. */
+export const whiteBox = (inner: string, edge = '#252A59') =>
+  '<table role="presentation" width="100%" bgcolor="#ffffff" class="oh-box" style="background:#ffffff;border:1px solid #c9cde3;'
+  + `border-left:4px solid ${edge};border-radius:10px;border-collapse:separate;margin:0 0 10px"><tr><td bgcolor="#ffffff" `
+  + `style="background:#ffffff;border-radius:10px;padding:10px 14px">${inner}</td></tr></table>`;
+
 export function renderTemplate(entry: EmailCatalogueEntry, words: Readonly<Record<string, string>>,
-  vals: Readonly<Record<string, string>>, url?: string, middle = '', middleAfter?: string): { subject: string; html: string } {
+  vals: Readonly<Record<string, string>>, url?: string, middle = '', middleAfter?: string, closingAbove = false): { subject: string; html: string } {
   const say = (key: string) => tplFill(words[key] ?? '', vals);
   const greeting = say('greeting');
   const body = [greeting ? para(emEsc(greeting), `font:700 16px/1.4 ${FONT};color:#1f2440`) : ''];
@@ -69,11 +75,12 @@ export function renderTemplate(entry: EmailCatalogueEntry, words: Readonly<Recor
   }
   const closing = say('closing');
   const label = say('button') || say('button_open');
+  const last = closing ? para(lines(closing)) : '';
   return {
     subject: say('subject'),
     html: onehrEmail({
-      heading: say('heading'), bodyHtml: body.join('') + (middleAfter ? '' : middle), sub: say('sub'), cycle: vals.cycle ?? '', footer: say('footer'),
-      button: url && label ? [label, url] : undefined, afterHtml: closing ? para(lines(closing)) : '',
+      heading: say('heading'), bodyHtml: body.join('') + (middleAfter ? '' : middle) + (closingAbove ? last : ''), sub: say('sub'), cycle: vals.cycle ?? '', footer: say('footer'),
+      button: url && label ? [label, url] : undefined, afterHtml: closingAbove ? '' : last,
     }),
   };
 }

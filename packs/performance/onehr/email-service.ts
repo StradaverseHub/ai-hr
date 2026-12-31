@@ -18,6 +18,8 @@ export type QueueRow = {
 export type EmailToQueue = { userId: string; kind: string; subject: string; bodyHtml: string; detail?: Record<string, unknown>;
   /** A notification address of that account, used instead of the person's own. */
   toAddress?: string;
+  /** A second account copied on it. */
+  ccUserId?: string;
   /** Kinds of one run sharing one count of waves. */
   waveGroup?: string };
 
@@ -96,8 +98,8 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
     const after = EMAIL_TIMING[e.kind]?.waves ? emailWaveAt(i, waves, now) : null;
     // A kind with a once-only index (the check-in emails) keeps the first.
     queued += [...await tx.execute(sql`
-      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, to_address, subject, body_html, detail, send_after, batch, created_by)
-      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.toAddress ?? null}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
+      INSERT INTO public.onehr_email_queue (tenant_id, kind, recipient_user_id, cc_user_id, to_address, subject, body_html, detail, send_after, batch, created_by)
+      VALUES (${tenantId}, ${e.kind}, ${e.userId}, ${e.ccUserId ?? null}, ${e.toAddress ?? null}, ${e.subject}, ${e.bodyHtml}, ${JSON.stringify(e.detail ?? {})}::jsonb,
         ${after === null ? null : `${after}+00`}::timestamptz, ${`${e.kind} ${stamp}`}, ${actorId})
       ON CONFLICT DO NOTHING RETURNING 1`)].length;
   }
@@ -107,7 +109,7 @@ export async function queueEmails(tx: Tx, tenantId: string, actorId: string, ema
 /** A queued email worked out again just before it would go: `again` returns it as it reads now, or null when nothing is
  * left (or, in words, why it is dropped). Returns false when it was dropped (also when its kind has since been switched off). */
 export async function recheckQueued(tx: Tx, tenantId: string, id: string,
-  again: (kind: string, userId: string, detail: unknown) => Promise<{ subject: string; bodyHtml: string } | string | null>,
+  again: (kind: string, userId: string, detail: unknown) => Promise<{ subject: string; bodyHtml: string; ccUserId?: string | null } | string | null>,
 ): Promise<boolean> {
   await requireYearendSuper(tx, tenantId, 'the email queue');
   const [row] = rowsOf<{ kind: string; recipient_user_id: string; detail: unknown }>(await tx.execute(sql`
@@ -121,6 +123,10 @@ export async function recheckQueued(tx: Tx, tenantId: string, id: string,
   if (!fresh) return drop(tx, tenantId, id, 'nothing left for them when it was due');
   await tx.execute(sql`UPDATE public.onehr_email_queue SET subject = ${fresh.subject}, body_html = ${fresh.bodyHtml}
     WHERE tenant_id = ${tenantId} AND id = ${id}`);
+  if (fresh.ccUserId !== undefined) {
+    await tx.execute(sql`UPDATE public.onehr_email_queue SET cc_user_id = ${fresh.ccUserId}
+      WHERE tenant_id = ${tenantId} AND id = ${id}`);
+  }
   return true;
 }
 

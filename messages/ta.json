@@ -32406,6 +32406,7 @@
     },
     "groupAdminHelp": "நிறுவனம் முழுவதற்குமான வகைகளை மாற்ற குழு நிர்வாகி தேவை.",
     "assessmentReminder": {
+      "mail": {"closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "மதிப்பீடு: {count} பணிகள் காத்திருக்கின்றன",
       "opening": "தற்போது உங்களுக்காகக் காத்திருக்கும் மதிப்பீட்டுப் பணிகள்.",
       "count": "{count} நிலுவையில்",

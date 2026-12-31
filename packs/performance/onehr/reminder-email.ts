@@ -1,21 +1,24 @@
 /**
  * The 'reminder' email: the day's sweep and the re-check before sending. Who has what waiting is the reminder
  * reader's answer at the time, so the words and counts are current and someone with nothing left gets nothing.
- * Opt-outs: no store exists yet, so none is applied.
+ * Opt-outs are applied by the queue; a manager who opted out is not copied.
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { emailsOn, stillToGo } from './email-days';
-import { emEsc, para, renderTemplate } from './email-layout';
-import { progressSchedule } from './email-schedule';
+import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
+import { optedOutUsers } from './email-optout';
+import { progressSchedule, reminderCopiesManager } from './email-schedule';
+import { loadLpWorld, type LpWorld } from './leader-progress-email';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
 import { assessmentReminderWaitingTx } from './reminder-service';
 
 const KIND = 'reminder';
 const COOLDOWN_MS = 20 * 3_600_000;
 const LABELS = messages.workflowEmail.assessmentReminder.tasks;
+const W = messages.workflowEmail.assessmentReminder.mail;
 const SECTIONS = ['sec_f360', 'sec_team', 'sec_own', 'sec_lead'] as const;
 const sectionOf = (key: string): (typeof SECTIONS)[number] =>
   key === 'feedback' ? 'sec_f360' : key.startsWith('team_') ? 'sec_team' : key.startsWith('own_') ? 'sec_own' : 'sec_lead';
@@ -33,36 +36,85 @@ function daysLeft(day: string, today: string): number {
 }
 const closingDay = (t: Task) => (t.closesAt ? todayInKualaLumpur(new Date(t.closesAt)) : null);
 
-async function render(tx: Tx, tenantId: string, userId: string, cycle: string, tasks: readonly Task[], now: Date) {
+/** What one run reads once for a cycle, and only when an email needs it. */
+function cycleReads(tx: Tx, tenantId: string, cycleId: string, now: Date) {
+  let world: Promise<LpWorld> | undefined, cc: Promise<boolean> | undefined, stopped: Promise<Set<string>> | undefined;
+  return {
+    world: () => (world ??= loadLpWorld(tx, tenantId, cycleId, todayInKualaLumpur(now))),
+    ccOn: () => (cc ??= reminderCopiesManager(tx, tenantId)),
+    optedOut: () => (stopped ??= optedOutUsers(tx, tenantId, ['reminder'], now)),
+  };
+}
+type Reads = ReturnType<typeof cycleReads>;
+
+/** The line manager's account when they are copied: the setting is on, something of the person's own or their 360 is
+ * waiting, and the manager is still here, holds neither a BG CEO seat nor the chair, and has another address. */
+async function managerCopy(tx: Tx, tenantId: string, userId: string, tasks: readonly Task[], reads: Reads): Promise<string | null> {
+  if (!tasks.some((t) => ['sec_own', 'sec_f360'].includes(sectionOf(t.key))) || !(await reads.ccOn())) return null;
+  const w = await reads.world();
+  const me = [...w.counts.people.values()].find((p) => p.appUserId === userId);
+  const boss = me?.managerId == null ? undefined : w.counts.people.get(me.managerId);
+  if (!boss?.appUserId || boss.left || boss.employmentId === w.counts.chairEmploymentId
+    || (w.audience.people.get(boss.id)?.bgCeoOf ?? '').trim() || (await reads.optedOut()).has(boss.appUserId)) return null;
+  const mail = new Map([...await tx.execute<{ id: string; email: string | null }>(sql`SELECT u.id, lower(p.primary_email) AS email
+    FROM public.app_user u JOIN public.person p ON p.id = u.person_id
+    WHERE u.tenant_id = ${tenantId} AND u.id IN (${userId}, ${boss.appUserId})`)].map((r) => [r.id, r.email]));
+  const to = mail.get(boss.appUserId);
+  return to?.includes('@') && to !== mail.get(userId) ? boss.appUserId : null;
+}
+
+/** Where each item is done. */
+function pathOf(key: string, cycleId: string): string {
+  if (sectionOf(key) !== 'sec_own' && sectionOf(key) !== 'sec_team') return '/performance';
+  const view = key.startsWith('own_') ? 'mine' : 'team';
+  const module = key.endsWith('competency') ? 'tm' : key.endsWith('plan') || key.endsWith('career') ? 'idp' : 'pm';
+  return `/performance/workspace?${new URLSearchParams({ cycle: cycleId, view, module })}`;
+}
+
+const small = 'font-size:12px;color:#5f6678';
+const toneOf = (left: number) => (left <= 0 ? '#D61923' : left <= 3 ? '#b45309' : '#252A59');
+
+async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: string; name: string }, tasks: readonly Task[],
+  now: Date, reads: Reads) {
   const [person] = await tx.execute<Name>(sql`SELECT p.full_name, p.first_name, p.preferred_name
     FROM public.app_user u JOIN public.person p ON p.id = u.person_id WHERE u.tenant_id = ${tenantId} AND u.id = ${userId}`);
   if (!person) return null;
   const words = (await emailSettings(tx, tenantId)).find((s) => s.kind === KIND)?.words ?? {};
   const entry = catalogueEntry(KIND);
   const today = todayInKualaLumpur(now);
-  const first = tasks.map(closingDay).filter((d): d is string => d !== null).sort()[0];
-  const left = first ? daysLeft(first, today) : null;
+  const dated = tasks.flatMap((t) => { const day = closingDay(t); return day ? [{ t, day }] : []; })
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const first = dated[0];
+  const left = first ? daysLeft(first.day, today) : null;
   const n = tasks.length;
   const name = person.first_name ?? person.full_name;
   const vals = {
     display_name: person.preferred_name ?? name, first_name: name, full_name: person.full_name, count: String(n),
-    things: n === 1 ? 'thing is' : 'things are', cycle, closes: first ? emDay(first) : '',
+    things: n === 1 ? 'thing is' : 'things are', cycle: cycle.name, closes: first ? emDay(first.day) : '',
     days_left: left === null ? 'Reminder' : left > 0 ? `${left} days left` : 'Last day', tasks: n === 1 ? '1 thing' : `${n} things`,
   };
-  const items = SECTIONS.map((section) => {
+  const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '') ?? '';
+  const label = (t: Task) => `${LABELS[t.key]}${t.count > 1 ? ` (${t.count})` : ''}`;
+  const callout = first && left !== null && n > 1 ? whiteBox(
+    `<div style="${small}">${emEsc(W.closesFirst)}</div><div style="font-weight:700">${emEsc(label(first.t))}</div>`
+    + `<div style="${small}">${emEsc(emDay(first.day))}</div><div style="font-size:22px;font-weight:700;color:${toneOf(left)}">`
+    + `${left > 0 ? left : emEsc(W.today)}</div><div style="${small}">${emEsc(left > 0 ? W.daysLeft : W.lastDay)}</div>`,
+    toneOf(left)) : '';
+  const items: string[] = [];
+  for (const section of SECTIONS) {
     const mine = tasks.filter((t) => sectionOf(t.key) === section);
-    if (!mine.length) return '';
-    const heading = words[section] ?? '';
-    return para(`<b>${emEsc(heading)}</b>`, undefined, 4) + mine.map((t) => {
+    if (!mine.length) continue;
+    items.push(para(`<b>${emEsc(words[section] ?? '')}</b>`, undefined, 4));
+    for (const t of mine) {
       const day = closingDay(t);
       const k = day ? daysLeft(day, today) : 0;
-      const when = day ? ` · ${k > 0 ? `${k} days left` : 'Last day'} · ${emDay(day)}` : '';
-      return para(emEsc(`${LABELS[t.key]}${t.count > 1 ? ` (${t.count})` : ''}${when}`));
-    }).join('');
-  }).join('');
-  const url = `${process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '') ?? ''}/performance`;
-  const mail = renderTemplate(entry, words, vals, url, items);
-  return { subject: mail.subject, bodyHtml: mail.html };
+      const when = day ? `${k > 0 ? `${k} ${W.daysLeft}` : W.lastDay} · ${emDay(day)}` : '';
+      items.push(whiteBox(`<a href="${emEsc(base + pathOf(t.key, cycle.id))}" style="font-weight:700;color:#252A59;text-decoration:none">`
+        + `${emEsc(label(t))}</a>${when ? `<div style="${small}">${emEsc(when)}</div>` : ''}`));
+    }
+  }
+  const mail = renderTemplate(entry, words, vals, `${base}/performance`, callout + items.join(''));
+  return { subject: mail.subject, bodyHtml: mail.html, ccUserId: await managerCopy(tx, tenantId, userId, tasks, reads) };
 }
 
 export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {
@@ -83,10 +135,11 @@ export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: strin
     if (!waiting) continue;
     const goes = emailsOn(waiting.graph.cycle.policy as Parameters<typeof emailsOn>[0], schedule, today).find((e) => e.email === 'reminder');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
+    const reads = cycleReads(tx, tenantId, cycle.id, now);
     for (const r of waiting.recipients) {
       if (!r.tasks.length || had.has(`${r.userId}:${cycle.id}`)) continue;
-      const mail = await render(tx, tenantId, r.userId, waiting.graph.cycle.name, r.tasks, now);
-      if (mail) out.push({ userId: r.userId, kind: KIND, ...mail, detail: { cycleId: cycle.id, day: today } });
+      const mail = await render(tx, tenantId, r.userId, waiting.graph.cycle, r.tasks, now, reads);
+      if (mail) out.push({ userId: r.userId, kind: KIND, ...mail, ccUserId: mail.ccUserId ?? undefined, detail: { cycleId: cycle.id, day: today } });
     }
   }
   if (out.length) await queueEmails(tx, tenantId, actorId, out, now);
@@ -98,6 +151,6 @@ export async function recheckReminderMail(tx: Tx, tenantId: string, id: string, 
     const { cycleId } = detail as { cycleId: string };
     const waiting = await assessmentReminderWaitingTx(tx, tenantId, cycleId, now);
     const mine = waiting?.recipients.find((r) => r.userId === userId);
-    return waiting && mine?.tasks.length ? render(tx, tenantId, userId, waiting.graph.cycle.name, mine.tasks, now) : null;
+    return waiting && mine?.tasks.length ? render(tx, tenantId, userId, waiting.graph.cycle, mine.tasks, now, cycleReads(tx, tenantId, cycleId, now)) : null;
   });
 }

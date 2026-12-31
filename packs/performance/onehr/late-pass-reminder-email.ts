@@ -64,7 +64,7 @@ async function render(tx: Tx, tenantId: string, passes: readonly Pass[]) {
       'padding:10px 14px;border:1px solid #e3e5ee;border-radius:8px;font:14px/1.5 Arial,sans-serif;color:#3a4060', 10);
   }).join('');
   const url = `${process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '') ?? ''}/performance`;
-  const mail = renderTemplate(catalogueEntry(KIND), words, vals, url, boxes, 'opening');
+  const mail = renderTemplate(catalogueEntry(KIND), words, vals, url, boxes, 'opening', true);
   return { subject: mail.subject, bodyHtml: mail.html };
 }
 
