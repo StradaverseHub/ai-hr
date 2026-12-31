@@ -31,6 +31,7 @@ import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
 import en from '../messages/en.json';
 import { LEAVE_SETTINGS_HREF } from '../packs/leave';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { measureLeaveSteps } from './helpers/leave-step-measure';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -84,7 +85,7 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
 
   const origin = 'http://127.0.0.1:3187';
   preview = new OwnedVisualPreview(origin, join(evidence, '10581fd1-one-save-preview.log'), signal, evidence);
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-precise-memory-info'] });
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
   const errors: string[] = [], checks: Record<string, unknown> = {};
   /** One administrator with a window of their own. */
   const reviewer = async (userId: string) => {
@@ -365,37 +366,10 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   expect(new URL(page.url()).hash).toBe('#employee-coverage');
 
   // ── Time and memory with sixteen tables ──────────────────────────────────────────────────────────────────────────
-  const devtools = await a.context.newCDPSession(page);
-  const heap = async () => {
-    await devtools.send('HeapProfiler.collectGarbage');
-    const { usedSize } = await devtools.send('Runtime.getHeapUsage');
-    return Math.round(usedSize / 1024 / 102.4) / 10;
-  };
-  const measured: Record<string, unknown> = {};
-  for (const view of VIEWS) {
-    const times: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      const started = performance.now();
-      await a.open(addressOf(view, annual), view);
-      times.push(Math.round(performance.now() - started));
-    }
-    measured[view] = { openedMs: Math.min(...times.slice(1)), heapMb: await heap(), htmlKb: await page.evaluate(() => Math.round((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).decodedBodySize / 1024)) };
-  }
-  await a.open(addressOf('type', annual), 'type');
-  const moves: Record<string, number> = {};
-  for (const view of ['policy', 'application', 'tables', 'type', 'tables'] as const) {
-    const started = await page.evaluate(() => performance.now());
-    await a.steps.locator(`li[data-step="${ITEM[view]}"] a`).click();
-    await page.waitForFunction((wanted) => { const el = document.querySelector<HTMLElement>(`[data-leave-step="${wanted}"]`); return el !== null && !el.hidden && el.querySelector('[data-tab-card]') !== null; }, view, { polling: 'raf' });
-    moves[`${Object.keys(moves).length + 1} ${view}`] = Math.round((await page.evaluate(() => performance.now())) - started);
-    await a.shown(view);
-  }
-  measured.moves = moves;
-  measured.heapAllStepsMb = await heap();
-  measured.elements = await page.evaluate(() => document.querySelectorAll('main *').length);
+  const measured = await measureLeaveSteps(page, VIEWS.map((view) => ({ item: ITEM[view], href: addressOf(view, annual) })), (href) => preview!.goto(page, href, { waitUntil: 'domcontentloaded', timeout: 180_000 }));
   checks.measured = measured;
   console.info('LEAVE_ONE_SAVE_MEASURED ' + JSON.stringify(measured));
-  expect(measured.heapAllStepsMb as number, 'all steps open are no burden to a browser').toBeLessThan(400);
+  expect(measured.after.heapMb, 'all steps open are no burden to a browser').toBeLessThan(400);
 
   writeFileSync(join(evidence, '10581fd1-one-save-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, errors }, null, 2));
   expect(errors, 'no error in the browser').toEqual([]);
