@@ -27,6 +27,7 @@ import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-genera
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
 import { formatDmyTime } from '../lib/date-display';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { adjustmentForHref } from '../lib/leave-adjustment-list';
 import { employeeCoverageHref, employeeEntitlementHref } from '../lib/leave-configuration-tabs';
 import { GENERATE_AGAIN_PARAM, GENERATE_HREF, GENERATION_RUN_PARAM, GENERATION_RUNS_HREF } from '../lib/leave-generation-results';
@@ -215,7 +216,7 @@ it('the three steps, the History Log and View Results, holding still on a deskto
   const [annual, study] = types;
   // Only the first company has this table, so the run fails for the three of the second company; five hold it already.
   await seedEntitlement(ctx, { leaveTypeId: annual, annualDays: 12, companyId: b.companyId, validFrom: '2020-01-01' });
-  const YEAR = new Date().getUTCFullYear();
+  const YEAR = Number(todayInKualaLumpur().slice(0, 4));
   await runLeaveGeneration(ctx, { year: YEAR, leaveTypeIds: [annual], targetMode: 'individual', employmentIds: people.slice(0, 5).map((p) => p.employmentId) });
   // fed8129b: HR must look at the sixth first, so the run is not asked for them.
   await owner.client`insert into domain_event (tenant_id, aggregate_type, aggregate_id, event_type, actor_type, subject_employment_id, payload)
