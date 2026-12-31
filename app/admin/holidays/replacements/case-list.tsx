@@ -2,7 +2,7 @@
 /** 274894d1 — the list of Replacement public holidays: search and filters, one row for each public holiday on a rest day, HR's decision on
  *  one, and its history. The rows and who may see them are the server's (core/replacement-holiday-cases.ts); the view is the address. */
 import Link from 'next/link';
-import {useEffect,useId,useRef,useState,useTransition,type ReactNode} from 'react';
+import {useEffect,useId,useRef,useState,useTransition,type ReactNode,type RefObject} from 'react';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {toast} from 'sonner';
@@ -65,7 +65,7 @@ export function ReplacementCases({rows,filters,companies,years,size,history,adju
    </StackedRow>)}</StackedBody>
   </StackedTable>
   {rows.length===0&&<p className="px-4 py-8 text-center text-sm text-muted-foreground">{t(filtered?'noneMatch':'none')}</p>}
-  <AdjustDialog key={adjusting?.row.id??'none'} open={adjusting} adjust={adjust} end={()=>setAdjusting(null)}/>
+  <AdjustDialog open={adjusting} adjust={adjust} end={()=>setAdjusting(null)}/>
   <CaseHistory open={open} history={history} loading={busy} close={closeHistory}/>
  </Card>;
 }
@@ -114,18 +114,24 @@ function CaseReason({row}:{row:ReplacementCaseRow}){
 const leaveHref=(row:ReplacementCaseRow,requestId:string,status:'pending'|'approved')=>applicationStatusHref(parseApplicationStatusQuery({status,...(row.code?{q:row.code}:{})}),{requestId});
 
 type Adjusting={row:ReplacementCaseRow;opener:Element|null};
+/** The dialog stays while its form comes and goes, so that the focus returns to the row it was opened from. */
 function AdjustDialog({open,adjust,end}:{open:Adjusting|null;adjust:(formData:FormData)=>Promise<ReplacementAdjustReply>;end:()=>void}){
- const t=useTranslations('replacementHoliday.adjusting'),labels=useActionFeedbackLabels(),errorText=useDatabaseErrorText(),router=useRouter(),reason=useReason(),titleId=useId(),messageId=useId();
- const [date,setDate]=useState(open?.row.replacementDate??open?.row.proposedDate??''),[why,setWhy]=useState('');
- const [busy,setBusy]=useState<ReplacementAdjustIntent|null>(null),sending=useRef(false),[refused,setRefused]=useState<Exclude<ReplacementAdjustReply,{ok:true}>|null>(null);
+ const titleId=useId(),sending=useRef(false),cancel=()=>{if(!sending.current)end();};
+ return <ModalDialog open={!!open} opener={open?.opener??null} onCancel={cancel} labelledBy={titleId} data-adjust-replacement="" className="max-w-xl">
+  {open&&<AdjustForm key={open.row.id} row={open.row} titleId={titleId} sending={sending} adjust={adjust} cancel={cancel} end={end}/>}
+ </ModalDialog>;
+}
+function AdjustForm({row,titleId,sending,adjust,cancel,end}:{row:ReplacementCaseRow;titleId:string;sending:RefObject<boolean>;adjust:(formData:FormData)=>Promise<ReplacementAdjustReply>;cancel:()=>void;end:()=>void}){
+ const t=useTranslations('replacementHoliday.adjusting'),labels=useActionFeedbackLabels(),errorText=useDatabaseErrorText(),router=useRouter(),reason=useReason(),messageId=useId();
+ const [date,setDate]=useState(row.replacementDate??row.proposedDate??''),[why,setWhy]=useState('');
+ const [busy,setBusy]=useState<ReplacementAdjustIntent|null>(null),[refused,setRefused]=useState<Exclude<ReplacementAdjustReply,{ok:true}>|null>(null);
  usePendingAction(busy!==null,labels.saving);
- const cancel=()=>{if(!sending.current)end();};
  const send=async(intent:ReplacementAdjustIntent)=>{
   // The second press of a double click arrives before the button is drawn as busy.
-  if(!open||sending.current)return;
+  if(sending.current)return;
   sending.current=true;setBusy(intent);
   const form=new FormData();
-  for(const [name,value] of Object.entries({intent,allocationId:open.row.id,date:intent==='adjust'?date:'',reason:why}))form.set(name,value);
+  for(const [name,value] of Object.entries({intent,allocationId:row.id,date:intent==='adjust'?date:'',reason:why}))form.set(name,value);
   try{
    const reply=await adjust(form);
    if(!reply.ok){setRefused(reply);return;}
@@ -133,9 +139,7 @@ function AdjustDialog({open,adjust,end}:{open:Adjusting|null;adjust:(formData:Fo
   }catch(error){if(!isHandledActionRedirect(error))setRefused({ok:false,message:labels.uncertain});}
   finally{sending.current=false;setBusy(null);}
  };
- const row=open?.row;
- return <ModalDialog open={!!open} opener={open?.opener??null} onCancel={cancel} labelledBy={titleId} data-adjust-replacement="" className="max-w-xl">
-  {row&&<div className="flex max-h-[min(92dvh,56rem)] flex-col">
+ return <div className="flex max-h-[min(92dvh,56rem)] flex-col">
    <h2 id={titleId} className="shrink-0 px-5 pt-5 text-base font-semibold">{t('title')}</h2>
    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-2 text-sm">
     <p><span className="font-medium">{row.name}</span> <EmployeeCode code={row.code}/><span className="block text-muted-foreground">{t('holiday',{date:formatDmy(row.sourceDate),name:row.sourceName})}</span></p>
@@ -153,8 +157,7 @@ function AdjustDialog({open,adjust,end}:{open:Adjusting|null;adjust:(formData:Fo
     <span className="ml-auto flex flex-wrap justify-end gap-2"><button type="button" className={cn(btnGhost,'aria-disabled:opacity-50')} aria-disabled={busy!==null||undefined} onClick={cancel}>{t('cancel')}</button>
     <SteadyButton busy={busy==='adjust'} className={btnPrimary} onClick={()=>void send('adjust')}>{t('save')}</SteadyButton></span>
    </div>
-  </div>}
- </ModalDialog>;
+  </div>;
 }
 
 /** Every version of the case, newest first, beside the list. */
