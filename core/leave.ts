@@ -12791,7 +12791,7 @@ export type LeaveYearShare = LeaveYearShareRule & { typeCode: string; yearCycleO
  *
  * null: no rule counts, and the engine works the days out exactly as it did before migration 11170. That is everybody who joined
  * or whose last day was recorded before it, everybody who neither joined nor leaves this year, and every method under which
- * employees earn only while they are employed.
+ * employees earn only while they are employed. With Yearly Accrual on the last day of the year only a joiner's rule counts.
  */
 export function leaveYearShare(p: {
   type: { code: string; yearCycleOverride?: string | null };
@@ -12809,6 +12809,7 @@ export function leaveYearShare(p: {
     yearStart: p.yearStart,
     recalculatesOnA2c: isA2cFirstYear(before.yearCycleOverride, before.typeCode, before.hiredOn, before.hiredOn),
     beforeRulesFrom: hireYearGrantShape(before) === 'full' ? 'year' : 'hire',
+    method: p.method,
   });
   return rule && { ...rule, ...before };
 }
