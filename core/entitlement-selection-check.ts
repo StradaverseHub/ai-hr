@@ -119,6 +119,7 @@ type SetupRule = EligibilityRuleRow & { members: string | null };
 export type SelectionSetup = {
   templateLineageId: string;
   leaveTypeId: string;
+  leaveTypeName: string;
   today: string;
   type: CoverageTypeRow;
   /** This administrator manages the whole group (the rule table's own write policy asks, 0409). */
@@ -135,6 +136,7 @@ export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templat
   const [type] = await tx
     .select({
       id: leaveType.id,
+      name: leaveType.name,
       eligibility: leaveType.eligibility,
       probation: leaveType.probationEligibility,
       defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
@@ -160,6 +162,7 @@ export async function selectionSetupTx(tx: Tx, ctx: SessionContext, p: { templat
   return {
     ...p,
     leaveTypeId: type.id,
+    leaveTypeName: type.name,
     type,
     groupAdmin: type.groupAdmin === true,
     versions: versions.filter((v) => v.validTo === null || v.validTo > p.today),

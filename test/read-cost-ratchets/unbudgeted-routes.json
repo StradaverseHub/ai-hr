@@ -814,7 +814,6 @@
  "app/attendance/my-records/page.tsx",
  "app/attendance/my-roster/page.tsx",
  "app/attendance/on-behalf/approve/[employmentId]/page.tsx",
- "app/attendance/on-behalf/approve/page.tsx",
  "app/attendance/on-behalf/request/page.tsx",
  "app/attendance/page.tsx",
  "app/attendance/recompute/actions.ts#applyRecomputeAction",

@@ -23,7 +23,7 @@ import { listPendingTasks } from '../core/approvals-inbox';
 import { readEmployeePicks, searchEmployeePicks } from '../core/employee-selection';
 import { decideLeave, decideLeaveCancellation, decideLeaveDates, decideLeaveOnBehalf, previewApprovalTemplate, requestLeave } from '../core/leave';
 import { createApprovalTemplate, updateApprovalTemplate } from '../core/leave-approval-template';
-import { leaveOnBehalfQueue } from '../core/leave-on-behalf';
+import { leaveOnBehalfApprovals } from '../core/leave-on-behalf-approvals';
 import { assertHigherSuperiorTx, leaveSuperiorsTx } from '../core/leave-superiors';
 import { ownLeaveApprovalTrails } from '../core/my-leave';
 import { approverEmploymentsForKind } from '../core/notifications';
@@ -193,8 +193,9 @@ describe('one request at each level', () => {
     expect((await ownLeaveApprovalTrails(f.nurul.ctx, [id])).get(id)!.steps[0]).toMatchObject({ kind, approverName: holder.name });
     expect(await withTenant(f.hr, (tx) => approverEmploymentsForKind(tx, f.nurul.employmentId, kind))).toEqual([holder.employmentId]);
     for (const who of line) {
-      const queue = await leaveOnBehalfQueue(hana.ctx, who.employmentId);
-      expect([who.name, await inbox(who), queue!.rows.map((r) => r.leaveRequestId)]).toEqual([who.name, who === holder ? [id] : [], who === holder ? [id] : []]);
+      const waiting = await leaveOnBehalfApprovals(hana.ctx, who.employmentId);
+      if (!waiting || waiting === 'notAllowed') throw new Error('no queue');
+      expect([who.name, await inbox(who), waiting.requests.map((r) => r.id)]).toEqual([who.name, who === holder ? [id] : [], who === holder ? [id] : []]);
     }
     for (const who of others) await expect(approve(who, id), who.name).rejects.toThrow(REFUSED);
     expect(await f.status(id)).toBe('pending');

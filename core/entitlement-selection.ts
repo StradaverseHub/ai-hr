@@ -55,7 +55,7 @@ import {
   type SelectionProposal,
   type SelectionView,
 } from './entitlement-selection-check';
-import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
+import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { isUnrestrictedOrgCriteria, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 // cc6006e7: the panel's vocabulary, input checks, search and counts are shared with the replacement credit requests' "who
@@ -125,6 +125,9 @@ export class OverlappingEntitlementSelectionError extends Error {
   constructor(
     readonly conflicts: OverlapConflict[],
     readonly conflictCount: number,
+    /** 0daeb440 — when ONE table was being saved: every other table those employees are in. The count and the names are then of
+     *  that table's employees alone. Empty when the whole leave type was checked. */
+    readonly otherTables: readonly OverlapTable[] = [],
   ) {
     super(
       `${conflictCount} employee(s) would be in more than one entitlement table of this leave type: ` +
@@ -175,6 +178,8 @@ export type TableOverlapReport = {
   uncoveredYearsByType: Map<string, Record<string, number>>;
   /** Per table lineage: its selection, for the cards and the panel. */
   selectionByTable: Map<string, TableSelectionSummary>;
+  /** Per table lineage with a selection in force on `asOf`: its name then. */
+  tableNames: Map<string, string>;
 };
 
 /**
@@ -199,7 +204,8 @@ export type TableOverlapReport = {
  */
 export async function checkEntitlementTableOverlapTx(
   tx: Tx,
-  p: { leaveTypeIds: readonly string[]; asOf: string; limit?: number },
+  /** `ofTable`: only the employees this table shares with another count as conflicts (their number, names and tables). */
+  p: { leaveTypeIds: readonly string[]; asOf: string; limit?: number; ofTable?: string },
 ): Promise<TableOverlapReport> {
   const typeIds = [...new Set(p.leaveTypeIds.filter(Boolean))];
   const report: TableOverlapReport = {
@@ -213,6 +219,7 @@ export async function checkEntitlementTableOverlapTx(
     membersByTableYears: new Map(),
     uncoveredYearsByType: new Map(),
     selectionByTable: new Map(),
+    tableNames: new Map(),
   };
   if (typeIds.length === 0) return report;
 
@@ -244,7 +251,7 @@ export async function checkEntitlementTableOverlapTx(
     )
     .orderBy(asc(entitlementEligibilityRule.createdAt), asc(entitlementEligibilityRule.id));
 
-  const tableNames = new Map<string, string>();
+  const { tableNames } = report;
   for (const r of rules) {
     tableNames.set(r.templateLineageId, r.tableName);
     const known = report.selectionByTable.get(r.templateLineageId);
@@ -290,7 +297,8 @@ export async function checkEntitlementTableOverlapTx(
       sel(employment_id, lineage_id, leave_type_id) as (${union}),
       multi as (
         select employment_id, leave_type_id, array_agg(distinct lineage_id::text order by lineage_id::text) as lineages
-          from sel group by employment_id, leave_type_id having count(distinct lineage_id) > 1)
+          from sel group by employment_id, leave_type_id
+         having count(distinct lineage_id) > 1${p.ofTable ? sql` and bool_or(lineage_id = ${p.ofTable}::uuid)` : sql``})
       select
         (select count(*)::int from multi) as conflict_count,
         (select jsonb_object_agg(t.lt, t.n) from (select leave_type_id::text as lt, count(*)::int as n from multi group by leave_type_id) t) as by_type,
@@ -352,18 +360,21 @@ export function checkEntitlementTableOverlap(
   );
 }
 
-/** The guard the writes share: refuse when the report names any conflict (optionally only those touching one table). */
+/** The guard the writes share: refuse when anybody is in two tables (`templateLineageId`: in that table and another). Returns the
+ *  report it read, for the figures of what would be committed. */
 export async function assertNoEntitlementTableOverlapTx(
   tx: Tx,
   p: { leaveTypeId: string; asOf: string; templateLineageId?: string },
-): Promise<void> {
-  const report = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf });
-  if (report.conflictCount === 0) return;
-  if (p.templateLineageId && !report.conflictTables.has(p.templateLineageId)) return;
-  const conflicts = p.templateLineageId
-    ? report.conflicts.filter((c) => c.tables.some((t) => t.lineageId === p.templateLineageId))
-    : report.conflicts;
-  throw new OverlappingEntitlementSelectionError(conflicts.length ? conflicts : report.conflicts, report.conflictCount);
+): Promise<TableOverlapReport> {
+  const report = await checkEntitlementTableOverlapTx(tx, { leaveTypeIds: [p.leaveTypeId], asOf: p.asOf, ofTable: p.templateLineageId });
+  if (report.conflictCount === 0) return report;
+  const others = p.templateLineageId
+    ? [...report.conflictTables]
+        .filter((lineageId) => lineageId !== p.templateLineageId)
+        .map((lineageId) => ({ lineageId, name: report.tableNames.get(lineageId) ?? '' }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  throw new OverlappingEntitlementSelectionError(report.conflicts, report.conflictCount, others);
 }
 
 // ── The write ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -376,6 +387,9 @@ export type SavedSelection = {
   mode: SelectionMode;
   /** Named employees saved (named mode), or null. */
   memberCount: number | null;
+  /** 0daeb440 — the employees in the table with this save, chosen either way; null for a group on the default table, which the
+   *  overlap check does not count. */
+  employees: number | null;
   validFrom: string;
   editMode: 'created' | 'in-place' | 'supersede';
   /** Legacy extra rules this save stopped (a table keeps one selection). */
@@ -408,7 +422,7 @@ export async function saveEntitlementTableSelection(
   if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
   const today = p.today ?? todayInKualaLumpur();
   return withTenant(ctx, async (tx) => {
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
 
     const setup = await selectionSetupTx(tx, ctx, { templateLineageId: p.templateLineageId, today });
     if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
@@ -418,7 +432,7 @@ export async function saveEntitlementTableSelection(
     if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
     // Under the configuration lock above, so nothing can change between this comparison and the write.
     if (p.basis !== undefined && p.basis !== selectionBasis(setup)) {
-      throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.');
+      throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.', setup.leaveTypeName);
     }
     const { primary, extras, effective, editMode } = moment;
     const replaced = replacedReach(moment);
@@ -524,7 +538,7 @@ export async function saveEntitlementTableSelection(
     }
 
     // THE GUARD, after the write and inside the same transaction: the check reads exactly what would be committed.
-    await assertNoEntitlementTableOverlapTx(tx, {
+    const { membersByTable } = await assertNoEntitlementTableOverlapTx(tx, {
       leaveTypeId: setup.leaveTypeId,
       asOf: effective,
       templateLineageId: p.templateLineageId,
@@ -552,6 +566,7 @@ export async function saveEntitlementTableSelection(
       leaveTypeId: setup.leaveTypeId,
       mode: p.selection.mode,
       memberCount: memberIds?.length ?? null,
+      employees: memberIds?.length ?? membersByTable.get(p.templateLineageId) ?? null,
       validFrom: effective,
       editMode,
       retiredRules: extras.length,

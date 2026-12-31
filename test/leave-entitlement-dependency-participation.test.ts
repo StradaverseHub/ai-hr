@@ -12,6 +12,7 @@ import { createEntitlementTemplate, updateEntitlementTemplate, retireEntitlement
   setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { saveTakingItsTurn } from './helpers/leave-settings-turn';
 
 let b: Base;
 beforeAll(migrateTestDb);
@@ -22,7 +23,7 @@ const commands = ['template-create', 'template-update', 'template-retire', 'temp
   'rule-create', 'rule-update', 'rule-retire', 'rule-delete', 'default'] as const;
 
 describe('participating canonical entitlement configuration commands', () => {
-  it.each(commands)('%s refuses a protected employee interval without effects, then succeeds', async command => {
+  it.each(commands)('%s: a protected employee interval held past the bound refuses it without effects; let go in time, it waits its turn and is saved (0daeb440)', async command => {
     const ctx = adminCtx(b), today = todayInKualaLumpur(), future = afterDays(today, 30), stop = afterDays(future, 30);
     const employee = await hireEmployee(ctx, { person: { fullName: 'Fictional Entitlement Participation',
       primaryEmail: `entitlement-${randomUUID()}@t.local` }, companyId: b.companyId,
@@ -67,7 +68,7 @@ describe('participating canonical entitlement configuration commands', () => {
       await expect(mutate()).rejects.toThrow('Leave source is unavailable');
       expect(await state()).toEqual(before);
     } finally { release(); clearTimeout(watchdog); await holder; }
-    await mutate();
+    await saveTakingItsTurn(ctx, (tx) => lockLeaveDependenciesTx(tx, b.tenantId, [employee.employmentId]), mutate, async () => expect(await state()).toEqual(before));
     const after = await state(), table = after.templates.find(row => row.lineageId === template.lineageId),
       savedRule = after.rules.find(row => row.lineageId === rule.lineageId);
     switch (command) {

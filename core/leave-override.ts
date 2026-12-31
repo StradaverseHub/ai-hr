@@ -49,10 +49,10 @@ export const LEAVE_OVERRIDE_TRIGGERS = ['advance_notice_not_met', 'insufficient_
 export type LeaveOverrideTrigger = (typeof LEAVE_OVERRIDE_TRIGGERS)[number];
 
 /** What happens instead of the refusal.
- *   - `convert_to_emergency` — the application is re-submitted as an Emergency Leave application. It is
- *     routed back through the ordinary engine, so the DEDUCTION SOURCE configured on Emergency Leave (the
- *     whole point of 65f466e2: Emergency is a CATEGORY, not an entitlement) resolves exactly as it does for
- *     a directly-filed Emergency application. No second deduction path is invented.
+ *   - `convert_to_emergency` — the application is submitted as an Emergency Leave application, for everybody and
+ *     without asking (559b2b0e). It goes through the ordinary engine, so the DEDUCTION SOURCE configured on
+ *     Emergency Leave (the whole point of 65f466e2: Emergency is a CATEGORY, not an entitlement) resolves
+ *     exactly as it does for a directly-filed Emergency application. No second deduction path is invented.
  *   - `split_unpaid`        — the part the balance cannot cover becomes unpaid days on the SAME single
  *     application, through the existing `leave_request.unpaid_days` measurement (a7fab30b). No second
  *     splitter is written.
@@ -89,14 +89,11 @@ export type LeaveOverrideRule = {
   targetLeaveTypeId?: string | null;
 };
 
-/** The actions that CHANGE an application rather than refusing it — and therefore require the employee's
- *  explicit confirmation before anything is submitted. `block` is absent on purpose: refusing needs no
- *  consent, and asking for one would be theatre. This set is the single definition the service gate, the
- *  preview and the form all read, so a new converting action cannot be added without landing here. */
-const CONSENT_REQUIRING_ACTIONS: ReadonlySet<LeaveOverrideAction> = new Set<LeaveOverrideAction>([
-  'convert_to_emergency',
-  'split_unpaid',
-]);
+/** The actions the employee must agree to before anything is submitted: unpaid days are about their pay. `block` is
+ *  absent on purpose: refusing needs no consent, and asking for one would be theatre. `convert_to_emergency` is absent
+ *  since 559b2b0e: HR's setting decides it, the form says so, and there is no way to keep the original leave type. This
+ *  set is the single definition the service gate, the preview and the form all read. */
+const CONSENT_REQUIRING_ACTIONS: ReadonlySet<LeaveOverrideAction> = new Set<LeaveOverrideAction>(['split_unpaid']);
 
 export function leaveOverrideNeedsConsent(action: LeaveOverrideAction): boolean {
   return CONSENT_REQUIRING_ACTIONS.has(action);
@@ -147,7 +144,7 @@ export function normalizeLeaveOverrideRules(v: unknown): LeaveOverrideRule[] {
     // the code lookup" (today's behaviour). A malformed target must never become a conversion into some
     // OTHER leave type; null is the safe landing, exactly as an unrecognised trigger is simply not a rule.
     // The id is NOT verified to exist here — this function is pure and has no database. The engine
-    // resolves it and makes no offer while that leave type is archived or deleted (54667f1a, noticeOfferTx).
+    // resolves it, and refuses the application while that leave type is archived or deleted (559b2b0e).
     // THE KEY IS OMITTED WHEN THERE IS NO TARGET, not stored as null. This column is written back
     // wholesale on every save, so emitting `targetLeaveTypeId: null` would add a key to every existing
     // rule the first time anything is saved — a data change nobody asked for, on a JSONB column whose
@@ -184,10 +181,9 @@ export function hasLeaveOverrideRules(rules: readonly LeaveOverrideRule[]): bool
   return rules.length > 0;
 }
 
-/** The token the employee's confirmation is expressed as, on the wire and in the audit stamp. A token
- *  names the EXACT rule consented to, so consent to a conversion can never be read as consent to a split
- *  (the failure the UnpaidConsentRequiredError precedent's single boolean would have had here, where two
- *  different rules can fire on one application). */
+/** The token the employee's confirmation is expressed as, on the wire. A token names the EXACT rule consented to, so
+ *  agreeing to one is never read as agreeing to another. For an action that asks nothing (a conversion since 559b2b0e)
+ *  it only names the rule: posting it, or leaving it out, changes nothing. */
 export function leaveOverrideConsentToken(trigger: LeaveOverrideTrigger, action: LeaveOverrideAction): string {
   return `${trigger}:${action}`;
 }
@@ -220,11 +216,32 @@ export function validateLeaveOverrideRules(rules: readonly LeaveOverrideRule[]):
   return null;
 }
 
-// ── 54667f1a — THE TICK BOX "Offer Emergency Leave when the notice is too short" (Application Rules, Minimum Advance Notice) ──
+// ── 54667f1a, 559b2b0e — THE TICK BOX "When the minimum advance notice is not met, submit as Emergency Leave" (Application
+// Rules, Minimum Advance Notice) ──
 //
-// It is one of the rules above, stored as it always was: an application with too little notice may be sent as Emergency Leave
-// instead, once the employee agrees. Pure: the settings page draws the box with it and `updateLeaveType` saves the box with it.
-// What an application is offered is core/leave.ts `noticeOfferTx`.
+// It is one of the rules above, stored as it always was: an application with too little notice is submitted as Emergency Leave,
+// whoever sends it. Pure: the settings page draws the box with it and `updateLeaveType` saves the box with it. What one
+// application is submitted as is decided in core/leave.ts `submittedLeaveTypeTx`.
+
+/**
+ * The rule that turns an application of this leave type into another one when it lacks the advance notice (56910869, 65f466e2),
+ * or null: the setting is off, or no converting rule applies. One answer for the submission, everything the forms show before
+ * it, and a waiting application that is edited.
+ *
+ * A conversion out of Emergency Leave is meaningless (it is where conversions GO), and a type converting to itself would loop.
+ * Both are refused by the vocabulary, but the guard is cheap and the failure would be an infinite re-entry rather than a wrong
+ * answer. 65f466e2 — the self-conversion guard compares ids, not codes: production codes its Emergency Leave `EL`. A rule whose
+ * target IS this very type is no rule at all, the same safe landing normalizeLeaveOverrideRules takes for anything it cannot
+ * make sense of.
+ */
+export function noticeConversionRule(
+  type: { code?: string | null; role?: string | null; overrideRules: unknown } | undefined,
+  leaveTypeId: string,
+): LeaveOverrideRule | null {
+  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(type?.overrideRules), 'advance_notice_not_met');
+  const convertsToSelf = rule?.targetLeaveTypeId != null && rule.targetLeaveTypeId === leaveTypeId;
+  return rule?.action === 'convert_to_emergency' && !convertsToSelf && !leaveTypeIs(type, 'emergency') ? rule : null;
+}
 
 /** The organisation's active Emergency Leave type, or null: the box is drawn, and may be saved, only while there is one. A
  *  recorded role before a type recognised by its code, then the lowest id: the order the engine looks in. */
@@ -237,13 +254,23 @@ export function activeEmergencyTypeOf<T extends { id: string; role?: string | nu
   return first ?? null;
 }
 
+/** Among leave types already read, the one such a rule leads to, or null while it is not active: the type HR chose, or without
+ *  one the organisation's Emergency Leave. What a form shows before anything is asked; core/leave.ts decides the submission. */
+export function noticeConversionTargetOf<T extends { id: string; role?: string | null; code?: string | null; archivedAt?: Date | string | null }>(
+  rule: LeaveOverrideRule,
+  types: readonly T[],
+): T | null {
+  if (!rule.targetLeaveTypeId) return activeEmergencyTypeOf(types);
+  return types.find((type) => type.id === rule.targetLeaveTypeId && type.archivedAt == null) ?? null;
+}
+
 /** Why the box cannot be saved. The page draws no box in either case, so whoever posts one has a page from before a change. */
 export class LeaveEmergencyOfferError extends Error {
   constructor(readonly reason: 'noEmergencyType' | 'emergencyItself') {
     super(
       reason === 'noEmergencyType'
-        ? 'Emergency Leave cannot be offered: this organisation has no active Emergency Leave type. Reload the page.'
-        : 'Emergency Leave itself has no Emergency Leave to offer. Reload the page.',
+        ? 'Applications cannot be submitted as Emergency Leave: this organisation has no active Emergency Leave type. Reload the page.'
+        : 'Emergency Leave itself is not submitted as Emergency Leave. Reload the page.',
     );
     this.name = 'LeaveEmergencyOfferError';
   }
