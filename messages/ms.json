@@ -17879,10 +17879,7 @@
         "leavePolicy": "Konfigurasikan kelayakan dan peraturan polisi.",
         "leaveApplicationRules": "Tentukan keperluan dan sekatan permohonan cuti.",
         "entitlementTables": "Konfigurasikan pekerja yang layak dan kelayakan cuti."
-      },
-      "stepLinksLabel": "Langkah sebelumnya dan seterusnya",
-      "previousStep": "Langkah Sebelumnya",
-      "nextStep": "Langkah Seterusnya"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Rekod set semula",

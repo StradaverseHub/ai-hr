@@ -39,7 +39,7 @@ import { TableCarryCard } from './table-carry-card';
 import { SavedConditionsBox, savedConditions } from '../types/eligibility-conditions';
 import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
 import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../types/leave-type-steps';
+import { LeaveTypeStepBar } from '../types/leave-type-steps';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_BODY_CLS, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from '../types/leave-type-workspace';
 import { NoSaveBar } from '../types/tab-save';
 
@@ -162,7 +162,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
       // bar's Discard Changes and Save are greyed out and it says why.
       <div {...{ [LEAVE_TYPE_WORKSPACE_ATTR]: '' }} className={WORKSPACE_CLS}>
         <LeaveTypeScreenHeader type={screenType} />
-        <NoSaveBar stepButtons={await LeaveTypeStepLinks(at)} says={noTables ? undefined : tCoverage('eachTableSaves')} />
+        <NoSaveBar says={noTables ? undefined : tCoverage('eachTableSaves')} />
         {await LeaveTypeStepBar(at)}
         {banner}
         <div data-testid="leave-type-scroll-body" className={cn(WORKSPACE_BODY_CLS, 'space-y-6')}>

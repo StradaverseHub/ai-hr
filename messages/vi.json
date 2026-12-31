@@ -17879,10 +17879,7 @@
         "leavePolicy": "Cấu hình định mức và quy tắc chính sách.",
         "leaveApplicationRules": "Xác định yêu cầu và giới hạn khi đăng ký nghỉ phép.",
         "entitlementTables": "Cấu hình điều kiện của nhân viên và định mức nghỉ phép."
-      },
-      "stepLinksLabel": "Bước trước và bước sau",
-      "previousStep": "Bước trước",
-      "nextStep": "Bước sau"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Bản ghi đặt lại",

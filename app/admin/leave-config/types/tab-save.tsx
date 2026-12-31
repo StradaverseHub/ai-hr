@@ -5,7 +5,7 @@
  * Every card on a tab used to carry its own Save, each saving only that card, so changing two cards and pressing
  * one Save lost the other change. Now each tab has exactly one Save, with "Discard Changes" beside it, and it saves every
  * changed card on the tab together. 10581fd1 moved the pair from the bottom of the tab into the bar at the top of every step
- * (`TopBar`), beside Previous Step and Next Step; what it saves, asks and says did not change:
+ * (`TopBar`), across from Back to Leave Settings; what it saves, asks and says did not change:
  *
  *   · each card still posts exactly what its own Save posted (its hidden `id`/`name` and tri-state marker), so the
  *     server reads it with the same translation and the same service — see `saveLeaveTypeTabAction`
@@ -48,6 +48,7 @@ import {
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
+import IntentLink from '@/components/intent-link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
@@ -57,6 +58,7 @@ import { FLOATING_BAR_ATTR, visibleBand } from '@/components/ui/fit-to-view';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
+import { LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
 
 // 16282297 — `tab` names which tab's Save this is, so the Entitlement tab's Save also runs the entitlement table
@@ -457,19 +459,40 @@ export function SectionMarker({ section }: { section: string }) {
 }
 
 /**
- * 10581fd1 — THE BAR AT THE TOP OF EVERY STEP: Previous Step and Next Step, what there is to say, then Discard Changes and Save.
- * One drawing for all five steps, so the four buttons stand at the same place on each.
+ * 10581fd1 revision 4 — BACK TO LEAVE SETTINGS, at the left end of the bar on every step. It took the place of Previous Step and
+ * Next Step: every step in the bar below is a link of its own. A link too, so unsaved changes are asked about first
+ * (components/leave-type-unsaved-guard.tsx). A bar as narrow as a phone's shows the arrow alone, and the name is still read out.
+ */
+function BackToLeaveSettings() {
+  const t = useTranslations('leaveSettingsHub');
+  return (
+    <IntentLink
+      href={LEAVE_SETTINGS_HREF}
+      data-testid="leave-settings-back"
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'shrink-0 max-[641px]:min-h-11 max-[641px]:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+      )}
+    >
+      <span aria-hidden>←</span>
+      <span className="@max-xl:sr-only">{t('back')}</span>
+    </IntentLink>
+  );
+}
+
+/**
+ * 10581fd1 — THE BAR AT THE TOP OF EVERY STEP: Back to Leave Settings, what there is to say, then Discard Changes and Save.
+ * One drawing for all the steps, so the three buttons stand at the same place on each.
  *
  * IT HOLDS STILL. What it says stands in a place of fixed height, two lines, and a longer message scrolls in it: no word that
- * comes or goes moves a button. The place is between the two groups of buttons when they leave room for it, else on a line of
- * its own below them, which is kept while there is nothing to say.
+ * comes or goes moves a button. The place is between the way back and the two that save when they leave room for it, else on a
+ * line of its own below them, which is kept while there is nothing to say.
  *
  * On a phone the page scrolls under it (leave-type-workspace.ts), so it stays at the top and carries the mark an open list
  * reads to end beside it and not under it (components/ui/fit-to-view.ts). In Atelier it also covers the page's room of 1rem
  * above it; the name of the leave type stands that far away, so nothing of it is covered before the page scrolls.
  */
 function TopBar({
-  stepButtons,
   says,
   nothingToSave,
   saving = false,
@@ -477,7 +500,6 @@ function TopBar({
   onSave,
   children,
 }: {
-  stepButtons: ReactNode;
   says: ReactNode;
   nothingToSave: boolean;
   saving?: boolean;
@@ -496,8 +518,8 @@ function TopBar({
       className="@container shrink-0 bg-canvas monolith:bg-background max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:py-1 atelier:max-sm:mt-2 atelier:max-sm:shadow-[0_-1rem_0_var(--background)]"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {stepButtons}
-        <div data-testid="tab-save-says" aria-live="polite" className="order-last flex h-9 w-full overflow-y-auto text-xs leading-4 @4xl:order-none @4xl:w-auto @4xl:min-w-0 @4xl:flex-1 @4xl:text-right">
+        <BackToLeaveSettings />
+        <div data-testid="tab-save-says" aria-live="polite" className="order-last flex h-9 w-full overflow-y-auto text-xs leading-4 @4xl:order-none @4xl:w-auto @4xl:min-w-0 @4xl:flex-1">
           <div className="my-auto w-full min-w-0">{says}</div>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -527,7 +549,7 @@ function TopBar({
 }
 
 /** The tab's one Save, with Discard Changes, the count of changed cards, "Saved", and other tabs' unsaved work. */
-export function TabSaveBar({ stepButtons }: { stepButtons?: ReactNode }) {
+export function TabSaveBar() {
   const state = useContext(PanelStateContext);
   const scope = useContext(ScopeContext);
   const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
@@ -578,7 +600,6 @@ export function TabSaveBar({ stepButtons }: { stepButtons?: ReactNode }) {
   );
   return (
     <TopBar
-      stepButtons={stepButtons}
       says={says}
       nothingToSave={changed === 0}
       saving={phase === 'saving'}
@@ -606,8 +627,8 @@ export function TabSaveBar({ stepButtons }: { stepButtons?: ReactNode }) {
  * 10581fd1 — the same bar on the Entitlement Table step, where each table is saved in its own form: Discard Changes and Save
  * stand at their place, greyed out, and `says` why, so the buttons never jump from step to step.
  */
-export function NoSaveBar({ stepButtons, says }: { stepButtons: ReactNode; says?: ReactNode }) {
-  return <TopBar stepButtons={stepButtons} says={says ? <p className="text-muted-foreground">{says}</p> : null} nothingToSave />;
+export function NoSaveBar({ says }: { says?: ReactNode }) {
+  return <TopBar says={says ? <p className="text-muted-foreground">{says}</p> : null} nothingToSave />;
 }
 
 /**

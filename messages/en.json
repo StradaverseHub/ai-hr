@@ -17879,10 +17879,7 @@
         "leavePolicy": "Configure entitlement and policy rules.",
         "leaveApplicationRules": "Define leave application requirements and restrictions.",
         "entitlementTables": "Configure employee eligibility and leave entitlements."
-      },
-      "stepLinksLabel": "Previous and next step",
-      "previousStep": "Previous Step",
-      "nextStep": "Next Step"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "Reset records",

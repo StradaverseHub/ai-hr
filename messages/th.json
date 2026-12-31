@@ -17879,10 +17879,7 @@
         "leavePolicy": "ตั้งค่าสิทธิและกฎนโยบาย",
         "leaveApplicationRules": "กำหนดเงื่อนไขและข้อจำกัดการยื่นลา",
         "entitlementTables": "ตั้งค่าคุณสมบัติพนักงานและสิทธิการลา"
-      },
-      "stepLinksLabel": "ขั้นตอนก่อนหน้าและถัดไป",
-      "previousStep": "ขั้นตอนก่อนหน้า",
-      "nextStep": "ขั้นตอนถัดไป"
+      }
     },
     "leaveConfigRecords": {
       "pageTitle": "บันทึกการรีเซ็ต",
