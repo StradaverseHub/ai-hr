@@ -227,6 +227,7 @@ import {
 import { payrollHistoryEffectiveBatch } from '../db/schema';
 import { ALL_ROW_CEILING, cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { employmentSearchNarrowingTx } from './employment-search';
 import { daysInMonth } from './payroll';
 import { filterDelegationOrgScopeTx } from './approvals';
@@ -6489,6 +6490,8 @@ export type ReplacementLeaveLedger = {
     /** The raw overtime minutes behind `daysCredited` — what the Number column shows when the type's unit
      *  is 'hour' (otMinutes / 60), rather than re-deriving hours from a rounded day figure. */
     otMinutes: number;
+    /** 08baa4ba · HR entered the days of this credit, so `otMinutes` is not time worked. Left out on every other credit. */
+    enteredByHr?: true;
   }[];
 };
 
@@ -6509,6 +6512,7 @@ export function replacementLeaveLedger(ctx: SessionContext, employmentId: string
         requestedOn: toilAccrual.requestedOn,
         approvedOn: toilAccrual.approvedOn,
         otMinutes: toilAccrual.otMinutes,
+        enteredByHr: daysEnteredByHr,
       })
       .from(toilAccrual)
       .where(eq(toilAccrual.employmentId, employmentId))
@@ -6566,6 +6570,7 @@ export function replacementLeaveLedger(ctx: SessionContext, employmentId: string
         requestedOn: r.requestedOn ?? null,
         approvedOn: r.approvedOn ? r.approvedOn.toISOString() : null,
         otMinutes: r.otMinutes ?? 0,
+        ...(r.enteredByHr ? { enteredByHr: true as const } : {}),
       });
     }
     return { active, taken, expired, convertedToPay, soonestExpiry, leaveUnit, rows: out };
