@@ -18,23 +18,7 @@ import { scopedAdmin } from '@/lib/scope';
 import { cn } from '@/lib/utils';
 import { leaveApplicationStatus, type ApplicationStatusScreen } from '@/packs/leave/service';
 import { ApplicationDetails, ApplicationStatusWord } from './details';
-
-/** Nine columns, and under Pending the tick boxes before them. On a small laptop the gaps between them are narrower, as in the entitlement table list, and a little narrower
- *  again in Tamil, whose words are the longest: every language then fits at 1280. */
-const listCls = cn(
-  '@max-3xl:px-4 @max-3xl:[overflow-wrap:anywhere]',
-  '@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
-  '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!',
-);
-/** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. Its cells have the
- *  background of their row, or the words that slide under them would show through. */
-const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
-const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar @3xl:in-[tr:has(td:first-child_:checked)]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!');
-/** A ticked row, in every look. */
-const tickedCls = 'has-[td:first-child_:checked]:bg-[color-mix(in_srgb,var(--primary)_6%,var(--card))]!';
-/** The box stands before the name: in a column of its own, or in the title line of the card on a phone. */
-const tickCls = 'w-10 @3xl:pr-0! @max-3xl:col-start-1 @max-3xl:row-start-1 @max-3xl:w-5 @max-3xl:leading-none';
-const detailsHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');
+import { detailsCls, detailsHeadCls, listCls, nameCls, tickCls, tickHeadCls, tickedCls } from './list-classes';
 
 /**
  * Board 40efe4ea — LEAVE › HR › APPLICATION HISTORY (`/leave/application-status`): every leave application in the companies
@@ -152,7 +136,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
         {rows.length > 0 && (
           <StackedTable label={t('title')} wrapHeadings tableClassName={listCls}>
             <StackedHead>
-              {ticks && <StackedTh className="w-10 @3xl:pr-0! @max-3xl:hidden"><TickPage /></StackedTh>}
+              {ticks && <StackedTh className={tickHeadCls}><TickPage /></StackedTh>}
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
               ))}
@@ -166,7 +150,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
                 return (
                   <StackedRow key={r.id} className={tickedCls}>
                     {ticks && <StackedTd label={t('decide.selectPage')} hideLabel className={tickCls}><TickApplication id={r.id} label={t('decide.selectOne', which)} why={why ? whyId : undefined} /></StackedTd>}
-                    <StackedTd label={t('col.employee')} role="title" hideLabel className={ticks ? '@max-3xl:pl-8' : undefined}>
+                    <StackedTd label={t('col.employee')} role="title" hideLabel className={ticks ? nameCls : undefined}>
                       <span className="block font-medium">{r.employee}</span>
                       <EmployeeCode code={r.employeeCode} />
                       {why && <span id={whyId} className="block text-xs font-normal text-muted-foreground" data-testid="application-status-why">{t(`decide.barred.${why}`)}</span>}

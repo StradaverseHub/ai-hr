@@ -16,7 +16,8 @@ import { APPLICATION_STATUS_PATH, approverKindText, type ApplicationDecisionLine
 import { scopedAdmin } from '@/lib/scope';
 import {
   decideLeaveApplication, decideLeaveApplicationCancellation, decideLeaveApplicationDates, decideLeaveApplicationSelection,
-  LEAVE_APPLICATION_SELECTION_MAX, LeaveApplicationDecisionError, LeaveDecidedByDateError, LeaveStaleStepError, MissingRejectReasonError, type LeaveApplicationOutcome,
+  InsufficientLeaveBalanceError, LEAVE_APPLICATION_SELECTION_MAX, LeaveApplicationDecisionError, LeaveDecidedByDateError,
+  LeaveDependencyUnavailable, LeaveStaleStepError, MissingRejectReasonError, NegativeLeaveBalanceLimitExceededError, type LeaveApplicationOutcome,
 } from '@/packs/leave/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,8 +27,12 @@ const textOf = (value: unknown) => (typeof value === 'string' && value.trim() ? 
 
 /** Why a decision was refused, in the reader's language. */
 async function refusalText(error: unknown): Promise<string> {
-  if (error instanceof LeaveApplicationDecisionError) return (await getTranslations('leaveApplicationStatus.decide.errors'))(error.code, { max: LEAVE_APPLICATION_SELECTION_MAX });
-  if (error instanceof LeaveDecidedByDateError) return (await getTranslations('leaveApplicationStatus.decide.errors'))('byDate');
+  const t = await getTranslations('leaveApplicationStatus.decide.errors');
+  if (error instanceof LeaveApplicationDecisionError) return t(error.code, { max: LEAVE_APPLICATION_SELECTION_MAX });
+  if (error instanceof LeaveDecidedByDateError) return t('byDate');
+  // Asked again at the approval. Approvals prints the words of the code for these.
+  if (error instanceof InsufficientLeaveBalanceError || error instanceof NegativeLeaveBalanceLimitExceededError) return t('balance');
+  if (error instanceof LeaveDependencyUnavailable) return t('busy');
   if (error instanceof LeaveStaleStepError) return (await getTranslations('leaveOnBehalf.errors'))('stale');
   if (error instanceof MissingRejectReasonError) return (await getTranslations('leaveOnBehalf.errors'))('rejectReason');
   return localizeLeaveError(error);

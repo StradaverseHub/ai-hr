@@ -58818,7 +58818,9 @@
         "filed": "You applied for this leave for the employee, so somebody else decides it.",
         "notHr": "Your HR role does not cover the employee's [[legalEntity.oneLower]], so you cannot decide this here.",
         "accessChanged": "Your access has changed. Sign in again before deciding.",
-        "byDate": "This leave is decided date by date. Open View Details and use Review dates."
+        "byDate": "This leave is decided date by date. Open View Details and use Review dates.",
+        "balance": "The leave balance is not enough.",
+        "busy": "This request is being changed at the moment. Try again."
       }
     }
   },

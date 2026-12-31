@@ -58818,7 +58818,9 @@
         "filed": "Anda memohon cuti ini bagi pihak pekerja, jadi orang lain yang memutuskannya.",
         "notHr": "Peranan HR anda tidak merangkumi [[legalEntity.oneLower]] pekerja ini, jadi anda tidak boleh memutuskannya di sini.",
         "accessChanged": "Akses anda telah berubah. Log masuk semula sebelum membuat keputusan.",
-        "byDate": "Cuti ini diputuskan mengikut tarikh. Buka Lihat Butiran dan gunakan Semak tarikh."
+        "byDate": "Cuti ini diputuskan mengikut tarikh. Buka Lihat Butiran dan gunakan Semak tarikh.",
+        "balance": "Baki cuti tidak mencukupi.",
+        "busy": "Permohonan ini sedang diubah sekarang. Cuba lagi."
       }
     }
   },

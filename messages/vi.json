@@ -58818,7 +58818,9 @@
         "filed": "Bạn đã xin nghỉ phép này thay nhân viên, nên người khác sẽ quyết định.",
         "notHr": "Vai trò HR của bạn không bao gồm [[legalEntity.oneLower]] của nhân viên này, nên bạn không thể quyết định tại đây.",
         "accessChanged": "Quyền truy cập của bạn đã thay đổi. Hãy đăng nhập lại trước khi quyết định.",
-        "byDate": "Đơn nghỉ này được quyết định theo từng ngày. Hãy mở Xem chi tiết và dùng Xem lại ngày."
+        "byDate": "Đơn nghỉ này được quyết định theo từng ngày. Hãy mở Xem chi tiết và dùng Xem lại ngày.",
+        "balance": "Số ngày phép còn lại không đủ.",
+        "busy": "Đơn này đang được thay đổi. Hãy thử lại."
       }
     }
   },
