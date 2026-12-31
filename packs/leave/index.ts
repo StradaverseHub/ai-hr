@@ -528,7 +528,7 @@ export const LEAVE_ON_BEHALF_ROWS = [
   { href: '/leave/on-behalf/request', labelKey: 'leaveRequestOnBehalf', icon: UserPen, adminOnly: true },
   { href: '/leave/on-behalf/approve', labelKey: 'leaveApproveOnBehalf', icon: UserCheck, adminOnly: true },
 ] as const;
-/** 40efe4ea — Leave › HR › Application Status: every leave application in HR's companies, and who it waits for. View only. */
+/** 40efe4ea — Leave › HR › Application History: every leave application in HR's companies, who it waits for, and HR's decision (46df174c). */
 export const LEAVE_APPLICATION_STATUS_ROW = {
   href: '/leave/application-status', labelKey: 'leaveApplicationStatus', icon: FileClock, adminOnly: true, exactHref: true,
 } as const;
@@ -536,7 +536,7 @@ const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
   ...LEAVE_ADMIN_DESTINATIONS,
   children: [
     ...LEAVE_ADMIN_DESTINATIONS.children.filter(row => !LEAVE_SETTINGS_KEYS.has(row.labelKey)),
-    // 40efe4ea — Application Status, directly after Leave Management (the last destination above). A rail row only, like the
+    // 40efe4ea — Application History, directly after Leave Management (the last destination above). A rail row only, like the
     // on-behalf rows below: a screen under /leave, with no Leave Config map group. The page's own guard is `scopedAdmin`.
     // Not Leave › Mine › Approval Status (LEAVE_SELF_NAV), which is the signed-in person's own applications.
     LEAVE_APPLICATION_STATUS_ROW,

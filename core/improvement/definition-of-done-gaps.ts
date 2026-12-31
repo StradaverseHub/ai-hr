@@ -40,6 +40,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave-config/entitlement-tables',
  // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
+ // Board db45b286: the payroll guide links Pay Items and Pay Formula Builder, closing their guide gaps.
+ 'page:/admin/pay-components','page:/payroll/formula-builder',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
  'page:/admin/users/access',
  // Board 07c1e459: the payslips guide links My Payslip and My EA, closing both guide gaps; My Payslip had no other and is done.
@@ -121,6 +123,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // their own under Leave Adjustments, listed above. Both ship with their guide links (admin-leave-attendance); a semantic
  // read of either would be a new AI guidance purpose.
  'page:/admin/leave-config/adjustments/history','page:/admin/leave-config/adjustments/new',
+ // fed8129b revision 2 (owner's standing "List like siblings"): History Log, the list of runs that stood on Generate Entitlement,
+ // became a page of its own under it, listed above. It ships with its guide link (admin-leave-attendance); a semantic read of it
+ // would be a new AI guidance purpose.
+ 'page:/admin/leave-config/generate/history',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).
@@ -144,7 +150,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // Board c7655244 (the owner's standing "List like siblings"): Leave › Approval Status, the Leave Application History on its
  // own screen again, beside the other own leave pages with the same two gaps; employee-leave links it.
  'page:/leave/approval-status','page:/leave/credit',
- // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application Status, beside Employee Leave Inquiry
+ // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application History, beside Employee Leave Inquiry
  // with the same two gaps; admin-leave-attendance links it.
  'page:/leave/application-status',
  // Board ff39792c (the owner's standing "List like siblings"): Leave › Leave Calendar, beside the other own leave pages with the
@@ -196,7 +202,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave/entitlements/ledger-archive','page:/admin/leave/entitlements/templates','page:/admin/leave/generate','page:/admin/leave/import',
  'page:/admin/leave/payroll','page:/admin/leave/replacement','page:/admin/lifecycle/onboarding','page:/admin/lifecycle/onboarding/access',
  'page:/admin/lifecycle/onboarding/groups','page:/admin/loans/new','page:/admin/locations/clocking/new',
- 'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
+ 'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
  // 2b4ef17c (owner-approved plan, 18 Dec 2026, "list beside /admin/pay-components/new, sibling style"): Create New Policy
  // moved off the list onto its own page, with the same three gaps as its list and the Pay Items /new page.
@@ -233,7 +239,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
  'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',
- 'page:/payroll/control-tower','page:/payroll/cp39/preview','page:/payroll/cp8d/preview','page:/payroll/formula-builder',
+ 'page:/payroll/control-tower','page:/payroll/cp39/preview','page:/payroll/cp8d/preview',
  'page:/payroll/formula-builder/new','page:/payroll/history-import/logs','page:/payroll/income-tax-recalculation','page:/payroll/individual-payslip',
  'page:/payroll/multi-cycle-worksheet','page:/payroll/payslip-information','page:/payroll/process','page:/payroll/process/result',
  'page:/payroll/sip-contribution/preview','page:/payroll/statutory-forms/ea','page:/payroll/statutory-forms/ea/view',

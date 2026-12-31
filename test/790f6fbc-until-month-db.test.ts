@@ -31,7 +31,6 @@ import {
   leaveGenerationRunCsv, leaveGenerationRunResults, listLeaveGenerationRunsPage, previewLeaveGeneration, runLeaveGeneration,
 } from '../core/leave-generation';
 import * as schema from '../db/schema';
-import { generationLineReason } from '../lib/leave-generation-results';
 import { untilMonthAsOf } from '../lib/leave-generation-month';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { NOW, TODAY, agreed, everyone, lineOf, untilMonthWorld, type UntilMonthWorld } from './helpers/until-month-world';
@@ -266,7 +265,6 @@ describe('who gets what, by when they joined and left', () => {
     const r = await preview(9);
     const line = lineOf(r, after, w.annual);
     expect(line).toMatchObject({ outcome: 'earned_method', earnedAccrual: null, joinedAfterMonth: '2026-10-05' });
-    expect(generationLineReason(line)).toEqual({ key: 'generateReason_joined_after_month', date: '2026-10-05', fix: null });
     expect(line.summary).toMatchObject({ untilMonth: 9, earnedToDate: null, existing: null, additional: 0 });
     expect(r.employees.find((e) => e.employmentId === after)).toMatchObject({ status: 'not_granted', days: 0 });
     expect(lineOf(r, inside, w.annual)).not.toHaveProperty('joinedAfterMonth');

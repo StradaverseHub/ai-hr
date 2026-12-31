@@ -1,6 +1,8 @@
 'use client';
 import {useRouter} from 'next/navigation';
 import { PayFormulaExplanationPanel } from '@/components/pay-formula-explanation';
+import { OrpTotalItems, OrpTotalParts } from '@/components/orp-total-items';
+import { useOrpDraft } from './orp-draft';
 import type { PayItemFormulaOption } from './formula-options';
 import {ProtectedInputHelp} from '@/components/assistant/protected-input-help';
 
@@ -46,11 +48,14 @@ import {
   PAY_RULE_KINDS,
   formatPayRule,
   formatPayRuleOperand,
+  payRuleOrpTotals,
   perDayRateSource,
   validatePayRule,
   type FormulaOperand,
   type FormulaOp,
   type FormulaTerm,
+  type OrpTotal,
+  type OrpTotalRef,
   type PayRule,
   type PayRuleFormatLabels,
   type PayRuleKind,
@@ -279,6 +284,7 @@ export function PayRuleEditor({
         inputs: { code: string; amount: number }[];
         zeroDivisor: string | null;
         steps: PayRuleTraceStep[];
+        orpTotals: Partial<Record<OrpTotalRef, OrpTotal>>;
       }
     | { ok: false; message: string }
     | null
@@ -311,6 +317,14 @@ export function PayRuleEditor({
         return null;
     }
   }, [kind, pct, pctBase, pctCode, rate, rateSource, qty, value, cap, start, terms, formulaId, builderContext, activeFormulas, initialRule]);
+
+  // db45b286 — which ORP totals this calculation reads, on both formula kinds, and what each of them counts. The rule goes
+  // to the shared draft because an item worked out from a total cannot also be part of it (orp-config.tsx warns).
+  const orpDraft = useOrpDraft();
+  const updateOrpDraft = orpDraft?.update;
+  useEffect(() => updateOrpDraft?.({ code: formIdentity.code, rule }), [updateOrpDraft, formIdentity.code, rule]);
+  const orpRefs = useMemo(() => payRuleOrpTotals(rule), [rule]);
+  const orpItems = orpDraft && orpRefs.length > 0 ? <OrpTotalItems refs={orpRefs} lists={orpDraft.lists} /> : null;
 
   const previewIdentity=JSON.stringify([formIdentity.code,formIdentity.kind,prorates,rule,previewEmp?.employmentId??null]);
   const validation = validatePayRule(rule, prorates);
@@ -463,6 +477,7 @@ export function PayRuleEditor({
         {kind === 'formula_builder' && formulaId && <div className="col-span-full min-w-0">
           <PayFormulaExplanationPanel content={activeFormulas.find(formula => formula.formulaId === formulaId)?.explanation ?? null}
             unavailable={t('builderDescriptionUnavailable')} linked />
+          {orpItems && <div className="mt-2 space-y-2">{orpItems}</div>}
         </div>}
         {(builderEnabled||initialRule?.kind==='formula_builder')&&<details className="col-span-full rounded-lg border border-border p-3" open={kind==='formula_builder'||undefined}><summary className="cursor-pointer text-sm font-medium">{t('builderBindings')}</summary><div className="mt-3 grid gap-3 sm:grid-cols-3">
           {(['ordinaryRate','hoursPerDay','rate'] as const).map(key=><Field key={key} label={t(key==='ordinaryRate'?'builderOrdinaryRate':key==='hoursPerDay'?'builderHoursPerDay':'builderRate')}><input name={key==='ordinaryRate'?'formulaOrdinaryRate':key==='hoursPerDay'?'formulaHoursPerDay':'formulaRate'} type="text" inputMode="decimal" value={builderContext[key]??''} onChange={e=>setBuilderContext(v=>({...v,[key]:e.target.value}))} className={inputCls}/></Field>)}
@@ -591,6 +606,8 @@ export function PayRuleEditor({
               <p className="text-xs text-muted-foreground">{t('formulaLineHint')}</p>
             </div>
           )}
+          {/* db45b286 — what the chosen total adds to Basic Salary, item by item, so HR sees it before paying it. */}
+          {orpItems}
 
           {/* 2da9937a — dividing by a live value is now allowed, and it carries a consequence the admin
               must know about BEFORE they save: an employee for whom that value is zero is paid nothing for
@@ -756,6 +773,8 @@ export function PayRuleEditor({
                   </ol>
                 </div>
               )}
+              {/* db45b286 — how each ORP total in the formula was reached for this employee, amount by amount. */}
+              <OrpTotalParts totals={preview.orpTotals} nameOf={(code) => payItems.find((item) => item.code === code)?.name} />
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
                 <div>
                   <dt className="inline">{t('base_basic')}: </dt>

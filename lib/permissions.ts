@@ -381,7 +381,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/leave-config/leave-management'],
     hasScopeNote: false,
   },
-  // 40efe4ea — Leave > HR > Application Status: every leave application in the companies an HR administrator may see, and who
+  // 40efe4ea — Leave > HR > Application History: every leave application in the companies an HR administrator may see, and who
   // it waits for. View only. The same people as Employee Leave Inquiry and Leave Management, so the same guard; its own row
   // so Function Access names it.
   {
@@ -884,6 +884,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       // step, and its old address is an unguarded redirect to it (the destination asks `requireAdmin`).
       '/admin/leave-config/policy',
       '/admin/leave-config/generate',
+      // fed8129b (revision 2): History Log, the list of runs that stood below the steps, a page of its own. Same guard, same key.
+      '/admin/leave-config/generate/history',
       // r281 (09386e29) — RUN EARNED ACCRUAL's own address. It was a card filed underneath the generation
       // wizard on `/admin/leave-config/generate`, which is the one operation it must not be confused with
       // (that one CREATES a leave year's entitlement; this tops up what was already earned). It has a

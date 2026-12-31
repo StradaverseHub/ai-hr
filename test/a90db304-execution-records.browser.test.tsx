@@ -1,5 +1,5 @@
 /**
- * Boards a90db304 and fed8129b — RECENT GENERATION RECORDS AND VIEW RESULTS as a real engine draws them (jsdom computes no layout), at
+ * Boards a90db304 and fed8129b — THE LIST OF THE HISTORY LOG AND VIEW RESULTS as a real engine draws them (jsdom computes no layout), at
  * 1920, 1440, 1280, 768 and 390 pixels, in six languages, light and dark:
  *   · nothing runs over the edge of the card; on a narrow screen the table scrolls inside its own box, never the page;
  *   · every line is as tall as the next one, and when a run that is going ends, its line fills in and nothing moves;

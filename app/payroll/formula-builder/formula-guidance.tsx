@@ -7,9 +7,11 @@ import {useMemo,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import {useTranslations} from 'next-intl';
 import {personnelFormulaFieldDescriptor} from '@/lib/pay-formula-personnel';
-import {parsePayFormula,type FormulaValue} from '@/lib/pay-formula-language';
+import {analyzePayFormula,parsePayFormula,type FormulaValue} from '@/lib/pay-formula-language';
 import {describePayFormula} from '@/lib/pay-formula-explain';
 import {PayFormulaExplanationPanel} from '@/components/pay-formula-explanation';
+import {OrpTotalItems,type OrpTotalItemLists} from '@/components/orp-total-items';
+import {ORP_TOTAL_FUNCTIONS} from '@/lib/pay-formula-registry';
 import {PAY_FORMULA_TEMPLATE_KEYS,payFormulaTemplateSource,type PayFormulaTemplateKey} from '@/lib/pay-formula-templates';
 import type {FormulaDiagnostic} from '@/lib/pay-formula-diagnostics';
 import {PAY_FORMULA_SAMPLE_VARIABLES,payFormulaSampleFields,type PayFormulaSampleResult,type PayFormulaSampleStep,type PayFormulaSampleValues,type PayFormulaSampleVariable} from '@/lib/pay-formula-sample';
@@ -18,7 +20,7 @@ import {formulaInput,formulaButton,formulaPrimary} from './ui-types';
 
 export type FormulaHelpTab='examples'|'variables'|'operators'|'conditions'|'returnExplain';
 const HELP_TABS:readonly FormulaHelpTab[]=['examples','variables','operators','conditions','returnExplain'];
-const KEY_VARIABLES=['Basic','FixedAllowances','CalendarDays','Input','Rate','PayItemInput'] as const;
+const KEY_VARIABLES=['Basic','FixedAllowances','UnpaidLeaveORP','OvertimeORP','CalendarDays','Input','Rate','PayItemInput'] as const;
 const OPERATORS=[['+','add'],['-','subtract'],['*','multiply'],['/','divide'],['( )','brackets'],['= <> < <= > >=','compare'],['And','and'],['Or','or'],['Not','not'],['&','join']] as const;
 const code='rounded bg-muted px-1.5 py-0.5 font-mono text-xs';
 
@@ -54,6 +56,12 @@ export function FormulaExplanation({text,templateKey}:{text:string;templateKey?:
  const rows=useMemo(()=>{try{return describePayFormula(parsePayFormula(text),t);}catch{return null;}},[text,t]);
  const curated=templateKey&&text===templateSource(templateKey);
  return <PayFormulaExplanationPanel content={curated?t('templates.'+templateKey+'.explanation'):rows}/>;
+}
+
+/** db45b286 — the pay items each ORP total in this formula counts, from the draft in front of the reader. */
+export function FormulaOrpItems({text,lists}:{text:string;lists?:OrpTotalItemLists}){
+ const refs=useMemo(()=>{try{return analyzePayFormula(parsePayFormula(text)).functions.flatMap(name=>ORP_TOTAL_FUNCTIONS[name]??[]);}catch{return [];}},[text]);
+ return lists&&refs.length?<OrpTotalItems refs={refs} lists={lists}/>:null;
 }
 
 export function FormulaChecks({diagnostics,onSelect}:{diagnostics:readonly FormulaDiagnostic[];onSelect?:(diagnostic:FormulaDiagnostic)=>void}){

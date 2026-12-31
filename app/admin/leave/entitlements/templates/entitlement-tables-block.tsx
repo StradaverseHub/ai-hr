@@ -99,6 +99,7 @@ import { EntitlementTableSelection } from './entitlement-selection-panel';
 import { CreateTable, type NewTableReach } from '@/app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList, type EntitlementTableRow } from '@/app/admin/leave-config/entitlement-tables/entitlement-table-list';
+import { ReportUnsavedForm } from '@/app/admin/leave-config/entitlement-tables/report-unsaved-form';
 // 1472380d — the label of a table that shares employees with another one.
 import { OverlapMark } from '@/app/admin/leave-config/entitlement-tables/overlap-mark';
 import { OverlapsUnread } from '@/app/admin/leave-config/entitlement-tables/overlap-unread';
@@ -1767,6 +1768,7 @@ export async function EntitlementTablesBlock({
                   {t('cancel')}
                 </Link>
                 <EntitlementSaveModeSubmit createLabel={t('createTemplate')} />
+                {drawStep ? <ReportUnsavedForm name="entitlement-table" /> : null}
               </div>
             </form>
           </EntitlementSaveModeProvider>

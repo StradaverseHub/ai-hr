@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { setLeaveTypeDefaultTemplateAction } from '@/app/admin/leave/entitlements/templates/actions';
+import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 import { Card, btnGhost, inputCls } from '@/components/ui';
 import { SteadySubmit } from '@/components/ui/steady-submit';
 
@@ -28,6 +29,8 @@ export function DefaultTableRow({
   const t = useTranslations('admin.entitlementTemplates');
   const stored = saved?.lineageId ?? '';
   const [choice, setChoice] = useState(stored);
+  // 10581fd1 — a choice that is not saved yet: the ways out of the step ask first.
+  useReportLeaveTypeUnsaved('default-table', choice === stored ? 0 : 1);
   return (
     <Card>
       <form action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4" data-testid="default-table-row">

@@ -1,5 +1,6 @@
 /**
- * a4c7243d stage 3 — the Generate Entitlement results list's per-line figures, against a real database.
+ * a4c7243d stage 3 — the engine's own working behind each line of a Generate Entitlement check, against a real database. (470dbc9d: the
+ * columns that printed it went with the preview step; the working stays, for the checks that compare a run with its rehearsal.)
  *
  * The figures are the year-open engine's own values on a DRY RUN (the preview): the winning table, the service
  * years and tier it matched, the full-year days, the service days in the grant window, the carry allowance and
@@ -15,7 +16,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-generation';
-import { rehearsalRows } from '../lib/leave-generation-people';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let b: Base;
@@ -121,10 +121,6 @@ describe('a4c7243d stage 3 · the preview carries the engine figures', () => {
     expect(j.figures).toMatchObject({ entitlementTable: TABLE, serviceYears: 0, tier: { fromYears: 0, toYears: 2 }, annualEntitlement: 10, eligibleServiceDays: 275, existingBalance: 0 });
     expect(j.figures!.calculatedEntitlement).toBe(j.days);
     expect(j.figures!.warnings).toContain('prorated_first_year');
-
-    // The results list reads them per employee, one table row per leave type.
-    const rows = rehearsalRows(res);
-    expect(rows.find((r) => r.employmentId === veteran)!.lines!.map((l) => [l.leaveTypeId, l.reason])).toEqual([[b.annualLeaveTypeId, null]]);
   });
 
   it('a maximum balance on the leave type caps the grant, and the line says so', async () => {

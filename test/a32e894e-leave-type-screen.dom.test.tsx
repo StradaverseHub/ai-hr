@@ -3,8 +3,8 @@
  * before unsaved changes would be lost. Real components, shipping catalogues; the server actions are stand-ins.
  *
  *  §A the header is the same on all five steps: the way back, the name as the heading and the code, and since 10581fd1 none of
- *     the controls, which are on the list; the numbered steps carry this leave type and say their state in words; Previous Step
- *     and Next Step stand on all five, greyed out where they lead nowhere;
+ *     the controls, which are on the list; the numbered steps carry this leave type and say their state in words. The bar with
+ *     Back to Leave Settings is in test/leave-settings-back-10581fd1.dom.test.tsx;
  *  §B the unsaved-changes question (5bd47b9c stage 1's, moved from the workspace): links, the browser's Back button, the
  *     Duplicate prompt, closing the tab; Stay keeps the edits, Leave goes on;
  *  §C every one of the pages draws that header, and only the leave types page draws the list.
@@ -48,7 +48,7 @@ vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacem
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
-import { LeaveTypeStepBar, LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
+import { LeaveTypeStepBar } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeDuplicateButton } from '../app/admin/leave-config/types/leave-type-controls';
 import { LeaveTypeUnsavedGuard, UNSAVED_GUARD_MARK } from '../components/leave-type-unsaved-guard';
 import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
@@ -73,18 +73,6 @@ const wrap = (node: React.ReactNode, loc: Locale = 'en', onError: (e: unknown) =
 /** An async server component is called for its result, as the server does. */
 const header = () => LeaveTypeScreenHeader({ type: TYPE });
 const stepBar = (current: (typeof CURRENT)[number][0], type = TYPE) => LeaveTypeStepBar({ type, current });
-/** The two buttons of one step: their words, where they lead (null: greyed out) and the step they name. */
-const stepButtons = async (current: (typeof CURRENT)[number][0], type = TYPE) => {
-  const drawn = wrap(await LeaveTypeStepLinks({ type, current }));
-  const buttons = within(screen.getByRole('navigation', { name: TABS.stepLinksLabel })).getAllByRole('link')
-    .map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('title')]);
-  for (const a of screen.getAllByRole('link')) {
-    if (a.hasAttribute('href')) expect(a).not.toHaveAttribute('aria-disabled');
-    else expect(a).toHaveAttribute('aria-disabled', 'true');
-  }
-  drawn.unmount();
-  return buttons;
-};
 
 beforeEach(() => {
   edge.locale = 'en';
@@ -130,28 +118,6 @@ describe('§A one header on every step (four since d5444f97)', () => {
     expect(new Set(drawn).size).toBe(1);
   });
 
-  it('10581fd1 · Previous Step and Next Step stand on every step, and the one that leads nowhere is greyed out', async () => {
-    const policy = `/admin/leave-config/policy?leaveType=${ID}`;
-    const application = `/admin/leave-config/types?view=application&leaveType=${ID}`;
-    const tables = `/admin/leave-config/entitlement-tables?leaveType=${ID}`;
-    const [previous, next] = ['← Previous Step', 'Next Step →'];
-    expect(await stepButtons('leaveTypes')).toEqual([[previous, null, null], [next, policy, 'Leave Policy']]);
-    expect(await stepButtons('leavePolicy')).toEqual([[previous, HREF, 'Basic Information'], [next, application, 'Application Rules']]);
-    expect(await stepButtons('leaveApplicationRules')).toEqual([[previous, policy, 'Leave Policy'], [next, tables, 'Entitlement Table']]);
-    expect(await stepButtons('entitlementTables')).toEqual([[previous, application, 'Application Rules'], [next, null, null]]);
-  });
-
-  it('10581fd1 · the greyed out one is not in the tab order, and the other opens with the keyboard', async () => {
-    const user = userEvent.setup();
-    wrap(await LeaveTypeStepLinks({ type: TYPE, current: 'leaveTypes' }));
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Next Step →' })).toHaveFocus();
-    for (const shift of [false, true]) {
-      await user.tab({ shift });
-      expect(screen.getByRole('link', { name: '← Previous Step' })).not.toHaveFocus();
-    }
-  });
-
   it('565e61c4 · each step says what it holds, and a rule that blocks on Application Rules leaves Leave Policy Completed', async () => {
     const type = { ...TYPE, completedSteps: { basic: true, policy: true, application: false, tables: true } } as unknown as typeof TYPE;
     wrap(await stepBar('entitlementTables', type));
@@ -171,7 +137,7 @@ describe('§A one header on every step (four since d5444f97)', () => {
   it.each(LOCALES)('565e61c4 · %s: nothing above the form leads to the removed Review & Activate page', async (loc) => {
     edge.locale = loc;
     for (const [current] of CURRENT) {
-      const { unmount } = wrap(<>{await header()}{await LeaveTypeStepLinks({ type: TYPE, current })}{await stepBar(current)}</>, loc);
+      const { unmount } = wrap(<>{await header()}{await stepBar(current)}</>, loc);
       const links = screen.getAllByRole('link').flatMap((a) => a.getAttribute('href') ?? []);
       expect(links.length).toBeGreaterThan(3);
       expect(links.filter((href) => /review|payroll/.test(href)), 'nor to Payroll Impact (d5444f97)').toEqual([]);
@@ -195,11 +161,9 @@ describe('§A one header on every step (four since d5444f97)', () => {
     wrap(await stepBar('leaveTypes', { ...TYPE, completedSteps: { basic: false, policy: false, application: false, tables: false } } as unknown as typeof TYPE));
     const numbers = within(screen.getByRole('navigation', { name: TABS.stepsLabel })).getAllByRole('listitem').map((li) => li.querySelector('.tabular-nums')!.textContent);
     expect(numbers).toEqual(['1', '2', '3']);
-    // Next Step leads nowhere from the last step it has.
-    expect((await stepButtons('leaveApplicationRules'))[1]).toEqual(['Next Step →', null, null]);
   });
 
-  it('ea12f4c1, d5444f97 · a No Balance leave type has three steps, Leave Policy among them, numbered 1 to 3, and Previous Step and Next Step follow them', async () => {
+  it('ea12f4c1, d5444f97 · a No Balance leave type has three steps, Leave Policy among them, numbered 1 to 3', async () => {
     const none = { ...TYPE, noBalance: true, completedSteps: { basic: false, policy: false, application: false, tables: false } } as unknown as typeof TYPE;
     const shown = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules'] as const;
     for (const current of shown) {
@@ -210,17 +174,12 @@ describe('§A one header on every step (four since d5444f97)', () => {
       expect(items[shown.indexOf(current)]!.querySelector('[aria-current="step"]')).not.toBeNull();
       drawn.unmount();
     }
-    const application = `/admin/leave-config/types?view=application&leaveType=${ID}`;
-    const policy = `/admin/leave-config/policy?leaveType=${ID}`;
-    expect((await stepButtons('leaveTypes', none)).map(([, href]) => href)).toEqual([null, policy]);
-    expect((await stepButtons('leavePolicy', none)).map(([, href]) => href)).toEqual([HREF, application]);
-    expect((await stepButtons('leaveApplicationRules', none)).map(([, href]) => href)).toEqual([policy, null]);
   });
 
   it.each(LOCALES)('%s draws it without a missing message', async (loc) => {
     edge.locale = loc;
     const errors: unknown[] = [];
-    wrap(<>{await header()}{await LeaveTypeStepLinks({ type: TYPE, current: 'leaveTypes' })}{await stepBar('leaveTypes')}</>, loc, (e) => errors.push(e));
+    wrap(<>{await header()}{await stepBar('leaveTypes')}</>, loc, (e) => errors.push(e));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Medical Leave');
     expect(errors).toEqual([]);
   });
@@ -329,7 +288,7 @@ describe('§C the pages', () => {
       expect(source.length, name).toBeGreaterThan(500);
       // Leave Policy is the leave types page drawn with its mark, so its header is that page's.
       if (name === 'policy') expect(source).toContain('return LeaveTypesPage({');
-      else for (const part of ['<LeaveTypeScreenHeader type={', 'await LeaveTypeStepLinks(at)', 'await LeaveTypeStepBar(at)', 'className={WORKSPACE_CLS}']) expect(source, `${name}: ${part}`).toContain(part);
+      else for (const part of ['<LeaveTypeUnsavedGuard key={', '<LeaveTypeScreenHeader type={', 'await LeaveTypeStepBar(at)', 'className={WORKSPACE_CLS}']) expect(source, `${name}: ${part}`).toContain(part);
       expect(source.includes('<LeaveTypeListScreen'), name).toBe(name === 'types');
       expect(source, name).toContain('generateMetadata');
     }

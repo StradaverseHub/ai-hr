@@ -37,6 +37,7 @@ vi.mock('../lib/pay-component-contract',()=>({
 vi.mock('../app/admin/pay-components/company-applicability',()=>({CompanyApplicability:()=>null}));
 vi.mock('../app/admin/pay-components/formula-options',()=>({readPayItemFormulaOptions:async()=>[]}));
 vi.mock('../app/admin/pay-components/orp-config',()=>({OrpConfig:()=>null}));
+vi.mock('../app/admin/pay-components/orp-draft',()=>({OrpDraftProvider:({children}:{children:ReactNode})=>children}));
 vi.mock('../app/admin/pay-components/pay-rule-editor',()=>({PayRuleEditor:()=>null}));
 vi.mock('../app/admin/pay-components/statutory-config',()=>({StatutoryConfig:()=>null}));
 vi.mock('../app/admin/pay-components/actions',()=>({createComponentAction:vi.fn(),updateComponentAction:vi.fn()}));
