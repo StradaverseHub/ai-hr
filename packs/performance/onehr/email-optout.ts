@@ -122,9 +122,9 @@ export async function setOptOut(ctx: SessionContext, input: z.input<typeof setIn
       await tx.execute(sql`INSERT INTO public.onehr_email_optout (tenant_id, person_id, kind, until, reason, set_by)
         VALUES (${ctx.tenantId}, ${person.personId}::uuid, ${kind}, ${until || null}::date, ${why}, ${ctx.userId!}::uuid)`);
     }
-    // The words stay in the row, which only the super admin reads.
+    // The reason is kept on the row and on the audit event, as the live system keeps it.
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: employmentId,
-      eventType: 'onehr.email-optout-set', actor: actorOf(ctx), payload: { kinds, until: until || null } });
+      eventType: 'onehr.email-optout-set', actor: actorOf(ctx), payload: { kinds, until: until || null, reason: why } });
   });
 }
 
@@ -140,6 +140,6 @@ export async function endOptOut(ctx: SessionContext, input: z.input<typeof endIn
     const ended = await endInForce(tx, ctx, personId, expected, why || null);
     if (!ended.length) throw new Error('They already get both emails.');
     await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: employmentId,
-      eventType: 'onehr.email-optout-ended', actor: actorOf(ctx), payload: { kinds: ended.map((o) => o.kind) } });
+      eventType: 'onehr.email-optout-ended', actor: actorOf(ctx), payload: { kinds: ended.map((o) => o.kind), reason: why || null } });
   });
 }
