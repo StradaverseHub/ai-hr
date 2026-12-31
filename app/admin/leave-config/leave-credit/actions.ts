@@ -197,11 +197,15 @@ export async function leaveCreditGrantDayFactsAction(workedDate: string, employm
  * 3f49a779 — it ANSWERS instead of redirecting, so a refusal keeps HR on the page with everything typed, and the page opens
  * the list by itself after a save. `shownDays` is the credit the page showed: the service compares it and never credits it.
  *
- * 08baa4ba — where HR enters the days themselves, the rows carry those instead of times. Which of the two is never the request's to say.
+ * 08baa4ba — where HR enters the days themselves, the rows carry those instead of times. Which of the two is never the request's to say:
+ * rows of the other kind come from a page that was open while this was switched, and nothing they hold is read.
  */
 export async function grantLeaveCreditRowsAction(formData: FormData): Promise<LeaveCreditGrantAnswer> {
   const s = await requireAdmin();
-  if (replacementCreditDaysFrom() === 'hr') return addEnteredDays(s, formData);
+  const daysByHr = replacementCreditDaysFrom(s) === 'hr';
+  if ((daysByHr ? ['claimStart', 'claimEnd', 'shownDays'] : ['creditedDays']).some((field) => formData.has(field)))
+    return { error: (await getTranslations('admin.leaveCredit'))('page.formChanged') };
+  if (daysByHr) return addEnteredDays(s, formData);
   const dates = formData.getAll('workedDate').map(String);
   const dayTypes = formData.getAll('dayType').map(String);
   const starts = formData.getAll('claimStart').map(String);

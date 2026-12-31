@@ -18729,6 +18729,7 @@
         "fixRows": "Lengkapkan atau buang tarikh yang perlu diperhatikan untuk meneruskan.",
         "notAdded": "Kredit tidak ditambah.",
         "figuresChanged": "Kredit yang dikira sekarang berbeza daripada yang dipaparkan. Kredit baharu ada di halaman ini. Semak, kemudian tekan Tambah kredit sekali lagi.",
+        "formChanged": "Borang ini telah berubah sejak anda membuka halaman. Buka semula halaman dan masukkan kredit di sana.",
         "figure": "{date}: {days} hari",
         "uncertain": "Kami tidak dapat mengesahkan sama ada kredit telah ditambah. Cari kredit itu dalam senarai Kredit Ganti sebelum menambahnya semula.",
         "employeeFailed": "Pekerja ini tidak dapat disemak.",

@@ -62,7 +62,7 @@ export default async function AddReplacementCreditPage() {
           .sort((a, b) => (a.code ?? a.name).localeCompare(b.code ?? b.name))}
         today={todayInKualaLumpur()}
         replacementType={type ? { id: type.id, name: type.name } : { id: '', name: t('add.leaveTypeValue') }}
-        daysByHr={replacementCreditDaysFrom() === 'hr' ? { datesAction: readReplacementCreditDatesAction } : undefined}
+        daysByHr={replacementCreditDaysFrom(s) === 'hr' ? { datesAction: readReplacementCreditDatesAction } : undefined}
         actions={{
           save: grantLeaveCreditRowsAction,
           context: leaveCreditGrantContextAction,

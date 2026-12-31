@@ -353,17 +353,20 @@ describe('where the credit is shown', () => {
   const credit = (over: Partial<ReplacementCreditRow>): ReplacementCreditRow => ({
     id: 'c1', workedDate: REST_DATE, expiresOn: '2026-11-07', daysCredited: 1.5, daysTaken: 0, status: 'active', remaining: 1.5, requestedOn: null, approvedOn: '2026-08-10T02:00:00.000Z', otMinutes: 720, ...over,
   });
-  const panel = (rows: ReplacementCreditRow[]) =>
+  const panel = (rows: ReplacementCreditRow[], leaveUnit: 'day' | 'hour') =>
     wrap('en', <ReplacementLeavePanel leaveTypeName="Replacement Leave" visual={{ color: null, icon: null, code: 'REPLACEMENT' }} asOf={TODAY} available={3}
-      data={{ rows, leaveUnit: 'hour', explanations: {}, pendingDays: 0 }} open onOpenChange={() => {}} />);
+      data={{ rows, leaveUnit, explanations: {}, pendingDays: 0 }} open onOpenChange={() => {}} />);
 
-  it('My Leave in hours: a credit HR entered stays in days and says so, others are in hours', () => {
+  it.each([['day', '0.50', 'unitDay'], ['hour', '4.00', 'unitHour']] as const)('My Leave in %ss: a credit HR entered is in days and says so, others as before', (unit, amount, unitWord) => {
     const words = CATALOGUES.en.leave.breakdown.replacement;
-    panel([credit({ enteredByHr: true }), credit({ id: 'c2', workedDate: OFF_DATE, otMinutes: 240, daysCredited: 0.5, remaining: 0.5 })]);
-    const [declared, timed] = [words.enteredByHr, words.unitHour].map((text) => screen.getByText(text).closest('tr')!);
-    expect(declared).toHaveTextContent(`1.50${words.unitDay}`);
+    panel([credit({ enteredByHr: true }), credit({ id: 'c2', workedDate: OFF_DATE, otMinutes: 240, daysCredited: 0.5, remaining: 0.5 })], unit);
+    const declared = screen.getByText(words.enteredByHr).closest('tr')!;
+    const [timed, ...more] = screen.getAllByRole('row').slice(1).filter((row) => row !== declared);
+    expect(more).toEqual([]);
+    expect(declared).toHaveTextContent(`1.50${words.unitDay}${words.enteredByHr}`);
     expect(declared).not.toHaveTextContent('12.00');
-    expect(timed).toHaveTextContent('4.00');
+    expect(timed).toHaveTextContent(`${amount}${words[unitWord]}`);
+    expect(timed).not.toHaveTextContent(words.enteredByHr);
   });
 
   it('Details: "Entered by HR", and no counted hours', async () => {

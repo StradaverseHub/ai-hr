@@ -18729,6 +18729,7 @@
         "fixRows": "Complete or remove the dates that need attention to continue.",
         "notAdded": "The credit was not added.",
         "figuresChanged": "The credit worked out now is not the one that was shown. The new credit is on the page. Check it, then press Add credit again.",
+        "formChanged": "This form has changed since you opened the page. Open the page again and enter the credit there.",
         "figure": "{date}: {days} day(s)",
         "uncertain": "We could not confirm whether the credit was added. Look for it in the Replacement Credit list before you add it again.",
         "employeeFailed": "This employee could not be checked.",

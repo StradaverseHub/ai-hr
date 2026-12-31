@@ -18729,6 +18729,7 @@
         "fixRows": "Hoàn thành hoặc xóa các ngày cần chú ý để tiếp tục.",
         "notAdded": "Tín dụng chưa được thêm.",
         "figuresChanged": "Tín dụng được tính lúc này khác với số đã hiển thị. Trang đã hiển thị tín dụng mới. Hãy kiểm tra rồi nhấn Thêm tín dụng lần nữa.",
+        "formChanged": "Biểu mẫu này đã thay đổi kể từ khi bạn mở trang. Hãy mở lại trang và nhập tín dụng tại đó.",
         "figure": "{date}: {days} ngày",
         "uncertain": "Không thể xác nhận tín dụng đã được thêm hay chưa. Hãy tìm trong danh sách Tín dụng nghỉ bù trước khi thêm lại.",
         "employeeFailed": "Không thể kiểm tra nhân viên này.",

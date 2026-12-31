@@ -9,12 +9,6 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const daysFrom = vi.hoisted(() => ({ now: 'hr' as 'hr' | 'times' }));
-vi.mock('../core/leave-credit-declared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../core/leave-credit-declared')>()),
-  replacementCreditDaysFrom: () => daysFrom.now,
-}));
-
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { grantAssistant } from '../core/assistant-grant';
@@ -30,6 +24,8 @@ import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, r
 let b: Base;
 let hr: SessionContext;
 let worker = '';
+/** The server setting that lists the customers whose HR enters days. */
+const daysByHr = (on: boolean) => vi.stubEnv('AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS', on ? b.tenantId : undefined);
 /** Three days ago, by the HR calendar: rostered as a rest day. */
 const WORKED = (() => {
   const day = new Date(`${todayInKualaLumpur()}T12:00:00Z`);
@@ -45,10 +41,10 @@ beforeAll(migrateTestDb);
 afterAll(closeAll);
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(async () => {
-  daysFrom.now = 'hr';
   vi.stubEnv('AI_CONFIG_SECRET', 'fictional-hr-prepared-custody-key-1234');
   await resetDb();
   b = await seedBase();
+  daysByHr(true);
   for (const code of ['assistant', 'toil']) await setModule(b.tenantId, code, 'active');
   const group = { ...adminCtx(b), grants: [{ role: 'hr_admin' as const, companyId: null }] };
   const hire = async (fullName: string) => {
@@ -99,7 +95,7 @@ describe('the days are the administrator’s', () => {
 describe('days or times is the server’s to say', () => {
   it('refuses times where days are asked for, and days where times are', async () => {
     await expect(leaveCreditReviews.prepare(hr, timed())).rejects.toThrow();
-    daysFrom.now = 'times';
+    daysByHr(false);
     expect(await readLeaveCreditChoices(hr, { query: 'Credited' })).not.toHaveProperty('daysByHr');
     await expect(leaveCreditReviews.prepare(hr, entered('1'))).rejects.toThrow();
     // Both at once are neither.
@@ -107,10 +103,10 @@ describe('days or times is the server’s to say', () => {
     expect((await leaveCreditReviews.prepare(hr, timed())).review.review).toMatchObject({ claimStart: '09:00', claimEnd: '17:00' });
   });
 
-  it('does not confirm a review of the other kind that was prepared earlier', async () => {
-    daysFrom.now = 'times';
-    const { review } = await leaveCreditReviews.prepare(hr, timed());
-    daysFrom.now = 'hr';
+  it.each([['times', true], ['days', false]] as const)('does not confirm a review with %s that was prepared before the switch', async (kind, on) => {
+    daysByHr(!on);
+    const { review } = await leaveCreditReviews.prepare(hr, kind === 'times' ? timed() : entered('1'));
+    daysByHr(on);
     await expect(leaveCreditReviews.confirm(hr, { actionId: review.actionId, reviewedDigest: review.reviewedDigest })).rejects.toThrow();
     expect(await credits()).toEqual([]);
   });

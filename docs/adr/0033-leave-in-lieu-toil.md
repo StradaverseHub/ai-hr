@@ -160,8 +160,9 @@ granted with the flag off. See `docs/adr/2026-12-23-replacement-credit-configura
 
 **This supersedes section 10, D5.** HR's Add Replacement Credit no longer turns typed times into a credit: HR types the number of
 days for each date, and attendance is shown beside it for reference. `replacementCreditDaysFrom()` (`core/leave-credit-declared.ts`)
-is the one place that says which of the two HR gets, for the page, the save and the assistant. At the time of writing it still
-answers with the typed times.
+is the one place that says which of the two HR gets, for the page, the save and the assistant. It answers with the typed times unless
+an operator lists the customer in the server setting `AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS`; no screen offers this, because HR could
+then switch it on before the employment-law review is confirmed (owner, 31 December 2026).
 
 - **(a) The days are HR's.** Half a day at a time, from 0.5 to 31 for one date. They travel as the text HR typed and are taken as they
   are or refused (`creditedDaysFrom`), never rounded, filled in or changed. More than one day is allowed, with a note on the row.
@@ -182,5 +183,5 @@ answers with the typed times.
   correct. With such a credit it pays no overtime and its attendance cannot be corrected, so holding the run would leave nothing to do.
   A day with any other credit holds the run as it did.
 
-Credits given before this stay as they are, and every reader understands both kinds. An employee's own request is unchanged: its times
+Credits given before this stay as they are, and so do these when the setting is taken away: every reader understands both kinds. An employee's own request is unchanged: its times
 come from attendance (section 10).

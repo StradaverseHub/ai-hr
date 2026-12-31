@@ -153,7 +153,7 @@ export async function reconcileHrMovementSourceTx(tx:Tx,fresh:SessionContext,ref
 const creditAuthority=(tx:Tx,fresh:SessionContext,employmentId:string)=>leaveCreditGrantContextTx(tx,fresh,{employmentId,today:todayInKualaLumpur()});
 export async function readHrLeaveCreditChoicesTx(tx:Tx,supplied:SessionContext,selection?:unknown){
  const fresh=await actor(tx,supplied,'toil'),{query}=HrChoicesSelection.parse(selection??{query:''});
- return HrLeaveCredit.Choices.parse({kind:'choices',...await searchSubjects(tx,fresh,query),...(replacementCreditDaysFrom()==='hr'?{daysByHr:true}:{})});
+ return HrLeaveCredit.Choices.parse({kind:'choices',...await searchSubjects(tx,fresh,query),...(replacementCreditDaysFrom(fresh)==='hr'?{daysByHr:true}:{})});
 }
 export async function withHrLeaveCreditSubjectTx<T>(tx:Tx,supplied:SessionContext,subjectId:string,mode:'pending'|'recorded',work:(fresh:SessionContext,subject:AssignedSubject)=>Promise<T>):Promise<T>{
  const fresh=await actor(tx,supplied,'toil'),row=await subjectRow(tx,fresh,subjectId);if(!row)return fail();notSelf(fresh,row.subjectPersonId);
@@ -161,12 +161,12 @@ export async function withHrLeaveCreditSubjectTx<T>(tx:Tx,supplied:SessionContex
  return work(fresh,subjectOf(row));
 }
 /** 08baa4ba: whether HR enters times or the days is the server's to say. A review of the other kind is refused. */
-const assertAskedKind=(human:HrLeaveCreditHuman)=>{if(('creditedDays' in human)!==(replacementCreditDaysFrom()==='hr'))return fail();};
+const assertAskedKind=(fresh:SessionContext,human:HrLeaveCreditHuman)=>{if(('creditedDays' in human)!==(replacementCreditDaysFrom(fresh)==='hr'))return fail();};
 /** Every figure is the engine's: the roster's day type, the credit preview and the overtime already recorded. */
 async function leaveCreditReview(tx:Tx,fresh:SessionContext,human:HrLeaveCreditHuman){
  const row=await subjectRow(tx,fresh,human.subjectId);if(!row||row.employmentId!==human.employmentId)return fail();notSelf(fresh,row.subjectPersonId);
  if(human.workedDate>todayInKualaLumpur())return fail();
- assertAskedKind(human);
+ assertAskedKind(fresh,human);
  if('creditedDays' in human){
   const context=await creditAuthority(tx,fresh,row.employmentId),day=await declaredCreditDayTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate});
   if(context.ownRecord||!context.policyEnabled||context.salaryMissing||day.alreadyCredited||day.dayType==='workday'&&!context.ordinaryDayAllowed)return fail();

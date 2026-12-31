@@ -18,6 +18,7 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { company, employment, toilAccrual, type ToilWorkedDayKind } from '../db/schema';
+import { isUuid } from '../lib/audit-fields';
 import { isAdmin } from '../lib/authz-model';
 import { isCalendarDate } from '../lib/calendar-date';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -42,12 +43,25 @@ import {
   type GrantLeaveCreditRowsResult,
 } from './toil';
 
+/** The most customers the setting may list; longer is read as a mistake. */
+const MAX_TENANTS = 200;
+
 /**
  * How HR adds a Replacement Credit: from the times HR types ('times'), or with the days HR enters ('hr'). THE ONE PLACE it is decided.
- * The page, its save and the Assistant all ask here, so a request can never choose the other way by itself.
+ * The page, its save and the Assistant all ask here, with the session or the transaction's own context, so a request can never choose.
+ *
+ * OFF ('times') UNLESS AN OPERATOR LISTS THE CUSTOMER in the server setting AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS: tenant ids, comma
+ * separated. Unset, empty or one entry that is no id is off for everybody, as with AIHR_OWN_TEAMS_COMPANIES (core/teams/own-teams.ts).
+ *  · No screen offers it: HR could then switch it on before the employment-law review is confirmed (owner, 31 December 2026).
+ *  · By customer, not by company: HR chooses the employee inside the form, and the form must not change with that choice.
+ *
+ * It decides how a credit is ADDED and nothing else. Whoever reads a credit goes by what its event recorded (`daysEnteredByHr`), so the
+ * credits HR added stay as they are, on every screen and in payroll, when a customer is taken off the list.
  */
-export function replacementCreditDaysFrom(): CreditDaysFrom {
-  return 'times';
+export function replacementCreditDaysFrom({ tenantId }: Pick<SessionContext, 'tenantId'>): CreditDaysFrom {
+  // Read by its literal name (test/module-catalog-drift.test.ts checks every process.env lookup by name).
+  const listed = (process.env.AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS ?? '').split(',').map((id) => id.trim().toLowerCase());
+  return listed.length <= MAX_TENANTS && listed.every(isUuid) && listed.includes(tenantId.toLowerCase()) ? 'hr' : 'times';
 }
 
 export type DeclaredLeaveCreditsInput = {
@@ -82,6 +96,8 @@ export async function grantDeclaredLeaveCreditsTx(tx: Tx, ctx: SessionContext, p
   p = structuredClone(p);
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map((grant) => ({ ...grant })) };
   assertMayAdd(ctx);
+  // Whoever calls: no such credit is added for a customer this is not switched on for.
+  if (replacementCreditDaysFrom(ctx) !== 'hr') throw new LeaveCreditError('The days of a Replacement Credit cannot be entered here. Open the page again and enter the credit there.');
   const today = p.today ?? todayInKualaLumpur();
   const reason = p.reason?.trim();
   if (!reason) throw new LeaveCreditError('A reason is required when adding a Replacement Credit.');

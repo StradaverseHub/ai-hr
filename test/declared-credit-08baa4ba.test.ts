@@ -8,22 +8,24 @@
  *  (3) every check that has nothing to do with attendance still refuses, whatever is posted;
  *  (4) payroll leaves the credited day's overtime out, an unused credit is paid by its days, and a reversal gives the day back;
  *  (5) no reader takes the stored minutes for time worked;
- *  (6) whether HR enters days or times is the server's to say, and today it is times.
+ *  (6) whether HR enters days or times is the server setting's to say: off unless it lists the customer, the save of the other kind is
+ *      refused in words, and the credits HR added stay as they are when it is switched off.
  *
  * Calculated overtime and overtime reserved for pay are in declared-credit-overtime-08baa4ba.test.ts. Fictional people and dates.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, asc, eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 
 const session = vi.hoisted(() => ({ get: vi.fn() }));
-const daysFrom = vi.hoisted(() => ({ now: 'hr' as 'hr' | 'times' }));
 vi.mock('../lib/session', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/session')>()), getSession: session.get }));
-vi.mock('../core/leave-credit-declared', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../core/leave-credit-declared')>()),
-  replacementCreditDaysFrom: () => daysFrom.now,
-}));
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const messages = (await import('../messages/en.json')).default;
+  return { getLocale: async () => 'en', getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }) };
+});
 
 import { grantLeaveCreditRowsAction, readReplacementCreditDatesAction, readReplacementCreditDetailsAction } from '../app/admin/leave-config/leave-credit/actions';
 import { createCompany } from '../core/admin';
@@ -31,12 +33,12 @@ import { checkIn, checkOut, requestAttendanceCorrection } from '../core/attendan
 import { setCompensation } from '../core/comp';
 import { ClaimOverlapError } from '../core/credit-ot-overlap';
 import { ModuleNotEnabledError } from '../core/entitlements';
-import { grantDeclaredLeaveCredits, leaveCreditDates, type DeclaredLeaveCreditsInput } from '../core/leave-credit-declared';
+import { grantDeclaredLeaveCredits, leaveCreditDates, replacementCreditDaysFrom, type DeclaredLeaveCreditsInput } from '../core/leave-credit-declared';
 import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest } from '../core/leave-credit-request';
 import { hireEmployee } from '../core/org';
 import { ownCreditScreenFacts } from '../core/own-leave-screens';
 import { createBatch, prefillOvertimeFromAttendance } from '../core/payroll';
-import { replacementLeaveLedger } from '../core/read';
+import { leaveBalances, replacementLeaveLedger } from '../core/read';
 import { assignDefaultShift, createShift, setRestDay } from '../core/roster';
 import {
   assertNoDependentAttendanceCreditTx,
@@ -52,6 +54,7 @@ import {
   type ToilPolicyInput,
 } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, setModule, type Base } from './harness';
 import { seedAttendanceSubmissionBase } from './helpers/attendance-submission-fixture';
 import { observeStatements } from './helpers/statement-observer';
@@ -60,6 +63,9 @@ import { breakAttendance, restoreAttendance } from './helpers/unreadable-attenda
 let b: Base;
 let ctx: SessionContext;
 
+const SETTING = 'AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS';
+/** The three values the form with typed times posts for a date. */
+const TIMES: [string, string][] = [['claimStart', '09:00'], ['claimEnd', '13:00'], ['shownDays', '0.5']];
 const TODAY = todayInKualaLumpur();
 /** Last month: every date below is past, and none is in a payroll until a test starts one. */
 const PERIOD = (() => {
@@ -139,21 +145,26 @@ const events = (employmentId: string) =>
   owner.db.select().from(schema.domainEvent).where(and(eq(schema.domainEvent.eventType, 'toil.accrued'), eq(schema.domainEvent.subjectEmploymentId, employmentId)));
 const ledger = (employmentId: string) => owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.employmentId, employmentId));
 const written = async (employmentId: string) => [await credits(employmentId), await events(employmentId), await ledger(employmentId)].map((rows) => rows.length);
+const selfOf = async (e: { personId: string }): Promise<SessionContext> =>
+  ({ ...ctx, userId: await createAppUser(b.tenantId, e.personId, 'employee'), personId: e.personId, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] });
 const refusal = (work: Promise<unknown>) => work.then(() => { throw new Error('expected a refusal'); }, (error: unknown) => error as Error);
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
 beforeEach(async () => {
-  daysFrom.now = 'hr';
   await resetDb();
   b = await seedAttendanceSubmissionBase();
+  vi.stubEnv(SETTING, b.tenantId);
   await setModule(b.tenantId, 'toil', 'active');
   ctx = await entitledCtx(b);
   session.get.mockReset();
   session.get.mockResolvedValue(ctx);
   await setToilPolicy(ctx, policy());
 });
-afterEach(restoreAttendance);
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await restoreAttendance();
+});
 
 describe('the days are HR’s, whatever attendance holds', () => {
   it('no records, one clock time, a failed read and a full day: the same days typed, the same credit', async () => {
@@ -210,9 +221,9 @@ describe('the days are HR’s, whatever attendance holds', () => {
     expect((await credits(e.employmentId)).map((c) => [c.workedDate, Number(c.daysCredited), c.workedDayKind])).toEqual([[WORKDAY, 1, 'workday']]);
   });
 
-  it('times and figures posted beside the days change nothing', async () => {
+  it('figures posted beside the days change nothing', async () => {
     const e = await hire();
-    expect(await save(e.employmentId, [[WORKED, '2']], [['claimStart', '09:00'], ['claimEnd', '13:00'], ['shownDays', '0.5'], ['otMinutes', '60']])).toHaveProperty('navigate');
+    expect(await save(e.employmentId, [[WORKED, '2']], [['otMinutes', '60'], ['daysCredited', '0.5']])).toHaveProperty('navigate');
     expect((await credits(e.employmentId)).map((c) => Number(c.daysCredited))).toEqual([2]);
   });
 });
@@ -241,21 +252,78 @@ describe('what cannot be used is refused, and the whole save with it', () => {
     expect(await errorOf(grantLeaveCreditRowsAction(short))).toContain(NO_RECORDS);
     expect(await written(e.employmentId)).toEqual([0, 0, 0]);
   });
+});
 
-  it('whether days or times are asked for is not the request’s to say, and today it is times', async () => {
-    const real = await vi.importActual<typeof import('../core/leave-credit-declared')>('../core/leave-credit-declared');
-    expect(real.replacementCreditDaysFrom()).toBe('times');
+describe('whether HR enters days or times is the server setting’s to say', () => {
+  it('times, unless the setting lists this customer and every entry is an id', () => {
+    const [ours, another] = [b.tenantId, randomUUID()];
+    for (const [value, expected] of [
+      [undefined, 'times'], ['', 'times'], ['  ', 'times'], [',', 'times'],
+      ['on', 'times'], [`${ours},on`, 'times'], [`${ours},`, 'times'], [`${ours};${another}`, 'times'],
+      [Array.from({ length: 201 }, () => ours).join(), 'times'],
+      [another, 'times'],
+      [ours, 'hr'], [`${another},${ours}`, 'hr'], [` ${another} ,  ${ours.toUpperCase()} `, 'hr'],
+    ] as const) {
+      vi.stubEnv(SETTING, value);
+      expect(replacementCreditDaysFrom(ctx), JSON.stringify(value)).toBe(expected);
+    }
+    // Capitals on the other side as well.
+    vi.stubEnv(SETTING, ours);
+    expect(replacementCreditDaysFrom({ tenantId: ours.toUpperCase() })).toBe('hr');
+  });
+
+  it('a page that was open while this was switched is refused in words, both ways, and nothing is written', async () => {
     const e = await hire();
-    const times: [string, string][] = [['claimStart', '09:00'], ['claimEnd', '13:00'], ['shownDays', '0.5']];
-    // Asked for days: times alone are no answer.
-    const timed = form(e.employmentId, [], [['workedDate', WORKED], ['dayType', 'rest_day'], ...times]);
-    expect(await errorOf(grantLeaveCreditRowsAction(timed))).toContain(WORKED);
-    // Asked for times: posted days are not read.
-    daysFrom.now = 'times';
-    expect(await save(e.employmentId, [[WORKED, '31']])).toHaveProperty('error');
+    const changed = { error: en.admin.leaveCredit.page.formChanged };
+    expect(changed.error).toMatch(/Open the page again/);
+    const timed = () => grantLeaveCreditRowsAction(form(e.employmentId, [], [['workedDate', WORKED], ['dayType', 'rest_day'], ...TIMES]));
+    // On: the form with times, and any one of its values beside days.
+    expect(await timed()).toEqual(changed);
+    for (const value of TIMES) expect(await save(e.employmentId, [[WORKED, '1']], [value]), value[0]).toEqual(changed);
+    // Off, or on for another customer only: the form with days, and days beside times. The service behind it refuses as well.
+    for (const listed of [undefined, randomUUID()]) {
+      vi.stubEnv(SETTING, listed);
+      expect(await save(e.employmentId, [[WORKED, '1']])).toEqual(changed);
+      expect(await save(e.employmentId, [[WORKED, '1']], TIMES)).toEqual(changed);
+      const refused = await refusal(grantDeclaredLeaveCredits(ctx, input(e.employmentId, [[WORKED, '1']])));
+      expect(refused).toBeInstanceOf(LeaveCreditError);
+      expect(refused.message).toMatch(/cannot be entered here/);
+    }
     expect(await written(e.employmentId)).toEqual([0, 0, 0]);
-    expect(await save(e.employmentId, [[WORKED, '31']], times)).toHaveProperty('navigate');
-    expect((await credits(e.employmentId)).map((c) => Number(c.daysCredited))).toEqual([0.5]);
+    // Off is the form as it was: the credit comes from its times.
+    expect(await timed()).toHaveProperty('navigate');
+    expect((await credits(e.employmentId)).map((c) => [Number(c.daysCredited), c.otMinutes])).toEqual([[0.5, 240]]);
+  });
+
+  it('switched off again, the credits HR added count, read and keep that overtime out of payroll as before', async () => {
+    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: true }));
+    const [credited, paid] = [await hire('Credited Worker', 3000), await hire('Paid Worker', 3000)];
+    expect(await save(credited.employmentId, [[WORKED, '0.5'], [NO_RECORDS, '1.5'], [OFF_DAY, '1', 'off_day']], [['firstScheduleConsent', 'on']])).toHaveProperty('navigate');
+    const ids = (await credits(credited.employmentId)).map((c) => c.id);
+    const self = await selfOf(credited);
+    const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
+    const everything = async () => {
+      await prefillOvertimeFromAttendance(ctx, { batchId });
+      return {
+        balances: await leaveBalances(self, credited.employmentId, 'en'),
+        card: await replacementLeaveLedger(self, credited.employmentId),
+        list: await ownCreditScreenFacts(self),
+        details: await Promise.all(ids.map((accrualId) => readReplacementCreditDetailsAction({ accrualId }))),
+        payroll: await owner.db.select({ employmentId: schema.payrollInput.employmentId, overtime: schema.payrollInput.overtimeAmount }).from(schema.payrollInput)
+          .where(eq(schema.payrollInput.batchId, batchId)).orderBy(asc(schema.payrollInput.employmentId)),
+      };
+    };
+    const on = await everything();
+    // There is something to compare: three days, said to be HR's, and overtime that is cash only where no credit was added.
+    expect(on.card).toMatchObject({ active: 3, rows: [1, 2, 3].map(() => ({ enteredByHr: true })) });
+    expect(on.balances.length).toBeGreaterThan(0);
+    expect(on.details).toMatchObject(ids.map(() => ({ ok: true, value: { countedMinutes: null, rule: { kind: 'entered' } } })));
+    const cash = (id: string) => Number(on.payroll.find((row) => row.employmentId === id)?.overtime ?? 0);
+    expect([cash(credited.employmentId), cash(paid.employmentId) > 0]).toEqual([0, true]);
+
+    vi.stubEnv(SETTING, undefined);
+    expect(replacementCreditDaysFrom(ctx)).toBe('times');
+    expect(await everything()).toEqual(on);
   });
 });
 
@@ -393,8 +461,8 @@ describe('nobody is told these minutes were worked', () => {
   it('the details, the leave record in hours and the employee’s own list; a credit from times reads as it did', async () => {
     const e = await hire();
     await save(e.employmentId, [[WORKED, '1.5']]);
-    daysFrom.now = 'times';
-    await save(e.employmentId, [[OFF_DAY, '', 'off_day']], [['claimStart', '09:00'], ['claimEnd', '13:00'], ['shownDays', '0.5']]);
+    vi.stubEnv(SETTING, undefined);
+    expect(await grantLeaveCreditRowsAction(form(e.employmentId, [], [['workedDate', OFF_DAY], ['dayType', 'off_day'], ...TIMES]))).toHaveProperty('navigate');
     const found = await credits(e.employmentId);
     const idOf = (date: string) => found.find((c) => c.workedDate === date)!.id;
 
@@ -406,9 +474,7 @@ describe('nobody is told these minutes were worked', () => {
     expect(rows.find((r) => r.workedDate === WORKED)).toMatchObject({ daysCredited: 1.5, enteredByHr: true });
     expect(rows.find((r) => r.workedDate === OFF_DAY)).not.toHaveProperty('enteredByHr');
 
-    const userId = await createAppUser(b.tenantId, e.personId, 'employee');
-    const self: SessionContext = { ...ctx, userId, personId: e.personId, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
-    const own = (await ownCreditScreenFacts(self)).grants;
+    const own = (await ownCreditScreenFacts(await selfOf(e))).grants;
     expect(own.find((g) => g.workedDate === WORKED)).toMatchObject({ hours: null, approvedDays: 1.5 });
     expect(own.find((g) => g.workedDate === OFF_DAY)).toMatchObject({ hours: 4, approvedDays: 0.5 });
   });

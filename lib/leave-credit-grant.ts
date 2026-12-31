@@ -81,7 +81,8 @@ export const enteredTimes = ({ start, end }: { start: string; end: string }) => 
 
 /**
  * How HR's Add Replacement Credit comes to a number of days: worked out from the times HR enters, or entered by HR. Decided in ONE
- * place on the server (core/leave-credit-declared.ts `replacementCreditDaysFrom`) and handed to whatever draws the form.
+ * place on the server, for the whole customer (core/leave-credit-declared.ts `replacementCreditDaysFrom`), and handed to whatever draws
+ * the form.
  */
 export type CreditDaysFrom = 'times' | 'hr';
 

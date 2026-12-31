@@ -7,7 +7,8 @@
  *  - overtime already reserved for pay refuses the credit, and a reversed credit gives the pay back;
  *  - a day whose overtime cannot be worked out is said to be unknown, does not hold the payroll run once HR entered days for it (a
  *    credit worked out from times holds it as before), and is neither credited nor taken back after payroll started;
- *  - the reports say the day's overtime went to leave.
+ *  - the reports say the day's overtime went to leave;
+ *  - payroll does the same after the customer is taken off the server setting.
  * Everyone works 09:00 to 18:00 at RM 12 an hour × 1.5; 18:00 to 19:30 is RM 27.00. All names are invented.
  */
 import { and, eq, isNull } from 'drizzle-orm';
@@ -37,10 +38,13 @@ const TODAY = dayFromToday(4);
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+/** The server setting that lists the customers whose HR enters days. */
+const daysByHr = (on: boolean) => vi.stubEnv('AIHR_REPLACEMENT_CREDIT_HR_DAYS_TENANTS', on ? b.tenantId : undefined);
 beforeEach(async () => {
   const at = await journeyBase();
   ({ b, approver, shiftId } = at);
+  daysByHr(true);
   await setModule(b.tenantId, 'toil', 'active');
   ctx = { ...(await entitledCtx(b)), grants: [{ role: 'hr_admin', companyId: null }] };
   steps = journeySteps({ ...at, ctx });
@@ -100,9 +104,12 @@ describe('overtime that is worked out', () => {
     await expect(withTenant(ctx, (tx) => reserveOvertimeSettlementTx(tx, ctx, { employmentId: who.employmentId, date: DATE, mode: 'cash', calculationId: calculation!.id, payrollBatchId: batch }))).rejects.toThrow();
     expect(await reservations()).toEqual([]);
 
-    // The same day is worth RM 27.00 where no credit was added.
-    expect(await steps.paid(control, DATE, batch)).toBe(PAID);
-    expect(await overtimePay(batch, who.employmentId)).toBe('0.00');
+    // The same day is worth RM 27.00 where no credit was added; also when the run is processed after the setting was taken away.
+    for (const on of [true, false]) {
+      daysByHr(on);
+      expect(await steps.paid(control, DATE, batch)).toBe(PAID);
+      expect(await overtimePay(batch, who.employmentId)).toBe('0.00');
+    }
     // Payroll went past the day because of the credit, so the credit cannot be taken back now.
     expect((await refusal(reverseLeaveCredit(ctx, { accrualId: added.rows[0].accrualId, reason: 'Too late', today: TODAY }))).message).toMatch(/payroll for that month has already been started/);
   }, 300_000);
@@ -170,6 +177,9 @@ describe('overtime that cannot be worked out', () => {
     const held = await steps.heldBy(batch);
     expect(held?.map(([name]) => name)).toEqual(['Fictional B Held', 'Fictional C From Times']);
     expect(held?.[0]).toEqual(['Fictional B Held', DATE, ['clock']]);
+    daysByHr(false);
+    expect(await steps.heldBy(batch)).toEqual(held);
+    daysByHr(true);
     expect((await refusal(reverseLeaveCredit(ctx, { accrualId: added.rows[0].accrualId, reason: 'Too late', today: TODAY }))).message).toMatch(/is not worked out yet, and payroll for that month has already been started/);
     expect((await refusal(add(control.employmentId, '1'))).message).toMatch(new RegExp(`^The overtime for ${DATE} is not known.*payroll for that month has already been started`));
     expect(await credits(control.employmentId)).toEqual([]);
