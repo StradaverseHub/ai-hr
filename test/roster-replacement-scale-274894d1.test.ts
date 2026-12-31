@@ -10,7 +10,7 @@ import * as schema from '../db/schema';
 import {rosterBrushDays,rosterReplacementAnswer,type RosterDaysInput} from '../core/roster-replacement-holidays';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {saveRule,weekShift} from './helpers/replacement-holiday-fixture';
+import {saveRule,scaleAssignments,weekShift} from './helpers/replacement-holiday-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
 let b:Base,fixture:ScaleFixture,seven:string,five:string,thousand:string[];
@@ -19,8 +19,7 @@ beforeAll(async()=>{
  seven=await weekShift(b,[1,2,3,4,5,6,7]);five=await weekShift(b,[1,2,3,4,5]);
  await owner.client.begin(async tx=>{
   await tx`set local session_replication_role = replica`;
-  await tx`insert into assignment (tenant_id, employment_id, company_id, employment_type, valid_from) select tenant_id, id, company_id, 'full_time', hired_on from employment e
-   where tenant_id = ${b.tenantId}::uuid and not exists (select 1 from assignment a where a.employment_id = e.id)`;
+  await scaleAssignments(tx,b.tenantId);
   await tx`update employment set default_shift_id = ${seven}::uuid where tenant_id = ${b.tenantId}::uuid`;
   for(const day of ['2026-11-01','2026-11-08','2026-11-09','2026-11-22','2026-12-25'])await tx`insert into holiday (tenant_id, country, company_id, holiday_date, name) select tenant_id, 'MY', id, ${day}, 'Fictional Holiday' from company where tenant_id = ${b.tenantId}::uuid`;
   await tx`insert into payslip (tenant_id, batch_id, employment_id, basic_salary, gross_pay, total_deductions, net_pay, employer_cost, statutory)

@@ -22,7 +22,7 @@ import * as schema from '../db/schema';
 import { REPLACEMENT_SWEEP_BUDGET_MS, sweepReplacementHolidayQueue } from '../scripts/replacement-holiday-sweep';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
-import { saveRule, weekShift } from './helpers/replacement-holiday-fixture';
+import { saveRule, scaleAssignments, weekShift } from './helpers/replacement-holiday-fixture';
 import { isIdentityStatement, observeStatements, type Captured } from './helpers/statement-observer';
 import { explainSteady } from './helpers/steady-explain';
 
@@ -48,8 +48,7 @@ beforeAll(async () => {
   const shiftId = await weekShift(b);
   await owner.client.begin(async (tx) => {
     await tx`set local session_replication_role = replica`;
-    await tx`insert into assignment (tenant_id, employment_id, company_id, employment_type, valid_from) select tenant_id, id, company_id, 'full_time', hired_on from employment e
-      where tenant_id = ${b.tenantId}::uuid and not exists (select 1 from assignment a where a.employment_id = e.id)`;
+    await scaleAssignments(tx, b.tenantId);
     await tx`update employment set default_shift_id = ${shiftId}::uuid where tenant_id = ${b.tenantId}::uuid`;
     for (const day of HOLIDAYS) await tx`insert into holiday (tenant_id, country, company_id, holiday_date, name) select tenant_id, 'MY', id, ${day}, 'Fictional Holiday' from company where tenant_id = ${b.tenantId}::uuid`;
     // Ten processed months with a payslip for everybody in six companies: the days that payroll holds.

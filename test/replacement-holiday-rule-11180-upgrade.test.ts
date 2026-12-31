@@ -51,7 +51,8 @@ it('keeps every stored rule, case and queue row, and lets one rule serve every c
       await db.client`insert into app_user (id, tenant_id, workos_user_id, person_id) values (${user}::uuid, ${tenant}::uuid, ${`user_${randomUUID()}`}, ${hr}::uuid)`;
       await db.client`insert into role_assignment (tenant_id, app_user_id, role) values (${tenant}::uuid, ${user}::uuid, 'hr_admin')`;
       const [worker] = await db.client<{ id: string }[]>`insert into employment (tenant_id, company_id, person_id, hired_on, employee_code) values (${tenant}::uuid, ${company}::uuid, ${person}::uuid, '2024-01-01', 'FX-1') returning id`;
-      await db.client`insert into assignment (tenant_id, employment_id, company_id, valid_from) values (${tenant}::uuid, ${worker.id}::uuid, ${company}::uuid, '2024-01-01')`;
+      const [department] = await db.client<{ id: string }[]>`insert into department (tenant_id, company_id, name) values (${tenant}::uuid, ${company}::uuid, 'Fictional Operations') returning id`;
+      await db.client`insert into assignment (tenant_id, employment_id, company_id, department_id, employment_type, valid_from) values (${tenant}::uuid, ${worker.id}::uuid, ${company}::uuid, ${department.id}::uuid, 'full_time', '2024-01-01')`;
       const [holiday] = await db.client<{ id: string }[]>`insert into holiday (tenant_id, country, company_id, holiday_date, name) values (${tenant}::uuid, 'MY', ${company}::uuid, ${`${year + 1}-06-06`}, 'Fictional Holiday') returning id`;
       const [policy] = await db.client<{ id: string }[]>`insert into replacement_holiday_policy (tenant_id, company_id, effective_from, regime, confirmed, rest_mode, half_eligible, search_days, reason, created_by)
         values (${tenant}::uuid, ${company}::uuid, ${today}, 'company_confirmed', true, 'scheduled_rest', true, 30, 'Fictional basis', 'fixture') returning id`;

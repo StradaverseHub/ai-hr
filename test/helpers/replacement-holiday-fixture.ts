@@ -1,6 +1,7 @@
 /** Board 274894d1 — fictional employees, shifts and public holidays for the replacement public holiday tests. Every date is fixed:
  * November 2026 has its Sundays on 01, 08, 15, 22 and 29. A rule may start on 1 January of last year, so these hold until the end of 2027. */
 import {randomUUID} from 'node:crypto';
+import type {TransactionSql} from 'postgres';
 import {eq} from 'drizzle-orm';
 import type {SessionContext} from '../../db/client';
 import * as schema from '../../db/schema';
@@ -46,6 +47,14 @@ export async function companyAdmin(b:Base,companyId:string):Promise<SessionConte
 export async function employeeSession(b:Base,hired:{personId:string}):Promise<SessionContext>{
  const userId=await createAppUser(b.tenantId,hired.personId,'employee');
  return {...adminCtx(b),userId,personId:hired.personId,roles:['employee'],grants:[{role:'employee',companyId:b.companyId}]};
+}
+/** The 5,000 employments of buildScaleFixture get a department and a dated assignment, as every hired employee has. Runs inside the
+ *  fixture's own transaction, without triggers. */
+export async function scaleAssignments(tx:TransactionSql,tenantId:string){
+ await tx`insert into department (tenant_id, company_id, name) select c.tenant_id, c.id, 'Fictional Operations' from company c where c.tenant_id = ${tenantId}::uuid and not exists (select 1 from department d where d.company_id = c.id)`;
+ await tx`insert into assignment (tenant_id, employment_id, company_id, department_id, employment_type, valid_from)
+  select e.tenant_id, e.id, e.company_id, (select d.id from department d where d.company_id = e.company_id order by d.id limit 1), 'full_time', e.hired_on from employment e
+  where e.tenant_id = ${tenantId}::uuid and not exists (select 1 from assignment a where a.employment_id = e.id)`;
 }
 /** The stored cases of an employee, in calendar order, with what a reader of the list needs. */
 export async function storedCases(employmentId:string){
