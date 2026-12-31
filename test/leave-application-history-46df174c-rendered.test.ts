@@ -7,13 +7,15 @@
  *    once and the badges of the menu once. The filters stay.
  *  · A rejection needs a reason. Somebody else's decision in the meantime is refused, not repeated on the next level.
  *  · View Details: one request, its dates, and the cancellation of approved leave; why somebody may not decide their own leave.
+ *  · Forty-five go out in parts of twenty and are counted. The page is closed halfway: the browser asks, the server finishes the part it
+ *    has, and the rest stays undecided. Opened again, the rest is decided.
  *  · By keyboard alone. The names a screen reader gets. Tamil at 1280 with the extra column. Addresses from before.
  *
  * The rules are test/leave-application-history-46df174c-db.test.ts, the filters and the list in six languages the two older rendered tests.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
@@ -321,6 +323,69 @@ it('HR ticks, decides and reads what became of each request', async ({ signal })
     expect(await old.getByTestId('application-selection-bar').count(), address).toBe(box_ === 'pending' ? 1 : 0);
   }
   await old.context().close();
+
+  // ── 10. Forty-five go out in parts. The page is closed while the second part is being decided. ──
+  const farah = await f.hire('Farah Contoh');
+  await f.line(farah, f.manager);
+  await owner.db.update(s.employment).set({ employeeCode: 'FIC-145' }).where(eq(s.employment.id, farah.employmentId));
+  await f.dateByDate(false);
+  const many = (await owner.db.insert(s.leaveRequest).values(Array.from({ length: 45 }, (_, n) => ({ tenantId, employmentId: farah.employmentId, leaveTypeId: f.b.annualLeaveTypeId, startDate: addDays(MON, n), endDate: addDays(MON, n),
+    days: '1', status: 'pending' as const, reason: 'Fictional', createdAt: new Date(Date.UTC(2026, 9, 1, 0, n)) }))).returning({ id: s.leaveRequest.id })).map(({ id }) => id);
+  await owner.db.insert(s.leaveApprovalStep).values(many.flatMap((id) => ['direct_manager', 'hr_admin'].map((approverKind, stepIndex) => ({ tenantId, leaveRequestId: id, subjectEmploymentId: farah.employmentId, stepIndex, approverKind, status: 'pending' as const }))));
+  /** How many of them the superior's level is closed for, in their order. */
+  const firstLevel = async () => { const done = new Set((await owner.db.select({ id: s.leaveApprovalStep.leaveRequestId }).from(s.leaveApprovalStep).where(sql`${s.leaveApprovalStep.status}='approved' and ${s.leaveApprovalStep.stepIndex}=0 and ${s.leaveApprovalStep.subjectEmploymentId}=${farah.employmentId}::uuid`)).map(({ id }) => id)); return many.map((id) => done.has(id)); };
+  const progress = (page: Page) => page.getByTestId('application-selection-progress').evaluate((el) => [...el.querySelectorAll('span')].filter((one) => one.children.length === 0 && one.getAttribute('aria-hidden') !== 'true').map((one) => one.textContent).join(''));
+  const everything = async (page: Page) => {
+    await open(page, '?q=FIC-145&size=50');
+    await page.getByRole('checkbox', { name: 'Select all on this page' }).locator('visible=true').first().check();
+    expect(await count(page)).toBe('45 selected');
+    await approve(page).click();
+    await dialog(page).waitFor();
+    expect(await progress(page)).toBe('');
+  };
+  const halfway = await as({ width: 1280, height: 900 }), asks: string[] = [];
+  halfway.on('dialog', (one) => { asks.push(one.type()); void one.accept(); });
+  await everything(halfway);
+  await shot(halfway, '1280-many-window');
+  // The first request of the second part waits for its row, so that part is on its way when the page is closed.
+  let letGo!: () => void, holding!: () => void;
+  const until = new Promise<void>((done) => { letGo = done; }), taken = new Promise<void>((done) => { holding = done; });
+  const holder = owner.db.transaction(async (tx) => { await tx.execute(sql`select 1 from leave_request where id=${many[20]!}::uuid for update`); holding(); await until; });
+  try {
+    await taken;
+    await dialog(halfway).getByRole('button', { name: 'Approve', exact: true }).click();
+    await soon(() => progress(halfway)).toBe('Deciding: 20 of 45');
+    await shot(halfway, '1280-many-deciding');
+    const gone = halfway.waitForEvent('close');
+    await halfway.close({ runBeforeUnload: true });
+    await gone;
+  } finally {
+    letGo();
+    await holder;
+  }
+  expect(asks, 'the browser asks before it closes the page').toEqual(['beforeunload']);
+  await soon(async () => (await firstLevel()).filter(Boolean).length).toBe(40);
+  await new Promise((done) => { setTimeout(done, 3_000); });
+  expect(await firstLevel(), 'the part it had is finished, and nothing after it').toEqual(many.map((_, n) => n < 40));
+  await halfway.context().close();
+  // Opened again: what is left is decided, each request where it stands now.
+  const again = await as({ width: 1280, height: 900 });
+  await everything(again);
+  sent.length = 0;
+  await dialog(again).getByRole('button', { name: 'Approve', exact: true }).click();
+  await results(again).waitFor();
+  const ends = await results(again).getByRole('listitem').evaluateAll((all) => all.map((li) => li.getAttribute('data-result')));
+  expect([ends.length, ends.slice(40), ends.slice(0, 40).filter((end) => end !== 'approved' && end !== 'failed')]).toEqual([45, Array(5).fill('pending'), []]);
+  const stored = new Map((await owner.db.select({ id: s.leaveRequest.id, status: s.leaveRequest.status }).from(s.leaveRequest).where(eq(s.leaveRequest.employmentId, farah.employmentId))).map((one) => [one.id, one.status]));
+  expect(many.map((id) => stored.get(id))).toEqual(ends.map((end) => (end === 'approved' ? 'approved' : 'pending')));
+  await again.waitForLoadState('networkidle');
+  await again.waitForTimeout(500);
+  checks['45 sent'] = [...sent];
+  checks['45 ended'] = ends;
+  // Three parts and the badges; the page once.
+  expect([sent.filter((one) => one.endsWith(' action')).length, sent.filter((one) => one === `GET ${PATH} page`).length]).toEqual([4, 1]);
+  await shot(again, '1280-many-results');
+  await again.context().close();
   save();
   expect(wrong).toEqual([]);
   expect(errors).toEqual([]);

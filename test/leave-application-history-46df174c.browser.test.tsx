@@ -5,7 +5,8 @@
  *    the colour of two buttons and of the ticked rows is all that changes.
  *  - The bar says how many and holds its two buttons inside the card. On a laptop that is one line.
  *  - A box stands in the title line of its card on a phone, before the name, and is large enough to press.
- *  - The buttons of the window keep their width while a decision is on its way.
+ *  - The buttons of the window keep their width while a decision is on its way. More than twenty requests are counted there, in a place
+ *    that is there from the start: nothing in the window moves while the number goes up.
  * The page itself, with a database and its real rows, is test/leave-application-history-46df174c-rendered.test.ts. Names are examples only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,14 +45,17 @@ const superior = { kind: 'direct_manager', label: 'Direct Superior' };
 const ROWS: TickableApplication[] = ['Nurul Aina', 'Muhammad Hafizuddin bin Abdul Rahman', 'Siti Contoh', 'Ravi Contoh', 'Mei Ling Contoh']
   .map((name, n) => ({ id: `r${n + 1}`, stepIndex: 0, name, type: 'Annual Leave', dates: '01-Feb-2027 to 03-Feb-2027', insteadOf: n < 2 ? superior : null }));
 
-function History({ locale, card }: { locale: Locale; card: number }) {
+/** More than go out together. */
+const MANY: TickableApplication[] = Array.from({ length: 200 }, (_, n) => ({ ...ROWS[n % ROWS.length]!, id: `m${n + 1}`, name: `Contoh ${n + 1}` }));
+
+function History({ locale, card, rows = ROWS }: { locale: Locale; card: number; rows?: TickableApplication[] }) {
   const catalogue = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as unknown as typeof en, t = catalogue.leaveApplicationStatus;
   const columns = ['department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const;
   const cells = ['Regional Stores', 'Annual Leave', '01-Feb-2027', '3', '02-Jan-2027', 'Marcus Manager', catalogue.leave.status.pending];
   return (
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={catalogue as never}>
       <main style={{ boxSizing: 'border-box', width: card, margin: 16 }}>
-        <ApplicationSelection view="/leave/application-status" firstPage="/leave/application-status" shown={ROWS.length + 1} rows={ROWS}>
+        <ApplicationSelection view="/leave/application-status" firstPage="/leave/application-status" shown={rows.length + 1} rows={rows}>
           <DecisionResults />
           <Card className="min-w-0" data-testid="card">
             <p className="border-b border-border px-4 py-3 text-sm">1 – 6 / 6</p>
@@ -64,7 +68,7 @@ function History({ locale, card }: { locale: Locale; card: number }) {
                 <StackedTh className={detailsHeadCls}><span className="sr-only">{t.col.details}</span></StackedTh>
               </StackedHead>
               <StackedBody>
-                {[...ROWS, null].map((r) => (
+                {[...rows, null].map((r) => (
                   <StackedRow key={r?.id ?? 'mine'} className={tickedCls}>
                     <StackedTd label={t.decide.selectPage} hideLabel className={tickCls}><TickApplication id={r?.id ?? 'mine'} label={`Select: ${r?.name ?? 'Hana Resources'}`} why={r ? undefined : 'why'} /></StackedTd>
                     <StackedTd label={t.col.employee} role="title" hideLabel className={nameCls}>
@@ -83,19 +87,19 @@ function History({ locale, card }: { locale: Locale; card: number }) {
     </NextIntlClientProvider>
   );
 }
-async function mount(size: Window, locale: Locale, look: (typeof LOOKS)[number]) {
+async function mount(size: Window, locale: Locale, look: (typeof LOOKS)[number], rows?: TickableApplication[]) {
   await page.viewport(size, 1000);
   document.documentElement.setAttribute('data-ui-theme', look);
   document.documentElement.lang = locale;
   document.body.style.margin = '0';
-  render(<History locale={locale} card={CARD[size]} />);
+  render(<History locale={locale} card={CARD[size]} rows={rows} />);
   await document.fonts.ready;
 }
 const frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
 const press = async (el: Element) => { await act(async () => void fireEvent.click(el)); await frame(); };
 /** Where every element of the page stands, to a tenth of a pixel. */
-const places = () => [...document.querySelectorAll('main *')].map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${[r.left, r.top, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
-const moved = (before: string[]) => { const now = places(); return now.length === before.length ? now.flatMap((place, i) => (place === before[i] ? [] : [`${before[i]} -> ${place}`])) : [`${before.length} elements -> ${now.length}`]; };
+const places = (of = 'main *') => [...document.querySelectorAll(of)].map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName} ${[r.left, r.top, r.width, r.height].map((n) => n.toFixed(1)).join(' ')}`; });
+const moved = (before: string[], now = places()) => { return now.length === before.length ? now.flatMap((place, i) => (place === before[i] ? [] : [`${before[i]} -> ${place}`])) : [`${before.length} elements -> ${now.length}`]; };
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name: `Select: ${name}` });
 const bar = () => screen.getByTestId('application-selection-bar');
 const buttons = () => within(bar()).getAllByRole<HTMLButtonElement>('button');
@@ -169,5 +173,36 @@ describe.each(LOOKS)('%s', (look) => {
     await act(async () => give({ lines: ROWS.map(({ id }) => ({ id, status: 'approved' })) }));
     await frame();
     expect(screen.getByTestId('application-decision-results').getBoundingClientRect().right).toBeLessThanOrEqual(size);
+  });
+
+  it.each(([1280, 390] as const).flatMap((size) => (['en', 'ta', 'th'] as const).map((locale) => [size, locale] as const)))('%i wide, %s: the window counts 200 requests and nothing in it moves', async (size, locale) => {
+    const answers: ((answer: unknown) => void)[] = [];
+    decide.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    await mount(size, locale, look, MANY);
+    await press(every());
+    await press(buttons()[1]!);
+    const dialog = screen.getByRole('dialog'), reason = within(dialog).getByRole('textbox'), progress = within(dialog).getByTestId('application-selection-progress');
+    fireEvent.change(reason, { target: { value: 'Stock count' } });
+    await frame();
+    /** Everything but the insides of the button that turns: its size is its own test. */
+    const IN = '[role=dialog], [role=dialog] :not([type=submit] *)', box_ = dialog.getBoundingClientRect(), still = places(IN);
+    expect([box_.top >= 0, box_.bottom <= window.innerHeight, progress.scrollWidth <= progress.clientWidth, progress.getBoundingClientRect().height >= 16]).toEqual([true, true, true, true]);
+    /** The words that show. The other copies only hold the room. */
+    const words = () => [...progress.querySelectorAll('span')].filter((el) => el.children.length === 0 && getComputedStyle(el).visibility === 'visible').map((el) => el.textContent).join('');
+    expect(words()).toBe('');
+    // The number itself is as wide as its digits; its place is what stands still.
+    const without = (all: string[]) => all.filter((place) => !place.startsWith('SPAN'));
+    const counted: string[] = [];
+    await press(dialog.querySelector('[type=submit]')!);
+    for (let n = 0; n < 10; n++) {
+      counted.push(words());
+      expect(moved(without(still), without(places(IN))), `after ${n} parts`).toEqual([]);
+      await act(async () => answers[n]!({ lines: MANY.slice(n * 20, n * 20 + 20).map(({ id }) => ({ id, status: 'rejected' })) }));
+      await frame();
+    }
+    expect([decide.mock.calls.length, new Set(counted).size]).toEqual([10, 10]);
+    if (locale === 'en') expect(counted.slice(0, 3)).toEqual(['Deciding: 0 of 200', 'Deciding: 20 of 200', 'Deciding: 40 of 200']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('application-decision-results').querySelectorAll('[data-result=rejected]')).toHaveLength(200);
   });
 });

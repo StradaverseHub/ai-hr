@@ -8,7 +8,9 @@
  *  3. WHO MAY NOT: their own leave (also a Super Admin), leave they applied for, another company, another customer, an HR role of one
  *     company, ids that are made up or sent twice, a list that is empty or too long, no reason.
  *  4. TOGETHER AND CUT SHORT: two administrators at once, and access that ends while a selection is being decided.
- *  5. THE SAME DECISION AS IN APPROVALS: the same records and the same events, so the same notices.
+ *  5. BESIDE A LEAVE SETTINGS SAVE: a decision that meets one is tried again by itself, and everything is asked again: the step, and
+ *     who is asking.
+ *  6. THE SAME DECISION AS IN APPROVALS: the same records and the same events, so the same notices.
  *
  * What the screen offers (`turn`) is compared with what the decision then does. The fictional group is
  * test/helpers/outside-approver-fixture.ts. Row security is not mocked. The four server actions, what they read and how long they take
@@ -17,7 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SessionContext } from '../db/client';
+import type { SessionContext, Tx } from '../db/client';
 import * as schema from '../db/schema';
 import { setCompensation } from '../core/comp';
 import { decideLeave, InsufficientLeaveBalanceError, LeaveCancellationPeriodClosedError, LeaveDecidedByDateError, LeaveStaleStepError, MissingRejectReasonError, requestLeave } from '../core/leave';
@@ -26,11 +28,13 @@ import {
   LEAVE_APPLICATION_REASON_MAX, LEAVE_APPLICATION_SELECTION_MAX, LeaveApplicationDecisionError, type LeaveApplicationOutcome,
 } from '../core/leave-application-decisions';
 import { leaveApplicationStatus } from '../core/leave-application-status';
+import { lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
 import { closeBatch, createBatch, generatePayslips } from '../core/payroll';
 import { LeavePayrollBusyError, listPayrollLeaveExceptions } from '../core/payroll-leave';
 import { parseApplicationStatusQuery } from '../lib/leave-application-status';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { holdLock } from './helpers/leave-settings-turn';
 import { addDays, MON, outsideApproverFixture, TODAY, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
 let f: OutsideApproverFixture, hana: Person, siti: Person, scope: string[];
@@ -345,6 +349,61 @@ describe('together, and cut short', () => {
     // The one that was on its way is what its answer says it is.
     expect(await f.status(ids[0]!)).toBe(outcomes[0]!.status === 'failed' ? 'pending' : outcomes[0]!.status);
     expect([await f.status(ids[1]!), await f.status(ids[2]!)]).toEqual(['pending', 'pending']);
+  }, 60_000);
+});
+
+describe('while leave settings are being saved', () => {
+  /** A save that has the leave settings until it is let go; `inside` works in its transaction. */
+  const saving = async (ctx: SessionContext = adminCtx(f.b)) => {
+    let inside!: Tx;
+    const { release } = await holdLock(ctx, async (tx) => { inside = tx; await lockLeaveDependencyConfigurationTx(tx, f.b.tenantId); });
+    return { release, inside };
+  };
+  const moment = () => new Promise((resolve) => { setTimeout(resolve, 400); });
+  /** Starts a decision beside a save, sees that nothing is decided, does something in the pause, and lets the save end. */
+  const beside = async <T,>(decide: () => Promise<T>, save = saving(), inThePause?: (inside: Tx) => Promise<unknown>): Promise<T> => {
+    const { release, inside } = await save;
+    let deciding: Promise<T> | undefined;
+    try {
+      deciding = decide();
+      const early = deciding.then(() => { throw new Error('it was decided while the settings were being saved'); });
+      early.catch(() => {});
+      await Promise.race([moment(), early]);
+      await inThePause?.(inside);
+    } finally {
+      await release();
+    }
+    return deciding;
+  };
+
+  it('every decision of this screen waits for its turn by itself and is made once the save is over', async () => {
+    await f.levels(['direct_manager', 'hr_admin']);
+    const items = await ticked([await f.apply(f.nurul), await f.apply(siti), await f.apply(f.nurul, 1)]);
+    expect(words(await beside(() => select(items)))).toEqual(Array.from({ length: 3 }, () => 'pending: hr_admin'));
+    const [one] = await ticked([items[0]!.id]);
+    expect(await beside(() => decideLeaveApplication(hana.ctx, scope, { ...one!, decision: 'approved' }))).toMatchObject({ status: 'approved' });
+    const cancellation = await f.cancel(f.nurul, one!.id, [addDays(MON, 1)]), { stepIndex } = (await screen({ cancelling: '1', request: one!.id })).details!.row.turn!;
+    expect(await beside(() => decideLeaveApplicationCancellation(hana.ctx, scope, { id: cancellation, expectedStepIndex: stepIndex, decision: 'rejected' }))).toMatchObject({ status: 'rejected' });
+    await f.dateByDate(true);
+    await f.levels(['direct_manager']);
+    const [byDate] = await ticked([await f.apply(f.nurul, 2)]);
+    await beside(() => decideLeaveApplicationDates(hana.ctx, scope, { ...byDate!, decisions: [14, 15, 16].map((n) => ({ leaveDate: addDays(MON, n), decision: 'approved' as const })) }));
+    expect(await f.status(byDate!.id)).toBe('approved');
+  }, 60_000);
+
+  it('the step moved on in the pause: refused, not applied to the next level', async () => {
+    await f.levels(['direct_manager', 'hr_admin']);
+    const [item] = await ticked([await f.apply(f.nurul)]);
+    // The save's own transaction may decide while it has the settings: the superior's approval lands before the next attempt.
+    await expect(beside(() => decideLeaveApplication(hana.ctx, scope, { ...item!, decision: 'approved' }), saving(f.manager.ctx),
+      (inside) => decideLeave(f.manager.ctx, { leaveRequestId: item!.id, decision: 'approved', expectedStepIndex: item!.expectedStepIndex }, inside))).rejects.toBeInstanceOf(LeaveStaleStepError);
+    expect(await steps(item!.id)).toEqual([['direct_manager', 'approved', 'assigned', null, 'Marcus Manager'], ['hr_admin', 'pending', null, null, null]]);
+  }, 60_000);
+
+  it('the HR role was taken away in the pause: refused, and the rest of the selection too', async () => {
+    const items = await ticked([await f.apply(f.nurul), await f.apply(siti)]);
+    expect(words(await beside(() => select(items), saving(), () => owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, hana.ctx.userId!)).execute()))).toEqual(['accessChanged', 'accessChanged']);
+    await untouched();
   }, 60_000);
 });
 

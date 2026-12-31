@@ -8,6 +8,9 @@
  * another address starts without any. A ticked request that is no longer on the page, or that waits for another step than the one
  * HR saw, is not ticked any more. Which rows can be ticked is what the server offered; it checks every request again.
  *
+ * The selection goes out in parts, one after another, so that no request to the server is long and HR sees how far it is. What was
+ * decided stays decided: when a part gets no answer, the later ones are not sent, and the results say which is which.
+ *
  * After a decision the page is read once more, below the frame of the app, and the badges of the menu once.
  */
 import * as Dialog from '@radix-ui/react-dialog';
@@ -21,7 +24,7 @@ import { Badge, Button, Card, btnGhost, btnPrimary, inputCls } from '@/component
 import { SameSpace } from '@/components/ui/same-space';
 import { SteadySubmit } from '@/components/ui/steady-submit';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
-import type { ApplicationDecisionLine } from '@/lib/leave-application-status';
+import type { ApplicationDecisionLine, ApplicationSelectionAnswer } from '@/lib/leave-application-status';
 import { cn } from '@/lib/utils';
 
 /** A request the page offers a tick box for, in the words the window and the results print. */
@@ -36,8 +39,10 @@ export type TickableApplication = {
   insteadOf: { kind: string; label: string } | null;
 };
 type Decision = 'approved' | 'rejected';
-/** What the results say: a line for each request, or that nothing is known or done, and why. */
-type Outcome = { lines: (ApplicationDecisionLine & { of: TickableApplication })[] } | { problem: string };
+/** What the results say of one request: the answer of the server, that its answer never came, or that it was not sent. */
+type ResultLine = (ApplicationDecisionLine | { id: string; status: 'unconfirmed' | 'unsent' }) & { of: TickableApplication };
+/** A line for each request, or why nothing was decided at all. */
+type Outcome = { lines: ResultLine[] } | { problem: string };
 
 type Selection = {
   rows: readonly TickableApplication[];
@@ -113,6 +118,7 @@ export function ApplicationSelection({ view, firstPage, shown, rows, children }:
           setTicks(NONE);
           follow({ gone: 'lines' in next ? next.lines.filter((line) => line.status === 'approved' || line.status === 'rejected').length : 0 });
         }}
+        onLeft={() => void shell?.refresh()}
         // To the results when there are any, otherwise back to the button that opened the window.
         onClosed={(done) => {
           const target = done ? heading.current : trigger.current;
@@ -182,40 +188,77 @@ export function SelectionBar() {
 
 /** More names than the window shows without scrolling: the list can then be reached and scrolled with the keyboard. */
 const SCROLLS = 4;
+/** How many requests go to the server together: a part takes a second or two, and the window counts them. */
+const PART = 20;
 
-function DecisionWindow({ asked, onClose, onDone, onClosed }: {
+function DecisionWindow({ asked, onClose, onDone, onLeft, onClosed }: {
   asked: { decision: Decision; of: readonly TickableApplication[] } | null;
   onClose: () => void;
   onDone: (outcome: Outcome) => void;
+  /** The page was left while requests were being decided. */
+  onLeft: () => void;
   onClosed: (done: boolean) => void;
 }) {
   const t = useTranslations('leaveApplicationStatus.decide'), errorText = useDatabaseErrorText();
-  const [sending, start] = useTransition();
-  const inFlight = useRef(false), done = useRef(false);
+  const [sending, start] = useTransition(), [answered, setAnswered] = useState(0);
+  const inFlight = useRef(false), done = useRef(false), here = useRef(true);
   const { decision, of } = asked ?? { decision: 'approved' as const, of: [] };
+  // Another page of the application was opened, with Back for example: nothing more is sent. Closing or reloading the page is asked
+  // about by the browser as long as this runs, as for every save (components/action-feedback.tsx, through the button).
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
+
+  /** One part after another, in the order of the list, until one of them ends it or the page is left. */
+  const decide = async (reason: string): Promise<Outcome> => {
+    const lines: ResultLine[] = [];
+    /** What is not sent any more, from this request on. */
+    const stop = (from: number): Outcome => ({ lines: [...lines, ...of.slice(from).map((row) => ({ id: row.id, status: 'unsent' as const, of: row }))] });
+    for (let from = 0; from < of.length; from += PART) {
+      const part = of.slice(from, from + PART), next = from + part.length;
+      let answer: ApplicationSelectionAnswer;
+      try {
+        answer = await decideLeaveApplicationsAction({ items: part.map(({ id, stepIndex }) => ({ id, stepIndex })), decision, reason });
+      } catch (error) {
+        // A session that ended is followed to the sign-in page. Anything else leaves open what the server did with this part.
+        unstable_rethrow(error);
+        lines.push(...part.map((row) => ({ id: row.id, status: 'unconfirmed' as const, of: row })));
+        return stop(next);
+      }
+      if ('refused' in answer) {
+        const problem = errorText(answer.refused);
+        if (lines.length === 0) return { problem };
+        lines.push(...part.map((row) => ({ id: row.id, status: 'failed' as const, reason: problem, of: row })));
+        return stop(next);
+      }
+      const byId = new Map(answer.lines.map((line) => [line.id, line]));
+      lines.push(...part.map((row): ResultLine => {
+        const line = byId.get(row.id) ?? { id: row.id, status: 'unconfirmed' as const };
+        return { ...line, ...(line.status === 'failed' ? { reason: errorText(line.reason) } : {}), of: row };
+      }));
+      // The login or its roles changed: the server would refuse every later request too.
+      if (answer.lines.some((line) => line.status === 'failed' && line.reason === t('errors.accessChanged'))) return stop(next);
+      if (!here.current) return stop(next);
+      setAnswered(next);
+    }
+    return { lines };
+  };
   const send = (reason: string) => {
     if (inFlight.current) return;
     inFlight.current = true;
+    // Outside the transition: what is set at the start of one is drawn when it ends.
+    setAnswered(0);
     start(async () => {
-      let next: Outcome;
+      let outcome: Outcome;
       try {
-        const answer = await decideLeaveApplicationsAction({ items: of.map(({ id, stepIndex }) => ({ id, stepIndex })), decision, reason });
-        const byId = new Map(of.map((row) => [row.id, row]));
-        next = 'refused' in answer ? { problem: errorText(answer.refused) } : {
-          lines: answer.lines.flatMap((line) => {
-            const row = byId.get(line.id);
-            return row ? [{ ...line, ...(line.status === 'failed' ? { reason: errorText(line.reason) } : {}), of: row }] : [];
-          }),
-        };
-      } catch (error) {
-        // A session that ended is followed to the sign-in page. Anything else leaves open what was decided before it.
-        unstable_rethrow(error);
-        next = { problem: t('unconfirmed') };
+        outcome = await decide(reason);
       } finally {
         inFlight.current = false;
       }
+      if (!here.current) return onLeft();
       done.current = true;
-      onDone(next);
+      onDone(outcome);
     });
   };
   return (
@@ -231,14 +274,21 @@ function DecisionWindow({ asked, onClose, onDone, onClosed }: {
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-lg"
         >
           <Dialog.Title className="text-base font-semibold">{t(decision === 'approved' ? 'approveTitle' : 'rejectTitle', { count: of.length })}</Dialog.Title>
-          <WindowForm decision={decision} of={of} sending={sending} onSend={send} />
+          <WindowForm decision={decision} of={of} sending={sending} answered={answered} onSend={send} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function WindowForm({ decision, of, sending, onSend }: { decision: Decision; of: readonly TickableApplication[]; sending: boolean; onSend: (reason: string) => void }) {
+function WindowForm({ decision, of, sending, answered, onSend }: {
+  decision: Decision;
+  of: readonly TickableApplication[];
+  sending: boolean;
+  /** How many of them the server has answered. */
+  answered: number;
+  onSend: (reason: string) => void;
+}) {
   const t = useTranslations('leaveApplicationStatus.decide'), tError = useTranslations('leaveOnBehalf.errors'), locale = useLocale(), id = useId();
   const [reason, setReason] = useState(''), [missing, setMissing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -279,6 +329,16 @@ function WindowForm({ decision, of, sending, onSend }: { decision: Decision; of:
           </Dialog.Description>
         </div>
       )}
+      {/* One part is over in a moment. More than one are counted, in a place that is there from the start. */}
+      {of.length > PART && (
+        <p role="status" className="mt-4 text-sm font-semibold tabular-nums" data-testid="application-selection-progress">
+          <SameSpace show={sending ? 'now' : 'idle'} options={[
+            { key: 'idle', text: '' },
+            { key: 'now', text: t('deciding', { done: answered, total: of.length }) },
+            { key: 'most', text: t('deciding', { done: of.length, total: of.length }) },
+          ]} />
+        </p>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <Dialog.Close asChild><Button type="button" variant="outline" disabled={sending}>{t('cancel')}</Button></Dialog.Close>
         <SteadySubmit aria-busy={sending || undefined} className={cn(btnPrimary, 'relative')}>{t(decision === 'approved' ? 'approve' : 'reject')}</SteadySubmit>
@@ -295,15 +355,25 @@ export function DecisionResults() {
   const lines = 'lines' in outcome ? outcome.lines : [];
   /** The dates are printed only where the name and the leave type do not tell two requests apart. */
   const twice = new Set(lines.map(({ of }) => `${of.name} ${of.type}`).filter((key, i, every) => every.indexOf(key) !== i));
-  const word = (line: ApplicationDecisionLine) => line.status === 'approved' ? <Badge variant="success" className="normal-case">{tStatus('approved')}</Badge>
+  const [unconfirmed, unsent] = (['unconfirmed', 'unsent'] as const).map((which) => lines.filter(({ status }) => status === which).length) as [number, number];
+  const word = (line: ResultLine) => line.status === 'approved' ? <Badge variant="success" className="normal-case">{tStatus('approved')}</Badge>
     : line.status === 'rejected' ? <Badge variant="danger" className="normal-case">{tStatus('rejected')}</Badge>
     : line.status === 'pending' ? <Badge variant="info" className="normal-case">{t('next', { kind: line.next })}</Badge>
+    : line.status === 'unconfirmed' ? <Badge variant="warning" className="normal-case">{t('notConfirmed')}</Badge>
+    : line.status === 'unsent' ? <Badge variant="default" className="normal-case">{t('notSent')}</Badge>
     : <Badge variant="danger" className="normal-case">{t('notDecided')}</Badge>;
   return (
     <Card className="p-4" data-testid="application-decision-results">
       <section aria-labelledby={title}>
         <h2 id={title} ref={heading} tabIndex={-1} className="text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring">{t('results')}</h2>
-        {'problem' in outcome ? <p role="alert" className="mt-2 text-sm text-destructive">{outcome.problem}</p> : (
+        {('problem' in outcome || unconfirmed + unsent > 0) && (
+          <div role="alert" className="mt-2 space-y-1 text-sm text-destructive">
+            {'problem' in outcome && <p>{outcome.problem}</p>}
+            {unconfirmed > 0 && <p>{t('lost', { count: unconfirmed })}</p>}
+            {unsent > 0 && <p>{t('unsent', { count: unsent })}</p>}
+          </div>
+        )}
+        {lines.length > 0 && (
           <ul tabIndex={lines.length > SCROLLS ? 0 : undefined} aria-labelledby={title} className="mt-2 max-h-80 divide-y divide-border overflow-y-auto text-sm">
             {lines.map((line) => (
               <li key={line.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2" data-result={line.status}>

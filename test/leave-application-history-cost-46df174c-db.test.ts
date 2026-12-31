@@ -5,11 +5,14 @@
  *  1. WHAT THEY ANSWER: every refusal in words, in the reader's language; the companies are the ones of the login and of the choice at
  *     the top of the screen, whatever is posted; somebody who is not HR gets nowhere.
  *  2. WHAT THEY READ: each has a budget (ADR 0181), and a selection reads for one request what a request on its own reads.
- *  3. HOW LONG A SELECTION TAKES: 50 and 200 decisions for the administrator of a fictional group of 71 companies and 1,000 people,
- *     once for a first level and once for the last, which moves the balance. 200 stay below a minute, which is why 200 is the limit.
+ *  3. HOW LONG A SELECTION TAKES: 20, 50 and 200 decisions for the administrator of a fictional group of 71 companies and 1,000
+ *     people, once for a first level and once for the last, which moves the balance. 200 stay below a minute, which is why 200 is the
+ *     limit. The screen sends them in parts of 20, one after another: 200 are measured that way too.
+ *  4. WHO WAITS MEANWHILE: while 40 are decided, another administrator decides somebody else and a leave type is saved. Nobody is told
+ *     to try again, and the longest wait is printed. A save that never ends is answered in bounded time, with nothing written.
  *
- * Mocked: the session, the request's cookies, and next-intl's request catalogue (the shipping messages; a missing key throws). The rules
- * themselves are test/leave-application-history-46df174c-db.test.ts. All names are invented.
+ * Mocked: the session, the request's cookies, and next-intl's request catalogue (the shipping messages; a missing key throws). The retry
+ * is the real one, counted. The rules themselves are test/leave-application-history-46df174c-db.test.ts. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -34,16 +37,30 @@ vi.mock('next-intl/server', async () => {
   };
 });
 
+/** How often each decision was tried. */
+const tries = vi.hoisted(() => [] as number[]);
+vi.mock('../core/leave-busy-retry', async (original) => {
+  const real = await original<typeof import('../core/leave-busy-retry')>();
+  return { ...real, retryWhileLeaveIsBusy: <T,>(run: () => Promise<T>, budget: LeaveBusyBudget) => {
+    const n = tries.push(0) - 1;
+    return real.retryWhileLeaveIsBusy(() => { tries[n]! += 1; return run(); }, budget);
+  } };
+});
+
 import {
   decideLeaveApplicationAction, decideLeaveApplicationCancellationAction, decideLeaveApplicationDatesAction, decideLeaveApplicationsAction,
 } from '../app/leave/application-status/actions';
+import { updateLeaveType } from '../core/admin';
 import { decideLeave } from '../core/leave';
+import { LEAVE_BUSY_RETRY_MS, type LeaveBusyBudget } from '../core/leave-busy-retry';
+import { lockLeaveDependencyConfigurationTx } from '../core/leave-dependency-lock';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { locales } from '../i18n/config';
 import en from '../messages/en.json';
-import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
+import { holdLock } from './helpers/leave-settings-turn';
 import { addDays, MON, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
@@ -58,7 +75,7 @@ const BUDGETS = {
 };
 beforeAll(migrateTestDb);
 afterAll(closeAll);
-beforeEach(() => { held.locale = 'en'; held.companies = undefined; });
+beforeEach(() => { held.locale = 'en'; held.companies = undefined; tries.length = 0; });
 
 const post = (fields: Record<string, string>) => { const data = new FormData(); for (const [name, value] of Object.entries(fields)) data.set(name, value); return data; };
 /** What an answer of View Details says. */
@@ -156,6 +173,26 @@ describe('what they answer', () => {
     expect(await decideLeaveApplicationsAction({ items: [{ id, stepIndex: await stepOf(id) }], decision: 'approved', reason: '' })).toEqual({ lines: [{ id, status: 'pending', next: 'HR' }] });
   });
 
+  it('a leave settings save that does not end: the busy words for every request after three seconds in all, and nothing written', async () => {
+    await f.levels(['direct_manager', 'hr_admin']);
+    const ids = [await f.apply(f.nurul), await f.apply(f.nurul, 1), await f.apply(f.nurul, 2)], items = await Promise.all(ids.map(async (id) => ({ id, stepIndex: await stepOf(id) })));
+    const saving = await holdLock(adminCtx(f.b), (tx) => lockLeaveDependencyConfigurationTx(tx, f.b.tenantId), 30_000);
+    try {
+      const started = performance.now(), answer = await decideLeaveApplicationsAction({ items, decision: 'approved', reason: '' }), ms = performance.now() - started;
+      console.log('APPLICATION_HISTORY_46DF174C_BUSY ' + JSON.stringify({ requests: ids.length, ms: Math.round(ms), tries }));
+      expect(answer).toEqual({ lines: ids.map((id) => ({ id, status: 'failed', reason: T.errors.busy })) });
+      // The first uses up what the whole call has; the others are tried once.
+      expect([tries.length, tries[0]! > 5, tries.slice(1)]).toEqual([3, true, [1, 1]]);
+      expect(ms).toBeGreaterThan(LEAVE_BUSY_RETRY_MS - 100);
+      expect(ms).toBeLessThan(LEAVE_BUSY_RETRY_MS * 2);
+      expect(said(await decideLeaveApplicationAction(post({ id: ids[0]!, decision: 'approved', expectedStep: String(items[0]!.stepIndex) })))).toEqual({ error: T.errors.busy });
+    } finally {
+      await saving.release();
+    }
+    const [row] = await owner.db.execute<{ decided: number }>(sql`select count(*)::int as decided from leave_approval_step where status<>'pending'`);
+    expect(row!.decided).toBe(0);
+  }, 60_000);
+
   it('each action within its budget', async () => {
     const measure = async <T,>(label: keyof typeof BUDGETS, work: () => Promise<T>) => {
       const { result, transactions, statements, ms } = await observeStatements(work);
@@ -179,18 +216,22 @@ describe('what they answer', () => {
     const byDate = await f.apply(f.nurul, 3), step = String((await stepOf(byDate)) ?? '');
     const dates = await measure('dates', () => decideLeaveApplicationDatesAction(post({ id: byDate, expectedStep: step, decisions: JSON.stringify([0, 1, 2].map((n) => ({ leaveDate: addDays(MON, 21 + n), decision: 'approved' }))) })));
     expect(said(dates.result)).toEqual({ toast: T.said.dates, approvalSeal: '1' });
+    expect(tries, 'nothing was in the way, so nothing was tried again').toEqual([1, 1, 1, 1, 1]);
   });
 });
 
 describe('how long a selection takes', () => {
+  /** One to warm up; 20, 50 and 200 together; 200 in parts; 40 while others work, and what the others decide. */
+  const PENDING = 1 + 20 + 50 + 200 + 200 + 40 + 10;
   let b: Base, fixture: ScaleFixture, pending: string[];
-  /** 251 pending applications of 251 people, each with two levels: the superior, then HR. */
+  const take = (n: number) => pending.splice(0, n);
+  /** Pending applications of as many people, each with two levels: the superior, then HR. */
   beforeAll(async () => {
     await resetDb();
     b = await seedBase();
     fixture = await buildScaleFixture(b, { employments: 1000, events: 0 });
-    const people = fixture.activeEmploymentIds, staff = `{${people.slice(1, 252).join(',')}}`;
-    await owner.db.insert(schema.reportingLine).values(people.slice(1, 252).map((id) => ({ tenantId: b.tenantId, subordinateEmploymentId: id, managerEmploymentId: people[0]!, lineType: 'administrative' as const, validFrom: '2024-01-01' })));
+    const people = fixture.activeEmploymentIds, staff = `{${people.slice(1, PENDING + 1).join(',')}}`;
+    await owner.db.insert(schema.reportingLine).values(people.slice(1, PENDING + 1).map((id) => ({ tenantId: b.tenantId, subordinateEmploymentId: id, managerEmploymentId: people[0]!, lineType: 'administrative' as const, validFrom: '2024-01-01' })));
     await owner.client`insert into leave_ledger(tenant_id,employment_id,leave_type_id,entry_type,days,effective_on) select ${b.tenantId}::uuid,e,${b.annualLeaveTypeId}::uuid,'accrual',20,date '2026-01-01' from unnest(${staff}::uuid[]) e`;
     await owner.client`insert into leave_request(tenant_id,employment_id,leave_type_id,start_date,end_date,days,status,reason,created_at) select ${b.tenantId}::uuid,e.id,${b.annualLeaveTypeId}::uuid,date '2027-02-01',date '2027-02-02',2,'pending','Fictional '||e.n,
       timestamptz '2026-12-01 09:00+08'+e.n*interval '1 minute' from unnest(${staff}::uuid[]) with ordinality e(id,n)`;
@@ -198,27 +239,71 @@ describe('how long a selection takes', () => {
       from leave_request r cross join generate_series(1,2) l(i) where r.tenant_id=${b.tenantId}::uuid`;
     await owner.client.unsafe('analyze public.leave_request, public.leave_approval_step, public.leave_ledger, public.reporting_line');
     pending = (await owner.db.execute<{ id: string }>(sql`select id from leave_request where tenant_id=${b.tenantId}::uuid order by created_at`)).map((r) => r.id);
-    expect(pending).toHaveLength(251);
+    expect(pending).toHaveLength(PENDING);
   }, 600_000);
 
-  it('50 and 200 decisions: as many statements for each as for one, and 200 below a minute', async () => {
+  it('20, 50 and 200 decisions: as many statements for each as for one, and 200 below a minute', async () => {
     held.session = { ...fixture.personas.group };
-    const decide = async (label: string, ids: string[], stepIndex: number) => {
-      const { result, statements, ms, transactions } = await observeStatements(() => decideLeaveApplicationsAction({ items: ids.map((id) => ({ id, stepIndex })), decision: 'approved', reason: '' }));
-      console.log('APPLICATION_HISTORY_46DF174C_TIME ' + JSON.stringify({ label, requests: ids.length, seconds: Math.round(ms / 100) / 10, msEach: Math.round(ms / ids.length), statements: statements.length, each: Math.round(statements.length / ids.length * 10) / 10 }));
-      if (!('lines' in result)) throw new Error(JSON.stringify(result));
-      expect([...new Set(result.lines.map((line) => (line.status === 'pending' ? line.next : line.status === 'failed' ? line.reason : line.status)))], label).toEqual([stepIndex === 1 ? 'HR' : 'approved']);
-      expect(transactions, label).toBeLessThanOrEqual(ids.length + 1);
+    const decide = async (label: string, ids: string[], stepIndex: number, part = ids.length) => {
+      const { result, statements, ms, transactions } = await observeStatements(async () => {
+        const answers = [];
+        for (let at = 0; at < ids.length; at += part) answers.push(await decideLeaveApplicationsAction({ items: ids.slice(at, at + part).map((id) => ({ id, stepIndex })), decision: 'approved', reason: '' }));
+        return answers;
+      });
+      console.log('APPLICATION_HISTORY_46DF174C_TIME ' + JSON.stringify({ label, requests: ids.length, part, seconds: Math.round(ms / 100) / 10, msEach: Math.round(ms / ids.length), statements: statements.length, each: Math.round(statements.length / ids.length * 10) / 10 }));
+      const lines = result.flatMap((answer) => { if (!('lines' in answer)) throw new Error(JSON.stringify(answer)); return answer.lines; });
+      expect([...new Set(lines.map((line) => (line.status === 'pending' ? line.next : line.status === 'failed' ? line.reason : line.status)))], label).toEqual([stepIndex === 1 ? 'HR' : 'approved']);
+      expect(transactions, label).toBeLessThanOrEqual(ids.length + result.length);
       return { ms, each: statements.length / ids.length };
     };
-    const [warm, ...others] = pending as [string, ...string[]], fifty = others.slice(0, 50), most = others.slice(50);
-    for (const level of [1, 2]) await decide('warm-up', [warm], level); // per-process caches
-    const [first50, last50] = [await decide('first level', fifty, 1), await decide('last level', fifty, 2)];
-    const [first200, last200] = [await decide('first level', most, 1), await decide('last level', most, 2)];
-    for (const [some, all] of [[first50, first200], [last50, last200]] as const) expect(all.each).toBeLessThanOrEqual(some.each + 0.5);
-    expect(first200.ms).toBeLessThan(60_000);
-    expect(last200.ms).toBeLessThan(60_000);
-    const [left] = await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from leave_request where tenant_id=${b.tenantId}::uuid and status<>'approved'`);
-    expect(left!.n).toBe(0);
+    const all = pending.slice(0, 1 + 20 + 50 + 200 + 200), [warm, twenty, fifty, most, parted] = [take(1), take(20), take(50), take(200), take(200)];
+    for (const level of [1, 2]) await decide('warm-up', warm, level); // per-process caches
+    for (const [level, label] of [[1, 'first level'], [2, 'last level']] as const) {
+      await decide(label, twenty, level);
+      const some = await decide(label, fifty, level), together = await decide(label, most, level), inParts = await decide(`${label}, in parts`, parted, level, 20);
+      expect(together.each).toBeLessThanOrEqual(some.each + 0.5);
+      for (const one of [together, inParts]) expect(one.ms).toBeLessThan(60_000);
+    }
+    const decided = await owner.db.execute<{ status: string; n: number }>(sql`select status,count(*)::int as n from leave_request where id=any(${`{${all.join(',')}}`}::uuid[]) group by status`);
+    expect(decided.map((row) => ({ ...row }))).toEqual([{ status: 'approved', n: all.length }]);
   }, 600_000);
+
+  it('while 40 are decided, another administrator decides and a leave type is saved: nobody is told to try again', async () => {
+    held.session = { ...fixture.personas.group };
+    const forty = take(40), theirs = take(10), pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const [type] = await owner.db.select({ name: schema.leaveType.name }).from(schema.leaveType).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    const timed = async (work: () => Promise<unknown>) => { const started = performance.now(); await work(); return Math.round(performance.now() - started); };
+    // As in Approvals, which has no second attempt of its own: a busy answer would fail the test here.
+    const another = () => timed(() => decideLeave(fixture.personas.multi, { leaveRequestId: theirs.shift()!, decision: 'approved', expectedStepIndex: 1 }));
+    let days = 30;
+    const save = () => timed(() => updateLeaveType(adminCtx(b), { id: b.annualLeaveTypeId, name: type!.name, backdatingLimitDays: ++days }));
+    await another(); await save(); // per-process caches
+    const alone = { decision: await another(), save: await save() };
+    const decidedOf = async (ids: string[]) => (await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from leave_approval_step where status='approved' and leave_request_id=any(${`{${ids.join(',')}}`}::uuid[])`))[0]!.n;
+    const waits: { decision: number[]; save: number[] } = { decision: [], save: [] };
+    tries.length = 0;
+    let running = true, during = 0;
+    const started = performance.now();
+    const selection = decideLeaveApplicationsAction({ items: forty.map((id) => ({ id, stepIndex: 1 })), decision: 'approved', reason: '' }).finally(() => { running = false; });
+    try {
+      await expect.poll(() => decidedOf(forty), { timeout: 20_000, interval: 20 }).toBeGreaterThan(0);
+      while (running && waits.save.length < 4) {
+        waits.decision.push(await another());
+        waits.save.push(await save());
+        if (running) during += 1;
+        await pause(150);
+      }
+    } finally {
+      await selection;
+    }
+    const answer = await selection, again = tries.reduce((sum, n) => sum + n - 1, 0);
+    console.log('APPLICATION_HISTORY_46DF174C_MEANWHILE ' + JSON.stringify({ requests: forty.length, ms: Math.round(performance.now() - started), alone, waits, longest: Math.max(...waits.decision, ...waits.save), triedAgain: again }));
+    expect(answer).toEqual({ lines: forty.map((id) => ({ id, status: 'pending', next: 'HR' })) });
+    expect(during, 'both were served while the selection was running').toBeGreaterThan(0);
+    expect(again, 'a save was in the way of a decision, which was made all the same').toBeGreaterThan(0);
+    // Each waits for the decision that is being made, not for the selection.
+    expect(Math.max(...waits.decision, ...waits.save)).toBeLessThan(2_000);
+    const [stored] = await owner.db.select({ days: schema.leaveType.backdatingLimitDays }).from(schema.leaveType).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    expect(stored!.days).toBe(days);
+  }, 120_000);
 });

@@ -12,11 +12,14 @@
  * An application of another company, one that is hidden and one that does not exist get the same answer.
  *
  * The step the caller saw always travels with the decision, so one that moved on is refused and never applied to the next level.
+ *
+ * A decision that meets a leave settings save is tried again, whole, for up to three seconds in one call (core/leave-busy-retry.ts).
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { administersCompanySql } from './approvals';
 import { decideLeave, decideLeaveCancellation, decideLeaveDates, lockLeaveRequestDependenciesTx, MissingRejectReasonError } from './leave';
+import { leaveBusyBudget, retryWhileLeaveIsBusy, type LeaveBusyBudget } from './leave-busy-retry';
 import { myDecidingEmploymentIdTx } from './read';
 
 /** The most applications decided together: a full page of the list. */
@@ -62,14 +65,15 @@ function choiceOf(value: unknown): LeaveApplicationChoice {
   return { id: id.toLowerCase(), expectedStepIndex };
 }
 
-/** The transaction of one decision: the locks of the application, then who is asking, then the decision itself. */
-function decideTx<T>(ctx: SessionContext, scopeIds: readonly string[], leaveRequestId: (tx: Tx) => Promise<string | null>, decide: (tx: Tx, deciderEmploymentId: string | undefined) => Promise<T>): Promise<T> {
-  return withTenant(ctx, async (tx) => {
+/** The transaction of one decision: the locks of the application, then who is asking, then the decision itself. When it is tried
+ *  again, all of it is: every attempt reads and asks everything for itself. */
+function decideTx<T>(ctx: SessionContext, scopeIds: readonly string[], busy: LeaveBusyBudget, leaveRequestId: (tx: Tx) => Promise<string | null>, decide: (tx: Tx, deciderEmploymentId: string | undefined) => Promise<T>): Promise<T> {
+  return retryWhileLeaveIsBusy(() => withTenant(ctx, async (tx) => {
     const id = await leaveRequestId(tx);
     if (id !== null) await lockLeaveRequestDependenciesTx(tx, ctx, id).catch((error: unknown) => { if (!isNotVisible(error)) throw error; });
     await assertMayDecideTx(tx, ctx, scopeIds, id === null ? sql`null::uuid` : sql`${id}::uuid`);
     return decide(tx, (await myDecidingEmploymentIdTx(tx, ctx)) ?? undefined);
-  });
+  }), busy);
 }
 const isNotVisible = (error: unknown) => error instanceof Error && error.message === 'leave request not found (or not visible)';
 
@@ -90,11 +94,15 @@ async function assertMayDecideTx(tx: Tx, ctx: SessionContext, scopeIds: readonly
 }
 
 /** One application, whole. */
-export async function decideLeaveApplication(supplied: SessionContext, scopeIds: readonly string[], p: LeaveApplicationChoice & { decision: Decision; rejectReason?: string }) {
+export async function decideLeaveApplication(supplied: SessionContext, scopeIds: readonly string[], p: WholeDecision) {
+  return decideWhole(supplied, scopeIds, p, leaveBusyBudget());
+}
+type WholeDecision = LeaveApplicationChoice & { decision: Decision; rejectReason?: string };
+async function decideWhole(supplied: SessionContext, scopeIds: readonly string[], p: WholeDecision, busy: LeaveBusyBudget) {
   const ctx = structuredClone(supplied), { id, expectedStepIndex } = choiceOf(p), { decision } = p;
   if (!isDecision(decision)) throw new LeaveApplicationDecisionError('invalid');
   const rejectReason = reasonOf(decision, p.rejectReason);
-  return decideTx(ctx, [...scopeIds], async () => id, (tx, deciderEmploymentId) =>
+  return decideTx(ctx, [...scopeIds], busy, async () => id, (tx, deciderEmploymentId) =>
     decideLeave(ctx, { leaveRequestId: id, decision, rejectReason, deciderEmploymentId, expectedStepIndex }, tx));
 }
 
@@ -104,7 +112,7 @@ export async function decideLeaveApplicationDates(supplied: SessionContext, scop
   const ctx = structuredClone(supplied), { id, expectedStepIndex } = choiceOf(p);
   if (!Array.isArray(p.decisions) || !p.decisions.length || p.decisions.some((day) => !isDecision(day?.decision))) throw new LeaveApplicationDecisionError('invalid');
   const decisions = p.decisions.map(({ leaveDate, decision, rejectReason }) => ({ leaveDate, decision, rejectReason: reasonOf(decision, rejectReason) }));
-  return decideTx(ctx, [...scopeIds], async () => id, (tx, deciderEmploymentId) =>
+  return decideTx(ctx, [...scopeIds], leaveBusyBudget(), async () => id, (tx, deciderEmploymentId) =>
     decideLeaveDates(ctx, { leaveRequestId: id, decisions, deciderEmploymentId, expectedStepIndex }, tx));
 }
 
@@ -112,7 +120,7 @@ export async function decideLeaveApplicationDates(supplied: SessionContext, scop
 export async function decideLeaveApplicationCancellation(supplied: SessionContext, scopeIds: readonly string[], p: LeaveApplicationChoice & { decision: Decision }) {
   const ctx = structuredClone(supplied), { id, expectedStepIndex } = choiceOf(p), { decision } = p;
   if (!isDecision(decision)) throw new LeaveApplicationDecisionError('invalid');
-  return decideTx(ctx, [...scopeIds], async (tx) => {
+  return decideTx(ctx, [...scopeIds], leaveBusyBudget(), async (tx) => {
     const [cancellation] = await tx.execute<{ leaveRequestId: string }>(sql`select c.leave_request_id as "leaveRequestId" from leave_cancellation_request c where c.id=${id}::uuid`);
     return cancellation?.leaveRequestId ?? null;
   }, (tx, deciderEmploymentId) => decideLeaveCancellation(ctx, { cancellationRequestId: id, decision, deciderEmploymentId, expectedStepIndex }, tx));
@@ -130,13 +138,13 @@ export async function decideLeaveApplicationSelection(supplied: SessionContext, 
   if (p.items.length < 1 || p.items.length > LEAVE_APPLICATION_SELECTION_MAX) throw new LeaveApplicationDecisionError('selection');
   const items = p.items.map(choiceOf), rejectReason = reasonOf(decision, p.rejectReason);
   if (new Set(items.map((item) => item.id)).size !== items.length) throw new LeaveApplicationDecisionError('invalid');
-  const outcomes: LeaveApplicationOutcome[] = [];
+  const outcomes: LeaveApplicationOutcome[] = [], busy = leaveBusyBudget();
   let ended: LeaveApplicationDecisionError | null = null;
   for (const item of items) {
     // Access that ended while the list was being decided ends the rest of it.
     if (ended) { outcomes.push({ id: item.id, status: 'failed', error: ended }); continue; }
     try {
-      const decided = await decideLeaveApplication(ctx, scope, { ...item, decision, rejectReason });
+      const decided = await decideWhole(ctx, scope, { ...item, decision, rejectReason }, busy);
       outcomes.push(decided.status === 'pending' ? { id: item.id, status: 'pending', next: decided.advancedTo } : { id: item.id, status: decided.status });
     } catch (error) {
       if (error instanceof LeaveApplicationDecisionError && error.code === 'accessChanged') ended = error;

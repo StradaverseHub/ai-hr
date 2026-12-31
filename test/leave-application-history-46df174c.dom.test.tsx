@@ -2,7 +2,8 @@
  *
  *  Ticking asks the server nothing. The ticks belong to one address and to the step HR saw. One press sends one decision, however often
  *  the button is pressed. Afterwards the results stand above the list with the focus on them, the page is read once more and the badges
- *  of the menu once. View Details decides through the controls of Approvals and says when the answer is not known. Where everything
+ *  of the menu once. More than twenty go out in parts of twenty, one after another: the window counts them, the browser warns before the
+ *  page is closed while they are being decided, and when a part ends the selection early every request says what is known of it. View Details decides through the controls of Approvals and says when the answer is not known. Where everything
  *  stands on the screen is test/leave-application-history-46df174c.browser.test.tsx. Fictional people. */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ vi.mock('../app/leave/application-status/actions', () => ({ decideLeaveApplicati
 vi.mock('../app/approvals/actions', () => ({ approveLeaveAction: vi.fn(), decideLeaveDatesAction: vi.fn() }));
 import en from '../messages/en.json';
 import { LeaveDecideControls } from '../app/approvals/leave-decide-controls';
+import { ActionFeedbackProvider } from '../components/action-feedback';
 import { ShellApprovalFactsProvider, type ShellApprovalResult } from '../components/shell-approval-facts';
 import { ApplicationDecision } from '../components/leave/application-status-decision';
 import { ApplicationSelection, DecisionResults, SelectionBar, TickApplication, TickPage, type TickableApplication } from '../components/leave/application-status-selection';
@@ -33,9 +35,10 @@ const row = (n: number, over: Partial<TickableApplication> = {}): TickableApplic
 const ROWS = [row(1, { insteadOf: superior }), row(2), row(3, { stepIndex: null, insteadOf: superior })];
 const badges = vi.fn<() => Promise<ShellApprovalResult>>();
 const facts = Promise.resolve({ state: 'unavailable' } as ShellApprovalResult);
+const Intl_ = ({ children }: { children: React.ReactNode }) => <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={messages as never}>{children}</NextIntlClientProvider>;
 /** The page as the server draws it: these can be ticked, r9 cannot. */
 const list = ({ view = PATH, firstPage = PATH, rows = ROWS, shown = rows.length + 1, panel }: { view?: string; firstPage?: string; rows?: TickableApplication[]; shown?: number; panel?: React.ReactNode } = {}) => (
-  <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
+  <Intl_>
     <ShellApprovalFactsProvider source={facts} canOpenApprovalsWithoutAssignment={false} refreshAction={badges}>
       <ApplicationSelection view={view} firstPage={firstPage} shown={shown} rows={rows}>
         <DecisionResults />
@@ -47,7 +50,7 @@ const list = ({ view = PATH, firstPage = PATH, rows = ROWS, shown = rows.length 
         {panel}
       </ApplicationSelection>
     </ShellApprovalFactsProvider>
-  </NextIntlClientProvider>
+  </Intl_>
 );
 const box = (n: number) => screen.getByRole<HTMLInputElement>('checkbox', { name: `Select: Fictional ${n}` });
 const all = () => screen.getAllByRole<HTMLInputElement>('checkbox', { name: 'Select all on this page' });
@@ -201,8 +204,144 @@ describe('afterwards', () => {
     cleanup();
     vi.clearAllMocks();
     await decided(new Error('network'));
-    expect(within(results()!).getByRole('alert').textContent).toBe('The result could not be confirmed. The list was read again. Check it before you try again.');
+    expect(within(results()!).getByRole('alert').textContent).toBe('The result of 3 requests could not be confirmed. The list was read again. Check it before you try again.');
+    expect(within(results()!).getAllByRole('listitem').map((li) => li.textContent)).toEqual([1, 2, 3].map((n) => `Fictional ${n} · Annual LeaveNot confirmed`));
     expect(router.replace, 'the list is read again').toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('more than twenty', () => {
+  const MANY = Array.from({ length: 45 }, (_, i) => row(i + 1, { id: `m${i + 1}`, name: `Many ${i + 1}`, stepIndex: i % 2 }));
+  let parts: ReturnType<typeof later>[];
+  beforeEach(() => { parts = []; action.mockImplementation(() => { const part = later(); parts.push(part); return part.promise; }); });
+  const lines = (from: number, to: number, status: 'approved' | 'rejected' = 'approved') => MANY.slice(from, to).map(({ id }) => ({ id, status }));
+  const sent = () => action.mock.calls.map(([p]) => (p as { items: { id: string }[] }).items.map(({ id }) => id));
+  /** What a sighted reader sees of the count in the window. */
+  const progress = () => [...screen.getByTestId('application-selection-progress').querySelectorAll('span')].filter((el) => el.children.length === 0 && el.getAttribute('aria-hidden') !== 'true').map((el) => el.textContent).join('');
+  /** Whether the browser would ask before it closes or reloads the page. */
+  const warns = () => { const leaving = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(leaving); return leaving.defaultPrevented; };
+  const answer = (n: number, of: ApplicationSelectionAnswer) => act(async () => parts[n]!.give(of));
+  const start = async (rows = MANY) => {
+    const page = render(list({ rows }));
+    fireEvent.click(all()[0]!);
+    await press(button('Approve Selected'));
+    return page;
+  };
+  const approve = () => press(within(window_()).getByRole('button', { name: 'Approve' }));
+  const said = () => within(results()!).getAllByRole('listitem').map((li) => li.getAttribute('data-result'));
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  it('45 go out as 20, 20 and 5 in the order of the list, each after the one before, and the window counts them', async () => {
+    await start();
+    expect(progress()).toBe('');
+    const go = within(window_()).getByRole('button', { name: 'Approve' }), form = go.closest('form')!;
+    await act(async () => { fireEvent.click(go); fireEvent.click(go); fireEvent.submit(form); });
+    expect([sent(), progress()]).toEqual([[MANY.slice(0, 20).map(({ id }) => id)], 'Deciding: 0 of 45']);
+    expect((action.mock.calls[0]![0] as { items: unknown[] }).items.slice(0, 2)).toEqual([{ id: 'm1', stepIndex: 0 }, { id: 'm2', stepIndex: 1 }]);
+    expect(screen.getByTestId('application-selection-progress').getAttribute('role')).toBe('status');
+    // Neither a second press nor Escape does anything meanwhile.
+    await act(async () => { fireEvent.submit(form); fireEvent.keyDown(window_(), { key: 'Escape' }); });
+    expect(action).toHaveBeenCalledTimes(1);
+    await answer(0, { lines: lines(0, 20) });
+    expect([sent().length, progress(), router.replace.mock.calls.length, results()]).toEqual([2, 'Deciding: 20 of 45', 0, null]);
+    await act(async () => { fireEvent.submit(form); fireEvent.keyDown(window_(), { key: 'Escape' }); });
+    await answer(1, { lines: lines(20, 40) });
+    expect([sent().length, progress()]).toEqual([3, 'Deciding: 40 of 45']);
+    await answer(2, { lines: lines(40, 45) });
+    await closed();
+    expect(sent()).toEqual([MANY.slice(0, 20), MANY.slice(20, 40), MANY.slice(40)].map((part) => part.map(({ id }) => id)));
+    expect([said(), within(results()!).queryByRole('alert')]).toEqual([MANY.map(() => 'approved'), null]);
+    expect([router.replace.mock.calls.length, badges.mock.calls.length], 'the page and the badges are read once').toEqual([1, 1]);
+  });
+
+  it('the browser asks before the page is closed or loaded again, as long as requests are being decided and no longer', async () => {
+    render(<Intl_><ActionFeedbackProvider>{list({ rows: MANY })}</ActionFeedbackProvider></Intl_>);
+    fireEvent.click(all()[0]!);
+    await press(button('Approve Selected'));
+    expect(warns()).toBe(false);
+    await approve();
+    expect(warns()).toBe(true);
+    await answer(0, { lines: lines(0, 20) });
+    expect([sent().length, warns()]).toEqual([2, true]);
+    await act(async () => parts[1]!.fail(new Error('network')));
+    await closed();
+    expect([sent().length, warns()]).toEqual([2, false]);
+  });
+
+  it('twenty are one part: nothing to count', async () => {
+    await start(MANY.slice(0, 20));
+    expect(screen.queryByTestId('application-selection-progress')).toBeNull();
+    await approve();
+    expect(sent().map((part) => part.length)).toEqual([20]);
+    await answer(0, { lines: lines(0, 20) });
+    await closed();
+    expect(said()).toHaveLength(20);
+  });
+
+  it('a part without an answer: what is known stays, its requests are not confirmed, and the later ones are not sent', async () => {
+    await start();
+    await approve();
+    await answer(0, { lines: [...lines(0, 19), { id: 'm20', status: 'failed', reason: 'The leave balance is not enough.' }] });
+    await act(async () => parts[1]!.fail(new Error('network')));
+    await closed();
+    expect(said()).toEqual([...Array(19).fill('approved'), 'failed', ...Array(20).fill('unconfirmed'), ...Array(5).fill('unsent')]);
+    const items = within(results()!).getAllByRole('listitem').map((li) => li.textContent);
+    expect([items[19], items[20], items[44]]).toEqual(['Many 20 · Annual LeaveThe leave balance is not enough.Not decided', 'Many 21 · Annual LeaveNot confirmed', 'Many 45 · Annual LeaveNot sent']);
+    expect([...within(results()!).getByRole('alert').children].map((p) => p.textContent)).toEqual([
+      'The result of 20 requests could not be confirmed. The list was read again. Check it before you try again.', '5 requests were not sent. Nothing was decided for them.',
+    ]);
+    expect([action.mock.calls.length, router.replace.mock.calls.length, badges.mock.calls.length, count()]).toEqual([2, 1, 1, '0 selected']);
+  });
+
+  it('a part that is refused whole keeps the lines before it, and says why for its own', async () => {
+    await start();
+    await approve();
+    await answer(0, { lines: lines(0, 20) });
+    await answer(1, { refused: 'Check the details and try again.' });
+    await closed();
+    expect(said()).toEqual([...Array(20).fill('approved'), ...Array(20).fill('failed'), ...Array(5).fill('unsent')]);
+    expect(within(results()!).getAllByRole('listitem')[20]!.textContent).toBe('Many 21 · Annual LeaveCheck the details and try again.Not decided');
+    expect(within(results()!).getByRole('alert').textContent).toBe('5 requests were not sent. Nothing was decided for them.');
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('access that ended in a part ends the selection', async () => {
+    const reason = en.leaveApplicationStatus.decide.errors.accessChanged;
+    await start();
+    await approve();
+    await answer(0, { lines: [...lines(0, 5), ...MANY.slice(5, 20).map(({ id }) => ({ id, status: 'failed' as const, reason }))] });
+    await closed();
+    expect(said()).toEqual([...Array(5).fill('approved'), ...Array(15).fill('failed'), ...Array(25).fill('unsent')]);
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('a session that ended goes to the sign-in page, as before, and nothing more is sent', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const caught: unknown[] = [];
+    class Router extends React.Component<{ children: React.ReactNode }> {
+      state = { gone: false };
+      static getDerivedStateFromError() { return { gone: true }; }
+      componentDidCatch(error: unknown) { caught.push(error); }
+      render() { return this.state.gone ? <p>Sign in</p> : this.props.children; }
+    }
+    render(<Router>{list({ rows: MANY })}</Router>);
+    fireEvent.click(all()[0]!);
+    await press(button('Approve Selected'));
+    await approve();
+    await answer(0, { lines: lines(0, 20) });
+    const signIn = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;replace;/login;307;' });
+    await act(async () => parts[1]!.fail(signIn));
+    await waitFor(() => expect(screen.getByText('Sign in')).toBeTruthy());
+    expect([caught, action.mock.calls.length]).toEqual([[signIn], 2]);
+    quiet.mockRestore();
+  });
+
+  it('another page opened on the way: the part that is on its way is the last one, and nobody is sent back', async () => {
+    const page = await start();
+    await approve();
+    page.unmount();
+    await answer(0, { lines: lines(0, 20) });
+    expect([action.mock.calls.length, router.replace.mock.calls.length, router.push.mock.calls.length, badges.mock.calls.length]).toEqual([1, 0, 0, 1]);
   });
 });
 
